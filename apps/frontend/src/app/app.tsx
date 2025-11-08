@@ -1,11 +1,7 @@
-import NxWelcome from './nx-welcome';
+import { AppRouter } from '../router/AppRouter';
 
 export function App() {
-  return (
-    <div>
-      <NxWelcome title="@ef-workspace/frontend" />
-    </div>
-  );
+  return <AppRouter />;
 }
 
 export default App;

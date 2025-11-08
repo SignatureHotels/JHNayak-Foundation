@@ -1,0 +1,101 @@
+import { createTheme } from '@mui/material/styles';
+import { themeColors } from './palette';
+
+declare module '@mui/material/styles' {
+  interface Palette {
+    greenText: Palette['primary'];
+    redText: Palette['primary'];
+    whiteText: Palette['primary'];
+  }
+
+  interface PaletteOptions {
+    greenText?: PaletteOptions['primary'];
+    redText?: PaletteOptions['primary'];
+    whiteText?: PaletteOptions['primary'];
+  }
+}
+
+declare module '@mui/material/Typography' {
+  interface TypographyPropsColorOverrides {
+    greenText: true;
+    redText: true;
+    whiteText: true;
+  }
+}
+
+export const theme = createTheme({
+  palette: {
+    greenText: {
+      main: themeColors.green,
+      contrastText: themeColors.green,
+    },
+    redText: {
+      main: themeColors.red,
+      contrastText: themeColors.red,
+    },
+    whiteText: {
+      main: '#FFFFFF',
+      contrastText: '#FFFFFF',
+    },
+  },
+  spacing: (factor: number) => `${factor * 8}px`,
+  typography: {
+    allVariants: {
+      fontFamily: 'Golos Text, sans-serif',
+      fontWeight: 400,
+      fontSize: '16px',
+    },
+    body1: {
+      fontSize: '16px',
+      fontWeight: 400,
+    },
+    body2: {
+      fontSize: '14px',
+      fontWeight: 400,
+    },
+    caption: {
+      fontSize: '12px',
+      fontWeight: 400,
+    },
+    button: {
+      fontSize: '16px',
+      fontWeight: 400,
+    },
+    overline: {
+      fontSize: '12px',
+      fontWeight: 400,
+    },
+    subtitle1: {
+      fontSize: '16px',
+      fontWeight: 400,
+    },
+    subtitle2: {
+      fontSize: '14px',
+      fontWeight: 400,
+    },
+    h1: {
+      fontSize: '40px',
+      fontWeight: 600,
+    },
+    h2: {
+      fontSize: '32px',
+      fontWeight: 600,
+    },
+    h3: {
+      fontSize: '24px',
+      fontWeight: 600,
+    },
+    h4: {
+      fontSize: '20px',
+      fontWeight: 600,
+    },
+    h5: {
+      fontSize: '18px',
+      fontWeight: 600,
+    },
+    h6: {
+      fontSize: '16px',
+      fontWeight: 600,
+    },
+  },
+});
