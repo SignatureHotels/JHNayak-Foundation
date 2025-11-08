@@ -67,6 +67,7 @@
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "axios": "^1.6.0",
+    "iconsax-reactjs": "^0.0.8",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-router": "^7.9.5",

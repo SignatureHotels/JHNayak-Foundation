@@ -1612,6 +1612,7 @@ __metadata:
     eslint-plugin-jsx-a11y: "npm:6.10.1"
     eslint-plugin-react: "npm:7.35.0"
     eslint-plugin-react-hooks: "npm:5.0.0"
+    iconsax-reactjs: "npm:^0.0.8"
     jiti: "npm:2.4.2"
     jsdom: "npm:~22.1.0"
     nx: "npm:^22.0.2"
@@ -10915,6 +10916,15 @@ __metadata:
   version: 1.2.0
   resolution: "hyperdyperid@npm:1.2.0"
   checksum: 10c0/885ba3177c7181d315a856ee9c0005ff8eb5dcb1ce9e9d61be70987895d934d84686c37c981cceeb53216d4c9c15c1cc25f1804e84cc6a74a16993c5d7fd0893
+  languageName: node
+  linkType: hard
+
+"iconsax-reactjs@npm:^0.0.8":
+  version: 0.0.8
+  resolution: "iconsax-reactjs@npm:0.0.8"
+  peerDependencies:
+    react: "*"
+  checksum: 10c0/a370a370e5ea5fadb1cafa6d91866a5cac0c820a50779be820dd68c0a6fa4cbad19ef7cba9005fcd7e1ad52c9f78a55f4f00b87642a4a0da99ada3f8a3217648
   languageName: node
   linkType: hard
 

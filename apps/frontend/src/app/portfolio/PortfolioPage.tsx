@@ -1,11 +1,16 @@
-import { Box, Typography } from '@mui/material';
+import { SectionHeader } from '../../components';
+import CommonContainer from '../../components/common-container/CommonContainer';
+import SectionHeaderComponent from './components/SectionHeaderComponent';
 
-export const PortfolioPage = () => {
+const PortfolioPage = () => {
   return (
-    <Box>
-      <Typography variant="body2" color="greenText">
-        Portfolio
-      </Typography>
-    </Box>
+    <CommonContainer>
+      <SectionHeader
+        title="Portfolio"
+        rightComponent={<SectionHeaderComponent />}
+      />
+    </CommonContainer>
   );
 };
+
+export default PortfolioPage;

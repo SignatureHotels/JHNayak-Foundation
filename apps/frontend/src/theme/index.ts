@@ -23,6 +23,12 @@ declare module '@mui/material/Typography' {
   }
 }
 
+declare module '@mui/material/Button' {
+  interface ButtonPropsColorOverrides {
+    fairButton: true;
+  }
+}
+
 export const theme = createTheme({
   palette: {
     greenText: {
@@ -75,27 +81,41 @@ export const theme = createTheme({
     },
     h1: {
       fontSize: '40px',
-      fontWeight: 600,
+      fontWeight: 500,
     },
     h2: {
       fontSize: '32px',
-      fontWeight: 600,
+      fontWeight: 500,
     },
     h3: {
       fontSize: '24px',
-      fontWeight: 600,
+      fontWeight: 500,
     },
     h4: {
       fontSize: '20px',
-      fontWeight: 600,
+      fontWeight: 500,
     },
     h5: {
       fontSize: '18px',
-      fontWeight: 600,
+      fontWeight: 500,
     },
     h6: {
       fontSize: '16px',
-      fontWeight: 600,
+      fontWeight: 500,
+    },
+  },
+  components: {
+    MuiButton: {
+      variants: [
+        {
+          props: {
+            color: 'fairButton',
+          },
+          style: {
+            color: '#FFFFFF',
+          },
+        },
+      ],
     },
   },
 });

@@ -1,0 +1,19 @@
+import { useTheme } from '@mui/material';
+
+export const useCommonContainerStyles = () => {
+  const theme = useTheme();
+
+  return {
+    root: (paddingTop: number, paddingBottom: number, hFull: boolean) => ({
+      padding: theme.spacing(0, 3),
+      width: '100%',
+      boxSizing: 'border-box',
+      overflow: 'hidden',
+      paddingTop: theme.spacing(paddingTop),
+      paddingBottom: theme.spacing(paddingBottom),
+      ...(hFull && {
+        height: '100%',
+      }),
+    }),
+  };
+};
