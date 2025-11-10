@@ -5,7 +5,7 @@ FROM node:20.14.0-alpine AS build
 #ARG NPM_AUTH_TOKEN
 #ENV NPM_TOKEN=$NPM_AUTH_TOKEN
 
-WORKDIR /home/node/app
+WORKDIR /home/node/app/frontend
 
 # Copy the entire project to the build context
 COPY --chown=node:node . .
