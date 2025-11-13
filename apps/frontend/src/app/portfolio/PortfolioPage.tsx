@@ -3,12 +3,16 @@ import CommonContainer from '../../components/common-container/CommonContainer';
 import SectionHeaderComponent from './components/SectionHeaderComponent';
 import PortfolioCardFlex from './components/PortfolioCardFlex';
 import { lazy } from 'react';
+import News from './components/news/News';
+import { Grid } from '@mui/material';
+import UpcomingEarnings from './components/upcoming-earnings/UpcomingEarnings';
+import Alerts from './components/alerts/Alerts';
 
-const StocksGrid = lazy(() => import('./components/StocksGrid'));
+const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
 
 const PortfolioPage = () => {
   return (
-    <CommonContainer>
+    <CommonContainer paddingBottom={5}>
       <SectionHeader
         title="Portfolio"
         rightComponent={<SectionHeaderComponent />}
@@ -17,6 +21,18 @@ const PortfolioPage = () => {
       <PortfolioCardFlex />
 
       <StocksGrid />
+
+      <Grid container spacing={2} paddingTop={3}>
+        <Grid size={{ xs: 12, md: 10, lg: 8, xl: 6 }} height={500}>
+          <News />
+        </Grid>
+        <Grid size={{ xs: 12, md: 6, lg: 4, xl: 3 }} height={500}>
+          <UpcomingEarnings />
+        </Grid>
+        <Grid size={{ xs: 12, md: 6, lg: 4, xl: 3 }} height={500}>
+          <Alerts />
+        </Grid>
+      </Grid>
     </CommonContainer>
   );
 };

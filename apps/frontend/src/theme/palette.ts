@@ -6,4 +6,7 @@ export const themeColors = {
   grey3: '#434343',
   green: '#0FEDBE',
   red: '#F63C6B',
+  warning: '#FFB900',
+  warningLight: '#443011',
+  textSecondary: '#A4A7AE',
 };
