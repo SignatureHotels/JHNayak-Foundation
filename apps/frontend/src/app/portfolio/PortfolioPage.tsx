@@ -1,11 +1,24 @@
-import { Box, Typography } from '@mui/material';
+import { SectionHeader } from '../../components';
+import CommonContainer from '../../components/common-container/CommonContainer';
+import SectionHeaderComponent from './components/SectionHeaderComponent';
+import PortfolioCardFlex from './components/PortfolioCardFlex';
+import { lazy } from 'react';
 
-export const PortfolioPage = () => {
+const StocksGrid = lazy(() => import('./components/StocksGrid'));
+
+const PortfolioPage = () => {
   return (
-    <Box>
-      <Typography variant="body2" color="greenText">
-        Portfolio
-      </Typography>
-    </Box>
+    <CommonContainer>
+      <SectionHeader
+        title="Portfolio"
+        rightComponent={<SectionHeaderComponent />}
+      />
+
+      <PortfolioCardFlex />
+
+      <StocksGrid />
+    </CommonContainer>
   );
 };
+
+export default PortfolioPage;
