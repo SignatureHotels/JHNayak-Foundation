@@ -1,13 +1,14 @@
 import { Button, Stack } from '@mui/material';
 import LastTimeIndicator from './LastTimeIndicator';
-import { Filter } from 'iconsax-reactjs';
+import { mdiFilterOutline } from '@mdi/js';
+import Icon from '@mdi/react';
 
 const SectionHeaderComponent = () => {
   return (
     <Stack direction="row" gap={2}>
       <LastTimeIndicator />
       <Button
-        startIcon={<Filter size={16} color="#FFFFFF" />}
+        startIcon={<Icon path={mdiFilterOutline} size={1} color="#FFFFFF" />}
         variant="text"
         color="fairButton"
         size="small"

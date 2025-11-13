@@ -1,6 +1,10 @@
 import { SectionHeader } from '../../components';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import SectionHeaderComponent from './components/SectionHeaderComponent';
+import PortfolioCardFlex from './components/PortfolioCardFlex';
+import { lazy } from 'react';
+
+const StocksGrid = lazy(() => import('./components/StocksGrid'));
 
 const PortfolioPage = () => {
   return (
@@ -9,6 +13,10 @@ const PortfolioPage = () => {
         title="Portfolio"
         rightComponent={<SectionHeaderComponent />}
       />
+
+      <PortfolioCardFlex />
+
+      <StocksGrid />
     </CommonContainer>
   );
 };

@@ -30,6 +30,10 @@ declare module '@mui/material/Button' {
 }
 
 export const theme = createTheme({
+  shape: {
+    borderRadius: 3,
+  },
+
   palette: {
     greenText: {
       main: themeColors.green,
