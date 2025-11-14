@@ -9,6 +9,7 @@ import UpcomingEarnings from './components/upcoming-earnings/UpcomingEarnings';
 import Alerts from './components/alerts/Alerts';
 import SectorAllocation from './components/sector-allocation/SectorAllocation';
 import PortfolioValue from './components/portfolio-value/PortfolioValue';
+import PortfolioAnalysis from './components/portfolio-analysis/PortfolioAnalysis';
 
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
 
@@ -45,6 +46,8 @@ const PortfolioPage = () => {
           <PortfolioValue />{' '}
         </Grid>
       </Grid>
+
+      <PortfolioAnalysis />
     </CommonContainer>
   );
 };
