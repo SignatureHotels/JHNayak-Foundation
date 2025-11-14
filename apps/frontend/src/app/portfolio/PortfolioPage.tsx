@@ -7,6 +7,8 @@ import News from './components/news/News';
 import { Grid } from '@mui/material';
 import UpcomingEarnings from './components/upcoming-earnings/UpcomingEarnings';
 import Alerts from './components/alerts/Alerts';
+import SectorAllocation from './components/sector-allocation/SectorAllocation';
+import PortfolioValue from './components/portfolio-value/PortfolioValue';
 
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
 
@@ -31,6 +33,16 @@ const PortfolioPage = () => {
         </Grid>
         <Grid size={{ xs: 12, md: 6, lg: 4, xl: 3 }} height={500}>
           <Alerts />
+        </Grid>
+      </Grid>
+
+      <Grid container spacing={2} paddingTop={3}>
+        <Grid size={{ xs: 12, md: 10, lg: 8, xl: 6 }} height={600}>
+          <SectorAllocation />
+        </Grid>
+        <Grid size={{ xs: 12, md: 10, lg: 8, xl: 6 }} height={600}>
+          {' '}
+          <PortfolioValue />{' '}
         </Grid>
       </Grid>
     </CommonContainer>

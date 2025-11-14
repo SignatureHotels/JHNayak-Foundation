@@ -13,6 +13,10 @@ import { CardLayout } from '../../../../components/card-layout';
 import PriceCellRenderer from './PriceCellRenderer';
 import VolumeCellRenderer from './VolumeCellRenderer';
 import FlagCellRenderer from './FlagCellRenderer';
+import { SectionHeader } from '../../../../components';
+import { Box, Button } from '@mui/material';
+import Icon from '@mdi/react';
+import { mdiCompare, mdiCompareHorizontal } from '@mdi/js';
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -92,6 +96,28 @@ const myTheme = themeMaterial.withPart(colorSchemeDark).withParams({
 const StocksGrid = () => {
   return (
     <CardLayout variant="grey" marginTop={3}>
+      <Box mb={2}>
+        <SectionHeader
+          title="Stocks"
+          innerHeader
+          rightComponent={
+            <Button
+              startIcon={
+                <Icon
+                  path={mdiCompareHorizontal}
+                  size={1}
+                  color={themeColors.textSecondary}
+                />
+              }
+              variant="contained"
+              color="fairButton"
+              size="small"
+            >
+              Compare
+            </Button>
+          }
+        />
+      </Box>
       <AgGridReact<StockData>
         rowModelType="clientSide"
         rowData={stocksData}

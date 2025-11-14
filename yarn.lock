@@ -1607,6 +1607,8 @@ __metadata:
     "@vitejs/plugin-react": "npm:^4.2.0"
     "@vitest/coverage-v8": "npm:^3.0.5"
     "@vitest/ui": "npm:^3.0.0"
+    ag-charts-community: "npm:^12.3.1"
+    ag-charts-react: "npm:^12.3.1"
     ag-grid-community: "npm:^34.3.1"
     ag-grid-react: "npm:^34.3.1"
     axios: "npm:^1.6.0"
@@ -6484,6 +6486,44 @@ __metadata:
   version: 0.5.16
   resolution: "adm-zip@npm:0.5.16"
   checksum: 10c0/6f10119d4570c7ba76dcf428abb8d3f69e63f92e51f700a542b43d4c0130373dd2ddfc8f85059f12d4a843703a90c3970cfd17876844b4f3f48bf042bfa6b49f
+  languageName: node
+  linkType: hard
+
+"ag-charts-community@npm:12.3.1, ag-charts-community@npm:^12.3.1":
+  version: 12.3.1
+  resolution: "ag-charts-community@npm:12.3.1"
+  dependencies:
+    ag-charts-core: "npm:12.3.1"
+    ag-charts-locale: "npm:12.3.1"
+    ag-charts-types: "npm:12.3.1"
+  checksum: 10c0/a22832adac50ec3a7adebb49ffcd3a6747a1c6c992a99f136c1523e0807267f8b5241709995b0eb80332218adf59cdb7221b0e5a7651b70ba39f76f179f161ad
+  languageName: node
+  linkType: hard
+
+"ag-charts-core@npm:12.3.1":
+  version: 12.3.1
+  resolution: "ag-charts-core@npm:12.3.1"
+  dependencies:
+    ag-charts-types: "npm:12.3.1"
+  checksum: 10c0/acd17689f3924304ef9340ea20a857c366c0450b20524c80684feb45d2741dd910c04b3698148387903f92ea9fd4c193a6a292cb44da0548af1a9252b07bc932
+  languageName: node
+  linkType: hard
+
+"ag-charts-locale@npm:12.3.1":
+  version: 12.3.1
+  resolution: "ag-charts-locale@npm:12.3.1"
+  checksum: 10c0/5d2f13f5abccd5770943812eb76244f949f2f173a7fafa85ead9c64063eb530f1280779367cc8ba77992b40c32475ca439e0ebfe9ce1842ee618114608c89f5a
+  languageName: node
+  linkType: hard
+
+"ag-charts-react@npm:^12.3.1":
+  version: 12.3.1
+  resolution: "ag-charts-react@npm:12.3.1"
+  dependencies:
+    ag-charts-community: "npm:12.3.1"
+  peerDependencies:
+    react: ^18.0.0 || ^19.0.0
+  checksum: 10c0/4bd9470b2264b33207cd8db7381830c4c76fbb59ef046ea821e4f27997a0758729e76d40e44d2c862908ae70ba231c13b6e868369d1314686e5124bbe5c6107c
   languageName: node
   linkType: hard
 
