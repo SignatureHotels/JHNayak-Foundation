@@ -44,6 +44,7 @@ export const theme = createTheme({
   },
 
   palette: {
+    mode: 'dark',
     greenText: {
       main: themeColors.green,
       contrastText: themeColors.green,

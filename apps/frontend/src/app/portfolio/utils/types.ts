@@ -30,3 +30,26 @@ export interface AlertData {
   date: Date;
   title: string;
 }
+
+export interface SectorAllocationData {
+  sector: string;
+  allocation: number;
+}
+
+export interface PortfolioChartDataPoint {
+  x: string;
+  y: number;
+  benchmark?: number;
+  event?: boolean;
+}
+
+export type Period = '1D' | '1W' | '1M' | '3M' | '1Y' | 'ALL';
+
+export interface PortfolioPeriodData {
+  value: number;
+  change: number;
+  changePercentage: number;
+  chartData: PortfolioChartDataPoint[];
+}
+
+export type PortfolioValueData = Record<Period, PortfolioPeriodData>;
