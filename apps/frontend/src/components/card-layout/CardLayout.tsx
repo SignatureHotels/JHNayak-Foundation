@@ -8,6 +8,7 @@ export interface CardLayoutProps {
   width?: number;
   marginTop?: number;
   marginBottom?: number;
+  height?: string | number;
 }
 
 const CardLayout: React.FC<CardLayoutProps> = ({
@@ -16,6 +17,7 @@ const CardLayout: React.FC<CardLayoutProps> = ({
   width,
   marginTop,
   marginBottom,
+  height,
 }) => {
   const styles = useCardLayoutStyles(variant, width, {
     marginTop,
@@ -28,6 +30,11 @@ const CardLayout: React.FC<CardLayoutProps> = ({
         ...styles.root,
         marginTop: marginTop ? theme.spacing(marginTop) : 0,
         marginBottom: marginBottom ? theme.spacing(marginBottom) : 0,
+        height: height
+          ? typeof height === 'number'
+            ? theme.spacing(height)
+            : height
+          : 'auto',
       }}
     >
       {children}
