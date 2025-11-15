@@ -6,12 +6,14 @@ declare module '@mui/material/styles' {
     greenText: Palette['primary'];
     redText: Palette['primary'];
     whiteText: Palette['primary'];
+    warningText: Palette['primary'];
   }
 
   interface PaletteOptions {
     greenText?: PaletteOptions['primary'];
     redText?: PaletteOptions['primary'];
     whiteText?: PaletteOptions['primary'];
+    warningText?: PaletteOptions['primary'];
   }
 }
 
@@ -20,6 +22,7 @@ declare module '@mui/material/Typography' {
     greenText: true;
     redText: true;
     whiteText: true;
+    warningText: true;
   }
 }
 
@@ -29,12 +32,19 @@ declare module '@mui/material/Button' {
   }
 }
 
+declare module '@mui/material/Chip' {
+  interface ChipPropsColorOverrides {
+    greyChip: true;
+  }
+}
+
 export const theme = createTheme({
   shape: {
     borderRadius: 3,
   },
 
   palette: {
+    mode: 'dark',
     greenText: {
       main: themeColors.green,
       contrastText: themeColors.green,
@@ -46,6 +56,13 @@ export const theme = createTheme({
     whiteText: {
       main: '#FFFFFF',
       contrastText: '#FFFFFF',
+    },
+    warningText: {
+      main: themeColors.warning,
+      contrastText: themeColors.warning,
+    },
+    text: {
+      secondary: themeColors.textSecondary,
     },
   },
   spacing: (factor: number) => `${factor * 8}px`,
@@ -117,6 +134,20 @@ export const theme = createTheme({
           },
           style: {
             color: '#FFFFFF',
+          },
+        },
+      ],
+    },
+    MuiChip: {
+      variants: [
+        {
+          props: {
+            color: 'greyChip',
+          },
+          style: {
+            backgroundColor: themeColors.grey2,
+            borderColor: themeColors.grey3,
+            color: themeColors.textSecondary,
           },
         },
       ],
