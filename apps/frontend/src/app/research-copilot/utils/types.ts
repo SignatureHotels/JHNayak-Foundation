@@ -33,3 +33,21 @@ export interface ResearchSummaryData {
   growthData: GrowthDataPoint[];
 }
 
+export interface ShareOption {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  onClick: () => void;
+}
+
+export interface ShareReportProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export interface DownloadReportProps {
+  open: boolean;
+  onClose: () => void;
+}
+

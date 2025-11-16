@@ -1,9 +1,16 @@
 import {
-  mdiMagnify,
   mdiMagnifyPlus,
+  mdiMagnifyMinus,
   mdiFitToScreen,
-  mdiFullscreen,
+  mdiArrowTopLeftBottomRight,
   mdiPencil,
+  mdiClose,
+  mdiShareVariant,
+  mdiLink,
+  mdiEmail,
+  mdiDownload,
+  mdiFileDocument,
+  mdiMicrosoftExcel,
 } from '@mdi/js';
 
 export const CHART_COLORS = {
@@ -14,11 +21,18 @@ export const CHART_COLORS = {
 export const AI_SUGGESTION_COLOR = '#0FEDBE'; // Turquoise/light blue
 
 export const ICONS = {
-  zoom: mdiMagnify,
   zoomIn: mdiMagnifyPlus,
+  zoomOut: mdiMagnifyMinus,
   fitToScreen: mdiFitToScreen,
-  fullscreen: mdiFullscreen,
+  fullscreen: mdiArrowTopLeftBottomRight,
   edit: mdiPencil,
+  close: mdiClose,
+  share: mdiShareVariant,
+  link: mdiLink,
+  email: mdiEmail,
+  download: mdiDownload,
+  pdf: mdiFileDocument,
+  excel: mdiMicrosoftExcel,
 };
 
 export const ComponentLabels = {
