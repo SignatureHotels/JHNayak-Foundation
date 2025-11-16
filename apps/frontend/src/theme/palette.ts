@@ -9,4 +9,5 @@ export const themeColors = {
   warning: '#FFB900',
   warningLight: '#443011',
   textSecondary: '#A4A7AE',
+  lightBlue: '#4FC3F7',
 };
