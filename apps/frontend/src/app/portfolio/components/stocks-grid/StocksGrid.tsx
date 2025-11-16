@@ -16,7 +16,7 @@ import FlagCellRenderer from './FlagCellRenderer';
 import { SectionHeader } from '../../../../components';
 import { Box, Button } from '@mui/material';
 import Icon from '@mdi/react';
-import { mdiCompare, mdiCompareHorizontal } from '@mdi/js';
+import { mdiCompareHorizontal } from '@mdi/js';
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -25,19 +25,20 @@ const columnDefs: ColDef<StockData>[] = [
     field: 'ticker',
     headerName: 'Ticker',
     flex: 1,
-    minWidth: 100,
+    minWidth: 80,
   },
   {
     field: 'company',
     headerName: 'Company',
     flex: 1,
-    minWidth: 100,
+    minWidth: 120,
   },
   {
     field: 'quantity',
     headerName: 'Quantity',
     flex: 1,
-    minWidth: 100,
+    minWidth: 90,
+    hide: false,
   },
   {
     field: 'lastPrice',
@@ -55,7 +56,7 @@ const columnDefs: ColDef<StockData>[] = [
     field: 'dailyChange',
     headerName: 'Daily Change',
     flex: 1,
-    minWidth: 100,
+    minWidth: 120,
     cellRenderer: PriceCellRenderer,
   },
   {
@@ -70,13 +71,14 @@ const columnDefs: ColDef<StockData>[] = [
     headerName: 'Sentiment',
     flex: 1,
     minWidth: 100,
+    hide: false,
   },
   {
     field: 'flag',
     headerName: 'Flag',
     flex: 1,
     cellRenderer: FlagCellRenderer,
-    minWidth: 230,
+    minWidth: 200,
   },
 ];
 
@@ -118,13 +120,16 @@ const StocksGrid = () => {
           }
         />
       </Box>
-      <AgGridReact<StockData>
-        rowModelType="clientSide"
-        rowData={stocksData}
-        columnDefs={columnDefs}
-        containerStyle={{ height: 500, width: '100%' }}
-        theme={myTheme}
-      />
+      <Box sx={{ width: '100%', overflowX: 'auto' }}>
+        <AgGridReact<StockData>
+          rowModelType="clientSide"
+          rowData={stocksData}
+          columnDefs={columnDefs}
+          containerStyle={{ height: 500, width: '100%', minWidth: 800 }}
+          theme={myTheme}
+          suppressHorizontalScroll={false}
+        />
+      </Box>
     </CardLayout>
   );
 };
