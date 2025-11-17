@@ -1,5 +1,5 @@
 export const themeColors = {
-  black: '#0A0A0A',
+  black: '#0A0E14',
   white: '#FFFFFF',
   grey1: '#151515',
   grey2: '#1F1F1F',

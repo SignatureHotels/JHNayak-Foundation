@@ -1,10 +1,14 @@
-import { Box, Typography, useTheme, IconButton } from '@mui/material';
+import { Box, Typography, IconButton, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { researchSummaryData } from '../../dummy-data/research-data';
 import GrowthChart from './GrowthChart';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { AI_SUGGESTION_COLOR, ICONS } from '../../utils/constants';
+import {
+  ComponentIcons,
+  ComponentColors,
+  ComponentLabels,
+} from '../../utils/constants';
 
 const useResearchSummaryStyles = () => {
   const theme = useTheme();
@@ -15,148 +19,166 @@ const useResearchSummaryStyles = () => {
       flexDirection: 'column',
       height: '100%',
     },
-    container: {
+    iconGroup: {
       display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
-      height: '100%',
-    },
-    section: {
-      ...commonStyles.padding(2),
-    },
-    sectionHeader: {
-      ...commonStyles.flexRowGap(1.5),
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.mb(2),
-    },
-    sectionHeaderRight: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-    },
-    sectionNumber: {
-      width: theme.spacing(3),
-      height: theme.spacing(3),
-      borderRadius: '50%',
-      backgroundColor: themeColors.grey2,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      border: `1px solid ${themeColors.grey3}`,
-    },
-    sectionTitle: {
-      flex: 1,
+      justifyContent: 'flex-end',
+      gap: theme.spacing(1),
+      marginBottom: theme.spacing(2),
     },
     iconButton: {
-      color: themeColors.textSecondary,
+      color: themeColors.white,
       padding: theme.spacing(0.5),
+      width: theme.spacing(3),
+      height: theme.spacing(3),
       '&:hover': {
-        backgroundColor: themeColors.grey2,
+        backgroundColor: themeColors.grey1,
       },
     },
+    header: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: theme.spacing(2),
+    },
+    pencilIconButton: {
+      color: themeColors.black,
+      padding: theme.spacing(0.5),
+      width: theme.spacing(4),
+      height: theme.spacing(4),
+      backgroundColor: themeColors.white,
+      borderRadius: '50%',
+      '&:hover': {
+        backgroundColor: themeColors.white,
+        opacity: 0.9,
+      },
+    },
+    content: {
+      flex: 1,
+      overflow: 'hidden',
+    },
+    executiveSummary: {
+      marginBottom: theme.spacing(3),
+    },
+    summaryText: {
+      marginBottom: theme.spacing(1),
+    },
+    list: {
+      margin: theme.spacing(1, 0),
+      paddingLeft: theme.spacing(3),
+      listStyleType: 'disc',
+      '& li': {
+        marginBottom: theme.spacing(0.5),
+        '&::marker': {
+          color: themeColors.white,
+        },
+      },
+    },
+    paragraph: {
+      marginTop: theme.spacing(2),
+    },
     aiSuggestionBox: {
-      backgroundColor: AI_SUGGESTION_COLOR,
+      backgroundColor: themeColors.green,
       borderRadius: theme.spacing(1),
       ...commonStyles.padding(2),
+      marginBottom: theme.spacing(3),
     },
-    aiLabel: {
-      fontWeight: 500,
+    aiSuggestionLabel: {
+      marginBottom: theme.spacing(1),
+      color: themeColors.black,
     },
-    chartSection: {
-      ...commonStyles.padding(2),
+    aiSuggestionText: {
+      color: themeColors.black,
     },
   };
 };
 
 const ResearchSummary = () => {
   const styles = useResearchSummaryStyles();
-  const commonStyles = useCommonStyles();
   const { executiveSummary, aiSuggestion } = researchSummaryData;
 
   return (
     <Box sx={styles.root}>
-      <Box sx={styles.container}>
-        {/* Executive Summary */}
-        <Box sx={styles.section}>
-          <Box sx={styles.sectionHeader}>
-            <Box sx={styles.sectionNumber}>
-              <Typography variant="body2" color="whiteText">
-                {executiveSummary.id}
-              </Typography>
-            </Box>
-            <Typography variant="h4" color="whiteText" sx={styles.sectionTitle}>
-              {executiveSummary.title}
-            </Typography>
-            <Box sx={styles.sectionHeaderRight}>
-              <IconButton size="small" sx={styles.iconButton}>
-                <Icon
-                  path={ICONS.zoomIn}
-                  size={1}
-                  color={themeColors.textSecondary}
-                />
-              </IconButton>
-              <IconButton size="small" sx={styles.iconButton}>
-                <Icon
-                  path={ICONS.fitToScreen}
-                  size={1}
-                  color={themeColors.textSecondary}
-                />
-              </IconButton>
-              <IconButton size="small" sx={styles.iconButton}>
-                <Icon
-                  path={ICONS.fullscreen}
-                  size={1}
-                  color={themeColors.textSecondary}
-                />
-              </IconButton>
-              <IconButton size="small" sx={styles.iconButton}>
-                <Icon
-                  path={ICONS.edit}
-                  size={1}
-                  color={themeColors.textSecondary}
-                />
-              </IconButton>
-            </Box>
-          </Box>
+      <Box sx={styles.iconGroup}>
+        <IconButton size="small" sx={styles.iconButton}>
+          <Icon
+            path={ComponentIcons.ZOOM_IN}
+            size={16}
+            color={ComponentColors.TEXT_WHITE}
+          />
+        </IconButton>
+        <IconButton size="small" sx={styles.iconButton}>
+          <Icon
+            path={ComponentIcons.ZOOM_OUT}
+            size={16}
+            color={ComponentColors.TEXT_WHITE}
+          />
+        </IconButton>
+        <IconButton size="small" sx={styles.iconButton}>
+          <Icon
+            path={ComponentIcons.COPY}
+            size={16}
+            color={ComponentColors.TEXT_WHITE}
+          />
+        </IconButton>
+        <IconButton size="small" sx={styles.iconButton}>
+          <Icon
+            path={ComponentIcons.FULLSCREEN}
+            size={16}
+            color={ComponentColors.TEXT_WHITE}
+          />
+        </IconButton>
+      </Box>
 
-          <Box sx={commonStyles.mt(2)}>
+      <Box sx={styles.header}>
+        <Typography variant="h5" color="whiteText">
+          {executiveSummary.id}. {ComponentLabels.EXECUTIVE_SUMMARY}
+        </Typography>
+        <IconButton size="small" sx={styles.pencilIconButton}>
+          <Icon
+            path={ComponentIcons.PENCIL}
+            size={16}
+            color={themeColors.black}
+          />
+        </IconButton>
+      </Box>
+
+      <Box sx={styles.content}>
+        <Box sx={styles.executiveSummary}>
+          <Typography variant="body1" color="whiteText" sx={styles.summaryText}>
+            {ComponentLabels.EXECUTIVE_SUMMARY}
+          </Typography>
+          <Box component="ul" sx={styles.list}>
             {executiveSummary.metrics.map((metric, index) => (
-              <Typography
-                key={index}
-                variant="body1"
-                color="whiteText"
-                sx={commonStyles.mt(1)}
-              >
-                <strong>{metric.label}:</strong> {metric.value}
-              </Typography>
+              <li key={index}>
+                <Typography variant="body2" color="whiteText">
+                  {metric.label}: {metric.value}
+                </Typography>
+              </li>
             ))}
           </Box>
-
-          <Typography
-            variant="body1"
-            color="textSecondary"
-            sx={commonStyles.mt(2)}
-          >
+          <Typography variant="body2" color="whiteText" sx={styles.paragraph}>
             {executiveSummary.description}
           </Typography>
         </Box>
 
-        {/* AI Suggestion Box */}
         <Box sx={styles.aiSuggestionBox}>
-          <Typography variant="body2" color="whiteText" sx={styles.aiLabel}>
-            AI Suggestion
+          <Typography
+            variant="subtitle2"
+            color="whiteText"
+            sx={styles.aiSuggestionLabel}
+          >
+            {ComponentLabels.AI_SUGGESTION}
           </Typography>
-          <Typography variant="body1" color="whiteText" sx={commonStyles.mt(1)}>
+          <Typography
+            variant="body2"
+            color="whiteText"
+            sx={styles.aiSuggestionText}
+          >
             {aiSuggestion.text}
           </Typography>
         </Box>
 
-        {/* Growth Chart */}
-        <Box sx={styles.chartSection}>
-          <Typography variant="h4" color="whiteText" sx={commonStyles.mb(2)}>
-            Growth Per Year
-          </Typography>
-          <GrowthChart />
-        </Box>
+        <GrowthChart />
       </Box>
     </Box>
   );

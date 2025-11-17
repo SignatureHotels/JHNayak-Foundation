@@ -1,8 +1,10 @@
-import { Box, TextField, IconButton, SxProps, Theme } from '@mui/material';
+import React from 'react';
+import { TextField, IconButton, SxProps, Theme } from '@mui/material';
 import Icon from '@mdi/react';
-import { mdiPlus, mdiArrowUp } from '@mdi/js';
+import { mdiArrowRight, mdiMagnify } from '@mdi/js';
 import { useSearchFieldStyles } from './SearchField.styles';
 import { themeColors } from '../../theme/palette';
+import CardLayout from '../card-layout/CardLayout';
 
 interface SearchFieldProps {
   placeholder?: string;
@@ -11,6 +13,7 @@ interface SearchFieldProps {
   leftIcon?: string;
   rightIcon?: string;
   onRightIconClick?: () => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   disabled?: boolean;
   fullWidth?: boolean;
   sx?: SxProps<Theme>;
@@ -23,9 +26,10 @@ const SearchField: React.FC<SearchFieldProps> = ({
   placeholder = 'Type here',
   value,
   onChange,
-  leftIcon = mdiPlus,
-  rightIcon = mdiArrowUp,
+  leftIcon = mdiMagnify,
+  rightIcon = mdiArrowRight,
   onRightIconClick,
+  onKeyDown,
   disabled = false,
   fullWidth = true,
   sx,
@@ -59,7 +63,10 @@ const SearchField: React.FC<SearchFieldProps> = ({
     : styles.inputProps;
 
   return (
-    <Box sx={sx ? ([styles.root, sx] as SxProps<Theme>) : styles.root}>
+    <CardLayout
+      variant="grey"
+      sx={sx ? ([styles.root, sx] as SxProps<Theme>) : styles.root}
+    >
       <IconButton size="small" sx={styles.leftIcon}>
         <Icon path={leftIcon} size={1} color={getLeftIconColor()} />
       </IconButton>
@@ -68,6 +75,7 @@ const SearchField: React.FC<SearchFieldProps> = ({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
         disabled={disabled}
         sx={styles.inputField}
         slotProps={{
@@ -84,7 +92,7 @@ const SearchField: React.FC<SearchFieldProps> = ({
       >
         <Icon path={rightIcon} size={1} color={getRightIconColor()} />
       </IconButton>
-    </Box>
+    </CardLayout>
   );
 };
 

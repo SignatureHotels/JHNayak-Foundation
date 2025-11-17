@@ -23,7 +23,7 @@ const useResearchCopilotPageStyles = () => {
     },
     leftContainer: {
       width: 'calc((100% - 16px) / 2)',
-      backgroundColor: themeColors.black,
+      ...commonStyles.backgroundColor(themeColors.grey1),
       borderRadius: theme.spacing(2),
       border: `1px solid ${themeColors.grey3}`,
       display: 'flex',
@@ -39,7 +39,7 @@ const useResearchCopilotPageStyles = () => {
       border: `1px solid ${themeColors.grey3}`,
       display: 'flex',
       flexDirection: 'column',
-      height: '900px',
+      height: '100%',
       ...commonStyles.padding(2),
       boxSizing: 'border-box',
     },

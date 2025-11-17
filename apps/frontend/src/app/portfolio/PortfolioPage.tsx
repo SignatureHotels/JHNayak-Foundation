@@ -10,6 +10,7 @@ import Alerts from './components/alerts/Alerts';
 import SectorAllocation from './components/sector-allocation/SectorAllocation';
 import PortfolioValue from './components/portfolio-value/PortfolioValue';
 import PortfolioAnalysis from './components/portfolio-analysis/PortfolioAnalysis';
+import PortfolioDropdown from './components/portfolio-dropdown/PortfolioDropdown';
 
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
 
@@ -17,7 +18,7 @@ const PortfolioPage = () => {
   return (
     <CommonContainer paddingBottom={5}>
       <SectionHeader
-        title="Portfolio"
+        leftComponent={<PortfolioDropdown />}
         rightComponent={<SectionHeaderComponent />}
       />
 
@@ -26,24 +27,23 @@ const PortfolioPage = () => {
       <StocksGrid />
 
       <Grid container spacing={2} paddingTop={3}>
-        <Grid size={{ xs: 12, md: 10, lg: 8, xl: 6 }} height={500}>
+        <Grid size={{ xs: 12, md: 8, lg: 6, xl: 6 }} height={500}>
           <News />
         </Grid>
-        <Grid size={{ xs: 12, md: 6, lg: 4, xl: 3 }} height={500}>
+        <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} height={500}>
           <UpcomingEarnings />
         </Grid>
-        <Grid size={{ xs: 12, md: 6, lg: 4, xl: 3 }} height={500}>
+        <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} height={500}>
           <Alerts />
         </Grid>
       </Grid>
 
       <Grid container spacing={2} paddingTop={3}>
-        <Grid size={{ xs: 12, md: 10, lg: 8, xl: 6 }} height={600}>
+        <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} height={600}>
           <SectorAllocation />
         </Grid>
-        <Grid size={{ xs: 12, md: 10, lg: 8, xl: 6 }} height={600}>
-          {' '}
-          <PortfolioValue />{' '}
+        <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} height={600}>
+          <PortfolioValue />
         </Grid>
       </Grid>
 

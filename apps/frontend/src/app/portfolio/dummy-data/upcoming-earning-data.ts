@@ -22,4 +22,11 @@ export const upcomingEarningData: UpcomingEarningData[] = [
     date: new Date(),
     value: 0.86,
   },
+  {
+    company: 'Microsoft',
+    ticker: 'MSFT',
+    estimatedEarnings: 1.2,
+    date: new Date(),
+    value: 0.86,
+  },
 ];

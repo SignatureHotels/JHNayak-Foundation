@@ -1,0 +1,24 @@
+export interface SummarySection {
+  heading: string;
+  points: string[];
+}
+
+export interface QuarterlyReport {
+  id: string;
+  year: number;
+  quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  title: string;
+  date: string; // Format: "MMM DD, YYYY"
+  isSelected?: boolean;
+  duration?: string; // Format: "43:00"
+  summary?: SummarySection[];
+}
+
+export interface StockIndexData {
+  id: string;
+  name: string;
+  change: string; // Percentage change, e.g., "-0.54%"
+}
+
+export type TabType = 'summary' | 'full-transcript';
+

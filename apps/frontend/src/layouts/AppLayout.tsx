@@ -1,6 +1,7 @@
 import { Box } from '@mui/material';
 import Navbar from '../components/navbar/Navbar';
 import NavigationTab from '../components/navigation-tab/NavigationTab';
+import Footer from '../components/footer/Footer';
 import { Outlet } from 'react-router';
 
 const useAppLayoutStyles = () => {
@@ -40,6 +41,7 @@ export const AppLayout = () => {
       <Box sx={styles.content}>
         <Outlet />
       </Box>
+      <Footer />
     </Box>
   );
 };
