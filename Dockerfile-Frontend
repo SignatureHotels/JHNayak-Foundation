@@ -38,7 +38,7 @@ FROM nginx:stable-alpine AS final
 COPY --from=build /home/node/app/apps/frontend/dist/ /usr/share/nginx/html
 
 # Copy custom Nginx configuration
-#COPY ./scripts/config/nginx.conf /etc/nginx/conf.d/default.conf
+COPY ./nginx.conf /etc/nginx/conf.d/default.conf
 
 # Copy environment script for runtime environment variables (if applicable)
 #COPY ./scripts/env.sh /docker-entrypoint.d/env.sh
