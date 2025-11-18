@@ -1,8 +1,13 @@
 import React from 'react';
 import { Box, Checkbox, FormControlLabel, useTheme } from '@mui/material';
-import { ComponentColors, ChartLabels, FontSizes, FontWeights } from '../../utils/constants';
+import {
+  ComponentColors,
+  ChartLabels,
+  FontSizes,
+  FontWeights,
+  VOLATILITY_RSI_TITLE,
+} from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { VOLATILITY_RSI_TITLE } from '../mock-data/volatility-chart';
 
 const useVolatilityChartHeaderStyles = () => {
   const theme = useTheme();
@@ -10,7 +15,8 @@ const useVolatilityChartHeaderStyles = () => {
 
   return {
     chartHeader: {
-      ...commonStyles.flexJustifyEnd,
+      display: 'flex',
+      justifyContent: 'flex-end',
       ...commonStyles.flexAlignCenter,
       ...commonStyles.mb(2),
     },
@@ -116,4 +122,3 @@ const VolatilityChartHeader: React.FC<VolatilityChartHeaderProps> = ({
 };
 
 export default VolatilityChartHeader;
-

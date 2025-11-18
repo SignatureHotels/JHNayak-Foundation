@@ -1,5 +1,5 @@
 // utils/constants.ts
-import { mdiArrowLeft, mdiArrowRight, mdiFilter, mdiClose, mdiChevronDown, mdiChatOutline, mdiArrowUp, mdiArrowDown, mdiAlert, mdiTrendingUp, mdiContentCopy, mdiSend } from '@mdi/js';
+import { mdiArrowLeft, mdiArrowRight, mdiFilter, mdiClose, mdiChevronDown, mdiChatOutline, mdiArrowUp, mdiArrowDown, mdiAlert, mdiTrendingUp, mdiContentCopy, mdiSend, mdiMagnify } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
 
 export const ComponentIcons = {
@@ -15,6 +15,7 @@ export const ComponentIcons = {
   TRENDING_UP: mdiTrendingUp,
   COPY: mdiContentCopy,
   SEND: mdiSend,
+  MAGNIFY: mdiMagnify,
 } as const;
 
 export const ComponentColors = {

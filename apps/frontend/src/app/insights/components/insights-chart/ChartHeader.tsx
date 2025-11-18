@@ -1,25 +1,49 @@
 import React from 'react';
-import { Box, Checkbox, FormControlLabel, useTheme } from '@mui/material';
-import { SectionHeader } from '../../../../components/section-header';
-import { ComponentColors, ChartLabels, FontSizes, FontWeights } from '../../utils/constants';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { RSI_TITLE } from '../mock-data/insightchart';
+import {
+  Box,
+  Typography,
+  Checkbox,
+  FormControlLabel,
+  useTheme,
+} from '@mui/material';
+import {
+  ComponentColors,
+  ChartLabels,
+  FontSizes,
+  FontWeights,
+} from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
 
 const useChartHeaderStyles = () => {
   const theme = useTheme();
-  const commonStyles = useCommonStyles();
 
   return {
     headerContainer: {
-      ...commonStyles.flexJustifyBetween,
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.mb(2),
+      display: 'flex',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      width: '100%',
       flexWrap: 'wrap',
       gap: theme.spacing(2),
     },
+    titleContainer: {
+      display: 'flex',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing(1),
+    },
+    titleText: {
+      color: themeColors.lightBlue,
+      fontSize: FontSizes.COMPANY_NAME,
+      fontWeight: FontWeights.MEDIUM,
+      lineHeight: 1.5,
+    },
     checkboxesContainer: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexAlignCenter,
+      display: 'flex',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing(2),
       flexWrap: 'wrap',
     },
     checkbox: {
@@ -43,10 +67,6 @@ const useChartHeaderStyles = () => {
         fontSize: FontSizes.OVERLAY_LABEL,
         fontWeight: FontWeights.REGULAR,
       },
-    },
-    titleText: {
-      fontSize: FontSizes.COMPANY_NAME,
-      fontWeight: FontWeights.MEDIUM,
     },
   };
 };
@@ -74,11 +94,13 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
 }) => {
   const styles = useChartHeaderStyles();
 
-  const title = `${ChartLabels.RSI_TITLE} ${RSI_TITLE.PERIOD}:${RSI_TITLE.FOREX}:${RSI_TITLE.HSI}`;
+  const title = `${ChartLabels.RSI_TITLE} 14:62:56`;
 
   return (
     <Box sx={styles.headerContainer}>
-      <SectionHeader title={title} innerHeader />
+      <Box sx={styles.titleContainer}>
+        <Typography sx={styles.titleText}>{title}</Typography>
+      </Box>
       <Box sx={styles.checkboxesContainer}>
         <FormControlLabel
           control={
@@ -130,4 +152,3 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
 };
 
 export default ChartHeader;
-

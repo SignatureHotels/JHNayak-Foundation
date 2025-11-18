@@ -7,7 +7,7 @@ import {
   FontWeights,
 } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
-import { aiSummaryText } from '../mock-data/ai-summary';
+import { aiSummaryText } from '../../mock-data/ai-summary';
 import Icon from '@mdi/react';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';

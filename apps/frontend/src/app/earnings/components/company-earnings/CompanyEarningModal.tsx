@@ -29,7 +29,7 @@ const useCompanyEarningModalStyles = () => {
   return {
     dialog: {
       '& .MuiBackdrop-root': {
-        backgroundColor: 'rgba(0, 0, 0, 0.91)',
+        backgroundColor: 'rgba(0, 0, 0, 0.94)',
       },
       '& .MuiDialog-container': {
         justifyContent: 'flex-end',
@@ -48,6 +48,7 @@ const useCompanyEarningModalStyles = () => {
       borderLeft: `1px solid rgba(255, 255, 255, 0.1)`,
     },
     content: {
+      ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.padding(3),
       ...commonStyles.flexColumnGap(0),
       overflowY: 'auto',

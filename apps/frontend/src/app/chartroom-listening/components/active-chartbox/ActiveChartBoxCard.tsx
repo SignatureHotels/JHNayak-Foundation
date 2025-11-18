@@ -1,68 +1,23 @@
+import { Box, Typography, Avatar } from '@mui/material';
+import Icon from '@mdi/react';
 import { useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import {
+  ComponentIcons,
+  ComponentLabels,
+  ComponentColors,
+} from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { ChatPost } from '../../mock-data/active-chatbox';
 
-export const useActiveChartBoxStyles = () => {
+interface ActiveChartBoxCardProps {
+  post: ChatPost;
+  isLast: boolean;
+}
+
+const useActiveChartBoxCardStyles = () => {
   const theme = useTheme();
 
   return {
-    container: {
-      display: 'flex',
-      flexDirection: 'column',
-      width: '339px',
-      height: '401px',
-      backgroundColor: ComponentColors.BG_BLACK,
-      minHeight: 0,
-    },
-    header: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: theme.spacing(1.5, 2),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-    },
-    headerLeft: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
-    },
-    headerTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 600,
-      lineHeight: 1.5,
-    },
-    headerRight: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
-    },
-    commentsCount: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '12px',
-      fontWeight: 400,
-    },
-    separator: {
-      width: '1px',
-      height: '12px',
-      backgroundColor: ComponentColors.BORDER_DEFAULT,
-    },
-    contentContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      flex: 1,
-      minHeight: 0,
-      overflowY: 'auto',
-      // Hide scrollbar
-      '&::-webkit-scrollbar': {
-        display: 'none',
-      },
-      scrollbarWidth: 'none',
-      msOverflowStyle: 'none',
-    },
     postContainer: {
       display: 'flex',
       flexDirection: 'column',
@@ -159,3 +114,52 @@ export const useActiveChartBoxStyles = () => {
   };
 };
 
+const ActiveChartBoxCard = ({ post, isLast }: ActiveChartBoxCardProps) => {
+  const styles = useActiveChartBoxCardStyles();
+
+  return (
+    <>
+      <Box sx={styles.postContainer}>
+        {/* User Info */}
+        <Box sx={styles.userInfo}>
+          <Avatar sx={styles.avatar}>{post.username.charAt(0)}</Avatar>
+          <Box sx={styles.userDetails}>
+            <Typography sx={styles.username}>{post.username}</Typography>
+          </Box>
+          <Typography sx={styles.timestamp}>{post.timestamp}</Typography>
+        </Box>
+
+        {/* Post Content */}
+        <Box sx={styles.postContent}>
+          <Typography sx={styles.headline}>{post.headline}</Typography>
+          <Typography sx={styles.source}>
+            {ComponentLabels.SOURCE} {post.source}
+          </Typography>
+        </Box>
+
+        {/* Engagement Metrics */}
+        <Box sx={styles.engagementContainer}>
+          <Box sx={styles.voteContainer}>
+            <Icon
+              path={ComponentIcons.ARROW_UP}
+              size={0.9}
+              color={themeColors.green}
+            />
+            <Typography sx={styles.upvoteCount}>{post.upvotes}</Typography>
+          </Box>
+          <Box sx={styles.voteContainer}>
+            <Icon
+              path={ComponentIcons.ARROW_DOWN}
+              size={0.9}
+              color={ComponentColors.TEXT_WHITE}
+            />
+            <Typography sx={styles.downvoteCount}>{post.downvotes}</Typography>
+          </Box>
+        </Box>
+      </Box>
+      {!isLast && <Box sx={styles.separatorLine} />}
+    </>
+  );
+};
+
+export default ActiveChartBoxCard;

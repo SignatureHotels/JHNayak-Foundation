@@ -1,38 +1,17 @@
+import { Box, Typography } from '@mui/material';
 import { useTheme } from '@mui/material';
 import { ComponentColors } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { WordCloudWord } from '../../mock-data/word-cloud';
 
-export const useWordCloudStyles = () => {
+interface WordCloudContentProps {
+  words: WordCloudWord[];
+}
+
+const useWordCloudContentStyles = () => {
   const theme = useTheme();
 
   return {
-    container: {
-      display: 'flex',
-      flexDirection: 'column',
-      width: '656px',
-      backgroundColor: ComponentColors.BG_BLACK,
-      height: '261px',
-    },
-    header: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: theme.spacing(2, 3),
-    },
-    headerTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '16px',
-      fontWeight: 600,
-      lineHeight: 1.5,
-    },
-    copyButton: {
-      color: ComponentColors.TEXT_WHITE,
-      padding: theme.spacing(0.5),
-      '&:hover': {
-        backgroundColor: ComponentColors.BG_GREY1,
-      },
-    },
     wordCloudContainer: {
       display: 'flex',
       flexDirection: 'row',
@@ -69,3 +48,18 @@ export const useWordCloudStyles = () => {
   };
 };
 
+const WordCloudContent = ({ words }: WordCloudContentProps) => {
+  const styles = useWordCloudContentStyles();
+
+  return (
+    <Box sx={styles.wordCloudContainer}>
+      {words.map((word) => (
+        <Typography key={word.id} sx={styles.word(word.size, word.color)}>
+          {word.text}
+        </Typography>
+      ))}
+    </Box>
+  );
+};
+
+export default WordCloudContent;

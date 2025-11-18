@@ -1,4 +1,4 @@
-import { VolatilityBenchmarkData } from '../../utils/types';
+import { VolatilityBenchmarkData } from '../utils/types';
 
 // Volatility benchmark data
 export const volatilityBenchmarkData: VolatilityBenchmarkData[] = [

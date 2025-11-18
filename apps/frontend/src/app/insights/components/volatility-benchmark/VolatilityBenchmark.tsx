@@ -3,7 +3,7 @@ import {
   volatilityBenchmarkData,
   VOLATILITY_BENCHMARK_DESCRIPTION,
   LAST_UPDATED,
-} from '../mock-data/volatility-benchmark';
+} from '../../mock-data/volatility-benchmark';
 import {
   ComponentColors,
   ChartLabels,

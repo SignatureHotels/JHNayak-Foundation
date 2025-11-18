@@ -1,11 +1,55 @@
 import { useState } from 'react';
-import { Box, Typography, Button, Chip, Checkbox } from '@mui/material';
-import Icon from '@mdi/react';
-import { useChartRoomFiltersStyles } from './ChartRoomFilters.styles';
-import { ComponentIcons, ComponentLabels } from '../../utils/constants';
-import { filterCategories } from '../mock-data/filters';
-import { chatRoomOptions, dedicatedSearchTags } from '../mock-data/chat-room';
-import { SearchField } from '../../../../components/search-field';
+import { Box } from '@mui/material';
+import { useTheme } from '@mui/material';
+import { ComponentColors } from '../../utils/constants';
+import { filterCategories } from '../../mock-data/filters';
+import {
+  chatRoomOptions,
+  dedicatedSearchTags,
+} from '../../mock-data/chat-room';
+import FilterHeader from './FilterHeader';
+import ActiveFilters from './ActiveFilters';
+import FilterCategory from './FilterCategory';
+import ChatRoomSection from './ChatRoomSection';
+import DedicatedSearchSection from './DedicatedSearchSection';
+
+const useChartRoomFiltersStyles = () => {
+  const theme = useTheme();
+
+  return {
+    container: {
+      display: 'flex',
+      flexDirection: 'column',
+      width: '230px',
+      maxHeight: '700px',
+      backgroundColor: ComponentColors.BG_BLACK,
+      borderRadius: theme.spacing(1.5),
+      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      padding: theme.spacing(2),
+      gap: theme.spacing(2),
+      overflow: 'hidden',
+    },
+    scrollableContent: {
+      display: 'flex',
+      flexDirection: 'column',
+      flex: 1,
+      minHeight: 0,
+      overflowY: 'auto',
+      gap: theme.spacing(2),
+      // Hide scrollbar
+      '&::-webkit-scrollbar': {
+        display: 'none',
+      },
+      scrollbarWidth: 'none',
+      msOverflowStyle: 'none',
+    },
+    categoriesContainer: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: theme.spacing(3),
+    },
+  };
+};
 
 const ChartRoomFilters = () => {
   const styles = useChartRoomFiltersStyles();
@@ -76,115 +120,36 @@ const ChartRoomFilters = () => {
 
   return (
     <Box sx={styles.container}>
-      {/* Header */}
-      <Box sx={styles.header}>
-        <Box sx={styles.headerLeft}>
-          <Box sx={styles.filterIcon}>
-            <Icon path={ComponentIcons.FILTER} size={1} />
-          </Box>
-          <Typography sx={styles.filterTitle}>
-            {ComponentLabels.FILTER}
-          </Typography>
-        </Box>
-        <Button sx={styles.clearButton} onClick={handleClearFilters}>
-          {ComponentLabels.CLEAR_FILTERS}
-        </Button>
-      </Box>
+      <FilterHeader onClear={handleClearFilters} />
 
-      {/* Scrollable Content */}
       <Box sx={styles.scrollableContent}>
-        {/* Active Filters Tags */}
-        {activeFilterLabels.length > 0 && (
-          <Box sx={styles.activeFiltersContainer}>
-            {activeFilterLabels.map((filter) => (
-              <Chip
-                key={filter.id}
-                label={filter.label}
-                onDelete={() => handleRemoveFilter(filter.id)}
-                deleteIcon={<Icon path={ComponentIcons.CLOSE} size={0.75} />}
-                sx={styles.activeFilterChip}
-              />
-            ))}
-          </Box>
-        )}
+        <ActiveFilters
+          filters={activeFilterLabels}
+          onRemove={handleRemoveFilter}
+        />
 
-        {/* Filter Categories */}
         <Box sx={styles.categoriesContainer}>
           {filterCategories.map((category) => (
-            <Box key={category.id} sx={styles.categorySection}>
-              <Typography sx={styles.categoryTitle}>
-                {category.label}
-              </Typography>
-              <Box sx={styles.optionsContainer}>
-                {category.options.map((option) => {
-                  const isSelected = selectedFilters.has(option.id);
-                  return (
-                    <Button
-                      key={option.id}
-                      onClick={() => handleFilterToggle(option.id)}
-                      sx={styles.filterOption(isSelected)}
-                    >
-                      {option.label}
-                    </Button>
-                  );
-                })}
-              </Box>
-            </Box>
+            <FilterCategory
+              key={category.id}
+              category={category}
+              selectedFilters={selectedFilters}
+              onToggle={handleFilterToggle}
+            />
           ))}
 
-          {/* Chat Room Section */}
-          <Box sx={styles.categorySection}>
-            <Typography sx={styles.categoryTitle}>
-              {ComponentLabels.CHAT_ROOM}
-            </Typography>
-            <Box sx={styles.chatRoomOptions}>
-              {chatRoomOptions.map((option) => {
-                const isSelected = selectedChatRooms.has(option.id);
-                return (
-                  <Box key={option.id} sx={styles.chatRoomOption}>
-                    <Checkbox
-                      checked={isSelected}
-                      onChange={() => handleChatRoomToggle(option.id)}
-                      sx={styles.checkbox}
-                    />
-                    <Typography sx={styles.chatRoomLabel}>
-                      {option.label}
-                    </Typography>
-                  </Box>
-                );
-              })}
-            </Box>
-          </Box>
+          <ChatRoomSection
+            options={chatRoomOptions}
+            selectedChatRooms={selectedChatRooms}
+            onToggle={handleChatRoomToggle}
+          />
 
-          {/* Dedicated Search Section */}
-          <Box sx={styles.categorySection}>
-            <Typography sx={styles.categoryTitle}>
-              {ComponentLabels.DEDICATED_SEARCH}
-            </Typography>
-            <Box sx={styles.searchContainer}>
-              <SearchField
-                placeholder={ComponentLabels.SEARCH}
-                value={searchValue}
-                onChange={setSearchValue}
-                fullWidth
-              />
-              {searchTags.length > 0 && (
-                <Box sx={styles.tagsContainer}>
-                  {searchTags.map((tag, index) => (
-                    <Chip
-                      key={index}
-                      label={tag}
-                      onDelete={() => handleRemoveTag(tag)}
-                      deleteIcon={
-                        <Icon path={ComponentIcons.CLOSE} size={0.75} />
-                      }
-                      sx={styles.searchTag}
-                    />
-                  ))}
-                </Box>
-              )}
-            </Box>
-          </Box>
+          <DedicatedSearchSection
+            searchValue={searchValue}
+            onSearchChange={setSearchValue}
+            searchTags={searchTags}
+            onRemoveTag={handleRemoveTag}
+          />
         </Box>
       </Box>
     </Box>

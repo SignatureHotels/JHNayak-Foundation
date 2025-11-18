@@ -1,6 +1,12 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
-import { ComponentColors, ChartConfig, ChartLabels, FontSizes, FontWeights } from '../../utils/constants';
+import {
+  ComponentColors,
+  ChartConfig,
+  ChartLabels,
+  FontSizes,
+  FontWeights,
+} from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 const useChartLegendStyles = () => {
@@ -104,4 +110,3 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
 };
 
 export default ChartLegend;
-

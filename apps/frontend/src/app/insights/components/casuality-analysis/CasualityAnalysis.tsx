@@ -6,9 +6,10 @@ import { SectionHeader } from '../../../../components/section-header';
 import {
   upcomingEventsData,
   driverAnalysisData,
-} from '../mock-data/casuality-analysis';
+} from '../../mock-data/casuality-analysis';
 import UpcomingEventsCard from './UpcomingEventsCard';
 import DriverAnalysisCard from './DriverAnalysisCard';
+import CasualityChart from './CasualityChart';
 
 const useCasualityAnalysisStyles = () => {
   const theme = useTheme();
@@ -36,6 +37,8 @@ const useCasualityAnalysisStyles = () => {
       padding: theme.spacing(2),
       borderRadius: theme.spacing(1.5),
       border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      display: 'flex',
+      flexDirection: 'column',
     },
     rightSection: {
       ...commonStyles.flexColumnGap(2),
@@ -55,7 +58,7 @@ const CasualityAnalysis = () => {
       <Box sx={styles.contentWrapper}>
         {/* Left Section - Large wide box */}
         <CardLayout variant="black" sx={styles.leftSection}>
-          <Box />
+          <CasualityChart />
         </CardLayout>
 
         {/* Right Section - Two stacked boxes */}

@@ -2,7 +2,7 @@ import { Box, useTheme } from '@mui/material';
 import {
   correlationHeatmapData,
   correlationLabels,
-} from '../mock-data/correlation-heatmap';
+} from '../../mock-data/correlation-heatmap';
 import { ComponentColors, ChartLabels } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';

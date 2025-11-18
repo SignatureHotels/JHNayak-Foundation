@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { useNavigate } from 'react-router';
 import Icon from '@mdi/react';
-import { useSectionHeaderStyles } from './SectionHeader.styles';
 import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SharedSectionHeader from '../../../../components/section-header/SectionHeader';
@@ -13,8 +12,56 @@ import {
 } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 
-const SectionHeader = () => {
+const useSectionHeaderStyles = () => {
   const theme = useTheme();
+
+  return {
+    container: {
+      width: '100%',
+      backgroundColor: themeColors.grey2,
+      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderRadius: theme.spacing(1),
+      padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
+      marginBottom: theme.spacing(0.2),
+      marginTop: theme.spacing(0.1),
+    },
+    leftSection: {
+      display: 'flex',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing(1),
+      cursor: 'pointer',
+      flexShrink: 0,
+      '&:hover': {
+        opacity: 0.8,
+      },
+    },
+    backIcon: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      '& svg': {
+        color: ComponentColors.TEXT_WHITE,
+      },
+    },
+    title: {
+      color: ComponentColors.TEXT_WHITE,
+      fontSize: '20px',
+      fontWeight: 600,
+      lineHeight: 1.25,
+    },
+    rightSection: {
+      display: 'flex',
+      alignItems: 'center',
+      minWidth: '300px',
+      maxWidth: '400px',
+      flexShrink: 0,
+      justifyContent: 'flex-end',
+    },
+  };
+};
+
+const SectionHeader = () => {
   const styles = useSectionHeaderStyles();
   const navigate = useNavigate();
   const [searchValue, setSearchValue] = useState('');
@@ -32,16 +79,6 @@ const SectionHeader = () => {
     if (e.key === 'Enter') {
       handleSearch();
     }
-  };
-
-  const containerStyles = {
-    width: '100%',
-    backgroundColor: themeColors.grey2,
-    border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-    borderRadius: theme.spacing(1),
-    padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
-    marginBottom: theme.spacing(0.2),
-    marginTop: theme.spacing(0.1),
   };
 
   const leftComponent = (
@@ -70,7 +107,7 @@ const SectionHeader = () => {
   );
 
   return (
-    <CardLayout variant="grey" marginBottom={3} sx={containerStyles}>
+    <CardLayout variant="grey" marginBottom={3} sx={styles.container}>
       <SharedSectionHeader
         leftComponent={leftComponent}
         rightComponent={rightComponent}

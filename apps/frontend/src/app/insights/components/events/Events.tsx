@@ -1,5 +1,5 @@
 import { Box, useTheme } from '@mui/material';
-import { eventsData } from '../mock-data/events';
+import { eventsData } from '../../mock-data/events';
 import { ComponentColors, ComponentLabels } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';

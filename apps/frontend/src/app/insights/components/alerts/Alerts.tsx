@@ -1,5 +1,5 @@
 import { Box, useTheme } from '@mui/material';
-import { alertsData } from '../mock-data/alerts';
+import { alertsData } from '../../mock-data/alerts';
 import { ComponentColors, ComponentLabels } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';

@@ -120,6 +120,21 @@ export const ChartConfig = {
     GRID_LINE_COLOR: 'rgba(255, 255, 255, 0.08)',
     AXIS_LABEL_COLOR: 'rgba(255, 255, 255, 0.7)',
   },
+  CASUALITY_CHART: {
+    HEIGHT: 322,
+    // Left Y-axis range (same as RSI)
+    LEFT_Y_AXIS_MIN: 4,
+    LEFT_Y_AXIS_MAX: 8,
+    // Right Y-axis range (Percentage)
+    RIGHT_Y_AXIS_MIN: 20,
+    RIGHT_Y_AXIS_MAX: 70,
+    // Colors
+    CAUSALITY_1_COLOR: '#4A90E2', // Blue
+    CAUSALITY_2_COLOR: '#0FEDBE', // Green
+    CAUSALITY_3_COLOR: '#FF9800', // Orange
+    GRID_LINE_COLOR: 'rgba(255, 255, 255, 0.08)',
+    AXIS_LABEL_COLOR: 'rgba(255, 255, 255, 0.7)',
+  },
 } as const;
 
 export const ChartLabels = {
@@ -135,5 +150,12 @@ export const ChartLabels = {
   PRICE: 'Price',
   CORRELATION_HEATMAP: 'Correlation Heatmap',
   VOLATILITY_VS_BENCHMARK: 'Volatility VS Benchmark',
+} as const;
+
+// Volatility RSI title values
+export const VOLATILITY_RSI_TITLE = {
+  PERIOD: 14,
+  FOREX: 62,
+  HSI: 56,
 } as const;
 
