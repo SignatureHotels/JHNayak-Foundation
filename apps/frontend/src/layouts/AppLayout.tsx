@@ -1,5 +1,6 @@
 import { Box } from '@mui/material';
 import Navbar from '../components/navbar/Navbar';
+import NavigationTab from '../components/navigation-tab/NavigationTab';
 import { Outlet } from 'react-router';
 
 const useAppLayoutStyles = () => {
@@ -12,6 +13,17 @@ const useAppLayoutStyles = () => {
       zIndex: 1000,
       width: '100%',
     },
+    navigationTab: {
+      position: 'fixed',
+      top: '64px',
+      left: 0,
+      right: 0,
+      zIndex: 999,
+      width: '100%',
+    },
+    content: {
+      marginTop: '144px',
+    },
   };
 };
 
@@ -22,7 +34,10 @@ export const AppLayout = () => {
       <Box sx={styles.navbar}>
         <Navbar />
       </Box>
-      <Box mt={8}>
+      <Box sx={styles.navigationTab}>
+        <NavigationTab />
+      </Box>
+      <Box sx={styles.content}>
         <Outlet />
       </Box>
     </Box>
