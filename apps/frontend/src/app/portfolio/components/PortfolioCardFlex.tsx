@@ -3,28 +3,26 @@ import PortfolioCard from './PortfolioCard';
 
 const PortfolioCardFlex = () => {
   return (
-    <Grid container columns={15} spacing={2}>
-      <Grid size={{ xs: 15, md: 9, lg: 5, xl: 3 }}>
+    <Grid container spacing={2} marginTop={3}>
+      <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2, xl: 2 }}>
         <PortfolioCard title="$13.6M" content="Your Portfolio" />
       </Grid>
-      <Grid size={{ xs: 15, md: 9, lg: 5, xl: 3 }}>
+      <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2, xl: 2 }}>
         <PortfolioCard
           titleVariant="positive"
           title="+312K"
           titleSubtext={
-            <>
-              <Typography variant="body2" color={'greenText'}>
-                15%
-              </Typography>
-            </>
+            <Typography variant="body2" color={'greenText'}>
+              15%
+            </Typography>
           }
           content="Daily Profit/Loss"
         />
       </Grid>
-      <Grid size={{ xs: 15, md: 9, lg: 5, xl: 3 }}>
+      <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2, xl: 2 }}>
         <PortfolioCard title="12%" content="Total Returns" />
       </Grid>
-      <Grid size={{ xs: 15, md: 9, lg: 5, xl: 3 }}>
+      <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3, xl: 3 }}>
         <PortfolioCard
           titleVariant="positive"
           title="0.41"
@@ -32,7 +30,7 @@ const PortfolioCardFlex = () => {
           content="Sentiment Index"
         />
       </Grid>
-      <Grid size={{ xs: 15, md: 9, lg: 5, xl: 3 }}>
+      <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3, xl: 3 }}>
         <PortfolioCard
           title="120"
           titleSubtext="12+ Sector"

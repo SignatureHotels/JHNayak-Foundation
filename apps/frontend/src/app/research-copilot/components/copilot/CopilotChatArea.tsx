@@ -10,7 +10,7 @@ const useCopilotChatAreaStyles = () => {
     root: {
       flex: 1,
       height: '100%',
-      minHeight: '470px',
+      minHeight: '530px',
       backgroundColor: themeColors.black,
       borderRadius: theme.spacing(1),
       paddingTop: 0,

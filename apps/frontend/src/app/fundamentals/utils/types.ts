@@ -1,0 +1,102 @@
+export interface FundamentalMetric {
+  label: string;
+  value: string;
+}
+
+export interface FundamentalCardData {
+  title: string;
+  metrics: FundamentalMetric[];
+}
+
+export interface FundamentalCardsData {
+  cards: FundamentalCardData[];
+}
+
+export interface PriceChartDataPoint {
+  month: string;
+  price: number;
+}
+
+export interface PriceChartData {
+  currentPrice: number;
+  priceChange: number;
+  chartData: PriceChartDataPoint[];
+}
+
+export interface BarChartDataPoint {
+  quarter: string;
+  revenue: number;
+  label?: string;
+}
+
+export interface BarChartData {
+  currentValue: number;
+  valueChange: number;
+  chartData: BarChartDataPoint[];
+}
+
+export interface GroupedBarChartDataPoint {
+  quarter: string;
+  values: number[];
+  labels?: string[];
+}
+
+export interface GroupedBarChartData {
+  currentValue: number;
+  valueChange: number;
+  chartData: GroupedBarChartDataPoint[];
+}
+
+export interface StackedBarChartDataPoint {
+  month: string;
+  cash: number;
+  debt: number;
+}
+
+export interface StackedBarChartData {
+  chartData: StackedBarChartDataPoint[];
+}
+
+export interface EarningsOutlookPeriod {
+  period: string;
+  numberOfEstimates: number;
+  avgEstimate: number;
+  lowEstimate: number;
+  highEstimate: number;
+}
+
+export interface EarningsOutlookType {
+  currentQtr: EarningsOutlookPeriod;
+  currentYear: EarningsOutlookPeriod;
+  nextYear: EarningsOutlookPeriod;
+}
+
+export interface EarningsOutlookData {
+  peRatio: EarningsOutlookType;
+  sales: EarningsOutlookType;
+}
+
+export interface InsiderTradingTransaction {
+  name: string;
+  date: string;
+  type: 'Buy' | 'Sale';
+  price: number;
+  transacted: number;
+  value: number;
+}
+
+export interface CompanyInsiderTradingData {
+  transactions: InsiderTradingTransaction[];
+}
+
+export interface CompanyProfileData {
+  chairman: string;
+  website: string;
+  sector: string;
+  industry: string;
+  fullTimeEmployees: number;
+  beta: number;
+  piotroskiScore: number;
+  piotroskiRating: string;
+  description: string;
+}

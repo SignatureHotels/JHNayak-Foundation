@@ -8,6 +8,14 @@ export interface StockData {
   volume_30d: 'Low' | 'Medium' | 'High';
   sentiment: number;
   flag: string;
+  comparisonMetrics?: Record<string, number | string>;
+}
+
+export interface ComparisonMetric {
+  key: string;
+  label: string;
+  format: (value: number | string) => string;
+  industryAverage: string;
 }
 
 export interface NewsData {

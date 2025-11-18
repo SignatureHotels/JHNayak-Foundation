@@ -69,5 +69,8 @@ export const useCommonStyles = () => {
     paddingRight: (paddingRight: number) => ({
       paddingRight: theme.spacing(paddingRight),
     }),
+    backgroundColor: (color: string) => ({
+      backgroundColor: color,
+    }),
   };
 };

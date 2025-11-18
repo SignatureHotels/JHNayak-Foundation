@@ -9,12 +9,16 @@ export const useSearchFieldStyles = () => {
     root: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
-      backgroundColor: themeColors.grey2,
-      borderRadius: theme.spacing(1),
-      ...commonStyles.padding(1),
+      padding: `${theme.spacing(0.5)} ${theme.spacing(1)} !important`,
+      height: '36px',
+      minHeight: '36px',
     },
     leftIcon: {
       color: themeColors.textSecondary,
+      padding: theme.spacing(0.5),
+      minWidth: 'auto',
+      width: 'auto',
+      height: 'auto',
     },
     inputField: {
       '& .MuiOutlinedInput-root': {
@@ -38,12 +42,20 @@ export const useSearchFieldStyles = () => {
       },
     },
     rightIcon: {
-      color: themeColors.lightBlue,
+      backgroundColor: themeColors.grey3,
+      color: themeColors.white,
+      borderRadius: theme.spacing(0.75),
+      padding: theme.spacing(0.5),
+      minWidth: 'auto',
+      width: '32px',
+      height: '32px',
       '&:disabled': {
         color: themeColors.textSecondary,
+        backgroundColor: themeColors.grey2,
       },
       '&:hover:not(:disabled)': {
         backgroundColor: themeColors.grey3,
+        opacity: 0.9,
       },
     },
   };

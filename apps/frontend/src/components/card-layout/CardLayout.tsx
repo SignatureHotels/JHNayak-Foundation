@@ -1,4 +1,4 @@
-import { Box, useTheme } from '@mui/material';
+import { Box, useTheme, SxProps, Theme } from '@mui/material';
 import {} from '@mui/system/style';
 import { useCardLayoutStyles } from './CardLayout.styles';
 
@@ -9,6 +9,8 @@ export interface CardLayoutProps {
   marginTop?: number;
   marginBottom?: number;
   height?: string | number;
+  sx?: SxProps<Theme>;
+  onClick?: () => void;
 }
 
 const CardLayout: React.FC<CardLayoutProps> = ({
@@ -18,25 +20,26 @@ const CardLayout: React.FC<CardLayoutProps> = ({
   marginTop,
   marginBottom,
   height,
+  sx,
+  onClick,
 }) => {
   const styles = useCardLayoutStyles(variant, width, {
     marginTop,
     marginBottom,
   });
   const theme = useTheme();
+  const sxStyles = {
+    ...styles.root,
+    ...(marginTop && { marginTop: theme.spacing(marginTop) }),
+    ...(marginBottom && { marginBottom: theme.spacing(marginBottom) }),
+    ...(height && {
+      height: typeof height === 'number' ? theme.spacing(height) : height,
+    }),
+    ...sx,
+  } as SxProps<Theme>;
+
   return (
-    <Box
-      sx={{
-        ...styles.root,
-        marginTop: marginTop ? theme.spacing(marginTop) : 0,
-        marginBottom: marginBottom ? theme.spacing(marginBottom) : 0,
-        height: height
-          ? typeof height === 'number'
-            ? theme.spacing(height)
-            : height
-          : 'auto',
-      }}
-    >
+    <Box onClick={onClick} sx={sxStyles}>
       {children}
     </Box>
   );

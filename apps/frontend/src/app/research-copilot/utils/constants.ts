@@ -11,10 +11,11 @@ import {
   mdiDownload,
   mdiFileDocument,
   mdiMicrosoftExcel,
+  mdiContentCopy,
 } from '@mdi/js';
 
 export const CHART_COLORS = {
-  primary: '#FF9800', // Orange for bars
+  primary: '#FF8A00', // Orange for bars
   background: '#0A0A0A',
 };
 
@@ -33,10 +34,25 @@ export const ICONS = {
   download: mdiDownload,
   pdf: mdiFileDocument,
   excel: mdiMicrosoftExcel,
+  copy: mdiContentCopy,
+};
+
+export const ComponentIcons = {
+  ZOOM_IN: mdiMagnifyPlus,
+  ZOOM_OUT: mdiMagnifyMinus,
+  COPY: mdiContentCopy,
+  FULLSCREEN: mdiArrowTopLeftBottomRight,
+  PENCIL: mdiPencil,
+};
+
+export const ComponentColors = {
+  TEXT_WHITE: '#FFFFFF',
 };
 
 export const ComponentLabels = {
   GROWTH_PER_YEAR: 'Growth Per Year',
+  EXECUTIVE_SUMMARY: 'Executive summary',
+  AI_SUGGESTION: 'AI Suggestion',
 };
 
 export const ChartConfig = {

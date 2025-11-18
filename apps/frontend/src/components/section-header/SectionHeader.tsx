@@ -3,13 +3,15 @@ import { ReactNode } from 'react';
 import { useSectionHeaderStyles } from './Sectionheader.styles';
 
 interface SectionHeaderProps {
-  title: string;
+  title?: string | ReactNode;
+  leftComponent?: ReactNode;
   rightComponent?: ReactNode;
   innerHeader?: boolean;
 }
 
 const SectionHeader: React.FC<SectionHeaderProps> = ({
   title,
+  leftComponent,
   rightComponent,
   innerHeader = false,
 }) => {
@@ -17,9 +19,17 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
   return (
     <Box sx={styles.root}>
       <Box>
-        <Typography variant={innerHeader ? 'h4' : 'h3'} color="whiteText">
-          {title}
-        </Typography>
+        {leftComponent ? (
+          leftComponent
+        ) : title ? (
+          typeof title === 'string' ? (
+            <Typography variant={innerHeader ? 'h4' : 'h3'} color="whiteText">
+              {title}
+            </Typography>
+          ) : (
+            title
+          )
+        ) : null}
       </Box>
       <Box>{rightComponent}</Box>
     </Box>
