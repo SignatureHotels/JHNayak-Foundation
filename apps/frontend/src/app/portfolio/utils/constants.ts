@@ -1,4 +1,4 @@
-import { mdiCash, mdiClockTimeTwoOutline } from '@mdi/js';
+import { mdiCash, mdiClockTimeTwoOutline, mdiChevronDown, mdiCheck, mdiClose, mdiPlus, mdiCompareHorizontal, mdiDownload } from '@mdi/js';
 
 export enum Flags {
   EARNINGS = 'Earnings',
@@ -10,4 +10,25 @@ export const FlagIconMap = {
   [Flags.EARNINGS]: mdiCash,
   [Flags.VOLUME_SPIKE]: mdiCash,
   [Flags.POLICY_RISK]: mdiClockTimeTwoOutline,
+};
+
+export const ComponentIcons = {
+  CHEVRON_DOWN: mdiChevronDown,
+  CHECK: mdiCheck,
+  CLOSE: mdiClose,
+  PLUS: mdiPlus,
+  COMPARE_STOCKS: mdiCompareHorizontal,
+  DOWNLOAD: mdiDownload,
+};
+
+export const ComponentLabels = {
+  COMPARE_STOCKS: 'Compare Stocks',
+  DOWNLOAD: 'Download',
+  METRIC: 'Metric',
+  INDUSTRY_AVERAGE: 'Industry Average',
+  NO_DATA: 'N/A',
+};
+
+export const ComponentColors = {
+  ICON_PRIMARY: '#FFFFFF',
 };

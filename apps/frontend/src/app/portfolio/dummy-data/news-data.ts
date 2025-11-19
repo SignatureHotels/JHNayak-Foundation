@@ -20,4 +20,10 @@ export const newsData: NewsData[] = [
     date: new Date(),
     trend: 'neutral',
   },
+  {
+    title: 'Amazon Stock Falls as Cloud Revenue Misses Estimates',
+    source: 'The Verge',
+    date: new Date(),
+    trend: 'neutral',
+  },
 ];

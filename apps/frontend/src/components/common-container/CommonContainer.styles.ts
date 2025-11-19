@@ -11,6 +11,7 @@ export const useCommonContainerStyles = () => {
       overflow: 'hidden',
       paddingTop: theme.spacing(paddingTop),
       paddingBottom: theme.spacing(paddingBottom),
+      
       ...(hFull && {
         height: '100%',
       }),

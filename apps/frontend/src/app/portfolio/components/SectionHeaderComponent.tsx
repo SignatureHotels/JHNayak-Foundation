@@ -1,21 +1,64 @@
-import { Button, Stack } from '@mui/material';
-import LastTimeIndicator from './LastTimeIndicator';
-import { mdiFilterOutline } from '@mdi/js';
+import { useState } from 'react';
+import { Button, Stack, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
+import { useCommonStyles } from '../../../assets/styles/commonStyles';
+import { themeColors } from '../../../theme/palette';
+import { ComponentIcons } from '../utils/constants';
+import CountryDropdown from './country-dropdown/CountryDropdown';
+import CurrencyDropdown from './currency-dropdown/CurrencyDropdown';
+import { NewPortfolioModal } from './newportfolio-modal';
+
+const useSectionHeaderComponentStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    newPortfolioButton: {
+      border: `1px solid ${themeColors.lightBlue}`,
+      color: themeColors.lightBlue,
+      borderRadius: theme.spacing(1),
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1),
+      textTransform: 'none' as const,
+      backgroundColor: 'transparent',
+      '&:hover': {
+        backgroundColor: 'rgba(79, 195, 247, 0.1)',
+        border: `1px solid ${themeColors.lightBlue}`,
+      },
+      '& .MuiSvgIcon-root': {
+        color: themeColors.lightBlue,
+      },
+    },
+  };
+};
 
 const SectionHeaderComponent = () => {
+  const [modalOpen, setModalOpen] = useState(false);
+  const styles = useSectionHeaderComponentStyles();
+
+  const handleOpenModal = () => {
+    setModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setModalOpen(false);
+  };
+
   return (
-    <Stack direction="row" gap={2}>
-      <LastTimeIndicator />
-      <Button
-        startIcon={<Icon path={mdiFilterOutline} size={1} color="#FFFFFF" />}
-        variant="text"
-        color="fairButton"
-        size="small"
-      >
-        Filter
-      </Button>
-    </Stack>
+    <>
+      <Stack direction="row" gap={2} alignItems="center">
+        <Button
+          startIcon={<Icon path={ComponentIcons.PLUS} size={1} />}
+          sx={styles.newPortfolioButton}
+          onClick={handleOpenModal}
+        >
+          New Portfolio
+        </Button>
+        <CountryDropdown />
+        <CurrencyDropdown />
+      </Stack>
+      <NewPortfolioModal open={modalOpen} onClose={handleCloseModal} />
+    </>
   );
 };
 

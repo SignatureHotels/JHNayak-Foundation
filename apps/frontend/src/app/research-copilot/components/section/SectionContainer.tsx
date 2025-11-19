@@ -16,7 +16,7 @@ const useSectionContainerStyles = () => {
     },
     leftContainer: {
       flex: 1,
-      backgroundColor: themeColors.black,
+      ...commonStyles.backgroundColor(themeColors.grey1),
       borderRadius: theme.spacing(2), // 2px
       border: `1px solid ${themeColors.grey3}`,
       display: 'flex',
