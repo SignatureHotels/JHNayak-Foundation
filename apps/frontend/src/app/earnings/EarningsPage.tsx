@@ -1,17 +1,35 @@
-import { useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { useState, lazy, Suspense } from 'react';
+import { Box, Typography, CircularProgress } from '@mui/material';
 import { useNavigate } from 'react-router';
 import Icon from '@mdi/react';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import SectionHeader from '../../components/section-header/SectionHeader';
 import { SearchField } from '../../components/search-field';
-import FilterSection from './components/filter-section/FilterSection';
-import Stocks from './components/stocks/Stocks';
 import { useEarningsPageStyles } from './EarningsPage.styles';
 import { ComponentIcons, ComponentLabels } from './utils/constants';
 import { themeColors } from '../../theme/palette';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { FilterState } from './utils/types';
+
+// Lazy load components
+const FilterSection = lazy(
+  () => import('./components/filter-section/FilterSection')
+);
+const Stocks = lazy(() => import('./components/stocks/Stocks'));
+
+// Loading fallback component
+const ComponentLoadingFallback = () => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      minHeight: '200px',
+    }}
+  >
+    <CircularProgress />
+  </Box>
+);
 
 const EarningsPage = () => {
   const styles = useEarningsPageStyles();
@@ -113,8 +131,12 @@ const EarningsPage = () => {
             leftComponent={leftComponent}
             rightComponent={rightComponent}
           />
-          <FilterSection filters={filters} onFiltersChange={updateFilters} />
-          <Stocks filters={filters} />
+          <Suspense fallback={<ComponentLoadingFallback />}>
+            <FilterSection filters={filters} onFiltersChange={updateFilters} />
+          </Suspense>
+          <Suspense fallback={<ComponentLoadingFallback />}>
+            <Stocks filters={filters} />
+          </Suspense>
         </Box>
       </CommonContainer>
     </Box>

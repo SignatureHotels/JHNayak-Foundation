@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, lazy, Suspense } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import {
   ModuleRegistry,
@@ -16,10 +16,13 @@ import VolumeCellRenderer from './VolumeCellRenderer';
 import FlagCellRenderer from './FlagCellRenderer';
 import SentimentCellRenderer from './SentimentCellRenderer';
 import { SectionHeader } from '../../../../components';
-import { Box, Button } from '@mui/material';
+import { Box, Button, CircularProgress } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiCompareHorizontal } from '@mdi/js';
-import CompareStocksModal from '../compare-stocks/CompareStocksModal';
+
+const CompareStocksModal = lazy(
+  () => import('../compare-stocks/CompareStocksModal')
+);
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -221,11 +224,28 @@ const StocksGrid = () => {
           headerHeight={48}
         />
       </Box>
-      <CompareStocksModal
-        open={compareModalOpen}
-        onClose={handleCloseModal}
-        selectedStocks={selectedStocks}
-      />
+      {compareModalOpen && (
+        <Suspense
+          fallback={
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                minHeight: '200px',
+              }}
+            >
+              <CircularProgress />
+            </Box>
+          }
+        >
+          <CompareStocksModal
+            open={compareModalOpen}
+            onClose={handleCloseModal}
+            selectedStocks={selectedStocks}
+          />
+        </Suspense>
+      )}
     </CardLayout>
   );
 };

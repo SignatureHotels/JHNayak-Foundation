@@ -1,13 +1,29 @@
-import { useState } from 'react';
-import { Box, useTheme } from '@mui/material';
+import { useState, lazy, Suspense } from 'react';
+import { Box, useTheme, CircularProgress } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { themeColors } from '../../theme/palette';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import SectionHeader from './components/transcripts-header/Header';
-import MicroPort from './components/microport/MicroPort';
-import Summary from './components/summary/Summary';
 import { QuarterlyReport } from './utils/types';
 import { quarterlyReportsData } from './mock-data/quarterly-reports';
+
+// Lazy load components
+const MicroPort = lazy(() => import('./components/microport/MicroPort'));
+const Summary = lazy(() => import('./components/summary/Summary'));
+
+// Loading fallback component
+const ComponentLoadingFallback = () => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      minHeight: '400px',
+    }}
+  >
+    <CircularProgress />
+  </Box>
+);
 
 const useTransriptsPageStyles = () => {
   const theme = useTheme();
@@ -58,11 +74,15 @@ const TransriptsPage = () => {
         <Box sx={styles.contentContainer}>
           <SectionHeader />
           <Box sx={styles.mainContent}>
-            <MicroPort
-              selectedReport={selectedReport}
-              onReportSelect={handleReportSelect}
-            />
-            <Summary selectedReport={selectedReport} />
+            <Suspense fallback={<ComponentLoadingFallback />}>
+              <MicroPort
+                selectedReport={selectedReport}
+                onReportSelect={handleReportSelect}
+              />
+            </Suspense>
+            <Suspense fallback={<ComponentLoadingFallback />}>
+              <Summary selectedReport={selectedReport} />
+            </Suspense>
           </Box>
         </Box>
       </CommonContainer>

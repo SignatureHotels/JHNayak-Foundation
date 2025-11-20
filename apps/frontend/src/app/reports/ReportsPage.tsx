@@ -1,10 +1,27 @@
-import { Box, useTheme } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box, useTheme, CircularProgress } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { themeColors } from '../../theme/palette';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import ReportHeader from './components/reports-header/ReportHeader';
-import ReportsCards from './components/reports-cards/ReportsCards';
-import ReportSummary from './components/report-summary/ReportSummary';
+
+// Lazy load components
+const ReportsCards = lazy(() => import('./components/reports-cards/ReportsCards'));
+const ReportSummary = lazy(() => import('./components/report-summary/ReportSummary'));
+
+// Loading fallback component
+const ComponentLoadingFallback = () => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      minHeight: '400px',
+    }}
+  >
+    <CircularProgress />
+  </Box>
+);
 
 const useReportsPageStyles = () => {
   const theme = useTheme();
@@ -65,10 +82,14 @@ const ReportsPage = () => {
           </Box>
           <Box sx={styles.reportsContainer}>
             <Box sx={styles.leftColumn}>
-              <ReportsCards />
+              <Suspense fallback={<ComponentLoadingFallback />}>
+                <ReportsCards />
+              </Suspense>
             </Box>
             <Box sx={styles.rightColumn}>
-              <ReportSummary />
+              <Suspense fallback={<ComponentLoadingFallback />}>
+                <ReportSummary />
+              </Suspense>
             </Box>
           </Box>
         </Box>

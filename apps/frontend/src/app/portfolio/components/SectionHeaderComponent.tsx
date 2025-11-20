@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Button, Stack, useTheme } from '@mui/material';
+import { useState, lazy, Suspense } from 'react';
+import { Button, Stack, useTheme, CircularProgress, Box } from '@mui/material';
 import Icon from '@mdi/react';
 import { useCommonStyles } from '../../../assets/styles/commonStyles';
 import { themeColors } from '../../../theme/palette';
 import { ComponentIcons } from '../utils/constants';
 import CountryDropdown from './country-dropdown/CountryDropdown';
 import CurrencyDropdown from './currency-dropdown/CurrencyDropdown';
-import { NewPortfolioModal } from './newportfolio-modal';
+
+const NewPortfolioModal = lazy(() => import('./newportfolio-modal/NewPortfolioModal'));
 
 const useSectionHeaderComponentStyles = () => {
   const theme = useTheme();
@@ -57,7 +58,24 @@ const SectionHeaderComponent = () => {
         <CountryDropdown />
         <CurrencyDropdown />
       </Stack>
-      <NewPortfolioModal open={modalOpen} onClose={handleCloseModal} />
+      {modalOpen && (
+        <Suspense
+          fallback={
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                minHeight: '200px',
+              }}
+            >
+              <CircularProgress />
+            </Box>
+          }
+        >
+          <NewPortfolioModal open={modalOpen} onClose={handleCloseModal} />
+        </Suspense>
+      )}
     </>
   );
 };

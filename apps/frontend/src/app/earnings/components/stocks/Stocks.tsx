@@ -1,17 +1,21 @@
-import { useMemo, useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { useMemo, useState, lazy, Suspense } from 'react';
+import { Box, Typography, useTheme, CircularProgress } from '@mui/material';
 import {
   generateEarningsDataForWeek,
   DayData,
   StockCard,
 } from '../../mock-data/StockData';
 import { FilterState } from '../../utils/types';
-import CompanyEarningModal from '../company-earnings/CompanyEarningModal';
 import { generateCompanyEarningsData } from '../company-earnings/CompanyEarningsData';
 import { CardLayout } from '../../../../components/card-layout';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { ComponentColors, ComponentLabels } from '../../utils/constants';
+
+// Lazy load modal
+const CompanyEarningModal = lazy(
+  () => import('../company-earnings/CompanyEarningModal')
+);
 
 interface StocksProps {
   filters: FilterState;
@@ -346,12 +350,27 @@ const Stocks = ({ filters }: StocksProps) => {
         </Box>
       </Box>
 
-      {selectedStock && (
-        <CompanyEarningModal
-          open={modalOpen}
-          onClose={handleCloseModal}
-          earningsData={generateCompanyEarningsData(selectedStock)}
-        />
+      {selectedStock && modalOpen && (
+        <Suspense
+          fallback={
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                minHeight: '200px',
+              }}
+            >
+              <CircularProgress />
+            </Box>
+          }
+        >
+          <CompanyEarningModal
+            open={modalOpen}
+            onClose={handleCloseModal}
+            earningsData={generateCompanyEarningsData(selectedStock)}
+          />
+        </Suspense>
       )}
     </>
   );

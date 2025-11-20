@@ -1,14 +1,31 @@
-import { Box, useTheme } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box, useTheme, CircularProgress } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { themeColors } from '../../theme/palette';
 import SectionHeader from './components/section-header/SectionHeader';
-import ChartRoomFilters from './components/chartroom-filters/ChartRoomFilters';
-import FilterSection from './components/filter-section/FilterSection';
-import SentimentScore from './components/sentiment-score/SentimentScore';
-import ActiveChartBox from './components/active-chartbox/ActiveChartBox';
-import Alerts from './components/alerts/Alerts';
-import WordCloud from './components/word-cloud/WordCloud';
-import AIChartBot from './components/ai-chartbot/AIChartBot';
+
+// Lazy load components
+const ChartRoomFilters = lazy(() => import('./components/chartroom-filters/ChartRoomFilters'));
+const FilterSection = lazy(() => import('./components/filter-section/FilterSection'));
+const SentimentScore = lazy(() => import('./components/sentiment-score/SentimentScore'));
+const ActiveChartBox = lazy(() => import('./components/active-chartbox/ActiveChartBox'));
+const Alerts = lazy(() => import('./components/alerts/Alerts'));
+const WordCloud = lazy(() => import('./components/word-cloud/WordCloud'));
+const AIChartBot = lazy(() => import('./components/ai-chartbot/AIChartBot'));
+
+// Loading fallback component
+const ComponentLoadingFallback = () => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      minHeight: '200px',
+    }}
+  >
+    <CircularProgress />
+  </Box>
+);
 
 const useChartRoomListeningStyles = () => {
   const theme = useTheme();
@@ -83,21 +100,35 @@ const ChartRoomListeningPage = () => {
         <Box sx={styles.contentContainer}>
           <SectionHeader />
           <Box sx={styles.mainContent}>
-            <ChartRoomFilters />
+            <Suspense fallback={<ComponentLoadingFallback />}>
+              <ChartRoomFilters />
+            </Suspense>
             <Box sx={styles.rightContent}>
-              <FilterSection />
+              <Suspense fallback={<ComponentLoadingFallback />}>
+                <FilterSection />
+              </Suspense>
               <Box sx={styles.bottomRightContent}>
                 <Box sx={styles.topRow}>
                   <Box sx={styles.leftColumn}>
-                    <SentimentScore />
-                    <WordCloud />
+                    <Suspense fallback={<ComponentLoadingFallback />}>
+                      <SentimentScore />
+                    </Suspense>
+                    <Suspense fallback={<ComponentLoadingFallback />}>
+                      <WordCloud />
+                    </Suspense>
                   </Box>
                   <Box sx={styles.rightColumn}>
-                    <ActiveChartBox />
-                    <Alerts />
+                    <Suspense fallback={<ComponentLoadingFallback />}>
+                      <ActiveChartBox />
+                    </Suspense>
+                    <Suspense fallback={<ComponentLoadingFallback />}>
+                      <Alerts />
+                    </Suspense>
                   </Box>
                 </Box>
-                <AIChartBot />
+                <Suspense fallback={<ComponentLoadingFallback />}>
+                  <AIChartBot />
+                </Suspense>
               </Box>
             </Box>
           </Box>

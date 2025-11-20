@@ -1,15 +1,32 @@
-import { Box, useTheme } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box, useTheme, CircularProgress } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { themeColors } from '../../theme/palette';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import FundamentalHeader from './components/fundamental-header/FundamentalHeader';
-import FundamentalCards from './components/fundamental-cards/FundamentalCards';
-import FundamentalCharts from './components/fundamental-charts/FundamentalCharts';
-import EarningsOutlook from './components/earnings-outlook/EarningsOutlook';
-import CompanyInsider from './components/company-insider-trading/CompanyInsider';
-import CompanyProfile from './components/company-profile/CompanyProfile';
-import CompetitiveAnalysis from './components/competitive-analysis/CompetitiveAnalysis';
-import RiskAnalysis from './components/risk-analysis/RiskAnalysis';
+
+// Lazy load components
+const FundamentalCards = lazy(() => import('./components/fundamental-cards/FundamentalCards'));
+const FundamentalCharts = lazy(() => import('./components/fundamental-charts/FundamentalCharts'));
+const EarningsOutlook = lazy(() => import('./components/earnings-outlook/EarningsOutlook'));
+const CompanyInsider = lazy(() => import('./components/company-insider-trading/CompanyInsider'));
+const CompanyProfile = lazy(() => import('./components/company-profile/CompanyProfile'));
+const CompetitiveAnalysis = lazy(() => import('./components/competitive-analysis/CompetitiveAnalysis'));
+const RiskAnalysis = lazy(() => import('./components/risk-analysis/RiskAnalysis'));
+
+// Loading fallback component
+const ComponentLoadingFallback = () => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      minHeight: '300px',
+    }}
+  >
+    <CircularProgress />
+  </Box>
+);
 
 const useFundamentalsPageStyles = () => {
   const theme = useTheme();
@@ -98,26 +115,40 @@ const FundamentalsPage = () => {
               <FundamentalHeader />
             </Box>
             <Box sx={styles.cardsWrapper}>
-              <FundamentalCards />
+              <Suspense fallback={<ComponentLoadingFallback />}>
+                <FundamentalCards />
+              </Suspense>
             </Box>
             <Box sx={styles.chartsWrapper}>
-              <FundamentalCharts />
+              <Suspense fallback={<ComponentLoadingFallback />}>
+                <FundamentalCharts />
+              </Suspense>
             </Box>
             <Box sx={styles.bottomSection}>
               <Box sx={styles.earningsOutlookWrapper}>
-                <EarningsOutlook />
-                <CompanyInsider />
+                <Suspense fallback={<ComponentLoadingFallback />}>
+                  <EarningsOutlook />
+                </Suspense>
+                <Suspense fallback={<ComponentLoadingFallback />}>
+                  <CompanyInsider />
+                </Suspense>
               </Box>
               <Box sx={styles.rightSection}>
-                <CompanyProfile />
+                <Suspense fallback={<ComponentLoadingFallback />}>
+                  <CompanyProfile />
+                </Suspense>
               </Box>
             </Box>
             <Box sx={styles.analysisSection}>
               <Box sx={styles.analysisLeft}>
-                <CompetitiveAnalysis />
+                <Suspense fallback={<ComponentLoadingFallback />}>
+                  <CompetitiveAnalysis />
+                </Suspense>
               </Box>
               <Box sx={styles.analysisRight}>
-                <RiskAnalysis />
+                <Suspense fallback={<ComponentLoadingFallback />}>
+                  <RiskAnalysis />
+                </Suspense>
               </Box>
             </Box>
           </Box>

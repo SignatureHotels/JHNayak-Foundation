@@ -1,13 +1,30 @@
-import { Box, useTheme } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box, useTheme, CircularProgress } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { themeColors } from '../../theme/palette';
 import SectionHeader from './components/section-header/SectionHeader';
-import StockInsights from './components/stock-insights/StockInsights';
-import Alerts from './components/alerts/Alerts';
-import Events from './components/events/Events';
-import CasualityAnalysis from './components/casuality-analysis/CasualityAnalysis';
-import AISummary from './components/ai-summary/AISummary';
+
+// Lazy load components
+const StockInsights = lazy(() => import('./components/stock-insights/StockInsights'));
+const Alerts = lazy(() => import('./components/alerts/Alerts'));
+const Events = lazy(() => import('./components/events/Events'));
+const CasualityAnalysis = lazy(() => import('./components/casuality-analysis/CasualityAnalysis'));
+const AISummary = lazy(() => import('./components/ai-summary/AISummary'));
+
+// Loading fallback component
+const ComponentLoadingFallback = () => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      minHeight: '300px',
+    }}
+  >
+    <CircularProgress />
+  </Box>
+);
 
 const useInsightsPageStyles = () => {
   const theme = useTheme();
@@ -49,14 +66,24 @@ const InsightsPage = () => {
         <Box sx={styles.contentContainer}>
           <SectionHeader />
           <Box sx={styles.mainContent}>
-            <StockInsights />
+            <Suspense fallback={<ComponentLoadingFallback />}>
+              <StockInsights />
+            </Suspense>
             <Box sx={styles.rightSidebar}>
-              <Alerts />
-              <Events />
+              <Suspense fallback={<ComponentLoadingFallback />}>
+                <Alerts />
+              </Suspense>
+              <Suspense fallback={<ComponentLoadingFallback />}>
+                <Events />
+              </Suspense>
             </Box>
           </Box>
-          <CasualityAnalysis />
-          <AISummary />
+          <Suspense fallback={<ComponentLoadingFallback />}>
+            <CasualityAnalysis />
+          </Suspense>
+          <Suspense fallback={<ComponentLoadingFallback />}>
+            <AISummary />
+          </Suspense>
         </Box>
       </CommonContainer>
     </Box>

@@ -1,9 +1,26 @@
+import { lazy, Suspense } from 'react';
 import CommonContainer from '../../components/common-container/CommonContainer';
-import { Box, useTheme } from '@mui/material';
+import { Box, useTheme, CircularProgress } from '@mui/material';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { themeColors } from '../../theme/palette';
-import ResearchSummary from './components/research-summary/ResearchSummary';
-import Copilot from './components/copilot/Copilot';
+
+// Lazy load main components
+const ResearchSummary = lazy(() => import('./components/research-summary/ResearchSummary'));
+const Copilot = lazy(() => import('./components/copilot/Copilot'));
+
+// Loading fallback component
+const ComponentLoadingFallback = () => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      minHeight: '400px',
+    }}
+  >
+    <CircularProgress />
+  </Box>
+);
 
 const useResearchCopilotPageStyles = () => {
   const theme = useTheme();
@@ -53,10 +70,14 @@ const ResearchCopilotPage = () => {
       <Box sx={styles.container}>
         <Box sx={styles.content}>
           <Box sx={styles.leftContainer}>
-            <ResearchSummary />
+            <Suspense fallback={<ComponentLoadingFallback />}>
+              <ResearchSummary />
+            </Suspense>
           </Box>
           <Box sx={styles.rightContainer}>
-            <Copilot />
+            <Suspense fallback={<ComponentLoadingFallback />}>
+              <Copilot />
+            </Suspense>
           </Box>
         </Box>
       </Box>

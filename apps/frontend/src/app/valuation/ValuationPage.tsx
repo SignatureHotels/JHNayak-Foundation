@@ -1,13 +1,30 @@
-import { Box, useTheme } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box, useTheme, CircularProgress } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { themeColors } from '../../theme/palette';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import ValuationHeader from './components/valuation-header/ValuationHeader';
-import MicroportSection from './components/microport-section/MicroportSection';
-import Assumptions from './components/assumptions/Assumptions';
-import ProjectionChart from './components/projection-chart/ProjectionChart';
-import ProjectionCard from './components/projection-card/ProjectionCard';
-import ProjectionTable from './components/projection-table/ProjectionTable';
+
+// Lazy load components
+const MicroportSection = lazy(() => import('./components/microport-section/MicroportSection'));
+const Assumptions = lazy(() => import('./components/assumptions/Assumptions'));
+const ProjectionChart = lazy(() => import('./components/projection-chart/ProjectionChart'));
+const ProjectionCard = lazy(() => import('./components/projection-card/ProjectionCard'));
+const ProjectionTable = lazy(() => import('./components/projection-table/ProjectionTable'));
+
+// Loading fallback component
+const ComponentLoadingFallback = () => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      minHeight: '300px',
+    }}
+  >
+    <CircularProgress />
+  </Box>
+);
 
 const useValuationPageStyles = () => {
   const theme = useTheme();
@@ -71,17 +88,27 @@ const ValuationPage = () => {
             <ValuationHeader />
           </Box>
           <Box sx={styles.valuationContainer}>
-            <MicroportSection />
+            <Suspense fallback={<ComponentLoadingFallback />}>
+              <MicroportSection />
+            </Suspense>
             <Box sx={styles.contentRow}>
               <Box sx={styles.leftColumn}>
-                <Assumptions />
+                <Suspense fallback={<ComponentLoadingFallback />}>
+                  <Assumptions />
+                </Suspense>
               </Box>
               <Box sx={styles.rightColumn}>
-                <ProjectionChart />
+                <Suspense fallback={<ComponentLoadingFallback />}>
+                  <ProjectionChart />
+                </Suspense>
               </Box>
             </Box>
-            <ProjectionCard />
-            <ProjectionTable />
+            <Suspense fallback={<ComponentLoadingFallback />}>
+              <ProjectionCard />
+            </Suspense>
+            <Suspense fallback={<ComponentLoadingFallback />}>
+              <ProjectionTable />
+            </Suspense>
           </Box>
         </Box>
       </CommonContainer>

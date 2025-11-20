@@ -1,9 +1,12 @@
-import { Box, Button } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box, Button, CircularProgress } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
 import CommonContainer from '../common-container/CommonContainer';
 import { useNavigationTabStyles } from './NavigationTab.styles';
-import StockAnalysisTabs from '../stockanalysis-tabs/StockAnalysisTabs';
-import UserRevenue from '../user-revenue/UserRevenue';
+
+// Lazy load conditionally rendered components
+const StockAnalysisTabs = lazy(() => import('../stockanalysis-tabs/StockAnalysisTabs'));
+const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
 
 const routes = [
   { path: '/portfolio', label: 'Portfolio' },
@@ -25,7 +28,22 @@ const NavigationTab = () => {
     return (
       <Box sx={styles.root}>
         <CommonContainer>
-          <StockAnalysisTabs />
+          <Suspense
+            fallback={
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  minHeight: '48px',
+                }}
+              >
+                <CircularProgress size={24} />
+              </Box>
+            }
+          >
+            <StockAnalysisTabs />
+          </Suspense>
         </CommonContainer>
       </Box>
     );
@@ -66,7 +84,24 @@ const NavigationTab = () => {
               );
             })}
           </Box>
-          {isResearchCopilot && <UserRevenue />}
+          {isResearchCopilot && (
+            <Suspense
+              fallback={
+                <Box
+                  sx={{
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    minHeight: '48px',
+                  }}
+                >
+                  <CircularProgress size={24} />
+                </Box>
+              }
+            >
+              <UserRevenue />
+            </Suspense>
+          )}
         </Box>
       </CommonContainer>
     </Box>

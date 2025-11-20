@@ -1,14 +1,17 @@
-import { Box, Typography, IconButton, useTheme } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box, Typography, IconButton, useTheme, CircularProgress } from '@mui/material';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { researchSummaryData } from '../../dummy-data/research-data';
-import GrowthChart from './GrowthChart';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import {
   ComponentIcons,
   ComponentColors,
   ComponentLabels,
 } from '../../utils/constants';
+
+// Lazy load GrowthChart (at the bottom of the component)
+const GrowthChart = lazy(() => import('./GrowthChart'));
 
 const useResearchSummaryStyles = () => {
   const theme = useTheme();
@@ -178,7 +181,23 @@ const ResearchSummary = () => {
           </Typography>
         </Box>
 
-        <GrowthChart />
+        <Suspense
+          fallback={
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                minHeight: '200px',
+                marginTop: 3,
+              }}
+            >
+              <CircularProgress />
+            </Box>
+          }
+        >
+          <GrowthChart />
+        </Suspense>
       </Box>
     </Box>
   );

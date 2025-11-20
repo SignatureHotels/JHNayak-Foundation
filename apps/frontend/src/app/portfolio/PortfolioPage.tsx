@@ -2,17 +2,40 @@ import { SectionHeader } from '../../components';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import SectionHeaderComponent from './components/SectionHeaderComponent';
 import PortfolioCardFlex from './components/PortfolioCardFlex';
-import { lazy } from 'react';
-import News from './components/news/News';
-import { Grid } from '@mui/material';
-import UpcomingEarnings from './components/upcoming-earnings/UpcomingEarnings';
-import Alerts from './components/alerts/Alerts';
-import SectorAllocation from './components/sector-allocation/SectorAllocation';
-import PortfolioValue from './components/portfolio-value/PortfolioValue';
-import PortfolioAnalysis from './components/portfolio-analysis/PortfolioAnalysis';
+import { lazy, Suspense } from 'react';
+import { Grid, CircularProgress, Box } from '@mui/material';
 import PortfolioDropdown from './components/portfolio-dropdown/PortfolioDropdown';
 
+// Lazy load components
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
+const News = lazy(() => import('./components/news/News'));
+const UpcomingEarnings = lazy(
+  () => import('./components/upcoming-earnings/UpcomingEarnings')
+);
+const Alerts = lazy(() => import('./components/alerts/Alerts'));
+const SectorAllocation = lazy(
+  () => import('./components/sector-allocation/SectorAllocation')
+);
+const PortfolioValue = lazy(
+  () => import('./components/portfolio-value/PortfolioValue')
+);
+const PortfolioAnalysis = lazy(
+  () => import('./components/portfolio-analysis/PortfolioAnalysis')
+);
+
+// Loading fallback component
+const ComponentLoadingFallback = () => (
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      minHeight: '200px',
+    }}
+  >
+    <CircularProgress />
+  </Box>
+);
 
 const PortfolioPage = () => {
   return (
@@ -24,30 +47,44 @@ const PortfolioPage = () => {
 
       <PortfolioCardFlex />
 
-      <StocksGrid />
+      <Suspense fallback={<ComponentLoadingFallback />}>
+        <StocksGrid />
+      </Suspense>
 
       <Grid container spacing={2} paddingTop={3}>
         <Grid size={{ xs: 12, md: 8, lg: 6, xl: 6 }} height={500}>
-          <News />
+          <Suspense fallback={<ComponentLoadingFallback />}>
+            <News />
+          </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} height={500}>
-          <UpcomingEarnings />
+          <Suspense fallback={<ComponentLoadingFallback />}>
+            <UpcomingEarnings />
+          </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} height={500}>
-          <Alerts />
+          <Suspense fallback={<ComponentLoadingFallback />}>
+            <Alerts />
+          </Suspense>
         </Grid>
       </Grid>
 
       <Grid container spacing={2} paddingTop={3}>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} height={600}>
-          <SectorAllocation />
+          <Suspense fallback={<ComponentLoadingFallback />}>
+            <SectorAllocation />
+          </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} height={600}>
-          <PortfolioValue />
+          <Suspense fallback={<ComponentLoadingFallback />}>
+            <PortfolioValue />
+          </Suspense>
         </Grid>
       </Grid>
 
-      <PortfolioAnalysis />
+      <Suspense fallback={<ComponentLoadingFallback />}>
+        <PortfolioAnalysis />
+      </Suspense>
     </CommonContainer>
   );
 };
