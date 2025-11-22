@@ -1,8 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router';
 import { AppLayout } from '../layouts/AppLayout';
-import { Box, CircularProgress } from '@mui/material';
-import { useAppRouterStyles } from './AppRouter.styles';
+import { LoadingFallbackPage } from '../components';
 
 const PortfolioPage = lazy(() => import('../app/portfolio/PortfolioPage'));
 const InsightsPage = lazy(() => import('../app/insights'));
@@ -18,15 +17,6 @@ const ReportsPage = lazy(() => import('../app/reports'));
 const FundamentalsPage = lazy(() => import('../app/fundamentals'));
 const NotFoundPage = lazy(() => import('../app/not-found/NotFoundPage'));
 
-const LoadingFallback = () => {
-  const styles = useAppRouterStyles();
-  return (
-    <Box sx={styles.loadingFallback}>
-      <CircularProgress />
-    </Box>
-  );
-};
-
 export const AppRouter = () => {
   return (
     <Routes>
@@ -38,7 +28,7 @@ export const AppRouter = () => {
         <Route
           path="/portfolio"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <PortfolioPage />
             </Suspense>
           }
@@ -46,7 +36,7 @@ export const AppRouter = () => {
         <Route
           path="/stock-analysis"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <Navigate to="/stock-analysis/insights" replace />
             </Suspense>
           }
@@ -54,7 +44,7 @@ export const AppRouter = () => {
         <Route
           path="/stock-analysis/insights"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <InsightsPage />
             </Suspense>
           }
@@ -62,7 +52,7 @@ export const AppRouter = () => {
         <Route
           path="/stock-analysis/fundamentals"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <FundamentalsPage />
             </Suspense>
           }
@@ -70,7 +60,7 @@ export const AppRouter = () => {
         <Route
           path="/stock-analysis/chatroom-listening"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <ChartRoomListening />
             </Suspense>
           }
@@ -78,7 +68,7 @@ export const AppRouter = () => {
         <Route
           path="/stock-analysis/analytics-copilot"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <AnalyticsCopilot />
             </Suspense>
           }
@@ -86,7 +76,7 @@ export const AppRouter = () => {
         <Route
           path="/stock-analysis/valuation"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <ValuationPage />
             </Suspense>
           }
@@ -94,7 +84,7 @@ export const AppRouter = () => {
         <Route
           path="/stock-analysis/transcripts"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <TransriptsPage />
             </Suspense>
           }
@@ -102,7 +92,7 @@ export const AppRouter = () => {
         <Route
           path="/stock-analysis/reports"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <ReportsPage />
             </Suspense>
           }
@@ -110,7 +100,7 @@ export const AppRouter = () => {
         <Route
           path="/research-copilot"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <ResearchCopilotPage />
             </Suspense>
           }
@@ -118,7 +108,7 @@ export const AppRouter = () => {
         <Route
           path="/earnings"
           element={
-            <Suspense fallback={<LoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackPage />}>
               <EarningsPage />
             </Suspense>
           }
@@ -129,7 +119,7 @@ export const AppRouter = () => {
       <Route
         path="*"
         element={
-          <Suspense fallback={<LoadingFallback />}>
+          <Suspense fallback={<LoadingFallbackPage />}>
             <NotFoundPage />
           </Suspense>
         }

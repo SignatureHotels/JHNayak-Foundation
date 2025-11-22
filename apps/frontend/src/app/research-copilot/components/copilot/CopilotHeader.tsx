@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import {
   Box,
   Typography,
@@ -10,9 +10,12 @@ import {
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { SectionHeader } from '../../../../components/section-header';
+import { LoadingFallbackComponents } from '../../../../components';
 import { ICONS } from '../../utils/constants';
-import ShareReport from '../share-report/ShareReport';
-import Download from '../download/Download';
+
+// Lazy load modals
+const ShareReport = lazy(() => import('../share-report/ShareReport'));
+const Download = lazy(() => import('../download/Download'));
 
 const useCopilotHeaderStyles = () => {
   const theme = useTheme();
@@ -106,14 +109,22 @@ const CopilotHeader = () => {
           </Stack>
         </Box>
       </Box>
-      <ShareReport
-        open={shareModalOpen}
-        onClose={() => setShareModalOpen(false)}
-      />
-      <Download
-        open={downloadModalOpen}
-        onClose={() => setDownloadModalOpen(false)}
-      />
+      {shareModalOpen && (
+        <Suspense fallback={<LoadingFallbackComponents />}>
+          <ShareReport
+            open={shareModalOpen}
+            onClose={() => setShareModalOpen(false)}
+          />
+        </Suspense>
+      )}
+      {downloadModalOpen && (
+        <Suspense fallback={<LoadingFallbackComponents />}>
+          <Download
+            open={downloadModalOpen}
+            onClose={() => setDownloadModalOpen(false)}
+          />
+        </Suspense>
+      )}
     </>
   );
 };

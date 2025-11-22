@@ -1,64 +1,24 @@
-import { Box, useTheme } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
-import { themeColors } from '../../theme/palette';
-import { useCommonStyles } from '../../assets/styles/commonStyles';
+import { LoadingFallbackComponents } from '../../components';
+import { useValuationPageStyles } from './ValuationPage.styles';
 import ValuationHeader from './components/valuation-header/ValuationHeader';
-import MicroportSection from './components/microport-section/MicroportSection';
-import Assumptions from './components/assumptions/Assumptions';
-import ProjectionChart from './components/projection-chart/ProjectionChart';
-import ProjectionCard from './components/projection-card/ProjectionCard';
-import ProjectionTable from './components/projection-table/ProjectionTable';
 
-const useValuationPageStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    pageContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      ...commonStyles.backgroundColor(themeColors.grey1),
-      minHeight: '100vh',
-      ...commonStyles.paddingTop(1),
-      ...commonStyles.paddingBottom(1),
-    },
-    contentContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      width: '100%',
-      flex: 1,
-      minHeight: 0,
-      gap: 0,
-    },
-    headerWrapper: {
-      width: '100%',
-      flexShrink: 0,
-    },
-    valuationContainer: {
-      width: '100%',
-      flex: 1,
-      minHeight: 0,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(0),
-    },
-    contentRow: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
-      width: '100%',
-    },
-    leftColumn: {
-      flex: 1,
-      minWidth: 0,
-    },
-    rightColumn: {
-      flex: 1,
-      minWidth: 0,
-    },
-  };
-};
+// Lazy load components
+const MicroportSection = lazy(
+  () => import('./components/microport-section/MicroportSection')
+);
+const Assumptions = lazy(() => import('./components/assumptions/Assumptions'));
+const ProjectionChart = lazy(
+  () => import('./components/projection-chart/ProjectionChart')
+);
+const ProjectionCard = lazy(
+  () => import('./components/projection-card/ProjectionCard')
+);
+const ProjectionTable = lazy(
+  () => import('./components/projection-table/ProjectionTable')
+);
 
 const ValuationPage = () => {
   const styles = useValuationPageStyles();
@@ -71,17 +31,27 @@ const ValuationPage = () => {
             <ValuationHeader />
           </Box>
           <Box sx={styles.valuationContainer}>
-            <MicroportSection />
+            <Suspense fallback={<LoadingFallbackComponents />}>
+              <MicroportSection />
+            </Suspense>
             <Box sx={styles.contentRow}>
               <Box sx={styles.leftColumn}>
-                <Assumptions />
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <Assumptions />
+                </Suspense>
               </Box>
               <Box sx={styles.rightColumn}>
-                <ProjectionChart />
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <ProjectionChart />
+                </Suspense>
               </Box>
             </Box>
-            <ProjectionCard />
-            <ProjectionTable />
+            <Suspense fallback={<LoadingFallbackComponents />}>
+              <ProjectionCard />
+            </Suspense>
+            <Suspense fallback={<LoadingFallbackComponents />}>
+              <ProjectionTable />
+            </Suspense>
           </Box>
         </Box>
       </CommonContainer>

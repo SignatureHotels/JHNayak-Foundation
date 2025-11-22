@@ -1,9 +1,15 @@
+import { lazy, Suspense } from 'react';
 import { Box, Button } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
 import CommonContainer from '../common-container/CommonContainer';
 import { useNavigationTabStyles } from './NavigationTab.styles';
-import StockAnalysisTabs from '../stockanalysis-tabs/StockAnalysisTabs';
-import UserRevenue from '../user-revenue/UserRevenue';
+import { LoadingFallbackComponents } from '../loading-fallback';
+
+// Lazy load conditionally rendered components
+const StockAnalysisTabs = lazy(
+  () => import('../stockanalysis-tabs/StockAnalysisTabs')
+);
+const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
 
 const routes = [
   { path: '/portfolio', label: 'Portfolio' },
@@ -25,7 +31,13 @@ const NavigationTab = () => {
     return (
       <Box sx={styles.root}>
         <CommonContainer>
-          <StockAnalysisTabs />
+          <Suspense
+            fallback={
+              <LoadingFallbackComponents minHeight="48px" size="small" />
+            }
+          >
+            <StockAnalysisTabs />
+          </Suspense>
         </CommonContainer>
       </Box>
     );
@@ -34,14 +46,7 @@ const NavigationTab = () => {
   return (
     <Box sx={styles.root}>
       <CommonContainer>
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            width: '100%',
-          }}
-        >
+        <Box sx={styles.flexContainer}>
           <Box sx={styles.container}>
             {routes.map((route) => {
               // For Stock Analysis, check if we're on any stock-analysis route
@@ -66,7 +71,15 @@ const NavigationTab = () => {
               );
             })}
           </Box>
-          {isResearchCopilot && <UserRevenue />}
+          {isResearchCopilot && (
+            <Suspense
+              fallback={
+                <LoadingFallbackComponents minHeight="48px" size="small" />
+              }
+            >
+              <UserRevenue />
+            </Suspense>
+          )}
         </Box>
       </CommonContainer>
     </Box>

@@ -1,17 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, lazy, Suspense } from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
+import { LoadingFallbackComponents } from '../../../../components';
 import {
   generateEarningsDataForWeek,
   DayData,
   StockCard,
 } from '../../mock-data/StockData';
 import { FilterState } from '../../utils/types';
-import CompanyEarningModal from '../company-earnings/CompanyEarningModal';
 import { generateCompanyEarningsData } from '../company-earnings/CompanyEarningsData';
 import { CardLayout } from '../../../../components/card-layout';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { ComponentColors, ComponentLabels } from '../../utils/constants';
+
+// Lazy load modal
+const CompanyEarningModal = lazy(
+  () => import('../company-earnings/CompanyEarningModal')
+);
 
 interface StocksProps {
   filters: FilterState;
@@ -346,12 +351,16 @@ const Stocks = ({ filters }: StocksProps) => {
         </Box>
       </Box>
 
-      {selectedStock && (
-        <CompanyEarningModal
-          open={modalOpen}
-          onClose={handleCloseModal}
-          earningsData={generateCompanyEarningsData(selectedStock)}
-        />
+      {selectedStock && modalOpen && (
+        <Suspense
+          fallback={<LoadingFallbackComponents />}
+        >
+          <CompanyEarningModal
+            open={modalOpen}
+            onClose={handleCloseModal}
+            earningsData={generateCompanyEarningsData(selectedStock)}
+          />
+        </Suspense>
       )}
     </>
   );

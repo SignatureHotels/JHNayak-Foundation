@@ -1,14 +1,18 @@
+import { lazy, Suspense } from 'react';
 import { Box, Typography, IconButton, useTheme } from '@mui/material';
+import { LoadingFallbackComponents } from '../../../../components';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { researchSummaryData } from '../../dummy-data/research-data';
-import GrowthChart from './GrowthChart';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import {
   ComponentIcons,
   ComponentColors,
   ComponentLabels,
 } from '../../utils/constants';
+
+// Lazy load GrowthChart (at the bottom of the component)
+const GrowthChart = lazy(() => import('./GrowthChart'));
 
 const useResearchSummaryStyles = () => {
   const theme = useTheme();
@@ -178,7 +182,11 @@ const ResearchSummary = () => {
           </Typography>
         </Box>
 
-        <GrowthChart />
+        <Suspense
+          fallback={<LoadingFallbackComponents minHeight="200px" />}
+        >
+          <GrowthChart />
+        </Suspense>
       </Box>
     </Box>
   );

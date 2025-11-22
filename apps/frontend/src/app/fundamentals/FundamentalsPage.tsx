@@ -1,90 +1,32 @@
-import { Box, useTheme } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
-import { themeColors } from '../../theme/palette';
-import { useCommonStyles } from '../../assets/styles/commonStyles';
+import { LoadingFallbackComponents } from '../../components';
+import { useFundamentalsPageStyles } from './FundamentalsPage.styles';
 import FundamentalHeader from './components/fundamental-header/FundamentalHeader';
-import FundamentalCards from './components/fundamental-cards/FundamentalCards';
-import FundamentalCharts from './components/fundamental-charts/FundamentalCharts';
-import EarningsOutlook from './components/earnings-outlook/EarningsOutlook';
-import CompanyInsider from './components/company-insider-trading/CompanyInsider';
-import CompanyProfile from './components/company-profile/CompanyProfile';
-import CompetitiveAnalysis from './components/competitive-analysis/CompetitiveAnalysis';
-import RiskAnalysis from './components/risk-analysis/RiskAnalysis';
 
-const useFundamentalsPageStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    pageContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      ...commonStyles.backgroundColor(themeColors.grey1),
-      minHeight: '100vh',
-      ...commonStyles.paddingTop(1),
-      ...commonStyles.paddingBottom(1),
-    },
-    contentContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      width: '100%',
-      flex: 1,
-      minHeight: 0,
-      gap: 0,
-    },
-    pageContentWrapper: {
-      display: 'flex',
-      flexDirection: 'column',
-      width: '100%',
-      gap: theme.spacing(0),
-    },
-    headerWrapper: {
-      width: '100%',
-      flexShrink: 0,
-    },
-    cardsWrapper: {
-      width: '100%',
-      flexShrink: 0,
-    },
-    chartsWrapper: {
-      width: '100%',
-      flexShrink: 0,
-    },
-    bottomSection: {
-      width: '100%',
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(2),
-      marginTop: theme.spacing(2),
-    },
-    earningsOutlookWrapper: {
-      flex: 1,
-      minWidth: 0,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(2),
-    },
-    rightSection: {
-      flex: 1,
-      minWidth: 0,
-    },
-    analysisSection: {
-      width: '100%',
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(2),
-      marginTop: theme.spacing(2),
-    },
-    analysisLeft: {
-      flex: 1,
-      minWidth: 0,
-    },
-    analysisRight: {
-      flex: 1,
-      minWidth: 0,
-    },
-  };
-};
+// Lazy load components
+const FundamentalCards = lazy(
+  () => import('./components/fundamental-cards/FundamentalCards')
+);
+const FundamentalCharts = lazy(
+  () => import('./components/fundamental-charts/FundamentalCharts')
+);
+const EarningsOutlook = lazy(
+  () => import('./components/earnings-outlook/EarningsOutlook')
+);
+const CompanyInsider = lazy(
+  () => import('./components/company-insider-trading/CompanyInsider')
+);
+const CompanyProfile = lazy(
+  () => import('./components/company-profile/CompanyProfile')
+);
+const CompetitiveAnalysis = lazy(
+  () => import('./components/competitive-analysis/CompetitiveAnalysis')
+);
+const RiskAnalysis = lazy(
+  () => import('./components/risk-analysis/RiskAnalysis')
+);
 
 const FundamentalsPage = () => {
   const styles = useFundamentalsPageStyles();
@@ -98,26 +40,40 @@ const FundamentalsPage = () => {
               <FundamentalHeader />
             </Box>
             <Box sx={styles.cardsWrapper}>
-              <FundamentalCards />
+              <Suspense fallback={<LoadingFallbackComponents />}>
+                <FundamentalCards />
+              </Suspense>
             </Box>
             <Box sx={styles.chartsWrapper}>
-              <FundamentalCharts />
+              <Suspense fallback={<LoadingFallbackComponents />}>
+                <FundamentalCharts />
+              </Suspense>
             </Box>
             <Box sx={styles.bottomSection}>
               <Box sx={styles.earningsOutlookWrapper}>
-                <EarningsOutlook />
-                <CompanyInsider />
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <EarningsOutlook />
+                </Suspense>
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <CompanyInsider />
+                </Suspense>
               </Box>
               <Box sx={styles.rightSection}>
-                <CompanyProfile />
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <CompanyProfile />
+                </Suspense>
               </Box>
             </Box>
             <Box sx={styles.analysisSection}>
               <Box sx={styles.analysisLeft}>
-                <CompetitiveAnalysis />
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <CompetitiveAnalysis />
+                </Suspense>
               </Box>
               <Box sx={styles.analysisRight}>
-                <RiskAnalysis />
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <RiskAnalysis />
+                </Suspense>
               </Box>
             </Box>
           </Box>

@@ -1,78 +1,18 @@
-import { Box, useTheme } from '@mui/material';
+import { lazy, Suspense } from 'react';
+import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
-import { themeColors } from '../../theme/palette';
+import { LoadingFallbackComponents } from '../../components';
+import { useChartRoomListeningStyles } from './ChartRoomListeningPage.styles';
 import SectionHeader from './components/section-header/SectionHeader';
-import ChartRoomFilters from './components/chartroom-filters/ChartRoomFilters';
-import FilterSection from './components/filter-section/FilterSection';
-import SentimentScore from './components/sentiment-score/SentimentScore';
-import ActiveChartBox from './components/active-chartbox/ActiveChartBox';
-import Alerts from './components/alerts/Alerts';
-import WordCloud from './components/word-cloud/WordCloud';
-import AIChartBot from './components/ai-chartbot/AIChartBot';
 
-const useChartRoomListeningStyles = () => {
-  const theme = useTheme();
-
-  return {
-    pageContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      backgroundColor: themeColors.grey1,
-      minHeight: '100vh',
-      paddingTop: theme.spacing(2),
-      paddingBottom: theme.spacing(2),
-    },
-    contentContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      flex: 1,
-      minHeight: 0,
-      gap: theme.spacing(3),
-      maxWidth: '1400px',
-      margin: '0 auto',
-      width: '100%',
-    },
-    mainContent: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
-      flex: 1,
-      minHeight: 0,
-    },
-    rightContent: {
-      display: 'flex',
-      flexDirection: 'column',
-      flex: 1,
-      minWidth: 0,
-      minHeight: 0,
-      gap: theme.spacing(3),
-    },
-    bottomRightContent: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
-    },
-    topRow: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
-      width: '100%',
-    },
-    leftColumn: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
-    },
-    rightColumn: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
-    },
-  };
-};
+// Lazy load components
+const ChartRoomFilters = lazy(() => import('./components/chartroom-filters/ChartRoomFilters'));
+const FilterSection = lazy(() => import('./components/filter-section/FilterSection'));
+const SentimentScore = lazy(() => import('./components/sentiment-score/SentimentScore'));
+const ActiveChartBox = lazy(() => import('./components/active-chartbox/ActiveChartBox'));
+const Alerts = lazy(() => import('./components/alerts/Alerts'));
+const WordCloud = lazy(() => import('./components/word-cloud/WordCloud'));
+const AIChartBot = lazy(() => import('./components/ai-chartbot/AIChartBot'));
 
 const ChartRoomListeningPage = () => {
   const styles = useChartRoomListeningStyles();
@@ -83,21 +23,35 @@ const ChartRoomListeningPage = () => {
         <Box sx={styles.contentContainer}>
           <SectionHeader />
           <Box sx={styles.mainContent}>
-            <ChartRoomFilters />
+            <Suspense fallback={<LoadingFallbackComponents />}>
+              <ChartRoomFilters />
+            </Suspense>
             <Box sx={styles.rightContent}>
-              <FilterSection />
+              <Suspense fallback={<LoadingFallbackComponents />}>
+                <FilterSection />
+              </Suspense>
               <Box sx={styles.bottomRightContent}>
                 <Box sx={styles.topRow}>
                   <Box sx={styles.leftColumn}>
-                    <SentimentScore />
-                    <WordCloud />
+                    <Suspense fallback={<LoadingFallbackComponents />}>
+                      <SentimentScore />
+                    </Suspense>
+                    <Suspense fallback={<LoadingFallbackComponents />}>
+                      <WordCloud />
+                    </Suspense>
                   </Box>
                   <Box sx={styles.rightColumn}>
-                    <ActiveChartBox />
-                    <Alerts />
+                    <Suspense fallback={<LoadingFallbackComponents />}>
+                      <ActiveChartBox />
+                    </Suspense>
+                    <Suspense fallback={<LoadingFallbackComponents />}>
+                      <Alerts />
+                    </Suspense>
                   </Box>
                 </Box>
-                <AIChartBot />
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <AIChartBot />
+                </Suspense>
               </Box>
             </Box>
           </Box>
