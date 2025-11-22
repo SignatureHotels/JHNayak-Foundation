@@ -15,8 +15,8 @@ import PriceCellRenderer from './PriceCellRenderer';
 import VolumeCellRenderer from './VolumeCellRenderer';
 import FlagCellRenderer from './FlagCellRenderer';
 import SentimentCellRenderer from './SentimentCellRenderer';
-import { SectionHeader } from '../../../../components';
-import { Box, Button, CircularProgress } from '@mui/material';
+import { SectionHeader, LoadingFallbackComponents } from '../../../../components';
+import { Box, Button } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiCompareHorizontal } from '@mdi/js';
 
@@ -227,16 +227,7 @@ const StocksGrid = () => {
       {compareModalOpen && (
         <Suspense
           fallback={
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                minHeight: '200px',
-              }}
-            >
-              <CircularProgress />
-            </Box>
+            <LoadingFallbackComponents />
           }
         >
           <CompareStocksModal

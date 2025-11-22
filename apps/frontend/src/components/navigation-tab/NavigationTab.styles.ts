@@ -13,6 +13,12 @@ export const useNavigationTabStyles = () => {
       gap: theme.spacing(2),
       paddingY: theme.spacing(1.5),
     },
+    flexContainer: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      width: '100%',
+    },
     tabButton: {
       padding: `${theme.spacing(1)} ${theme.spacing(2)}`,
       borderRadius: theme.spacing(0.75),

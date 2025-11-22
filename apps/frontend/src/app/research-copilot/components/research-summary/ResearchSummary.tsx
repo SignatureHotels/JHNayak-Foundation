@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Box, Typography, IconButton, useTheme, CircularProgress } from '@mui/material';
+import { Box, Typography, IconButton, useTheme } from '@mui/material';
+import { LoadingFallbackComponents } from '../../../../components';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { researchSummaryData } from '../../dummy-data/research-data';
@@ -182,19 +183,7 @@ const ResearchSummary = () => {
         </Box>
 
         <Suspense
-          fallback={
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                minHeight: '200px',
-                marginTop: 3,
-              }}
-            >
-              <CircularProgress />
-            </Box>
-          }
+          fallback={<LoadingFallbackComponents minHeight="200px" />}
         >
           <GrowthChart />
         </Suspense>

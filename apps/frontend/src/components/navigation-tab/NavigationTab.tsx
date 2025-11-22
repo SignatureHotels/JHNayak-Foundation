@@ -1,11 +1,14 @@
 import { lazy, Suspense } from 'react';
-import { Box, Button, CircularProgress } from '@mui/material';
+import { Box, Button } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
 import CommonContainer from '../common-container/CommonContainer';
 import { useNavigationTabStyles } from './NavigationTab.styles';
+import { LoadingFallbackComponents } from '../loading-fallback';
 
 // Lazy load conditionally rendered components
-const StockAnalysisTabs = lazy(() => import('../stockanalysis-tabs/StockAnalysisTabs'));
+const StockAnalysisTabs = lazy(
+  () => import('../stockanalysis-tabs/StockAnalysisTabs')
+);
 const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
 
 const routes = [
@@ -30,16 +33,7 @@ const NavigationTab = () => {
         <CommonContainer>
           <Suspense
             fallback={
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  minHeight: '48px',
-                }}
-              >
-                <CircularProgress size={24} />
-              </Box>
+              <LoadingFallbackComponents minHeight="48px" size="small" />
             }
           >
             <StockAnalysisTabs />
@@ -52,14 +46,7 @@ const NavigationTab = () => {
   return (
     <Box sx={styles.root}>
       <CommonContainer>
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            width: '100%',
-          }}
-        >
+        <Box sx={styles.flexContainer}>
           <Box sx={styles.container}>
             {routes.map((route) => {
               // For Stock Analysis, check if we're on any stock-analysis route
@@ -87,16 +74,7 @@ const NavigationTab = () => {
           {isResearchCopilot && (
             <Suspense
               fallback={
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    minHeight: '48px',
-                  }}
-                >
-                  <CircularProgress size={24} />
-                </Box>
+                <LoadingFallbackComponents minHeight="48px" size="small" />
               }
             >
               <UserRevenue />

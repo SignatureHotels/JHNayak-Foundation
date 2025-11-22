@@ -1,14 +1,14 @@
 import { useState, lazy, Suspense } from 'react';
-import { Box, Typography, CircularProgress } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useNavigate } from 'react-router';
 import Icon from '@mdi/react';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import SectionHeader from '../../components/section-header/SectionHeader';
 import { SearchField } from '../../components/search-field';
+import { LoadingFallbackComponents } from '../../components';
 import { useEarningsPageStyles } from './EarningsPage.styles';
 import { ComponentIcons, ComponentLabels } from './utils/constants';
 import { themeColors } from '../../theme/palette';
-import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { FilterState } from './utils/types';
 
 // Lazy load components
@@ -17,23 +17,8 @@ const FilterSection = lazy(
 );
 const Stocks = lazy(() => import('./components/stocks/Stocks'));
 
-// Loading fallback component
-const ComponentLoadingFallback = () => (
-  <Box
-    sx={{
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      minHeight: '200px',
-    }}
-  >
-    <CircularProgress />
-  </Box>
-);
-
 const EarningsPage = () => {
   const styles = useEarningsPageStyles();
-  const commonStyles = useCommonStyles();
   const navigate = useNavigate();
   const [searchValue, setSearchValue] = useState('');
 
@@ -67,49 +52,21 @@ const EarningsPage = () => {
     console.log('Searching for:', searchValue);
   };
 
-  const accentBlue = 'rgba(79, 195, 247, 0.5)';
-
   const leftComponent = (
-    <Box
-      sx={{
-        ...commonStyles.flexRowGap(1),
-        ...commonStyles.flexAlignCenter,
-        cursor: 'pointer',
-        '&:hover': {
-          opacity: 0.8,
-        },
-      }}
-      onClick={handleBack}
-    >
+    <Box sx={styles.leftComponent} onClick={handleBack}>
       <Icon
         path={ComponentIcons.ARROW_LEFT}
         size={1}
         color={themeColors.white}
       />
-      <Typography
-        variant="h5"
-        color="whiteText"
-        sx={{
-          position: 'relative',
-          ...commonStyles.paddingBottom(0.5),
-          '&::after': {
-            content: '""',
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: '2px',
-            backgroundColor: accentBlue,
-          },
-        }}
-      >
+      <Typography variant="h5" color="whiteText" sx={styles.titleTypography}>
         {ComponentLabels.EARNINGS}
       </Typography>
     </Box>
   );
 
   const rightComponent = (
-    <Box sx={{ maxWidth: '400px', width: '100%' }}>
+    <Box sx={styles.rightComponent}>
       <SearchField
         placeholder={ComponentLabels.SEARCH_STOCK}
         value={searchValue}
@@ -131,10 +88,10 @@ const EarningsPage = () => {
             leftComponent={leftComponent}
             rightComponent={rightComponent}
           />
-          <Suspense fallback={<ComponentLoadingFallback />}>
+          <Suspense fallback={<LoadingFallbackComponents />}>
             <FilterSection filters={filters} onFiltersChange={updateFilters} />
           </Suspense>
-          <Suspense fallback={<ComponentLoadingFallback />}>
+          <Suspense fallback={<LoadingFallbackComponents />}>
             <Stocks filters={filters} />
           </Suspense>
         </Box>

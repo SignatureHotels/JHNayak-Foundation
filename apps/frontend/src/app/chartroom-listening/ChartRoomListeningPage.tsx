@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react';
-import { Box, useTheme, CircularProgress } from '@mui/material';
+import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
-import { themeColors } from '../../theme/palette';
+import { LoadingFallbackComponents } from '../../components';
+import { useChartRoomListeningStyles } from './ChartRoomListeningPage.styles';
 import SectionHeader from './components/section-header/SectionHeader';
 
 // Lazy load components
@@ -13,84 +14,6 @@ const Alerts = lazy(() => import('./components/alerts/Alerts'));
 const WordCloud = lazy(() => import('./components/word-cloud/WordCloud'));
 const AIChartBot = lazy(() => import('./components/ai-chartbot/AIChartBot'));
 
-// Loading fallback component
-const ComponentLoadingFallback = () => (
-  <Box
-    sx={{
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      minHeight: '200px',
-    }}
-  >
-    <CircularProgress />
-  </Box>
-);
-
-const useChartRoomListeningStyles = () => {
-  const theme = useTheme();
-
-  return {
-    pageContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      backgroundColor: themeColors.grey1,
-      minHeight: '100vh',
-      paddingTop: theme.spacing(2),
-      paddingBottom: theme.spacing(2),
-    },
-    contentContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      flex: 1,
-      minHeight: 0,
-      gap: theme.spacing(3),
-      maxWidth: '1400px',
-      margin: '0 auto',
-      width: '100%',
-    },
-    mainContent: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
-      flex: 1,
-      minHeight: 0,
-    },
-    rightContent: {
-      display: 'flex',
-      flexDirection: 'column',
-      flex: 1,
-      minWidth: 0,
-      minHeight: 0,
-      gap: theme.spacing(3),
-    },
-    bottomRightContent: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
-    },
-    topRow: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
-      width: '100%',
-    },
-    leftColumn: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
-    },
-    rightColumn: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
-    },
-  };
-};
-
 const ChartRoomListeningPage = () => {
   const styles = useChartRoomListeningStyles();
 
@@ -100,33 +23,33 @@ const ChartRoomListeningPage = () => {
         <Box sx={styles.contentContainer}>
           <SectionHeader />
           <Box sx={styles.mainContent}>
-            <Suspense fallback={<ComponentLoadingFallback />}>
+            <Suspense fallback={<LoadingFallbackComponents />}>
               <ChartRoomFilters />
             </Suspense>
             <Box sx={styles.rightContent}>
-              <Suspense fallback={<ComponentLoadingFallback />}>
+              <Suspense fallback={<LoadingFallbackComponents />}>
                 <FilterSection />
               </Suspense>
               <Box sx={styles.bottomRightContent}>
                 <Box sx={styles.topRow}>
                   <Box sx={styles.leftColumn}>
-                    <Suspense fallback={<ComponentLoadingFallback />}>
+                    <Suspense fallback={<LoadingFallbackComponents />}>
                       <SentimentScore />
                     </Suspense>
-                    <Suspense fallback={<ComponentLoadingFallback />}>
+                    <Suspense fallback={<LoadingFallbackComponents />}>
                       <WordCloud />
                     </Suspense>
                   </Box>
                   <Box sx={styles.rightColumn}>
-                    <Suspense fallback={<ComponentLoadingFallback />}>
+                    <Suspense fallback={<LoadingFallbackComponents />}>
                       <ActiveChartBox />
                     </Suspense>
-                    <Suspense fallback={<ComponentLoadingFallback />}>
+                    <Suspense fallback={<LoadingFallbackComponents />}>
                       <Alerts />
                     </Suspense>
                   </Box>
                 </Box>
-                <Suspense fallback={<ComponentLoadingFallback />}>
+                <Suspense fallback={<LoadingFallbackComponents />}>
                   <AIChartBot />
                 </Suspense>
               </Box>

@@ -1,15 +1,16 @@
 import { useTheme } from '@mui/material';
 
-export const useAppRouterStyles = () => {
+export const useLoadingFallbackComponentsStyles = () => {
   const theme = useTheme();
+
   return {
-    loadingFallback: {
+    container: (minHeight: string | number) => ({
       display: 'flex',
       justifyContent: 'center',
       alignItems: 'center',
-      minHeight: '400px',
+      minHeight: minHeight,
       width: '100%',
-    },
+    }),
   };
 };
 

@@ -1,9 +1,9 @@
-import { SectionHeader } from '../../components';
+import { SectionHeader, LoadingFallbackComponents } from '../../components';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import SectionHeaderComponent from './components/SectionHeaderComponent';
 import PortfolioCardFlex from './components/PortfolioCardFlex';
 import { lazy, Suspense } from 'react';
-import { Grid, CircularProgress, Box } from '@mui/material';
+import { Grid } from '@mui/material';
 import PortfolioDropdown from './components/portfolio-dropdown/PortfolioDropdown';
 
 // Lazy load components
@@ -23,20 +23,6 @@ const PortfolioAnalysis = lazy(
   () => import('./components/portfolio-analysis/PortfolioAnalysis')
 );
 
-// Loading fallback component
-const ComponentLoadingFallback = () => (
-  <Box
-    sx={{
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      minHeight: '200px',
-    }}
-  >
-    <CircularProgress />
-  </Box>
-);
-
 const PortfolioPage = () => {
   return (
     <CommonContainer paddingBottom={5}>
@@ -47,23 +33,23 @@ const PortfolioPage = () => {
 
       <PortfolioCardFlex />
 
-      <Suspense fallback={<ComponentLoadingFallback />}>
+      <Suspense fallback={<LoadingFallbackComponents />}>
         <StocksGrid />
       </Suspense>
 
       <Grid container spacing={2} paddingTop={3}>
         <Grid size={{ xs: 12, md: 8, lg: 6, xl: 6 }} height={500}>
-          <Suspense fallback={<ComponentLoadingFallback />}>
+          <Suspense fallback={<LoadingFallbackComponents />}>
             <News />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} height={500}>
-          <Suspense fallback={<ComponentLoadingFallback />}>
+          <Suspense fallback={<LoadingFallbackComponents />}>
             <UpcomingEarnings />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} height={500}>
-          <Suspense fallback={<ComponentLoadingFallback />}>
+          <Suspense fallback={<LoadingFallbackComponents />}>
             <Alerts />
           </Suspense>
         </Grid>
@@ -71,18 +57,18 @@ const PortfolioPage = () => {
 
       <Grid container spacing={2} paddingTop={3}>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} height={600}>
-          <Suspense fallback={<ComponentLoadingFallback />}>
+          <Suspense fallback={<LoadingFallbackComponents />}>
             <SectorAllocation />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} height={600}>
-          <Suspense fallback={<ComponentLoadingFallback />}>
+          <Suspense fallback={<LoadingFallbackComponents />}>
             <PortfolioValue />
           </Suspense>
         </Grid>
       </Grid>
 
-      <Suspense fallback={<ComponentLoadingFallback />}>
+      <Suspense fallback={<LoadingFallbackComponents />}>
         <PortfolioAnalysis />
       </Suspense>
     </CommonContainer>

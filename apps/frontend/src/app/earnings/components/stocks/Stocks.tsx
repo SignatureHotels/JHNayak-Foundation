@@ -1,5 +1,6 @@
 import { useMemo, useState, lazy, Suspense } from 'react';
-import { Box, Typography, useTheme, CircularProgress } from '@mui/material';
+import { Box, Typography, useTheme } from '@mui/material';
+import { LoadingFallbackComponents } from '../../../../components';
 import {
   generateEarningsDataForWeek,
   DayData,
@@ -352,18 +353,7 @@ const Stocks = ({ filters }: StocksProps) => {
 
       {selectedStock && modalOpen && (
         <Suspense
-          fallback={
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                minHeight: '200px',
-              }}
-            >
-              <CircularProgress />
-            </Box>
-          }
+          fallback={<LoadingFallbackComponents />}
         >
           <CompanyEarningModal
             open={modalOpen}

@@ -6,11 +6,11 @@ import {
   IconButton,
   Stack,
   useTheme,
-  CircularProgress,
 } from '@mui/material';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { SectionHeader } from '../../../../components/section-header';
+import { LoadingFallbackComponents } from '../../../../components';
 import { ICONS } from '../../utils/constants';
 
 // Lazy load modals
@@ -110,20 +110,7 @@ const CopilotHeader = () => {
         </Box>
       </Box>
       {shareModalOpen && (
-        <Suspense
-          fallback={
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                minHeight: '200px',
-              }}
-            >
-              <CircularProgress />
-            </Box>
-          }
-        >
+        <Suspense fallback={<LoadingFallbackComponents />}>
           <ShareReport
             open={shareModalOpen}
             onClose={() => setShareModalOpen(false)}
@@ -131,20 +118,7 @@ const CopilotHeader = () => {
         </Suspense>
       )}
       {downloadModalOpen && (
-        <Suspense
-          fallback={
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                minHeight: '200px',
-              }}
-            >
-              <CircularProgress />
-            </Box>
-          }
-        >
+        <Suspense fallback={<LoadingFallbackComponents />}>
           <Download
             open={downloadModalOpen}
             onClose={() => setDownloadModalOpen(false)}
