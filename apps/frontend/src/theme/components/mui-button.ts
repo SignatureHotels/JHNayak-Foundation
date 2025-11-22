@@ -18,7 +18,7 @@ export const muiButton: Components<
         color: 'fairButton',
       },
       style: {
-        color: '#FFFFFF',
+        color: themeColors.white,
       },
     },
     {

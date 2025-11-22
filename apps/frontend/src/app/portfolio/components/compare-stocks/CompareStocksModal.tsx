@@ -6,6 +6,7 @@ import {
   TableBody,
   TableContainer,
   TableHead,
+  alpha,
 } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
@@ -36,7 +37,7 @@ const useCompareStocksModalStyles = () => {
     dialogPaper: {
       ...commonStyles.backgroundColor(themeColors.black),
       borderRadius: theme.spacing(2),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       maxHeight: '90vh',
       ...commonStyles.flexColumnGap(0),
     },
@@ -63,14 +64,14 @@ const useCompareStocksModalStyles = () => {
         backgroundColor: themeColors.grey2,
         borderRadius: theme.spacing(0.5),
         '&:hover': {
-          backgroundColor: 'rgba(255, 255, 255, 0.2)',
+          backgroundColor: alpha(themeColors.white, 0.2),
         },
       },
     },
     table: {
       backgroundColor: 'transparent',
       '& .MuiTableCell-root': {
-        borderBottom: `1px solid rgba(255, 255, 255, 0.1)`,
+        borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
       },
     },
   };

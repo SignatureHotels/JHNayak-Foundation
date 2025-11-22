@@ -1,4 +1,4 @@
-import { Box, Typography, Button, IconButton, useTheme } from '@mui/material';
+import { Box, Typography, Button, IconButton, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
@@ -19,7 +19,7 @@ const useCompareStocksModalHeaderStyles = () => {
       ...commonStyles.paddingX(3),
       ...commonStyles.paddingY(1.5),
       ...commonStyles.backgroundColor(themeColors.black),
-      borderBottom: `1px solid rgba(255, 255, 255, 0.1)`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     titleContainer: {
       ...commonStyles.flexRowGap(1),
@@ -42,7 +42,7 @@ const useCompareStocksModalHeaderStyles = () => {
       textTransform: 'none' as const,
       gap: theme.spacing(0.5),
       '&:hover': {
-        backgroundColor: 'rgba(79, 195, 247, 0.1)',
+        backgroundColor: alpha(themeColors.lightBlue, 0.1),
         border: `1px solid ${themeColors.lightBlue}`,
       },
       '& svg': {
@@ -53,7 +53,7 @@ const useCompareStocksModalHeaderStyles = () => {
       color: themeColors.white,
       padding: theme.spacing(0.5),
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+        backgroundColor: alpha(themeColors.white, 0.1),
       },
     },
   };

@@ -15,8 +15,11 @@ import PriceCellRenderer from './PriceCellRenderer';
 import VolumeCellRenderer from './VolumeCellRenderer';
 import FlagCellRenderer from './FlagCellRenderer';
 import SentimentCellRenderer from './SentimentCellRenderer';
-import { SectionHeader, LoadingFallbackComponents } from '../../../../components';
-import { Box, Button } from '@mui/material';
+import {
+  SectionHeader,
+  LoadingFallbackComponents,
+} from '../../../../components';
+import { Box, Button, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiCompareHorizontal } from '@mdi/js';
 
@@ -140,22 +143,33 @@ const columnDefs: ColDef<StockData>[] = [
   },
 ];
 
-const myTheme = themeMaterial.withPart(colorSchemeDark).withParams({
-  textColor: themeColors.white,
-  headerTextColor: themeColors.white,
-  backgroundColor: themeColors.grey1,
-  borderWidth: 0,
-  headerFontSize: 14,
-  fontSize: 16,
-  fontFamily: 'Golos Text, sans-serif',
-  headerRowBorder: { width: 1, color: themeColors.grey3 },
-  headerColumnBorder: { width: 1, color: themeColors.grey3 },
-  rowHoverColor: themeColors.grey2,
-  rowBorder: { width: 0 },
-  cellHorizontalPadding: 0,
-});
+const useStocksGridStyles = () => {
+  return {
+    gridContainer: {
+      width: '100%',
+    },
+  };
+};
 
 const StocksGrid = () => {
+  const theme = useTheme();
+  const styles = useStocksGridStyles();
+ 
+  const myTheme = themeMaterial.withPart(colorSchemeDark).withParams({
+    textColor: themeColors.white,
+    headerTextColor: themeColors.white,
+    backgroundColor: themeColors.grey1,
+    borderWidth: 0,
+    headerFontSize: parseInt(theme.typography.body2.fontSize || '14', 10),
+    fontSize: parseInt(theme.typography.body1.fontSize || '16', 10),
+    fontFamily: theme.typography.fontFamily,
+    headerRowBorder: { width: 1, color: themeColors.grey3 },
+    headerColumnBorder: { width: 1, color: themeColors.grey3 },
+    rowHoverColor: themeColors.grey2,
+    rowBorder: { width: 0 },
+    cellHorizontalPadding: 0,
+  });
+
   const gridRef = useRef<AgGridReact<StockData>>(null);
   const [selectedRowsCount, setSelectedRowsCount] = useState(0);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
@@ -208,7 +222,7 @@ const StocksGrid = () => {
           }
         />
       </Box>
-      <Box sx={{ width: '100%' }}>
+      <Box sx={styles.gridContainer}>
         <AgGridReact<StockData>
           ref={gridRef}
           rowModelType="clientSide"
@@ -225,11 +239,7 @@ const StocksGrid = () => {
         />
       </Box>
       {compareModalOpen && (
-        <Suspense
-          fallback={
-            <LoadingFallbackComponents />
-          }
-        >
+        <Suspense fallback={<LoadingFallbackComponents />}>
           <CompareStocksModal
             open={compareModalOpen}
             onClose={handleCloseModal}

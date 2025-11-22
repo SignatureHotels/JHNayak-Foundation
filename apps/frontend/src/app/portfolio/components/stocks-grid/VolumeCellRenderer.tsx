@@ -12,18 +12,7 @@ const VOLUME_LEVELS = {
   High: 'High',
 } as const;
 
-const useVolumeCellRendererStyles = () => {
-  return {
-    root: {
-      display: 'flex',
-      alignItems: 'center',
-      height: '100%',
-    },
-  };
-};
-
-const VolumeCellRenderer = ({ value }: VolumeCellRendererProps) => {
-  const styles = useVolumeCellRendererStyles();
+const useVolumeCellRendererStyles = (value: keyof typeof VOLUME_LEVELS) => {
   // Based on first image: Low = green, Med = yellow/warning, High = red
   const textColor =
     value === 'Low'
@@ -32,11 +21,25 @@ const VolumeCellRenderer = ({ value }: VolumeCellRendererProps) => {
       ? themeColors.warning
       : themeColors.red;
 
+  return {
+    root: {
+      display: 'flex',
+      alignItems: 'center',
+      height: '100%',
+    },
+    text: {
+      color: textColor,
+    },
+  };
+};
+
+const VolumeCellRenderer = ({ value }: VolumeCellRendererProps) => {
+  const styles = useVolumeCellRendererStyles(value);
   const displayValue = VOLUME_LEVELS[value] || value;
 
   return (
     <Box sx={styles.root}>
-      <Typography variant="body1" sx={{ color: textColor }}>
+      <Typography variant="body1" sx={styles.text}>
         {displayValue}
       </Typography>
     </Box>

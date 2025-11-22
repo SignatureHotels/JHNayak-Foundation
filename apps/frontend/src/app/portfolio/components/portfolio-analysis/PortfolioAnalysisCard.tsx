@@ -1,6 +1,5 @@
-import { Box, IconButton, Paper, Typography } from '@mui/material';
+import { Box, IconButton, Paper, Typography, useTheme } from '@mui/material';
 import { ReactNode } from 'react';
-import { usePortfolioAnalysisStyles } from './PortfolioAnalysis.styles';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import Icon from '@mdi/react';
 import { mdiContentCopy } from '@mdi/js';
@@ -11,28 +10,38 @@ interface PortfolioAnalysisCardProps {
   content: ReactNode;
 }
 
+const usePortfolioAnalysisCardStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+  return {
+    root: {
+      backgroundColor: themeColors.black,
+      padding: theme.spacing(2),
+      borderRadius: theme.shape.borderRadius,
+    },
+    headerContainer: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignStart,
+    },
+    titleContainer: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.paddingBottom(2),
+      ...commonStyles.flexAlignCenter,
+    },
+  };
+};
+
 const PortfolioAnalysisCard = ({
   title,
   content,
 }: PortfolioAnalysisCardProps) => {
-  const styles = usePortfolioAnalysisStyles();
+  const styles = usePortfolioAnalysisCardStyles();
   const commonStyles = useCommonStyles();
   return (
     <Paper elevation={0} sx={styles.root}>
-      <Box
-        sx={{
-          ...commonStyles.flexRowGap(1),
-          ...commonStyles.flexJustifyBetween,
-          ...commonStyles.flexAlignStart,
-        }}
-      >
-        <Box
-          sx={{
-            ...commonStyles.flexRowGap(1),
-            ...commonStyles.paddingBottom(2),
-            ...commonStyles.flexAlignCenter,
-          }}
-        >
+      <Box sx={styles.headerContainer}>
+        <Box sx={styles.titleContainer}>
           <Typography variant="h4" color={'textSecondary'}>
             {title}
           </Typography>

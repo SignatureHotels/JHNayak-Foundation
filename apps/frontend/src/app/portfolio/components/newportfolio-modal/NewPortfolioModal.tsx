@@ -5,6 +5,7 @@ import {
   Box,
   Typography,
   useTheme,
+  alpha,
 } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
@@ -24,11 +25,11 @@ const useNewPortfolioModalStyles = () => {
   return {
     dialog: {
       '& .MuiBackdrop-root': {
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        backgroundColor: alpha(themeColors.black, 0.7),
       },
     },
     dialogPaper: {
-      backgroundColor: themeColors.grey2,
+      backgroundColor: themeColors.black,
       borderRadius: theme.spacing(2),
       padding: 0,
     },
@@ -37,7 +38,7 @@ const useNewPortfolioModalStyles = () => {
       ...commonStyles.paddingY(3),
     },
     description: {
-      color: 'rgba(255, 255, 255, 0.7)',
+      color: alpha(themeColors.white, 0.7),
       ...commonStyles.mb(3),
     },
     formContainer: {

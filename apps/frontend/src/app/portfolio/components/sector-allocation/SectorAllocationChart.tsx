@@ -23,7 +23,7 @@ const SectorAllocationChart = () => {
         sectorLabelKey: 'allocation',
         sectorLabel: {
           color: themeColors.black,
-          fontWeight: 'normal',
+          fontWeight: 400,
           formatter: (params) => `${params.value}`,
         },
       },

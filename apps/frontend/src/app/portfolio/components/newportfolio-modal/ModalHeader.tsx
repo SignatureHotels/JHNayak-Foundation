@@ -1,4 +1,4 @@
-import { DialogTitle, IconButton, useTheme } from '@mui/material';
+import { DialogTitle, IconButton, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
@@ -19,13 +19,13 @@ const useModalHeaderStyles = () => {
       ...commonStyles.paddingX(3),
       paddingTop: theme.spacing(3),
       paddingBottom: theme.spacing(2),
-      borderBottom: `1px solid rgba(255, 255, 255, 0.1)`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     closeButton: {
       color: themeColors.white,
       padding: theme.spacing(0.5),
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+        backgroundColor: alpha(themeColors.white, 0.1),
       },
     },
   };

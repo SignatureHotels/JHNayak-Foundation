@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Menu, MenuItem, useTheme } from '@mui/material';
+import { Button, Menu, MenuItem, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
@@ -18,28 +18,28 @@ const useCurrencyDropdownStyles = () => {
 
   return {
     button: {
-      backgroundColor: themeColors.grey2,
-      color: '#FFFFFF',
+      backgroundColor: themeColors.black,
+      color: themeColors.white,
       borderRadius: theme.spacing(1),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       textTransform: 'none' as const,
       minWidth: '100px',
       '&:hover': {
-        backgroundColor: themeColors.grey2,
-        border: `1px solid rgba(255, 255, 255, 0.2)`,
+        backgroundColor: themeColors.black,
+        border: `1px solid ${alpha(themeColors.white, 0.2)}`,
       },
       '& .MuiSvgIcon-root': {
-        color: '#FFFFFF',
-        fontSize: '18px',
+        color: themeColors.white,
+        fontSize: theme.typography.h5.fontSize,
       },
     },
     menu: {
       '& .MuiPaper-root': {
-        backgroundColor: themeColors.grey2,
+        backgroundColor: themeColors.black,
         borderRadius: theme.spacing(1),
-        border: `1px solid rgba(255, 255, 255, 0.1)`,
+        border: `1px solid ${alpha(themeColors.white, 0.1)}`,
         marginTop: theme.spacing(0.5),
         minWidth: '200px',
         ...commonStyles.paddingY(0.5),
@@ -51,13 +51,13 @@ const useCurrencyDropdownStyles = () => {
       },
     },
     menuItem: {
-      color: '#FFFFFF',
+      color: themeColors.white,
       ...commonStyles.paddingX(1.5),
       ...commonStyles.paddingY(1),
       margin: theme.spacing(0.25, 0.5),
       borderRadius: theme.spacing(0.5),
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+        backgroundColor: alpha(themeColors.white, 0.05),
       },
     },
   };

@@ -1,4 +1,4 @@
-import { TableCell, TableRow, Typography, useTheme } from '@mui/material';
+import { TableCell, TableRow, Typography, useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 import { StockData, ComparisonMetric } from '../../utils/types';
@@ -16,7 +16,7 @@ const useCompareStocksTableRowStyles = () => {
   return {
     bodyRow: {
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+        backgroundColor: alpha(themeColors.white, 0.05),
       },
       '&:last-child td': {
         borderBottom: 'none',
@@ -36,14 +36,14 @@ const useCompareStocksTableRowStyles = () => {
       color: themeColors.green,
     },
     noDataText: {
-      color: 'rgba(255, 255, 255, 0.5)',
+      color: alpha(themeColors.white, 0.5),
     },
     industryCell: {
       padding: theme.spacing(1.5, 2),
       whiteSpace: 'nowrap' as const,
     },
     industryText: {
-      color: 'rgba(255, 255, 255, 0.6)',
+      color: alpha(themeColors.white, 0.6),
     },
   };
 };

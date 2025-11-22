@@ -1,4 +1,4 @@
-import { DialogActions, Button, useTheme } from '@mui/material';
+import { DialogActions, Button, useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
@@ -16,12 +16,12 @@ const useModalActionsStyles = () => {
       ...commonStyles.paddingX(3),
       paddingTop: theme.spacing(2),
       paddingBottom: theme.spacing(3),
-      borderTop: `1px solid rgba(255, 255, 255, 0.1)`,
+      borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.flexRowGap(1.5),
     },
     cancelButton: {
       backgroundColor: themeColors.grey1,
-      color: '#FFFFFF',
+      color: themeColors.white,
       borderRadius: theme.spacing(1),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
@@ -32,15 +32,15 @@ const useModalActionsStyles = () => {
       },
     },
     createButton: {
-      backgroundColor: '#2DCAFF',
-      color: '#FFFFFF',
+      backgroundColor: themeColors.primaryButtonBackground,
+      color: themeColors.white,
       borderRadius: theme.spacing(1),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       textTransform: 'none' as const,
       minWidth: '140px',
       '&:hover': {
-        backgroundColor: '#2DCAFF',
+        backgroundColor: themeColors.primaryButtonBackground,
         opacity: 0.9,
       },
     },

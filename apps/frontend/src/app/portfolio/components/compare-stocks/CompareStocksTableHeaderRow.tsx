@@ -31,7 +31,7 @@ const useCompareStocksTableHeaderRowStyles = () => {
     },
     companyHeaderText: {
       color: themeColors.lightBlue,
-      fontWeight: 500,
+      fontWeight: theme.typography.button.fontWeight,
     },
     industryHeaderCell: {
       color: themeColors.white,

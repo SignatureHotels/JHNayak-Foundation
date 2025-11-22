@@ -1,4 +1,4 @@
-import { Box, TextField, Typography, useTheme } from '@mui/material';
+import { Box, TextField, Typography, useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
@@ -18,7 +18,7 @@ const useFormFieldStyles = () => {
       ...commonStyles.flexColumnGap(1),
     },
     label: {
-      color: '#FFFFFF',
+      color: themeColors.white,
     },
     textField: {
       '& .MuiInputLabel-root': {
@@ -28,20 +28,20 @@ const useFormFieldStyles = () => {
         backgroundColor: themeColors.grey1,
         borderRadius: theme.spacing(1),
         '& fieldset': {
-          borderColor: 'rgba(255, 255, 255, 0.1)',
+          borderColor: alpha(themeColors.white, 0.1),
         },
         '&:hover fieldset': {
-          borderColor: 'rgba(255, 255, 255, 0.2)',
+          borderColor: alpha(themeColors.white, 0.2),
         },
         '&.Mui-focused fieldset': {
-          borderColor: 'rgba(255, 255, 255, 0.3)',
+          borderColor: alpha(themeColors.white, 0.3),
         },
       },
     },
     input: {
-      color: '#FFFFFF',
+      color: themeColors.white,
       '&::placeholder': {
-        color: 'rgba(255, 255, 255, 0.5)',
+        color: alpha(themeColors.white, 0.5),
         opacity: 1,
       },
     },

@@ -71,5 +71,8 @@ export const useCommonStyles = () => {
     backgroundColor: (color: string) => ({
       backgroundColor: color,
     }),
+    borderRadius: (radius?: number) => ({
+      borderRadius: radius !== undefined ? theme.spacing(radius) : theme.shape.borderRadius,
+    }),
   };
 };

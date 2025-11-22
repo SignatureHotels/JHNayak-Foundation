@@ -1,5 +1,5 @@
 import { useState, lazy, Suspense } from 'react';
-import { Button, Stack, useTheme, Box } from '@mui/material';
+import { Button, Stack, useTheme, Box, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import { useCommonStyles } from '../../../assets/styles/commonStyles';
 import { themeColors } from '../../../theme/palette';
@@ -26,7 +26,7 @@ const useSectionHeaderComponentStyles = () => {
       textTransform: 'none' as const,
       backgroundColor: 'transparent',
       '&:hover': {
-        backgroundColor: 'rgba(79, 195, 247, 0.1)',
+        backgroundColor: alpha(themeColors.lightBlue, 0.1),
         border: `1px solid ${themeColors.lightBlue}`,
       },
       '& .MuiSvgIcon-root': {
