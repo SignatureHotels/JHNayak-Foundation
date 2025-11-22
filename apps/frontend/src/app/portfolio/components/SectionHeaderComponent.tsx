@@ -8,7 +8,9 @@ import { ComponentIcons } from '../utils/constants';
 import CountryDropdown from './country-dropdown/CountryDropdown';
 import CurrencyDropdown from './currency-dropdown/CurrencyDropdown';
 
-const NewPortfolioModal = lazy(() => import('./newportfolio-modal/NewPortfolioModal'));
+const NewPortfolioModal = lazy(
+  () => import('./newportfolio-modal/NewPortfolioModal')
+);
 
 const useSectionHeaderComponentStyles = () => {
   const theme = useTheme();
@@ -62,8 +64,7 @@ const SectionHeaderComponent = () => {
       {modalOpen && (
         <Suspense
           fallback={
-            <Box
-            >
+            <Box>
               <LoadingFallbackComponents />
             </Box>
           }

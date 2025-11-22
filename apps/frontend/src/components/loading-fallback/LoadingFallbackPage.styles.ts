@@ -1,8 +1,4 @@
-import { useTheme } from '@mui/material';
-
 export const useLoadingFallbackPageStyles = () => {
-  const theme = useTheme();
-
   return {
     container: (minHeight: string | number) => ({
       display: 'flex',
