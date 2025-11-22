@@ -5,7 +5,6 @@ export const useCommonStyles = () => {
   return {
     flexRowGap: (gap: number) => ({
       display: 'flex',
-
       gap: theme.spacing(gap),
     }),
     flexColumnGap: (gap: number) => ({

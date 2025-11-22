@@ -1,5 +1,8 @@
 import { createTheme } from '@mui/material/styles';
+import { muiButton } from '../theme/components/mui-button';
+import { muiChip } from '../theme/components/mui-chip';
 import { themeColors } from './palette';
+import { typography } from './typography';
 
 declare module '@mui/material/styles' {
   interface Palette {
@@ -7,6 +10,11 @@ declare module '@mui/material/styles' {
     redText: Palette['primary'];
     whiteText: Palette['primary'];
     warningText: Palette['primary'];
+    primaryText: Palette['primary'];
+    secondaryText: Palette['primary'];
+    primaryButton: Palette['primary'];
+    secondaryButton: Palette['primary'];
+    disabledButton: Palette['primary'];
   }
 
   interface PaletteOptions {
@@ -14,6 +22,11 @@ declare module '@mui/material/styles' {
     redText?: PaletteOptions['primary'];
     whiteText?: PaletteOptions['primary'];
     warningText?: PaletteOptions['primary'];
+    primaryText?: PaletteOptions['primary'];
+    secondaryText?: PaletteOptions['primary'];
+    primaryButton?: PaletteOptions['primary'];
+    secondaryButton?: PaletteOptions['primary'];
+    disabledButton?: PaletteOptions['primary'];
   }
 }
 
@@ -23,18 +36,16 @@ declare module '@mui/material/Typography' {
     redText: true;
     whiteText: true;
     warningText: true;
+    primaryText: true;
+    secondaryText: true;
   }
 }
 
 declare module '@mui/material/Button' {
   interface ButtonPropsColorOverrides {
     fairButton: true;
-  }
-}
-
-declare module '@mui/material/Chip' {
-  interface ChipPropsColorOverrides {
-    greyChip: true;
+    primaryButton: true;
+    secondaryButton: true;
   }
 }
 
@@ -64,93 +75,31 @@ export const theme = createTheme({
     text: {
       secondary: themeColors.textSecondary,
     },
+    primaryText: {
+      main: themeColors.primaryText,
+      contrastText: themeColors.primaryText,
+    },
+    secondaryText: {
+      main: themeColors.secondaryText,
+      contrastText: themeColors.secondaryText,
+    },
+    primaryButton: {
+      main: themeColors.primaryButtonBackground,
+      contrastText: themeColors.primaryButtonText,
+    },
+    secondaryButton: {
+      main: themeColors.secondaryButtonBackground,
+      contrastText: themeColors.primaryText,
+    },
+    disabledButton: {
+      main: themeColors.disabledButtonBackground,
+      contrastText: themeColors.disabledButtonText,
+    },
   },
   spacing: (factor: number) => `${factor * 8}px`,
-  typography: {
-    allVariants: {
-      fontFamily: 'Golos Text, sans-serif',
-      fontWeight: 400,
-      fontSize: '16px',
-    },
-    body1: {
-      fontSize: '16px',
-      fontWeight: 400,
-    },
-    body2: {
-      fontSize: '14px',
-      fontWeight: 400,
-    },
-    caption: {
-      fontSize: '12px',
-      fontWeight: 400,
-    },
-    button: {
-      fontSize: '16px',
-      fontWeight: 400,
-    },
-    overline: {
-      fontSize: '12px',
-      fontWeight: 400,
-    },
-    subtitle1: {
-      fontSize: '16px',
-      fontWeight: 400,
-    },
-    subtitle2: {
-      fontSize: '14px',
-      fontWeight: 400,
-    },
-    h1: {
-      fontSize: '40px',
-      fontWeight: 500,
-    },
-    h2: {
-      fontSize: '32px',
-      fontWeight: 500,
-    },
-    h3: {
-      fontSize: '24px',
-      fontWeight: 500,
-    },
-    h4: {
-      fontSize: '20px',
-      fontWeight: 500,
-    },
-    h5: {
-      fontSize: '18px',
-      fontWeight: 500,
-    },
-    h6: {
-      fontSize: '16px',
-      fontWeight: 500,
-    },
-  },
+  typography: typography,
   components: {
-    MuiButton: {
-      variants: [
-        {
-          props: {
-            color: 'fairButton',
-          },
-          style: {
-            color: '#FFFFFF',
-          },
-        },
-      ],
-    },
-    MuiChip: {
-      variants: [
-        {
-          props: {
-            color: 'greyChip',
-          },
-          style: {
-            backgroundColor: themeColors.grey2,
-            borderColor: themeColors.grey3,
-            color: themeColors.textSecondary,
-          },
-        },
-      ],
-    },
+    MuiButton: muiButton,
+    MuiChip: muiChip,
   },
 });
