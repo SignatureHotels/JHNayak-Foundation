@@ -1,3 +1,2 @@
-export { default as LoadingFallbackComponents } from './LoadingFallbackComponnets';
+export { default as LoadingFallbackComponents } from './LoadingFallbackComponents';
 export { default as LoadingFallbackPage } from './LoadingFallbackPage';
-

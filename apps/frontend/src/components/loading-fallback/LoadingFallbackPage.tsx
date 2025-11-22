@@ -6,10 +6,6 @@ interface LoadingFallbackPageProps {
   size?: CircularProgressProps['size'];
 }
 
-/**
- * Common loading fallback component for full pages
- * Use this for page-level lazy loading (larger, more prominent loaders)
- */
 const LoadingFallbackPage = ({
   minHeight = '400px',
   size = 'large',
