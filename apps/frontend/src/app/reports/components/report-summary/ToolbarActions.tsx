@@ -1,5 +1,4 @@
-import { Box, IconButton, useTheme } from '@mui/material';
-import { alpha } from '@mui/material';
+import { Box, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
 import {
   mdiFitToScreen,
@@ -8,9 +7,8 @@ import {
   mdiPrinter,
   mdiDotsVertical,
 } from '@mdi/js';
-import { COMPONENT_COLORS } from '../../utils/constants';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
+import { useToolbarActionsStyles } from './ToolbarActions.styles';
 
 interface ToolbarActionsProps {
   onFitToScreen?: () => void;
@@ -19,36 +17,6 @@ interface ToolbarActionsProps {
   onPrint?: () => void;
   onMoreOptions?: () => void;
 }
-
-const useToolbarActionsStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      ...commonStyles.flexRowGap(0.5),
-      ...commonStyles.flexAlignCenter,
-      flexShrink: 0,
-    },
-    separator: {
-      width: '1px',
-      height: '20px',
-      backgroundColor: COMPONENT_COLORS.BORDER_DEFAULT,
-      ...commonStyles.mx(1),
-    },
-    iconButton: {
-      ...commonStyles.padding(0.5),
-      minWidth: 'auto',
-      color: themeColors.white,
-      '&:hover': {
-        backgroundColor: alpha(themeColors.white, 0.1),
-      },
-      '& svg': {
-        color: themeColors.white,
-      },
-    },
-  };
-};
 
 const ToolbarActions = ({
   onFitToScreen,

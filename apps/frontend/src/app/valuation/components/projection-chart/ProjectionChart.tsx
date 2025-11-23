@@ -1,71 +1,12 @@
-import { Box, Typography, useTheme, alpha } from '@mui/material';
+import { Box, Typography, alpha } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { projectionData } from '../../mock-data/projection-data';
 import { formatPercentage, formatCurrency } from '../../../../utils';
-
-const useProjectionChartStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      width: '100%',
-      height: '100%',
-      backgroundColor: themeColors.black,
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      ...commonStyles.borderRadius(1),
-      ...commonStyles.padding(3),
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    title: {
-      color: themeColors.white,
-      fontSize: theme.typography.h4.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h4.fontWeight,
-      lineHeight: 1.25,
-      ...commonStyles.mb(0.5),
-    },
-    subtitle: {
-      color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight,
-      lineHeight: 1.5,
-      ...commonStyles.mb(3),
-      ...commonStyles.mt(1.5),
-    },
-    metricsContainer: {
-      ...commonStyles.flexRowGap(4),
-      ...commonStyles.mb(3),
-    },
-    metric: {
-      ...commonStyles.flexColumnGap(0.5),
-    },
-    metricLabel: {
-      color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight,
-      lineHeight: 1.5,
-    },
-    metricValue: {
-      color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight,
-      lineHeight: 1.5,
-    },
-    chartContainer: {
-      width: '100%',
-    },
-  };
-};
+import { useProjectionChartStyles } from './ProjectionChart.styles';
 
 const ProjectionChart = () => {
   const styles = useProjectionChartStyles();

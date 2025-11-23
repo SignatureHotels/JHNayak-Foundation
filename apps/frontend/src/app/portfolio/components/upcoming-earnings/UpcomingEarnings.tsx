@@ -1,29 +1,17 @@
 import { Box, Stack, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import UpcomingEarningCard from './UpcomingEarningCard';
 import { mdiNewspaper } from '@mdi/js';
-import { themeColors } from '../../../../theme/palette';
 import Icon from '@mdi/react';
 import { upcomingEarningData } from '../../dummy-data/upcoming-earning-data';
+import { useUpcomingEarningsStyles } from './UpcomingEarnings.styles';
+import { UpcomingEarningData } from '../../utils/types';
 
-const useUpcomingEarningsStyles = () => {
-  const commonStyles = useCommonStyles();
+interface UpcomingEarningsProps {
+  data?: UpcomingEarningData[];
+}
 
-  return {
-    headerStack: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-    },
-    iconColor: themeColors.white,
-    earningsList: {
-      ...commonStyles.flexColumnGap(2),
-      ...commonStyles.paddingTop(2),
-    },
-  };
-};
-
-const UpcomingEarnings = () => {
+const UpcomingEarnings = ({ data = upcomingEarningData }: UpcomingEarningsProps) => {
   const styles = useUpcomingEarningsStyles();
 
   return (
@@ -35,7 +23,7 @@ const UpcomingEarnings = () => {
         </Typography>
       </Stack>
       <Box sx={styles.earningsList}>
-        {upcomingEarningData.map((upcomingEarning) => (
+        {data.map((upcomingEarning) => (
           <UpcomingEarningCard
             key={upcomingEarning.ticker}
             upcomingEarning={upcomingEarning}

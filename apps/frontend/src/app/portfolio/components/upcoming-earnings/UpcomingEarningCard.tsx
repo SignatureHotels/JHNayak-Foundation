@@ -1,38 +1,8 @@
-import { Box, Chip, Typography, useTheme } from '@mui/material';
+import { Box, Chip, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { UpcomingEarningData } from '../../utils/types';
 import { formatShortDate, formatCurrency } from '../../../../utils';
-
-const useUpcomingEarningCardStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    root: {
-      display: 'flex',
-      flexDirection: 'row',
-      ...commonStyles.flexAlignCenter,
-    },
-    companyContainer: {
-      width: '50%',
-    },
-    infoContainer: {
-      width: '50%',
-      ...commonStyles.flexColumnGap(1),
-      ...commonStyles.flexAlignEnd,
-    },
-    companyTitle: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.mb(1),
-    },
-    estimatedEarnings: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-    },
-  };
-};
+import { useUpcomingEarningCardStyles } from './UpcomingEarningCard.styles';
 
 interface UpcomingEarningCardProps {
   upcomingEarning: UpcomingEarningData;

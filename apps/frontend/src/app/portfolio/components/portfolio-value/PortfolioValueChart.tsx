@@ -4,32 +4,17 @@ import { useState, useMemo } from 'react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { Period } from '../../utils/types';
 import { Box, Button, ButtonGroup } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
+import { usePortfolioValueChartStyles } from './PortfolioValueChart.styles';
 
-const usePortfolioValueChartStyles = () => {
-  const commonStyles = useCommonStyles();
+interface PortfolioValueChartProps {
+  data?: typeof portfolioValueData;
+}
 
-  return {
-    root: {
-      width: '100%',
-    },
-    buttonGroupContainer: {
-      ...commonStyles.mt(3),
-    },
-    chartHeight: 430,
-    portfolioStrokeColor: themeColors.green,
-    portfolioMarkerFill: themeColors.green,
-    eventFill: themeColors.warning,
-    backgroundColor: themeColors.black,
-  };
-};
-
-const PortfolioValueChart = () => {
+const PortfolioValueChart = ({ data = portfolioValueData }: PortfolioValueChartProps) => {
   const styles = usePortfolioValueChartStyles();
   const [activePeriod, setActivePeriod] = useState<Period>('1Y');
 
-  const chartData = portfolioValueData[activePeriod].chartData;
+  const chartData = data[activePeriod].chartData;
   const eventData = chartData.filter((d) => d.event);
 
   const chartOptions = useMemo<AgCartesianChartOptions>(() => {
@@ -87,7 +72,7 @@ const PortfolioValueChart = () => {
       <AgCharts options={chartOptions} />
       <Box sx={styles.buttonGroupContainer}>
         <ButtonGroup variant="outlined" aria-label="Basic button group">
-          {(Object.keys(portfolioValueData) as Period[]).map((period) => (
+          {(Object.keys(data) as Period[]).map((period) => (
             <Button
               key={period}
               onClick={() => handlePeriodChange(period)}

@@ -3,41 +3,13 @@ import { Box, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { ChartConfig } from '../../utils/constants';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { formatPercentage } from '../../../../utils';
-import CasualityChartLegend from './CasualityChartLegend';
+import { CasualityChartLegend } from './';
 import {
   casualityChartData,
   CasualityChartData,
 } from '../../mock-data/casuality-chart-data';
-
-const useCasualityChartStyles = () => {
-  const commonStyles = useCommonStyles();
-
-  return {
-    chartContainer: {
-      width: '100%',
-      height: '100%',
-      ...commonStyles.flexColumnGap(0),
-      boxSizing: 'border-box',
-    },
-    chartWrapper: {
-      width: '100%',
-      flex: 1,
-      minHeight: 0,
-      ...commonStyles.flexRowGap(0),
-      alignItems: 'stretch',
-      justifyContent: 'stretch',
-      ...commonStyles.paddingY(1),
-      ...commonStyles.paddingX(0),
-      position: 'relative',
-      '& > div': {
-        width: '100%',
-        height: '100%',
-      },
-    },
-  };
-};
+import { useCasualityChartStyles } from './CasualityChart.styles';
 
 const CasualityChart = () => {
   const theme = useTheme();

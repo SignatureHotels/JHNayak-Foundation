@@ -1,33 +1,6 @@
 import React from 'react';
-import { Box, Typography, useTheme, alpha } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
-
-const useUpdateFooterStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    footer: {
-      ...commonStyles.flexRowGap(0.5),
-      ...commonStyles.flexAlignCenter,
-      justifyContent: 'flex-end',
-    },
-    updateIndicator: {
-      width: theme.spacing(1),
-      height: theme.spacing(1),
-      borderRadius: '50%',
-      ...commonStyles.backgroundColor(alpha(themeColors.lightBlue, 0.5)),
-      ...commonStyles.mt(3),
-    },
-    updateText: {
-      color: alpha(themeColors.lightBlue, 0.5),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
-      ...commonStyles.mt(3),
-    },
-  };
-};
+import { Box, Typography } from '@mui/material';
+import { useUpdateFooterStyles } from './UpdateFooter.styles';
 
 interface UpdateFooterProps {
   lastUpdated: string;

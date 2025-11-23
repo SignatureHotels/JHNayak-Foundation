@@ -1,55 +1,7 @@
 import React from 'react';
-import { Box, Checkbox, FormControlLabel, useTheme } from '@mui/material';
+import { Box, Checkbox, FormControlLabel } from '@mui/material';
 import { ChartLabels, VOLATILITY_RSI_TITLE } from '../../utils/constants';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
-
-const useVolatilityChartHeaderStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    chartHeader: {
-      ...commonStyles.flexRowGap(0),
-      justifyContent: 'flex-end',
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.mb(2),
-    },
-    checkboxesContainer: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexAlignCenter,
-      flexWrap: 'wrap',
-    },
-    rsiTitle: {
-      color: themeColors.red,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
-      ...commonStyles.mr(35),
-    },
-    checkbox: {
-      color: themeColors.white,
-      '&.Mui-checked': {
-        color: themeColors.white,
-      },
-      '& .MuiSvgIcon-root': {
-        color: themeColors.white,
-        backgroundColor: themeColors.grey1,
-        ...commonStyles.borderRadius(0.5),
-      },
-      '&.Mui-checked .MuiSvgIcon-root': {
-        backgroundColor: themeColors.white,
-        color: themeColors.black,
-      },
-    },
-    checkboxLabel: {
-      '& .MuiFormControlLabel-label': {
-        color: themeColors.white,
-        fontSize: theme.typography.body2.fontSize || '14px',
-        fontWeight: theme.typography.body2.fontWeight || 400,
-      },
-    },
-  };
-};
+import { useVolatilityChartHeaderStyles } from './VolatilityChartHeader.styles';
 
 interface VolatilityChartHeaderProps {
   show30Days: boolean;

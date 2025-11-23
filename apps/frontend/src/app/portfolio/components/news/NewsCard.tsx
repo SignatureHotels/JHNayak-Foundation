@@ -1,34 +1,11 @@
 import Icon from '@mdi/react';
 import { CardLayout } from '../../../../components/card-layout';
-import { Box, Typography, useTheme } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { Box, Typography } from '@mui/material';
 import { mdiMinus, mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
 import { NewsData } from '../../utils/types';
 import { formatShortDate } from '../../../../utils';
-
-const useNewsCardStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    root: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexAlignStart,
-      width: '100%',
-    },
-    iconContainer: {
-      width: theme.spacing(3.5),
-    },
-    textContainer: {
-      ...commonStyles.flexColumnGap(1),
-      width: `calc(100% - ${theme.spacing(3.5)})`,
-    },
-    sourceText: {
-      ...commonStyles.mt(0.5),
-    },
-  };
-};
+import { useNewsCardStyles } from './NewsCard.styles';
 
 const getIconPath = (trend: string) => {
   if (trend === 'positive') return mdiTrendingUp;

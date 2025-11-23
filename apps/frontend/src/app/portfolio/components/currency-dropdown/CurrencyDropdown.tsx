@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Button, Menu, MenuItem, useTheme, alpha } from '@mui/material';
+import { Button, Menu, MenuItem } from '@mui/material';
 import Icon from '@mdi/react';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
 import { ComponentIcons } from '../../utils/constants';
+import { useCurrencyDropdownStyles } from './CurrencyDropdown.styles';
 
 interface CurrencyDropdownProps {
   currencies?: string[];
@@ -11,65 +10,6 @@ interface CurrencyDropdownProps {
 }
 
 const defaultCurrencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY'];
-
-const useCurrencyDropdownStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    button: {
-      backgroundColor: themeColors.black,
-      color: themeColors.white,
-      ...commonStyles.borderRadius(1),
-      ...commonStyles.paddingX(2),
-      ...commonStyles.paddingY(1),
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      textTransform: 'none' as const,
-      minWidth: '100px',
-      '&:hover': {
-        backgroundColor: themeColors.black,
-        border: `1px solid ${alpha(themeColors.white, 0.2)}`,
-      },
-      '& .MuiSvgIcon-root': {
-        color: themeColors.white,
-        fontSize: theme.typography.h5.fontSize,
-      },
-    },
-    menu: {
-      '& .MuiPaper-root': {
-        backgroundColor: themeColors.black,
-        ...commonStyles.borderRadius(1),
-        border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-        boxShadow: 'none',
-        ...commonStyles.mt(0.5),
-        minWidth: '200px',
-        ...commonStyles.paddingY(0.5),
-        ...commonStyles.paddingX(0),
-      },
-      '& .MuiList-root': {
-        backgroundColor: themeColors.black,
-        ...commonStyles.paddingY(0.5),
-        ...commonStyles.paddingX(0.75),
-      },
-    },
-    menuItem: {
-      color: themeColors.white,
-      ...commonStyles.paddingX(1.5),
-      ...commonStyles.paddingY(1),
-      ...commonStyles.my(0.25),
-      ...commonStyles.mx(0.5),
-      ...commonStyles.borderRadius(0.5),
-      '&:hover': {
-        backgroundColor: alpha(themeColors.white, 0.05),
-      },
-      '&.MuiMenuItem-root': {
-        '&::before': {
-          display: 'none',
-        },
-      },
-    },
-  };
-};
 
 const CurrencyDropdown = ({
   currencies = defaultCurrencies,

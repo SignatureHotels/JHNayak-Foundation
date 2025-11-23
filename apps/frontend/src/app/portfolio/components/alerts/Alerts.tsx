@@ -1,32 +1,17 @@
 import { mdiBell } from '@mdi/js';
 import { Box, Stack, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
 import Icon from '@mdi/react';
 import AlertsCard from './AlertsCard';
 import { alertsData } from '../../dummy-data/alerts-data';
+import { useAlertsStyles } from './Alerts.styles';
+import { AlertData } from '../../utils/types';
 
-const useAlertsStyles = () => {
-  const commonStyles = useCommonStyles();
+interface AlertsProps {
+  data?: AlertData[];
+}
 
-  return {
-    container: {
-      height: '100%',
-    },
-    headerStack: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-    },
-    iconColor: themeColors.white,
-    alertsList: {
-      ...commonStyles.flexColumnGap(2),
-      ...commonStyles.paddingTop(2),
-    },
-  };
-};
-
-const Alerts = () => {
+const Alerts = ({ data = alertsData }: AlertsProps) => {
   const styles = useAlertsStyles();
 
   return (
@@ -39,7 +24,7 @@ const Alerts = () => {
           </Typography>
         </Stack>
         <Box sx={styles.alertsList}>
-          {alertsData.map((alert) => (
+          {data.map((alert) => (
             <AlertsCard key={alert.title} alert={alert} />
           ))}
         </Box>

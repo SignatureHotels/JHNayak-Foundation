@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { Box } from '@mui/material';
-import { COMPONENT_COLORS } from '../../utils/constants';
-import { themeColors } from '../../../../theme/palette';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import DocumentTitleSection from './DocumentTitleSection';
 import PageNavigation from './PageNavigation';
 import ZoomControls from './ZoomControls';
 import ToolbarActions from './ToolbarActions';
+import { useSummaryHeaderStyles } from './SummaryHeader.styles';
 
 interface SummaryHeaderProps {
   title?: string;
@@ -25,30 +23,6 @@ interface SummaryHeaderProps {
   onPrint?: () => void;
   onMoreOptions?: () => void;
 }
-
-const useSummaryHeaderStyles = () => {
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.flexJustifyBetween,
-      ...commonStyles.paddingX(1.5),
-      ...commonStyles.paddingY(1),
-      ...commonStyles.backgroundColor(themeColors.grey1),
-      borderBottom: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
-      width: '98%',
-      ...commonStyles.mt(2),
-    },
-    middleSection: {
-      ...commonStyles.flexRowGap(0.5),
-      ...commonStyles.flexAlignCenter,
-      flex: 1,
-      justifyContent: 'center',
-    },
-  };
-};
 
 const SummaryHeader = ({
   title = 'Annual Report',

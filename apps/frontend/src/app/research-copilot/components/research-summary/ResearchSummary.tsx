@@ -1,125 +1,16 @@
 import { lazy, Suspense } from 'react';
-import { Box, Typography, IconButton, useTheme } from '@mui/material';
+import { Box, Typography, IconButton } from '@mui/material';
 import { LoadingFallbackComponents } from '../../../../components';
 import Icon from '@mdi/react';
-import { themeColors } from '../../../../theme/palette';
 import { researchSummaryData } from '../../dummy-data/research-data';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import {
   COMPONENT_ICONS,
   COMPONENT_LABELS,
 } from '../../utils/constants';
+import { useResearchSummaryStyles } from './ResearchSummary.styles';
 
 // Lazy load GrowthChart (at the bottom of the component)
 const GrowthChart = lazy(() => import('./GrowthChart'));
-
-const useResearchSummaryStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-  return {
-    root: {
-      ...commonStyles.flexColumnGap(0),
-      height: '100%',
-    },
-    iconGroup: {
-      ...commonStyles.flexRowGap(1),
-      justifyContent: 'flex-end',
-      ...commonStyles.mb(2),
-    },
-    iconButton: {
-      color: themeColors.white,
-      ...commonStyles.padding(0.5),
-      width: theme.spacing(3),
-      height: theme.spacing(3),
-      '&:hover': {
-        ...commonStyles.backgroundColor(themeColors.grey1),
-      },
-    },
-    iconColor: themeColors.white,
-    header: {
-      ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexJustifyBetween,
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.mb(2),
-    },
-    headerTitle: {
-      fontSize: theme.typography.h5.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h5.fontWeight,
-      color: themeColors.white,
-    },
-    pencilIconButton: {
-      color: themeColors.black,
-      ...commonStyles.padding(0.5),
-      width: theme.spacing(4),
-      height: theme.spacing(4),
-      ...commonStyles.backgroundColor(themeColors.white),
-      borderRadius: '50%',
-      '&:hover': {
-        ...commonStyles.backgroundColor(themeColors.white),
-        opacity: 0.9,
-      },
-    },
-    pencilIconColor: themeColors.black,
-    content: {
-      flex: 1,
-      overflow: 'hidden',
-    },
-    executiveSummary: {
-      ...commonStyles.mb(3),
-    },
-    summaryText: {
-      ...commonStyles.mb(1),
-      fontSize: theme.typography.body1.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight,
-      color: themeColors.white,
-    },
-    list: {
-      ...commonStyles.my(1),
-      ...commonStyles.paddingLeft(3),
-      listStyleType: 'disc',
-      '& li': {
-        ...commonStyles.mb(0.5),
-        '&::marker': {
-          color: themeColors.white,
-        },
-      },
-    },
-    listItemText: {
-      fontSize: theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight,
-      color: themeColors.white,
-    },
-    paragraph: {
-      ...commonStyles.mt(2),
-      fontSize: theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight,
-      color: themeColors.white,
-    },
-    aiSuggestionBox: {
-      ...commonStyles.backgroundColor(themeColors.green),
-      ...commonStyles.borderRadius(1),
-      ...commonStyles.padding(2),
-      ...commonStyles.mb(3),
-    },
-    aiSuggestionLabel: {
-      ...commonStyles.mb(1),
-      fontSize: theme.typography.subtitle2?.fontSize || theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.subtitle2?.fontWeight || theme.typography.body2.fontWeight,
-      color: themeColors.black,
-    },
-    aiSuggestionText: {
-      fontSize: theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight,
-      color: themeColors.black,
-    },
-  };
-};
 
 const ResearchSummary = () => {
   const styles = useResearchSummaryStyles();

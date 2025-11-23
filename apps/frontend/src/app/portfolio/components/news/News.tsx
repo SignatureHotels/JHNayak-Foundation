@@ -1,33 +1,17 @@
-import { Box, Stack, Typography, useTheme } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import Icon from '@mdi/react';
 import { mdiNewspaper } from '@mdi/js';
-import { themeColors } from '../../../../theme/palette';
 import NewsCard from './NewsCard';
 import { newsData } from '../../dummy-data/news-data';
+import { useNewsStyles } from './News.styles';
+import { NewsData } from '../../utils/types';
 
-const useNewsStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
+interface NewsProps {
+  data?: NewsData[];
+}
 
-  return {
-    container: {
-      height: '100%',
-    },
-    headerStack: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-    },
-    iconColor: themeColors.white,
-    newsList: {
-      ...commonStyles.flexColumnGap(2),
-      ...commonStyles.paddingTop(2),
-    },
-  };
-};
-
-const News = () => {
+const News = ({ data = newsData }: NewsProps) => {
   const styles = useNewsStyles();
 
   return (
@@ -40,7 +24,7 @@ const News = () => {
           </Typography>
         </Stack>
         <Box sx={styles.newsList}>
-          {newsData.map((news) => (
+          {data.map((news) => (
             <NewsCard key={news.title} news={news} />
           ))}
         </Box>

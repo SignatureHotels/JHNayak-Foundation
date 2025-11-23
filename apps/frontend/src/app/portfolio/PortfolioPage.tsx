@@ -1,15 +1,14 @@
 import { SectionHeader, LoadingFallbackComponents } from '../../components';
 import CommonContainer from '../../components/common-container/CommonContainer';
-import SectionHeaderComponent from './components/SectionHeaderComponent';
-import PortfolioCardFlex from './components/PortfolioCardFlex';
+import { SectionHeaderComponent } from './components/portfolio-header';
+import { PortfolioCardFlex } from './components/portfolio-card';
 import { lazy, Suspense, useState } from 'react';
-import { Grid, Box, IconButton, useTheme, alpha } from '@mui/material';
+import { Grid, Box, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
-import { useCommonStyles } from '../../assets/styles/commonStyles';
-import { themeColors } from '../../theme/palette';
 import { ComponentIcons } from './utils/constants';
-import PortfolioDropdown from './components/portfolio-dropdown/PortfolioDropdown';
-import DeletePortfolioModal from './components/delete-portfolio/DeletePortfolioModal';
+import { PortfolioDropdown } from './components/portfolio-dropdown';
+import { DeletePortfolioModal } from './components/delete-portfolio';
+import { usePortfolioPageStyles } from './PortfolioPage.styles';
 
 // Lazy load components
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
@@ -27,37 +26,6 @@ const PortfolioValue = lazy(
 const PortfolioAnalysis = lazy(
   () => import('./components/portfolio-analysis/PortfolioAnalysis')
 );
-
-const usePortfolioPageStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    portfolioHeaderContainer: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-    },
-    deleteButton: {
-      color: themeColors.red,
-      ...commonStyles.padding(0.5),
-      '&:hover': {
-        backgroundColor: alpha(themeColors.red, 0.1),
-      },
-    },
-    firstGridContainer: {
-      ...commonStyles.paddingTop(3),
-    },
-    secondGridContainer: {
-      ...commonStyles.paddingTop(3),
-    },
-    gridItemSmall: {
-      height: theme.spacing(62.5), // 500px = 62.5 * 8px
-    },
-    gridItemLarge: {
-      height: theme.spacing(75), // 600px = 75 * 8px
-    },
-  };
-};
 
 const PortfolioPage = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);

@@ -1,78 +1,14 @@
 import { useState } from 'react';
-import { Box, Button, Menu, MenuItem, useTheme, alpha } from '@mui/material';
+import { Box, Button, Menu, MenuItem } from '@mui/material';
 import Icon from '@mdi/react';
-import { COMPONENT_ICONS, COMPONENT_COLORS } from '../../utils/constants';
-import { themeColors } from '../../../../theme/palette';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { COMPONENT_ICONS } from '../../utils/constants';
 import {
   reactionOptions,
   featureOptions,
   timeOptions,
   FilterDropdownOption,
 } from '../../mock-data/filter-options';
-
-const useFilterSectionStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      ...commonStyles.flexColumnGap(0),
-      flex: 1,
-      minWidth: 0,
-    },
-    filtersContainer: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.backgroundColor(themeColors.grey2),
-      ...commonStyles.borderRadius(1),
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      padding: theme.spacing(1.5, 2),
-    },
-    dropdownButton: {
-      ...commonStyles.backgroundColor(themeColors.grey2),
-      color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
-      textTransform: 'none',
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      ...commonStyles.borderRadius(0.5),
-      padding: `${theme.spacing(0.75)} ${theme.spacing(1.5)}`,
-      minWidth: 'auto',
-      '&:hover': {
-        ...commonStyles.backgroundColor(themeColors.grey1),
-        border: `1px solid ${alpha(themeColors.white, 0.2)}`,
-      },
-      '& svg': {
-        color: themeColors.white,
-        ...commonStyles.ml(0.5),
-      },
-    },
-    menu: {
-      '& .MuiPaper-root': {
-        ...commonStyles.backgroundColor(themeColors.grey2),
-        border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-        ...commonStyles.borderRadius(0.5),
-        ...commonStyles.mt(0.5),
-      },
-      '& .MuiList-root': {
-        ...commonStyles.padding(0.5),
-      },
-    },
-    menuItem: (isSelected: boolean) => ({
-      color: isSelected ? themeColors.green : themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: isSelected
-        ? theme.typography.button.fontWeight || 500
-        : theme.typography.body2.fontWeight || 400,
-      ...commonStyles.borderRadius(0.5),
-      padding: theme.spacing(1, 1.5),
-      '&:hover': {
-        ...commonStyles.backgroundColor(themeColors.grey1),
-      },
-    }),
-  };
-};
+import { useFilterSectionStyles } from './FilterSection.styles';
 
 const FilterSection = () => {
   const styles = useFilterSectionStyles();
@@ -154,7 +90,7 @@ const FilterSection = () => {
             <MenuItem
               key={option.id}
               onClick={() => handleReactionSelect(option.id)}
-              sx={styles.menuItem(selectedReaction === option.id)}
+              sx={styles.getMenuItem(selectedReaction === option.id)}
             >
               {option.label}
             </MenuItem>
@@ -178,7 +114,7 @@ const FilterSection = () => {
             <MenuItem
               key={option.id}
               onClick={() => handleFeatureSelect(option.id)}
-              sx={styles.menuItem(selectedFeature === option.id)}
+              sx={styles.getMenuItem(selectedFeature === option.id)}
             >
               {option.label}
             </MenuItem>
@@ -202,7 +138,7 @@ const FilterSection = () => {
             <MenuItem
               key={option.id}
               onClick={() => handleTimeSelect(option.id)}
-              sx={styles.menuItem(selectedTime === option.id)}
+              sx={styles.getMenuItem(selectedTime === option.id)}
             >
               {option.label}
             </MenuItem>

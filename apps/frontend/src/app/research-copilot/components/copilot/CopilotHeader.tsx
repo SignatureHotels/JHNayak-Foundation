@@ -5,76 +5,16 @@ import {
   Button,
   IconButton,
   Stack,
-  useTheme,
-  alpha,
 } from '@mui/material';
 import Icon from '@mdi/react';
-import { themeColors } from '../../../../theme/palette';
 import { SectionHeader } from '../../../../components/section-header';
 import { LoadingFallbackComponents } from '../../../../components';
 import { ICONS } from '../../utils/constants';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { useCopilotHeaderStyles } from './CopilotHeader.styles';
 
 // Lazy load modals
 const ShareReport = lazy(() => import('../share-report/ShareReport'));
 const Download = lazy(() => import('../download/Download'));
-
-const useCopilotHeaderStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-  return {
-    container: {
-      ...commonStyles.backgroundColor(themeColors.black),
-      ...commonStyles.padding(2),
-      ...commonStyles.borderRadius(1),
-    },
-    rightComponentStack: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexAlignCenter,
-    },
-    shareText: {
-      color: themeColors.white,
-      cursor: 'pointer',
-      fontSize: theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight,
-    },
-    downloadButton: {
-      ...commonStyles.backgroundColor(themeColors.white),
-      color: themeColors.textSecondary,
-      textTransform: 'none' as const,
-      '&:hover': {
-        ...commonStyles.backgroundColor(themeColors.black),
-        opacity: 0.9,
-      },
-    },
-    promptHeaderContainer: {
-      position: 'relative' as const,
-      ...commonStyles.mt(2),
-      ...commonStyles.mb(1),
-    },
-    promptTitle: {
-      color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight || 500,
-    },
-    iconButtonsStack: {
-      ...commonStyles.flexRowGap(1),
-      position: 'absolute' as const,
-      right: 0,
-      top: 0,
-    },
-    iconButton: {
-      color: themeColors.white,
-      '&:hover': {
-        ...commonStyles.backgroundColor(themeColors.black),
-      },
-    },
-    iconColor: themeColors.white,
-    downloadIconColor: themeColors.lightBlue,
-  };
-};
 
 const CopilotHeader = () => {
   const styles = useCopilotHeaderStyles();

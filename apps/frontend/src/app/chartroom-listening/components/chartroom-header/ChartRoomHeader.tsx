@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Box, Typography, useTheme, alpha } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useNavigate } from 'react-router';
 import Icon from '@mdi/react';
 import { SearchField } from '../../../../components/search-field';
@@ -7,52 +7,7 @@ import CardLayout from '../../../../components/card-layout/CardLayout';
 import SharedSectionHeader from '../../../../components/section-header/SectionHeader';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-
-const useSectionHeaderStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      width: '100%',
-      ...commonStyles.backgroundColor(themeColors.grey2),
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      ...commonStyles.borderRadius(1),
-      padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
-      ...commonStyles.mb(0.2),
-      ...commonStyles.mt(0.1),
-    },
-    leftSection: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      cursor: 'pointer',
-      flexShrink: 0,
-      '&:hover': {
-        opacity: 0.8,
-      },
-    },
-    backIcon: {
-      ...commonStyles.flexAlignCenter,
-      '& svg': {
-        color: themeColors.white,
-      },
-    },
-    title: {
-      color: themeColors.white,
-      fontSize: theme.typography.h4.fontSize || '20px',
-      fontWeight: theme.typography.h4.fontWeight || 600,
-      lineHeight: 1.25,
-    },
-    rightSection: {
-      ...commonStyles.flexAlignCenter,
-      minWidth: theme.spacing(37.5), // 300px / 8 = 37.5
-      maxWidth: theme.spacing(50), // 400px / 8 = 50
-      flexShrink: 0,
-      justifyContent: 'flex-end',
-    },
-  };
-};
+import { useSectionHeaderStyles } from './ChartRoomHeader.styles';
 
 const SectionHeader = () => {
   const styles = useSectionHeaderStyles();

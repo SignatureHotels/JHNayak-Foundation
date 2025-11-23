@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useNavigate } from 'react-router';
 import Icon from '@mdi/react';
 import { SectionHeader } from '../../../components/section-header';
@@ -10,40 +10,7 @@ import {
   COMPONENT_COLORS,
 } from '../utils/constants';
 import { themeColors } from '../../../theme/palette';
-import { useCommonStyles } from '../../../assets/styles/commonStyles';
-
-const useHeaderStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    leftSection: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      cursor: 'pointer',
-      '&:hover': {
-        opacity: 0.8,
-      },
-    },
-    backIcon: {
-      ...commonStyles.flexAlignCenter,
-    },
-    title: {
-      color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize || '18px',
-      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
-      fontWeight: theme.typography.h5.fontWeight || 600,
-      lineHeight: 1.25,
-    },
-    rightSection: {
-      ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexAlignCenter,
-      flex: 1,
-      maxWidth: theme.spacing(50),
-      justifyContent: 'flex-end',
-    },
-  };
-};
+import { useHeaderStyles } from './AnalyticsHeader.styles';
 
 const Header = () => {
   const styles = useHeaderStyles();

@@ -1,8 +1,7 @@
-import { Box, Chip, useTheme, alpha } from '@mui/material';
+import { Box, Chip } from '@mui/material';
 import Icon from '@mdi/react';
-import { COMPONENT_ICONS, COMPONENT_COLORS } from '../../utils/constants';
-import { themeColors } from '../../../../theme/palette';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { COMPONENT_ICONS } from '../../utils/constants';
+import { useActiveFiltersStyles } from './ActiveFilters.styles';
 
 interface ActiveFilter {
   id: string;
@@ -13,36 +12,6 @@ interface ActiveFiltersProps {
   filters: ActiveFilter[];
   onRemove: (id: string) => void;
 }
-
-const useActiveFiltersStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    activeFiltersContainer: {
-      ...commonStyles.flexRowGap(1),
-      flexWrap: 'wrap',
-    },
-    activeFilterChip: {
-      ...commonStyles.backgroundColor(themeColors.grey1),
-      color: themeColors.white,
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      fontSize: theme.typography.body2.fontSize || '12px',
-      height: theme.spacing(3),
-      '& .MuiChip-label': {
-        padding: '0 8px',
-      },
-      '& .MuiChip-deleteIcon': {
-        color: themeColors.white,
-        fontSize: theme.spacing(2),
-        '&:hover': {
-          color: themeColors.white,
-          opacity: 0.7,
-        },
-      },
-    },
-  };
-};
 
 const ActiveFilters = ({ filters, onRemove }: ActiveFiltersProps) => {
   const styles = useActiveFiltersStyles();

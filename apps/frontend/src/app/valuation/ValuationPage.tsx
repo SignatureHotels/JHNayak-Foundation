@@ -2,9 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
-import { useCommonStyles } from '../../assets/styles/commonStyles';
-import { themeColors } from '../../theme/palette';
 import ValuationHeader from './components/valuation-header/ValuationHeader';
+import { useValuationPageStyles } from './ValuationPage.styles';
 
 // Lazy load components
 const MicroportSection = lazy(
@@ -20,61 +19,6 @@ const ProjectionCard = lazy(
 const ProjectionTable = lazy(
   () => import('./components/projection-table/ProjectionTable')
 );
-
-const useValuationPageStyles = () => {
-  const commonStyles = useCommonStyles();
-
-  return {
-    pageContainer: {
-      ...commonStyles.flexColumnGap(0),
-      ...commonStyles.backgroundColor(themeColors.grey1),
-      minHeight: '100vh',
-      ...commonStyles.paddingTop(1),
-      ...commonStyles.paddingBottom(1),
-    },
-    contentContainer: {
-      ...commonStyles.flexColumnGap(0),
-      width: '100%',
-      flex: 1,
-      minHeight: 0,
-    },
-    headerWrapper: {
-      width: '100%',
-      flexShrink: 0,
-    },
-    valuationContainer: {
-      ...commonStyles.flexColumnGap(0),
-      width: '100%',
-      flex: 1,
-      minHeight: 0,
-    },
-    contentRow: {
-      ...commonStyles.flexRowGap(3),
-      ...commonStyles.flexAlignStart,
-      width: '100%',
-      alignItems: 'stretch',
-    },
-    leftColumn: {
-      ...commonStyles.flexColumnGap(0),
-      flex: 1,
-      minWidth: 0,
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    rightColumn: {
-      ...commonStyles.flexColumnGap(0),
-      flex: 1,
-      minWidth: 0,
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    projectionCardWrapper: {
-      width: '100%',
-      ...commonStyles.mt(3),
-      ...commonStyles.mb(3),
-    },
-  };
-};
 
 const ValuationPage = () => {
   const styles = useValuationPageStyles();

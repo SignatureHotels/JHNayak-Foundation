@@ -1,45 +1,19 @@
 import { AgChartOptions } from 'ag-charts-community';
 import { AgCharts } from 'ag-charts-react';
 import { useMemo } from 'react';
-import { useTheme } from '@mui/material';
 import { sectorAllocationData } from '../../dummy-data/sector-allocation-data';
-import { themeColors } from '../../../../theme/palette';
+import { useSectorAllocationChartStyles } from './SectorAllocationChart.styles';
 
-const useSectorAllocationChartStyles = () => {
-  const theme = useTheme();
+interface SectorAllocationChartProps {
+  data?: typeof sectorAllocationData;
+}
 
-  const calloutLabelFontSize =
-    typeof theme.typography.body2.fontSize === 'string'
-      ? parseInt(theme.typography.body2.fontSize, 10)
-      : 14;
-
-  const sectorLabelFontSize =
-    typeof theme.typography.body1.fontSize === 'string'
-      ? parseInt(theme.typography.body1.fontSize, 10)
-      : 16;
-
-  const fontFamily =
-    (theme.typography.fontFamily as string) || 'Golos Text, sans-serif';
-
-  return {
-    chartHeight: 430,
-    calloutLabelColor: themeColors.white,
-    calloutLabelFontFamily: fontFamily,
-    calloutLabelFontSize,
-    sectorLabelColor: themeColors.black,
-    sectorLabelFontWeight: theme.typography.body1.fontWeight || 400,
-    sectorLabelFontFamily: fontFamily,
-    sectorLabelFontSize,
-    backgroundColor: themeColors.black,
-  };
-};
-
-const SectorAllocationChart = () => {
+const SectorAllocationChart = ({ data = sectorAllocationData }: SectorAllocationChartProps) => {
   const styles = useSectorAllocationChartStyles();
 
   const chartOptions = useMemo<AgChartOptions>(() => {
     return {
-      data: sectorAllocationData,
+      data: data,
       series: [
         {
           type: 'pie',

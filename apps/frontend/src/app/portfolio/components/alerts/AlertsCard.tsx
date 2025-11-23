@@ -1,35 +1,9 @@
 import { mdiCircleSmall } from '@mdi/js';
 import Icon from '@mdi/react';
-import { Box, Stack, Typography, useTheme } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
+import { Box, Stack, Typography } from '@mui/material';
 import { AlertData } from '../../utils/types';
 import { formatShortDate } from '../../../../utils';
-
-const useAlertsCardStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    root: {
-      width: '100%',
-    },
-    headerStack: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.flexJustifyBetween,
-    },
-    titleStack: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.mt(1),
-    },
-    iconContainer: {
-      width: theme.spacing(3.125), // 25px = 3.125 * 8px
-    },
-    iconColor: themeColors.red,
-  };
-};
+import { useAlertsCardStyles } from './AlertsCard.styles';
 
 interface AlertsCardProps {
   alert: AlertData;

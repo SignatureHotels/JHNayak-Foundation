@@ -1,32 +1,16 @@
 import { useState, lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
-import EarningsHeader from './components/section-header/EarningsHeader';
+import EarningsHeader from './components/earnings-header/EarningsHeader';
 import { LoadingFallbackComponents } from '../../components';
-import { useCommonStyles } from '../../assets/styles/commonStyles';
-import { themeColors } from '../../theme/palette';
 import { FilterState } from './utils/types';
+import { useEarningsPageStyles } from './EarningsPage.styles';
 
 // Lazy load components
 const FilterSection = lazy(
   () => import('./components/filter-section/FilterSection')
 );
 const Stocks = lazy(() => import('./components/stocks/Stocks'));
-
-const useEarningsPageStyles = () => {
-  const commonStyles = useCommonStyles();
-
-  return {
-    pageContainer: {
-      ...commonStyles.backgroundColor(themeColors.grey1),
-      minHeight: '100vh',
-      ...commonStyles.paddingY(2),
-    },
-    contentContainer: {
-      ...commonStyles.flexColumnGap(3),
-    },
-  };
-};
 
 const EarningsPage = () => {
   const styles = useEarningsPageStyles();

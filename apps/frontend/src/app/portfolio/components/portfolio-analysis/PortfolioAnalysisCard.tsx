@@ -1,47 +1,13 @@
-import { Box, IconButton, Paper, Typography, useTheme } from '@mui/material';
+import { Box, IconButton, Paper, Typography } from '@mui/material';
 import { ReactNode } from 'react';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import Icon from '@mdi/react';
 import { mdiContentCopy } from '@mdi/js';
-import { themeColors } from '../../../../theme/palette';
+import { usePortfolioAnalysisCardStyles } from './PortfolioAnalysisCard.styles';
 
 interface PortfolioAnalysisCardProps {
   title: string;
   content: ReactNode;
 }
-
-const usePortfolioAnalysisCardStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    root: {
-      ...commonStyles.backgroundColor(themeColors.black),
-      ...commonStyles.padding(2),
-      ...commonStyles.borderRadius(),
-    },
-    headerContainer: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexJustifyBetween,
-      ...commonStyles.flexAlignStart,
-    },
-    titleContainer: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.paddingBottom(2),
-      ...commonStyles.flexAlignCenter,
-    },
-    iconButton: {
-      color: themeColors.white,
-    },
-    iconColor: themeColors.white,
-    contentText: {
-      fontSize: theme.typography.body1.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight,
-      color: themeColors.white,
-    },
-  };
-};
 
 const PortfolioAnalysisCard = ({
   title,

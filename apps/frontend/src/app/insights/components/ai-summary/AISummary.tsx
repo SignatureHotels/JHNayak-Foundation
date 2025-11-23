@@ -1,54 +1,10 @@
-import { Box, Typography, IconButton, useTheme, alpha } from '@mui/material';
-import {
-  COMPONENT_COLORS,
-  COMPONENT_LABELS,
-  COMPONENT_ICONS,
-} from '../../utils/constants';
+import { Box, Typography, IconButton } from '@mui/material';
+import { COMPONENT_LABELS, COMPONENT_ICONS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { aiSummaryText } from '../../mock-data/ai-summary';
 import Icon from '@mdi/react';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
-
-const useAISummaryStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      ...commonStyles.backgroundColor(themeColors.black),
-      width: '100%',
-      ...commonStyles.padding(2),
-      ...commonStyles.borderRadius(1.5),
-      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
-    },
-    header: {
-      ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexJustifyBetween,
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.mb(2),
-    },
-    title: {
-      color: themeColors.white,
-      fontSize: theme.typography.h6.fontSize || '16px',
-      fontWeight: theme.typography.h6.fontWeight || 600,
-      lineHeight: 1.5,
-    },
-    copyButton: {
-      color: themeColors.white,
-      ...commonStyles.padding(0.5),
-      '&:hover': {
-        ...commonStyles.backgroundColor(themeColors.grey1),
-      },
-    },
-    content: {
-      color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
-      lineHeight: 1.6,
-    },
-  };
-};
+import { useAISummaryStyles } from './AISummary.styles';
 
 const AISummary = () => {
   const styles = useAISummaryStyles();

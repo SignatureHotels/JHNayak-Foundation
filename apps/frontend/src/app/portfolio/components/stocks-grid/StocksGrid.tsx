@@ -6,25 +6,26 @@ import {
   ColDef,
   themeMaterial,
   colorSchemeDark,
+  ICellRendererParams,
 } from 'ag-grid-community';
 import { StockData } from '../../utils/types';
 import { stocksData } from '../../dummy-data/stocks-data';
 import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
 import { formatNumber, formatCurrency } from '../../../../utils';
-import PriceCellRenderer from './PriceCellRenderer';
-import VolumeCellRenderer from './VolumeCellRenderer';
-import FlagCellRenderer from './FlagCellRenderer';
-import SentimentCellRenderer from './SentimentCellRenderer';
-import CheckboxCellRenderer from './CheckboxCellRenderer';
+import CellRenderer from './CellRenderer';
 import {
   SectionHeader,
   LoadingFallbackComponents,
 } from '../../../../components';
 import { Box, Button, useTheme, alpha } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import Icon from '@mdi/react';
 import { mdiCompareHorizontal } from '@mdi/js';
+import { useStocksGridStyles } from './StocksGrid.styles';
+
+interface StocksGridProps {
+  data?: StockData[];
+}
 
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
@@ -45,7 +46,9 @@ const getColumnDefs = (
     suppressMovable: true,
     cellStyle: styles.checkboxCell,
     headerStyle: styles.checkboxHeader,
-    cellRenderer: CheckboxCellRenderer,
+    cellRenderer: (params: ICellRendererParams<StockData>) => (
+      <CellRenderer {...params} cellType="checkbox" />
+    ),
   },
   {
     field: 'ticker',
@@ -107,7 +110,9 @@ const getColumnDefs = (
     minWidth: 90,
     cellStyle: styles.centeredCell,
     headerStyle: styles.centeredHeader,
-    cellRenderer: PriceCellRenderer,
+    cellRenderer: (params: ICellRendererParams<StockData>) => (
+      <CellRenderer {...params} cellType="price" />
+    ),
   },
   {
     field: 'volume_30d',
@@ -116,7 +121,9 @@ const getColumnDefs = (
     minWidth: 60,
     cellStyle: styles.centeredCell,
     headerStyle: styles.centeredHeader,
-    cellRenderer: VolumeCellRenderer,
+    cellRenderer: (params: ICellRendererParams<StockData>) => (
+      <CellRenderer {...params} cellType="volume" />
+    ),
   },
   {
     field: 'sentiment',
@@ -126,7 +133,9 @@ const getColumnDefs = (
     hide: false,
     cellStyle: styles.centeredCell,
     headerStyle: styles.centeredHeader,
-    cellRenderer: SentimentCellRenderer,
+    cellRenderer: (params: ICellRendererParams<StockData>) => (
+      <CellRenderer {...params} cellType="sentiment" />
+    ),
   },
   {
     field: 'flag',
@@ -134,94 +143,14 @@ const getColumnDefs = (
     flex: 1,
     cellStyle: styles.flagCell,
     headerStyle: styles.flagHeader,
-    cellRenderer: FlagCellRenderer,
+    cellRenderer: (params: ICellRendererParams<StockData>) => (
+      <CellRenderer {...params} cellType="flag" />
+    ),
     minWidth: 210,
   },
 ];
 
-const useStocksGridStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    cardLayout: {
-      ...commonStyles.mt(3),
-    },
-    headerContainer: {
-      ...commonStyles.mb(2),
-    },
-    compareButton: {
-      '& .MuiSvgIcon-root': {
-        color: themeColors.textSecondary,
-      },
-    },
-    gridContainer: {
-      width: '100%',
-    },
-    checkboxCell: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...commonStyles.paddingY(1),
-      borderRight: 'none',
-    },
-    checkboxHeader: {
-      ...commonStyles.paddingY(1),
-      textAlign: 'center' as const,
-      borderRight: 'none',
-    },
-    tickerCell: {
-      ...commonStyles.paddingX(1),
-      borderLeft: 'none',
-    },
-    tickerHeader: {
-      ...commonStyles.paddingX(1),
-      textAlign: 'center' as const,
-      borderLeft: 'none',
-    },
-    companyCell: {
-      ...commonStyles.paddingX(1.5),
-    },
-    companyHeader: {
-      ...commonStyles.paddingX(1.5),
-      textAlign: 'center' as const,
-    },
-    numericCell: {
-      ...commonStyles.paddingX(1),
-      textAlign: 'left' as const,
-    },
-    numericHeader: {
-      ...commonStyles.paddingX(1),
-      textAlign: 'center' as const,
-    },
-    centeredCell: {
-      ...commonStyles.paddingX(1),
-    },
-    centeredHeader: {
-      ...commonStyles.paddingX(1),
-      textAlign: 'center' as const,
-    },
-    flagCell: {
-      ...commonStyles.paddingX(1.5),
-    },
-    flagHeader: {
-      ...commonStyles.paddingX(1.5),
-      textAlign: 'center' as const,
-    },
-    gridContainerStyle: {
-      height: theme.spacing(62.5), // 500px = 62.5 * 8px
-      width: '100%',
-    },
-    checkboxColumnWidth: (() => {
-      const spacingValue = theme.spacing(6.25); // 50px = 6.25 * 8px
-      return typeof spacingValue === 'string'
-        ? parseInt(spacingValue, 10)
-        : spacingValue;
-    })(),
-  };
-};
-
-const StocksGrid = () => {
+const StocksGrid = ({ data = stocksData }: StocksGridProps) => {
   const theme = useTheme();
   const styles = useStocksGridStyles();
   const columnDefs = getColumnDefs(styles);
@@ -317,7 +246,7 @@ const StocksGrid = () => {
         <AgGridReact<StockData>
           ref={gridRef}
           rowModelType="clientSide"
-          rowData={stocksData}
+          rowData={data}
           columnDefs={columnDefs}
           containerStyle={styles.gridContainerStyle}
           theme={myTheme}

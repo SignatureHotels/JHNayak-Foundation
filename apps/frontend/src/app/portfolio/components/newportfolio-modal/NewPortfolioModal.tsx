@@ -1,52 +1,26 @@
 import { useState } from 'react';
-import { Dialog, DialogContent, Box, Typography, alpha } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogActions,
+  Box,
+  Typography,
+  IconButton,
+  Button,
+} from '@mui/material';
+import Icon from '@mdi/react';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import ModalHeader from './ModalHeader';
+import SectionHeader from '../../../../components/section-header/SectionHeader';
 import FormField from './FormField';
-import ModalActions from './ModalActions';
+import { ComponentIcons } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useNewPortfolioModalStyles } from './NewPortfolioModal.styles';
 
 interface NewPortfolioModalProps {
   open: boolean;
   onClose: () => void;
 }
-
-const useNewPortfolioModalStyles = () => {
-  const commonStyles = useCommonStyles();
-
-  return {
-    dialog: {
-      '& .MuiBackdrop-root': {
-        backgroundColor: alpha(themeColors.black, 0.7),
-      },
-    },
-    dialogPaper: {
-      backgroundColor: themeColors.black,
-      ...commonStyles.borderRadius(2),
-      padding: 0,
-      overflow: 'hidden',
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-    },
-    cardLayout: {
-      padding: 0,
-      ...commonStyles.borderRadius(2),
-      backgroundColor: themeColors.black,
-    },
-    dialogContent: {
-      backgroundColor: themeColors.black,
-      ...commonStyles.paddingX(3),
-      ...commonStyles.paddingY(3),
-    },
-    description: {
-      color: alpha(themeColors.white, 0.7),
-      ...commonStyles.mb(3),
-    },
-    formContainer: {
-      ...commonStyles.flexColumnGap(2.5),
-    },
-  };
-};
 
 const NewPortfolioModal = ({ open, onClose }: NewPortfolioModalProps) => {
   const [portfolioName, setPortfolioName] = useState('');
@@ -81,7 +55,21 @@ const NewPortfolioModal = ({ open, onClose }: NewPortfolioModalProps) => {
       }}
     >
       <CardLayout variant="black" sx={styles.cardLayout}>
-        <ModalHeader title="Create New Portfolio" onClose={onClose} />
+        <DialogTitle sx={styles.dialogTitle}>
+          <SectionHeader
+            title="Create New Portfolio"
+            innerHeader={true}
+            rightComponent={
+              <IconButton onClick={onClose} sx={styles.closeButton} size="small">
+                <Icon
+                  path={ComponentIcons.CLOSE}
+                  size={1}
+                  color={themeColors.white}
+                />
+              </IconButton>
+            }
+          />
+        </DialogTitle>
         <DialogContent sx={styles.dialogContent}>
           <Typography variant="body2" sx={styles.description}>
             Enter a portfolio name and select the stocks you want to add.
@@ -101,7 +89,14 @@ const NewPortfolioModal = ({ open, onClose }: NewPortfolioModalProps) => {
             />
           </Box>
         </DialogContent>
-        <ModalActions onCancel={handleCancel} onCreate={handleCreate} />
+        <DialogActions sx={styles.dialogActions}>
+          <Button onClick={handleCancel} sx={styles.cancelButton}>
+            Cancel
+          </Button>
+          <Button onClick={handleCreate} sx={styles.createButton} variant="contained">
+            Create Portfolio
+          </Button>
+        </DialogActions>
       </CardLayout>
     </Dialog>
   );

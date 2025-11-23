@@ -2,19 +2,14 @@ import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components';
 import PortfolioValueChart from './PortfolioValueChart';
 import { Box } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { usePortfolioValueStyles } from './PortfolioValue.styles';
+import { portfolioValueData } from '../../dummy-data/portfolio-value-data';
 
-const usePortfolioValueStyles = () => {
-  const commonStyles = useCommonStyles();
+interface PortfolioValueProps {
+  data?: typeof portfolioValueData;
+}
 
-  return {
-    headerContainer: {
-      ...commonStyles.mb(2),
-    },
-  };
-};
-
-const PortfolioValue = () => {
+const PortfolioValue = ({ data = portfolioValueData }: PortfolioValueProps) => {
   const styles = usePortfolioValueStyles();
 
   return (
@@ -22,7 +17,7 @@ const PortfolioValue = () => {
       <Box sx={styles.headerContainer}>
         <SectionHeader title="Portfolio Value" innerHeader />
       </Box>
-      <PortfolioValueChart />
+      <PortfolioValueChart data={data} />
     </CardLayout>
   );
 };

@@ -1,50 +1,8 @@
 import React from 'react';
-import { Box, Typography, useTheme, alpha } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
+import { Box, Typography } from '@mui/material';
 import { formatShortDate } from '../../../../utils';
 import { EventItem } from '../../utils/types';
-
-const useListItemStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    listItem: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignStart,
-      width: '100%',
-    },
-    bullet: {
-      width: theme.spacing(0.75),
-      height: theme.spacing(0.75),
-      borderRadius: '50%',
-      ...commonStyles.backgroundColor(themeColors.white),
-      ...commonStyles.mt(0.75),
-      flexShrink: 0,
-    },
-    itemContent: {
-      ...commonStyles.flexColumnGap(0),
-      flex: 1,
-      minWidth: 0,
-      position: 'relative',
-    },
-    itemTitle: {
-      color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
-      lineHeight: 1.4,
-      ...commonStyles.mb(0.5),
-    },
-    itemDateTime: {
-      color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
-      alignSelf: 'flex-end',
-      textAlign: 'right',
-    },
-  };
-};
+import { useListItemStyles } from './ListItem.styles';
 
 interface ListItemProps {
   item: EventItem;

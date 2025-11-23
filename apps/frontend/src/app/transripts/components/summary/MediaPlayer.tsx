@@ -1,13 +1,12 @@
 import { useRef, useCallback, useEffect } from 'react';
-import { Box, Typography, IconButton, useTheme } from '@mui/material';
+import { Box, Typography, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
 import {
   COMPONENT_ICONS,
   COMPONENT_LABELS,
-  COMPONENT_COLORS,
 } from '../../utils/constants';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { formatTime } from '../../../../utils';
+import { useMediaPlayerStyles } from './MediaPlayer.styles';
 
 interface MediaPlayerProps {
   title: string;
@@ -20,118 +19,6 @@ interface MediaPlayerProps {
   onTimeChange: (newTime: number) => void;
   onDraggingChange: (dragging: boolean) => void;
 }
-
-const useMediaPlayerStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    playerSection: {
-      ...commonStyles.flexColumnGap(0),
-      flexShrink: 0,
-    },
-    playerContainer: {
-      ...commonStyles.flexColumnGap(1.5),
-    },
-    topRow: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexAlignCenter,
-    },
-    leftSection: {
-      ...commonStyles.flexColumnGap(1.5),
-      flexShrink: 0,
-      ...commonStyles.flexAlignStart,
-    },
-    playButton: {
-      width: theme.spacing(6),
-      height: theme.spacing(6),
-      borderRadius: '50%',
-      backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
-      color: COMPONENT_COLORS.TEXT_WHITE,
-      padding: 0,
-      flexShrink: 0,
-      '&:hover': {
-        backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
-        opacity: 0.9,
-      },
-      '& svg': {
-        color: COMPONENT_COLORS.TEXT_WHITE,
-      },
-    },
-    playerTitle: {
-      color: COMPONENT_COLORS.TEXT_WHITE,
-      fontSize: theme.typography.h6.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.button.fontWeight,
-      lineHeight: 1.5,
-      textAlign: 'left',
-      whiteSpace: 'nowrap',
-    },
-    playerContent: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      flex: 1,
-      minWidth: 0,
-    },
-    progressBarWrapper: {
-      flex: 1,
-      minWidth: 0,
-      position: 'relative',
-    },
-    progressBar: {
-      width: '100%',
-      height: theme.spacing(0.5),
-      backgroundColor: COMPONENT_COLORS.BG_GREY2,
-      ...commonStyles.borderRadius(0.5),
-      cursor: 'pointer',
-      position: 'relative',
-      transition: 'background-color 0.2s ease, height 0.2s ease',
-      '&:hover': {
-        height: theme.spacing(0.75),
-        backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
-      },
-    },
-    progressFill: (percentage: number) => ({
-      width: `${percentage}%`,
-      height: '100%',
-      backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
-      ...commonStyles.borderRadius(0.5),
-      position: 'absolute',
-      left: 0,
-      top: 0,
-      transition: 'width 0.1s ease',
-    }),
-    progressHandle: (percentage: number) => ({
-      position: 'absolute',
-      left: `calc(${percentage}% - 6px)`,
-      top: '50%',
-      transform: 'translateY(-50%)',
-      width: theme.spacing(1.5),
-      height: theme.spacing(1.5),
-      borderRadius: '50%',
-      backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
-      cursor: 'grab',
-      border: `2px solid ${COMPONENT_COLORS.TEXT_WHITE}`,
-      zIndex: 1,
-      '&:active': {
-        cursor: 'grabbing',
-      },
-    }),
-    timeIndicator: {
-      ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexAlignCenter,
-      flexShrink: 0,
-      ...commonStyles.ml(1),
-    },
-    timeText: {
-      color: COMPONENT_COLORS.TEXT_WHITE,
-      fontSize: theme.typography.caption.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight,
-      whiteSpace: 'nowrap',
-    },
-  };
-};
 
 const MediaPlayer = ({
   title,
@@ -223,10 +110,10 @@ const MediaPlayer = ({
                 onClick={handleProgressBarClick}
                 onMouseDown={handleProgressBarMouseDown}
               >
-                <Box sx={styles.progressFill(progressPercentage)} />
+                <Box sx={styles.getProgressFill(progressPercentage)} />
                 <Box
                   data-progress-handle
-                  sx={styles.progressHandle(progressPercentage)}
+                  sx={styles.getProgressHandle(progressPercentage)}
                   onMouseDown={handleHandleMouseDown}
                 />
               </Box>

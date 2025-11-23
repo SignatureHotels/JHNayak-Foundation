@@ -2,61 +2,16 @@ import { useState } from 'react';
 import { Box, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
-import {
-  COMPONENT_COLORS,
-  ChartConfig,
-  ChartLabels,
-} from '../../utils/constants';
+import { ChartConfig, ChartLabels } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
 import { formatPercentage } from '../../../../utils';
 import { SectionHeader } from '../../../../components/section-header';
-import VolatilityChartHeader from './VolatilityChartHeader';
-import VolatilityChartLegend from './VolatilityChartLegend';
+import { VolatilityChartHeader, VolatilityChartLegend } from './';
 import {
   volatilityChartData,
   VolatilityChartData,
 } from '../../mock-data/volatility-chart-data';
-
-const useVolatilityOverviewChartStyles = () => {
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      ...commonStyles.flexColumnGap(1.5),
-      width: '100%',
-    },
-    cardContainer: {
-      ...commonStyles.backgroundColor(themeColors.black),
-      ...commonStyles.padding(2),
-      ...commonStyles.borderRadius(1.5),
-      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
-      height: `${ChartConfig.VOLATILITY_CHART.HEIGHT}px`,
-      ...commonStyles.flexColumnGap(0),
-      width: '100%',
-    },
-    headerContainer: {
-      width: '100%',
-      flexShrink: 0,
-    },
-    chartContainer: {
-      width: '100%',
-      flex: 1,
-      minHeight: 0,
-      ...commonStyles.flexRowGap(0),
-      alignItems: 'stretch',
-      justifyContent: 'stretch',
-      ...commonStyles.paddingY(1),
-      ...commonStyles.paddingX(0),
-      position: 'relative',
-      '& > div': {
-        width: '100%',
-        height: '100%',
-      },
-    },
-  };
-};
+import { useVolatilityOverviewChartStyles } from './VolatilityOverviewChart.styles';
 
 const VolatilityOverviewChart = () => {
   const theme = useTheme();

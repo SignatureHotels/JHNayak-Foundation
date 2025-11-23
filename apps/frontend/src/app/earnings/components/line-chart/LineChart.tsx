@@ -1,8 +1,7 @@
-import { Box, alpha } from '@mui/material';
+import { Box } from '@mui/material';
 import { COMPONENT_COLORS, CHART_CONFIG } from '../../utils/constants';
-import { themeColors } from '../../../../theme/palette';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { formatNumber } from '../../../../utils';
+import { useLineChartStyles } from './LineChart.styles';
 
 export interface ChartDataPoint {
   label: string;
@@ -14,29 +13,6 @@ interface LineChartProps {
   data: ChartDataPoint[];
   showEstimates?: boolean;
 }
-
-const useLineChartStyles = () => {
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      width: '100%',
-      ...commonStyles.flexRowGap(0),
-      justifyContent: 'center',
-    },
-    chartContainer: {
-      width: '368px',
-      height: '240px',
-      ...commonStyles.padding(2),
-      ...commonStyles.backgroundColor(themeColors.grey2),
-      ...commonStyles.borderRadius(1.25),
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexAlignCenter,
-      justifyContent: 'center',
-    },
-  };
-};
 
 const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
   const styles = useLineChartStyles();
