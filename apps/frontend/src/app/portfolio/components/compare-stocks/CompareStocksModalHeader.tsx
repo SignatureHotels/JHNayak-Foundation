@@ -1,4 +1,4 @@
-import { Box, Typography, Button, IconButton, useTheme, alpha } from '@mui/material';
+import { Box, Typography, Button, IconButton, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
@@ -11,7 +11,6 @@ interface CompareStocksModalHeaderProps {
 }
 
 const useCompareStocksModalHeaderStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -28,6 +27,7 @@ const useCompareStocksModalHeaderStyles = () => {
     title: {
       color: themeColors.white,
     },
+    iconColor: themeColors.white,
     headerActions: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
@@ -35,12 +35,12 @@ const useCompareStocksModalHeaderStyles = () => {
     downloadButton: {
       backgroundColor: 'transparent',
       color: themeColors.lightBlue,
-      borderRadius: theme.spacing(1),
+      ...commonStyles.borderRadius(1),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       border: `1px solid ${themeColors.lightBlue}`,
       textTransform: 'none' as const,
-      gap: theme.spacing(0.5),
+      ...commonStyles.flexRowGap(0.5),
       '&:hover': {
         backgroundColor: alpha(themeColors.lightBlue, 0.1),
         border: `1px solid ${themeColors.lightBlue}`,
@@ -51,7 +51,7 @@ const useCompareStocksModalHeaderStyles = () => {
     },
     closeButton: {
       color: themeColors.white,
-      padding: theme.spacing(0.5),
+      ...commonStyles.padding(0.5),
       '&:hover': {
         backgroundColor: alpha(themeColors.white, 0.1),
       },
@@ -73,7 +73,7 @@ const CompareStocksModalHeader = ({
             <Icon
               path={ComponentIcons.COMPARE_STOCKS}
               size={1}
-              color={themeColors.white}
+              color={styles.iconColor}
             />
             <Typography variant="h5" sx={styles.title}>
               {ComponentLabels.COMPARE_STOCKS}

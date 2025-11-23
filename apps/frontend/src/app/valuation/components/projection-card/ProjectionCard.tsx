@@ -1,92 +1,101 @@
 import { useState } from 'react';
-import { Box, Typography, Button, useTheme } from '@mui/material';
+import { Box, Typography, Button, useTheme, alpha } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors, ComponentLabels } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { projectionCardData } from '../../mock-data/projection-card-data';
 import { ProjectionScenario } from '../../utils/types';
+import { formatCurrency } from '../../../../utils';
 
 const useProjectionCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
       backgroundColor: themeColors.black,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
-      padding: `${theme.spacing(2)} ${theme.spacing(3)}`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.paddingY(2),
+      ...commonStyles.paddingX(3),
+    },
+    contentRow: {
+      ...commonStyles.flexRowGap(3),
+      ...commonStyles.flexAlignCenter,
+      width: '100%',
+      position: 'relative',
     },
     leftSection: {
       flexShrink: 0,
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '18px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h5.fontSize || '18px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.h5.fontWeight || 600,
       lineHeight: 1.25,
     },
     centerSection: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1),
+      ...commonStyles.flexColumnGap(1),
       flex: 1,
-      alignItems: 'center',
+      ...commonStyles.flexAlignCenter,
     },
     companyName: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '18px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h5.fontSize || '18px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.h5.fontWeight || 600,
       lineHeight: 1.25,
       textAlign: 'center',
     },
     metricsContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(1),
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       flexWrap: 'wrap',
     },
     metric: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '12px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.caption.fontSize || '12px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.caption.fontWeight || 400,
       lineHeight: 1.5,
     },
     separator: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '12px',
-      margin: `0 ${theme.spacing(0.5)}`,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.caption.fontSize || '12px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      ...commonStyles.mx(0.5),
     },
     rightSection: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
       flexShrink: 0,
     },
     scenarioButton: (isActive: boolean) => ({
       border: isActive
-        ? `1px solid ${ComponentColors.BUTTON_BORDER}`
+        ? `1px solid ${themeColors.lightBlue}`
         : '1px solid transparent',
-      color: ComponentColors.BUTTON_TEXT,
-      borderRadius: theme.spacing(0.75),
-      padding: `${theme.spacing(0.75)} ${theme.spacing(2)}`,
+      color: themeColors.lightBlue,
+      ...commonStyles.borderRadius(0.75),
+      ...commonStyles.paddingY(0.75),
+      ...commonStyles.paddingX(2),
       textTransform: 'none',
       minWidth: 'auto',
       backgroundColor: 'transparent',
-      fontSize: '14px',
-      fontWeight: 400,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       '&:hover': {
-        backgroundColor: 'rgba(79, 195, 247, 0.1)',
-        border: `1px solid ${ComponentColors.BUTTON_BORDER}`,
+        backgroundColor: alpha(themeColors.lightBlue, 0.1),
+        border: `1px solid ${themeColors.lightBlue}`,
       },
     }),
   };
 };
 
 const ProjectionCard = () => {
-  const theme = useTheme();
   const styles = useProjectionCardStyles();
   const [activeScenario, setActiveScenario] = useState<ProjectionScenario>(
     projectionCardData.activeScenario
@@ -98,19 +107,10 @@ const ProjectionCard = () => {
 
   return (
     <CardLayout variant="grey" sx={styles.container}>
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.spacing(3),
-          width: '100%',
-          position: 'relative',
-        }}
-      >
+      <Box sx={styles.contentRow}>
         <Box sx={styles.leftSection}>
           <Typography sx={styles.title}>
-            {ComponentLabels.PROJECTION}
+            {COMPONENT_LABELS.PROJECTION}
           </Typography>
         </Box>
         <Box sx={styles.centerSection}>
@@ -119,16 +119,16 @@ const ProjectionCard = () => {
           </Typography>
           <Box sx={styles.metricsContainer}>
             <Typography sx={styles.metric}>
-              {ComponentLabels.STOCK_PRICE}: $
-              {projectionCardData.stockPrice.toFixed(2)}
+              {COMPONENT_LABELS.STOCK_PRICE}:{' '}
+              {formatCurrency(projectionCardData.stockPrice, 2)}
             </Typography>
             <Typography sx={styles.separator}>|</Typography>
             <Typography sx={styles.metric}>
-              {ComponentLabels.MKT_CAP} {projectionCardData.marketCap}
+              {COMPONENT_LABELS.MKT_CAP} {projectionCardData.marketCap}
             </Typography>
             <Typography sx={styles.separator}>|</Typography>
             <Typography sx={styles.metric}>
-              {ComponentLabels.SHARES_OUTSTANDING}:{' '}
+              {COMPONENT_LABELS.SHARES_OUTSTANDING}:{' '}
               {projectionCardData.sharesOutstanding}
             </Typography>
           </Box>
@@ -138,19 +138,19 @@ const ProjectionCard = () => {
             sx={styles.scenarioButton(activeScenario === 'Base')}
             onClick={() => handleScenarioChange('Base')}
           >
-            {ComponentLabels.BASE}
+            {COMPONENT_LABELS.BASE}
           </Button>
           <Button
             sx={styles.scenarioButton(activeScenario === 'Bear')}
             onClick={() => handleScenarioChange('Bear')}
           >
-            {ComponentLabels.BEAR}
+            {COMPONENT_LABELS.BEAR}
           </Button>
           <Button
             sx={styles.scenarioButton(activeScenario === 'Bull')}
             onClick={() => handleScenarioChange('Bull')}
           >
-            {ComponentLabels.BULL}
+            {COMPONENT_LABELS.BULL}
           </Button>
         </Box>
       </Box>

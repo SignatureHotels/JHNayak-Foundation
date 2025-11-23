@@ -1,8 +1,8 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { ComponentColors, ComponentLabels } from '../../utils/constants';
+import { COMPONENT_COLORS, COMPONENT_LABELS } from '../../utils/constants';
 import { EarningsData } from './CompanyEarningsData';
 
 interface EarningsForecastProps {
@@ -16,20 +16,53 @@ const useEarningsForecastStyles = () => {
   const commonStyles = useCommonStyles();
 
   return {
+    cardLayout: {
+      ...commonStyles.backgroundColor(themeColors.grey2),
+      ...commonStyles.padding(2),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    },
+    container: {
+      ...commonStyles.flexColumnGap(1),
+    },
+    titleText: {
+      color: themeColors.white,
+      fontSize: theme.typography.body1.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body1.fontWeight,
+    },
+    dateText: {
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
+    },
+    separator: {
+      width: '100%',
+      height: '1px',
+      ...commonStyles.backgroundColor(alpha(themeColors.white, 0.1)),
+      ...commonStyles.my(1),
+    },
+    estimatesContainer: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.mt(1),
+    },
     estimateButton: {
-      backgroundColor: '#00BCD4',
-      borderRadius: theme.spacing(1),
-      padding: theme.spacing(1.5, 2),
+      ...commonStyles.backgroundColor(COMPONENT_COLORS.BUTTON_CYAN),
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1.5),
       border: 'none',
       flex: 1,
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
     },
     estimateValue: {
-      color: '#000000',
-      fontSize: '14px',
-      fontWeight: 600,
+      color: themeColors.black,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h6.fontWeight,
     },
   };
 };
@@ -40,59 +73,29 @@ const EarningsForecast = ({
   epsEstimate,
 }: EarningsForecastProps) => {
   const styles = useEarningsForecastStyles();
-  const commonStyles = useCommonStyles();
-  const theme = useTheme();
 
   const formatRevenue = (value: number) => `$${value.toFixed(2)}b`;
 
   return (
-    <CardLayout
-      variant="grey"
-      marginBottom={1}
-      sx={{
-        backgroundColor: themeColors.grey2,
-        padding: theme.spacing(2),
-        borderRadius: theme.spacing(1.5),
-        border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      }}
-    >
-      <Box sx={{ ...commonStyles.flexColumnGap(1) }}>
-        <Typography
-          variant="body1"
-          color="whiteText"
-          sx={{ color: themeColors.white, fontSize: '16px', fontWeight: 500 }}
-        >
-          {ComponentLabels.Q4_2025_EARNINGS} in {nextEarnings.daysUntil}{' '}
-          {ComponentLabels.IN_DAYS}
+    <CardLayout variant="grey" marginBottom={1} sx={styles.cardLayout}>
+      <Box sx={styles.container}>
+        <Typography variant="body1" sx={styles.titleText}>
+          {COMPONENT_LABELS.Q4_2025_EARNINGS} in {nextEarnings.daysUntil}{' '}
+          {COMPONENT_LABELS.IN_DAYS}
         </Typography>
-        <Typography
-          variant="body2"
-          color="textSecondary"
-          sx={{
-            color: 'rgba(255, 255, 255, 0.7)',
-            fontSize: '14px',
-            fontWeight: 400,
-          }}
-        >
+        <Typography variant="body2" sx={styles.dateText}>
           {nextEarnings.date}
         </Typography>
-        <Box
-          sx={{
-            width: '100%',
-            height: '1px',
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
-            ...commonStyles.my(1),
-          }}
-        />
-        <Box sx={{ ...commonStyles.flexRowGap(2), ...commonStyles.mt(1) }}>
+        <Box sx={styles.separator} />
+        <Box sx={styles.estimatesContainer}>
           <Box sx={styles.estimateButton}>
             <Typography sx={styles.estimateValue}>
-              {formatRevenue(revenueEstimate)} ({ComponentLabels.EST})
+              {formatRevenue(revenueEstimate)} ({COMPONENT_LABELS.EST})
             </Typography>
           </Box>
           <Box sx={styles.estimateButton}>
             <Typography sx={styles.estimateValue}>
-              ${epsEstimate.toFixed(2)} ({ComponentLabels.EST})
+              ${epsEstimate.toFixed(2)} ({COMPONENT_LABELS.EST})
             </Typography>
           </Box>
         </Box>

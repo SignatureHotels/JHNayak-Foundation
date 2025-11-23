@@ -1,5 +1,5 @@
-import { Box, Typography } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { Box, Typography, useTheme } from '@mui/material';
+import { COMPONENT_COLORS } from '../../utils/constants';
 import { SummarySection as SummarySectionType } from '../../utils/types';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import PointItem from './PointItem';
@@ -9,6 +9,7 @@ interface SummarySectionProps {
 }
 
 const useSummarySectionStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -16,9 +17,10 @@ const useSummarySectionStyles = () => {
       ...commonStyles.flexColumnGap(2),
     },
     sectionHeading: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '16px',
-      fontWeight: 600,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.h6.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h6.fontWeight,
       lineHeight: 1.5,
       ...commonStyles.mb(0.5),
     },

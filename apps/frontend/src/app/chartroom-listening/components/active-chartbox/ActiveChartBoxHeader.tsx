@@ -1,7 +1,12 @@
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
-import { useTheme } from '@mui/material';
-import { ComponentIcons, ComponentLabels, ComponentColors } from '../../utils/constants';
+import {
+  COMPONENT_ICONS,
+  COMPONENT_LABELS,
+  COMPONENT_COLORS,
+} from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface ActiveChartBoxHeaderProps {
   totalComments: number;
@@ -9,43 +14,39 @@ interface ActiveChartBoxHeaderProps {
 
 const useActiveChartBoxHeaderStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     header: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
       padding: theme.spacing(1.5, 2),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderBottom: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
     },
     headerLeft: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
     headerTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
       lineHeight: 1.5,
     },
     headerRight: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
     commentsCount: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: theme.typography.body2.fontSize || '12px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     separator: {
       width: '1px',
-      height: '12px',
-      backgroundColor: ComponentColors.BORDER_DEFAULT,
+      height: theme.spacing(1.5),
+      backgroundColor: COMPONENT_COLORS.BORDER_DEFAULT,
     },
   };
 };
@@ -56,18 +57,14 @@ const ActiveChartBoxHeader = ({ totalComments }: ActiveChartBoxHeaderProps) => {
   return (
     <Box sx={styles.header}>
       <Box sx={styles.headerLeft}>
-        <Icon
-          path={ComponentIcons.CHAT}
-          size={1}
-          color={ComponentColors.TEXT_WHITE}
-        />
+        <Icon path={COMPONENT_ICONS.CHAT} size={1} color={themeColors.white} />
         <Typography sx={styles.headerTitle}>
-          {ComponentLabels.ACTIVE_CHATBOX}
+          {COMPONENT_LABELS.ACTIVE_CHATBOX}
         </Typography>
       </Box>
       <Box sx={styles.headerRight}>
         <Typography sx={styles.commentsCount}>
-          {totalComments} {ComponentLabels.COMMENTS}
+          {totalComments} {COMPONENT_LABELS.COMMENTS}
         </Typography>
         <Box sx={styles.separator} />
       </Box>
@@ -76,4 +73,3 @@ const ActiveChartBoxHeader = ({ totalComments }: ActiveChartBoxHeaderProps) => {
 };
 
 export default ActiveChartBoxHeader;
-

@@ -1,7 +1,8 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { ShareOption } from '../../utils/types';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface DownloadOptionCardProps {
   option: ShareOption;
@@ -9,26 +10,37 @@ interface DownloadOptionCardProps {
 
 const useDownloadOptionCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
   return {
     card: {
-      display: 'flex',
-      gap: theme.spacing(2),
-      alignItems: 'center',
-      backgroundColor: themeColors.grey1,
-      borderRadius: '8px',
-      padding: theme.spacing(2),
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.padding(2),
       cursor: 'pointer',
-      border: `1px solid ${themeColors.grey3}`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       '&:hover': {
-        backgroundColor: themeColors.grey2,
+        ...commonStyles.backgroundColor(themeColors.grey2),
       },
     },
     optionText: {
       flex: 1,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(0.5),
+      ...commonStyles.flexColumnGap(0.5),
     },
+    titleText: {
+      color: themeColors.white,
+      fontSize: theme.typography.h6.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h6.fontWeight,
+    },
+    descriptionText: {
+      color: themeColors.textSecondary,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
+    },
+    iconColor: themeColors.white,
   };
 };
 
@@ -37,18 +49,12 @@ const DownloadOptionCard: React.FC<DownloadOptionCardProps> = ({ option }) => {
 
   return (
     <Box sx={styles.card} onClick={option.onClick}>
-      <Icon path={option.icon} size={1.5} color={themeColors.white} />
+      <Icon path={option.icon} size={1.5} color={styles.iconColor} />
       <Box sx={styles.optionText}>
-        <Typography
-          variant="h6"
-          sx={{ color: themeColors.white, fontWeight: 600 }}
-        >
+        <Typography variant="h6" sx={styles.titleText}>
           {option.title}
         </Typography>
-        <Typography
-          variant="body2"
-          sx={{ color: themeColors.textSecondary }}
-        >
+        <Typography variant="body2" sx={styles.descriptionText}>
           {option.description}
         </Typography>
       </Box>
@@ -57,4 +63,3 @@ const DownloadOptionCard: React.FC<DownloadOptionCardProps> = ({ option }) => {
 };
 
 export default DownloadOptionCard;
-

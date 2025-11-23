@@ -1,15 +1,11 @@
 import { useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { useNavigate } from 'react-router';
 import Icon from '@mdi/react';
 import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
-import {
-  ComponentIcons,
-  ComponentLabels,
-  ComponentColors,
-} from '../../utils/constants';
+import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
@@ -22,9 +18,10 @@ const useValuationHeaderStyles = () => {
     container: {
       width: '100%',
       backgroundColor: themeColors.grey2,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
-      padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.paddingY(1),
+      ...commonStyles.paddingX(3),
     },
     leftSection: {
       ...commonStyles.flexRowGap(1),
@@ -36,29 +33,28 @@ const useValuationHeaderStyles = () => {
       },
     },
     backIcon: {
-      display: 'flex',
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '20px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h4.fontSize || '20px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.h4.fontWeight || 600,
       lineHeight: 1.25,
     },
     rightSection: {
-      display: 'flex',
+      ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
       flexShrink: 0,
-      gap: theme.spacing(2),
       marginLeft: 'auto',
     },
     searchFieldWrapper: {
-      minWidth: '280px',
-      maxWidth: '350px',
+      minWidth: theme.spacing(35),
+      maxWidth: theme.spacing(43.75),
     },
   };
 };
@@ -74,21 +70,19 @@ const ValuationHeader = () => {
 
   const handleSearch = () => {
     // Handle search logic
-    console.log('Searching for:', searchValue);
+    // TODO: Implement search functionality
   };
 
   const leftComponent = (
     <Box sx={styles.leftSection} onClick={handleBack}>
       <Box sx={styles.backIcon}>
         <Icon
-          path={ComponentIcons.ARROW_LEFT}
+          path={COMPONENT_ICONS.ARROW_LEFT}
           size={1}
-          color={ComponentColors.TEXT_WHITE}
+          color={themeColors.white}
         />
       </Box>
-      <Typography variant="h5" sx={styles.title}>
-        {ComponentLabels.VALUATION}
-      </Typography>
+      <Typography sx={styles.title}>{COMPONENT_LABELS.VALUATION}</Typography>
     </Box>
   );
 
@@ -96,14 +90,14 @@ const ValuationHeader = () => {
     <Box sx={styles.rightSection}>
       <Box sx={styles.searchFieldWrapper}>
         <SearchField
-          placeholder={ComponentLabels.SEARCH_STOCK}
+          placeholder={COMPONENT_LABELS.SEARCH_STOCK}
           value={searchValue}
           onChange={setSearchValue}
           onRightIconClick={handleSearch}
-          leftIcon={ComponentIcons.MAGNIFY}
-          rightIcon={ComponentIcons.ARROW_RIGHT}
+          leftIcon={COMPONENT_ICONS.MAGNIFY}
+          rightIcon={COMPONENT_ICONS.ARROW_RIGHT}
           leftIconColor={themeColors.white}
-          rightIconColor={ComponentColors.ICON_PRIMARY}
+          rightIconColor={themeColors.lightBlue}
         />
       </Box>
     </Box>

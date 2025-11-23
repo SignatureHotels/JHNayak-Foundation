@@ -1,7 +1,8 @@
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
-import { useTheme } from '@mui/material';
-import { ComponentIcons, ComponentColors } from '../../utils/constants';
+import { COMPONENT_ICONS, COMPONENT_COLORS } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { Alert } from '../../mock-data/alerts';
 
 interface AlertsCardProps {
@@ -10,29 +11,26 @@ interface AlertsCardProps {
 
 const useAlertsCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     alertItem: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignStart,
       padding: theme.spacing(1.5, 2),
     },
     alertIconCircle: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      width: '24px',
-      height: '24px',
+      ...commonStyles.flexAlignCenter,
+      width: theme.spacing(3),
+      height: theme.spacing(3),
       borderRadius: '50%',
-      backgroundColor: ComponentColors.BG_GREY1,
+      ...commonStyles.backgroundColor(themeColors.grey1),
       flexShrink: 0,
     },
     alertMessage: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '13px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '13px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.4,
       flex: 1,
       minWidth: 0,
@@ -45,8 +43,8 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
 
   const getIconPath = (iconType: 'exclamation' | 'trending') => {
     return iconType === 'exclamation'
-      ? ComponentIcons.ALERT
-      : ComponentIcons.TRENDING_UP;
+      ? COMPONENT_ICONS.ALERT
+      : COMPONENT_ICONS.TRENDING_UP;
   };
 
   return (
@@ -55,7 +53,7 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
         <Icon
           path={getIconPath(alert.icon)}
           size={0.75}
-          color={ComponentColors.TEXT_WHITE}
+          color={themeColors.white}
         />
       </Box>
       <Typography sx={styles.alertMessage}>{alert.message}</Typography>

@@ -1,5 +1,5 @@
-import { Box, Typography } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { Box, Typography, useTheme } from '@mui/material';
+import { COMPONENT_COLORS } from '../../utils/constants';
 import { SummarySection as SummarySectionType } from '../../utils/types';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import SummarySection from './SummarySection';
@@ -10,6 +10,7 @@ interface SummaryContentProps {
 }
 
 const useSummaryContentStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -30,15 +31,16 @@ const useSummaryContentStyles = () => {
       ...commonStyles.paddingTop(1),
     },
     emptyContent: {
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       minHeight: '200px',
     },
     emptyText: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
     },
   };
 };

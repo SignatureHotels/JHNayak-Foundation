@@ -1,4 +1,4 @@
-import { DialogActions, Button, useTheme, alpha } from '@mui/material';
+import { DialogActions, Button, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
@@ -8,40 +8,42 @@ interface ModalActionsProps {
 }
 
 const useModalActionsStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
     dialogActions: {
+      backgroundColor: themeColors.black,
       ...commonStyles.paddingX(3),
-      paddingTop: theme.spacing(2),
-      paddingBottom: theme.spacing(3),
+      ...commonStyles.paddingTop(2),
+      ...commonStyles.paddingBottom(3),
       borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.flexRowGap(1.5),
     },
     cancelButton: {
-      backgroundColor: themeColors.grey1,
+      backgroundColor: themeColors.secondaryButtonBackground,
       color: themeColors.white,
-      borderRadius: theme.spacing(1),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.borderRadius(1),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       textTransform: 'none' as const,
       '&:hover': {
-        backgroundColor: themeColors.grey1,
-        opacity: 0.9,
+        backgroundColor: themeColors.secondaryButtonBackground,
+        border: `1px solid ${alpha(themeColors.white, 0.2)}`,
       },
     },
     createButton: {
-      backgroundColor: themeColors.primaryButtonBackground,
-      color: themeColors.white,
-      borderRadius: theme.spacing(1),
+      backgroundColor: 'transparent',
+      color: themeColors.lightBlue,
+      border: `1px solid ${themeColors.lightBlue}`,
+      ...commonStyles.borderRadius(1),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       textTransform: 'none' as const,
       minWidth: '140px',
       '&:hover': {
-        backgroundColor: themeColors.primaryButtonBackground,
-        opacity: 0.9,
+        backgroundColor: alpha(themeColors.lightBlue, 0.1),
+        border: `1px solid ${themeColors.lightBlue}`,
       },
     },
   };

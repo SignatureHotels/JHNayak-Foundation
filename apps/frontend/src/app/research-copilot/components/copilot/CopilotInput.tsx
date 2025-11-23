@@ -1,53 +1,54 @@
 import { useState } from 'react';
-import { Box, TextField, IconButton, useTheme } from '@mui/material';
+import { Box, TextField, IconButton, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiPlus, mdiArrowUp } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 const useCopilotInputStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       width: '100%',
-      marginBottom: theme.spacing(3),
+      ...commonStyles.mb(3),
     },
     inputContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
       flex: 1,
-      border: `1px solid rgba(255, 255, 255, 0.98)`,
-      borderRadius: theme.spacing(1),
-      backgroundColor: 'rgba(255, 255, 255, 0.05)',
-      padding: theme.spacing(0.5, 1),
-      gap: theme.spacing(1),
+      border: `1px solid ${alpha(themeColors.white, 0.98)}`,
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.backgroundColor(alpha(themeColors.white, 0.05)),
+      ...commonStyles.paddingX(1),
+      ...commonStyles.paddingY(0.5),
     },
     plusIconButton: {
-      width: '32px',
-      height: '32px',
-      minWidth: '32px',
+      width: theme.spacing(4),
+      height: theme.spacing(4),
+      minWidth: theme.spacing(4),
       borderRadius: '50%',
-      backgroundColor: themeColors.white,
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.backgroundColor(themeColors.white),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      padding: 0,
+      ...commonStyles.padding(0),
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+        ...commonStyles.backgroundColor(alpha(themeColors.white, 0.9)),
       },
       '& svg': {
         color: themeColors.black,
       },
     },
+    iconColor: themeColors.black,
     textField: {
       flex: 1,
       '& .MuiInputBase-root': {
         color: themeColors.white,
-        fontSize: '14px',
+        fontSize: theme.typography.body2.fontSize,
+        fontFamily: theme.typography.fontFamily,
         '&::before': {
           display: 'none',
         },
@@ -70,28 +71,28 @@ const useCopilotInputStyles = () => {
       },
       '& .MuiInputBase-input': {
         color: themeColors.white,
-        padding: theme.spacing(1, 0),
+        ...commonStyles.paddingY(1),
+        ...commonStyles.paddingX(0),
         '&::placeholder': {
-          color: 'rgba(255, 255, 255, 0.5)',
+          color: alpha(themeColors.white, 0.5),
           opacity: 1,
         },
       },
     },
     sendButton: {
-      width: '32px',
-      height: '32px',
-      minWidth: '32px',
-      borderRadius: theme.spacing(0.75),
-      backgroundColor: themeColors.white,
-      display: 'flex',
-      alignItems: 'center',
+      width: theme.spacing(4),
+      height: theme.spacing(4),
+      minWidth: theme.spacing(4),
+      ...commonStyles.borderRadius(0.75),
+      ...commonStyles.backgroundColor(themeColors.white),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      padding: 0,
+      ...commonStyles.padding(0),
       '&:hover': {
-        backgroundColor: 'rgba(249, 243, 243, 0.9)',
+        ...commonStyles.backgroundColor(alpha(themeColors.white, 0.9)),
       },
       '&:disabled': {
-        backgroundColor: 'rgba(242, 238, 238, 0.94)',
+        ...commonStyles.backgroundColor(alpha(themeColors.white, 0.94)),
       },
       '& svg': {
         color: themeColors.black,
@@ -123,7 +124,7 @@ const CopilotInput = () => {
     <Box sx={styles.container}>
       <Box sx={styles.inputContainer}>
         <IconButton sx={styles.plusIconButton}>
-          <Icon path={mdiPlus} size={0.9} color={themeColors.black} />
+          <Icon path={mdiPlus} size={0.9} color={styles.iconColor} />
         </IconButton>
         <TextField
           fullWidth
@@ -139,7 +140,7 @@ const CopilotInput = () => {
           onClick={handleSend}
           disabled={!inputValue.trim()}
         >
-          <Icon path={mdiArrowUp} size={0.9} color={themeColors.black} />
+          <Icon path={mdiArrowUp} size={0.9} color={styles.iconColor} />
         </IconButton>
       </Box>
     </Box>

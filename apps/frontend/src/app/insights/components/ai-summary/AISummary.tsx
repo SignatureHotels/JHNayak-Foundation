@@ -1,10 +1,8 @@
-import { Box, Typography, IconButton, useTheme } from '@mui/material';
+import { Box, Typography, IconButton, useTheme, alpha } from '@mui/material';
 import {
-  ComponentColors,
-  ComponentLabels,
-  ComponentIcons,
-  FontSizes,
-  FontWeights,
+  COMPONENT_COLORS,
+  COMPONENT_LABELS,
+  COMPONENT_ICONS,
 } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { aiSummaryText } from '../../mock-data/ai-summary';
@@ -18,11 +16,11 @@ const useAISummaryStyles = () => {
 
   return {
     container: {
-      ...commonStyles.backgroundColor(ComponentColors.BG_BLACK),
+      ...commonStyles.backgroundColor(themeColors.black),
       width: '100%',
-      padding: theme.spacing(2),
-      borderRadius: theme.spacing(1.5),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      ...commonStyles.padding(2),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
     },
     header: {
       ...commonStyles.flexRowGap(0),
@@ -31,21 +29,22 @@ const useAISummaryStyles = () => {
       ...commonStyles.mb(2),
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.COMPANY_NAME,
-      fontWeight: FontWeights.MEDIUM,
+      color: themeColors.white,
+      fontSize: theme.typography.h6.fontSize || '16px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
+      lineHeight: 1.5,
     },
     copyButton: {
-      color: ComponentColors.TEXT_WHITE,
-      padding: theme.spacing(0.5),
+      color: themeColors.white,
+      ...commonStyles.padding(0.5),
       '&:hover': {
-        ...commonStyles.backgroundColor(ComponentColors.BG_GREY1),
+        ...commonStyles.backgroundColor(themeColors.grey1),
       },
     },
     content: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.6,
     },
   };
@@ -62,14 +61,18 @@ const AISummary = () => {
   return (
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.header}>
-        <Typography variant="h6" color="whiteText" sx={styles.title}>
-          {ComponentLabels.AI_SUMMARY}
+        <Typography variant="h6" sx={styles.title}>
+          {COMPONENT_LABELS.AI_SUMMARY}
         </Typography>
         <IconButton onClick={handleCopy} sx={styles.copyButton} size="small">
-          <Icon path={ComponentIcons.COPY} size={1} color={themeColors.white} />
+          <Icon
+            path={COMPONENT_ICONS.COPY}
+            size={1}
+            color={themeColors.white}
+          />
         </IconButton>
       </Box>
-      <Typography variant="body2" color="whiteText" sx={styles.content}>
+      <Typography variant="body2" sx={styles.content}>
         {aiSummaryText}
       </Typography>
     </CardLayout>

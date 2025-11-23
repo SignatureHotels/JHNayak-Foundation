@@ -1,8 +1,10 @@
 import { Box, useTheme } from '@mui/material';
 import {
-  ComponentColors,
+  COMPONENT_COLORS,
   LayoutConfig,
 } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 import InsightsChart from '../insights-chart/InsightsChart';
 import VolatilityOverviewChart from '../volatility-overview/VolatilityOverviewChart';
 import CorrelationHeatmap from '../correlation-heatmap/CorrelationHeatmap';
@@ -11,25 +13,23 @@ import StockInsightsHeaderCard from './StockInsightsHeaderCard';
 
 const useStockInsightsStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
       width: '100%',
-      maxWidth: LayoutConfig.STOCK_INSIGHTS.MAX_WIDTH,
+      height: '100%',
       minHeight: LayoutConfig.STOCK_INSIGHTS.MIN_HEIGHT,
       gap: LayoutConfig.STOCK_INSIGHTS.GAP,
-      backgroundColor: ComponentColors.BG_GREY1,
-      borderRadius: theme.spacing(1.5),
-      padding: theme.spacing(3),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      ...commonStyles.borderRadius(1.5),
+      ...commonStyles.padding(3),
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       boxSizing: 'border-box',
     },
     bottomChartsContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(2),
+      ...commonStyles.flexRowGap(2),
       width: '100%',
     },
   };

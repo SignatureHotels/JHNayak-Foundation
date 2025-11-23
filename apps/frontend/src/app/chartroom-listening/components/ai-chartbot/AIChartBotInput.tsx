@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Box, TextField, IconButton } from '@mui/material';
+import { Box, TextField, IconButton, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
-import { useTheme } from '@mui/material';
 import {
-  ComponentIcons,
-  ComponentLabels,
-  ComponentColors,
+  COMPONENT_ICONS,
+  COMPONENT_LABELS,
+  COMPONENT_COLORS,
 } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface AIChartBotInputProps {
   onSend: (message: string) => void;
@@ -14,46 +15,46 @@ interface AIChartBotInputProps {
 
 const useAIChartBotInputStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     inputContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       padding: theme.spacing(2, 3),
-      borderTop: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
       flexShrink: 0,
     },
     inputField: {
       '& .MuiOutlinedInput-root': {
-        backgroundColor: ComponentColors.BG_GREY2,
-        borderRadius: theme.spacing(1),
-        color: ComponentColors.TEXT_WHITE,
+        ...commonStyles.backgroundColor(themeColors.grey2),
+        ...commonStyles.borderRadius(1),
+        color: themeColors.white,
         '& fieldset': {
-          borderColor: ComponentColors.BORDER_DEFAULT,
+          borderColor: alpha(themeColors.white, 0.1),
         },
         '&:hover fieldset': {
-          borderColor: ComponentColors.BORDER_HOVER,
+          borderColor: alpha(themeColors.white, 0.2),
         },
         '&.Mui-focused fieldset': {
-          borderColor: ComponentColors.BORDER_HOVER,
+          borderColor: alpha(themeColors.white, 0.2),
         },
         '& input': {
-          color: ComponentColors.TEXT_WHITE,
-          fontSize: '14px',
+          color: themeColors.white,
+          fontSize: theme.typography.body2.fontSize || '14px',
           padding: theme.spacing(1.5, 2),
           '&::placeholder': {
-            color: ComponentColors.TEXT_WHITE_70,
+            color: alpha(themeColors.white, 0.7),
             opacity: 1,
           },
         },
       },
     },
     sendButton: {
-      color: ComponentColors.TEXT_WHITE,
+      color: themeColors.white,
       padding: theme.spacing(0.5),
       '&:hover': {
-        backgroundColor: ComponentColors.BG_GREY1,
+        ...commonStyles.backgroundColor(themeColors.grey1),
       },
       '&:disabled': {
         opacity: 0.5,
@@ -84,7 +85,7 @@ const AIChartBotInput = ({ onSend }: AIChartBotInputProps) => {
     <Box sx={styles.inputContainer}>
       <TextField
         fullWidth
-        placeholder={ComponentLabels.TYPE_HERE}
+        placeholder={COMPONENT_LABELS.TYPE_HERE}
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
         onKeyPress={handleKeyPress}
@@ -97,12 +98,12 @@ const AIChartBotInput = ({ onSend }: AIChartBotInputProps) => {
               disabled={!inputValue.trim()}
             >
               <Icon
-                path={ComponentIcons.SEND}
+                path={COMPONENT_ICONS.SEND}
                 size={0.9}
                 color={
                   inputValue.trim()
-                    ? ComponentColors.TEXT_WHITE
-                    : ComponentColors.TEXT_WHITE_70
+                    ? themeColors.white
+                    : alpha(themeColors.white, 0.7)
                 }
               />
             </IconButton>

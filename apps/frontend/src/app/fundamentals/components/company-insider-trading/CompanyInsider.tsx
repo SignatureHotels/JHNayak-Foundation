@@ -1,29 +1,27 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { companyInsiderTradingData } from '../../mock-data/company-insider-trading-data';
 
 const useCompanyInsiderStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
       height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
     },
     content: {
+      ...commonStyles.flexColumnGap(2),
       padding: theme.spacing(2),
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(2),
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '18px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h5.fontSize || '18px',
+      fontWeight: theme.typography.h5.fontWeight || 600,
       lineHeight: 1.25,
     },
     table: {
@@ -31,29 +29,29 @@ const useCompanyInsiderStyles = () => {
       borderCollapse: 'collapse',
     },
     tableHeader: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       textAlign: 'left',
       padding: theme.spacing(1, 1.5),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     tableCell: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       padding: theme.spacing(1, 1.5),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     typeBuy: {
       color: themeColors.green,
-      fontSize: '14px',
-      fontWeight: 400,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     typeSale: {
       color: themeColors.red,
-      fontSize: '14px',
-      fontWeight: 400,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
   };
 };

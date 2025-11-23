@@ -6,9 +6,8 @@ import { themeColors } from '../../../../theme/palette';
 import { researchSummaryData } from '../../dummy-data/research-data';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import {
-  ComponentIcons,
-  ComponentColors,
-  ComponentLabels,
+  COMPONENT_ICONS,
+  COMPONENT_LABELS,
 } from '../../utils/constants';
 
 // Lazy load GrowthChart (at the bottom of the component)
@@ -19,78 +18,104 @@ const useResearchSummaryStyles = () => {
   const commonStyles = useCommonStyles();
   return {
     root: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
       height: '100%',
     },
     iconGroup: {
-      display: 'flex',
+      ...commonStyles.flexRowGap(1),
       justifyContent: 'flex-end',
-      gap: theme.spacing(1),
-      marginBottom: theme.spacing(2),
+      ...commonStyles.mb(2),
     },
     iconButton: {
       color: themeColors.white,
-      padding: theme.spacing(0.5),
+      ...commonStyles.padding(0.5),
       width: theme.spacing(3),
       height: theme.spacing(3),
       '&:hover': {
-        backgroundColor: themeColors.grey1,
+        ...commonStyles.backgroundColor(themeColors.grey1),
       },
     },
+    iconColor: themeColors.white,
     header: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: theme.spacing(2),
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.mb(2),
+    },
+    headerTitle: {
+      fontSize: theme.typography.h5.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h5.fontWeight,
+      color: themeColors.white,
     },
     pencilIconButton: {
       color: themeColors.black,
-      padding: theme.spacing(0.5),
+      ...commonStyles.padding(0.5),
       width: theme.spacing(4),
       height: theme.spacing(4),
-      backgroundColor: themeColors.white,
+      ...commonStyles.backgroundColor(themeColors.white),
       borderRadius: '50%',
       '&:hover': {
-        backgroundColor: themeColors.white,
+        ...commonStyles.backgroundColor(themeColors.white),
         opacity: 0.9,
       },
     },
+    pencilIconColor: themeColors.black,
     content: {
       flex: 1,
       overflow: 'hidden',
     },
     executiveSummary: {
-      marginBottom: theme.spacing(3),
+      ...commonStyles.mb(3),
     },
     summaryText: {
-      marginBottom: theme.spacing(1),
+      ...commonStyles.mb(1),
+      fontSize: theme.typography.body1.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body1.fontWeight,
+      color: themeColors.white,
     },
     list: {
-      margin: theme.spacing(1, 0),
-      paddingLeft: theme.spacing(3),
+      ...commonStyles.my(1),
+      ...commonStyles.paddingLeft(3),
       listStyleType: 'disc',
       '& li': {
-        marginBottom: theme.spacing(0.5),
+        ...commonStyles.mb(0.5),
         '&::marker': {
           color: themeColors.white,
         },
       },
     },
+    listItemText: {
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
+      color: themeColors.white,
+    },
     paragraph: {
-      marginTop: theme.spacing(2),
+      ...commonStyles.mt(2),
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
+      color: themeColors.white,
     },
     aiSuggestionBox: {
-      backgroundColor: themeColors.green,
-      borderRadius: theme.spacing(1),
+      ...commonStyles.backgroundColor(themeColors.green),
+      ...commonStyles.borderRadius(1),
       ...commonStyles.padding(2),
-      marginBottom: theme.spacing(3),
+      ...commonStyles.mb(3),
     },
     aiSuggestionLabel: {
-      marginBottom: theme.spacing(1),
+      ...commonStyles.mb(1),
+      fontSize: theme.typography.subtitle2?.fontSize || theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.subtitle2?.fontWeight || theme.typography.body2.fontWeight,
       color: themeColors.black,
     },
     aiSuggestionText: {
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       color: themeColors.black,
     },
   };
@@ -105,79 +130,71 @@ const ResearchSummary = () => {
       <Box sx={styles.iconGroup}>
         <IconButton size="small" sx={styles.iconButton}>
           <Icon
-            path={ComponentIcons.ZOOM_IN}
+            path={COMPONENT_ICONS.ZOOM_IN}
             size={16}
-            color={ComponentColors.TEXT_WHITE}
+            color={styles.iconColor}
           />
         </IconButton>
         <IconButton size="small" sx={styles.iconButton}>
           <Icon
-            path={ComponentIcons.ZOOM_OUT}
+            path={COMPONENT_ICONS.ZOOM_OUT}
             size={16}
-            color={ComponentColors.TEXT_WHITE}
+            color={styles.iconColor}
           />
         </IconButton>
         <IconButton size="small" sx={styles.iconButton}>
           <Icon
-            path={ComponentIcons.COPY}
+            path={COMPONENT_ICONS.COPY}
             size={16}
-            color={ComponentColors.TEXT_WHITE}
+            color={styles.iconColor}
           />
         </IconButton>
         <IconButton size="small" sx={styles.iconButton}>
           <Icon
-            path={ComponentIcons.FULLSCREEN}
+            path={COMPONENT_ICONS.FULLSCREEN}
             size={16}
-            color={ComponentColors.TEXT_WHITE}
+            color={styles.iconColor}
           />
         </IconButton>
       </Box>
 
       <Box sx={styles.header}>
-        <Typography variant="h5" color="whiteText">
-          {executiveSummary.id}. {ComponentLabels.EXECUTIVE_SUMMARY}
+        <Typography variant="h5" sx={styles.headerTitle}>
+          {executiveSummary.id}. {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
         </Typography>
         <IconButton size="small" sx={styles.pencilIconButton}>
           <Icon
-            path={ComponentIcons.PENCIL}
+            path={COMPONENT_ICONS.PENCIL}
             size={16}
-            color={themeColors.black}
+            color={styles.pencilIconColor}
           />
         </IconButton>
       </Box>
 
       <Box sx={styles.content}>
         <Box sx={styles.executiveSummary}>
-          <Typography variant="body1" color="whiteText" sx={styles.summaryText}>
-            {ComponentLabels.EXECUTIVE_SUMMARY}
+          <Typography variant="body1" sx={styles.summaryText}>
+            {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
           </Typography>
           <Box component="ul" sx={styles.list}>
             {executiveSummary.metrics.map((metric, index) => (
               <li key={index}>
-                <Typography variant="body2" color="whiteText">
+                <Typography variant="body2" sx={styles.listItemText}>
                   {metric.label}: {metric.value}
                 </Typography>
               </li>
             ))}
           </Box>
-          <Typography variant="body2" color="whiteText" sx={styles.paragraph}>
+          <Typography variant="body2" sx={styles.paragraph}>
             {executiveSummary.description}
           </Typography>
         </Box>
 
         <Box sx={styles.aiSuggestionBox}>
-          <Typography
-            variant="subtitle2"
-            color="whiteText"
-            sx={styles.aiSuggestionLabel}
-          >
-            {ComponentLabels.AI_SUGGESTION}
+          <Typography variant="subtitle2" sx={styles.aiSuggestionLabel}>
+            {COMPONENT_LABELS.AI_SUGGESTION}
           </Typography>
-          <Typography
-            variant="body2"
-            color="whiteText"
-            sx={styles.aiSuggestionText}
-          >
+          <Typography variant="body2" sx={styles.aiSuggestionText}>
             {aiSuggestion.text}
           </Typography>
         </Box>

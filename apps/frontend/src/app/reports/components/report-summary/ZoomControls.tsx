@@ -1,7 +1,9 @@
 import { Box, Button, IconButton, useTheme } from '@mui/material';
+import { alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiMagnifyMinus, mdiMagnifyPlus } from '@mdi/js';
-import { ComponentColors } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 interface ZoomControlsProps {
   zoom: number;
@@ -12,46 +14,47 @@ interface ZoomControlsProps {
 
 const useZoomControlsStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(0.5),
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
     },
     zoomButton: {
       minWidth: 'auto',
-      padding: theme.spacing(0.5),
+      ...commonStyles.padding(0.5),
       backgroundColor: 'transparent',
-      color: ComponentColors.TEXT_WHITE,
-      borderRadius: theme.spacing(0.5),
+      color: themeColors.white,
+      ...commonStyles.borderRadius(0.5),
       border: 'none',
       cursor: 'pointer',
       '&:hover:not(:disabled)': {
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+        backgroundColor: alpha(themeColors.white, 0.1),
       },
       '&:disabled': {
         opacity: 0.5,
         cursor: 'not-allowed',
       },
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
     },
     zoomLevelButton: {
       minWidth: '40px',
       height: '28px',
-      padding: theme.spacing(0.5, 0.75),
-      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '12px',
-      fontWeight: 400,
-      borderRadius: theme.spacing(0.5),
+      ...commonStyles.paddingX(0.75),
+      ...commonStyles.paddingY(0.5),
+      backgroundColor: alpha(themeColors.white, 0.1),
+      color: themeColors.white,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
+      ...commonStyles.borderRadius(0.5),
       border: 'none',
       cursor: 'pointer',
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.15)',
+        backgroundColor: alpha(themeColors.white, 0.15),
       },
     },
   };
@@ -75,7 +78,7 @@ const ZoomControls = ({
         <Icon
           path={mdiMagnifyMinus}
           size={0.9}
-          color={ComponentColors.TEXT_WHITE}
+          color={themeColors.white}
         />
       </IconButton>
       <Button sx={styles.zoomLevelButton} onClick={onZoomLevelClick}>
@@ -89,7 +92,7 @@ const ZoomControls = ({
         <Icon
           path={mdiMagnifyPlus}
           size={0.9}
-          color={ComponentColors.TEXT_WHITE}
+          color={themeColors.white}
         />
       </IconButton>
     </Box>

@@ -1,8 +1,9 @@
 import React from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { themeColors } from '../../../../theme/palette';
 import { researchSummaryData } from '../../dummy-data/research-data';
-import { ComponentLabels, ChartConfig, CHART_COLORS } from '../../utils/constants';
+import { COMPONENT_LABELS, CHART_CONFIG, CHART_COLORS } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface BarData {
   year: string;
@@ -15,40 +16,43 @@ interface GrowthChartProps {
 
 const useGrowthChartStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
   return {
     container: {
-      marginTop: theme.spacing(3),
+      ...commonStyles.mt(3),
     },
     title: {
-      marginBottom: theme.spacing(2),
+      ...commonStyles.mb(2),
     },
     chartWrapper: {
-      display: 'flex',
-      gap: theme.spacing(1.5),
-      alignItems: 'flex-end',
+      ...commonStyles.flexRowGap(1.5),
+      ...commonStyles.flexAlignEnd,
       width: 'fit-content',
       maxWidth: '70%',
     },
     yAxis: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
       justifyContent: 'space-between',
       height: '200px',
-      paddingBottom: theme.spacing(3),
+      ...commonStyles.paddingBottom(3),
       minWidth: theme.spacing(4),
     },
     yAxisLabel: {
       color: themeColors.white,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
     },
     chartContainer: {
-      position: 'relative',
+      position: 'relative' as const,
       height: '200px',
-      padding: theme.spacing(2, 0),
+      ...commonStyles.paddingY(2),
+      ...commonStyles.paddingX(0),
       width: 'auto',
       minWidth: '300px',
     },
     gridLines: {
-      position: 'absolute',
+      position: 'absolute' as const,
       top: 0,
       left: 0,
       right: 0,
@@ -57,62 +61,74 @@ const useGrowthChartStyles = () => {
       height: '100%',
     },
     gridLine: (position: number) => ({
-      position: 'absolute',
+      position: 'absolute' as const,
       top: `${position}%`,
       left: 0,
       right: 0,
       height: '1px',
-      borderTop: '1px dashed rgba(255, 255, 255, 0.2)',
+      borderTop: `1px dashed ${alpha(themeColors.white, 0.2)}`,
     }),
     barsContainer: {
-      position: 'relative',
-      display: 'flex',
-      alignItems: 'flex-end',
-      gap: theme.spacing(2.5),
+      position: 'relative' as const,
+      ...commonStyles.flexRowGap(2.5),
+      ...commonStyles.flexAlignEnd,
       height: '100%',
       width: '100%',
       zIndex: 1,
     },
     barWrapper: {
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.flexAlignCenter,
       height: '100%',
       justifyContent: 'flex-end',
       width: '60px',
-      position: 'relative',
+      position: 'relative' as const,
     },
     bar: (height: number) => ({
       width: '100%',
       height: `${height}%`,
-      backgroundColor: CHART_COLORS.primary,
-      borderRadius: theme.spacing(0.5, 0.5, 0, 0),
+      ...commonStyles.backgroundColor(CHART_COLORS.primary),
+      ...commonStyles.borderRadius(0.5),
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
       minHeight: '20px',
       transition: 'height 0.3s ease',
     }),
     valueLabel: {
       color: themeColors.white,
-      position: 'absolute',
-      marginBottom: theme.spacing(0.5),
-      whiteSpace: 'nowrap',
+      position: 'absolute' as const,
+      ...commonStyles.mb(0.5),
+      whiteSpace: 'nowrap' as const,
+      fontSize: '10px',
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
     },
     valueLabelPosition: (labelPosition: number) => ({
       bottom: `${labelPosition}%`,
     }),
     yearLabel: {
-      marginTop: theme.spacing(0.5),
+      ...commonStyles.mt(0.5),
+      color: themeColors.white,
+      fontSize: '10px',
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
+    },
+    titleText: {
+      fontSize: theme.typography.h5.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h5.fontWeight,
       color: themeColors.white,
     },
   };
 };
 
 const GrowthChart: React.FC<GrowthChartProps> = ({
-  title = ComponentLabels.GROWTH_PER_YEAR,
+  title = COMPONENT_LABELS.GROWTH_PER_YEAR,
 }) => {
   const styles = useGrowthChartStyles();
   const { growthData } = researchSummaryData;
-  const maxValue = ChartConfig.BARCHART.MAX_VALUE;
-  const yAxisLabels = ChartConfig.BARCHART.Y_AXIS_LABELS;
+  const maxValue = CHART_CONFIG.BARCHART.MAX_VALUE;
+  const yAxisLabels = CHART_CONFIG.BARCHART.Y_AXIS_LABELS;
 
   // Transform data to match BarData interface
   const barData: BarData[] = growthData.map((item) => ({
@@ -122,7 +138,7 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
 
   return (
     <Box sx={styles.container}>
-      <Typography variant="h5" color="whiteText" sx={styles.title}>
+      <Typography variant="h5" sx={[styles.title, styles.titleText]}>
         {title}
       </Typography>
       <Box sx={styles.chartWrapper}>
@@ -131,7 +147,6 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
             <Typography
               key={label}
               variant="caption"
-              color="whiteText"
               sx={styles.yAxisLabel}
             >
               {label}
@@ -153,7 +168,6 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
                 <Box key={index} sx={styles.barWrapper}>
                   <Typography
                     variant="caption"
-                    color="whiteText"
                     sx={[
                       styles.valueLabel,
                       styles.valueLabelPosition(labelPosition),
@@ -164,7 +178,6 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
                   <Box sx={styles.bar(height)} />
                   <Typography
                     variant="caption"
-                    color="whiteText"
                     sx={styles.yearLabel}
                   >
                     {item.year}

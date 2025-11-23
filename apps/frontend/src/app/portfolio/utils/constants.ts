@@ -1,4 +1,4 @@
-import { mdiCash, mdiClockTimeTwoOutline, mdiChevronDown, mdiCheck, mdiClose, mdiPlus, mdiCompareHorizontal, mdiDownload } from '@mdi/js';
+import { mdiCash, mdiClockTimeTwoOutline, mdiChevronDown, mdiCheck, mdiClose, mdiPlus, mdiCompareHorizontal, mdiDownload, mdiDeleteOutline } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
 
 export enum Flags {
@@ -20,6 +20,7 @@ export const ComponentIcons = {
   PLUS: mdiPlus,
   COMPARE_STOCKS: mdiCompareHorizontal,
   DOWNLOAD: mdiDownload,
+  DELETE: mdiDeleteOutline,
 };
 
 export const ComponentLabels = {

@@ -1,0 +1,105 @@
+import { format, formatDistanceToNow, isToday, isYesterday } from 'date-fns';
+
+/**
+ * Formats a date according to the specified format
+ * @param date - The date to format
+ * @param dateFormat - The format string (default: 'MMM d, yyyy')
+ * @returns Formatted date string
+ */
+export const formatDate = (
+  date: Date | string | null | undefined,
+  dateFormat: string = 'MMM d, yyyy'
+): string => {
+  if (!date) {
+    return '';
+  }
+
+  const dateObj = typeof date === 'string' ? new Date(date) : date;
+
+  if (isNaN(dateObj.getTime())) {
+    return '';
+  }
+
+  return format(dateObj, dateFormat);
+};
+
+/**
+ * Formats a date range
+ * @param start - The start date
+ * @param end - The end date
+ * @param dateFormat - The format string for each date (default: 'MMM d')
+ * @param separator - The separator between dates (default: ' - ')
+ * @returns Formatted date range string
+ */
+export const formatDateRange = (
+  start: Date | string,
+  end: Date | string,
+  dateFormat: string = 'MMM d',
+  separator: string = ' - '
+): string => {
+  const startFormatted = formatDate(start, dateFormat);
+  const endFormatted = formatDate(end, dateFormat);
+
+  if (!startFormatted || !endFormatted) {
+    return '';
+  }
+
+  return `${startFormatted}${separator}${endFormatted}`;
+};
+
+/**
+ * Formats a date as relative time (e.g., "Just now", "2 hours ago", "3 days ago")
+ * @param date - The date to format
+ * @returns Formatted relative time string
+ */
+export const formatTimeAgo = (date: Date | string | null | undefined): string => {
+  if (!date) {
+    return 'Just now';
+  }
+
+  const dateObj = typeof date === 'string' ? new Date(date) : date;
+
+  if (isNaN(dateObj.getTime())) {
+    return 'Just now';
+  }
+
+  // Check if it's today
+  if (isToday(dateObj)) {
+    const minutesAgo = Math.floor((Date.now() - dateObj.getTime()) / 60000);
+    if (minutesAgo < 1) {
+      return 'Just now';
+    }
+    if (minutesAgo < 60) {
+      return `${minutesAgo} minute${minutesAgo !== 1 ? 's' : ''} ago`;
+    }
+    const hoursAgo = Math.floor(minutesAgo / 60);
+    return `${hoursAgo} hour${hoursAgo !== 1 ? 's' : ''} ago`;
+  }
+
+  // Check if it's yesterday
+  if (isYesterday(dateObj)) {
+    return 'Yesterday';
+  }
+
+  // Use date-fns formatDistanceToNow for other dates
+  return formatDistanceToNow(dateObj, { addSuffix: true });
+};
+
+/**
+ * Formats a date as a short date string (e.g., "Jan 15, 2024")
+ * @param date - The date to format
+ * @returns Formatted short date string
+ */
+export const formatShortDate = (date: Date | string | null | undefined): string => {
+  return formatDate(date, 'MMM d, yyyy');
+};
+
+/**
+ * Formats a date as a long date string (e.g., "January 15, 2024")
+ * @param date - The date to format
+ * @returns Formatted long date string
+ */
+export const formatLongDate = (date: Date | string | null | undefined): string => {
+  return formatDate(date, 'MMMM d, yyyy');
+};
+

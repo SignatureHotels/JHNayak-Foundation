@@ -1,8 +1,11 @@
 import { Box, Typography, useTheme } from '@mui/material';
+import { alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors, ComponentIcons } from '../../utils/constants';
+import { COMPONENT_COLORS, COMPONENT_ICONS } from '../../utils/constants';
 import { ReportCategory } from '../../utils/types';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 interface ReportCategoryCardProps {
   category: ReportCategory;
@@ -12,6 +15,7 @@ interface ReportCategoryCardProps {
 
 const useReportCategoryCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
@@ -21,47 +25,47 @@ const useReportCategoryCardStyles = () => {
       overflow: 'hidden',
     },
     cardContent: {
-      display: 'flex',
-      flexDirection: 'column',
-      padding: theme.spacing(1.5, 2),
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1.5),
       backgroundColor: 'transparent',
       cursor: 'pointer',
       width: '100%',
       maxWidth: '100%',
       boxSizing: 'border-box',
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+        backgroundColor: alpha(themeColors.white, 0.05),
       },
     },
     reportItemHeader: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(2),
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
       width: '100%',
       minWidth: 0,
       boxSizing: 'border-box',
     },
     reportIcon: (iconColor: string) => ({
-      width: '32px',
-      height: '32px',
+      width: theme.spacing(4),
+      height: theme.spacing(4),
       borderRadius: '50%',
       backgroundColor: iconColor,
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       flexShrink: 0,
     }),
     reportIconText: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '12px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.button.fontWeight,
       lineHeight: 1,
     },
     reportLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       lineHeight: 1.5,
       flex: 1,
       textAlign: 'left',
@@ -71,57 +75,55 @@ const useReportCategoryCardStyles = () => {
       whiteSpace: 'nowrap',
     },
     expandIcon: (isExpanded: boolean) => ({
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       transform: isExpanded ? 'rotate(0deg)' : 'rotate(180deg)',
       transition: 'transform 0.2s ease',
       flexShrink: 0,
       marginLeft: 'auto',
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
     }),
     subItemsContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      marginTop: theme.spacing(1.5),
-      gap: theme.spacing(1),
+      ...commonStyles.flexColumnGap(1),
+      ...commonStyles.mt(1.5),
       width: '100%',
       maxWidth: '100%',
       boxSizing: 'border-box',
     },
     subItem: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1.5),
-      padding: theme.spacing(1, 1.5),
+      ...commonStyles.flexRowGap(1.5),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.paddingX(1.5),
+      ...commonStyles.paddingY(1),
       cursor: 'pointer',
       width: '100%',
       maxWidth: '100%',
       boxSizing: 'border-box',
-      borderRadius: theme.spacing(0.75),
-      backgroundColor: 'rgba(255, 255, 255, 0.03)',
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      ...commonStyles.borderRadius(0.75),
+      backgroundColor: alpha(themeColors.white, 0.03),
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        border: `1px solid rgba(255, 255, 255, 0.15)`,
+        backgroundColor: alpha(themeColors.white, 0.05),
+        border: `1px solid ${alpha(themeColors.white, 0.15)}`,
       },
     },
     subItemArrow: {
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       flexShrink: 0,
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
     },
     subItemLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       lineHeight: 1.5,
       flex: 1,
       minWidth: 0,
@@ -151,9 +153,9 @@ const ReportCategoryCard = ({
           <Typography sx={styles.reportLabel}>{category.label}</Typography>
           <Box sx={styles.expandIcon(isExpanded)}>
             <Icon
-              path={ComponentIcons.ARROW_UP}
+              path={COMPONENT_ICONS.ARROW_UP}
               size={0.8}
-              color={ComponentColors.TEXT_WHITE}
+              color={themeColors.white}
             />
           </Box>
         </Box>
@@ -163,9 +165,9 @@ const ReportCategoryCard = ({
               <Box key={subItem.id} sx={styles.subItem}>
                 <Box sx={styles.subItemArrow}>
                   <Icon
-                    path={ComponentIcons.ARROW_RIGHT}
+                    path={COMPONENT_ICONS.ARROW_RIGHT}
                     size={0.7}
-                    color={ComponentColors.TEXT_WHITE}
+                    color={themeColors.white}
                   />
                 </Box>
                 <Typography sx={styles.subItemLabel}>

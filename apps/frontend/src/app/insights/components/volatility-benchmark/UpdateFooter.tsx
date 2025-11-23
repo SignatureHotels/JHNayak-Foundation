@@ -1,7 +1,7 @@
 import React from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
-import { ComponentColors, FontSizes, FontWeights } from '../../utils/constants';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 const useUpdateFooterStyles = () => {
   const theme = useTheme();
@@ -14,16 +14,16 @@ const useUpdateFooterStyles = () => {
       justifyContent: 'flex-end',
     },
     updateIndicator: {
-      width: '8px',
-      height: '8px',
+      width: theme.spacing(1),
+      height: theme.spacing(1),
       borderRadius: '50%',
-      ...commonStyles.backgroundColor(ComponentColors.ACCENT_BLUE),
+      ...commonStyles.backgroundColor(alpha(themeColors.lightBlue, 0.5)),
       ...commonStyles.mt(3),
     },
     updateText: {
-      color: ComponentColors.ACCENT_BLUE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: alpha(themeColors.lightBlue, 0.5),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       ...commonStyles.mt(3),
     },
   };
@@ -39,7 +39,7 @@ const UpdateFooter: React.FC<UpdateFooterProps> = ({ lastUpdated }) => {
   return (
     <Box sx={styles.footer}>
       <Box sx={styles.updateIndicator} />
-      <Typography variant="body2" color="whiteText" sx={styles.updateText}>
+      <Typography variant="body2" sx={styles.updateText}>
         {lastUpdated}
       </Typography>
     </Box>

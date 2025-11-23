@@ -1,12 +1,9 @@
 import React from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { AlertData } from '../../utils/types';
-import {
-  ComponentColors,
-  FontSizes,
-  FontWeights,
-} from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
+import { formatShortDate } from '../../../../utils';
 
 const useAlertCardStyles = () => {
   const theme = useTheme();
@@ -28,34 +25,34 @@ const useAlertCardStyles = () => {
       ...commonStyles.flexAlignCenter,
     },
     priorityDot: {
-      width: '8px',
-      height: '8px',
+      width: theme.spacing(1),
+      height: theme.spacing(1),
       borderRadius: '50%',
     },
     priorityText: {
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     source: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     headline: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
       ...commonStyles.mb(1),
     },
     alertFooter: {
-      display: 'flex',
+      ...commonStyles.flexRowGap(0),
       justifyContent: 'flex-end',
     },
     date: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
   };
 };
@@ -68,13 +65,13 @@ interface AlertCardProps {
 const getPriorityColor = (priority: AlertData['priority']) => {
   switch (priority) {
     case 'High':
-      return ComponentColors.ALERT_HIGH;
+      return themeColors.red;
     case 'Medium':
-      return ComponentColors.ALERT_MEDIUM;
+      return themeColors.warning;
     case 'Low':
-      return ComponentColors.ALERT_LOW;
+      return themeColors.green;
     default:
-      return ComponentColors.TEXT_WHITE;
+      return themeColors.white;
   }
 };
 
@@ -102,20 +99,20 @@ const AlertCard: React.FC<AlertCardProps> = ({ alert }) => {
             {alert.priority}
           </Typography>
         </Box>
-        <Typography variant="body2" color="whiteText" sx={styles.source}>
+        <Typography variant="body2" sx={styles.source}>
           {alert.source}
         </Typography>
       </Box>
 
       {/* Headline */}
-      <Typography variant="body2" color="whiteText" sx={styles.headline}>
+      <Typography variant="body2" sx={styles.headline}>
         {alert.headline}
       </Typography>
 
       {/* Date */}
       <Box sx={styles.alertFooter}>
-        <Typography variant="body2" color="whiteText" sx={styles.date}>
-          {alert.date}
+        <Typography variant="body2" sx={styles.date}>
+          {formatShortDate(alert.date)}
         </Typography>
       </Box>
     </Box>
@@ -123,4 +120,3 @@ const AlertCard: React.FC<AlertCardProps> = ({ alert }) => {
 };
 
 export default AlertCard;
-

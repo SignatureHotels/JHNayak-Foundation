@@ -1,21 +1,20 @@
 import { Box, useTheme } from '@mui/material';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import FilterSection from './FilterSection';
 import ChartsLayout from './ChartsLayout';
 
 const useFundamentalChartsStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
-      marginTop: theme.spacing(0),
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(2),
+      ...commonStyles.flexColumnGap(2),
     },
     filterSectionWrapper: {
       width: '100%',
-      display: 'flex',
+      ...commonStyles.flexRowGap(0),
       justifyContent: 'center',
     },
   };

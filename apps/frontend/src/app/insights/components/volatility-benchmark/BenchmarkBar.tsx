@@ -1,8 +1,8 @@
 import React from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { VolatilityBenchmarkData } from '../../utils/types';
-import { ComponentColors, FontSizes, FontWeights } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 const useBenchmarkBarStyles = () => {
   const theme = useTheme();
@@ -14,36 +14,35 @@ const useBenchmarkBarStyles = () => {
       ...commonStyles.flexAlignCenter,
     },
     barLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
-      minWidth: '100px',
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
+      minWidth: theme.spacing(12.5),
     },
     barContainer: {
       flex: 1,
-      display: 'flex',
-      flexDirection: 'row',
-      height: '50px',
-      borderRadius: theme.spacing(0.5),
+      ...commonStyles.flexRowGap(0),
+      height: theme.spacing(6.25),
+      ...commonStyles.borderRadius(0.5),
       overflow: 'hidden',
     },
     volatilitySegment: {
-      ...commonStyles.backgroundColor(ComponentColors.PRICE_GREEN),
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.backgroundColor(themeColors.green),
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'flex-start',
     },
     remainingSegment: {
-      ...commonStyles.backgroundColor(ComponentColors.BG_GREY1),
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       position: 'relative',
     },
     multiplierText: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
   };
 };
@@ -67,7 +66,7 @@ const BenchmarkBar: React.FC<BenchmarkBarProps> = ({ item }) => {
 
   return (
     <Box sx={styles.barRow}>
-      <Typography variant="body2" color="whiteText" sx={styles.barLabel}>
+      <Typography variant="body2" sx={styles.barLabel}>
         {item.name}
       </Typography>
       <Box sx={styles.barContainer}>
@@ -86,7 +85,7 @@ const BenchmarkBar: React.FC<BenchmarkBarProps> = ({ item }) => {
           }}
         >
           {item.multiplier && (
-            <Typography variant="body2" color="whiteText" sx={styles.multiplierText}>
+            <Typography variant="body2" sx={styles.multiplierText}>
               {item.multiplier}X
             </Typography>
           )}

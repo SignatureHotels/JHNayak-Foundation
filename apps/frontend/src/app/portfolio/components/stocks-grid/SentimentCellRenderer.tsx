@@ -1,38 +1,73 @@
 import { ICellRendererParams } from 'ag-grid-community';
-import { Typography, useTheme } from '@mui/material';
+import { Typography, useTheme, Box } from '@mui/material';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { StockData } from '../../utils/types';
 
 interface SentimentCellRendererProps extends ICellRendererParams<StockData> {
   value: number;
 }
 
-const useSentimentCellRendererStyles = (isPositive: boolean) => {
+const useSentimentCellRendererStyles = (useGreen: boolean) => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
   return {
+    root: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: '100%',
+    },
     sentimentBadge: {
-      backgroundColor: isPositive ? themeColors.green : themeColors.lightBlue,
-      color: themeColors.black,
-      padding: theme.spacing(0.5, 1),
-      borderRadius: theme.spacing(0.5),
-      display: 'inline-block',
+      backgroundColor: 'transparent',
+      color: useGreen ? themeColors.gainColor : themeColors.neutralFill,
+      ...commonStyles.paddingX(1),
+      ...commonStyles.paddingY(0.5),
+      ...commonStyles.borderRadius(0.5),
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
       fontWeight: theme.typography.button.fontWeight,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      border: `1px solid ${useGreen ? themeColors.gainColor : themeColors.neutralFill}`,
     },
   };
 };
 
 const SentimentCellRenderer = ({ value }: SentimentCellRendererProps) => {
+  const theme = useTheme();
   const sentimentValue = value || 0;
-  const isPositive = sentimentValue >= 0;
-  const displayValue = isPositive
-    ? `+${sentimentValue.toFixed(1)}`
-    : sentimentValue.toFixed(1);
-  const styles = useSentimentCellRendererStyles(isPositive);
+  
+  // Color logic based on image:
+  // Green: negative values, very small positive (< 0.05), and large positive (>= 0.35)
+  // Blue: medium positive values (0.05 to 0.35)
+  const useGreen = sentimentValue < 0 || 
+                   (sentimentValue > 0 && sentimentValue < 0.05) ||
+                   sentimentValue >= 0.35;
+  
+  const displayValue = sentimentValue >= 0
+    ? `+${sentimentValue.toFixed(2)}`
+    : sentimentValue.toFixed(2);
+  
+  const styles = useSentimentCellRendererStyles(useGreen);
+
+  const typographyStyles = {
+    fontWeight: theme.typography.button.fontWeight,
+    fontSize: theme.typography.body2.fontSize,
+    fontFamily: theme.typography.fontFamily,
+    color: 'inherit',
+  };
 
   return (
-    <Typography variant="body2" sx={styles.sentimentBadge}>
+    <Box sx={styles.root}>
+      <Box sx={styles.sentimentBadge}>
+        <Typography variant="body2" sx={typographyStyles}>
       {displayValue}
-    </Typography>
+        </Typography>
+      </Box>
+    </Box>
   );
 };
 

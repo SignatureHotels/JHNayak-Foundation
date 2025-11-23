@@ -1,8 +1,9 @@
 // utils/constants.ts
 import { mdiArrowLeft, mdiArrowRight, mdiMagnify, mdiArrowUp, mdiCircleSmall } from '@mdi/js';
+import { alpha } from '@mui/material';
 import { themeColors } from '../../../theme/palette';
 
-export const ComponentIcons = {
+export const COMPONENT_ICONS = {
   ARROW_LEFT: mdiArrowLeft,
   ARROW_RIGHT: mdiArrowRight,
   MAGNIFY: mdiMagnify,
@@ -10,20 +11,20 @@ export const ComponentIcons = {
   CIRCLE_SMALL: mdiCircleSmall,
 } as const;
 
-export const ComponentColors = {
-  TEXT_WHITE: '#FFFFFF',
-  BORDER_DEFAULT: 'rgba(255, 255, 255, 0.1)',
+export const COMPONENT_COLORS = {
+  TEXT_WHITE: themeColors.white,
+  BORDER_DEFAULT: alpha(themeColors.white, 0.1),
   ICON_PRIMARY: themeColors.lightBlue,
-  ACTIVE_BG: 'rgba(79, 195, 247, 0.1)',
+  ACTIVE_BG: alpha(themeColors.lightBlue, 0.1),
   ACTIVE_BORDER: themeColors.lightBlue,
   ACTIVE_TEXT: themeColors.lightBlue,
-  ICON_BG_BLUE: '#2D4A7C',
-  ICON_ORANGE: '#FF9800',
-  ICON_PINK: '#F63C6B',
-  ICON_PURPLE: '#9C27B0',
+  ICON_BG_BLUE: '#2D4A7C', // Specific icon background color
+  ICON_ORANGE: '#FF9800', // Specific icon color
+  ICON_PINK: themeColors.red, // Using theme red
+  ICON_PURPLE: '#9C27B0', // Specific icon color
 } as const;
 
-export const ComponentLabels = {
+export const COMPONENT_LABELS = {
   REPORTS: 'Reports',
   SEARCH_STOCK: 'Search Stock',
   MICROPORT: 'Microport',

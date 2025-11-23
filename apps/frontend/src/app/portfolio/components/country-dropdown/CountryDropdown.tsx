@@ -21,7 +21,7 @@ const useCountryDropdownStyles = () => {
     button: {
       backgroundColor: themeColors.black,
       color: themeColors.white,
-      borderRadius: theme.spacing(1),
+      ...commonStyles.borderRadius(1),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
@@ -39,16 +39,18 @@ const useCountryDropdownStyles = () => {
     menu: {
       '& .MuiPaper-root': {
         backgroundColor: themeColors.black,
-        borderRadius: theme.spacing(1),
+        ...commonStyles.borderRadius(1),
         border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-        marginTop: theme.spacing(0.5),
+        boxShadow: 'none',
+        ...commonStyles.mt(0.5),
         minWidth: '220px',
         ...commonStyles.paddingY(0.5),
-        paddingLeft: 0,
-        paddingRight: 0,
+        ...commonStyles.paddingX(0),
       },
       '& .MuiList-root': {
-        padding: theme.spacing(0.5, 0.75),
+        backgroundColor: themeColors.black,
+        ...commonStyles.paddingY(0.5),
+        ...commonStyles.paddingX(0.75),
       },
     },
     searchContainer: {
@@ -60,10 +62,16 @@ const useCountryDropdownStyles = () => {
       color: themeColors.white,
       ...commonStyles.paddingX(1.5),
       ...commonStyles.paddingY(1),
-      margin: theme.spacing(0.25, 0.5),
-      borderRadius: theme.spacing(0.5),
+      ...commonStyles.my(0.25),
+      ...commonStyles.mx(0.5),
+      ...commonStyles.borderRadius(0.5),
       '&:hover': {
         backgroundColor: alpha(themeColors.white, 0.05),
+      },
+      '&.MuiMenuItem-root': {
+        '&::before': {
+          display: 'none',
+        },
       },
     },
   };
@@ -112,6 +120,7 @@ const CountryDropdown = ({
         open={open}
         onClose={handleClose}
         sx={styles.menu}
+        elevation={0}
         anchorOrigin={{
           vertical: 'bottom',
           horizontal: 'left',

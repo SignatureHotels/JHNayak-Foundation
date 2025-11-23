@@ -1,65 +1,60 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { companyProfileData } from '../../mock-data/company-profile-data';
 
 const useCompanyProfileStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
       height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
     },
     content: {
+      ...commonStyles.flexColumnGap(2),
       padding: theme.spacing(2),
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(2),
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '18px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h5.fontSize || '18px',
+      fontWeight: theme.typography.h5.fontWeight || 600,
       lineHeight: 1.25,
     },
     detailsContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1.5),
+      ...commonStyles.flexColumnGap(1.5),
       width: '100%',
     },
     detailRow: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'flex-start',
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignStart,
       width: '100%',
-      gap: theme.spacing(2),
     },
     detailLabel: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
       textAlign: 'left',
       flexShrink: 0,
-      minWidth: '140px',
+      minWidth: theme.spacing(17.5), // 140px / 8 = 17.5
     },
     detailValue: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
       textAlign: 'left',
       flex: 1,
       wordBreak: 'break-word',
     },
     websiteLink: {
-      color: ComponentColors.ICON_PRIMARY,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.lightBlue,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
       textDecoration: 'none',
       '&:hover': {
@@ -67,18 +62,18 @@ const useCompanyProfileStyles = () => {
       },
     },
     piotroskiScore: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
     },
     description: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.6,
       textAlign: 'left',
-      marginTop: theme.spacing(1),
+      ...commonStyles.mt(1),
     },
   };
 };

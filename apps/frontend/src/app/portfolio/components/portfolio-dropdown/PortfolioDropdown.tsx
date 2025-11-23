@@ -15,8 +15,9 @@ const usePortfolioDropdownStyles = () => {
     button: {
       backgroundColor: themeColors.black,
       color: themeColors.white,
-      borderRadius: theme.spacing(1),
-      padding: theme.spacing(1, 2),
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.paddingY(1),
+      ...commonStyles.paddingX(2),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       textTransform: 'none' as const,
       minWidth: '120px',
@@ -32,26 +33,39 @@ const usePortfolioDropdownStyles = () => {
     menu: {
       '& .MuiPaper-root': {
         backgroundColor: themeColors.black,
-        borderRadius: theme.spacing(1),
+        ...commonStyles.borderRadius(1),
         border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-        marginTop: theme.spacing(0.5),
+        boxShadow: 'none',
+        ...commonStyles.mt(0.5),
         minWidth: '200px',
-        padding: theme.spacing(0.5, 0),
+        ...commonStyles.paddingY(0.5),
+        ...commonStyles.paddingX(0),
       },
       '& .MuiList-root': {
-        padding: theme.spacing(0.5, 0.75),
+        backgroundColor: themeColors.black,
+        ...commonStyles.paddingY(0.5),
+        ...commonStyles.paddingX(0.75),
       },
     },
     menuItem: (isSelected: boolean) => ({
       color: themeColors.white,
-      padding: theme.spacing(1, 1.5),
-      margin: theme.spacing(0.25, 0.5),
-      borderRadius: theme.spacing(0.5),
-      backgroundColor: isSelected ? alpha(themeColors.white, 0.08) : 'transparent',
+      ...commonStyles.paddingY(1),
+      ...commonStyles.paddingX(1.5),
+      ...commonStyles.my(0.25),
+      ...commonStyles.mx(0.5),
+      ...commonStyles.borderRadius(0.5),
+      backgroundColor: isSelected
+        ? alpha(themeColors.white, 0.08)
+        : 'transparent',
       '&:hover': {
         backgroundColor: isSelected
           ? alpha(themeColors.white, 0.12)
           : alpha(themeColors.white, 0.05),
+      },
+      '&.MuiMenuItem-root': {
+        '&::before': {
+          display: 'none',
+        },
       },
     }),
     menuItemContent: {
@@ -99,6 +113,7 @@ const PortfolioDropdown = () => {
         open={open}
         onClose={handleClose}
         sx={styles.menu}
+        elevation={0}
         anchorOrigin={{
           vertical: 'bottom',
           horizontal: 'left',

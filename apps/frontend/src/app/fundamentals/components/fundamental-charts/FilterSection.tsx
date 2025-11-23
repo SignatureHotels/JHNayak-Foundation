@@ -1,44 +1,42 @@
 import { useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 type FilterOption = 'Quarterly' | 'Quarterly (TTM)' | 'Annually';
 
 const useFilterSectionStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
-      display: 'flex',
-      flexDirection: 'row',
+      ...commonStyles.flexRowGap(0),
       justifyContent: 'center',
-      alignItems: 'center',
-      paddingTop: theme.spacing(2),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.paddingTop(2),
     },
     subContainer: {
-      display: 'flex',
-      flexDirection: 'row',
+      ...commonStyles.flexRowGap(2),
       justifyContent: 'center',
-      alignItems: 'center',
-      gap: theme.spacing(2),
+      ...commonStyles.flexAlignCenter,
     },
     filterButton: (isActive: boolean) => ({
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       padding: `${theme.spacing(0.5)} ${theme.spacing(1)}`,
       cursor: 'pointer',
       backgroundColor: 'transparent',
       border: `1px solid ${themeColors.lightBlue}`,
-      borderRadius: theme.spacing(0.75),
+      ...commonStyles.borderRadius(0.75),
       minWidth: 'auto',
     }),
     inactiveButtonText: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
       textAlign: 'center',
       cursor: 'pointer',
@@ -48,8 +46,8 @@ const useFilterSectionStyles = () => {
     },
     activeButtonText: {
       color: themeColors.lightBlue,
-      fontSize: '14px',
-      fontWeight: 400,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
       textAlign: 'center',
     },

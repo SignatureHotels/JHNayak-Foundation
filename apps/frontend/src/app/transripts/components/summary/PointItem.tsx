@@ -1,5 +1,5 @@
 import { Box, Typography, useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { COMPONENT_COLORS } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface PointItemProps {
@@ -12,23 +12,22 @@ const usePointItemStyles = () => {
 
   return {
     pointItem: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(1.5),
-      alignItems: 'flex-start',
+      ...commonStyles.flexRowGap(1.5),
+      ...commonStyles.flexAlignStart,
     },
     bullet: {
-      width: '6px',
-      height: '6px',
+      width: theme.spacing(0.75),
+      height: theme.spacing(0.75),
       borderRadius: '50%',
-      backgroundColor: ComponentColors.TEXT_WHITE,
+      backgroundColor: COMPONENT_COLORS.TEXT_WHITE,
       ...commonStyles.mt(1),
       flexShrink: 0,
     },
     pointText: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       lineHeight: 1.6,
       flex: 1,
     },

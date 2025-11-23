@@ -1,5 +1,8 @@
 import { Box, Typography, Button, useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { alpha } from '@mui/material';
+import { COMPONENT_COLORS } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 interface PageNavigationProps {
   currentPage: number;
@@ -10,33 +13,34 @@ interface PageNavigationProps {
 
 const usePageNavigationStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
     separator: {
       width: '1px',
       height: '20px',
-      backgroundColor: ComponentColors.BORDER_DEFAULT,
-      margin: `0 ${theme.spacing(1)}`,
+      backgroundColor: COMPONENT_COLORS.BORDER_DEFAULT,
+      ...commonStyles.mx(1),
     },
     pageButton: {
       minWidth: '28px',
       height: '28px',
-      padding: theme.spacing(0.5, 0.75),
-      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '12px',
-      fontWeight: 400,
-      borderRadius: theme.spacing(0.5),
+      ...commonStyles.paddingX(0.75),
+      ...commonStyles.paddingY(0.5),
+      backgroundColor: alpha(themeColors.white, 0.1),
+      color: themeColors.white,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
+      ...commonStyles.borderRadius(0.5),
       border: 'none',
       cursor: 'pointer',
       '&:hover:not(:disabled)': {
-        backgroundColor: 'rgba(255, 255, 255, 0.15)',
+        backgroundColor: alpha(themeColors.white, 0.15),
       },
       '&:disabled': {
         opacity: 0.5,
@@ -44,10 +48,11 @@ const usePageNavigationStyles = () => {
       },
     },
     pageText: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '12px',
-      fontWeight: 400,
-      margin: `0 ${theme.spacing(0.5)}`,
+      color: themeColors.white,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
+      ...commonStyles.mx(0.5),
     },
   };
 };

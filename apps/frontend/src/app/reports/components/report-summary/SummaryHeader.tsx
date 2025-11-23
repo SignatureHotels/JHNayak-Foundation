@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Box, useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { Box } from '@mui/material';
+import { COMPONENT_COLORS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import DocumentTitleSection from './DocumentTitleSection';
 import PageNavigation from './PageNavigation';
 import ZoomControls from './ZoomControls';
@@ -26,26 +27,23 @@ interface SummaryHeaderProps {
 }
 
 const useSummaryHeaderStyles = () => {
-  const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: theme.spacing(1, 1.5),
-      backgroundColor: themeColors.grey1,
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.paddingX(1.5),
+      ...commonStyles.paddingY(1),
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      borderBottom: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       width: '98%',
-      gap: theme.spacing(1),
-      marginTop: theme.spacing(2),
+      ...commonStyles.mt(2),
     },
     middleSection: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(0.5),
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
       flex: 1,
       justifyContent: 'center',
     },

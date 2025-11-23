@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Box } from '@mui/material';
-import { useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { Box, useTheme, alpha } from '@mui/material';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { filterCategories } from '../../mock-data/filters';
 import {
   chatRoomOptions,
@@ -15,27 +15,24 @@ import DedicatedSearchSection from './DedicatedSearchSection';
 
 const useChartRoomFiltersStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'column',
-      width: '230px',
-      maxHeight: '700px',
-      backgroundColor: ComponentColors.BG_BLACK,
-      borderRadius: theme.spacing(1.5),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      padding: theme.spacing(2),
-      gap: theme.spacing(2),
+      ...commonStyles.flexColumnGap(2),
+      width: theme.spacing(28.75), // 230px / 8 = 28.75
+      maxHeight: theme.spacing(87.5), // 700px / 8 = 87.5
+      ...commonStyles.backgroundColor(themeColors.black),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.padding(2),
       overflow: 'hidden',
     },
     scrollableContent: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(2),
       flex: 1,
       minHeight: 0,
       overflowY: 'auto',
-      gap: theme.spacing(2),
       // Hide scrollbar
       '&::-webkit-scrollbar': {
         display: 'none',
@@ -44,9 +41,7 @@ const useChartRoomFiltersStyles = () => {
       msOverflowStyle: 'none',
     },
     categoriesContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
+      ...commonStyles.flexColumnGap(3),
     },
   };
 };

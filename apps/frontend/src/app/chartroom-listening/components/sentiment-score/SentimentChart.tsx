@@ -1,8 +1,8 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
-import { ComponentColors } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import {
   sentimentChartData,
   SentimentChartData,
@@ -10,22 +10,21 @@ import {
 
 const useSentimentChartStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
       height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
       boxSizing: 'border-box',
-      marginBottom: theme.spacing(3),
+      ...commonStyles.mb(3),
     },
     chartContainer: {
       width: '100%',
       flex: 1,
       minHeight: 0,
-      display: 'flex',
-      alignItems: 'stretch',
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'stretch',
       padding: theme.spacing(1, 0),
       position: 'relative',
@@ -35,31 +34,27 @@ const useSentimentChartStyles = () => {
       },
     },
     legend: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      gap: theme.spacing(2),
-      paddingTop: theme.spacing(1),
+      ...commonStyles.paddingTop(1),
       flexShrink: 0,
     },
     legendItem: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(0.5),
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
     },
     legendLine: (color: string, isDashed: boolean) => ({
-      width: '24px',
+      width: theme.spacing(3),
       height: '2px',
       backgroundColor: 'transparent',
       borderTop: isDashed ? `2px dashed ${color}` : `2px solid ${color}`,
       borderBottom: 'none',
     }),
     legendText: {
-      fontSize: '12px',
-      color: ComponentColors.TEXT_WHITE,
-      fontWeight: 400,
+      fontSize: theme.typography.body2.fontSize || '12px',
+      color: themeColors.white,
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     annotationsContainer: {
       position: 'absolute',
@@ -84,13 +79,15 @@ const useSentimentChartStyles = () => {
       cursor: 'pointer',
       zIndex: 5,
     }),
-    eventLine: (color: string) => ({
+    eventLine: (color: string, isHigh: boolean) => ({
       position: 'absolute',
       width: '2px',
       backgroundColor: color,
       transform: 'translateX(-50%)',
       opacity: 0,
       transition: 'opacity 0.2s ease-in-out',
+      height: '60px',
+      top: isHigh ? '-30px' : '4px',
     }),
     eventLineVisible: {
       opacity: 1,
@@ -98,11 +95,11 @@ const useSentimentChartStyles = () => {
     eventAnnotation: (color: string, isHigh: boolean) => ({
       position: 'absolute',
       backgroundColor: color,
-      color: ComponentColors.TEXT_WHITE,
+      color: themeColors.white,
       padding: theme.spacing(0.5, 1),
-      borderRadius: theme.spacing(0.5),
-      fontSize: '11px',
-      fontWeight: 500,
+      ...commonStyles.borderRadius(0.5),
+      fontSize: theme.typography.body2.fontSize || '11px',
+      fontWeight: theme.typography.button.fontWeight || 500,
       transform: isHigh ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
       marginBottom: isHigh ? theme.spacing(0.5) : 0,
       marginTop: isHigh ? 0 : theme.spacing(0.5),
@@ -111,30 +108,38 @@ const useSentimentChartStyles = () => {
       opacity: 0,
       visibility: 'hidden',
       transition: 'opacity 0.2s ease-in-out, visibility 0.2s ease-in-out',
+      top: isHigh ? '-90px' : '70px',
     }),
     eventAnnotationVisible: {
       opacity: 1,
       visibility: 'visible',
     },
     eventContainer: {
+      position: 'absolute',
+      top: '50%',
+      transform: 'translate(-50%, -50%)',
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.flexAlignCenter,
+      zIndex: 10,
+      cursor: 'pointer',
       '&:hover': {
-        '& $eventLine': {
+        '& > div:nth-of-type(2)': {
           opacity: 1,
         },
-        '& $eventAnnotation': {
+        '& > div:nth-of-type(3)': {
           opacity: 1,
           visibility: 'visible',
         },
       },
     },
     eventLabel: {
-      fontSize: '10px',
-      fontWeight: 600,
-      marginBottom: theme.spacing(0.25),
+      fontSize: theme.typography.body2.fontSize || '10px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
+      ...commonStyles.mb(0.25),
     },
     eventDescription: {
-      fontSize: '9px',
-      fontWeight: 400,
+      fontSize: theme.typography.body2.fontSize || '9px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       opacity: 0.9,
     },
   };
@@ -175,7 +180,7 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
         xKey: 'month',
         yKey: 'stockPrice',
         yName: 'Stock Price',
-        stroke: ComponentColors.TEXT_WHITE,
+        stroke: themeColors.white,
         strokeWidth: 2,
         marker: {
           enabled: false,
@@ -197,13 +202,13 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
           enabled: false,
         },
         label: {
-          color: 'rgba(255, 255, 255, 0.7)',
+          color: alpha(themeColors.white, 0.7),
           fontSize: 12,
         },
         gridLine: {
           style: [
             {
-              stroke: 'rgba(255, 255, 255, 0.1)',
+              stroke: alpha(themeColors.white, 0.1),
               lineDash: [4, 4],
             },
           ],
@@ -216,7 +221,7 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
           enabled: false,
         },
         label: {
-          color: 'rgba(255, 255, 255, 0.7)',
+          color: alpha(themeColors.white, 0.7),
           fontSize: 12,
         },
         keys: ['sentimentScore'],
@@ -226,7 +231,7 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
         gridLine: {
           style: [
             {
-              stroke: 'rgba(255, 255, 255, 0.1)',
+              stroke: alpha(themeColors.white, 0.1),
               lineDash: [4, 4],
             },
           ],
@@ -239,7 +244,7 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
           enabled: false,
         },
         label: {
-          color: 'rgba(255, 255, 255, 0.7)',
+          color: alpha(themeColors.white, 0.7),
           fontSize: 12,
           formatter: (params: { value: number }) => {
             return `$${params.value}`;
@@ -292,43 +297,16 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
               <Box
                 key={index}
                 sx={{
-                  position: 'absolute',
+                  ...styles.eventContainer,
                   left: position.left,
-                  top: '50%',
-                  transform: 'translate(-50%, -50%)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  zIndex: 10,
-                  cursor: 'pointer',
-                  '&:hover': {
-                    '& > div:nth-of-type(2)': {
-                      opacity: 1,
-                    },
-                    '& > div:nth-of-type(3)': {
-                      opacity: 1,
-                      visibility: 'visible',
-                    },
-                  },
                 }}
               >
                 {/* Event Marker */}
                 <Box sx={styles.eventMarker(eventColor)} />
                 {/* Vertical Line */}
-                <Box
-                  sx={{
-                    ...styles.eventLine(eventColor),
-                    height: isHigh ? '60px' : '60px',
-                    top: isHigh ? '-30px' : '4px',
-                  }}
-                />
+                <Box sx={styles.eventLine(eventColor, isHigh)} />
                 {/* Annotation Box */}
-                <Box
-                  sx={{
-                    ...styles.eventAnnotation(eventColor, isHigh),
-                    top: isHigh ? '-90px' : '70px',
-                  }}
-                >
+                <Box sx={styles.eventAnnotation(eventColor, isHigh)}>
                   <Typography sx={styles.eventLabel}>{event.label}</Typography>
                   <Typography sx={styles.eventDescription}>
                     {event.description}
@@ -345,7 +323,7 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
           <Box sx={styles.legendText}>Sentiment Score</Box>
         </Box>
         <Box sx={styles.legendItem}>
-          <Box sx={styles.legendLine(ComponentColors.TEXT_WHITE, false)} />
+          <Box sx={styles.legendLine(themeColors.white, false)} />
           <Box sx={styles.legendText}>Stock Price</Box>
         </Box>
       </Box>

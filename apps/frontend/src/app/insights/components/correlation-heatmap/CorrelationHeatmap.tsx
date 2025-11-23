@@ -3,9 +3,10 @@ import {
   correlationHeatmapData,
   correlationLabels,
 } from '../../mock-data/correlation-heatmap';
-import { ComponentColors, ChartLabels } from '../../utils/constants';
+import { COMPONENT_COLORS, ChartLabels } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 import { SectionHeader } from '../../../../components/section-header';
 import HeatmapRow from './HeatmapRow';
 import ColumnLabels from './ColumnLabels';
@@ -16,12 +17,12 @@ const useCorrelationHeatmapStyles = () => {
 
   return {
     cardContainer: {
-      ...commonStyles.backgroundColor(ComponentColors.BG_BLACK),
+      ...commonStyles.backgroundColor(themeColors.black),
       flex: 1,
       minHeight: 0,
-      padding: theme.spacing(2),
-      borderRadius: theme.spacing(1.5),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      ...commonStyles.padding(2),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
     },
     heatmapContainer: {
       ...commonStyles.flexColumnGap(0.5),
@@ -42,10 +43,10 @@ const CorrelationHeatmap = () => {
 
   // Get color based on value (green for positive, red for negative)
   const getCellColor = (value: number | null): string => {
-    if (value === null) return ComponentColors.BG_BLACK;
+    if (value === null) return themeColors.black;
     return value >= 0
-      ? ComponentColors.CORRELATION_CARD
-      : ComponentColors.PRICE_RED;
+      ? COMPONENT_COLORS.CORRELATION_CARD
+      : themeColors.red;
   };
 
   return (

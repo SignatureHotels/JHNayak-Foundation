@@ -1,8 +1,8 @@
-import { Box, Typography, Button, useTheme } from '@mui/material';
+import { Box, Typography, Button, useTheme, alpha } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { ComponentColors, ComponentLabels } from '../../utils/constants';
+import { COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 
 const useMicroportSectionStyles = () => {
@@ -13,18 +13,19 @@ const useMicroportSectionStyles = () => {
     container: {
       width: '100%',
       backgroundColor: themeColors.black,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
-      padding: `${theme.spacing(2)} ${theme.spacing(3)}`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.paddingY(2),
+      ...commonStyles.paddingX(3),
     },
     leftSection: {
       ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
     },
     iconContainer: {
-      width: '48px',
-      height: '48px',
-      borderRadius: theme.spacing(0.75),
+      width: theme.spacing(6),
+      height: theme.spacing(6),
+      ...commonStyles.borderRadius(0.75),
       backgroundColor: themeColors.white,
       display: 'flex',
       alignItems: 'center',
@@ -32,78 +33,86 @@ const useMicroportSectionStyles = () => {
       flexShrink: 0,
     },
     iconCircle: {
-      width: '36px',
-      height: '36px',
+      width: theme.spacing(4.5),
+      height: theme.spacing(4.5),
       borderRadius: '50%',
-      backgroundColor: ComponentColors.ICON_BG_BLUE,
+      backgroundColor: '#2D4A7C', // Dark blue circle
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
     },
     iconDiamond: {
-      width: '12px',
-      height: '12px',
+      width: theme.spacing(1.5),
+      height: theme.spacing(1.5),
       backgroundColor: themeColors.red,
       transform: 'rotate(45deg)',
     },
     companyInfo: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(2),
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
     },
     companyName: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '24px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h2.fontSize || '24px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.h2.fontWeight || 600,
       lineHeight: 1.25,
       textTransform: 'uppercase',
     },
     stockPerformance: {
       ...commonStyles.flexColumnGap(0),
-      alignItems: 'flex-start',
+      ...commonStyles.flexAlignStart,
     },
     stockValue: {
-      color: ComponentColors.PRICE_POSITIVE,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: themeColors.green,
+      fontSize: theme.typography.caption.fontSize || '12px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.caption.fontWeight || 400,
       lineHeight: 1.5,
     },
     stockPercentage: {
-      color: ComponentColors.PRICE_POSITIVE,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: themeColors.green,
+      fontSize: theme.typography.caption.fontSize || '12px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.caption.fontWeight || 400,
       lineHeight: 1.5,
     },
     rightSection: {
-      display: 'flex',
+      ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
-      gap: theme.spacing(2),
       flexShrink: 0,
     },
     earningsButton: {
-      border: `1px solid ${ComponentColors.BUTTON_BORDER}`,
-      color: ComponentColors.BUTTON_TEXT,
-      borderRadius: theme.spacing(0.75),
-      padding: `${theme.spacing(1)} ${theme.spacing(2)}`,
+      border: `1px solid ${themeColors.lightBlue}`,
+      color: themeColors.lightBlue,
+      ...commonStyles.borderRadius(0.75),
+      ...commonStyles.paddingY(1),
+      ...commonStyles.paddingX(2),
       textTransform: 'none',
       minWidth: 'auto',
       backgroundColor: 'transparent',
+      fontSize: theme.typography.button.fontSize || '14px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.button.fontWeight || 500,
       '&:hover': {
-        backgroundColor: 'rgba(79, 195, 247, 0.1)',
-        border: `1px solid ${ComponentColors.BUTTON_BORDER}`,
+        backgroundColor: alpha(themeColors.lightBlue, 0.1),
+        border: `1px solid ${themeColors.lightBlue}`,
       },
     },
     cashFlowButton: {
       border: '1px solid transparent',
-      color: ComponentColors.BUTTON_TEXT,
-      borderRadius: theme.spacing(0.75),
-      padding: `${theme.spacing(1)} ${theme.spacing(2)}`,
+      color: themeColors.lightBlue,
+      ...commonStyles.borderRadius(0.75),
+      ...commonStyles.paddingY(1),
+      ...commonStyles.paddingX(2),
       textTransform: 'none',
       minWidth: 'auto',
       backgroundColor: 'transparent',
+      fontSize: theme.typography.button.fontSize || '14px',
+      fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+      fontWeight: theme.typography.button.fontWeight || 500,
       '&:hover': {
-        backgroundColor: 'rgba(79, 195, 247, 0.1)',
+        backgroundColor: alpha(themeColors.lightBlue, 0.1),
       },
     },
   };
@@ -121,7 +130,7 @@ const MicroportSection = () => {
       </Box>
       <Box sx={styles.companyInfo}>
         <Typography sx={styles.companyName}>
-          {ComponentLabels.MICROPORT}
+          {COMPONENT_LABELS.MICROPORT}
         </Typography>
         <Box sx={styles.stockPerformance}>
           <Typography sx={styles.stockValue}>+2.24</Typography>
@@ -133,8 +142,8 @@ const MicroportSection = () => {
 
   const rightComponent = (
     <Box sx={styles.rightSection}>
-      <Button sx={styles.earningsButton}>{ComponentLabels.EARNINGS}</Button>
-      <Button sx={styles.cashFlowButton}>{ComponentLabels.CASH_FLOW}</Button>
+      <Button sx={styles.earningsButton}>{COMPONENT_LABELS.EARNINGS}</Button>
+      <Button sx={styles.cashFlowButton}>{COMPONENT_LABELS.CASH_FLOW}</Button>
     </Box>
   );
 

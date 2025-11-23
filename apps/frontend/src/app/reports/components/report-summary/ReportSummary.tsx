@@ -1,40 +1,41 @@
 import { useState } from 'react';
-import { Box, useTheme } from '@mui/material';
+import { Box } from '@mui/material';
+import { alpha } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SummaryHeader from './SummaryHeader';
 import reportSummaryImage from '../../../../assets/reportsummary.png';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 const useReportSummaryStyles = () => {
-  const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
       height: '100%',
       minHeight: '400px',
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
     },
     content: {
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'flex-start',
       width: '100%',
       flex: 1,
       overflow: 'auto',
-      padding: theme.spacing(2),
+      ...commonStyles.padding(2),
     },
     imageContainer: {
       width: '80%',
       maxWidth: '900px',
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      backgroundColor: 'rgba(255, 255, 255, 0.02)',
-      borderRadius: theme.spacing(0.5),
-      padding: theme.spacing(2),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
+      backgroundColor: alpha(themeColors.white, 0.02),
+      ...commonStyles.borderRadius(0.5),
+      ...commonStyles.padding(2),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     image: {
       width: '100%',

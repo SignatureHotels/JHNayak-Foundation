@@ -1,7 +1,6 @@
-import { Box, Typography } from '@mui/material';
-import { useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { Box, Typography, useTheme } from '@mui/material';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { WordCloudWord } from '../../mock-data/word-cloud';
 
 interface WordCloudContentProps {
@@ -10,13 +9,14 @@ interface WordCloudContentProps {
 
 const useWordCloudContentStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     wordCloudContainer: {
       display: 'flex',
       flexDirection: 'row',
       flexWrap: 'wrap',
-      alignItems: 'center',
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'flex-start',
       alignContent: 'flex-start',
       gap: theme.spacing(1, 1.5),
@@ -27,22 +27,22 @@ const useWordCloudContentStyles = () => {
       height: 'calc(100% - 64px)', // Subtract header height
     },
     word: (size: 'large' | 'medium' | 'small', color: 'white' | 'red') => ({
-      color: color === 'red' ? themeColors.red : ComponentColors.TEXT_WHITE,
-      fontWeight: 400,
+      color: color === 'red' ? themeColors.red : themeColors.white,
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.2,
       cursor: 'default',
       whiteSpace: 'nowrap',
       ...(size === 'large' && {
-        fontSize: '28px',
-        fontWeight: 500,
+        fontSize: theme.spacing(3.5), // 28px / 8 = 3.5
+        fontWeight: theme.typography.button.fontWeight || 500,
       }),
       ...(size === 'medium' && {
-        fontSize: '18px',
-        fontWeight: 400,
+        fontSize: theme.spacing(2.25), // 18px / 8 = 2.25
+        fontWeight: theme.typography.body2.fontWeight || 400,
       }),
       ...(size === 'small' && {
-        fontSize: '14px',
-        fontWeight: 400,
+        fontSize: theme.typography.body2.fontSize || '14px',
+        fontWeight: theme.typography.body2.fontWeight || 400,
       }),
     }),
   };

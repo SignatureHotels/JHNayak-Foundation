@@ -1,9 +1,11 @@
 import { Box, Typography, useTheme } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
-import { ComponentColors } from '../../utils/constants';
+import { COMPONENT_COLORS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { CompanyInfo } from '../../utils/types';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { alpha } from '@mui/material';
 
 interface CompanyCardProps {
   company: CompanyInfo;
@@ -11,6 +13,7 @@ interface CompanyCardProps {
 
 const useCompanyCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
@@ -20,53 +23,51 @@ const useCompanyCardStyles = () => {
       overflow: 'hidden',
     },
     companySection: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(2),
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
       width: '100%',
     },
     iconContainer: {
-      width: '48px',
-      height: '48px',
+      width: theme.spacing(6),
+      height: theme.spacing(6),
       borderRadius: '50%',
       backgroundColor: themeColors.white,
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       flexShrink: 0,
-      padding: '2px',
+      padding: theme.spacing(0.25),
     },
     iconSquare: {
-      width: '36px',
-      height: '36px',
-      borderRadius: theme.spacing(0.5),
-      backgroundColor: ComponentColors.ICON_BG_BLUE,
-      display: 'flex',
-      alignItems: 'center',
+      width: theme.spacing(4.5),
+      height: theme.spacing(4.5),
+      ...commonStyles.borderRadius(0.5),
+      backgroundColor: COMPONENT_COLORS.ICON_BG_BLUE,
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
     },
     iconDiamond: {
-      width: '12px',
-      height: '12px',
+      width: theme.spacing(1.5),
+      height: theme.spacing(1.5),
       backgroundColor: themeColors.red,
       transform: 'rotate(45deg)',
     },
     companyInfo: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(0.5),
+      ...commonStyles.flexColumnGap(0.5),
     },
     companyName: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '24px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h4.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h4.fontWeight,
       lineHeight: 1.25,
     },
     stockPrice: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       lineHeight: 1.5,
     },
   };

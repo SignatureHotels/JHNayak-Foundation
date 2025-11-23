@@ -5,7 +5,7 @@ export const useNavigationTabStyles = () => {
   const theme = useTheme();
   return {
     root: {
-      backgroundColor: themeColors.grey2,
+      backgroundColor: themeColors.black,
       width: '100%',
     },
     container: {

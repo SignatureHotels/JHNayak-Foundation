@@ -7,7 +7,7 @@ export const useNavbarStyles = () => {
     root: {
       display: 'block',
       height: theme.spacing(8),
-      backgroundColor: themeColors.black,
+      backgroundColor: themeColors.grey2,
     },
     navbarFlex: {
       display: 'flex',

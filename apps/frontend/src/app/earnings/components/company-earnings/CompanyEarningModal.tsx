@@ -7,11 +7,12 @@ import {
   Button,
   Chip,
   useTheme,
+  alpha,
 } from '@mui/material';
 import { CompanyEarningsInfo } from './CompanyEarningsData';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
-import { ComponentLabels } from '../../utils/constants';
+import { COMPONENT_COLORS, COMPONENT_LABELS } from '../../utils/constants';
 import StockHeader from './StockHeader';
 import EarningsForecast from './EarningsForecast';
 import ChartSection from './ChartSection';
@@ -29,23 +30,23 @@ const useCompanyEarningModalStyles = () => {
   return {
     dialog: {
       '& .MuiBackdrop-root': {
-        backgroundColor: 'rgba(0, 0, 0, 0.94)',
+        ...commonStyles.backgroundColor(alpha(themeColors.black, 0.94)),
       },
       '& .MuiDialog-container': {
-        justifyContent: 'flex-end',
-        alignItems: 'stretch',
+        justifyContent: 'flex-end', // Dialog positioning - acceptable
+        alignItems: 'stretch', // Dialog alignment - acceptable
       },
     },
     dialogPaper: {
       ...commonStyles.backgroundColor(themeColors.black),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       width: '400px',
       maxWidth: '400px',
       height: '100vh',
       maxHeight: '100vh',
       margin: 0,
       borderRadius: 0,
-      borderLeft: `1px solid rgba(255, 255, 255, 0.1)`,
+      borderLeft: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     content: {
       ...commonStyles.backgroundColor(themeColors.black),
@@ -57,37 +58,59 @@ const useCompanyEarningModalStyles = () => {
     separator: {
       width: '100%',
       height: '1px',
-      backgroundImage:
-        'repeating-linear-gradient(to right, rgba(79, 195, 247, 0.5) 0px, rgba(79, 195, 247, 0.5) 2px, transparent 2px, transparent 4px)',
+      backgroundImage: `repeating-linear-gradient(to right, ${alpha(themeColors.lightBlue, 0.5)} 0px, ${alpha(themeColors.lightBlue, 0.5)} 2px, transparent 2px, transparent 4px)`,
       ...commonStyles.my(2),
     },
+    watchButtonContainer: {
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.mb(1),
+    },
     watchButton: {
-      backgroundColor: '#00BCD4',
+      ...commonStyles.backgroundColor(COMPONENT_COLORS.BUTTON_CYAN),
       color: themeColors.white,
-      borderRadius: theme.spacing(1),
+      ...commonStyles.borderRadius(1),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       textTransform: 'none' as const,
-      fontSize: '14px',
-      fontWeight: 500,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.button.fontWeight,
       border: 'none',
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
       width: '100%',
-      justifyContent: 'center',
+      justifyContent: 'center', // Button content alignment - acceptable
       '&:hover': {
-        backgroundColor: '#00ACC1',
+        ...commonStyles.backgroundColor(COMPONENT_COLORS.BUTTON_CYAN_HOVER),
       },
     },
     aiChip: {
-      backgroundColor: '#FFFFFF',
-      color: '#00BCD4',
-      fontSize: '11px',
+      ...commonStyles.backgroundColor(themeColors.white),
+      color: COMPONENT_COLORS.BUTTON_CYAN,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
       height: '24px',
-      fontWeight: 500,
+      fontWeight: theme.typography.button.fontWeight,
       '& .MuiChip-label': {
-        padding: theme.spacing(0, 1),
+        ...commonStyles.paddingX(1),
+        ...commonStyles.paddingY(0),
       },
+    },
+    previousEarningsContainer: {
+      ...commonStyles.flexColumnGap(0.5),
+    },
+    previousEarningsTitle: {
+      color: themeColors.white,
+      fontSize: theme.typography.body1.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body1.fontWeight,
+    },
+    previousEarningsDate: {
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
     },
   };
 };
@@ -98,7 +121,6 @@ const CompanyEarningModal = ({
   earningsData,
 }: CompanyEarningModalProps) => {
   const styles = useCompanyEarningModalStyles();
-  const commonStyles = useCommonStyles();
   const [showEstimates, setShowEstimates] = useState(false);
 
   const {
@@ -157,11 +179,11 @@ const CompanyEarningModal = ({
 
         <Box sx={styles.separator} />
 
-        <Box sx={{ ...commonStyles.flexAlignCenter, ...commonStyles.mb(1) }}>
+        <Box sx={styles.watchButtonContainer}>
           <Button sx={styles.watchButton}>
-            {ComponentLabels.WHAT_TO_WATCH_FOR}
+            {COMPONENT_LABELS.WHAT_TO_WATCH_FOR}
             <Chip
-              label={ComponentLabels.AI_GENERATED}
+              label={COMPONENT_LABELS.AI_GENERATED}
               sx={styles.aiChip}
               size="small"
             />
@@ -170,22 +192,16 @@ const CompanyEarningModal = ({
 
         <Box sx={styles.separator} />
 
-        <Box sx={{ ...commonStyles.flexColumnGap(0.5) }}>
+        <Box sx={styles.previousEarningsContainer}>
           <Typography
             variant="body1"
-            color="whiteText"
-            sx={{ color: themeColors.white, fontSize: '16px', fontWeight: 500 }}
+            sx={styles.previousEarningsTitle}
           >
-            {ComponentLabels.Q3_2025_EARNINGS}
+            {COMPONENT_LABELS.Q3_2025_EARNINGS}
           </Typography>
           <Typography
             variant="body2"
-            color="textSecondary"
-            sx={{
-              color: 'rgba(255, 255, 255, 0.7)',
-              fontSize: '14px',
-              fontWeight: 400,
-            }}
+            sx={styles.previousEarningsDate}
           >
             {previousEarnings.date}
           </Typography>

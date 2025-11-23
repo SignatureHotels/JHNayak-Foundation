@@ -1,57 +1,52 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { fundamentalCardsData } from '../../mock-data/fundamental-cards-data';
 
 const useFundamentalCardsStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     cardsRow: {
       width: '100%',
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(2),
+      ...commonStyles.flexRowGap(2),
       boxSizing: 'border-box',
-      marginTop: theme.spacing(0),
     },
     card: {
       flex: 1,
       minWidth: 0,
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
     },
     cardTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '16px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h6.fontSize || '16px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
       lineHeight: 1.5,
-      marginBottom: theme.spacing(2),
+      ...commonStyles.mb(2),
     },
     metricsContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1.5),
+      ...commonStyles.flexColumnGap(1.5),
       width: '100%',
     },
     metricRow: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
       width: '100%',
     },
     metricLabel: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
       textAlign: 'left',
     },
     metricValue: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
       textAlign: 'right',
     },

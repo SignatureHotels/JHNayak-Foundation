@@ -1,15 +1,14 @@
 import React from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, useTheme } from '@mui/material';
 import {
-  ComponentColors,
   ChartConfig,
   ChartLabels,
-  FontSizes,
-  FontWeights,
 } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 const useChartLegendStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -25,31 +24,31 @@ const useChartLegendStyles = () => {
       ...commonStyles.flexAlignCenter,
     },
     legendLine: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
     },
     legendLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     legendLineForex: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.RSI_CHART.FOREX_COLOR,
     },
     legendLineHSI: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.RSI_CHART.HSI_COLOR,
     },
     legendLinePeer: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.RSI_CHART.PEER_COLOR,
     },
     legendLineMarketIndex: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
     },
@@ -76,7 +75,7 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
       {showForex && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLineForex} />
-          <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+          <Typography variant="body2" sx={styles.legendLabel}>
             {ChartLabels.FOREX}
           </Typography>
         </Box>
@@ -84,7 +83,7 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
       {showHSI && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLineHSI} />
-          <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+          <Typography variant="body2" sx={styles.legendLabel}>
             {ChartLabels.HSI}
           </Typography>
         </Box>
@@ -92,7 +91,7 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
       {showPeer && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLinePeer} />
-          <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+          <Typography variant="body2" sx={styles.legendLabel}>
             {ChartLabels.PEER}
           </Typography>
         </Box>
@@ -100,7 +99,7 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
       {showMarketIndex && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLineMarketIndex} />
-          <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+          <Typography variant="body2" sx={styles.legendLabel}>
             {ChartLabels.MARKET_INDEX}
           </Typography>
         </Box>

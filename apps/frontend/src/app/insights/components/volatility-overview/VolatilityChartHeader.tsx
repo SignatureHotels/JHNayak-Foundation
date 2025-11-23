@@ -1,13 +1,8 @@
 import React from 'react';
 import { Box, Checkbox, FormControlLabel, useTheme } from '@mui/material';
-import {
-  ComponentColors,
-  ChartLabels,
-  FontSizes,
-  FontWeights,
-  VOLATILITY_RSI_TITLE,
-} from '../../utils/constants';
+import { ChartLabels, VOLATILITY_RSI_TITLE } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 const useVolatilityChartHeaderStyles = () => {
   const theme = useTheme();
@@ -15,7 +10,7 @@ const useVolatilityChartHeaderStyles = () => {
 
   return {
     chartHeader: {
-      display: 'flex',
+      ...commonStyles.flexRowGap(0),
       justifyContent: 'flex-end',
       ...commonStyles.flexAlignCenter,
       ...commonStyles.mb(2),
@@ -26,31 +21,31 @@ const useVolatilityChartHeaderStyles = () => {
       flexWrap: 'wrap',
     },
     rsiTitle: {
-      color: ComponentColors.PRICE_RED,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.red,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       ...commonStyles.mr(35),
     },
     checkbox: {
-      color: ComponentColors.TEXT_WHITE,
+      color: themeColors.white,
       '&.Mui-checked': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
       '& .MuiSvgIcon-root': {
-        color: ComponentColors.TEXT_WHITE,
-        backgroundColor: ComponentColors.BG_GREY1,
-        borderRadius: theme.spacing(0.5),
+        color: themeColors.white,
+        backgroundColor: themeColors.grey1,
+        ...commonStyles.borderRadius(0.5),
       },
       '&.Mui-checked .MuiSvgIcon-root': {
-        backgroundColor: ComponentColors.TEXT_WHITE,
-        color: ComponentColors.TEXT_BLACK,
+        backgroundColor: themeColors.white,
+        color: themeColors.black,
       },
     },
     checkboxLabel: {
       '& .MuiFormControlLabel-label': {
-        color: ComponentColors.TEXT_WHITE,
-        fontSize: FontSizes.OVERLAY_LABEL,
-        fontWeight: FontWeights.REGULAR,
+        color: themeColors.white,
+        fontSize: theme.typography.body2.fontSize || '14px',
+        fontWeight: theme.typography.body2.fontWeight || 400,
       },
     },
   };

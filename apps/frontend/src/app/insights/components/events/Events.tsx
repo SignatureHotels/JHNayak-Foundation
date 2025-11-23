@@ -1,8 +1,9 @@
 import { Box, useTheme } from '@mui/material';
 import { eventsData } from '../../mock-data/events';
-import { ComponentColors, ComponentLabels } from '../../utils/constants';
+import { COMPONENT_COLORS, COMPONENT_LABELS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 import { SectionHeader } from '../../../../components/section-header';
 import EventCard from './EventCard';
 
@@ -12,15 +13,15 @@ const useEventsStyles = () => {
 
   return {
     container: {
-      ...commonStyles.backgroundColor(ComponentColors.BG_BLACK),
+      ...commonStyles.backgroundColor(themeColors.black),
       flex: 1,
       minHeight: 0,
-      width: '320px',
+      width: '100%',
       maxHeight: '880px',
       overflowY: 'auto',
-      padding: theme.spacing(2),
-      borderRadius: theme.spacing(1.5),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      ...commonStyles.padding(2),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       ...commonStyles.mt(3),
       // Hide scrollbar for Chrome, Safari and Opera
       '&::-webkit-scrollbar': {
@@ -32,7 +33,7 @@ const useEventsStyles = () => {
     },
     divider: {
       height: '1px',
-      ...commonStyles.backgroundColor(ComponentColors.BORDER_DEFAULT),
+      ...commonStyles.backgroundColor(COMPONENT_COLORS.BORDER_DEFAULT),
       ...commonStyles.my(2),
     },
     eventsList: {
@@ -46,7 +47,7 @@ const Events = () => {
 
   return (
     <CardLayout variant="black" sx={styles.container}>
-      <SectionHeader title={ComponentLabels.EVENTS} innerHeader />
+      <SectionHeader title={COMPONENT_LABELS.EVENTS} innerHeader />
       <Box sx={styles.divider} />
       <Box sx={styles.eventsList}>
         {eventsData.map((event) => (

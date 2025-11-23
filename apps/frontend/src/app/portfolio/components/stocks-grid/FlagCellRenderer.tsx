@@ -1,5 +1,6 @@
-import { Box, useTheme, lighten, Typography } from '@mui/material';
+import { Box, useTheme, Typography } from '@mui/material';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import Icon from '@mdi/react';
 import { FlagIconMap, Flags } from '../../utils/constants';
 import { ICellRendererParams } from 'ag-grid-community';
@@ -10,25 +11,27 @@ interface FlagCellRendererProps extends ICellRendererParams {
 
 const useFlagCellRendererStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
   return {
     root: {
       display: 'flex',
       alignItems: 'center',
+      justifyContent: 'center',
       height: '100%',
     },
     flagChip: {
-      backgroundColor: themeColors.warningLight,
-      borderRadius: theme.spacing(0.75),
-      border: `1px solid ${themeColors.warning}`,
-      color: theme.palette.common.white,
+      backgroundColor: 'transparent',
+      border: `1px solid ${themeColors.flagFill}`,
+      color: themeColors.flagFill,
+      ...commonStyles.borderRadius(0.5),
       minWidth: 160,
-      height: 32,
       maxWidth: 260,
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      gap: theme.spacing(1),
-      padding: theme.spacing(0.5, 1.5),
+      ...commonStyles.paddingX(1.5),
+      ...commonStyles.paddingY(0.5),
     },
     textOverflow: {
       overflow: 'hidden',
@@ -39,16 +42,28 @@ const useFlagCellRendererStyles = () => {
 };
 
 const FlagCellRenderer = ({ value }: FlagCellRendererProps) => {
+  const theme = useTheme();
   const styles = useFlagCellRendererStyles();
+  
+  const typographyStyles = {
+    fontWeight: theme.typography.button.fontWeight,
+    fontSize: theme.typography.body2.fontSize,
+    fontFamily: theme.typography.fontFamily,
+    color: themeColors.flagFill,
+    ...styles.textOverflow,
+  };
+
+  const iconColor = themeColors.flagFill;
+  
+  if (!value) {
+    return <Box sx={styles.root} />;
+  }
+
   return (
     <Box sx={styles.root}>
       <Box sx={styles.flagChip}>
-        <Icon path={FlagIconMap[value]} size={1} color={themeColors.white} />
-        <Typography
-          variant="body1"
-          color={themeColors.white}
-          sx={styles.textOverflow}
-        >
+        <Icon path={FlagIconMap[value]} size={1} color={iconColor} />
+        <Typography variant="body2" sx={typographyStyles}>
           {value}
         </Typography>
       </Box>

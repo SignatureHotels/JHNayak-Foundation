@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { earningsOutlookData } from '../../mock-data/earnings-outlook-data';
 import { EarningsOutlookData } from '../../utils/types';
 
@@ -10,46 +10,41 @@ type ViewType = 'peRatio' | 'sales';
 
 const useEarningsOutlookStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
       height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
     },
     content: {
+      ...commonStyles.flexColumnGap(2),
       padding: theme.spacing(2),
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(2),
     },
     header: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
       width: '100%',
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '18px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h5.fontSize || '18px',
+      fontWeight: theme.typography.h5.fontWeight || 600,
       lineHeight: 1.25,
     },
     toggleContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
     },
     toggleButton: (isActive: boolean) => ({
       padding: `${theme.spacing(0.5)} ${theme.spacing(1.5)}`,
-      borderRadius: theme.spacing(1),
+      ...commonStyles.borderRadius(1),
       border: `1px solid ${themeColors.lightBlue}`,
       backgroundColor: isActive ? themeColors.lightBlue : 'transparent',
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       cursor: 'pointer',
       transition: 'all 0.2s ease',
       '&:hover': {
@@ -61,35 +56,35 @@ const useEarningsOutlookStyles = () => {
       borderCollapse: 'collapse',
     },
     tableHeader: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       textAlign: 'left',
       padding: theme.spacing(1, 1.5),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     tableHeaderFirst: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       textAlign: 'left',
       padding: theme.spacing(1, 1.5),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
       width: '40%',
     },
     tableCell: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       padding: theme.spacing(1, 1.5),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     tableCellFirst: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       padding: theme.spacing(1, 1.5),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
   };
 };

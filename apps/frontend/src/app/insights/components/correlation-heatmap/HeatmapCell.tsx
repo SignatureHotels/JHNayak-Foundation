@@ -1,7 +1,8 @@
 import React from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
-import { ComponentColors, FontSizes, FontWeights } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
+import { formatNumber } from '../../../../utils';
 
 const useHeatmapCellStyles = () => {
   const theme = useTheme();
@@ -10,16 +11,16 @@ const useHeatmapCellStyles = () => {
   return {
     cell: {
       aspectRatio: '1',
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      borderRadius: theme.spacing(0.5),
-      minHeight: '60px',
+      ...commonStyles.borderRadius(0.5),
+      minHeight: theme.spacing(7.5),
     },
     cellValue: {
-      color: ComponentColors.TEXT_BLACK,
-      fontSize: FontSizes.CURRENCY_VALUE,
-      fontWeight: FontWeights.SEMIBOLD,
+      color: themeColors.black,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
     },
   };
 };
@@ -41,7 +42,7 @@ const HeatmapCell: React.FC<HeatmapCellProps> = ({ value, backgroundColor }) => 
     >
       {value !== null && (
         <Typography variant="body2" sx={styles.cellValue}>
-          {value.toFixed(2)}
+          {formatNumber(value, 2)}
         </Typography>
       )}
     </Box>

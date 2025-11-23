@@ -15,11 +15,13 @@ import PriceCellRenderer from './PriceCellRenderer';
 import VolumeCellRenderer from './VolumeCellRenderer';
 import FlagCellRenderer from './FlagCellRenderer';
 import SentimentCellRenderer from './SentimentCellRenderer';
+import CheckboxCellRenderer from './CheckboxCellRenderer';
 import {
   SectionHeader,
   LoadingFallbackComponents,
 } from '../../../../components';
-import { Box, Button, useTheme } from '@mui/material';
+import { Box, Button, useTheme, alpha } from '@mui/material';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import Icon from '@mdi/react';
 import { mdiCompareHorizontal } from '@mdi/js';
 
@@ -29,40 +31,36 @@ const CompareStocksModal = lazy(
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
-const columnDefs: ColDef<StockData>[] = [
+const getColumnDefs = (
+  styles: ReturnType<typeof useStocksGridStyles>
+): ColDef<StockData>[] => [
   {
-    checkboxSelection: true,
-    headerCheckboxSelection: true,
-    width: 50,
+    checkboxSelection: false,
+    headerCheckboxSelection: false,
+    headerName: '',
+    width: styles.checkboxColumnWidth,
     pinned: 'left',
     lockPosition: true,
     suppressMovable: true,
-    cellStyle: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '8px 0',
-    },
-    headerStyle: {
-      padding: '8px 0',
-      textAlign: 'center',
-    },
+    cellStyle: styles.checkboxCell,
+    headerStyle: styles.checkboxHeader,
+    cellRenderer: CheckboxCellRenderer,
   },
   {
     field: 'ticker',
     headerName: 'Ticker',
     flex: 1,
     minWidth: 40,
-    cellStyle: { padding: '8px 8px' },
-    headerStyle: { padding: '8px 8px', textAlign: 'center' },
+    cellStyle: styles.tickerCell,
+    headerStyle: styles.tickerHeader,
   },
   {
     field: 'company',
     headerName: 'Company',
     flex: 2,
     minWidth: 200,
-    cellStyle: { padding: '8px 12px' },
-    headerStyle: { padding: '8px 12px', textAlign: 'center' },
+    cellStyle: styles.companyCell,
+    headerStyle: styles.companyHeader,
   },
   {
     field: 'quantity',
@@ -70,8 +68,8 @@ const columnDefs: ColDef<StockData>[] = [
     flex: 1,
     minWidth: 40,
     hide: false,
-    cellStyle: { padding: '8px 8px', textAlign: 'left' },
-    headerStyle: { padding: '8px 8px', textAlign: 'center' },
+    cellStyle: styles.numericCell,
+    headerStyle: styles.numericHeader,
     valueFormatter: (params) => {
       if (params.value == null) return '';
       return Number(params.value).toLocaleString('en-US');
@@ -82,8 +80,8 @@ const columnDefs: ColDef<StockData>[] = [
     headerName: 'Last',
     flex: 1,
     minWidth: 60,
-    cellStyle: { padding: '8px 8px', textAlign: 'left' },
-    headerStyle: { padding: '8px 8px', textAlign: 'center' },
+    cellStyle: styles.numericCell,
+    headerStyle: styles.numericHeader,
     valueFormatter: (params) => {
       if (params.value == null) return '$0.00';
       return `$${Number(params.value).toFixed(2)}`;
@@ -94,8 +92,8 @@ const columnDefs: ColDef<StockData>[] = [
     headerName: 'Value',
     flex: 1,
     minWidth: 100,
-    cellStyle: { padding: '8px 8px', textAlign: 'left' },
-    headerStyle: { padding: '8px 8px', textAlign: 'center' },
+    cellStyle: styles.numericCell,
+    headerStyle: styles.numericHeader,
     valueFormatter: (params) => {
       if (params.value == null) return '$0.00';
       return `$${Number(params.value).toLocaleString('en-US', {
@@ -109,8 +107,8 @@ const columnDefs: ColDef<StockData>[] = [
     headerName: 'Day',
     flex: 1,
     minWidth: 90,
-    cellStyle: { padding: '8px 8px' },
-    headerStyle: { padding: '8px 8px', textAlign: 'center' },
+    cellStyle: styles.centeredCell,
+    headerStyle: styles.centeredHeader,
     cellRenderer: PriceCellRenderer,
   },
   {
@@ -118,8 +116,8 @@ const columnDefs: ColDef<StockData>[] = [
     headerName: 'Vol 30D',
     flex: 1,
     minWidth: 60,
-    cellStyle: { padding: '8px 8px' },
-    headerStyle: { padding: '8px 8px', textAlign: 'center' },
+    cellStyle: styles.centeredCell,
+    headerStyle: styles.centeredHeader,
     cellRenderer: VolumeCellRenderer,
   },
   {
@@ -128,43 +126,127 @@ const columnDefs: ColDef<StockData>[] = [
     flex: 1,
     minWidth: 60,
     hide: false,
-    cellStyle: { padding: '8px 8px' },
-    headerStyle: { padding: '8px 8px', textAlign: 'center' },
+    cellStyle: styles.centeredCell,
+    headerStyle: styles.centeredHeader,
     cellRenderer: SentimentCellRenderer,
   },
   {
     field: 'flag',
     headerName: 'Flag',
     flex: 1,
-    cellStyle: { padding: '8px 12px' },
-    headerStyle: { padding: '8px 12px', textAlign: 'center' },
+    cellStyle: styles.flagCell,
+    headerStyle: styles.flagHeader,
     cellRenderer: FlagCellRenderer,
     minWidth: 210,
   },
 ];
 
 const useStocksGridStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
   return {
+    cardLayout: {
+      ...commonStyles.mt(3),
+    },
+    headerContainer: {
+      ...commonStyles.mb(2),
+    },
+    compareButton: {
+      '& .MuiSvgIcon-root': {
+        color: themeColors.textSecondary,
+      },
+    },
     gridContainer: {
       width: '100%',
     },
+    checkboxCell: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...commonStyles.paddingY(1),
+      borderRight: 'none',
+    },
+    checkboxHeader: {
+      ...commonStyles.paddingY(1),
+      textAlign: 'center' as const,
+      borderRight: 'none',
+    },
+    tickerCell: {
+      ...commonStyles.paddingX(1),
+      borderLeft: 'none',
+    },
+    tickerHeader: {
+      ...commonStyles.paddingX(1),
+      textAlign: 'center' as const,
+      borderLeft: 'none',
+    },
+    companyCell: {
+      ...commonStyles.paddingX(1.5),
+    },
+    companyHeader: {
+      ...commonStyles.paddingX(1.5),
+      textAlign: 'center' as const,
+    },
+    numericCell: {
+      ...commonStyles.paddingX(1),
+      textAlign: 'left' as const,
+    },
+    numericHeader: {
+      ...commonStyles.paddingX(1),
+      textAlign: 'center' as const,
+    },
+    centeredCell: {
+      ...commonStyles.paddingX(1),
+    },
+    centeredHeader: {
+      ...commonStyles.paddingX(1),
+      textAlign: 'center' as const,
+    },
+    flagCell: {
+      ...commonStyles.paddingX(1.5),
+    },
+    flagHeader: {
+      ...commonStyles.paddingX(1.5),
+      textAlign: 'center' as const,
+    },
+    gridContainerStyle: {
+      height: theme.spacing(62.5), // 500px = 62.5 * 8px
+      width: '100%',
+    },
+    checkboxColumnWidth: (() => {
+      const spacingValue = theme.spacing(6.25); // 50px = 6.25 * 8px
+      return typeof spacingValue === 'string'
+        ? parseInt(spacingValue, 10)
+        : spacingValue;
+    })(),
   };
 };
 
 const StocksGrid = () => {
   const theme = useTheme();
   const styles = useStocksGridStyles();
- 
+  const columnDefs = getColumnDefs(styles);
+
+  const headerFontSize =
+    typeof theme.typography.body2.fontSize === 'string'
+      ? parseInt(theme.typography.body2.fontSize, 10)
+      : 14;
+  const bodyFontSize =
+    typeof theme.typography.body1.fontSize === 'string'
+      ? parseInt(theme.typography.body1.fontSize, 10)
+      : 16;
+
   const myTheme = themeMaterial.withPart(colorSchemeDark).withParams({
     textColor: themeColors.white,
     headerTextColor: themeColors.white,
     backgroundColor: themeColors.grey1,
     borderWidth: 0,
-    headerFontSize: parseInt(theme.typography.body2.fontSize || '14', 10),
-    fontSize: parseInt(theme.typography.body1.fontSize || '16', 10),
-    fontFamily: theme.typography.fontFamily,
-    headerRowBorder: { width: 1, color: themeColors.grey3 },
-    headerColumnBorder: { width: 1, color: themeColors.grey3 },
+    headerFontSize: headerFontSize,
+    fontSize: bodyFontSize,
+    fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
+    headerRowBorder: { width: 1, color: alpha(themeColors.white, 0.1) },
+    headerColumnBorder: { width: 1, color: alpha(themeColors.white, 0.1) },
     rowHoverColor: themeColors.grey2,
     rowBorder: { width: 0 },
     cellHorizontalPadding: 0,
@@ -197,8 +279,8 @@ const StocksGrid = () => {
   };
 
   return (
-    <CardLayout variant="grey" marginTop={3}>
-      <Box mb={2}>
+    <CardLayout variant="grey" sx={styles.cardLayout}>
+      <Box sx={styles.headerContainer}>
         <SectionHeader
           title="Stocks"
           innerHeader
@@ -211,6 +293,7 @@ const StocksGrid = () => {
                   color={themeColors.textSecondary}
                 />
               }
+              sx={styles.compareButton}
               variant="contained"
               color="fairButton"
               size="small"
@@ -223,12 +306,22 @@ const StocksGrid = () => {
         />
       </Box>
       <Box sx={styles.gridContainer}>
+        <style>{`
+          .ag-theme-material .ag-pinned-left-cols-container .ag-header-cell:first-child,
+          .ag-theme-material .ag-pinned-left-cols-container .ag-cell:first-child {
+            border-right: none !important;
+          }
+          .ag-theme-material .ag-center-cols-container .ag-header-cell:first-child,
+          .ag-theme-material .ag-center-cols-container .ag-cell:first-child {
+            border-left: none !important;
+          }
+        `}</style>
         <AgGridReact<StockData>
           ref={gridRef}
           rowModelType="clientSide"
           rowData={stocksData}
           columnDefs={columnDefs}
-          containerStyle={{ height: 500, width: '100%' }}
+          containerStyle={styles.gridContainerStyle}
           theme={myTheme}
           rowSelection="multiple"
           onSelectionChanged={onSelectionChanged}

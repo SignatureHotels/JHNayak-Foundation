@@ -5,18 +5,20 @@ import {
   TextField,
   useTheme,
   InputAdornment,
+  alpha,
 } from '@mui/material';
 import Icon from '@mdi/react';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import {
-  ComponentColors,
-  ComponentLabels,
-  ComponentIcons,
+  COMPONENT_COLORS,
+  COMPONENT_LABELS,
+  COMPONENT_ICONS,
 } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { assumptionsData } from '../../mock-data/assumptions';
 import { AssumptionField, ReadOnlyMetric } from '../../utils/types';
+import { formatCurrency, formatPercentage } from '../../../../utils';
 
 const useAssumptionsStyles = () => {
   const theme = useTheme();
@@ -25,37 +27,41 @@ const useAssumptionsStyles = () => {
   return {
     container: {
       width: '100%',
+      height: '100%',
       backgroundColor: themeColors.black,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
-      padding: theme.spacing(3),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.padding(3),
+      display: 'flex',
+      flexDirection: 'column',
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '20px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h4.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h4.fontWeight,
       lineHeight: 1.25,
-      marginBottom: theme.spacing(3),
+      ...commonStyles.mb(3),
     },
     readOnlyMetricsContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(4),
-      marginBottom: theme.spacing(4),
+      ...commonStyles.flexRowGap(4),
+      ...commonStyles.mb(4),
     },
     readOnlyMetric: {
       ...commonStyles.flexColumnGap(0.5),
     },
     readOnlyLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       lineHeight: 1.5,
     },
     readOnlyValue: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '16px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body1.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body1.fontWeight,
       lineHeight: 1.5,
     },
     assumptionsContainer: {
@@ -68,67 +74,73 @@ const useAssumptionsStyles = () => {
       ...commonStyles.flexColumnGap(0.25),
     },
     label: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       lineHeight: 1.5,
     },
     subLabel: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '12px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
       lineHeight: 1.5,
     },
     description: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '12px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
       lineHeight: 1.5,
     },
     textField: {
       flex: 1,
       '& .MuiOutlinedInput-root': {
         backgroundColor: themeColors.grey1,
-        borderRadius: theme.spacing(0.75),
+        ...commonStyles.borderRadius(0.75),
         '& fieldset': {
-          borderColor: ComponentColors.BORDER_DEFAULT,
+          borderColor: alpha(themeColors.white, 0.1),
         },
         '&:hover fieldset': {
-          borderColor: 'rgba(255, 255, 255, 0.2)',
+          borderColor: alpha(themeColors.white, 0.2),
         },
         '&.Mui-focused fieldset': {
-          borderColor: 'rgba(255, 255, 255, 0.3)',
+          borderColor: alpha(themeColors.white, 0.3),
         },
       },
       '& .MuiInputBase-input': {
-        color: ComponentColors.TEXT_WHITE,
-        fontSize: '14px',
-        padding: theme.spacing(1.25, 1.5),
+        color: themeColors.white,
+        fontSize: theme.typography.body2.fontSize,
+        fontFamily: theme.typography.fontFamily,
+        ...commonStyles.paddingY(1.25),
+        ...commonStyles.paddingX(1.5),
         '&::placeholder': {
-          color: 'rgba(255, 255, 255, 0.5)',
+          color: alpha(themeColors.white, 0.5),
           opacity: 1,
         },
       },
     },
     currencyPrefix: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      marginRight: theme.spacing(0.5),
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      ...commonStyles.mr(0.5),
     },
     validationIndicator: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: theme.spacing(0.5),
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
     },
     checkIcon: {
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
     },
     percentageSymbol: {
-      color: ComponentColors.PRICE_POSITIVE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.PRICE_POSITIVE,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
     },
   };
 };
@@ -146,9 +158,7 @@ const Assumptions = () => {
   };
 
   const formatValue = (field: AssumptionField, value: string): string => {
-    if (field.type === 'currency') {
-      return value.replace(/[^0-9.]/g, '');
-    }
+    // Remove all non-numeric characters except decimal point
     return value.replace(/[^0-9.]/g, '');
   };
 
@@ -156,12 +166,30 @@ const Assumptions = () => {
     field: AssumptionField,
     value: string
   ): string => {
-    return value;
+    if (!value || value === '') {
+      return '';
+    }
+
+    const numValue = parseFloat(value);
+    if (isNaN(numValue)) {
+      return value;
+    }
+
+    switch (field.type) {
+      case 'currency':
+        return formatCurrency(numValue, 2).replace('$', '');
+      case 'percentage':
+        return formatPercentage(numValue, 2).replace('%', '');
+      case 'number':
+        return numValue.toString();
+      default:
+        return value;
+    }
   };
 
   return (
     <CardLayout variant="grey" sx={styles.container}>
-      <Typography sx={styles.title}>{ComponentLabels.ASSUMPTIONS}</Typography>
+      <Typography sx={styles.title}>{COMPONENT_LABELS.ASSUMPTIONS}</Typography>
 
       {/* Read-only metrics */}
       <Box sx={styles.readOnlyMetricsContainer}>
@@ -212,9 +240,9 @@ const Assumptions = () => {
                       <Box sx={styles.validationIndicator}>
                         <Box sx={styles.checkIcon}>
                           <Icon
-                            path={ComponentIcons.CHECK}
+                            path={COMPONENT_ICONS.CHECK}
                             size={1}
-                            color={ComponentColors.PRICE_POSITIVE}
+                            color={COMPONENT_COLORS.PRICE_POSITIVE}
                           />
                         </Box>
                         <Typography sx={styles.percentageSymbol}>%</Typography>

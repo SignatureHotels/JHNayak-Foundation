@@ -6,33 +6,34 @@ import {
   mdiMagnify,
 } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
+import { alpha } from '@mui/material';
 
-export const ComponentIcons = {
+export const COMPONENT_ICONS = {
   ARROW_LEFT: mdiArrowLeft,
   ARROW_RIGHT: mdiArrowRight,
   COPY: mdiContentCopy,
   MAGNIFY: mdiMagnify,
 } as const;
 
-export const ComponentColors = {
-  ACCENT_BLUE: 'rgba(45, 202, 255, 0.5)',
-  TEXT_WHITE: '#FFFFFF',
-  TEXT_WHITE_70: 'rgba(255, 255, 255, 0.7)',
-  TEXT_BLACK: '#000000',
+export const COMPONENT_COLORS = {
+  ACCENT_BLUE: alpha(themeColors.lightBlue, 0.5),
+  TEXT_WHITE: themeColors.white,
+  TEXT_WHITE_70: alpha(themeColors.white, 0.7),
+  TEXT_BLACK: themeColors.black,
   PRICE_GREEN: themeColors.green,
-  CORRELATION_CARD:'#00B86E',
+  CORRELATION_CARD: themeColors.gainFill,
   PRICE_RED: themeColors.red,
-  BORDER_DEFAULT: 'rgba(255, 255, 255, 0.1)',
+  BORDER_DEFAULT: alpha(themeColors.white, 0.1),
   BG_BLACK: themeColors.black,
   BG_GREY1: themeColors.grey1,
   BG_GREY2: themeColors.grey2,
   // Alert priority colors
   ALERT_HIGH: themeColors.red,
-  ALERT_MEDIUM: '#FF9800', // Orange
+  ALERT_MEDIUM: themeColors.warning,
   ALERT_LOW: themeColors.green,
 } as const;
 
-export const ComponentLabels = {
+export const COMPONENT_LABELS = {
   INSIGHTS: 'Insights',
   SEARCH_STOCK: 'Search Stock',
   PRICE_VOLATILITY_OVERLAY: 'Price + Volatility Overlay',
@@ -50,7 +51,6 @@ export const ComponentLabels = {
 
 export const LayoutConfig = {
   STOCK_INSIGHTS: {
-    MAX_WIDTH: '945px',
     MIN_HEIGHT: '874px',
     GAP: '24px',
     HEADER_CARD_HEIGHT: '134px',
@@ -90,14 +90,14 @@ export const ChartConfig = {
     THRESHOLD_PERCENT: 40.0,
     THRESHOLD_LEFT_AXIS: 5.2, // Maps 40% to ~5.2 on left axis
     // Colors
-    FOREX_COLOR: '#4A90E2', // Blue (as per image)
-    HSI_COLOR: '#FFFFFF', // White (as per image)
-    PEER_COLOR: '#FF9800', // Orange
-    MARKET_INDEX_COLOR: '#9C27B0', // Purple
-    THRESHOLD_LINE_COLOR: '#FF9800', // Orange (as per image)
-    SHADED_AREA_COLOR: 'rgba(74, 144, 226, 0.2)', // Light blue with opacity (lighter for cleaner look)
-    GRID_LINE_COLOR: 'rgba(255, 255, 255, 0.08)',
-    AXIS_LABEL_COLOR: 'rgba(255, 255, 255, 0.7)',
+    FOREX_COLOR: themeColors.lightBlue, // Blue
+    HSI_COLOR: themeColors.white, // White
+    PEER_COLOR: themeColors.warning, // Orange
+    MARKET_INDEX_COLOR: '#9C27B0', // Purple (chart-specific, not in theme)
+    THRESHOLD_LINE_COLOR: themeColors.warning, // Orange
+    SHADED_AREA_COLOR: alpha(themeColors.lightBlue, 0.2), // Light blue with opacity
+    GRID_LINE_COLOR: alpha(themeColors.white, 0.08),
+    AXIS_LABEL_COLOR: alpha(themeColors.white, 0.7),
   },
   VOLATILITY_CHART: {
     HEIGHT: 322,
@@ -111,14 +111,14 @@ export const ChartConfig = {
     THRESHOLD_PERCENT: 40.0,
     THRESHOLD_LEFT_AXIS: 5.2, // Maps 40% to ~5.2 on left axis
     // Colors
-    VOLATILITY_30_COLOR: '#F63C6B', // Pink/Red
-    VOLATILITY_60_COLOR: '#FF9800', // Orange
-    VOLATILITY_90_COLOR: '#9C27B0', // Purple
-    PRICE_COLOR: '#FFFFFF', // White
-    THRESHOLD_LINE_COLOR: '#FF9800', // Orange
-    SHADED_AREA_COLOR: 'rgba(246, 60, 107, 0.2)', // Light pink/red with opacity
-    GRID_LINE_COLOR: 'rgba(255, 255, 255, 0.08)',
-    AXIS_LABEL_COLOR: 'rgba(255, 255, 255, 0.7)',
+    VOLATILITY_30_COLOR: themeColors.red, // Pink/Red
+    VOLATILITY_60_COLOR: themeColors.warning, // Orange
+    VOLATILITY_90_COLOR: '#9C27B0', // Purple (chart-specific, not in theme)
+    PRICE_COLOR: themeColors.white, // White
+    THRESHOLD_LINE_COLOR: themeColors.warning, // Orange
+    SHADED_AREA_COLOR: alpha(themeColors.red, 0.2), // Light pink/red with opacity
+    GRID_LINE_COLOR: alpha(themeColors.white, 0.08),
+    AXIS_LABEL_COLOR: alpha(themeColors.white, 0.7),
   },
   CASUALITY_CHART: {
     HEIGHT: 322,
@@ -129,11 +129,11 @@ export const ChartConfig = {
     RIGHT_Y_AXIS_MIN: 20,
     RIGHT_Y_AXIS_MAX: 70,
     // Colors
-    CAUSALITY_1_COLOR: '#4A90E2', // Blue
-    CAUSALITY_2_COLOR: '#0FEDBE', // Green
-    CAUSALITY_3_COLOR: '#FF9800', // Orange
-    GRID_LINE_COLOR: 'rgba(255, 255, 255, 0.08)',
-    AXIS_LABEL_COLOR: 'rgba(255, 255, 255, 0.7)',
+    CAUSALITY_1_COLOR: themeColors.lightBlue, // Blue
+    CAUSALITY_2_COLOR: themeColors.green, // Green
+    CAUSALITY_3_COLOR: themeColors.warning, // Orange
+    GRID_LINE_COLOR: alpha(themeColors.white, 0.08),
+    AXIS_LABEL_COLOR: alpha(themeColors.white, 0.7),
   },
 } as const;
 

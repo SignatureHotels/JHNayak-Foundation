@@ -1,12 +1,12 @@
-import { Box, Typography, Avatar } from '@mui/material';
+import { Box, Typography, Avatar, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
-import { useTheme } from '@mui/material';
 import {
-  ComponentIcons,
-  ComponentLabels,
-  ComponentColors,
+  COMPONENT_ICONS,
+  COMPONENT_LABELS,
+  COMPONENT_COLORS,
 } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { ChatPost } from '../../mock-data/active-chatbox';
 
 interface ActiveChartBoxCardProps {
@@ -16,100 +16,90 @@ interface ActiveChartBoxCardProps {
 
 const useActiveChartBoxCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     postContainer: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(1),
       padding: theme.spacing(1.5, 2),
-      gap: theme.spacing(1),
     },
     userInfo: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
       width: '100%',
     },
     avatar: {
-      width: '32px',
-      height: '32px',
-      backgroundColor: ComponentColors.BG_GREY1,
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 500,
+      width: theme.spacing(4),
+      height: theme.spacing(4),
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.button.fontWeight || 500,
       flexShrink: 0,
     },
     userDetails: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       flex: 1,
       minWidth: 0,
     },
     username: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '13px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '13px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
       lineHeight: 1.4,
     },
     timestamp: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: theme.typography.body2.fontSize || '12px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.4,
       marginLeft: 'auto',
     },
     postContent: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(0.5),
-      paddingLeft: theme.spacing(5), // Align with username (avatar 32px + gap 8px = 40px, then small gap)
-      marginTop: theme.spacing(0.5),
+      ...commonStyles.flexColumnGap(0.5),
+      ...commonStyles.paddingLeft(5),
+      ...commonStyles.mt(0.5),
     },
     headline: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '13px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '13px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.4,
     },
     source: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '11px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: theme.typography.body2.fontSize || '11px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.4,
-      marginTop: theme.spacing(0.25),
+      ...commonStyles.mt(0.25),
     },
     engagementContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1.5),
-      paddingLeft: theme.spacing(5), // Align with headline
-      marginTop: theme.spacing(0.5),
+      ...commonStyles.flexRowGap(1.5),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.paddingLeft(5),
+      ...commonStyles.mt(0.5),
     },
     voteContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(0.25),
+      ...commonStyles.flexRowGap(0.25),
+      ...commonStyles.flexAlignCenter,
     },
     upvoteCount: {
       color: themeColors.green,
-      fontSize: '12px',
-      fontWeight: 400,
+      fontSize: theme.typography.body2.fontSize || '12px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     downvoteCount: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '12px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     separatorLine: {
       width: 'calc(100% - 32px)',
       height: '1px',
-      backgroundColor: ComponentColors.BORDER_DEFAULT,
-      marginLeft: theme.spacing(5),
-      marginRight: theme.spacing(2),
+      backgroundColor: COMPONENT_COLORS.BORDER_DEFAULT,
+      ...commonStyles.ml(5),
+      ...commonStyles.mr(2),
     },
   };
 };
@@ -133,7 +123,7 @@ const ActiveChartBoxCard = ({ post, isLast }: ActiveChartBoxCardProps) => {
         <Box sx={styles.postContent}>
           <Typography sx={styles.headline}>{post.headline}</Typography>
           <Typography sx={styles.source}>
-            {ComponentLabels.SOURCE} {post.source}
+            {COMPONENT_LABELS.SOURCE} {post.source}
           </Typography>
         </Box>
 
@@ -141,7 +131,7 @@ const ActiveChartBoxCard = ({ post, isLast }: ActiveChartBoxCardProps) => {
         <Box sx={styles.engagementContainer}>
           <Box sx={styles.voteContainer}>
             <Icon
-              path={ComponentIcons.ARROW_UP}
+              path={COMPONENT_ICONS.ARROW_UP}
               size={0.9}
               color={themeColors.green}
             />
@@ -149,9 +139,9 @@ const ActiveChartBoxCard = ({ post, isLast }: ActiveChartBoxCardProps) => {
           </Box>
           <Box sx={styles.voteContainer}>
             <Icon
-              path={ComponentIcons.ARROW_DOWN}
+              path={COMPONENT_ICONS.ARROW_DOWN}
               size={0.9}
-              color={ComponentColors.TEXT_WHITE}
+              color={themeColors.white}
             />
             <Typography sx={styles.downvoteCount}>{post.downvotes}</Typography>
           </Box>

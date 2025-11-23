@@ -1,11 +1,12 @@
-import { Box, Typography, Chip, TextField, IconButton } from '@mui/material';
+import { Box, Typography, Chip, TextField, IconButton, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
-import { useTheme } from '@mui/material';
 import {
-  ComponentLabels,
-  ComponentColors,
-  ComponentIcons,
+  COMPONENT_LABELS,
+  COMPONENT_COLORS,
+  COMPONENT_ICONS,
 } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface DedicatedSearchSectionProps {
   searchValue: string;
@@ -16,52 +17,47 @@ interface DedicatedSearchSectionProps {
 
 const useDedicatedSearchSectionStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     categorySection: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1.5),
+      ...commonStyles.flexColumnGap(1.5),
     },
     categoryTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 500,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.button.fontWeight || 500,
       lineHeight: 1.5,
     },
     searchContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1.5),
+      ...commonStyles.flexColumnGap(1.5),
     },
     searchInputContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: ComponentColors.BG_GREY2,
-      borderRadius: theme.spacing(1),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.backgroundColor(themeColors.grey2),
+      ...commonStyles.borderRadius(1),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       padding: theme.spacing(0.5, 1),
-      gap: theme.spacing(1),
       '&:hover': {
-        borderColor: ComponentColors.BORDER_HOVER,
+        borderColor: alpha(themeColors.white, 0.2),
       },
       '&:focus-within': {
-        borderColor: ComponentColors.BORDER_HOVER,
+        borderColor: alpha(themeColors.white, 0.2),
       },
     },
     searchIcon: {
-      color: ComponentColors.TEXT_WHITE_70,
+      color: alpha(themeColors.white, 0.7),
       flexShrink: 0,
     },
     searchInput: {
       flex: 1,
       '& .MuiInputBase-input': {
-        color: ComponentColors.TEXT_WHITE,
-        fontSize: '14px',
+        color: themeColors.white,
+        fontSize: theme.typography.body2.fontSize || '14px',
         padding: theme.spacing(0.5, 0),
         '&::placeholder': {
-          color: ComponentColors.TEXT_WHITE_70,
+          color: alpha(themeColors.white, 0.7),
           opacity: 1,
         },
       },
@@ -76,41 +72,39 @@ const useDedicatedSearchSectionStyles = () => {
       },
     },
     searchButton: {
-      backgroundColor: ComponentColors.BG_GREY1,
-      color: ComponentColors.TEXT_WHITE,
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      color: themeColors.white,
       padding: theme.spacing(0.5),
       minWidth: 'auto',
-      width: '28px',
-      height: '28px',
-      borderRadius: theme.spacing(0.5),
+      width: theme.spacing(3.5), // 28px / 8 = 3.5
+      height: theme.spacing(3.5),
+      ...commonStyles.borderRadius(0.5),
       flexShrink: 0,
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+        backgroundColor: alpha(themeColors.white, 0.1),
       },
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
     },
     tagsContainer: {
-      display: 'flex',
-      flexDirection: 'row',
+      ...commonStyles.flexRowGap(1),
       flexWrap: 'wrap',
-      gap: theme.spacing(1),
     },
     searchTag: {
-      backgroundColor: ComponentColors.BG_GREY1,
-      color: ComponentColors.TEXT_WHITE,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      fontSize: '12px',
-      height: '28px',
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      color: themeColors.white,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      fontSize: theme.typography.body2.fontSize || '12px',
+      height: theme.spacing(3.5),
       '& .MuiChip-label': {
         padding: '0 8px',
       },
       '& .MuiChip-deleteIcon': {
-        color: ComponentColors.TEXT_WHITE,
-        fontSize: '16px',
+        color: themeColors.white,
+        fontSize: theme.spacing(2),
         '&:hover': {
-          color: ComponentColors.TEXT_WHITE,
+          color: themeColors.white,
           opacity: 0.7,
         },
       },
@@ -128,7 +122,7 @@ const DedicatedSearchSection = ({
 
   const handleSearchSubmit = () => {
     // Handle search submit if needed
-    console.log('Search submitted:', searchValue);
+    // TODO: Implement search submit functionality
   };
 
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -140,15 +134,15 @@ const DedicatedSearchSection = ({
   return (
     <Box sx={styles.categorySection}>
       <Typography sx={styles.categoryTitle}>
-        {ComponentLabels.DEDICATED_SEARCH}
+        {COMPONENT_LABELS.DEDICATED_SEARCH}
       </Typography>
       <Box sx={styles.searchContainer}>
         <Box sx={styles.searchInputContainer}>
           <Box sx={styles.searchIcon}>
-            <Icon path={ComponentIcons.MAGNIFY} size={1} />
+            <Icon path={COMPONENT_ICONS.MAGNIFY} size={1} />
           </Box>
           <TextField
-            placeholder={ComponentLabels.SEARCH}
+            placeholder={COMPONENT_LABELS.SEARCH}
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             onKeyPress={handleKeyPress}
@@ -164,7 +158,7 @@ const DedicatedSearchSection = ({
             sx={styles.searchButton}
             size="small"
           >
-            <Icon path={ComponentIcons.ARROW_RIGHT} size={0.9} />
+            <Icon path={COMPONENT_ICONS.ARROW_RIGHT} size={0.9} />
           </IconButton>
         </Box>
         {searchTags.length > 0 && (
@@ -174,7 +168,7 @@ const DedicatedSearchSection = ({
                 key={index}
                 label={tag}
                 onDelete={() => onRemoveTag(tag)}
-                deleteIcon={<Icon path={ComponentIcons.CLOSE} size={0.75} />}
+                deleteIcon={<Icon path={COMPONENT_ICONS.CLOSE} size={0.75} />}
                 sx={styles.searchTag}
               />
             ))}

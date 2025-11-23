@@ -1,18 +1,45 @@
 import { mdiCircleSmall } from '@mdi/js';
 import Icon from '@mdi/react';
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography, useTheme } from '@mui/material';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 import { AlertData } from '../../utils/types';
 
-const AlertsCard = ({ alert }: { alert: AlertData }) => {
+const useAlertsCardStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    root: {
+      width: '100%',
+    },
+    headerStack: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyBetween,
+    },
+    titleStack: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.mt(1),
+    },
+    iconContainer: {
+      width: theme.spacing(3.125), // 25px = 3.125 * 8px
+    },
+    iconColor: themeColors.red,
+  };
+};
+
+interface AlertsCardProps {
+  alert: AlertData;
+}
+
+const AlertsCard = ({ alert }: AlertsCardProps) => {
+  const styles = useAlertsCardStyles();
+
   return (
-    <Box>
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        gap={1}
-      >
+    <Box sx={styles.root}>
+      <Stack direction="row" sx={styles.headerStack}>
         <Typography variant="body2" color="textSecondary">
           {alert.source}
         </Typography>
@@ -20,9 +47,9 @@ const AlertsCard = ({ alert }: { alert: AlertData }) => {
           {alert.date.toLocaleDateString()}
         </Typography>
       </Stack>
-      <Stack direction="row" alignItems="center" gap={1} marginTop={1}>
-        <Box width={25}>
-          <Icon path={mdiCircleSmall} color={themeColors.red} size={1} />
+      <Stack direction="row" sx={styles.titleStack}>
+        <Box sx={styles.iconContainer}>
+          <Icon path={mdiCircleSmall} color={styles.iconColor} size={1} />
         </Box>
         <Typography variant="body1" color="whiteText">
           {alert.title}

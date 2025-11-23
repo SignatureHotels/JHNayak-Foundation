@@ -7,6 +7,7 @@ import { LoadingFallbackComponents } from '../../../components';
 import { ComponentIcons } from '../utils/constants';
 import CountryDropdown from './country-dropdown/CountryDropdown';
 import CurrencyDropdown from './currency-dropdown/CurrencyDropdown';
+import LastTimeIndicator from './LastTimeIndicator';
 
 const NewPortfolioModal = lazy(
   () => import('./newportfolio-modal/NewPortfolioModal')
@@ -17,10 +18,14 @@ const useSectionHeaderComponentStyles = () => {
   const commonStyles = useCommonStyles();
 
   return {
+    headerStack: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+    },
     newPortfolioButton: {
       border: `1px solid ${themeColors.lightBlue}`,
       color: themeColors.lightBlue,
-      borderRadius: theme.spacing(1),
+      ...commonStyles.borderRadius(1),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       textTransform: 'none' as const,
@@ -50,7 +55,8 @@ const SectionHeaderComponent = () => {
 
   return (
     <>
-      <Stack direction="row" gap={2} alignItems="center">
+      <Stack direction="row" sx={styles.headerStack}>
+        <LastTimeIndicator />
         <Button
           startIcon={<Icon path={ComponentIcons.PLUS} size={1} />}
           sx={styles.newPortfolioButton}

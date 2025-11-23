@@ -1,51 +1,47 @@
 import { Box, Typography, useTheme } from '@mui/material';
 import {
-  ComponentColors,
-  ComponentLabels,
+  COMPONENT_LABELS,
   LayoutConfig,
-  FontSizes,
-  FontWeights,
 } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
+import { formatCurrency } from '../../../../utils';
 
 const useStockInsightsRightCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     rightCard: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
       flex: LayoutConfig.STOCK_INSIGHTS.RIGHT_CARD_FLEX,
       minWidth: 0,
       justifyContent: 'flex-start',
-      alignItems: 'flex-end',
+      ...commonStyles.flexAlignEnd,
     },
     currencySection: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(0.2),
-      alignItems: 'flex-end',
+      ...commonStyles.flexColumnGap(0.2),
+      ...commonStyles.flexAlignEnd,
       width: '100%',
     },
     currencyRow: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
     currencyLabel: {
-      color: theme.palette.whiteText.main,
-      fontSize: FontSizes.CURRENCY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     currencyValue: {
-      color: theme.palette.whiteText.main,
-      fontSize: FontSizes.CURRENCY_VALUE,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     currencyValueRed: {
-      color: ComponentColors.PRICE_RED,
-      fontSize: FontSizes.CURRENCY_VALUE,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.red,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
   };
 };
@@ -58,21 +54,21 @@ const StockInsightsRightCard = () => {
       <Box sx={styles.currencySection}>
         <Box sx={styles.currencyRow}>
           <Typography sx={styles.currencyLabel}>
-            {ComponentLabels.CURRENCY_HKD}
+            {COMPONENT_LABELS.CURRENCY_HKD}
           </Typography>
-          <Typography sx={styles.currencyValueRed}>$129</Typography>
+          <Typography sx={styles.currencyValueRed}>{formatCurrency(129)}</Typography>
         </Box>
         <Box sx={styles.currencyRow}>
           <Typography sx={styles.currencyLabel}>
-            {ComponentLabels.CURRENCY_USD}
+            {COMPONENT_LABELS.CURRENCY_USD}
           </Typography>
-          <Typography sx={styles.currencyValue}>$160</Typography>
+          <Typography sx={styles.currencyValue}>{formatCurrency(160)}</Typography>
         </Box>
         <Box sx={styles.currencyRow}>
           <Typography sx={styles.currencyLabel}>
-            {ComponentLabels.CURRENCY_USD}
+            {COMPONENT_LABELS.CURRENCY_USD}
           </Typography>
-          <Typography sx={styles.currencyValue}>$109</Typography>
+          <Typography sx={styles.currencyValue}>{formatCurrency(109)}</Typography>
         </Box>
       </Box>
     </Box>

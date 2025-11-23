@@ -1,22 +1,23 @@
-import { Box, Typography, IconButton, Stack, useTheme } from '@mui/material';
+import { Box, Typography, IconButton, Stack, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { initialPrompt } from '../../dummy-data/research-data';
 import { ICONS } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 const useCopilotChatAreaStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
   return {
     root: {
       flex: 1,
       height: '100%',
       minHeight: '530px',
-      backgroundColor: themeColors.black,
-      borderRadius: theme.spacing(1),
+      ...commonStyles.backgroundColor(themeColors.black),
+      ...commonStyles.borderRadius(1),
       paddingTop: 0,
-      paddingLeft: theme.spacing(2),
-      paddingRight: theme.spacing(2),
-      paddingBottom: theme.spacing(2),
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingBottom(2),
       overflowY: 'scroll',
       overflowX: 'hidden',
       // White scrollbar styling - always visible
@@ -28,36 +29,63 @@ const useCopilotChatAreaStyles = () => {
         width: '8px',
       },
       '&::-webkit-scrollbar-track': {
-        backgroundColor: themeColors.grey3,
-        borderRadius: '4px',
+        ...commonStyles.backgroundColor(themeColors.grey3),
+        ...commonStyles.borderRadius(0.5),
       },
       '&::-webkit-scrollbar-thumb': {
-        backgroundColor: themeColors.white,
-        borderRadius: '4px',
+        ...commonStyles.backgroundColor(themeColors.white),
+        ...commonStyles.borderRadius(0.5),
         minHeight: '20px',
         '&:hover': {
-          backgroundColor: themeColors.grey3,
+          ...commonStyles.backgroundColor(themeColors.grey3),
         },
       },
       // Firefox scrollbar
       scrollbarWidth: 'thin',
       scrollbarColor: `${themeColors.white} ${themeColors.grey1}`,
     },
+    promptBox: {
+      ...commonStyles.padding(2),
+      ...commonStyles.mb(1),
+      border: `1px solid ${alpha(themeColors.white, 1)}`,
+      ...commonStyles.borderRadius(1),
+      minHeight: '100px',
+    },
+    promptText: {
+      fontSize: theme.typography.body1.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body1.fontWeight,
+      color: themeColors.white,
+    },
+    actionsStack: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+    },
     editButton: {
       '&:hover': {
-        backgroundColor: themeColors.grey1,
+        ...commonStyles.backgroundColor(themeColors.grey1),
       },
+    },
+    editIconColor: themeColors.textSecondary,
+    timeAgoText: {
+      color: themeColors.textSecondary,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
     },
     editButtonBox: {
       color: themeColors.black,
       cursor: 'pointer',
-      backgroundColor: themeColors.white,
-      padding: '2px 8px',
-      borderRadius: theme.spacing(0.5),
+      ...commonStyles.backgroundColor(themeColors.white),
+      ...commonStyles.paddingX(1),
+      ...commonStyles.paddingY(0.25),
+      ...commonStyles.borderRadius(0.5),
       border: 'none',
-      fontSize: '12px',
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       '&:hover': {
-        backgroundColor: themeColors.grey2,
+        ...commonStyles.backgroundColor(themeColors.grey2),
       },
     },
   };
@@ -72,19 +100,13 @@ const CopilotChatArea = () => {
 
   return (
     <Box sx={styles.root}>
-      <Box
-        padding={2}
-        marginBottom={1}
-        border={`1px solid ${themeColors.white}`}
-        borderRadius={1}
-        minHeight="100px"
-      >
-        <Typography variant="body1" color="whiteText">
+      <Box sx={styles.promptBox}>
+        <Typography variant="body1" sx={styles.promptText}>
           {initialPrompt.text}
         </Typography>
       </Box>
-      <Stack direction="row" alignItems="center" spacing={1}>
-        <Typography variant="caption" color="textSecondary">
+      <Stack direction="row" sx={styles.actionsStack}>
+        <Typography variant="caption" sx={styles.timeAgoText}>
           {formatTimeAgo(initialPrompt.timestamp)}
         </Typography>
         <Box component="button" sx={styles.editButtonBox}>
@@ -95,7 +117,7 @@ const CopilotChatArea = () => {
             <Icon
               path={ICONS.edit}
               size={0.7}
-              color={themeColors.textSecondary}
+              color={styles.editIconColor}
             />
           </IconButton>
         )}

@@ -1,15 +1,14 @@
 import React from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, useTheme } from '@mui/material';
 import {
-  ComponentColors,
   ChartConfig,
   ChartLabels,
-  FontSizes,
-  FontWeights,
 } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 const useVolatilityChartLegendStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -25,31 +24,31 @@ const useVolatilityChartLegendStyles = () => {
       ...commonStyles.flexAlignCenter,
     },
     legendLine: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
     },
     legendLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     legendLine30Days: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR,
     },
     legendLine60Days: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR,
     },
     legendLine90Days: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR,
     },
     legendLinePrice: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.VOLATILITY_CHART.PRICE_COLOR,
     },
@@ -76,7 +75,7 @@ const VolatilityChartLegend: React.FC<VolatilityChartLegendProps> = ({
       {show30Days && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLine30Days} />
-          <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+          <Typography variant="body2" sx={styles.legendLabel}>
             {ChartLabels.VOLATILITY_30_DAYS}
           </Typography>
         </Box>
@@ -84,7 +83,7 @@ const VolatilityChartLegend: React.FC<VolatilityChartLegendProps> = ({
       {show60Days && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLine60Days} />
-          <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+          <Typography variant="body2" sx={styles.legendLabel}>
             {ChartLabels.VOLATILITY_60_DAYS}
           </Typography>
         </Box>
@@ -92,7 +91,7 @@ const VolatilityChartLegend: React.FC<VolatilityChartLegendProps> = ({
       {show90Days && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLine90Days} />
-          <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+          <Typography variant="body2" sx={styles.legendLabel}>
             {ChartLabels.VOLATILITY_90_DAYS}
           </Typography>
         </Box>
@@ -100,7 +99,7 @@ const VolatilityChartLegend: React.FC<VolatilityChartLegendProps> = ({
       {showPrice && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLinePrice} />
-          <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+          <Typography variant="body2" sx={styles.legendLabel}>
             {ChartLabels.PRICE}
           </Typography>
         </Box>

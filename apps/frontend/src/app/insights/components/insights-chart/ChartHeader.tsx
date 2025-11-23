@@ -7,65 +7,58 @@ import {
   useTheme,
 } from '@mui/material';
 import {
-  ComponentColors,
   ChartLabels,
-  FontSizes,
-  FontWeights,
 } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 const useChartHeaderStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     headerContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
       width: '100%',
       flexWrap: 'wrap',
-      gap: theme.spacing(2),
     },
     titleContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
     titleText: {
       color: themeColors.lightBlue,
-      fontSize: FontSizes.COMPANY_NAME,
-      fontWeight: FontWeights.MEDIUM,
+      fontSize: theme.typography.h6.fontSize || '16px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
       lineHeight: 1.5,
     },
     checkboxesContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(2),
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
       flexWrap: 'wrap',
     },
     checkbox: {
-      color: ComponentColors.TEXT_WHITE,
+      color: themeColors.white,
       '&.Mui-checked': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
       '& .MuiSvgIcon-root': {
-        color: ComponentColors.TEXT_WHITE,
-        backgroundColor: ComponentColors.BG_GREY1,
-        borderRadius: theme.spacing(0.5),
+        color: themeColors.white,
+        backgroundColor: themeColors.grey1,
+        ...commonStyles.borderRadius(0.5),
       },
       '&.Mui-checked .MuiSvgIcon-root': {
-        backgroundColor: ComponentColors.TEXT_WHITE,
-        color: ComponentColors.TEXT_BLACK,
+        backgroundColor: themeColors.white,
+        color: themeColors.black,
       },
     },
     checkboxLabel: {
       '& .MuiFormControlLabel-label': {
-        color: ComponentColors.TEXT_WHITE,
-        fontSize: FontSizes.OVERLAY_LABEL,
-        fontWeight: FontWeights.REGULAR,
+        color: themeColors.white,
+        fontSize: theme.typography.body2.fontSize || '14px',
+        fontWeight: theme.typography.body2.fontWeight || 400,
       },
     },
   };

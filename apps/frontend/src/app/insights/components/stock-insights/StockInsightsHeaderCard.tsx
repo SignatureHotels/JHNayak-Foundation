@@ -1,24 +1,24 @@
 import { Box, useTheme } from '@mui/material';
 import {
-  ComponentColors,
+  COMPONENT_COLORS,
   LayoutConfig,
 } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import StockInsightsLeftCard from './StockInsightsLeftCard';
 import StockInsightsRightCard from './StockInsightsRightCard';
 
 const useStockInsightsHeaderCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     headerCard: {
-      display: 'flex',
-      flexDirection: 'row',
+      ...commonStyles.flexRowGap(2),
       width: '100%',
       height: LayoutConfig.STOCK_INSIGHTS.HEADER_CARD_HEIGHT,
-      gap: theme.spacing(2),
-      borderRadius: theme.spacing(1.5),
-      padding: theme.spacing(2),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      ...commonStyles.borderRadius(1.5),
+      ...commonStyles.padding(2),
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       boxSizing: 'border-box',
     },
   };

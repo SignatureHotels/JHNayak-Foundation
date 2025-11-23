@@ -6,6 +6,7 @@ import {
   MenuItem,
   IconButton,
   useTheme,
+  alpha,
 } from '@mui/material';
 import Icon from '@mdi/react';
 import { SearchField } from '../../../../components/search-field';
@@ -16,10 +17,10 @@ import { FilterState } from '../../utils/types';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 import {
-  ComponentIcons,
-  ComponentLabels,
-  Countries,
-  MarketCaps,
+  COMPONENT_ICONS,
+  COMPONENT_LABELS,
+  COUNTRIES,
+  MARKET_CAPS,
 } from '../../utils/constants';
 
 interface FilterSectionProps {
@@ -46,7 +47,7 @@ const useFilterSectionStyles = () => {
   return {
     container: {
       ...commonStyles.flexRowGap(2),
-      justifyContent: 'space-between',
+      ...commonStyles.flexJustifyBetween,
       ...commonStyles.flexAlignCenter,
       width: '100%',
       ...commonStyles.mb(3),
@@ -58,15 +59,15 @@ const useFilterSectionStyles = () => {
     navButton: {
       ...commonStyles.backgroundColor(themeColors.grey2),
       color: themeColors.white,
-      borderRadius: theme.spacing(0.5),
-      padding: theme.spacing(0.75),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
+      ...commonStyles.borderRadius(0.5),
+      ...commonStyles.padding(0.75),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       minWidth: 'auto',
       width: theme.spacing(4),
       height: theme.spacing(4),
       '&:hover': {
         ...commonStyles.backgroundColor(themeColors.grey2),
-        border: `1px solid rgba(255, 255, 255, 0.2)`,
+        border: `1px solid ${alpha(themeColors.white, 0.2)}`,
       },
       '& svg': {
         color: themeColors.white,
@@ -75,15 +76,15 @@ const useFilterSectionStyles = () => {
     dateButton: {
       ...commonStyles.backgroundColor(themeColors.grey2),
       color: themeColors.white,
-      borderRadius: theme.spacing(0.5),
+      ...commonStyles.borderRadius(0.5),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       textTransform: 'none' as const,
       minWidth: 'auto',
       '&:hover': {
         ...commonStyles.backgroundColor(themeColors.grey2),
-        border: `1px solid rgba(255, 255, 255, 0.2)`,
+        border: `1px solid ${alpha(themeColors.white, 0.2)}`,
       },
       '& svg': {
         color: themeColors.white,
@@ -93,10 +94,10 @@ const useFilterSectionStyles = () => {
       zIndex: 1300,
       '& .MuiPaper-root': {
         ...commonStyles.backgroundColor(themeColors.grey2),
-        border: `1px solid rgba(255, 255, 255, 0.1)`,
-        borderRadius: theme.spacing(1.5),
+        border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+        ...commonStyles.borderRadius(1.5),
         ...commonStyles.padding(2),
-        boxShadow: '0px 8px 24px rgba(0, 0, 0, 0.4)',
+        boxShadow: `0px 8px 24px ${alpha(themeColors.black, 0.4)}`,
       },
       '& .MuiPickersCalendarHeader-root': {
         color: themeColors.white,
@@ -104,41 +105,41 @@ const useFilterSectionStyles = () => {
         ...commonStyles.mb(1),
         '& .MuiPickersCalendarHeader-label': {
           color: themeColors.white,
-          fontWeight: 600,
+          fontWeight: theme.typography.h6.fontWeight,
         },
         '& .MuiIconButton-root': {
           color: themeColors.white,
           '&:hover': {
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
+            ...commonStyles.backgroundColor(alpha(themeColors.white, 0.1)),
           },
         },
       },
       '& .MuiDayCalendar-header': {
         '& .MuiDayCalendar-weekDayLabel': {
-          color: 'rgba(255, 255, 255, 0.6)',
-          fontWeight: 500,
+          color: alpha(themeColors.white, 0.6),
+          fontWeight: theme.typography.body1.fontWeight,
         },
       },
       '& .MuiDayCalendar-weekContainer': {
         '& .MuiButtonBase-root': {
           color: themeColors.white,
-          borderRadius: theme.spacing(0.5),
+          ...commonStyles.borderRadius(0.5),
           '&:hover': {
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
+            ...commonStyles.backgroundColor(alpha(themeColors.white, 0.1)),
           },
           '&.Mui-selected': {
-            backgroundColor: 'rgba(79, 195, 247, 0.3)',
+            ...commonStyles.backgroundColor(alpha(themeColors.lightBlue, 0.3)),
             color: themeColors.white,
-            fontWeight: 600,
+            fontWeight: theme.typography.h6.fontWeight,
             '&:hover': {
-              backgroundColor: 'rgba(79, 195, 247, 0.4)',
+              ...commonStyles.backgroundColor(alpha(themeColors.lightBlue, 0.4)),
             },
             '&:focus': {
-              backgroundColor: 'rgba(79, 195, 247, 0.3)',
+              ...commonStyles.backgroundColor(alpha(themeColors.lightBlue, 0.3)),
             },
           },
           '&.Mui-disabled': {
-            color: 'rgba(255, 255, 255, 0.2)',
+            color: alpha(themeColors.white, 0.2),
           },
         },
       },
@@ -146,7 +147,7 @@ const useFilterSectionStyles = () => {
         '& .MuiIconButton-root': {
           color: themeColors.white,
           '&:hover': {
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
+            ...commonStyles.backgroundColor(alpha(themeColors.white, 0.1)),
           },
         },
       },
@@ -162,15 +163,15 @@ const useFilterSectionStyles = () => {
     dropdownButton: {
       ...commonStyles.backgroundColor(themeColors.grey2),
       color: themeColors.white,
-      borderRadius: theme.spacing(0.5),
+      ...commonStyles.borderRadius(0.5),
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       textTransform: 'none' as const,
       minWidth: 'auto',
       '&:hover': {
         ...commonStyles.backgroundColor(themeColors.grey2),
-        border: `1px solid rgba(255, 255, 255, 0.2)`,
+        border: `1px solid ${alpha(themeColors.white, 0.2)}`,
       },
       '& svg': {
         color: themeColors.white,
@@ -179,8 +180,8 @@ const useFilterSectionStyles = () => {
     menu: {
       '& .MuiPaper-root': {
         ...commonStyles.backgroundColor(themeColors.grey2),
-        border: `1px solid rgba(255, 255, 255, 0.1)`,
-        borderRadius: theme.spacing(0.5),
+        border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+        ...commonStyles.borderRadius(0.5),
         ...commonStyles.mt(0.5),
       },
       '& .MuiList-root': {
@@ -189,12 +190,15 @@ const useFilterSectionStyles = () => {
     },
     menuItem: {
       color: themeColors.white,
-      borderRadius: theme.spacing(0.5),
+      ...commonStyles.borderRadius(0.5),
       ...commonStyles.paddingX(1.5),
       ...commonStyles.paddingY(1),
       '&:hover': {
         ...commonStyles.backgroundColor(themeColors.grey1),
       },
+    },
+    hiddenTextField: {
+      display: 'none',
     },
   };
 };
@@ -210,7 +214,7 @@ const DateNavigation = ({ startDate, onDateChange }: DateNavigationProps) => {
   const formatDateRange = (start: Date, end: Date) => {
     const startFormatted = format(start, 'MMM d');
     const endFormatted = format(end, 'MMM d');
-    return `${ComponentLabels.EARNINGS_THIS_WEEK} ${startFormatted} - ${endFormatted}`;
+    return `${COMPONENT_LABELS.EARNINGS_THIS_WEEK} ${startFormatted} - ${endFormatted}`;
   };
 
   const handlePreviousWeek = () => {
@@ -228,13 +232,13 @@ const DateNavigation = ({ startDate, onDateChange }: DateNavigationProps) => {
   return (
     <Box sx={styles.leftSection}>
       <IconButton sx={styles.navButton} onClick={handlePreviousWeek}>
-        <Icon path={ComponentIcons.CHEVRON_LEFT} size={1} />
+        <Icon path={COMPONENT_ICONS.CHEVRON_LEFT} size={1} />
       </IconButton>
       <Button
         ref={dateButtonRef}
         sx={styles.dateButton}
         onClick={() => setDatePickerOpen(true)}
-        startIcon={<Icon path={ComponentIcons.CALENDAR} size={1} />}
+        startIcon={<Icon path={COMPONENT_ICONS.CALENDAR} size={1} />}
       >
         {formatDateRange(startDate, endDate)}
       </Button>
@@ -250,7 +254,7 @@ const DateNavigation = ({ startDate, onDateChange }: DateNavigationProps) => {
         }}
         slotProps={{
           textField: {
-            sx: { display: 'none' },
+            sx: styles.hiddenTextField,
           },
           popper: {
             anchorEl: dateButtonRef.current,
@@ -260,7 +264,7 @@ const DateNavigation = ({ startDate, onDateChange }: DateNavigationProps) => {
         }}
       />
       <IconButton sx={styles.navButton} onClick={handleNextWeek}>
-        <Icon path={ComponentIcons.CHEVRON_RIGHT} size={1} />
+        <Icon path={COMPONENT_ICONS.CHEVRON_RIGHT} size={1} />
       </IconButton>
     </Box>
   );
@@ -291,7 +295,7 @@ const FilterDropdown = ({
   return (
     <>
       <Button
-        endIcon={<Icon path={ComponentIcons.CHEVRON_DOWN} size={1} />}
+        endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={1} />}
         sx={styles.dropdownButton}
         onClick={handleClick}
       >
@@ -330,23 +334,23 @@ const FilterSection = ({ filters, onFiltersChange }: FilterSectionProps) => {
         <Box sx={styles.rightSection}>
           <Box sx={styles.searchContainer}>
             <SearchField
-              placeholder={ComponentLabels.SEARCH_STOCKS_TICKER}
+              placeholder={COMPONENT_LABELS.SEARCH_STOCKS_TICKER}
               value={filters.searchValue}
               onChange={(value) => onFiltersChange({ searchValue: value })}
             />
           </Box>
           <FilterDropdown
-            label={ComponentLabels.COUNTRY}
+            label={COMPONENT_LABELS.COUNTRY}
             value={filters.selectedCountry}
-            options={Countries}
+            options={COUNTRIES}
             onSelect={(country) =>
               onFiltersChange({ selectedCountry: country })
             }
           />
           <FilterDropdown
-            label={ComponentLabels.MARKET_CAP}
+            label={COMPONENT_LABELS.MARKET_CAP}
             value={filters.selectedMarketCap}
-            options={MarketCaps}
+            options={MARKET_CAPS}
             onSelect={(marketCap) =>
               onFiltersChange({ selectedMarketCap: marketCap })
             }

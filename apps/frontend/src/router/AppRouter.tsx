@@ -16,7 +16,6 @@ const ValuationPage = lazy(() => import('../app/valuation/ValuationPage'));
 const ReportsPage = lazy(() => import('../app/reports'));
 const FundamentalsPage = lazy(() => import('../app/fundamentals'));
 const NotFoundPage = lazy(() => import('../app/not-found/NotFoundPage'));
-const Components = lazy(() => import('../app/components/Components'));
 
 export const AppRouter = () => {
   return (
@@ -111,14 +110,6 @@ export const AppRouter = () => {
           element={
             <Suspense fallback={<LoadingFallbackPage />}>
               <EarningsPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/components"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <Components />
             </Suspense>
           }
         />

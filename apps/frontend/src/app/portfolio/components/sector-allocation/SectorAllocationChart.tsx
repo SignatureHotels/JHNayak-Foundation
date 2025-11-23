@@ -1,40 +1,74 @@
-import {
-  AgChartOptions,
-  AgPieSeriesTooltipRendererParams,
-} from 'ag-charts-community';
-import { AgCharts, AgChartProps } from 'ag-charts-react';
-import { useState } from 'react';
+import { AgChartOptions } from 'ag-charts-community';
+import { AgCharts } from 'ag-charts-react';
+import { useMemo } from 'react';
+import { useTheme } from '@mui/material';
 import { sectorAllocationData } from '../../dummy-data/sector-allocation-data';
 import { themeColors } from '../../../../theme/palette';
-import { Box, Typography } from '@mui/material';
-import { SectorAllocationData } from '../../utils/types';
+
+const useSectorAllocationChartStyles = () => {
+  const theme = useTheme();
+
+  const calloutLabelFontSize =
+    typeof theme.typography.body2.fontSize === 'string'
+      ? parseInt(theme.typography.body2.fontSize, 10)
+      : 14;
+
+  const sectorLabelFontSize =
+    typeof theme.typography.body1.fontSize === 'string'
+      ? parseInt(theme.typography.body1.fontSize, 10)
+      : 16;
+
+  const fontFamily =
+    (theme.typography.fontFamily as string) || 'Golos Text, sans-serif';
+
+  return {
+    chartHeight: 430,
+    calloutLabelColor: themeColors.white,
+    calloutLabelFontFamily: fontFamily,
+    calloutLabelFontSize,
+    sectorLabelColor: themeColors.black,
+    sectorLabelFontWeight: theme.typography.body1.fontWeight || 400,
+    sectorLabelFontFamily: fontFamily,
+    sectorLabelFontSize,
+    backgroundColor: themeColors.black,
+  };
+};
 
 const SectorAllocationChart = () => {
-  const [options] = useState<AgChartOptions>({
-    data: sectorAllocationData,
-    series: [
-      {
-        type: 'pie',
-        angleKey: 'allocation',
-        calloutLabelKey: 'sector',
-        calloutLabel: {
-          color: themeColors.white,
+  const styles = useSectorAllocationChartStyles();
+
+  const chartOptions = useMemo<AgChartOptions>(() => {
+    return {
+      data: sectorAllocationData,
+      series: [
+        {
+          type: 'pie',
+          angleKey: 'allocation',
+          calloutLabelKey: 'sector',
+          calloutLabel: {
+            color: styles.calloutLabelColor,
+            fontFamily: styles.calloutLabelFontFamily,
+            fontSize: styles.calloutLabelFontSize,
+          },
+          sectorLabelKey: 'allocation',
+          sectorLabel: {
+            color: styles.sectorLabelColor,
+            fontWeight: styles.sectorLabelFontWeight,
+            fontFamily: styles.sectorLabelFontFamily,
+            fontSize: styles.sectorLabelFontSize,
+            formatter: (params) => `${params.value}`,
+          },
         },
-        sectorLabelKey: 'allocation',
-        sectorLabel: {
-          color: themeColors.black,
-          fontWeight: 400,
-          formatter: (params) => `${params.value}`,
-        },
+      ],
+      background: {
+        fill: styles.backgroundColor,
       },
-    ],
-    background: {
-      fill: themeColors.black,
-    },
-    height: 430,
-    tooltip: {},
-  });
-  return <AgCharts options={options} />;
+      height: styles.chartHeight,
+      tooltip: {},
+    } as AgChartOptions;
+  }, [styles]);
+
+  return <AgCharts options={chartOptions} />;
 };
 
 export default SectorAllocationChart;

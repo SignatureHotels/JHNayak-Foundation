@@ -31,12 +31,12 @@ const useCompareStocksModalStyles = () => {
     dialog: {
       '& .MuiDialog-container': {
         alignItems: 'flex-start',
-        paddingTop: theme.spacing(4),
+        ...commonStyles.paddingTop(4),
       },
     },
     dialogPaper: {
       ...commonStyles.backgroundColor(themeColors.black),
-      borderRadius: theme.spacing(2),
+      ...commonStyles.borderRadius(2),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       maxHeight: '90vh',
       ...commonStyles.flexColumnGap(0),
@@ -44,8 +44,8 @@ const useCompareStocksModalStyles = () => {
     content: {
       ...commonStyles.paddingX(3),
       ...commonStyles.backgroundColor(themeColors.black),
-      paddingTop: theme.spacing(2),
-      paddingBottom: theme.spacing(3),
+      ...commonStyles.paddingTop(2),
+      ...commonStyles.paddingBottom(3),
       flex: 1,
       overflow: 'auto',
     },
@@ -58,11 +58,11 @@ const useCompareStocksModalStyles = () => {
       },
       '&::-webkit-scrollbar-track': {
         backgroundColor: themeColors.black,
-        borderRadius: theme.spacing(0.5),
+        ...commonStyles.borderRadius(0.5),
       },
       '&::-webkit-scrollbar-thumb': {
         backgroundColor: themeColors.grey2,
-        borderRadius: theme.spacing(0.5),
+        ...commonStyles.borderRadius(0.5),
         '&:hover': {
           backgroundColor: alpha(themeColors.white, 0.2),
         },

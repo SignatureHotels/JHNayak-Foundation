@@ -1,9 +1,28 @@
-import { Grid, Typography } from '@mui/material';
+import { Grid, Typography, useTheme } from '@mui/material';
+import { useCommonStyles } from '../../../assets/styles/commonStyles';
 import PortfolioCard from './PortfolioCard';
 
+const usePortfolioCardFlexStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    gridContainer: {
+      ...commonStyles.mt(3),
+    },
+    subtextText: {
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
+    },
+  };
+};
+
 const PortfolioCardFlex = () => {
+  const styles = usePortfolioCardFlexStyles();
+
   return (
-    <Grid container spacing={2} marginTop={3}>
+    <Grid container spacing={2} sx={styles.gridContainer}>
       <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2, xl: 2 }}>
         <PortfolioCard title="$13.6M" content="Your Portfolio" />
       </Grid>
@@ -12,7 +31,7 @@ const PortfolioCardFlex = () => {
           titleVariant="positive"
           title="+312K"
           titleSubtext={
-            <Typography variant="body2" color={'greenText'}>
+            <Typography variant="body2" sx={styles.subtextText} color="greenText">
               15%
             </Typography>
           }

@@ -1,7 +1,8 @@
 import { Box, Typography, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiMenu } from '@mdi/js';
-import { ComponentColors } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 interface DocumentTitleSectionProps {
   title: string;
@@ -10,13 +11,12 @@ interface DocumentTitleSectionProps {
 
 const useDocumentTitleSectionStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1.5),
+      ...commonStyles.flexRowGap(1.5),
+      ...commonStyles.flexAlignCenter,
       flexShrink: 0,
     },
     menuIcon: {
@@ -25,13 +25,14 @@ const useDocumentTitleSectionStyles = () => {
         opacity: 0.8,
       },
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       lineHeight: 1.5,
     },
   };
@@ -46,7 +47,7 @@ const DocumentTitleSection = ({
   return (
     <Box sx={styles.container}>
       <Box sx={styles.menuIcon} onClick={onMenuClick}>
-        <Icon path={mdiMenu} size={1.2} color={ComponentColors.TEXT_WHITE} />
+        <Icon path={mdiMenu} size={1.2} color={themeColors.white} />
       </Box>
       <Typography sx={styles.title}>{title}</Typography>
     </Box>

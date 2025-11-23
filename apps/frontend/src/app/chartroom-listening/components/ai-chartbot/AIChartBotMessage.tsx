@@ -1,6 +1,7 @@
-import { Box, Typography } from '@mui/material';
-import { useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { Box, Typography, useTheme } from '@mui/material';
+import { COMPONENT_COLORS } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
 
 interface AIChartBotMessageProps {
@@ -9,37 +10,36 @@ interface AIChartBotMessageProps {
 
 const useAIChartBotMessageStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     messageWrapper: (sender: 'user' | 'ai') => ({
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
       alignItems: sender === 'user' ? 'flex-end' : 'flex-start',
       width: '100%',
     }),
     messageBubble: (sender: 'user' | 'ai') => ({
       maxWidth: '75%',
       padding: theme.spacing(1.5, 2),
-      borderRadius: theme.spacing(1.5),
-      backgroundColor:
-        sender === 'user' ? ComponentColors.BG_GREY1 : ComponentColors.BG_GREY2,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(0.5),
+      ...commonStyles.borderRadius(1.5),
+      ...commonStyles.backgroundColor(
+        sender === 'user' ? themeColors.grey1 : themeColors.grey2
+      ),
+      ...commonStyles.flexColumnGap(0.5),
     }),
     messageText: (sender: 'user' | 'ai') => ({
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.5,
       wordWrap: 'break-word',
     }),
     timestamp: (sender: 'user' | 'ai') => ({
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: theme.typography.body2.fontSize || '12px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       alignSelf: 'flex-end',
-      marginTop: theme.spacing(0.5),
+      ...commonStyles.mt(0.5),
     }),
   };
 };

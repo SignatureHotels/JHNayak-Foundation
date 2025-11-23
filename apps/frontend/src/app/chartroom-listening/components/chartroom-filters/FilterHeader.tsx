@@ -1,8 +1,8 @@
-import { Box, Typography, Button } from '@mui/material';
+import { Box, Typography, Button, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
-import { useTheme } from '@mui/material';
-import { ComponentIcons, ComponentLabels, ComponentColors } from '../../utils/constants';
+import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface FilterHeaderProps {
   onClear: () => void;
@@ -10,39 +10,35 @@ interface FilterHeaderProps {
 
 const useFilterHeaderStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     header: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: theme.spacing(1),
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.mb(1),
     },
     headerLeft: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
     filterIcon: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
+      ...commonStyles.flexAlignCenter,
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
     },
     filterTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '16px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h6.fontSize || '16px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
       lineHeight: 1.25,
     },
     clearButton: {
       color: themeColors.green,
-      fontSize: '14px',
-      fontWeight: 500,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.button.fontWeight || 500,
       textTransform: 'none',
       padding: 0,
       minWidth: 'auto',
@@ -61,18 +57,17 @@ const FilterHeader = ({ onClear }: FilterHeaderProps) => {
     <Box sx={styles.header}>
       <Box sx={styles.headerLeft}>
         <Box sx={styles.filterIcon}>
-          <Icon path={ComponentIcons.FILTER} size={1} />
+          <Icon path={COMPONENT_ICONS.FILTER} size={1} />
         </Box>
         <Typography sx={styles.filterTitle}>
-          {ComponentLabels.FILTER}
+          {COMPONENT_LABELS.FILTER}
         </Typography>
       </Box>
       <Button sx={styles.clearButton} onClick={onClear}>
-        {ComponentLabels.CLEAR_FILTERS}
+        {COMPONENT_LABELS.CLEAR_FILTERS}
       </Button>
     </Box>
   );
 };
 
 export default FilterHeader;
-

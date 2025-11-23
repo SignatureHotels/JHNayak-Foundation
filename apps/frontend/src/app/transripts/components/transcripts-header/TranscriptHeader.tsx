@@ -6,9 +6,9 @@ import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SharedSectionHeader from '../../../../components/section-header/SectionHeader';
 import {
-  ComponentIcons,
-  ComponentLabels,
-  ComponentColors,
+  COMPONENT_ICONS,
+  COMPONENT_LABELS,
+  COMPONENT_COLORS,
 } from '../../utils/constants';
 import { stockIndicesData } from '../../mock-data/stock-indices';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
@@ -22,9 +22,10 @@ const useSectionHeaderStyles = () => {
     container: {
       width: '100%',
       backgroundColor: themeColors.grey2,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
-      padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.paddingY(1),
+      ...commonStyles.paddingX(3),
     },
     leftSection: {
       ...commonStyles.flexRowGap(1),
@@ -36,57 +37,55 @@ const useSectionHeaderStyles = () => {
       },
     },
     backIcon: {
-      display: 'flex',
+      ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: COMPONENT_COLORS.TEXT_WHITE,
       },
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '20px',
-      fontWeight: 600,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.h4.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h4.fontWeight,
       lineHeight: 1.25,
     },
     centerSection: {
-      display: 'flex',
-      flexDirection: 'row',
+      ...commonStyles.flexRowGap(3),
       ...commonStyles.flexAlignCenter,
-      gap: theme.spacing(3),
       flex: 1,
       justifyContent: 'flex-end',
       minWidth: 0,
       ...commonStyles.mr(2),
     },
     indexItem: {
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'flex-start',
-      gap: theme.spacing(0.25),
+      ...commonStyles.flexColumnGap(0.25),
+      ...commonStyles.flexAlignStart,
     },
     indexName: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
       lineHeight: 1.5,
     },
     indexChange: {
-      color: ComponentColors.PRICE_RED,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.PRICE_RED,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
       lineHeight: 1.5,
     },
     rightSection: {
-      display: 'flex',
+      ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
       flexShrink: 0,
-      gap: theme.spacing(2),
       marginLeft: 'auto',
     },
     searchFieldWrapper: {
-      minWidth: '280px',
-      maxWidth: '350px',
+      minWidth: theme.spacing(35),
+      maxWidth: theme.spacing(43.75),
     },
   };
 };
@@ -102,20 +101,20 @@ const SectionHeader = () => {
 
   const handleSearch = () => {
     // Handle search logic
-    console.log('Searching for:', searchValue);
+    // TODO: Implement search functionality
   };
 
   const leftComponent = (
     <Box sx={styles.leftSection} onClick={handleBack}>
       <Box sx={styles.backIcon}>
         <Icon
-          path={ComponentIcons.ARROW_LEFT}
+          path={COMPONENT_ICONS.ARROW_LEFT}
           size={1}
-          color={ComponentColors.TEXT_WHITE}
+          color={COMPONENT_COLORS.TEXT_WHITE}
         />
       </Box>
-      <Typography variant="h5" sx={styles.title}>
-        {ComponentLabels.TRANSCRIPT}
+      <Typography sx={styles.title}>
+        {COMPONENT_LABELS.TRANSCRIPT}
       </Typography>
     </Box>
   );
@@ -132,14 +131,14 @@ const SectionHeader = () => {
       </Box>
       <Box sx={styles.searchFieldWrapper}>
         <SearchField
-          placeholder={ComponentLabels.SEARCH_STOCK}
+          placeholder={COMPONENT_LABELS.SEARCH_STOCK}
           value={searchValue}
           onChange={setSearchValue}
           onRightIconClick={handleSearch}
-          leftIcon={ComponentIcons.MAGNIFY}
-          rightIcon={ComponentIcons.ARROW_RIGHT}
+          leftIcon={COMPONENT_ICONS.MAGNIFY}
+          rightIcon={COMPONENT_ICONS.ARROW_RIGHT}
           leftIconColor={themeColors.white}
-          rightIconColor={ComponentColors.ICON_PRIMARY}
+          rightIconColor={COMPONENT_COLORS.ICON_PRIMARY}
         />
       </Box>
     </Box>

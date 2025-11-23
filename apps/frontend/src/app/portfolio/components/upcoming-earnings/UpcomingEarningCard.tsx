@@ -1,37 +1,34 @@
 import { Box, Chip, Typography, useTheme } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { UpcomingEarningData } from '../../utils/types';
 
 const useUpcomingEarningCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
   return {
     root: {
       display: 'flex',
       flexDirection: 'row',
-      alignItems: 'center',
+      ...commonStyles.flexAlignCenter,
     },
     companyContainer: {
       width: '50%',
     },
     infoContainer: {
       width: '50%',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'flex-end',
-      gap: theme.spacing(1),
+      ...commonStyles.flexColumnGap(1),
+      ...commonStyles.flexAlignEnd,
     },
     companyTitle: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
-      marginBottom: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.mb(1),
     },
     estimatedEarnings: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
   };
 };

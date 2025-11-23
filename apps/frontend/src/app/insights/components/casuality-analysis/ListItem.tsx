@@ -1,11 +1,8 @@
 import React from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
-import {
-  ComponentColors,
-  FontSizes,
-  FontWeights,
-} from '../../utils/constants';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
+import { formatShortDate } from '../../../../utils';
 import { EventItem } from '../../utils/types';
 
 const useListItemStyles = () => {
@@ -19,10 +16,10 @@ const useListItemStyles = () => {
       width: '100%',
     },
     bullet: {
-      width: '6px',
-      height: '6px',
+      width: theme.spacing(0.75),
+      height: theme.spacing(0.75),
       borderRadius: '50%',
-      ...commonStyles.backgroundColor(ComponentColors.TEXT_WHITE),
+      ...commonStyles.backgroundColor(themeColors.white),
       ...commonStyles.mt(0.75),
       flexShrink: 0,
     },
@@ -33,16 +30,16 @@ const useListItemStyles = () => {
       position: 'relative',
     },
     itemTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       lineHeight: 1.4,
       ...commonStyles.mb(0.5),
     },
     itemDateTime: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       alignSelf: 'flex-end',
       textAlign: 'right',
     },
@@ -60,11 +57,11 @@ const ListItem: React.FC<ListItemProps> = ({ item }) => {
     <Box sx={styles.listItem}>
       <Box sx={styles.bullet} />
       <Box sx={styles.itemContent}>
-        <Typography variant="body2" color="whiteText" sx={styles.itemTitle}>
+        <Typography variant="body2" sx={styles.itemTitle}>
           {item.title}
         </Typography>
-        <Typography variant="body2" color="whiteText" sx={styles.itemDateTime}>
-          {item.date} {item.time}
+        <Typography variant="body2" sx={styles.itemDateTime}>
+          {formatShortDate(item.date)} {item.time}
         </Typography>
       </Box>
     </Box>

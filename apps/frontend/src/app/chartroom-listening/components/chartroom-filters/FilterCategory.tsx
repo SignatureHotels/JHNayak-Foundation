@@ -1,7 +1,7 @@
-import { Box, Typography, Button } from '@mui/material';
-import { useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { Box, Typography, Button, useTheme, alpha } from '@mui/material';
+import { COMPONENT_COLORS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { FilterCategory as FilterCategoryType } from '../../mock-data/filters';
 
 interface FilterCategoryProps {
@@ -12,41 +12,38 @@ interface FilterCategoryProps {
 
 const useFilterCategoryStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     categorySection: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1.5),
+      ...commonStyles.flexColumnGap(1.5),
     },
     categoryTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 500,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.button.fontWeight || 500,
       lineHeight: 1.5,
     },
     optionsContainer: {
-      display: 'flex',
-      flexDirection: 'row',
+      ...commonStyles.flexRowGap(1),
       flexWrap: 'wrap',
-      gap: theme.spacing(1),
     },
     filterOption: (isSelected: boolean) => ({
-      color: isSelected ? themeColors.green : ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: isSelected ? themeColors.green : themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       textTransform: 'none',
       border: `1px solid ${
-        isSelected ? themeColors.green : ComponentColors.BORDER_DEFAULT
+        isSelected ? themeColors.green : alpha(themeColors.white, 0.1)
       }`,
-      borderRadius: theme.spacing(1),
+      ...commonStyles.borderRadius(1),
       padding: `${theme.spacing(0.5)} ${theme.spacing(1.5)}`,
       minWidth: 'auto',
       backgroundColor: 'transparent',
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+        backgroundColor: alpha(themeColors.white, 0.05),
         border: `1px solid ${
-          isSelected ? themeColors.green : ComponentColors.BORDER_HOVER
+          isSelected ? themeColors.green : alpha(themeColors.white, 0.2)
         }`,
       },
     }),

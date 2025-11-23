@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
-import { ComponentColors, FontSizes, FontWeights } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 const useColumnLabelsStyles = () => {
   const theme = useTheme();
@@ -10,7 +10,7 @@ const useColumnLabelsStyles = () => {
   return {
     columnLabelsContainer: {
       display: 'grid',
-      gridTemplateColumns: '80px repeat(4, 1fr)',
+      gridTemplateColumns: `${theme.spacing(10)} repeat(4, 1fr)`,
       gap: theme.spacing(0.5),
       ...commonStyles.mt(1),
     },
@@ -18,11 +18,11 @@ const useColumnLabelsStyles = () => {
       // Empty cell for alignment
     },
     columnLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
-      display: 'flex',
-      alignItems: 'center',
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
     },
   };
@@ -39,7 +39,7 @@ const ColumnLabels: React.FC<ColumnLabelsProps> = ({ labels }) => {
     <Box sx={styles.columnLabelsContainer}>
       <Box sx={styles.emptyCell} />
       {labels.map((label) => (
-        <Typography key={label} variant="body2" color="whiteText" sx={styles.columnLabel}>
+        <Typography key={label} variant="body2" sx={styles.columnLabel}>
           {label}
         </Typography>
       ))}

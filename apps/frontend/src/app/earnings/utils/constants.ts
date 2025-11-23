@@ -8,10 +8,12 @@ import {
   mdiClose,
   mdiMagnify,
 } from '@mdi/js';
+import { alpha } from '@mui/material';
+import { themeColors } from '../../../theme/palette';
 
 // ==================== ICON MAPS ====================
 
-export const ComponentIcons = {
+export const COMPONENT_ICONS = {
   CHEVRON_LEFT: mdiChevronLeft,
   CHEVRON_RIGHT: mdiChevronRight,
   CHEVRON_DOWN: mdiChevronDown,
@@ -23,39 +25,40 @@ export const ComponentIcons = {
 } as const;
 
 // ==================== COLORS ====================
+// All colors use centralized themeColors from palette.ts
 
-export const ComponentColors = {
+export const COMPONENT_COLORS = {
   // Primary icon color (used in headers)
-  ICON_PRIMARY: '#4FC3F7', // Light Blue
+  ICON_PRIMARY: themeColors.lightBlue,
 
   // Chart colors
-  CHART_EPS: '#4FC3F7', // Light Blue for EPS
-  CHART_REVENUE: '#F63C6B', // Red for Revenue
+  CHART_EPS: themeColors.lightBlue,
+  CHART_REVENUE: themeColors.red,
 
   // Price change colors
-  PRICE_POSITIVE: '#0FEDBE', // Green
-  PRICE_NEGATIVE: '#F63C6B', // Red
+  PRICE_POSITIVE: themeColors.green,
+  PRICE_NEGATIVE: themeColors.red,
 
   // Text colors
-  TEXT_WHITE: '#FFFFFF',
-  TEXT_BLACK: '#000000',
-  TEXT_GREY: 'rgba(255, 255, 255, 0.5)',
-  TEXT_GREY_LIGHT: 'rgba(255, 255, 255, 0.05)',
+  TEXT_WHITE: themeColors.white,
+  TEXT_BLACK: themeColors.black,
+  TEXT_GREY: alpha(themeColors.white, 0.5),
+  TEXT_GREY_LIGHT: alpha(themeColors.white, 0.05),
 
   // Button colors
-  BUTTON_CYAN: '#00BCD4', // Vibrant cyan
-  BUTTON_CYAN_HOVER: '#00ACC1', // Slightly darker cyan
-  BUTTON_CYAN_TEXT: '#00BCD4', // Cyan text
-  BUTTON_WHITE: '#FFFFFF', // White
+  BUTTON_CYAN: themeColors.primaryButtonBackground,
+  BUTTON_CYAN_HOVER: alpha(themeColors.primaryButtonBackground, 0.9),
+  BUTTON_CYAN_TEXT: themeColors.primaryButtonText,
+  BUTTON_WHITE: themeColors.white,
 
   // Border colors
-  BORDER_DEFAULT: 'rgba(255, 255, 255, 0.1)',
-  BORDER_HOVER: 'rgba(255, 255, 255, 0.2)',
+  BORDER_DEFAULT: alpha(themeColors.white, 0.1),
+  BORDER_HOVER: alpha(themeColors.white, 0.2),
 } as const;
 
 // ==================== LABELS ====================
 
-export const ComponentLabels = {
+export const COMPONENT_LABELS = {
   EARNINGS: 'Earnings',
   SEARCH_STOCK: 'Search Stock',
   SEARCH_STOCKS_TICKER: 'Search stocks ticker or company',
@@ -77,7 +80,7 @@ export const ComponentLabels = {
 
 // ==================== COUNTRIES ====================
 
-export const Countries = [
+export const COUNTRIES = [
   'USA',
   'Japan',
   'China',
@@ -91,7 +94,7 @@ export const Countries = [
 
 // ==================== MARKET CAPS ====================
 
-export const MarketCaps = [
+export const MARKET_CAPS = [
   'All',
   'Large Cap',
   'Mid Cap',
@@ -101,7 +104,7 @@ export const MarketCaps = [
 
 // ==================== CHART CONFIG ====================
 
-export const ChartConfig = {
+export const CHART_CONFIG = {
   LINE_CHART: {
     HEIGHT: 240,
     WIDTH: 368,
@@ -109,9 +112,9 @@ export const ChartConfig = {
     DOT_RADIUS: 4,
     STROKE_WIDTH: 2,
     NUM_Y_LABELS: 4,
-    GRID_LINE_COLOR: ComponentColors.TEXT_GREY_LIGHT,
+    GRID_LINE_COLOR: COMPONENT_COLORS.TEXT_GREY_LIGHT,
     GRID_LINE_WIDTH: 1,
-    AXIS_LABEL_COLOR: ComponentColors.TEXT_GREY,
+    AXIS_LABEL_COLOR: COMPONENT_COLORS.TEXT_GREY,
     AXIS_LABEL_FONT_SIZE: 12,
     X_AXIS_LABEL_FONT_SIZE: 11,
     Y_AXIS_OFFSET: 10,

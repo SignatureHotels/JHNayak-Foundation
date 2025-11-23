@@ -1,6 +1,7 @@
 import { Box, Stack, useTheme } from '@mui/material';
 import CardLayout from '../../../components/card-layout/CardLayout';
 import { Typography } from '@mui/material';
+import { useCommonStyles } from '../../../assets/styles/commonStyles';
 import { ReactNode } from 'react';
 
 export interface PortfolioCardProps {
@@ -12,9 +13,31 @@ export interface PortfolioCardProps {
 
 const usePortfolioCardStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
   return {
+    headerStack: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyBetween,
+    },
     content: {
-      paddingTop: theme.spacing(2),
+      ...commonStyles.paddingTop(2),
+    },
+    titleText: {
+      fontWeight: theme.typography.h3.fontWeight || 400,
+      fontSize: theme.typography.h3.fontSize,
+      fontFamily: theme.typography.fontFamily,
+    },
+    contentText: {
+      fontSize: theme.typography.body1.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body1.fontWeight,
+    },
+    subtextText: {
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
     },
   };
 };
@@ -32,20 +55,20 @@ const PortfolioCard = ({
       : titleVariant === 'negative'
       ? 'redText'
       : 'whiteText';
+
   return (
     <CardLayout variant="black">
       <Box>
-        <Stack
-          direction="row"
-          gap={1}
-          alignItems="center"
-          justifyContent="space-between"
-        >
-          <Typography variant="h3" fontWeight={400} color={titleColor}>
+        <Stack direction="row" sx={styles.headerStack}>
+          <Typography variant="h3" sx={styles.titleText} color={titleColor}>
             {title}
           </Typography>
           {titleSubtext && typeof titleSubtext === 'string' ? (
-            <Typography variant="body2" color={'whiteText'}>
+            <Typography
+              variant="body2"
+              sx={styles.subtextText}
+              color="whiteText"
+            >
               {titleSubtext}
             </Typography>
           ) : (
@@ -54,7 +77,11 @@ const PortfolioCard = ({
         </Stack>
         <Box sx={styles.content}>
           {typeof content === 'string' ? (
-            <Typography variant="body1" color={'whiteText'}>
+            <Typography
+              variant="body1"
+              sx={styles.contentText}
+              color="whiteText"
+            >
               {content}
             </Typography>
           ) : (

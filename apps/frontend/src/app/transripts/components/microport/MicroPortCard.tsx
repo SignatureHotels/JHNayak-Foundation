@@ -1,7 +1,7 @@
 import { Box, Typography, useTheme } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import { QuarterlyReport } from '../../utils/types';
-import { ComponentColors } from '../../utils/constants';
+import { COMPONENT_COLORS } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface MicroPortCardProps {
@@ -17,15 +17,15 @@ const useMicroPortCardStyles = () => {
 
   return {
     reportCard: (isSelected: boolean) => ({
-      ...commonStyles.backgroundColor(ComponentColors.BG_GREY2),
+      ...commonStyles.backgroundColor(COMPONENT_COLORS.BG_GREY2),
       ...commonStyles.padding(2),
-      borderRadius: theme.spacing(1),
+      ...commonStyles.borderRadius(1),
       cursor: 'pointer',
       border: isSelected
-        ? `1px solid ${ComponentColors.SELECTED_BORDER}`
-        : `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+        ? `1px solid ${COMPONENT_COLORS.SELECTED_BORDER}`
+        : `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       '&:hover': {
-        border: `1px solid ${ComponentColors.BORDER_HOVER}`,
+        border: `1px solid ${COMPONENT_COLORS.BORDER_HOVER}`,
       },
     }),
     reportContent: {
@@ -33,19 +33,20 @@ const useMicroPortCardStyles = () => {
       ...commonStyles.flexAlignCenter,
     },
     quarterIcon: (color: string) => ({
-      width: '40px',
-      height: '40px',
+      width: theme.spacing(5),
+      height: theme.spacing(5),
       borderRadius: '50%',
       backgroundColor: color,
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       flexShrink: 0,
     }),
     quarterText: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '12px',
-      fontWeight: 600,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h6.fontWeight,
       lineHeight: 1,
     },
     reportText: {
@@ -54,16 +55,18 @@ const useMicroPortCardStyles = () => {
     },
     reportTitle: (isSelected: boolean) => ({
       color: isSelected
-        ? ComponentColors.SELECTED_TEXT
-        : ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 500,
+        ? COMPONENT_COLORS.SELECTED_TEXT
+        : COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.button.fontWeight,
       lineHeight: 1.5,
     }),
     reportDate: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
       lineHeight: 1.5,
     },
   };

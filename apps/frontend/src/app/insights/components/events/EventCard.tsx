@@ -1,12 +1,9 @@
 import React from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { EventData } from '../../utils/types';
-import {
-  ComponentColors,
-  FontSizes,
-  FontWeights,
-} from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
+import { formatShortDate } from '../../../../utils';
 
 const useEventCardStyles = () => {
   const theme = useTheme();
@@ -16,26 +13,26 @@ const useEventCardStyles = () => {
     eventItem: {
       ...commonStyles.flexColumnGap(0),
       position: 'relative',
-      minHeight: '80px',
+      minHeight: theme.spacing(10),
     },
     source: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       ...commonStyles.mb(1),
     },
     headline: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.SEMIBOLD,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
       lineHeight: 1.5,
       ...commonStyles.mb(1),
       flex: 1,
     },
     dateTime: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: alpha(themeColors.white, 0.7),
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
       alignSelf: 'flex-end',
       marginTop: 'auto',
     },
@@ -51,14 +48,14 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
 
   return (
     <Box sx={styles.eventItem}>
-      <Typography variant="body2" color="whiteText" sx={styles.source}>
+      <Typography variant="body2" sx={styles.source}>
         {event.source}
       </Typography>
-      <Typography variant="body2" color="whiteText" sx={styles.headline}>
+      <Typography variant="body2" sx={styles.headline}>
         {event.headline}
       </Typography>
-      <Typography variant="body2" color="whiteText" sx={styles.dateTime}>
-        {event.date} {event.time}
+      <Typography variant="body2" sx={styles.dateTime}>
+        {formatShortDate(event.date)} {event.time}
       </Typography>
     </Box>
   );

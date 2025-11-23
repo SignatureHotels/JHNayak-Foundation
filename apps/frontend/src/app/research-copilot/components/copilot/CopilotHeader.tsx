@@ -6,12 +6,14 @@ import {
   IconButton,
   Stack,
   useTheme,
+  alpha,
 } from '@mui/material';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { SectionHeader } from '../../../../components/section-header';
 import { LoadingFallbackComponents } from '../../../../components';
 import { ICONS } from '../../utils/constants';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 // Lazy load modals
 const ShareReport = lazy(() => import('../share-report/ShareReport'));
@@ -19,18 +21,58 @@ const Download = lazy(() => import('../download/Download'));
 
 const useCopilotHeaderStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
   return {
     container: {
-      backgroundColor: themeColors.black,
-      padding: theme.spacing(2),
-      borderRadius: '8px',
+      ...commonStyles.backgroundColor(themeColors.black),
+      ...commonStyles.padding(2),
+      ...commonStyles.borderRadius(1),
+    },
+    rightComponentStack: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+    },
+    shareText: {
+      color: themeColors.white,
+      cursor: 'pointer',
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
+    },
+    downloadButton: {
+      ...commonStyles.backgroundColor(themeColors.white),
+      color: themeColors.textSecondary,
+      textTransform: 'none' as const,
+      '&:hover': {
+        ...commonStyles.backgroundColor(themeColors.black),
+        opacity: 0.9,
+      },
+    },
+    promptHeaderContainer: {
+      position: 'relative' as const,
+      ...commonStyles.mt(2),
+      ...commonStyles.mb(1),
+    },
+    promptTitle: {
+      color: themeColors.white,
+      fontSize: theme.typography.body1.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body1.fontWeight || 500,
+    },
+    iconButtonsStack: {
+      ...commonStyles.flexRowGap(1),
+      position: 'absolute' as const,
+      right: 0,
+      top: 0,
     },
     iconButton: {
       color: themeColors.white,
       '&:hover': {
-        backgroundColor: themeColors.black,
+        ...commonStyles.backgroundColor(themeColors.black),
       },
     },
+    iconColor: themeColors.white,
+    downloadIconColor: themeColors.lightBlue,
   };
 };
 
@@ -40,25 +82,17 @@ const CopilotHeader = () => {
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
 
   const rightComponent = (
-    <Stack direction="row" alignItems="center" spacing={2}>
+    <Stack direction="row" sx={styles.rightComponentStack}>
       <Typography
         variant="body2"
-        sx={{ color: themeColors.white, cursor: 'pointer' }}
+        sx={styles.shareText}
         onClick={() => setShareModalOpen(true)}
       >
         Share Report
       </Typography>
       <Button
         variant="contained"
-        sx={{
-          backgroundColor: themeColors.white,
-          color: themeColors.textSecondary,
-          textTransform: 'none',
-          '&:hover': {
-            backgroundColor: themeColors.black,
-            opacity: 0.9,
-          },
-        }}
+        sx={styles.downloadButton}
         onClick={() => setDownloadModalOpen(true)}
       >
         Download Report
@@ -74,36 +108,29 @@ const CopilotHeader = () => {
           rightComponent={rightComponent}
           innerHeader
         />
-        <Box position="relative" marginTop={2} marginBottom={1}>
-          <Typography
-            variant="body1"
-            sx={{ color: themeColors.white, fontSize: '16px', fontWeight: 500 }}
-          >
+        <Box sx={styles.promptHeaderContainer}>
+          <Typography variant="body1" sx={styles.promptTitle}>
             Enter Your Prompt
           </Typography>
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ position: 'absolute', right: 0, top: 0 }}
-          >
+          <Stack direction="row" sx={styles.iconButtonsStack}>
             <IconButton size="small" sx={styles.iconButton}>
-              <Icon path={ICONS.zoomIn} size={1} color={themeColors.white} />
+              <Icon path={ICONS.zoomIn} size={1} color={styles.iconColor} />
             </IconButton>
             <IconButton size="small" sx={styles.iconButton}>
-              <Icon path={ICONS.zoomOut} size={1} color={themeColors.white} />
+              <Icon path={ICONS.zoomOut} size={1} color={styles.iconColor} />
             </IconButton>
             <IconButton size="small" sx={styles.iconButton}>
               <Icon
                 path={ICONS.fitToScreen}
                 size={1}
-                color={themeColors.white}
+                color={styles.iconColor}
               />
             </IconButton>
             <IconButton size="small" sx={styles.iconButton}>
               <Icon
                 path={ICONS.fullscreen}
                 size={1}
-                color={themeColors.white}
+                color={styles.iconColor}
               />
             </IconButton>
           </Stack>

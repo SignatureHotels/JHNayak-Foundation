@@ -1,18 +1,18 @@
 // mock-data/reports-data.ts
 import { ReportsData } from '../utils/types';
-import { ComponentLabels, ComponentColors } from '../utils/constants';
+import { COMPONENT_LABELS, COMPONENT_COLORS } from '../utils/constants';
 
 export const reportsData: ReportsData = {
   company: {
-    name: ComponentLabels.MICROPORT,
+    name: COMPONENT_LABELS.MICROPORT,
     stockPrice: 'HKD 160',
   },
   categories: [
     {
       id: 'annual-report',
-      label: ComponentLabels.ANNUAL_REPORT,
+      label: COMPONENT_LABELS.ANNUAL_REPORT,
       iconInitials: 'AR',
-      iconColor: ComponentColors.ACTIVE_BORDER,
+      iconColor: COMPONENT_COLORS.ACTIVE_BORDER,
       subItems: [
         {
           id: 'annual-report-2024',
@@ -26,30 +26,30 @@ export const reportsData: ReportsData = {
     },
     {
       id: 'quarterly',
-      label: ComponentLabels.QUARTERLY,
+      label: COMPONENT_LABELS.QUARTERLY,
       iconInitials: 'MD',
-      iconColor: ComponentColors.ICON_ORANGE,
+      iconColor: COMPONENT_COLORS.ICON_ORANGE,
       isExpanded: true,
       subItems: [
         {
           id: 'earnings-summary',
-          label: ComponentLabels.EARNINGS_SUMMARY,
+          label: COMPONENT_LABELS.EARNINGS_SUMMARY,
         },
         {
           id: 'valuation-update',
-          label: ComponentLabels.VALUATION_UPDATE,
+          label: COMPONENT_LABELS.VALUATION_UPDATE,
         },
         {
           id: 'post-results-review',
-          label: ComponentLabels.POST_RESULTS_REVIEW,
+          label: COMPONENT_LABELS.POST_RESULTS_REVIEW,
         },
       ],
     },
     {
       id: 'monthly',
-      label: ComponentLabels.MONTHLY,
+      label: COMPONENT_LABELS.MONTHLY,
       iconInitials: 'SH',
-      iconColor: ComponentColors.ICON_PINK,
+      iconColor: COMPONENT_COLORS.ICON_PINK,
       subItems: [
         {
           id: 'monthly-summary',
@@ -63,9 +63,9 @@ export const reportsData: ReportsData = {
     },
     {
       id: 'weekly',
-      label: ComponentLabels.WEEKLY,
+      label: COMPONENT_LABELS.WEEKLY,
       iconInitials: 'WR',
-      iconColor: ComponentColors.ICON_PURPLE,
+      iconColor: COMPONENT_COLORS.ICON_PURPLE,
       subItems: [
         {
           id: 'weekly-report',
@@ -79,9 +79,9 @@ export const reportsData: ReportsData = {
     },
     {
       id: 'daily',
-      label: ComponentLabels.DAILY,
+      label: COMPONENT_LABELS.DAILY,
       iconInitials: 'DR',
-      iconColor: ComponentColors.ICON_PINK,
+      iconColor: COMPONENT_COLORS.ICON_PINK,
       subItems: [
         {
           id: 'daily-summary',

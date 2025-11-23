@@ -1,4 +1,4 @@
-import { Box, TextField, Typography, useTheme, alpha } from '@mui/material';
+import { Box, TextField, Typography, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
@@ -10,7 +10,6 @@ interface FormFieldProps {
 }
 
 const useFormFieldStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -26,7 +25,7 @@ const useFormFieldStyles = () => {
       },
       '& .MuiOutlinedInput-root': {
         backgroundColor: themeColors.grey1,
-        borderRadius: theme.spacing(1),
+        ...commonStyles.borderRadius(1),
         '& fieldset': {
           borderColor: alpha(themeColors.white, 0.1),
         },

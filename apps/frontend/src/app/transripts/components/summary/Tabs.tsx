@@ -1,7 +1,8 @@
-import { Box, Typography, Chip, useTheme } from '@mui/material';
-import { ComponentLabels, ComponentColors } from '../../utils/constants';
+import { Box, Typography, Chip, useTheme, alpha } from '@mui/material';
+import { COMPONENT_LABELS, COMPONENT_COLORS } from '../../utils/constants';
 import { TabType } from '../../utils/types';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 interface TabsProps {
   activeTab: TabType;
@@ -18,39 +19,45 @@ const useTabsStyles = () => {
       flexShrink: 0,
     },
     tab: (isActive: boolean) => ({
-      padding: `${theme.spacing(0.75)} ${theme.spacing(1.5)}`,
+      ...commonStyles.paddingY(0.75),
+      ...commonStyles.paddingX(1.5),
       cursor: 'pointer',
-      borderRadius: theme.spacing(0.5),
-      backgroundColor: isActive ? 'rgba(79, 195, 247, 0.15)' : 'transparent',
+      ...commonStyles.borderRadius(0.5),
+      backgroundColor: isActive
+        ? alpha(themeColors.lightBlue, 0.15)
+        : 'transparent',
       border: isActive
-        ? `1px solid ${ComponentColors.ICON_PRIMARY}`
+        ? `1px solid ${COMPONENT_COLORS.ICON_PRIMARY}`
         : '1px solid transparent',
-      display: 'flex',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
       transition: 'all 0.2s ease',
       '&:hover': {
         backgroundColor: isActive
-          ? 'rgba(79, 195, 247, 0.15)'
-          : 'rgba(255, 255, 255, 0.05)',
+          ? alpha(themeColors.lightBlue, 0.15)
+          : alpha(themeColors.white, 0.05),
       },
     }),
     tabText: (isActive: boolean) => ({
-      color: ComponentColors.ICON_PRIMARY,
-      fontSize: '14px',
-      fontWeight: isActive ? 600 : 400,
+      color: COMPONENT_COLORS.ICON_PRIMARY,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: isActive
+        ? theme.typography.h6.fontWeight
+        : theme.typography.body2.fontWeight,
       lineHeight: 1.5,
     }),
     aiChip: {
-      backgroundColor: ComponentColors.ICON_PRIMARY,
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '10px',
-      height: '20px',
-      fontWeight: 500,
-      borderRadius: theme.spacing(2.5),
+      backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      height: theme.spacing(2.5),
+      fontWeight: theme.typography.button.fontWeight,
+      ...commonStyles.borderRadius(2.5),
       '& .MuiChip-label': {
-        padding: '0 8px',
-        fontSize: '10px',
+        padding: `0 ${theme.spacing(1)}`,
+        fontSize: theme.typography.caption.fontSize,
       },
     },
   };
@@ -66,11 +73,11 @@ const Tabs = ({ activeTab, onTabClick }: TabsProps) => {
         onClick={() => onTabClick('summary')}
       >
         <Typography sx={styles.tabText(activeTab === 'summary')}>
-          {ComponentLabels.PRESENTATION}
+          {COMPONENT_LABELS.PRESENTATION}
         </Typography>
         {activeTab === 'summary' && (
           <Chip
-            label={ComponentLabels.AI_GENERATED}
+            label={COMPONENT_LABELS.AI_GENERATED}
             size="small"
             sx={styles.aiChip}
           />
@@ -81,7 +88,7 @@ const Tabs = ({ activeTab, onTabClick }: TabsProps) => {
         onClick={() => onTabClick('full-transcript')}
       >
         <Typography sx={styles.tabText(activeTab === 'full-transcript')}>
-          {ComponentLabels.QA}
+          {COMPONENT_LABELS.QA}
         </Typography>
       </Box>
     </Box>

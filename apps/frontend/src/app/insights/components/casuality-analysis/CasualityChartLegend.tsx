@@ -1,12 +1,10 @@
 import React from 'react';
 import { Box, Checkbox, FormControlLabel, Typography, useTheme } from '@mui/material';
 import {
-  ComponentColors,
   ChartConfig,
-  FontSizes,
-  FontWeights,
 } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 const useCasualityChartLegendStyles = () => {
   const theme = useTheme();
@@ -25,49 +23,49 @@ const useCasualityChartLegendStyles = () => {
       ...commonStyles.flexAlignCenter,
     },
     legendLine: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
     },
     legendLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     legendLineCausality1: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.CASUALITY_CHART.CAUSALITY_1_COLOR,
     },
     legendLineCausality2: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
     },
     legendLineCausality3: {
-      width: '20px',
+      width: theme.spacing(2.5),
       height: '2px',
       backgroundColor: ChartConfig.CASUALITY_CHART.CAUSALITY_3_COLOR,
     },
     checkbox: {
-      color: ComponentColors.TEXT_WHITE,
+      color: themeColors.white,
       '&.Mui-checked': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
       '& .MuiSvgIcon-root': {
-        color: ComponentColors.TEXT_WHITE,
-        backgroundColor: ComponentColors.BG_GREY1,
-        borderRadius: theme.spacing(0.5),
+        color: themeColors.white,
+        backgroundColor: themeColors.grey1,
+        ...commonStyles.borderRadius(0.5),
       },
       '&.Mui-checked .MuiSvgIcon-root': {
-        backgroundColor: ComponentColors.TEXT_WHITE,
-        color: ComponentColors.TEXT_BLACK,
+        backgroundColor: themeColors.white,
+        color: themeColors.black,
       },
     },
     checkboxLabel: {
       '& .MuiFormControlLabel-label': {
-        color: ComponentColors.TEXT_WHITE,
-        fontSize: FontSizes.OVERLAY_LABEL,
-        fontWeight: FontWeights.REGULAR,
+        color: themeColors.white,
+        fontSize: theme.typography.body2.fontSize || '14px',
+        fontWeight: theme.typography.body2.fontWeight || 400,
       },
     },
   };
@@ -105,7 +103,7 @@ const CasualityChartLegend: React.FC<CasualityChartLegendProps> = ({
         label={
           <Box sx={styles.legendItem}>
             <Box sx={styles.legendLineCausality1} />
-            <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+            <Typography variant="body2" sx={styles.legendLabel}>
               Causality 1
             </Typography>
           </Box>
@@ -123,7 +121,7 @@ const CasualityChartLegend: React.FC<CasualityChartLegendProps> = ({
         label={
           <Box sx={styles.legendItem}>
             <Box sx={styles.legendLineCausality2} />
-            <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+            <Typography variant="body2" sx={styles.legendLabel}>
               Causality 2
             </Typography>
           </Box>
@@ -141,7 +139,7 @@ const CasualityChartLegend: React.FC<CasualityChartLegendProps> = ({
         label={
           <Box sx={styles.legendItem}>
             <Box sx={styles.legendLineCausality3} />
-            <Typography variant="body2" color="whiteText" sx={styles.legendLabel}>
+            <Typography variant="body2" sx={styles.legendLabel}>
               Causality 3
             </Typography>
           </Box>

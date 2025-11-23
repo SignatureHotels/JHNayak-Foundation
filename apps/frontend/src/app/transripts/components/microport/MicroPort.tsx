@@ -1,6 +1,6 @@
 import { Box, Typography, useTheme } from '@mui/material';
 import { quarterlyReportsData } from '../../mock-data/quarterly-reports';
-import { ComponentColors } from '../../utils/constants';
+import { COMPONENT_COLORS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { QuarterlyReport } from '../../utils/types';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
@@ -17,19 +17,17 @@ const useMicroPortStyles = () => {
 
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(2),
       width: '360px',
       flexShrink: 0,
       height: '100%',
       minHeight: 0,
-      gap: theme.spacing(2),
-      ...commonStyles.backgroundColor(ComponentColors.BG_GREY1),
+      ...commonStyles.backgroundColor(COMPONENT_COLORS.BG_GREY1),
     },
     headerCard: {
-      ...commonStyles.backgroundColor(ComponentColors.BG_GREY2),
+      ...commonStyles.backgroundColor(COMPONENT_COLORS.BG_GREY2),
       ...commonStyles.padding(2),
-      borderRadius: theme.spacing(1),
+      ...commonStyles.borderRadius(1),
       cursor: 'default',
     },
     headerContent: {
@@ -37,58 +35,58 @@ const useMicroPortStyles = () => {
       ...commonStyles.flexAlignCenter,
     },
     companyIcon: {
-      width: '48px',
-      height: '48px',
+      width: theme.spacing(6),
+      height: theme.spacing(6),
       borderRadius: '50%',
-      backgroundColor: ComponentColors.TEXT_WHITE,
-      display: 'flex',
-      alignItems: 'center',
+      backgroundColor: COMPONENT_COLORS.TEXT_WHITE,
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       flexShrink: 0,
     },
     iconInner: {
-      width: '36px',
-      height: '36px',
+      width: theme.spacing(4.5),
+      height: theme.spacing(4.5),
       borderRadius: '50%',
-      backgroundColor: ComponentColors.BG_GREY1,
-      display: 'flex',
-      alignItems: 'center',
+      backgroundColor: COMPONENT_COLORS.BG_GREY1,
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
     },
     iconSquare: {
-      width: '24px',
-      height: '24px',
-      backgroundColor: ComponentColors.Q3_COLOR,
-      display: 'flex',
-      alignItems: 'center',
+      width: theme.spacing(3),
+      height: theme.spacing(3),
+      backgroundColor: COMPONENT_COLORS.Q3_COLOR,
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      borderRadius: theme.spacing(0.5),
+      ...commonStyles.borderRadius(0.5),
     },
     iconDiamond: {
-      width: '12px',
-      height: '12px',
-      backgroundColor: ComponentColors.PRICE_RED,
+      width: theme.spacing(1.5),
+      height: theme.spacing(1.5),
+      backgroundColor: COMPONENT_COLORS.PRICE_RED,
       transform: 'rotate(45deg)',
     },
     headerText: {
       ...commonStyles.flexColumnGap(0.5),
     },
     companyName: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '18px',
-      fontWeight: 600,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.h5.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h5.fontWeight,
       lineHeight: 1.25,
     },
     companyPrice: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '14px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
       lineHeight: 1.5,
     },
     reportsList: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(2),
+      ...commonStyles.flexColumnGap(2),
       flex: 1,
       overflowY: 'auto',
       // Hide scrollbar
@@ -107,15 +105,15 @@ const MicroPort = ({ selectedReport, onReportSelect }: MicroPortProps) => {
   const getQuarterColor = (quarter: string) => {
     switch (quarter) {
       case 'Q1':
-        return ComponentColors.Q1_COLOR;
+        return COMPONENT_COLORS.Q1_COLOR;
       case 'Q2':
-        return ComponentColors.Q2_COLOR;
+        return COMPONENT_COLORS.Q2_COLOR;
       case 'Q3':
-        return ComponentColors.Q3_COLOR;
+        return COMPONENT_COLORS.Q3_COLOR;
       case 'Q4':
-        return ComponentColors.Q4_COLOR;
+        return COMPONENT_COLORS.Q4_COLOR;
       default:
-        return ComponentColors.Q3_COLOR;
+        return COMPONENT_COLORS.Q3_COLOR;
     }
   };
 

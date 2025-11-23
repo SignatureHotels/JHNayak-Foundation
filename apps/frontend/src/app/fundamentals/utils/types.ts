@@ -21,6 +21,9 @@ export interface PriceChartData {
   currentPrice: number;
   priceChange: number;
   chartData: PriceChartDataPoint[];
+  years?: {
+    [year: number]: PriceChartDataPoint[];
+  };
 }
 
 export interface BarChartDataPoint {
@@ -33,6 +36,9 @@ export interface BarChartData {
   currentValue: number;
   valueChange: number;
   chartData: BarChartDataPoint[];
+  years?: {
+    [year: number]: BarChartDataPoint[];
+  };
 }
 
 export interface GroupedBarChartDataPoint {
@@ -45,6 +51,9 @@ export interface GroupedBarChartData {
   currentValue: number;
   valueChange: number;
   chartData: GroupedBarChartDataPoint[];
+  years?: {
+    [year: number]: GroupedBarChartDataPoint[];
+  };
 }
 
 export interface StackedBarChartDataPoint {
@@ -55,6 +64,9 @@ export interface StackedBarChartDataPoint {
 
 export interface StackedBarChartData {
   chartData: StackedBarChartDataPoint[];
+  years?: {
+    [year: number]: StackedBarChartDataPoint[];
+  };
 }
 
 export interface EarningsOutlookPeriod {

@@ -2,11 +2,12 @@ import { useRef, useCallback, useEffect } from 'react';
 import { Box, Typography, IconButton, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
 import {
-  ComponentIcons,
-  ComponentLabels,
-  ComponentColors,
+  COMPONENT_ICONS,
+  COMPONENT_LABELS,
+  COMPONENT_COLORS,
 } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { formatTime } from '../../../../utils';
 
 interface MediaPlayerProps {
   title: string;
@@ -20,12 +21,6 @@ interface MediaPlayerProps {
   onDraggingChange: (dragging: boolean) => void;
 }
 
-const formatTime = (seconds: number): string => {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, '0')}`;
-};
-
 const useMediaPlayerStyles = () => {
   const theme = useTheme();
   const commonStyles = useCommonStyles();
@@ -36,52 +31,45 @@ const useMediaPlayerStyles = () => {
       flexShrink: 0,
     },
     playerContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1.5),
+      ...commonStyles.flexColumnGap(1.5),
     },
     topRow: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(2),
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
     },
     leftSection: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1.5),
+      ...commonStyles.flexColumnGap(1.5),
       flexShrink: 0,
-      alignItems: 'flex-start',
+      ...commonStyles.flexAlignStart,
     },
     playButton: {
-      width: '48px',
-      height: '48px',
+      width: theme.spacing(6),
+      height: theme.spacing(6),
       borderRadius: '50%',
-      backgroundColor: ComponentColors.ICON_PRIMARY,
-      color: ComponentColors.TEXT_WHITE,
+      backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
+      color: COMPONENT_COLORS.TEXT_WHITE,
       padding: 0,
       flexShrink: 0,
       '&:hover': {
-        backgroundColor: ComponentColors.ICON_PRIMARY,
+        backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
         opacity: 0.9,
       },
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: COMPONENT_COLORS.TEXT_WHITE,
       },
     },
     playerTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '16px',
-      fontWeight: 500,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.h6.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.button.fontWeight,
       lineHeight: 1.5,
       textAlign: 'left',
       whiteSpace: 'nowrap',
     },
     playerContent: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
       flex: 1,
       minWidth: 0,
     },
@@ -92,22 +80,22 @@ const useMediaPlayerStyles = () => {
     },
     progressBar: {
       width: '100%',
-      height: '4px',
-      backgroundColor: ComponentColors.BG_GREY2,
-      borderRadius: theme.spacing(0.5),
+      height: theme.spacing(0.5),
+      backgroundColor: COMPONENT_COLORS.BG_GREY2,
+      ...commonStyles.borderRadius(0.5),
       cursor: 'pointer',
       position: 'relative',
       transition: 'background-color 0.2s ease, height 0.2s ease',
       '&:hover': {
-        height: '6px',
-        backgroundColor: ComponentColors.ICON_PRIMARY,
+        height: theme.spacing(0.75),
+        backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
       },
     },
     progressFill: (percentage: number) => ({
       width: `${percentage}%`,
       height: '100%',
-      backgroundColor: ComponentColors.ICON_PRIMARY,
-      borderRadius: theme.spacing(0.5),
+      backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
+      ...commonStyles.borderRadius(0.5),
       position: 'absolute',
       left: 0,
       top: 0,
@@ -118,27 +106,28 @@ const useMediaPlayerStyles = () => {
       left: `calc(${percentage}% - 6px)`,
       top: '50%',
       transform: 'translateY(-50%)',
-      width: '12px',
-      height: '12px',
+      width: theme.spacing(1.5),
+      height: theme.spacing(1.5),
       borderRadius: '50%',
-      backgroundColor: ComponentColors.ICON_PRIMARY,
+      backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
       cursor: 'grab',
-      border: `2px solid ${ComponentColors.TEXT_WHITE}`,
+      border: `2px solid ${COMPONENT_COLORS.TEXT_WHITE}`,
       zIndex: 1,
       '&:active': {
         cursor: 'grabbing',
       },
     }),
     timeIndicator: {
-      display: 'flex',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
       flexShrink: 0,
-      marginLeft: theme.spacing(1),
+      ...commonStyles.ml(1),
     },
     timeText: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.caption.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight,
       whiteSpace: 'nowrap',
     },
   };
@@ -222,7 +211,7 @@ const MediaPlayer = ({
         <Box sx={styles.topRow}>
           <IconButton sx={styles.playButton} onClick={onPlayPause}>
             <Icon
-              path={isPlaying ? ComponentIcons.PAUSE : ComponentIcons.PLAY}
+              path={isPlaying ? COMPONENT_ICONS.PAUSE : COMPONENT_ICONS.PLAY}
               size={1.5}
             />
           </IconButton>
@@ -251,7 +240,7 @@ const MediaPlayer = ({
         </Box>
         <Box sx={styles.leftSection}>
           <Typography sx={styles.playerTitle}>
-            {title} {ComponentLabels.EARNINGS_CALL}
+            {title} {COMPONENT_LABELS.EARNINGS_CALL}
           </Typography>
         </Box>
       </Box>

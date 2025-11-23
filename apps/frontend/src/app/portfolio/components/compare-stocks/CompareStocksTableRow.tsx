@@ -24,26 +24,44 @@ const useCompareStocksTableRowStyles = () => {
     },
     metricCell: {
       color: themeColors.white,
-      padding: theme.spacing(1.5, 2),
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1.5),
       whiteSpace: 'nowrap' as const,
     },
+    metricText: {
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
+    },
     valueCell: {
-      padding: theme.spacing(1.5, 2),
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1.5),
       whiteSpace: 'nowrap' as const,
       textAlign: 'center' as const,
     },
     valueText: {
       color: themeColors.green,
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
     },
     noDataText: {
       color: alpha(themeColors.white, 0.5),
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
     },
     industryCell: {
-      padding: theme.spacing(1.5, 2),
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1.5),
       whiteSpace: 'nowrap' as const,
     },
     industryText: {
       color: alpha(themeColors.white, 0.6),
+      fontSize: theme.typography.body2.fontSize,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight,
     },
   };
 };
@@ -57,7 +75,9 @@ const CompareStocksTableRow = ({
   return (
     <TableRow sx={styles.bodyRow}>
       <TableCell sx={styles.metricCell}>
-        <Typography variant="body2">{metric.label}</Typography>
+        <Typography variant="body2" sx={styles.metricText}>
+          {metric.label}
+        </Typography>
       </TableCell>
       {stocks.map((stock, index) => {
         const value = stock.comparisonMetrics?.[metric.key] ?? null;

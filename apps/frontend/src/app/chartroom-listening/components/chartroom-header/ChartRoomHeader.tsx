@@ -1,35 +1,31 @@
 import React, { useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { useNavigate } from 'react-router';
 import Icon from '@mdi/react';
 import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SharedSectionHeader from '../../../../components/section-header/SectionHeader';
-import {
-  ComponentIcons,
-  ComponentLabels,
-  ComponentColors,
-} from '../../utils/constants';
+import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 const useSectionHeaderStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
-      backgroundColor: themeColors.grey2,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
+      ...commonStyles.backgroundColor(themeColors.grey2),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.borderRadius(1),
       padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
-      marginBottom: theme.spacing(0.2),
-      marginTop: theme.spacing(0.1),
+      ...commonStyles.mb(0.2),
+      ...commonStyles.mt(0.1),
     },
     leftSection: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
       cursor: 'pointer',
       flexShrink: 0,
       '&:hover': {
@@ -37,24 +33,21 @@ const useSectionHeaderStyles = () => {
       },
     },
     backIcon: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
+      ...commonStyles.flexAlignCenter,
       '& svg': {
-        color: ComponentColors.TEXT_WHITE,
+        color: themeColors.white,
       },
     },
     title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '20px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.h4.fontSize || '20px',
+      fontWeight: theme.typography.h4.fontWeight || 600,
       lineHeight: 1.25,
     },
     rightSection: {
-      display: 'flex',
-      alignItems: 'center',
-      minWidth: '300px',
-      maxWidth: '400px',
+      ...commonStyles.flexAlignCenter,
+      minWidth: theme.spacing(37.5), // 300px / 8 = 37.5
+      maxWidth: theme.spacing(50), // 400px / 8 = 50
       flexShrink: 0,
       justifyContent: 'flex-end',
     },
@@ -72,7 +65,7 @@ const SectionHeader = () => {
 
   const handleSearch = () => {
     // Handle search logic
-    console.log('Searching for:', searchValue);
+    // TODO: Implement search functionality
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -84,10 +77,10 @@ const SectionHeader = () => {
   const leftComponent = (
     <Box sx={styles.leftSection} onClick={handleBack}>
       <Box sx={styles.backIcon}>
-        <Icon path={ComponentIcons.ARROW_LEFT} size={1} />
+        <Icon path={COMPONENT_ICONS.ARROW_LEFT} size={1} />
       </Box>
       <Typography variant="h5" sx={styles.title}>
-        {ComponentLabels.CHATROOM_LISTENING}
+        {COMPONENT_LABELS.CHATROOM_LISTENING}
       </Typography>
     </Box>
   );
@@ -95,13 +88,13 @@ const SectionHeader = () => {
   const rightComponent = (
     <Box sx={styles.rightSection}>
       <SearchField
-        placeholder={ComponentLabels.SEARCH_STOCK}
+        placeholder={COMPONENT_LABELS.SEARCH_STOCK}
         value={searchValue}
         onChange={setSearchValue}
         onKeyDown={handleKeyDown}
         onRightIconClick={handleSearch}
-        rightIcon={ComponentIcons.ARROW_RIGHT}
-        rightIconColor={ComponentColors.TEXT_WHITE}
+        rightIcon={COMPONENT_ICONS.ARROW_RIGHT}
+        rightIconColor={themeColors.white}
       />
     </Box>
   );

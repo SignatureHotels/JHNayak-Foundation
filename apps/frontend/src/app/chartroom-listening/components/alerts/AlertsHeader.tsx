@@ -1,7 +1,12 @@
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
-import { useTheme } from '@mui/material';
-import { ComponentIcons, ComponentLabels, ComponentColors } from '../../utils/constants';
+import {
+  COMPONENT_ICONS,
+  COMPONENT_LABELS,
+  COMPONENT_COLORS,
+} from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface AlertsHeaderProps {
   totalAlerts: number;
@@ -9,50 +14,44 @@ interface AlertsHeaderProps {
 
 const useAlertsHeaderStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     header: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
       padding: theme.spacing(1.5, 2),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     headerLeft: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
     alertIconContainer: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      width: '20px',
-      height: '20px',
+      ...commonStyles.flexAlignCenter,
+      width: theme.spacing(2.5),
+      height: theme.spacing(2.5),
     },
     headerTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 600,
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize || '14px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
       lineHeight: 1.5,
     },
     headerRight: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
     alertsCount: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '12px',
-      fontWeight: 400,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: theme.typography.body2.fontSize || '12px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
     },
     separator: {
       width: '1px',
-      height: '12px',
-      backgroundColor: ComponentColors.BORDER_DEFAULT,
+      height: theme.spacing(1.5),
+      backgroundColor: alpha(themeColors.white, 0.1),
     },
   };
 };
@@ -65,18 +64,18 @@ const AlertsHeader = ({ totalAlerts }: AlertsHeaderProps) => {
       <Box sx={styles.headerLeft}>
         <Box sx={styles.alertIconContainer}>
           <Icon
-            path={ComponentIcons.ALERT}
+            path={COMPONENT_ICONS.ALERT}
             size={0.9}
-            color={ComponentColors.TEXT_WHITE}
+            color={themeColors.white}
           />
         </Box>
         <Typography sx={styles.headerTitle}>
-          {ComponentLabels.ALERT}
+          {COMPONENT_LABELS.ALERT}
         </Typography>
       </Box>
       <Box sx={styles.headerRight}>
         <Typography sx={styles.alertsCount}>
-          {totalAlerts} {ComponentLabels.ALERTS}
+          {totalAlerts} {COMPONENT_LABELS.ALERTS}
         </Typography>
         <Box sx={styles.separator} />
       </Box>
@@ -85,4 +84,3 @@ const AlertsHeader = ({ totalAlerts }: AlertsHeaderProps) => {
 };
 
 export default AlertsHeader;
-

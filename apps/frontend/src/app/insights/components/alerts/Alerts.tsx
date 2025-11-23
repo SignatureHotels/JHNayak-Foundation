@@ -1,8 +1,9 @@
 import { Box, useTheme } from '@mui/material';
 import { alertsData } from '../../mock-data/alerts';
-import { ComponentColors, ComponentLabels } from '../../utils/constants';
+import { COMPONENT_COLORS, COMPONENT_LABELS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 import { SectionHeader } from '../../../../components/section-header';
 import AlertCard from './AlertCard';
 
@@ -12,15 +13,15 @@ const useAlertsStyles = () => {
 
   return {
     container: {
-      ...commonStyles.backgroundColor(ComponentColors.BG_BLACK),
+      ...commonStyles.backgroundColor(themeColors.black),
       flex: 1,
       minHeight: 0,
-      width: '320px',
+      width: '100%',
       maxHeight: '880px',
       overflowY: 'auto',
-      padding: theme.spacing(2),
-      borderRadius: theme.spacing(1.5),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
+      ...commonStyles.padding(2),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       // Hide scrollbar for Chrome, Safari and Opera
       '&::-webkit-scrollbar': {
         display: 'none',
@@ -31,7 +32,7 @@ const useAlertsStyles = () => {
     },
     divider: {
       height: '1px',
-      ...commonStyles.backgroundColor(ComponentColors.BORDER_DEFAULT),
+      ...commonStyles.backgroundColor(COMPONENT_COLORS.BORDER_DEFAULT),
       ...commonStyles.my(2),
     },
     alertsList: {
@@ -45,7 +46,7 @@ const Alerts = () => {
 
   return (
     <CardLayout variant="black" sx={styles.container}>
-      <SectionHeader title={ComponentLabels.ALERTS} innerHeader />
+      <SectionHeader title={COMPONENT_LABELS.ALERTS} innerHeader />
       <Box sx={styles.divider} />
       <Box sx={styles.alertsList}>
         {alertsData.map((alert, index) => (

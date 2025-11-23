@@ -1,7 +1,8 @@
-import { Box, Chip } from '@mui/material';
+import { Box, Chip, useTheme, alpha } from '@mui/material';
 import Icon from '@mdi/react';
-import { useTheme } from '@mui/material';
-import { ComponentIcons, ComponentColors } from '../../utils/constants';
+import { COMPONENT_ICONS, COMPONENT_COLORS } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
 interface ActiveFilter {
   id: string;
@@ -15,28 +16,27 @@ interface ActiveFiltersProps {
 
 const useActiveFiltersStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     activeFiltersContainer: {
-      display: 'flex',
-      flexDirection: 'row',
+      ...commonStyles.flexRowGap(1),
       flexWrap: 'wrap',
-      gap: theme.spacing(1),
     },
     activeFilterChip: {
-      backgroundColor: ComponentColors.BG_GREY1,
-      color: ComponentColors.TEXT_WHITE,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      fontSize: '12px',
-      height: '24px',
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      color: themeColors.white,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      fontSize: theme.typography.body2.fontSize || '12px',
+      height: theme.spacing(3),
       '& .MuiChip-label': {
         padding: '0 8px',
       },
       '& .MuiChip-deleteIcon': {
-        color: ComponentColors.TEXT_WHITE,
-        fontSize: '16px',
+        color: themeColors.white,
+        fontSize: theme.spacing(2),
         '&:hover': {
-          color: ComponentColors.TEXT_WHITE,
+          color: themeColors.white,
           opacity: 0.7,
         },
       },
@@ -58,7 +58,7 @@ const ActiveFilters = ({ filters, onRemove }: ActiveFiltersProps) => {
           key={filter.id}
           label={filter.label}
           onDelete={() => onRemove(filter.id)}
-          deleteIcon={<Icon path={ComponentIcons.CLOSE} size={0.75} />}
+          deleteIcon={<Icon path={COMPONENT_ICONS.CLOSE} size={0.75} />}
           sx={styles.activeFilterChip}
         />
       ))}

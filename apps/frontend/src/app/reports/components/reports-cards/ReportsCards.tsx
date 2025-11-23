@@ -1,18 +1,17 @@
 import { useState } from 'react';
-import { Box, useTheme } from '@mui/material';
+import { Box } from '@mui/material';
 import { reportsData } from '../../mock-data/reports-data';
 import { ReportCategory } from '../../utils/types';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import CompanyCard from './CompanyCard';
 import ReportCategoryCard from './ReportCategoryCard';
 
 const useReportsCardsStyles = () => {
-  const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1),
+      ...commonStyles.flexColumnGap(1),
       width: '320px',
       maxWidth: '320px',
       flexShrink: 0,

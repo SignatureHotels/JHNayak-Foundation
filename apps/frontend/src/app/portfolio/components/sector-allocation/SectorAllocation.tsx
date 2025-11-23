@@ -4,7 +4,7 @@ import SectorAllocationChart from './SectorAllocationChart';
 
 const SectorAllocation = () => {
   return (
-    <CardLayout height={'100%'}>
+    <CardLayout height="100%">
       <SectionHeader title="Sector Allocation" innerHeader />
       <SectorAllocationChart />
     </CardLayout>
