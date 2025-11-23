@@ -2,6 +2,7 @@ import { Box, Chip, Typography, useTheme } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { UpcomingEarningData } from '../../utils/types';
+import { formatShortDate, formatCurrency } from '../../../../utils';
 
 const useUpcomingEarningCardStyles = () => {
   const theme = useTheme();
@@ -48,7 +49,7 @@ const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
               {upcomingEarning.ticker}
             </Typography>
             <Chip
-              label={`$${upcomingEarning.estimatedEarnings}T`}
+              label={`${formatCurrency(upcomingEarning.estimatedEarnings, 2)}T`}
               variant="outlined"
               color="greyChip"
               size="small"
@@ -60,14 +61,14 @@ const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
         </Box>
         <Box sx={styles.infoContainer}>
           <Typography variant="body2" color="textSecondary">
-            {upcomingEarning.date.toLocaleDateString()}
+            {formatShortDate(upcomingEarning.date)}
           </Typography>
           <Box sx={styles.estimatedEarnings}>
             <Typography variant="body2" color="textSecondary">
               Est:
             </Typography>
             <Typography variant="body2" color="whiteText">
-              ${upcomingEarning.estimatedEarnings}
+              {formatCurrency(upcomingEarning.estimatedEarnings, 2)}
             </Typography>
           </Box>
         </Box>

@@ -4,6 +4,7 @@ import { AgCartesianChartOptions } from 'ag-charts-community';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { BarChartData } from '../../utils/types';
+import { formatCurrency, formatPercentageChange } from '../../../../utils';
 
 const useBaseBarChartStyles = () => {
   const theme = useTheme();
@@ -174,14 +175,14 @@ const BaseBarCharts = ({
         <Typography sx={styles.title}>{title}</Typography>
         <Box sx={styles.valueInfo}>
           <Typography sx={styles.valueText}>
-            ${currentValue.toFixed(2)}
+            {formatCurrency(currentValue, 2)}
           </Typography>
           <Typography
             sx={
               valueChange >= 0 ? styles.valueChange : styles.valueChangeNegative
             }
           >
-            {Math.abs(valueChange)}%{valueChange >= 0 ? '↑' : '↓'}
+            {formatPercentageChange(valueChange, 1)}{valueChange >= 0 ? '↑' : '↓'}
           </Typography>
         </Box>
       </Box>

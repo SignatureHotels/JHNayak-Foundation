@@ -134,7 +134,7 @@ const ProjectionChart = () => {
           color: alpha(themeColors.white, 0.7),
           fontSize: 12,
           formatter: (params: { value: number }) => {
-            return `$${params.value}`;
+            return formatCurrency(params.value, 0);
           },
         },
         min: 100,

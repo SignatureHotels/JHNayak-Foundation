@@ -10,8 +10,8 @@ export const useSearchFieldStyles = () => {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
       padding: `${theme.spacing(0.5)} ${theme.spacing(1)} !important`,
-      height: '36px',
-      minHeight: '36px',
+      height: theme.spacing(4.5), // 36px
+      minHeight: theme.spacing(4.5), // 36px
     },
     leftIcon: {
       color: themeColors.textSecondary,
@@ -47,8 +47,8 @@ export const useSearchFieldStyles = () => {
       borderRadius: theme.spacing(0.75),
       padding: theme.spacing(0.5),
       minWidth: 'auto',
-      width: '32px',
-      height: '32px',
+      width: theme.spacing(4), // 32px
+      height: theme.spacing(4), // 32px
       '&:disabled': {
         color: themeColors.textSecondary,
         backgroundColor: themeColors.grey2,

@@ -3,6 +3,7 @@ import CardLayout from '../../../../components/card-layout/CardLayout';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { companyInsiderTradingData } from '../../mock-data/company-insider-trading-data';
+import { formatCurrency, formatNumber, formatCurrencyCompact } from '../../../../utils';
 
 const useCompanyInsiderStyles = () => {
   const theme = useTheme();
@@ -60,23 +61,6 @@ const CompanyInsider = () => {
   const styles = useCompanyInsiderStyles();
   const { transactions } = companyInsiderTradingData;
 
-  const formatPrice = (price: number) => {
-    return `$${price.toFixed(2)}`;
-  };
-
-  const formatTransacted = (transacted: number) => {
-    return transacted.toLocaleString();
-  };
-
-  const formatValue = (value: number) => {
-    if (value >= 1000000) {
-      return `$${(value / 1000000).toFixed(1)}M`;
-    } else if (value >= 1000) {
-      return `$${(value / 1000).toFixed(1)}k`;
-    }
-    return `$${value}`;
-  };
-
   return (
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.content}>
@@ -125,13 +109,13 @@ const CompanyInsider = () => {
                   </Typography>
                 </Box>
                 <Box component="td" sx={styles.tableCell}>
-                  {formatPrice(transaction.price)}
+                  {formatCurrency(transaction.price, 2)}
                 </Box>
                 <Box component="td" sx={styles.tableCell}>
-                  {formatTransacted(transaction.transacted)}
+                  {formatNumber(transaction.transacted)}
                 </Box>
                 <Box component="td" sx={styles.tableCell}>
-                  {formatValue(transaction.value)}
+                  {formatCurrencyCompact(transaction.value)}
                 </Box>
               </Box>
             ))}

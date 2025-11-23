@@ -4,6 +4,7 @@ import { Box, Stack, Typography, useTheme } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 import { AlertData } from '../../utils/types';
+import { formatShortDate } from '../../../../utils';
 
 const useAlertsCardStyles = () => {
   const theme = useTheme();
@@ -44,7 +45,7 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
           {alert.source}
         </Typography>
         <Typography variant="body2" color="textSecondary">
-          {alert.date.toLocaleDateString()}
+          {formatShortDate(alert.date)}
         </Typography>
       </Stack>
       <Stack direction="row" sx={styles.titleStack}>

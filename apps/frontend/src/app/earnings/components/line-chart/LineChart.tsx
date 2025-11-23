@@ -2,6 +2,7 @@ import { Box, alpha } from '@mui/material';
 import { COMPONENT_COLORS, CHART_CONFIG } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { formatNumber } from '../../../../utils';
 
 export interface ChartDataPoint {
   label: string;
@@ -93,7 +94,7 @@ const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
   const numLabels = CHART_CONFIG.LINE_CHART.NUM_Y_LABELS;
   for (let i = 0; i <= numLabels; i++) {
     const value = minValue + (valueRange * i) / numLabels;
-    yAxisLabels.push(value.toFixed(1));
+    yAxisLabels.push(formatNumber(value, 1));
   }
 
   return (

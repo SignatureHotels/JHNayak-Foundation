@@ -3,6 +3,7 @@ import CardLayout from '../../../../components/card-layout/CardLayout';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { companyProfileData } from '../../mock-data/company-profile-data';
+import { formatNumber } from '../../../../utils';
 
 const useCompanyProfileStyles = () => {
   const theme = useTheme();
@@ -92,10 +93,6 @@ const CompanyProfile = () => {
     description,
   } = companyProfileData;
 
-  const formatEmployees = (count: number) => {
-    return count.toLocaleString();
-  };
-
   return (
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.content}>
@@ -130,7 +127,7 @@ const CompanyProfile = () => {
               Full Time Employees:
             </Typography>
             <Typography sx={styles.detailValue}>
-              {formatEmployees(fullTimeEmployees)}
+              {formatNumber(fullTimeEmployees)}
             </Typography>
           </Box>
           <Box sx={styles.detailRow}>

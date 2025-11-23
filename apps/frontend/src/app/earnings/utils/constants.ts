@@ -76,6 +76,8 @@ export const COMPONENT_LABELS = {
   Q4_2025_EARNINGS: 'Q4 2025 Earnings',
   Q3_2025_EARNINGS: 'Q3 2025 Earnings',
   IN_DAYS: 'days',
+  VIEW_LAST_TRANSCRIPT: 'View Last Transcript',
+  PREVIOUS_EARNINGS: 'Previous Earnings',
 } as const;
 
 // ==================== COUNTRIES ====================

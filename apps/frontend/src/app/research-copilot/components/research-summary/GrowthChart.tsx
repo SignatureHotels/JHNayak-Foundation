@@ -4,6 +4,7 @@ import { themeColors } from '../../../../theme/palette';
 import { researchSummaryData } from '../../dummy-data/research-data';
 import { COMPONENT_LABELS, CHART_CONFIG, CHART_COLORS } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { formatNumber } from '../../../../utils';
 
 interface BarData {
   year: string;
@@ -173,7 +174,7 @@ const GrowthChart: React.FC<GrowthChartProps> = ({
                       styles.valueLabelPosition(labelPosition),
                     ]}
                   >
-                    {item.value}M
+                    {formatNumber(item.value)}M
                   </Typography>
                   <Box sx={styles.bar(height)} />
                   <Typography

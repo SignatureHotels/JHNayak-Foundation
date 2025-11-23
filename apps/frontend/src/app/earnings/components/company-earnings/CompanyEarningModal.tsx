@@ -3,19 +3,20 @@ import {
   Dialog,
   DialogContent,
   Box,
-  Typography,
   Button,
   Chip,
   useTheme,
   alpha,
 } from '@mui/material';
-import { CompanyEarningsInfo } from './CompanyEarningsData';
+import { CompanyEarningsInfo } from './companyearningsdata';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 import { COMPONENT_COLORS, COMPONENT_LABELS } from '../../utils/constants';
 import StockHeader from './StockHeader';
 import EarningsForecast from './EarningsForecast';
 import ChartSection from './ChartSection';
+import CurrentEarnings from './CurrentEarnings';
+import PreviousEarningsList from './PreviousEarningsList';
 
 interface CompanyEarningModalProps {
   open: boolean;
@@ -40,8 +41,8 @@ const useCompanyEarningModalStyles = () => {
     dialogPaper: {
       ...commonStyles.backgroundColor(themeColors.black),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      width: '400px',
-      maxWidth: '400px',
+      width: '600px',
+      maxWidth: '600px',
       height: '100vh',
       maxHeight: '100vh',
       margin: 0,
@@ -58,7 +59,13 @@ const useCompanyEarningModalStyles = () => {
     separator: {
       width: '100%',
       height: '1px',
-      backgroundImage: `repeating-linear-gradient(to right, ${alpha(themeColors.lightBlue, 0.5)} 0px, ${alpha(themeColors.lightBlue, 0.5)} 2px, transparent 2px, transparent 4px)`,
+      backgroundImage: `repeating-linear-gradient(to right, ${alpha(
+        themeColors.lightBlue,
+        0.5
+      )} 0px, ${alpha(
+        themeColors.lightBlue,
+        0.5
+      )} 2px, transparent 2px, transparent 4px)`,
       ...commonStyles.my(2),
     },
     watchButtonContainer: {
@@ -97,21 +104,6 @@ const useCompanyEarningModalStyles = () => {
         ...commonStyles.paddingY(0),
       },
     },
-    previousEarningsContainer: {
-      ...commonStyles.flexColumnGap(0.5),
-    },
-    previousEarningsTitle: {
-      color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight,
-    },
-    previousEarningsDate: {
-      color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight,
-    },
   };
 };
 
@@ -129,6 +121,7 @@ const CompanyEarningModal = ({
     priceChange,
     priceChangePercent,
     nextEarnings,
+    currentEarnings,
     previousEarnings,
     quarters,
     revenueEstimate,
@@ -192,20 +185,11 @@ const CompanyEarningModal = ({
 
         <Box sx={styles.separator} />
 
-        <Box sx={styles.previousEarningsContainer}>
-          <Typography
-            variant="body1"
-            sx={styles.previousEarningsTitle}
-          >
-            {COMPONENT_LABELS.Q3_2025_EARNINGS}
-          </Typography>
-          <Typography
-            variant="body2"
-            sx={styles.previousEarningsDate}
-          >
-            {previousEarnings.date}
-          </Typography>
-        </Box>
+        {currentEarnings && <CurrentEarnings earnings={currentEarnings} />}
+
+        <Box sx={styles.separator} />
+
+        <PreviousEarningsList earnings={previousEarnings} />
       </DialogContent>
     </Dialog>
   );

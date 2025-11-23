@@ -4,6 +4,7 @@ import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_ICONS, COMPONENT_COLORS } from '../../utils/constants';
 import { StockCard } from '../../../mock-data/StockData';
+import { formatCurrency, formatPercentageChange, formatAmount } from '../../../../utils';
 
 interface StockHeaderProps {
   stock: StockCard;
@@ -96,11 +97,8 @@ const StockHeader = ({
   const styles = useStockHeaderStyles();
 
   const priceChangeFormatted =
-    priceChange >= 0 ? `+${priceChange.toFixed(2)}` : priceChange.toFixed(2);
-  const priceChangePercentFormatted =
-    priceChangePercent >= 0
-      ? `+${priceChangePercent.toFixed(2)}%`
-      : `${priceChangePercent.toFixed(2)}%`;
+    priceChange >= 0 ? `+${formatAmount(priceChange, 2)}` : formatAmount(priceChange, 2);
+  const priceChangePercentFormatted = formatPercentageChange(priceChangePercent, 2);
 
   return (
     <Box sx={styles.headerContainer}>
@@ -117,7 +115,7 @@ const StockHeader = ({
           </Typography>
           <Box sx={styles.priceContainer}>
             <Typography variant="body1" sx={styles.priceText}>
-              ${currentPrice.toFixed(2)}
+              {formatCurrency(currentPrice, 2)}
             </Typography>
             <Typography
               variant="body2"

@@ -4,6 +4,7 @@ import { mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { formatPercentageChange, formatPercentageFromDecimal } from '../../../../utils';
 
 interface PriceCellRendererProps extends ICellRendererParams {
   value: number;
@@ -29,9 +30,8 @@ const PriceCellRenderer = ({ value }: PriceCellRendererProps) => {
   // Format as percentage: if value is between -1 and 1, treat as decimal (0.024 = 2.4%)
   // Otherwise treat as percentage points already (56.89 = 56.9%)
   const formattedValue = Math.abs(value) < 1 && value !== 0
-    ? `${(value * 100).toFixed(1)}%` 
-    : `${value.toFixed(1)}%`;
-  const displayValue = isPositive ? `+${formattedValue}` : formattedValue;
+    ? formatPercentageFromDecimal(value, 1)
+    : formatPercentageChange(value, 1);
   
   return (
     <Box sx={styles.root}>
@@ -41,7 +41,7 @@ const PriceCellRenderer = ({ value }: PriceCellRendererProps) => {
         color={styles.iconColor}
       />
       <Typography variant="body1" color={styles.textColor}>
-        {displayValue}
+        {formattedValue}
       </Typography>
     </Box>
   );

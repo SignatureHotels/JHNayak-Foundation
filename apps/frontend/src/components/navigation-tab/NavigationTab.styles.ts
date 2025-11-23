@@ -1,35 +1,41 @@
-import { useTheme } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { themeColors } from '../../theme/palette';
+import { useCommonStyles } from '../../assets/styles/commonStyles';
 
 export const useNavigationTabStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
+  
   return {
     root: {
       backgroundColor: themeColors.black,
       width: '100%',
     },
     container: {
-      display: 'flex',
-      gap: theme.spacing(2),
-      paddingY: theme.spacing(1.5),
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.paddingY(1.5),
     },
     flexContainer: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
       width: '100%',
     },
     tabButton: {
-      padding: `${theme.spacing(1)} ${theme.spacing(2)}`,
-      borderRadius: theme.spacing(0.75),
+      padding: `${theme.spacing(1.5)} ${theme.spacing(3)}`,
+      minHeight: theme.spacing(5), // 40px
+      ...commonStyles.borderRadius(0.75),
       border: '1px solid transparent',
       backgroundColor: 'transparent',
       cursor: 'pointer',
-      position: 'relative',
+      position: 'relative' as const,
       minWidth: 'auto',
-      textTransform: 'none',
+      textTransform: 'none' as const,
+      fontSize: (theme.typography.body1.fontSize || '16px') as string,
+      fontWeight: (theme.typography.body1.fontWeight || 400) as number,
+      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+        backgroundColor: alpha(themeColors.white, 0.05),
       },
     },
     activeTabButton: {

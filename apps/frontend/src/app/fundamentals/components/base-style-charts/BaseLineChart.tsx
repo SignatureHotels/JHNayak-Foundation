@@ -4,6 +4,7 @@ import { AgCartesianChartOptions } from 'ag-charts-community';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { PriceChartData } from '../../utils/types';
+import { formatCurrency, formatPercentageChange } from '../../../../utils';
 
 const useBaseChartStyles = () => {
   const theme = useTheme();
@@ -167,14 +168,14 @@ const BaseChart = ({
         <Typography sx={styles.title}>{title}</Typography>
         <Box sx={styles.priceInfo}>
           <Typography sx={styles.priceValue}>
-            ${currentPrice.toFixed(2)}
+            {formatCurrency(currentPrice, 2)}
           </Typography>
           <Typography
             sx={
               priceChange >= 0 ? styles.priceChange : styles.priceChangeNegative
             }
           >
-            {Math.abs(priceChange)}%{priceChange >= 0 ? '↑' : '↓'}
+            {formatPercentageChange(priceChange, 1)}{priceChange >= 0 ? '↑' : '↓'}
           </Typography>
         </Box>
       </Box>

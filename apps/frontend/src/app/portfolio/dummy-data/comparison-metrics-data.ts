@@ -1,4 +1,5 @@
 import { ComparisonMetric } from '../utils/types';
+import { formatNumber, formatPercentage } from '../../../utils';
 
 export const comparisonMetrics: ComparisonMetric[] = [
   {
@@ -6,7 +7,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'TTM PE',
     format: (value) => {
       if (typeof value === 'number') {
-        return value.toFixed(2);
+        return formatNumber(value, 2);
       }
       return String(value);
     },
@@ -17,7 +18,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'Forward PE',
     format: (value) => {
       if (typeof value === 'number') {
-        return value.toFixed(2);
+        return formatNumber(value, 2);
       }
       return String(value);
     },
@@ -28,7 +29,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: '2 Year Forward PE',
     format: (value) => {
       if (typeof value === 'number') {
-        return value.toFixed(2);
+        return formatNumber(value, 2);
       }
       return String(value);
     },
@@ -39,7 +40,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'TTM EPS Growth',
     format: (value) => {
       if (typeof value === 'number') {
-        return `${value.toFixed(2)}%`;
+        return formatPercentage(value, 2);
       }
       return String(value);
     },
@@ -50,7 +51,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'Current Yr Exp EPS Growth',
     format: (value) => {
       if (typeof value === 'number') {
-        return `${value.toFixed(2)}%`;
+        return formatPercentage(value, 2);
       }
       return String(value);
     },
@@ -61,7 +62,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'Next Year EPS Growth',
     format: (value) => {
       if (typeof value === 'number') {
-        return `${value.toFixed(2)}%`;
+        return formatPercentage(value, 2);
       }
       return String(value);
     },
@@ -72,7 +73,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'TTM Revenue Growth',
     format: (value) => {
       if (typeof value === 'number') {
-        return `${value.toFixed(2)}%`;
+        return formatPercentage(value, 2);
       }
       return String(value);
     },
@@ -83,7 +84,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'Current Yr Exp Rev Growth',
     format: (value) => {
       if (typeof value === 'number') {
-        return `${value.toFixed(2)}%`;
+        return formatPercentage(value, 2);
       }
       return String(value);
     },
@@ -94,7 +95,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'Next Year Revenue Growth',
     format: (value) => {
       if (typeof value === 'number') {
-        return `${value.toFixed(2)}%`;
+        return formatPercentage(value, 2);
       }
       return String(value);
     },
@@ -105,7 +106,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'Gross Margin',
     format: (value) => {
       if (typeof value === 'number') {
-        return `${value.toFixed(2)}%`;
+        return formatPercentage(value, 2);
       }
       return String(value);
     },
@@ -116,7 +117,7 @@ export const comparisonMetrics: ComparisonMetric[] = [
     label: 'Net Margin',
     format: (value) => {
       if (typeof value === 'number') {
-        return `${value.toFixed(2)}%`;
+        return formatPercentage(value, 2);
       }
       return String(value);
     },

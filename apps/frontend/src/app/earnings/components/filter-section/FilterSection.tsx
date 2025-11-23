@@ -12,8 +12,8 @@ import Icon from '@mdi/react';
 import { SearchField } from '../../../../components/search-field';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { format } from 'date-fns';
 import { FilterState } from '../../utils/types';
+import { formatDateRange } from '../../../../utils';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 import {
@@ -211,10 +211,9 @@ const DateNavigation = ({ startDate, onDateChange }: DateNavigationProps) => {
   const endDate = new Date(startDate);
   endDate.setDate(startDate.getDate() + 6);
 
-  const formatDateRange = (start: Date, end: Date) => {
-    const startFormatted = format(start, 'MMM d');
-    const endFormatted = format(end, 'MMM d');
-    return `${COMPONENT_LABELS.EARNINGS_THIS_WEEK} ${startFormatted} - ${endFormatted}`;
+  const getDateRangeText = (start: Date, end: Date) => {
+    const dateRange = formatDateRange(start, end, 'MMM d', ' - ');
+    return `${COMPONENT_LABELS.EARNINGS_THIS_WEEK} ${dateRange}`;
   };
 
   const handlePreviousWeek = () => {
@@ -240,7 +239,7 @@ const DateNavigation = ({ startDate, onDateChange }: DateNavigationProps) => {
         onClick={() => setDatePickerOpen(true)}
         startIcon={<Icon path={COMPONENT_ICONS.CALENDAR} size={1} />}
       >
-        {formatDateRange(startDate, endDate)}
+        {getDateRangeText(startDate, endDate)}
       </Button>
       <DatePicker
         open={datePickerOpen}

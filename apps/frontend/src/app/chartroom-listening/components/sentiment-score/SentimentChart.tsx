@@ -7,6 +7,7 @@ import {
   sentimentChartData,
   SentimentChartData,
 } from '../../mock-data/sentiment-chart-data';
+import { formatCurrency } from '../../../../utils';
 
 const useSentimentChartStyles = () => {
   const theme = useTheme();
@@ -114,9 +115,10 @@ const useSentimentChartStyles = () => {
       opacity: 1,
       visibility: 'visible',
     },
-    eventContainer: {
+    eventContainer: (left: string) => ({
       position: 'absolute',
       top: '50%',
+      left: left,
       transform: 'translate(-50%, -50%)',
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.flexAlignCenter,
@@ -131,7 +133,7 @@ const useSentimentChartStyles = () => {
           visibility: 'visible',
         },
       },
-    },
+    }),
     eventLabel: {
       fontSize: theme.typography.body2.fontSize || '10px',
       fontWeight: theme.typography.h6.fontWeight || 600,
@@ -247,7 +249,7 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
           color: alpha(themeColors.white, 0.7),
           fontSize: 12,
           formatter: (params: { value: number }) => {
-            return `$${params.value}`;
+            return formatCurrency(params.value, 0);
           },
         },
         keys: ['stockPrice'],
@@ -294,13 +296,7 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
             const isHigh = event.type === 'high';
 
             return (
-              <Box
-                key={index}
-                sx={{
-                  ...styles.eventContainer,
-                  left: position.left,
-                }}
-              >
+              <Box key={index} sx={styles.eventContainer(position.left)}>
                 {/* Event Marker */}
                 <Box sx={styles.eventMarker(eventColor)} />
                 {/* Vertical Line */}

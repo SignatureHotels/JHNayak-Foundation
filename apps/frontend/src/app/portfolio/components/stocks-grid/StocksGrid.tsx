@@ -11,6 +11,7 @@ import { StockData } from '../../utils/types';
 import { stocksData } from '../../dummy-data/stocks-data';
 import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
+import { formatNumber, formatCurrency } from '../../../../utils';
 import PriceCellRenderer from './PriceCellRenderer';
 import VolumeCellRenderer from './VolumeCellRenderer';
 import FlagCellRenderer from './FlagCellRenderer';
@@ -72,7 +73,7 @@ const getColumnDefs = (
     headerStyle: styles.numericHeader,
     valueFormatter: (params) => {
       if (params.value == null) return '';
-      return Number(params.value).toLocaleString('en-US');
+      return formatNumber(params.value);
     },
   },
   {
@@ -84,7 +85,7 @@ const getColumnDefs = (
     headerStyle: styles.numericHeader,
     valueFormatter: (params) => {
       if (params.value == null) return '$0.00';
-      return `$${Number(params.value).toFixed(2)}`;
+      return formatCurrency(params.value, 2);
     },
   },
   {
@@ -96,10 +97,7 @@ const getColumnDefs = (
     headerStyle: styles.numericHeader,
     valueFormatter: (params) => {
       if (params.value == null) return '$0.00';
-      return `$${Number(params.value).toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}`;
+      return formatCurrency(params.value, 2);
     },
   },
   {

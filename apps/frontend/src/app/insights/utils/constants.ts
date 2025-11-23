@@ -34,7 +34,7 @@ export const COMPONENT_COLORS = {
 } as const;
 
 export const COMPONENT_LABELS = {
-  INSIGHTS: 'Insights',
+  INSIGHTS: 'Portfolio',
   SEARCH_STOCK: 'Search Stock',
   PRICE_VOLATILITY_OVERLAY: 'Price + Volatility Overlay',
   ALERT: 'Alert:',

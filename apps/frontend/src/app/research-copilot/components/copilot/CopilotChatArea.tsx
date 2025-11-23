@@ -4,6 +4,7 @@ import { themeColors } from '../../../../theme/palette';
 import { initialPrompt } from '../../dummy-data/research-data';
 import { ICONS } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { formatTimeAgo } from '../../../../utils';
 
 const useCopilotChatAreaStyles = () => {
   const theme = useTheme();
@@ -93,10 +94,6 @@ const useCopilotChatAreaStyles = () => {
 
 const CopilotChatArea = () => {
   const styles = useCopilotChatAreaStyles();
-
-  const formatTimeAgo = (date: Date) => {
-    return 'Just now';
-  };
 
   return (
     <Box sx={styles.root}>

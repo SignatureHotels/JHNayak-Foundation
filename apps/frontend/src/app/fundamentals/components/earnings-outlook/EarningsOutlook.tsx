@@ -5,6 +5,7 @@ import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { earningsOutlookData } from '../../mock-data/earnings-outlook-data';
 import { EarningsOutlookData } from '../../utils/types';
+import { formatCurrency } from '../../../../utils';
 
 type ViewType = 'peRatio' | 'sales';
 
@@ -95,10 +96,6 @@ const EarningsOutlook = () => {
   const data: EarningsOutlookData = earningsOutlookData;
   const currentData = data[viewType];
 
-  const formatCurrency = (value: number) => {
-    return `$${value.toFixed(2)}`;
-  };
-
   return (
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.content}>
@@ -154,13 +151,13 @@ const EarningsOutlook = () => {
                 Avg. Estimate
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentQtr.avgEstimate)}
+                {formatCurrency(currentData.currentQtr.avgEstimate, 2)}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentYear.avgEstimate)}
+                {formatCurrency(currentData.currentYear.avgEstimate, 2)}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.nextYear.avgEstimate)}
+                {formatCurrency(currentData.nextYear.avgEstimate, 2)}
               </Box>
             </Box>
             <Box component="tr">
@@ -168,13 +165,13 @@ const EarningsOutlook = () => {
                 Low Estimate
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentQtr.lowEstimate)}
+                {formatCurrency(currentData.currentQtr.lowEstimate, 2)}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentYear.lowEstimate)}
+                {formatCurrency(currentData.currentYear.lowEstimate, 2)}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.nextYear.lowEstimate)}
+                {formatCurrency(currentData.nextYear.lowEstimate, 2)}
               </Box>
             </Box>
             <Box component="tr">
@@ -182,13 +179,13 @@ const EarningsOutlook = () => {
                 High Estimate
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentQtr.highEstimate)}
+                {formatCurrency(currentData.currentQtr.highEstimate, 2)}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentYear.highEstimate)}
+                {formatCurrency(currentData.currentYear.highEstimate, 2)}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.nextYear.highEstimate)}
+                {formatCurrency(currentData.nextYear.highEstimate, 2)}
               </Box>
             </Box>
           </Box>

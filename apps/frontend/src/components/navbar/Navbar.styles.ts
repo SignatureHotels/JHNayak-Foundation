@@ -1,8 +1,11 @@
 import { themeColors } from '../../theme/palette';
 import { useTheme } from '@mui/material';
+import { useCommonStyles } from '../../assets/styles/commonStyles';
 
 export const useNavbarStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
+  
   return {
     root: {
       display: 'block',
@@ -10,15 +13,15 @@ export const useNavbarStyles = () => {
       backgroundColor: themeColors.grey2,
     },
     navbarFlex: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
       height: '100%',
     },
     logo: {
-      objectFit: 'contain',
-      display: 'flex',
-      alignItems: 'center',
+      objectFit: 'contain' as const,
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
     },
   };
 };

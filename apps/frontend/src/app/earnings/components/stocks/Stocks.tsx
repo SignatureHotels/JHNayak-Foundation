@@ -7,7 +7,7 @@ import {
   StockCard,
 } from '../../mock-data/StockData';
 import { FilterState } from '../../utils/types';
-import { generateCompanyEarningsData } from '../company-earnings/CompanyEarningsData';
+import { generateCompanyEarningsData } from '../company-earnings/companyearningsdata';
 import { CardLayout } from '../../../../components/card-layout';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
@@ -76,12 +76,16 @@ const useStocksStyles = () => {
       fontWeight: theme.typography.h5.fontWeight,
       width: theme.spacing(5),
       height: theme.spacing(5),
-      borderRadius: '50%', // Circle - acceptable
+      borderRadius: '50%',
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       backgroundColor: alpha(themeColors.lightBlue, 0.2),
       border: `2px solid ${alpha(themeColors.lightBlue, 0.5)}`,
+    },
+    dateLabelContainer: {
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
     },
     dateSeparator: {
       width: '100%',
@@ -191,9 +195,7 @@ const StockCardItem = ({ stock, onClick }: StockCardItemProps) => {
         </Typography>
       </Box>
       <Box sx={styles.tickerSquareContainer}>
-        <Box sx={styles.tickerSquare(stock.color)}>
-          {stock.ticker}
-        </Box>
+        <Box sx={styles.tickerSquare(stock.color)}>{stock.ticker}</Box>
       </Box>
       <Typography variant="body2" sx={styles.companyName}>
         {stock.companyName}
@@ -211,7 +213,7 @@ const DayColumn = ({ dayData, isActive, onStockClick }: DayColumnProps) => {
         <Typography variant="body2" sx={styles.dayLabel}>
           {dayData.day}
         </Typography>
-        <Box sx={isActive ? styles.dateLabelActive : {}}>
+        <Box sx={styles.dateLabelContainer}>
           <Typography
             variant="body1"
             sx={isActive ? styles.dateLabelActive : styles.dateLabel}
@@ -232,10 +234,7 @@ const DayColumn = ({ dayData, isActive, onStockClick }: DayColumnProps) => {
           ))
         ) : (
           <Box sx={styles.emptyState}>
-            <Typography
-              variant="body2"
-              sx={styles.emptyStateText}
-            >
+            <Typography variant="body2" sx={styles.emptyStateText}>
               {COMPONENT_LABELS.NO_STOCKS_FOUND}
             </Typography>
           </Box>
@@ -351,9 +350,7 @@ const Stocks = ({ filters }: StocksProps) => {
       </Box>
 
       {selectedStock && modalOpen && (
-        <Suspense
-          fallback={<LoadingFallbackComponents />}
-        >
+        <Suspense fallback={<LoadingFallbackComponents />}>
           <CompanyEarningModal
             open={modalOpen}
             onClose={handleCloseModal}

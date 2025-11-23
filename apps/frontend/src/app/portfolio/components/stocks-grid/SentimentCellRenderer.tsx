@@ -3,6 +3,7 @@ import { Typography, useTheme, Box } from '@mui/material';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { StockData } from '../../utils/types';
+import { formatAmount } from '../../../../utils';
 
 interface SentimentCellRendererProps extends ICellRendererParams<StockData> {
   value: number;
@@ -47,9 +48,8 @@ const SentimentCellRenderer = ({ value }: SentimentCellRendererProps) => {
                    (sentimentValue > 0 && sentimentValue < 0.05) ||
                    sentimentValue >= 0.35;
   
-  const displayValue = sentimentValue >= 0
-    ? `+${sentimentValue.toFixed(2)}`
-    : sentimentValue.toFixed(2);
+  const formattedValue = formatAmount(sentimentValue, 2);
+  const displayValue = sentimentValue >= 0 ? `+${formattedValue}` : formattedValue;
   
   const styles = useSentimentCellRendererStyles(useGreen);
 

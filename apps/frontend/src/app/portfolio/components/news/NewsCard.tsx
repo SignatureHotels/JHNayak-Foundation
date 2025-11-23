@@ -5,6 +5,7 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { mdiMinus, mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
 import { NewsData } from '../../utils/types';
+import { formatShortDate } from '../../../../utils';
 
 const useNewsCardStyles = () => {
   const theme = useTheme();
@@ -61,7 +62,7 @@ const NewsCard = ({ news }: NewsCardProps) => {
             {news.title}
           </Typography>
           <Typography variant="body2" color="whiteText" sx={styles.sourceText}>
-            {news.source} - {news.date.toLocaleDateString()}
+            {news.source} - {formatShortDate(news.date)}
           </Typography>
         </Box>
       </Box>

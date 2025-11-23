@@ -3,7 +3,8 @@ import { CardLayout } from '../../../../components/card-layout';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_COLORS, COMPONENT_LABELS } from '../../utils/constants';
-import { EarningsData } from './CompanyEarningsData';
+import { EarningsData } from './companyearningsdata';
+import { formatCurrencyBillion, formatCurrency } from '../../../../utils';
 
 interface EarningsForecastProps {
   nextEarnings: EarningsData;
@@ -74,8 +75,6 @@ const EarningsForecast = ({
 }: EarningsForecastProps) => {
   const styles = useEarningsForecastStyles();
 
-  const formatRevenue = (value: number) => `$${value.toFixed(2)}b`;
-
   return (
     <CardLayout variant="grey" marginBottom={1} sx={styles.cardLayout}>
       <Box sx={styles.container}>
@@ -90,12 +89,12 @@ const EarningsForecast = ({
         <Box sx={styles.estimatesContainer}>
           <Box sx={styles.estimateButton}>
             <Typography sx={styles.estimateValue}>
-              {formatRevenue(revenueEstimate)} ({COMPONENT_LABELS.EST})
+              {formatCurrencyBillion(revenueEstimate)} ({COMPONENT_LABELS.EST})
             </Typography>
           </Box>
           <Box sx={styles.estimateButton}>
             <Typography sx={styles.estimateValue}>
-              ${epsEstimate.toFixed(2)} ({COMPONENT_LABELS.EST})
+              {formatCurrency(epsEstimate, 2)} ({COMPONENT_LABELS.EST})
             </Typography>
           </Box>
         </Box>
@@ -105,4 +104,3 @@ const EarningsForecast = ({
 };
 
 export default EarningsForecast;
-
