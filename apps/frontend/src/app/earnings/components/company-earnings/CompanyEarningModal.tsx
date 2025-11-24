@@ -1,18 +1,14 @@
 import { useState } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  Box,
-  Button,
-  Chip,
-} from '@mui/material';
-import { CompanyEarningsInfo } from './companyearningsdata';
+import { Dialog, DialogContent, Box, Button, Chip } from '@mui/material';
+import { CompanyEarningsInfo, QuarterData } from './CompanyEarningsData';
 import { COMPONENT_LABELS } from '../../utils/constants';
-import StockHeader from './StockHeader';
-import EarningsForecast from './EarningsForecast';
-import ChartSection from './ChartSection';
-import CurrentEarnings from './CurrentEarnings';
-import PreviousEarningsList from './PreviousEarningsList';
+import {
+  StockHeader,
+  EarningsForecast,
+  ChartSection,
+  CurrentEarnings,
+  PreviousEarningsList,
+} from './';
 import { useCompanyEarningModalStyles } from './CompanyEarnings.styles';
 
 interface CompanyEarningModalProps {
@@ -42,7 +38,7 @@ const CompanyEarningModal = ({
     epsEstimate,
   } = earningsData;
 
-  const chartData = quarters.map((q) => ({
+  const chartData = quarters.map((q: QuarterData) => ({
     label: q.quarter,
     eps: q.eps,
     revenue: q.revenue,

@@ -7,8 +7,8 @@
  */
 export const formatPercentage = (
   value: number | string | null | undefined,
-  decimals: number = 2,
-  includeSign: boolean = false
+  decimals = 2,
+  includeSign = false
 ): string => {
   if (value === null || value === undefined) {
     return '0.00%';
@@ -17,7 +17,7 @@ export const formatPercentage = (
   const numValue = typeof value === 'string' ? parseFloat(value) : value;
 
   if (isNaN(numValue)) {
-    return 'NAN%';
+    return '0.00%';
   }
 
   const formatted = numValue.toFixed(decimals);
@@ -35,8 +35,8 @@ export const formatPercentage = (
  */
 export const formatPercentageFromDecimal = (
   value: number | null | undefined,
-  decimals: number = 2,
-  includeSign: boolean = false
+  decimals = 2,
+  includeSign = false
 ): string => {
   if (value === null || value === undefined || isNaN(value)) {
     return '0.00%';
@@ -54,7 +54,7 @@ export const formatPercentageFromDecimal = (
  */
 export const formatPercentageChange = (
   value: number | null | undefined,
-  decimals: number = 2
+  decimals = 2
 ): string => {
   if (value === null || value === undefined || isNaN(value)) {
     return '0.00%';

@@ -1,7 +1,7 @@
 import { useState, lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
-import EarningsHeader from './components/earnings-header/EarningsHeader';
+import { EarningsHeader } from './components/earnings-header';
 import { LoadingFallbackComponents } from '../../components';
 import { FilterState } from './utils/types';
 import { useEarningsPageStyles } from './EarningsPage.styles';

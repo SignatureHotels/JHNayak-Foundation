@@ -6,7 +6,7 @@
  */
 export const formatCurrency = (
   value: number | string | null | undefined,
-  decimals: number = 2
+  decimals = 2
 ): string => {
   if (value === null || value === undefined) {
     return '$0.00';
@@ -36,7 +36,7 @@ export const formatCurrency = (
  */
 export const formatCurrencyCompact = (
   value: number | null | undefined,
-  decimals: number = 1
+  decimals = 1
 ): string => {
   if (value === null || value === undefined || isNaN(value)) {
     return '$0';
@@ -58,7 +58,7 @@ export const formatCurrencyCompact = (
  */
 export const formatCurrencyBillion = (
   value: number | null | undefined,
-  decimals: number = 2
+  decimals = 2
 ): string => {
   if (value === null || value === undefined || isNaN(value)) {
     return '$0.00b';
@@ -74,7 +74,7 @@ export const formatCurrencyBillion = (
  */
 export const formatAmount = (
   value: number | string | null | undefined,
-  decimals: number = 2
+  decimals = 2
 ): string => {
   if (value === null || value === undefined) {
     return '0.00';

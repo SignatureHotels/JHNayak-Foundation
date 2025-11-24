@@ -7,7 +7,7 @@ import {
   StockCard,
 } from '../../mock-data/StockData';
 import { FilterState } from '../../utils/types';
-import { generateCompanyEarningsData } from '../company-earnings/companyearningsdata';
+import { generateCompanyEarningsData } from '../company-earnings/CompanyEarningsData';
 import { CardLayout } from '../../../../components/card-layout';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { useStocksStyles } from './Stocks.styles';
