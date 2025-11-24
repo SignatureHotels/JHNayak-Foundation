@@ -137,4 +137,3 @@ export const generateCompanyEarningsData = (
     epsEstimate: quarters[4].eps,
   };
 };
-

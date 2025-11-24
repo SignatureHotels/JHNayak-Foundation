@@ -1,7 +1,7 @@
 import { Box, Typography, Button } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import { COMPONENT_LABELS } from '../../utils/constants';
-import { EarningsWithActuals } from './companyearningsdata';
+import { EarningsWithActuals } from './CompanyEarningsData';
 import {
   formatCurrencyBillion,
   formatCurrency,

@@ -8,7 +8,7 @@ import { format, formatDistanceToNow, isToday, isYesterday } from 'date-fns';
  */
 export const formatDate = (
   date: Date | string | null | undefined,
-  dateFormat: string = 'MMM d, yyyy'
+  dateFormat = 'MMM d, yyyy'
 ): string => {
   if (!date) {
     return '';
@@ -34,8 +34,8 @@ export const formatDate = (
 export const formatDateRange = (
   start: Date | string,
   end: Date | string,
-  dateFormat: string = 'MMM d',
-  separator: string = ' - '
+  dateFormat = 'MMM d',
+  separator = ' - '
 ): string => {
   const startFormatted = formatDate(start, dateFormat);
   const endFormatted = formatDate(end, dateFormat);

@@ -1,6 +1,6 @@
 import { Box, Typography, Chip } from '@mui/material';
 import { COMPONENT_LABELS } from '../../utils/constants';
-import { EarningsWithActuals } from './companyearningsdata';
+import { EarningsWithActuals } from './CompanyEarningsData';
 import {
   formatCurrencyBillion,
   formatCurrency,
