@@ -5,7 +5,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
 import { UpcomingEvent } from '../../utils/types';
 import { ListItem } from './';
-import { useUpcomingEventsCardStyles } from './UpcomingEventsCard.styles';
+import { useUpcomingEventsCardStyles } from './CasualityAnalysis.styles';
 
 interface UpcomingEventsCardProps {
   events: UpcomingEvent[];

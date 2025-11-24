@@ -33,3 +33,89 @@ export const useVolatilityBenchmarkStyles = () => {
   };
 };
 
+export const useBenchmarkBarStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    barRow: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+    },
+    barLabel: {
+      color: themeColors.white,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+      minWidth: theme.spacing(12.5),
+    },
+    barContainer: {
+      flex: 1,
+      ...commonStyles.flexRowGap(0),
+      height: theme.spacing(6.25),
+      ...commonStyles.borderRadius(0.5),
+      overflow: 'hidden',
+    },
+    volatilitySegment: {
+      ...commonStyles.backgroundColor(themeColors.green),
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'flex-start',
+    },
+    getVolatilitySegment: (widthPercent: number) => ({
+      ...commonStyles.backgroundColor(themeColors.green),
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'flex-start',
+      width: `${widthPercent}%`,
+    }),
+    remainingSegment: {
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'center',
+      position: 'relative' as const,
+    },
+    getRemainingSegment: (widthPercent: number) => ({
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'center',
+      position: 'relative' as const,
+      width: `${widthPercent}%`,
+    }),
+    multiplierText: {
+      color: themeColors.white,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+    },
+  };
+};
+
+export const useUpdateFooterStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    footer: {
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'flex-end',
+    },
+    updateIndicator: {
+      width: theme.spacing(1),
+      height: theme.spacing(1),
+      borderRadius: '50%',
+      ...commonStyles.backgroundColor(alpha(themeColors.lightBlue, 0.5)),
+      ...commonStyles.mt(3),
+    },
+    updateText: {
+      color: alpha(themeColors.lightBlue, 0.5),
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+      ...commonStyles.mt(3),
+    },
+  };
+};

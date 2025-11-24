@@ -10,7 +10,11 @@ import {
   formatAmount,
 } from '../../../../utils';
 import { themeColors } from '../../../../theme/palette';
-import { useCellRendererStyles } from './CellRenderer.styles';
+import {
+  useCellRendererStyles,
+  getSentimentTypographyStyles,
+  getFlagTypographyStyles,
+} from './StocksGrid.styles';
 
 const VOLUME_LEVELS = {
   Low: 'Low',
@@ -115,12 +119,7 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
     const displayValue =
       sentimentValue >= 0 ? `+${formattedValue}` : formattedValue;
 
-    const typographyStyles = {
-      fontWeight: theme.typography.button.fontWeight,
-      fontSize: theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      color: 'inherit',
-    };
+    const typographyStyles = getSentimentTypographyStyles(theme);
 
     return (
       <Box sx={sentimentStyles.root}>
@@ -140,13 +139,10 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
       return <Box sx={flagStyles.root} />;
     }
 
-    const typographyStyles = {
-      fontWeight: theme.typography.button.fontWeight,
-      fontSize: theme.typography.body2.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      color: themeColors.flagFill,
-      ...flagStyles.textOverflow,
-    };
+    const typographyStyles = getFlagTypographyStyles(
+      theme,
+      flagStyles.textOverflow as Record<string, unknown>
+    );
 
     return (
       <Box sx={flagStyles.root}>

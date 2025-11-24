@@ -9,11 +9,7 @@ const Alerts = () => {
   const styles = useAlertsStyles();
 
   return (
-    <CardLayout
-      variant="black"
-      padding={0}
-      sx={styles.container}
-    >
+    <CardLayout variant="black" sx={styles.container}>
       <AlertsHeader totalAlerts={totalAlerts} />
 
       <Box sx={styles.alertsContainer}>

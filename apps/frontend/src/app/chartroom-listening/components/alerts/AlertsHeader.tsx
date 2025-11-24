@@ -2,7 +2,7 @@ import { Box, Typography } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import { useAlertsHeaderStyles } from './AlertsHeader.styles';
+import { useAlertsHeaderStyles } from './Alerts.styles';
 
 interface AlertsHeaderProps {
   totalAlerts: number;

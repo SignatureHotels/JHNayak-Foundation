@@ -2,7 +2,7 @@ import { Box, Button, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiMagnifyMinus, mdiMagnifyPlus } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
-import { useZoomControlsStyles } from './ZoomControls.styles';
+import { useZoomControlsStyles } from './ReportSummary.styles';
 
 interface ZoomControlsProps {
   zoom: number;

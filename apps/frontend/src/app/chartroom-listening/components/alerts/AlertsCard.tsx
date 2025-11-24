@@ -3,7 +3,7 @@ import Icon from '@mdi/react';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { Alert } from '../../mock-data/alerts';
-import { useAlertsCardStyles } from './AlertsCard.styles';
+import { useAlertsCardStyles } from './Alerts.styles';
 
 interface AlertsCardProps {
   alert: Alert;

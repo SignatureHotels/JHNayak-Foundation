@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { QuarterlyReport, TabType } from '../../utils/types';
-import MediaPlayer from './MediaPlayer';
-import Tabs from './Tabs';
-import SummaryContent from './SummaryContent';
+import { MediaPlayer, Tabs, SummaryContent } from './';
 import { useSummaryStyles } from './Summary.styles';
 
 interface SummaryProps {

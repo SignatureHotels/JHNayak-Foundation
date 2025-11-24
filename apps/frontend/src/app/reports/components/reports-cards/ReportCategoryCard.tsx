@@ -4,7 +4,7 @@ import CardLayout from '../../../../components/card-layout/CardLayout';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { ReportCategory } from '../../utils/types';
 import { themeColors } from '../../../../theme/palette';
-import { useReportCategoryCardStyles } from './ReportCategoryCard.styles';
+import { useReportCategoryCardStyles } from './ReportsCards.styles';
 
 interface ReportCategoryCardProps {
   category: ReportCategory;

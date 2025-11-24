@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
-import { useUpdateFooterStyles } from './UpdateFooter.styles';
+import { useUpdateFooterStyles } from './VolatilityBenchmark.styles';
 
 interface UpdateFooterProps {
   lastUpdated: string;

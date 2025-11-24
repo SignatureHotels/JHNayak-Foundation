@@ -1,4 +1,4 @@
-import { useTheme } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_COLORS } from '../../utils/constants';
@@ -23,8 +23,8 @@ export const useAlertsStyles = () => {
         display: 'none',
       },
       // Hide scrollbar for IE, Edge and Firefox
-      scrollbarWidth: 'none', // Firefox
-      msOverflowStyle: 'none', // IE and Edge
+      scrollbarWidth: 'none' as const, // Firefox
+      msOverflowStyle: 'none' as const, // IE and Edge
     },
     divider: {
       height: '1px',
@@ -37,3 +37,70 @@ export const useAlertsStyles = () => {
   };
 };
 
+export const useAlertCardStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    alertItem: {
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.paddingY(1.5),
+    },
+    alertHeader: {
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.mb(1),
+    },
+    priorityContainer: {
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
+    },
+    priorityDot: {
+      width: theme.spacing(1),
+      height: theme.spacing(1),
+      borderRadius: '50%',
+    },
+    getPriorityDot: (priorityColor: string) => ({
+      width: theme.spacing(1),
+      height: theme.spacing(1),
+      borderRadius: '50%',
+      backgroundColor: priorityColor,
+    }),
+    priorityText: {
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+    },
+    getPriorityText: (priorityColor: string) => ({
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+      color: priorityColor,
+    }),
+    source: {
+      color: alpha(themeColors.white, 0.7),
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+    },
+    headline: {
+      color: themeColors.white,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+      lineHeight: 1.5,
+      ...commonStyles.mb(1),
+    },
+    alertFooter: {
+      ...commonStyles.flexRowGap(0),
+      justifyContent: 'flex-end',
+    },
+    date: {
+      color: alpha(themeColors.white, 0.7),
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+    },
+  };
+};

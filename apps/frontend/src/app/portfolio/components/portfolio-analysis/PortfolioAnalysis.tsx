@@ -1,5 +1,5 @@
 import { Grid, Typography } from '@mui/material';
-import PortfolioAnalysisCard from './PortfolioAnalysisCard';
+import { PortfolioAnalysisCard } from './';
 import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components';
 import Icon from '@mdi/react';

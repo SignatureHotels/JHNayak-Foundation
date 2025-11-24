@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Box, TextField, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiPlus, mdiArrowUp } from '@mdi/js';
-import { useCopilotInputStyles } from './CopilotInput.styles';
+import { useCopilotInputStyles } from './Copilot.styles';
 
 const CopilotInput = () => {
   const styles = useCopilotInputStyles();
@@ -16,7 +16,7 @@ const CopilotInput = () => {
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -33,8 +33,10 @@ const CopilotInput = () => {
           fullWidth
           placeholder="Type here"
           value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyPress={handleKeyPress}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            setInputValue(e.target.value)
+          }
+          onKeyDown={handleKeyDown}
           sx={styles.textField}
           variant="standard"
         />

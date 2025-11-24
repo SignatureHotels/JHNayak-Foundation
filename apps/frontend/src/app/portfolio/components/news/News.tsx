@@ -2,7 +2,7 @@ import { Box, Stack, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import Icon from '@mdi/react';
 import { mdiNewspaper } from '@mdi/js';
-import NewsCard from './NewsCard';
+import { NewsCard } from './';
 import { newsData } from '../../dummy-data/news-data';
 import { useNewsStyles } from './News.styles';
 import { NewsData } from '../../utils/types';

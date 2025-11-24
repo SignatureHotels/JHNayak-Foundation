@@ -10,7 +10,7 @@ import Icon from '@mdi/react';
 import { SectionHeader } from '../../../../components/section-header';
 import { LoadingFallbackComponents } from '../../../../components';
 import { ICONS } from '../../utils/constants';
-import { useCopilotHeaderStyles } from './CopilotHeader.styles';
+import { useCopilotHeaderStyles } from './Copilot.styles';
 
 // Lazy load modals
 const ShareReport = lazy(() => import('../share-report/ShareReport'));

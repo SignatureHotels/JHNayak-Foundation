@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { formatShortDate } from '../../../../utils';
 import { EventItem } from '../../utils/types';
-import { useListItemStyles } from './ListItem.styles';
+import { useListItemStyles } from './CasualityAnalysis.styles';
 
 interface ListItemProps {
   item: EventItem;

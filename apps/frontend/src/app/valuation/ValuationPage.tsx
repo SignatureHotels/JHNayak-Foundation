@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
-import ValuationHeader from './components/valuation-header/ValuationHeader';
+import { ValuationHeader } from './components/valuation-header';
 import { useValuationPageStyles } from './ValuationPage.styles';
 
 // Lazy load components

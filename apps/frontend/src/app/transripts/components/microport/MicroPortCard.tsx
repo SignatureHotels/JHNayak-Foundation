@@ -1,7 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import { QuarterlyReport } from '../../utils/types';
-import { useMicroPortCardStyles } from './MicroPortCard.styles';
+import { useMicroPortCardStyles } from './MicroPort.styles';
 
 interface MicroPortCardProps {
   report: QuarterlyReport;

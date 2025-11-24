@@ -1,5 +1,5 @@
 import { Box, TextField, Typography } from '@mui/material';
-import { useFormFieldStyles } from './FormField.styles';
+import { useFormFieldStyles } from './NewPortfolioModal.styles';
 
 interface FormFieldProps {
   label: string;
@@ -19,7 +19,9 @@ const FormField = ({ label, placeholder, value, onChange }: FormFieldProps) => {
       <TextField
         placeholder={placeholder}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+          onChange(e.target.value)
+        }
         fullWidth
         sx={styles.textField}
         slotProps={{

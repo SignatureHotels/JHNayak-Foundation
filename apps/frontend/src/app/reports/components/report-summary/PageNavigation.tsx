@@ -1,5 +1,5 @@
 import { Box, Typography, Button } from '@mui/material';
-import { usePageNavigationStyles } from './PageNavigation.styles';
+import { usePageNavigationStyles } from './ReportSummary.styles';
 
 interface PageNavigationProps {
   currentPage: number;

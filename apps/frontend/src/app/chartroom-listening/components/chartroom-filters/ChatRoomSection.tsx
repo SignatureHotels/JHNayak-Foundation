@@ -1,7 +1,7 @@
 import { Box, Typography, Checkbox } from '@mui/material';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { ChatRoomOption } from '../../mock-data/chat-room';
-import { useChatRoomSectionStyles } from './ChatRoomSection.styles';
+import { useChatRoomSectionStyles } from './ChartRoomFilters.styles';
 
 interface ChatRoomSectionProps {
   options: ChatRoomOption[];

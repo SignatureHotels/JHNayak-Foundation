@@ -3,7 +3,7 @@ import {
   COMPONENT_LABELS,
 } from '../../utils/constants';
 import { formatCurrency } from '../../../../utils';
-import { useStockInsightsRightCardStyles } from './StockInsightsRightCard.styles';
+import { useStockInsightsRightCardStyles } from './StockInsights.styles';
 
 const StockInsightsRightCard = () => {
   const styles = useStockInsightsRightCardStyles();

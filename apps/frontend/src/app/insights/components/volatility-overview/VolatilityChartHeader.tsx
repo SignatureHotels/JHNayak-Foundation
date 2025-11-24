@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Checkbox, FormControlLabel } from '@mui/material';
 import { ChartLabels, VOLATILITY_RSI_TITLE } from '../../utils/constants';
-import { useVolatilityChartHeaderStyles } from './VolatilityChartHeader.styles';
+import { useVolatilityChartHeaderStyles } from './VolatilityOverviewChart.styles';
 
 interface VolatilityChartHeaderProps {
   show30Days: boolean;

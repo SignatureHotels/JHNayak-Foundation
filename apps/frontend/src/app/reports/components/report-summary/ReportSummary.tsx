@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Box } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import SummaryHeader from './SummaryHeader';
+import { SummaryHeader } from './';
 import reportSummaryImage from '../../../../assets/reportsummary.png';
 import { useReportSummaryStyles } from './ReportSummary.styles';
 

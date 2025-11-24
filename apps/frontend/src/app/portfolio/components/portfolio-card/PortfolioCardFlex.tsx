@@ -1,6 +1,6 @@
 import { Grid, Typography } from '@mui/material';
-import PortfolioCard from './PortfolioCard';
-import { usePortfolioCardFlexStyles } from './PortfolioCardFlex.styles';
+import { PortfolioCard } from './';
+import { usePortfolioCardFlexStyles } from './PortfolioCard.styles';
 
 const PortfolioCardFlex = () => {
   const styles = usePortfolioCardFlexStyles();

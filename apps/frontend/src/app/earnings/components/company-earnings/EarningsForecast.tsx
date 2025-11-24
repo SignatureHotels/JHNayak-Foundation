@@ -3,7 +3,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { EarningsData } from './companyearningsdata';
 import { formatCurrencyBillion, formatCurrency } from '../../../../utils';
-import { useEarningsForecastStyles } from './EarningsForecast.styles';
+import { useEarningsForecastStyles } from './CompanyEarnings.styles';
 
 interface EarningsForecastProps {
   nextEarnings: EarningsData;

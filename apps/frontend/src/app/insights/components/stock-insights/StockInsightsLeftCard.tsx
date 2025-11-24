@@ -5,7 +5,7 @@ import {
   formatPercentageChange,
   formatNumber,
 } from '../../../../utils';
-import { useStockInsightsLeftCardStyles } from './StockInsightsLeftCard.styles';
+import { useStockInsightsLeftCardStyles } from './StockInsights.styles';
 
 const StockInsightsLeftCard = () => {
   const styles = useStockInsightsLeftCardStyles();

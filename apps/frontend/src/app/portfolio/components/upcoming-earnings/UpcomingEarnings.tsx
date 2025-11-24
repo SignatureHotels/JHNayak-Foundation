@@ -1,6 +1,6 @@
 import { Box, Stack, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
-import UpcomingEarningCard from './UpcomingEarningCard';
+import { UpcomingEarningCard } from './';
 import { mdiNewspaper } from '@mdi/js';
 import Icon from '@mdi/react';
 import { upcomingEarningData } from '../../dummy-data/upcoming-earning-data';

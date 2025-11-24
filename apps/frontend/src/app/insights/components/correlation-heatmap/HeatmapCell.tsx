@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { formatNumber } from '../../../../utils';
-import { useHeatmapCellStyles } from './HeatmapCell.styles';
+import { useHeatmapCellStyles } from './CorrelationHeatmap.styles';
 
 interface HeatmapCellProps {
   value: number | null;

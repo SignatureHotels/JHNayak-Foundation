@@ -6,7 +6,7 @@ import {
   COMPONENT_LABELS,
 } from '../../utils/constants';
 import { formatTime } from '../../../../utils';
-import { useMediaPlayerStyles } from './MediaPlayer.styles';
+import { useMediaPlayerStyles } from './Summary.styles';
 
 interface MediaPlayerProps {
   title: string;

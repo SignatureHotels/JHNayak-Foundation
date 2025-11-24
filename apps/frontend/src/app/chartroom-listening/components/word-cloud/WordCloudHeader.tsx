@@ -2,7 +2,7 @@ import { Box, Typography, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import { useWordCloudHeaderStyles } from './WordCloudHeader.styles';
+import { useWordCloudHeaderStyles } from './WordCloud.styles';
 
 interface WordCloudHeaderProps {
   onCopy: () => void;

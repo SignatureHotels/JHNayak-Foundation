@@ -9,7 +9,7 @@ import Icon from '@mdi/react';
 import { SectionHeader } from '../../../../components/section-header';
 import { ShareReportProps, ShareOption } from '../../utils/types';
 import { ICONS } from '../../utils/constants';
-import ShareOptionCard from './ShareOptionCard';
+import { ShareOptionCard } from './';
 import { useShareReportStyles } from './ShareReport.styles';
 
 const ShareReport: React.FC<ShareReportProps> = ({ open, onClose }) => {

@@ -3,7 +3,7 @@ import Icon from '@mdi/react';
 import { initialPrompt } from '../../dummy-data/research-data';
 import { ICONS } from '../../utils/constants';
 import { formatTimeAgo } from '../../../../utils';
-import { useCopilotChatAreaStyles } from './CopilotChatArea.styles';
+import { useCopilotChatAreaStyles } from './Copilot.styles';
 
 const CopilotChatArea = () => {
   const styles = useCopilotChatAreaStyles();

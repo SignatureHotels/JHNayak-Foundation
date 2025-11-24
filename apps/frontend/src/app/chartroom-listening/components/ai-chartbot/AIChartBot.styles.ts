@@ -1,4 +1,5 @@
 import { useTheme, alpha } from '@mui/material';
+import { COMPONENT_COLORS } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
@@ -33,3 +34,108 @@ export const useAIChartBotStyles = () => {
   };
 };
 
+export const useAIChartBotHeaderStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    header: {
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
+      padding: theme.spacing(2, 3),
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    },
+    headerTitle: {
+      color: themeColors.white,
+      fontSize: (theme.typography.h6.fontSize || '16px') as string,
+      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      lineHeight: 1.5,
+    },
+  };
+};
+
+export const useAIChartBotInputStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    inputContainer: {
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
+      padding: theme.spacing(2, 3),
+      borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      flexShrink: 0,
+    },
+    inputField: {
+      '& .MuiOutlinedInput-root': {
+        ...commonStyles.backgroundColor(themeColors.grey2),
+        ...commonStyles.borderRadius(1),
+        color: themeColors.white,
+        '& fieldset': {
+          borderColor: alpha(themeColors.white, 0.1),
+        },
+        '&:hover fieldset': {
+          borderColor: alpha(themeColors.white, 0.2),
+        },
+        '&.Mui-focused fieldset': {
+          borderColor: alpha(themeColors.white, 0.2),
+        },
+        '& input': {
+          color: themeColors.white,
+          fontSize: (theme.typography.body2.fontSize || '14px') as string,
+          padding: theme.spacing(1.5, 2),
+          '&::placeholder': {
+            color: alpha(themeColors.white, 0.7),
+            opacity: 1,
+          },
+        },
+      },
+    },
+    sendButton: {
+      color: themeColors.white,
+      padding: theme.spacing(0.5),
+      '&:hover': {
+        ...commonStyles.backgroundColor(themeColors.grey1),
+      },
+      '&:disabled': {
+        opacity: 0.5,
+      },
+    },
+  };
+};
+
+export const useAIChartBotMessageStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    getMessageWrapper: (sender: 'user' | 'ai') => ({
+      ...commonStyles.flexColumnGap(0),
+      alignItems: sender === 'user' ? ('flex-end' as const) : ('flex-start' as const),
+      width: '100%',
+    }),
+    getMessageBubble: (sender: 'user' | 'ai') => ({
+      maxWidth: '75%',
+      padding: theme.spacing(1.5, 2),
+      ...commonStyles.borderRadius(1.5),
+      ...commonStyles.backgroundColor(
+        sender === 'user' ? themeColors.grey1 : themeColors.grey2
+      ),
+      ...commonStyles.flexColumnGap(0.5),
+    }),
+    getMessageText: (sender: 'user' | 'ai') => ({
+      color: themeColors.white,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      lineHeight: 1.5,
+      wordWrap: 'break-word' as const,
+    }),
+    getTimestamp: (sender: 'user' | 'ai') => ({
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: (theme.typography.body2.fontSize || '12px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      alignSelf: 'flex-end' as const,
+      ...commonStyles.mt(0.5),
+    }),
+  };
+};

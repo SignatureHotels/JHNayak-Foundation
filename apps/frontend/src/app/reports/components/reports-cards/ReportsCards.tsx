@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { Box } from '@mui/material';
 import { reportsData } from '../../mock-data/reports-data';
 import { ReportCategory } from '../../utils/types';
-import CompanyCard from './CompanyCard';
-import ReportCategoryCard from './ReportCategoryCard';
+import { CompanyCard, ReportCategoryCard } from './';
 import { useReportsCardsStyles } from './ReportsCards.styles';
 
 const ReportsCards = () => {

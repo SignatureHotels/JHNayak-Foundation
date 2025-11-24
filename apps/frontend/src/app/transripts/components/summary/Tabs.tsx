@@ -1,7 +1,7 @@
 import { Box, Typography, Chip } from '@mui/material';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { TabType } from '../../utils/types';
-import { useTabsStyles } from './Tabs.styles';
+import { useTabsStyles } from './Summary.styles';
 
 interface TabsProps {
   activeTab: TabType;

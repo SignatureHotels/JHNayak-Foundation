@@ -6,7 +6,7 @@ import {
 } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { ChatPost } from '../../mock-data/active-chatbox';
-import { useActiveChartBoxCardStyles } from './ActiveChartBoxCard.styles';
+import { useActiveChartBoxCardStyles } from './ActiveChartBox.styles';
 
 interface ActiveChartBoxCardProps {
   post: ChatPost;

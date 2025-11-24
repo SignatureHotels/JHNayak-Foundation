@@ -1,7 +1,7 @@
 import { TableCell, TableRow, Typography } from '@mui/material';
 import { StockData, ComparisonMetric } from '../../utils/types';
 import { ComponentLabels } from '../../utils/constants';
-import { useCompareStocksTableRowStyles } from './CompareStocksTableRow.styles';
+import { useCompareStocksTableRowStyles } from './CompareStocksModal.styles';
 
 interface CompareStocksTableRowProps {
   metric: ComparisonMetric;

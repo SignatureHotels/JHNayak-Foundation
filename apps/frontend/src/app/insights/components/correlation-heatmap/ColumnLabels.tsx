@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
-import { useColumnLabelsStyles } from './ColumnLabels.styles';
+import { useColumnLabelsStyles } from './CorrelationHeatmap.styles';
 
 interface ColumnLabelsProps {
   labels: readonly string[];

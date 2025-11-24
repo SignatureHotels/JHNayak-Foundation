@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography, Checkbox, FormControlLabel } from '@mui/material';
 import { ChartLabels } from '../../utils/constants';
-import { useChartHeaderStyles } from './ChartHeader.styles';
+import { useChartHeaderStyles } from './InsightsChart.styles';
 
 interface ChartHeaderProps {
   showForex: boolean;

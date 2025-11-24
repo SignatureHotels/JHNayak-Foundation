@@ -1,7 +1,7 @@
 import { Box, Typography, Button } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
-import { useFilterHeaderStyles } from './FilterHeader.styles';
+import { useFilterHeaderStyles } from './ChartRoomFilters.styles';
 
 interface FilterHeaderProps {
   onClear: () => void;

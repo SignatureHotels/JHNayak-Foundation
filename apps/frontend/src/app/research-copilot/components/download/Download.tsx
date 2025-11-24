@@ -9,7 +9,7 @@ import Icon from '@mdi/react';
 import { SectionHeader } from '../../../../components/section-header';
 import { DownloadReportProps, ShareOption } from '../../utils/types';
 import { ICONS } from '../../utils/constants';
-import DownloadOptionCard from './DownloadOptionCard';
+import { DownloadOptionCard } from './';
 import { useDownloadStyles } from './Download.styles';
 
 const Download: React.FC<DownloadReportProps> = ({ open, onClose }) => {

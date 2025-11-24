@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Checkbox, FormControlLabel, Typography } from '@mui/material';
-import { useCasualityChartLegendStyles } from './CasualityChartLegend.styles';
+import { useCasualityChartLegendStyles } from './CasualityAnalysis.styles';
 
 interface CasualityChartLegendProps {
   showCausality1: boolean;
@@ -82,4 +82,3 @@ const CasualityChartLegend: React.FC<CasualityChartLegendProps> = ({
 };
 
 export default CasualityChartLegend;
-

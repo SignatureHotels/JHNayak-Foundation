@@ -7,7 +7,7 @@ import {
   formatPercentageChange,
   formatAmount,
 } from '../../../../utils';
-import { useStockHeaderStyles } from './StockHeader.styles';
+import { useStockHeaderStyles } from './CompanyEarnings.styles';
 
 interface StockHeaderProps {
   stock: StockCard;

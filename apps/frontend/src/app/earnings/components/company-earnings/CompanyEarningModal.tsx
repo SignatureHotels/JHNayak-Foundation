@@ -13,7 +13,7 @@ import EarningsForecast from './EarningsForecast';
 import ChartSection from './ChartSection';
 import CurrentEarnings from './CurrentEarnings';
 import PreviousEarningsList from './PreviousEarningsList';
-import { useCompanyEarningModalStyles } from './CompanyEarningModal.styles';
+import { useCompanyEarningModalStyles } from './CompanyEarnings.styles';
 
 interface CompanyEarningModalProps {
   open: boolean;

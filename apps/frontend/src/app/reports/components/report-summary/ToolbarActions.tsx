@@ -8,7 +8,7 @@ import {
   mdiDotsVertical,
 } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
-import { useToolbarActionsStyles } from './ToolbarActions.styles';
+import { useToolbarActionsStyles } from './ReportSummary.styles';
 
 interface ToolbarActionsProps {
   onFitToScreen?: () => void;

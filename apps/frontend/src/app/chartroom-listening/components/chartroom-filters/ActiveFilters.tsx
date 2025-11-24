@@ -1,7 +1,7 @@
 import { Box, Chip } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS } from '../../utils/constants';
-import { useActiveFiltersStyles } from './ActiveFilters.styles';
+import { useActiveFiltersStyles } from './ChartRoomFilters.styles';
 
 interface ActiveFilter {
   id: string;

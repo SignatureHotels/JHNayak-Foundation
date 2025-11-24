@@ -5,7 +5,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
 import { DriverAnalysisItem } from '../../utils/types';
 import { ListItem } from './';
-import { useDriverAnalysisCardStyles } from './DriverAnalysisCard.styles';
+import { useDriverAnalysisCardStyles } from './CasualityAnalysis.styles';
 
 interface DriverAnalysisCardProps {
   items: DriverAnalysisItem[];

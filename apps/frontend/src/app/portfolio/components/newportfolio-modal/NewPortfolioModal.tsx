@@ -12,7 +12,7 @@ import {
 import Icon from '@mdi/react';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
-import FormField from './FormField';
+import { FormField } from './';
 import { ComponentIcons } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useNewPortfolioModalStyles } from './NewPortfolioModal.styles';

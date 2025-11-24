@@ -1,4 +1,4 @@
-import { useTheme } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_COLORS } from '../../utils/constants';
@@ -24,8 +24,8 @@ export const useEventsStyles = () => {
         display: 'none',
       },
       // Hide scrollbar for IE, Edge and Firefox
-      scrollbarWidth: 'none', // Firefox
-      msOverflowStyle: 'none', // IE and Edge
+      scrollbarWidth: 'none' as const, // Firefox
+      msOverflowStyle: 'none' as const, // IE and Edge
     },
     divider: {
       height: '1px',
@@ -38,3 +38,39 @@ export const useEventsStyles = () => {
   };
 };
 
+export const useEventCardStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    eventItem: {
+      ...commonStyles.flexColumnGap(0),
+      position: 'relative' as const,
+      minHeight: theme.spacing(10),
+    },
+    source: {
+      color: alpha(themeColors.white, 0.7),
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+      ...commonStyles.mb(1),
+    },
+    headline: {
+      color: themeColors.white,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      fontFamily: theme.typography.fontFamily,
+      lineHeight: 1.5,
+      ...commonStyles.mb(1),
+      flex: 1,
+    },
+    dateTime: {
+      color: alpha(themeColors.white, 0.7),
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      fontFamily: theme.typography.fontFamily,
+      alignSelf: 'flex-end',
+      marginTop: 'auto',
+    },
+  };
+};

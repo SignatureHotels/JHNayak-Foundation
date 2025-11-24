@@ -1,7 +1,5 @@
 import { Stack } from '@mui/material';
-import CopilotHeader from './CopilotHeader';
-import CopilotChatArea from './CopilotChatArea';
-import CopilotInput from './CopilotInput';
+import { CopilotHeader, CopilotChatArea, CopilotInput } from './';
 import { useCopilotStyles } from './Copilot.styles';
 
 const Copilot = () => {

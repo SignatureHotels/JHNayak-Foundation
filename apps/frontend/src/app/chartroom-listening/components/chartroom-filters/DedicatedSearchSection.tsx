@@ -4,7 +4,7 @@ import {
   COMPONENT_LABELS,
   COMPONENT_ICONS,
 } from '../../utils/constants';
-import { useDedicatedSearchSectionStyles } from './DedicatedSearchSection.styles';
+import { useDedicatedSearchSectionStyles } from './ChartRoomFilters.styles';
 
 interface DedicatedSearchSectionProps {
   searchValue: string;
@@ -26,7 +26,7 @@ const DedicatedSearchSection = ({
     // TODO: Implement search submit functionality
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       handleSearchSubmit();
     }
@@ -45,13 +45,17 @@ const DedicatedSearchSection = ({
           <TextField
             placeholder={COMPONENT_LABELS.SEARCH}
             value={searchValue}
-            onChange={(e) => onSearchChange(e.target.value)}
-            onKeyPress={handleKeyPress}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+              onSearchChange(e.target.value)
+            }
+            onKeyDown={handleKeyDown}
             variant="standard"
             fullWidth
             sx={styles.searchInput}
-            InputProps={{
-              disableUnderline: true,
+            slotProps={{
+              input: {
+                disableUnderline: true,
+              },
             }}
           />
           <IconButton

@@ -3,7 +3,7 @@ import { quarterlyReportsData } from '../../mock-data/quarterly-reports';
 import { COMPONENT_COLORS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { QuarterlyReport } from '../../utils/types';
-import MicroPortCard from './MicroPortCard';
+import { MicroPortCard } from './';
 import { useMicroPortStyles } from './MicroPort.styles';
 
 interface MicroPortProps {

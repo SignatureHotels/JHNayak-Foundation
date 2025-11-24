@@ -1,6 +1,6 @@
 import { Box } from '@mui/material';
-import { StockInsightsLeftCard, StockInsightsRightCard } from './index';
-import { useStockInsightsHeaderCardStyles } from './StockInsightsHeaderCard.styles';
+import { StockInsightsLeftCard, StockInsightsRightCard } from './';
+import { useStockInsightsHeaderCardStyles } from './StockInsights.styles';
 
 const StockInsightsHeaderCard = () => {
   const styles = useStockInsightsHeaderCardStyles();

@@ -17,7 +17,7 @@ import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { StockData, ComparisonMetric } from '../../utils/types';
 import { comparisonMetrics } from '../../dummy-data/comparison-metrics-data';
 import { ComponentIcons, ComponentLabels } from '../../utils/constants';
-import CompareStocksTableRow from './CompareStocksTableRow';
+import { CompareStocksTableRow } from './';
 import { useCompareStocksModalStyles } from './CompareStocksModal.styles';
 
 interface CompareStocksModalProps {

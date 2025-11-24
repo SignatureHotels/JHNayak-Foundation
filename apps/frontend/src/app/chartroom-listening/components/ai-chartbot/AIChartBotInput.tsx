@@ -1,12 +1,9 @@
 import { useState } from 'react';
 import { Box, TextField, IconButton, alpha } from '@mui/material';
 import Icon from '@mdi/react';
-import {
-  COMPONENT_ICONS,
-  COMPONENT_LABELS,
-} from '../../utils/constants';
+import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import { useAIChartBotInputStyles } from './AIChartBotInput.styles';
+import { useAIChartBotInputStyles } from './AIChartBot.styles';
 
 interface AIChartBotInputProps {
   onSend: (message: string) => void;
@@ -23,7 +20,7 @@ const AIChartBotInput = ({ onSend }: AIChartBotInputProps) => {
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -36,27 +33,31 @@ const AIChartBotInput = ({ onSend }: AIChartBotInputProps) => {
         fullWidth
         placeholder={COMPONENT_LABELS.TYPE_HERE}
         value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
-        onKeyPress={handleKeyPress}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+          setInputValue(e.target.value)
+        }
+        onKeyDown={handleKeyDown}
         sx={styles.inputField}
-        InputProps={{
-          endAdornment: (
-            <IconButton
-              sx={styles.sendButton}
-              onClick={handleSend}
-              disabled={!inputValue.trim()}
-            >
-              <Icon
-                path={COMPONENT_ICONS.SEND}
-                size={0.9}
-                color={
-                  inputValue.trim()
-                    ? themeColors.white
-                    : alpha(themeColors.white, 0.7)
-                }
-              />
-            </IconButton>
-          ),
+        slotProps={{
+          input: {
+            endAdornment: (
+              <IconButton
+                sx={styles.sendButton}
+                onClick={handleSend}
+                disabled={!inputValue.trim()}
+              >
+                <Icon
+                  path={COMPONENT_ICONS.SEND}
+                  size={0.9}
+                  color={
+                    inputValue.trim()
+                      ? themeColors.white
+                      : alpha(themeColors.white, 0.7)
+                  }
+                />
+              </IconButton>
+            ),
+          },
         }}
       />
     </Box>
@@ -64,4 +65,3 @@ const AIChartBotInput = ({ onSend }: AIChartBotInputProps) => {
 };
 
 export default AIChartBotInput;
-

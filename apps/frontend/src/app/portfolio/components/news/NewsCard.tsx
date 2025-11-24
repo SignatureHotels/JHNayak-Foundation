@@ -5,7 +5,7 @@ import { mdiMinus, mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
 import { NewsData } from '../../utils/types';
 import { formatShortDate } from '../../../../utils';
-import { useNewsCardStyles } from './NewsCard.styles';
+import { useNewsCardStyles } from './News.styles';
 
 const getIconPath = (trend: string) => {
   if (trend === 'positive') return mdiTrendingUp;

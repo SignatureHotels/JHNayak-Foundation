@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { Period } from '../../utils/types';
 import { Box, Button, ButtonGroup } from '@mui/material';
-import { usePortfolioValueChartStyles } from './PortfolioValueChart.styles';
+import { usePortfolioValueChartStyles } from './PortfolioValue.styles';
 
 interface PortfolioValueChartProps {
   data?: typeof portfolioValueData;

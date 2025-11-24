@@ -2,7 +2,7 @@ import { Box, Typography } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { CompanyInfo } from '../../utils/types';
-import { useCompanyCardStyles } from './CompanyCard.styles';
+import { useCompanyCardStyles } from './ReportsCards.styles';
 
 interface CompanyCardProps {
   company: CompanyInfo;

@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
 import { WordCloudWord } from '../../mock-data/word-cloud';
-import { useWordCloudContentStyles } from './WordCloudContent.styles';
+import { useWordCloudContentStyles } from './WordCloud.styles';
 
 interface WordCloudContentProps {
   words: WordCloudWord[];

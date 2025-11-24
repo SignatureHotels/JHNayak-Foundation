@@ -109,9 +109,9 @@ export const useCompareStocksModalStyles = () => {
     },
     metricHeaderText: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize,
+      fontSize: theme.typography.body2.fontSize as string,
       fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight,
+      fontWeight: theme.typography.body2.fontWeight as number,
     },
     companyHeaderCell: {
       ...commonStyles.paddingX(2),
@@ -123,8 +123,8 @@ export const useCompareStocksModalStyles = () => {
     },
     companyHeaderText: {
       color: themeColors.lightBlue,
-      fontWeight: theme.typography.button.fontWeight,
-      fontSize: theme.typography.body2.fontSize,
+      fontWeight: theme.typography.button.fontWeight as number,
+      fontSize: theme.typography.body2.fontSize as string,
       fontFamily: theme.typography.fontFamily,
     },
     industryHeaderCell: {
@@ -136,10 +136,66 @@ export const useCompareStocksModalStyles = () => {
     },
     industryHeaderText: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize,
+      fontSize: theme.typography.body2.fontSize as string,
       fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight,
+      fontWeight: theme.typography.body2.fontWeight as number,
     },
   };
 };
 
+export const useCompareStocksTableRowStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    bodyRow: {
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+      '&:last-child td': {
+        borderBottom: 'none',
+      },
+    },
+    metricCell: {
+      color: themeColors.white,
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1.5),
+      whiteSpace: 'nowrap' as const,
+    },
+    metricText: {
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize as string,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight as number,
+    },
+    valueCell: {
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1.5),
+      whiteSpace: 'nowrap' as const,
+      textAlign: 'center' as const,
+    },
+    valueText: {
+      color: themeColors.green,
+      fontSize: theme.typography.body2.fontSize as string,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight as number,
+    },
+    noDataText: {
+      color: alpha(themeColors.white, 0.5),
+      fontSize: theme.typography.body2.fontSize as string,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight as number,
+    },
+    industryCell: {
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1.5),
+      whiteSpace: 'nowrap' as const,
+    },
+    industryText: {
+      color: alpha(themeColors.white, 0.6),
+      fontSize: theme.typography.body2.fontSize as string,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight as number,
+    },
+  };
+};

@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { AlertData } from '../../utils/types';
 import { themeColors } from '../../../../theme/palette';
 import { formatShortDate } from '../../../../utils';
-import { useAlertCardStyles } from './AlertCard.styles';
+import { useAlertCardStyles } from './Alerts.styles';
 
 interface AlertCardProps {
   alert: AlertData;
@@ -31,18 +31,10 @@ const AlertCard: React.FC<AlertCardProps> = ({ alert }) => {
       {/* Priority and Source Row */}
       <Box sx={styles.alertHeader}>
         <Box sx={styles.priorityContainer}>
-          <Box
-            sx={{
-              ...styles.priorityDot,
-              backgroundColor: getPriorityColor(alert.priority),
-            }}
-          />
+          <Box sx={styles.getPriorityDot(getPriorityColor(alert.priority))} />
           <Typography
             variant="body2"
-            sx={{
-              ...styles.priorityText,
-              color: getPriorityColor(alert.priority),
-            }}
+            sx={styles.getPriorityText(getPriorityColor(alert.priority))}
           >
             {alert.priority}
           </Typography>

@@ -13,7 +13,7 @@ import { stocksData } from '../../dummy-data/stocks-data';
 import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
 import { formatNumber, formatCurrency } from '../../../../utils';
-import CellRenderer from './CellRenderer';
+import { CellRenderer } from './';
 import {
   SectionHeader,
   LoadingFallbackComponents,
@@ -233,16 +233,7 @@ const StocksGrid = ({ data = stocksData }: StocksGridProps) => {
         />
       </Box>
       <Box sx={styles.gridContainer}>
-        <style>{`
-          .ag-theme-material .ag-pinned-left-cols-container .ag-header-cell:first-child,
-          .ag-theme-material .ag-pinned-left-cols-container .ag-cell:first-child {
-            border-right: none !important;
-          }
-          .ag-theme-material .ag-center-cols-container .ag-header-cell:first-child,
-          .ag-theme-material .ag-center-cols-container .ag-cell:first-child {
-            border-left: none !important;
-          }
-        `}</style>
+        <style>{styles.agGridCustomStyles}</style>
         <AgGridReact<StockData>
           ref={gridRef}
           rowModelType="clientSide"

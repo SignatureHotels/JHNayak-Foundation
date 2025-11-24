@@ -2,7 +2,7 @@ import { Box, IconButton, Paper, Typography } from '@mui/material';
 import { ReactNode } from 'react';
 import Icon from '@mdi/react';
 import { mdiContentCopy } from '@mdi/js';
-import { usePortfolioAnalysisCardStyles } from './PortfolioAnalysisCard.styles';
+import { usePortfolioAnalysisCardStyles } from './PortfolioAnalysis.styles';
 
 interface PortfolioAnalysisCardProps {
   title: string;

@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
-import ReportHeader from './components/reports-header/ReportHeader';
+import { ReportHeader } from './components/reports-header';
 import { useReportsPageStyles } from './ReportsPage.styles';
 
 // Lazy load components

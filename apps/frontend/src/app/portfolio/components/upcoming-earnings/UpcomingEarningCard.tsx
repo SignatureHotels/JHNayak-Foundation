@@ -2,7 +2,7 @@ import { Box, Chip, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import { UpcomingEarningData } from '../../utils/types';
 import { formatShortDate, formatCurrency } from '../../../../utils';
-import { useUpcomingEarningCardStyles } from './UpcomingEarningCard.styles';
+import { useUpcomingEarningCardStyles } from './UpcomingEarnings.styles';
 
 interface UpcomingEarningCardProps {
   upcomingEarning: UpcomingEarningData;

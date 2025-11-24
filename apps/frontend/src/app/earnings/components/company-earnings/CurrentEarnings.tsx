@@ -7,7 +7,7 @@ import {
   formatCurrency,
   formatPercentageChange,
 } from '../../../../utils';
-import { useCurrentEarningsStyles } from './CurrentEarnings.styles';
+import { useCurrentEarningsStyles } from './CompanyEarnings.styles';
 
 interface CurrentEarningsProps {
   earnings: EarningsWithActuals;

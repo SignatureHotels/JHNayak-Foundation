@@ -1,6 +1,6 @@
 import { SectionHeader } from '../../../../components';
 import { CardLayout } from '../../../../components/card-layout';
-import SectorAllocationChart from './SectorAllocationChart';
+import { SectorAllocationChart } from './';
 import { sectorAllocationData } from '../../dummy-data/sector-allocation-data';
 
 interface SectorAllocationProps {

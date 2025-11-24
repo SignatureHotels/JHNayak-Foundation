@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Box } from '@mui/material';
-import DocumentTitleSection from './DocumentTitleSection';
-import PageNavigation from './PageNavigation';
-import ZoomControls from './ZoomControls';
-import ToolbarActions from './ToolbarActions';
-import { useSummaryHeaderStyles } from './SummaryHeader.styles';
+import {
+  DocumentTitleSection,
+  PageNavigation,
+  ZoomControls,
+  ToolbarActions,
+} from './';
+import { useSummaryHeaderStyles } from './ReportSummary.styles';
 
 interface SummaryHeaderProps {
   title?: string;

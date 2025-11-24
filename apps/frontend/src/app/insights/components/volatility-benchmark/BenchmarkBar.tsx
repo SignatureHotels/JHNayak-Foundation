@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { VolatilityBenchmarkData } from '../../utils/types';
-import { useBenchmarkBarStyles } from './BenchmarkBar.styles';
+import { useBenchmarkBarStyles } from './VolatilityBenchmark.styles';
 
 interface BenchmarkBarProps {
   item: VolatilityBenchmarkData;
@@ -27,19 +27,9 @@ const BenchmarkBar: React.FC<BenchmarkBarProps> = ({ item }) => {
       </Typography>
       <Box sx={styles.barContainer}>
         {/* Teal volatility segment */}
-        <Box
-          sx={{
-            ...styles.volatilitySegment,
-            width: `${volatilityPercent}%`,
-          }}
-        />
+        <Box sx={styles.getVolatilitySegment(volatilityPercent)} />
         {/* Grey remaining segment with multiplier */}
-        <Box
-          sx={{
-            ...styles.remainingSegment,
-            width: `${remainingPercent}%`,
-          }}
-        >
+        <Box sx={styles.getRemainingSegment(remainingPercent)}>
           {item.multiplier && (
             <Typography variant="body2" sx={styles.multiplierText}>
               {item.multiplier}X

@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import {
   ChartLabels,
 } from '../../utils/constants';
-import { useChartLegendStyles } from './ChartLegend.styles';
+import { useChartLegendStyles } from './InsightsChart.styles';
 
 interface ChartLegendProps {
   showForex: boolean;

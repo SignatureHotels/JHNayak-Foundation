@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { EventData } from '../../utils/types';
 import { formatShortDate } from '../../../../utils';
-import { useEventCardStyles } from './EventCard.styles';
+import { useEventCardStyles } from './Events.styles';
 
 interface EventCardProps {
   event: EventData;
@@ -27,4 +27,3 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
 };
 
 export default EventCard;
-

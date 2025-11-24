@@ -1,6 +1,6 @@
 import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components';
-import PortfolioValueChart from './PortfolioValueChart';
+import { PortfolioValueChart } from './';
 import { Box } from '@mui/material';
 import { usePortfolioValueStyles } from './PortfolioValue.styles';
 import { portfolioValueData } from '../../dummy-data/portfolio-value-data';

@@ -7,7 +7,7 @@ import {
   SentimentChartData,
 } from '../../mock-data/sentiment-chart-data';
 import { formatCurrency } from '../../../../utils';
-import { useSentimentChartStyles } from './SentimentChart.styles';
+import { useSentimentChartStyles } from './SentimentScore.styles';
 
 interface SentimentChartProps {
   data?: SentimentChartData;

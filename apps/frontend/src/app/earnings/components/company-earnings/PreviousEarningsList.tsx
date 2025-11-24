@@ -6,7 +6,7 @@ import {
   formatCurrency,
   formatPercentageChange,
 } from '../../../../utils';
-import { usePreviousEarningsListStyles } from './PreviousEarningsList.styles';
+import { usePreviousEarningsListStyles } from './CompanyEarnings.styles';
 
 interface PreviousEarningsListProps {
   earnings: EarningsWithActuals[];

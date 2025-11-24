@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { HeatmapCell } from './';
-import { useHeatmapRowStyles } from './HeatmapRow.styles';
+import { useHeatmapRowStyles } from './CorrelationHeatmap.styles';
 
 interface HeatmapRowProps {
   rowLabel: string;

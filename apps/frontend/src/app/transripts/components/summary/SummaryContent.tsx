@@ -1,7 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import { SummarySection as SummarySectionType } from '../../utils/types';
-import SummarySection from './SummarySection';
-import { useSummaryContentStyles } from './SummaryContent.styles';
+import { SummarySection } from './';
+import { useSummaryContentStyles } from './Summary.styles';
 
 interface SummaryContentProps {
   summary: SummarySectionType[];

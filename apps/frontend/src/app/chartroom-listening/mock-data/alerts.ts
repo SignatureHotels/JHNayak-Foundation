@@ -79,5 +79,4 @@ export const alertsData: Alert[] = [
   },
 ];
 
-export const totalAlerts = 12;
-
+export const totalAlerts = alertsData.length;

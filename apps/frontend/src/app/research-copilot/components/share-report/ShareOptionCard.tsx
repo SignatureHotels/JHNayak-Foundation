@@ -1,7 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import Icon from '@mdi/react';
 import { ShareOption } from '../../utils/types';
-import { useShareOptionCardStyles } from './ShareOptionCard.styles';
+import { useShareOptionCardStyles } from './ShareReport.styles';
 
 interface ShareOptionCardProps {
   option: ShareOption;

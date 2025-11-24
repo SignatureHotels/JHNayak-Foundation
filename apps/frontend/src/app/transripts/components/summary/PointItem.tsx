@@ -1,5 +1,5 @@
 import { Box, Typography } from '@mui/material';
-import { usePointItemStyles } from './PointItem.styles';
+import { usePointItemStyles } from './Summary.styles';
 
 interface PointItemProps {
   point: string;

@@ -1,7 +1,7 @@
 import { Box, Typography, Button } from '@mui/material';
 import LineChart from '../line-chart/LineChart';
 import { COMPONENT_COLORS, COMPONENT_LABELS } from '../../utils/constants';
-import { useChartSectionStyles } from './ChartSection.styles';
+import { useChartSectionStyles } from './CompanyEarnings.styles';
 
 interface ChartSectionProps {
   chartData: Array<{ label: string; eps: number; revenue: number }>;

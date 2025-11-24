@@ -1,6 +1,6 @@
 import { Box, Typography, Button } from '@mui/material';
 import { FilterCategory as FilterCategoryType } from '../../mock-data/filters';
-import { useFilterCategoryStyles } from './FilterCategory.styles';
+import { useFilterCategoryStyles } from './ChartRoomFilters.styles';
 
 interface FilterCategoryProps {
   category: FilterCategoryType;

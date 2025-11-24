@@ -2,7 +2,7 @@ import { Box, Typography } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiMenu } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
-import { useDocumentTitleSectionStyles } from './DocumentTitleSection.styles';
+import { useDocumentTitleSectionStyles } from './ReportSummary.styles';
 
 interface DocumentTitleSectionProps {
   title: string;

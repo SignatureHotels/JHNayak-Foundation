@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { researchSummaryData } from '../../dummy-data/research-data';
 import { COMPONENT_LABELS, CHART_CONFIG } from '../../utils/constants';
 import { formatNumber } from '../../../../utils';
-import { useGrowthChartStyles } from './GrowthChart.styles';
+import { useGrowthChartStyles } from './ResearchSummary.styles';
 
 interface BarData {
   year: string;

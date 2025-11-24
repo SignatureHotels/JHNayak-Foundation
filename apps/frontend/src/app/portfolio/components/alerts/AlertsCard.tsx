@@ -3,7 +3,7 @@ import Icon from '@mdi/react';
 import { Box, Stack, Typography } from '@mui/material';
 import { AlertData } from '../../utils/types';
 import { formatShortDate } from '../../../../utils';
-import { useAlertsCardStyles } from './AlertsCard.styles';
+import { useAlertsCardStyles } from './Alerts.styles';
 
 interface AlertsCardProps {
   alert: AlertData;

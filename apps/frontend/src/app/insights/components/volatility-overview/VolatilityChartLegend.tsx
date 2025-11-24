@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { ChartLabels } from '../../utils/constants';
-import { useVolatilityChartLegendStyles } from './VolatilityChartLegend.styles';
+import { useVolatilityChartLegendStyles } from './VolatilityOverviewChart.styles';
 
 interface VolatilityChartLegendProps {
   show30Days: boolean;

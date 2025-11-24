@@ -2,7 +2,7 @@ import { mdiBell } from '@mdi/js';
 import { Box, Stack, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import Icon from '@mdi/react';
-import AlertsCard from './AlertsCard';
+import { AlertsCard } from './';
 import { alertsData } from '../../dummy-data/alerts-data';
 import { useAlertsStyles } from './Alerts.styles';
 import { AlertData } from '../../utils/types';

@@ -1,6 +1,6 @@
 import { Box } from '@mui/material';
-import ResearchSummary from '../research-summary/ResearchSummary';
-import Copilot from '../copilot/Copilot';
+import { ResearchSummary } from '../research-summary';
+import { Copilot } from '../copilot';
 import { useSectionContainerStyles } from './SectionContainer.styles';
 
 const SectionContainer = () => {
