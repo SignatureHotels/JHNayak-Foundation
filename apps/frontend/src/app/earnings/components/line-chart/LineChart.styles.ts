@@ -1,15 +1,14 @@
-import { useTheme } from '@mui/material';
-import { themeColors } from '../../../../theme/palette';
+import { alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import { themeColors } from '../../../../theme/palette';
 
 export const useLineChartStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
-      display: 'flex',
+      ...commonStyles.flexRowGap(0),
       justifyContent: 'center',
     },
     chartContainer: {
@@ -17,9 +16,9 @@ export const useLineChartStyles = () => {
       height: '240px',
       ...commonStyles.padding(2),
       ...commonStyles.backgroundColor(themeColors.grey2),
-      borderRadius: '10px',
-      border: '1px solid rgba(255, 255, 255, 0.1)',
-      display: 'flex',
+      ...commonStyles.borderRadius(1.25),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
     },

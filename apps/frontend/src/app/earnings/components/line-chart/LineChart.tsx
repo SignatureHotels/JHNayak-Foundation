@@ -1,10 +1,7 @@
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
+import { COMPONENT_COLORS, CHART_CONFIG } from '../../utils/constants';
+import { formatNumber } from '../../../../utils';
 import { useLineChartStyles } from './LineChart.styles';
-import {
-  ComponentColors,
-  ComponentLabels,
-  ChartConfig,
-} from '../../utils/constants';
 
 export interface ChartDataPoint {
   label: string;
@@ -21,9 +18,9 @@ const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
   const styles = useLineChartStyles();
 
   // Calculate chart dimensions and scales
-  const chartHeight = ChartConfig.LINE_CHART.HEIGHT;
-  const chartWidth = ChartConfig.LINE_CHART.WIDTH;
-  const padding = ChartConfig.LINE_CHART.PADDING;
+  const chartHeight = CHART_CONFIG.LINE_CHART.HEIGHT;
+  const chartWidth = CHART_CONFIG.LINE_CHART.WIDTH;
+  const padding = CHART_CONFIG.LINE_CHART.PADDING;
   const chartAreaWidth = chartWidth - padding * 2;
   const chartAreaHeight = chartHeight - padding * 2;
 
@@ -70,10 +67,10 @@ const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
 
   // Generate Y-axis labels (from max to min for proper display)
   const yAxisLabels = [];
-  const numLabels = ChartConfig.LINE_CHART.NUM_Y_LABELS;
+  const numLabels = CHART_CONFIG.LINE_CHART.NUM_Y_LABELS;
   for (let i = 0; i <= numLabels; i++) {
     const value = minValue + (valueRange * i) / numLabels;
-    yAxisLabels.push(value.toFixed(1));
+    yAxisLabels.push(formatNumber(value, 1));
   }
 
   return (
@@ -97,14 +94,14 @@ const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
                   y1={y}
                   x2={chartWidth - padding}
                   y2={y}
-                  stroke={ChartConfig.LINE_CHART.GRID_LINE_COLOR}
-                  strokeWidth={ChartConfig.LINE_CHART.GRID_LINE_WIDTH}
+                  stroke={CHART_CONFIG.LINE_CHART.GRID_LINE_COLOR}
+                  strokeWidth={CHART_CONFIG.LINE_CHART.GRID_LINE_WIDTH}
                 />
                 <text
-                  x={padding - ChartConfig.LINE_CHART.Y_AXIS_OFFSET}
+                  x={padding - CHART_CONFIG.LINE_CHART.Y_AXIS_OFFSET}
                   y={y + 4}
-                  fill={ChartConfig.LINE_CHART.AXIS_LABEL_COLOR}
-                  fontSize={ChartConfig.LINE_CHART.AXIS_LABEL_FONT_SIZE}
+                  fill={CHART_CONFIG.LINE_CHART.AXIS_LABEL_COLOR}
+                  fontSize={CHART_CONFIG.LINE_CHART.AXIS_LABEL_FONT_SIZE}
                   textAnchor="end"
                 >
                   ${label}
@@ -117,8 +114,8 @@ const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
           <path
             d={generateEPSPath()}
             fill="none"
-            stroke={ComponentColors.CHART_EPS}
-            strokeWidth={ChartConfig.LINE_CHART.STROKE_WIDTH}
+            stroke={COMPONENT_COLORS.CHART_EPS}
+            strokeWidth={CHART_CONFIG.LINE_CHART.STROKE_WIDTH}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -131,8 +128,8 @@ const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
                 key={`eps-dot-${i}`}
                 cx={x}
                 cy={y}
-                r={ChartConfig.LINE_CHART.DOT_RADIUS}
-                fill={ComponentColors.CHART_EPS}
+                r={CHART_CONFIG.LINE_CHART.DOT_RADIUS}
+                fill={COMPONENT_COLORS.CHART_EPS}
               />
             );
           })}
@@ -141,8 +138,8 @@ const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
           <path
             d={generateRevenuePath()}
             fill="none"
-            stroke={ComponentColors.CHART_REVENUE}
-            strokeWidth={ChartConfig.LINE_CHART.STROKE_WIDTH}
+            stroke={COMPONENT_COLORS.CHART_REVENUE}
+            strokeWidth={CHART_CONFIG.LINE_CHART.STROKE_WIDTH}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -155,8 +152,8 @@ const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
                 key={`revenue-dot-${i}`}
                 cx={x}
                 cy={y}
-                r={ChartConfig.LINE_CHART.DOT_RADIUS}
-                fill={ComponentColors.CHART_REVENUE}
+                r={CHART_CONFIG.LINE_CHART.DOT_RADIUS}
+                fill={COMPONENT_COLORS.CHART_REVENUE}
               />
             );
           })}
@@ -168,9 +165,11 @@ const LineChart = ({ data, showEstimates = false }: LineChartProps) => {
               <text
                 key={`x-label-${i}`}
                 x={x}
-                y={chartHeight - padding + ChartConfig.LINE_CHART.X_AXIS_OFFSET}
-                fill={ChartConfig.LINE_CHART.AXIS_LABEL_COLOR}
-                fontSize={ChartConfig.LINE_CHART.X_AXIS_LABEL_FONT_SIZE}
+                y={
+                  chartHeight - padding + CHART_CONFIG.LINE_CHART.X_AXIS_OFFSET
+                }
+                fill={CHART_CONFIG.LINE_CHART.AXIS_LABEL_COLOR}
+                fontSize={CHART_CONFIG.LINE_CHART.X_AXIS_LABEL_FONT_SIZE}
                 textAnchor="middle"
               >
                 {d.label}

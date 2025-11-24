@@ -1,27 +1,23 @@
-import { useTheme } from '@mui/material';
-import { themeColors } from '../../theme/palette';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
+import { themeColors } from '../../theme/palette';
 
 export const useReportsPageStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
     pageContainer: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
       ...commonStyles.backgroundColor(themeColors.grey1),
       minHeight: '100vh',
       ...commonStyles.paddingTop(1),
       ...commonStyles.paddingBottom(1),
     },
     contentContainer: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
       width: '100%',
       flex: 1,
       minHeight: 0,
-      gap: 0,
+      ...commonStyles.paddingTop(2),
     },
     headerWrapper: {
       width: '100%',
@@ -31,10 +27,8 @@ export const useReportsPageStyles = () => {
       width: '100%',
       flex: 1,
       minHeight: 0,
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
+      ...commonStyles.flexRowGap(3),
+      ...commonStyles.flexAlignStart,
     },
     leftColumn: {
       flexShrink: 0,
@@ -43,8 +37,7 @@ export const useReportsPageStyles = () => {
     rightColumn: {
       flex: 1,
       minWidth: 0,
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
     },
   };
 };

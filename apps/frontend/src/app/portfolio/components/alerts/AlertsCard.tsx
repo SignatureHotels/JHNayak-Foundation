@@ -1,28 +1,30 @@
 import { mdiCircleSmall } from '@mdi/js';
 import Icon from '@mdi/react';
 import { Box, Stack, Typography } from '@mui/material';
-import { themeColors } from '../../../../theme/palette';
 import { AlertData } from '../../utils/types';
+import { formatShortDate } from '../../../../utils';
+import { useAlertsCardStyles } from './Alerts.styles';
 
-const AlertsCard = ({ alert }: { alert: AlertData }) => {
+interface AlertsCardProps {
+  alert: AlertData;
+}
+
+const AlertsCard = ({ alert }: AlertsCardProps) => {
+  const styles = useAlertsCardStyles();
+
   return (
-    <Box>
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        gap={1}
-      >
+    <Box sx={styles.root}>
+      <Stack direction="row" sx={styles.headerStack}>
         <Typography variant="body2" color="textSecondary">
           {alert.source}
         </Typography>
         <Typography variant="body2" color="textSecondary">
-          {alert.date.toLocaleDateString()}
+          {formatShortDate(alert.date)}
         </Typography>
       </Stack>
-      <Stack direction="row" alignItems="center" gap={1} marginTop={1}>
-        <Box width={25}>
-          <Icon path={mdiCircleSmall} color={themeColors.red} size={1} />
+      <Stack direction="row" sx={styles.titleStack}>
+        <Box sx={styles.iconContainer}>
+          <Icon path={mdiCircleSmall} color={styles.iconColor} size={1} />
         </Box>
         <Typography variant="body1" color="whiteText">
           {alert.title}

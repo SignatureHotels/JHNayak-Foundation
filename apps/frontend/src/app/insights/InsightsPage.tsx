@@ -2,8 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
+import { InsightsHeader } from './components/insights-header';
 import { useInsightsPageStyles } from './InsightsPage.styles';
-import SectionHeader from './components/section-header/SectionHeader';
 
 // Lazy load components
 const StockInsights = lazy(
@@ -23,11 +23,13 @@ const InsightsPage = () => {
     <Box sx={styles.pageContainer}>
       <CommonContainer>
         <Box sx={styles.contentContainer}>
-          <SectionHeader />
+          <InsightsHeader />
           <Box sx={styles.mainContent}>
-            <Suspense fallback={<LoadingFallbackComponents />}>
-              <StockInsights />
-            </Suspense>
+            <Box sx={styles.stockInsightsWrapper}>
+              <Suspense fallback={<LoadingFallbackComponents />}>
+                <StockInsights />
+              </Suspense>
+            </Box>
             <Box sx={styles.rightSidebar}>
               <Suspense fallback={<LoadingFallbackComponents />}>
                 <Alerts />

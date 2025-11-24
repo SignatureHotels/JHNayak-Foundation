@@ -1,30 +1,22 @@
 import Icon from '@mdi/react';
 import { CardLayout } from '../../../../components/card-layout';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { mdiMinus, mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
 import { NewsData } from '../../utils/types';
+import { formatShortDate } from '../../../../utils';
+import { useNewsCardStyles } from './News.styles';
 
-const useNewsCardStyles = () => {
-  const theme = useTheme();
-  return {
-    root: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: theme.spacing(2),
-      width: '100%',
-    },
-    iconContainer: {
-      width: theme.spacing(3.5),
-    },
-    textContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1),
-      width: `calc(100% - ${theme.spacing(3.5)})`,
-    },
-  };
+const getIconPath = (trend: string) => {
+  if (trend === 'positive') return mdiTrendingUp;
+  if (trend === 'negative') return mdiTrendingDown;
+  return mdiMinus;
+};
+
+const getIconColor = (trend: string) => {
+  if (trend === 'positive') return themeColors.green;
+  if (trend === 'negative') return themeColors.red;
+  return themeColors.white;
 };
 
 interface NewsCardProps {
@@ -33,34 +25,21 @@ interface NewsCardProps {
 
 const NewsCard = ({ news }: NewsCardProps) => {
   const styles = useNewsCardStyles();
+  const iconPath = getIconPath(news.trend);
+  const iconColor = getIconColor(news.trend);
+
   return (
     <CardLayout>
       <Box sx={styles.root}>
         <Box sx={styles.iconContainer}>
-          <Icon
-            path={
-              news.trend === 'positive'
-                ? mdiTrendingUp
-                : news.trend === 'negative'
-                ? mdiTrendingDown
-                : mdiMinus
-            }
-            size={1}
-            color={
-              news.trend === 'positive'
-                ? themeColors.green
-                : news.trend === 'negative'
-                ? themeColors.red
-                : themeColors.white
-            }
-          />
+          <Icon path={iconPath} size={1} color={iconColor} />
         </Box>
-        <Box>
+        <Box sx={styles.textContainer}>
           <Typography variant="body1" color="whiteText">
             {news.title}
           </Typography>
-          <Typography variant="body2" color="whiteText" marginTop={0.5}>
-            {news.source} - {news.date.toLocaleDateString()}
+          <Typography variant="body2" color="whiteText" sx={styles.sourceText}>
+            {news.source} - {formatShortDate(news.date)}
           </Typography>
         </Box>
       </Box>

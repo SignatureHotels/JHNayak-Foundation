@@ -1,6 +1,5 @@
-import { Box, TextField, Typography, useTheme } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
+import { Box, TextField, Typography } from '@mui/material';
+import { useFormFieldStyles } from './NewPortfolioModal.styles';
 
 interface FormFieldProps {
   label: string;
@@ -8,45 +7,6 @@ interface FormFieldProps {
   value: string;
   onChange: (value: string) => void;
 }
-
-const useFormFieldStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    fieldWrapper: {
-      ...commonStyles.flexColumnGap(1),
-    },
-    label: {
-      color: '#FFFFFF',
-    },
-    textField: {
-      '& .MuiInputLabel-root': {
-        display: 'none',
-      },
-      '& .MuiOutlinedInput-root': {
-        backgroundColor: themeColors.grey1,
-        borderRadius: theme.spacing(1),
-        '& fieldset': {
-          borderColor: 'rgba(255, 255, 255, 0.1)',
-        },
-        '&:hover fieldset': {
-          borderColor: 'rgba(255, 255, 255, 0.2)',
-        },
-        '&.Mui-focused fieldset': {
-          borderColor: 'rgba(255, 255, 255, 0.3)',
-        },
-      },
-    },
-    input: {
-      color: '#FFFFFF',
-      '&::placeholder': {
-        color: 'rgba(255, 255, 255, 0.5)',
-        opacity: 1,
-      },
-    },
-  };
-};
 
 const FormField = ({ label, placeholder, value, onChange }: FormFieldProps) => {
   const styles = useFormFieldStyles();
@@ -59,7 +19,9 @@ const FormField = ({ label, placeholder, value, onChange }: FormFieldProps) => {
       <TextField
         placeholder={placeholder}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+          onChange(e.target.value)
+        }
         fullWidth
         sx={styles.textField}
         slotProps={{
@@ -73,4 +35,3 @@ const FormField = ({ label, placeholder, value, onChange }: FormFieldProps) => {
 };
 
 export default FormField;
-

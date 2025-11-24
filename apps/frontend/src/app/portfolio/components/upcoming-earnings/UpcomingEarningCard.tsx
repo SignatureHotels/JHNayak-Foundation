@@ -1,40 +1,8 @@
-import { Box, Chip, Typography, useTheme } from '@mui/material';
+import { Box, Chip, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import { UpcomingEarningData } from '../../utils/types';
-
-const useUpcomingEarningCardStyles = () => {
-  const theme = useTheme();
-  return {
-    root: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-    companyContainer: {
-      width: '50%',
-    },
-    infoContainer: {
-      width: '50%',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'flex-end',
-      gap: theme.spacing(1),
-    },
-    companyTitle: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
-      marginBottom: theme.spacing(1),
-    },
-    estimatedEarnings: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
-    },
-  };
-};
+import { formatShortDate, formatCurrency } from '../../../../utils';
+import { useUpcomingEarningCardStyles } from './UpcomingEarnings.styles';
 
 interface UpcomingEarningCardProps {
   upcomingEarning: UpcomingEarningData;
@@ -51,7 +19,7 @@ const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
               {upcomingEarning.ticker}
             </Typography>
             <Chip
-              label={`$${upcomingEarning.estimatedEarnings}T`}
+              label={`${formatCurrency(upcomingEarning.estimatedEarnings, 2)}T`}
               variant="outlined"
               color="greyChip"
               size="small"
@@ -63,14 +31,14 @@ const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
         </Box>
         <Box sx={styles.infoContainer}>
           <Typography variant="body2" color="textSecondary">
-            {upcomingEarning.date.toLocaleDateString()}
+            {formatShortDate(upcomingEarning.date)}
           </Typography>
           <Box sx={styles.estimatedEarnings}>
             <Typography variant="body2" color="textSecondary">
               Est:
             </Typography>
             <Typography variant="body2" color="whiteText">
-              ${upcomingEarning.estimatedEarnings}
+              {formatCurrency(upcomingEarning.estimatedEarnings, 2)}
             </Typography>
           </Box>
         </Box>

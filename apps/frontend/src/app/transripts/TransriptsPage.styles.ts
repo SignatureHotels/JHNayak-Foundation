@@ -1,6 +1,6 @@
 import { useTheme } from '@mui/material';
-import { themeColors } from '../../theme/palette';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
+import { themeColors } from '../../theme/palette';
 
 export const useTransriptsPageStyles = () => {
   const theme = useTheme();
@@ -15,17 +15,14 @@ export const useTransriptsPageStyles = () => {
       ...commonStyles.paddingBottom(1),
     },
     contentContainer: {
-      ...commonStyles.flexColumnGap(0.5),
+      ...commonStyles.flexColumnGap(0),
+      width: '100%',
       flex: 1,
       minHeight: 0,
-      maxWidth: '1400px',
-      margin: '0 auto',
-      width: '100%',
+      ...commonStyles.paddingTop(2),
     },
     mainContent: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(3),
+      ...commonStyles.flexRowGap(3),
       ...commonStyles.flexAlignStart,
       flex: 1,
       minHeight: 0,

@@ -1,92 +1,13 @@
 import { useState } from 'react';
-import { Box, Typography, Button, useTheme } from '@mui/material';
+import { Box, Typography, Button } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors, ComponentLabels } from '../../utils/constants';
-import { themeColors } from '../../../../theme/palette';
+import { COMPONENT_LABELS } from '../../utils/constants';
 import { projectionCardData } from '../../mock-data/projection-card-data';
 import { ProjectionScenario } from '../../utils/types';
-
-const useProjectionCardStyles = () => {
-  const theme = useTheme();
-
-  return {
-    container: {
-      width: '100%',
-      backgroundColor: themeColors.black,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
-      padding: `${theme.spacing(2)} ${theme.spacing(3)}`,
-    },
-    leftSection: {
-      flexShrink: 0,
-    },
-    title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '18px',
-      fontWeight: 600,
-      lineHeight: 1.25,
-    },
-    centerSection: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1),
-      flex: 1,
-      alignItems: 'center',
-    },
-    companyName: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '18px',
-      fontWeight: 600,
-      lineHeight: 1.25,
-      textAlign: 'center',
-    },
-    metricsContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(1),
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexWrap: 'wrap',
-    },
-    metric: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '12px',
-      fontWeight: 400,
-      lineHeight: 1.5,
-    },
-    separator: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '12px',
-      margin: `0 ${theme.spacing(0.5)}`,
-    },
-    rightSection: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(1),
-      flexShrink: 0,
-    },
-    scenarioButton: (isActive: boolean) => ({
-      border: isActive
-        ? `1px solid ${ComponentColors.BUTTON_BORDER}`
-        : '1px solid transparent',
-      color: ComponentColors.BUTTON_TEXT,
-      borderRadius: theme.spacing(0.75),
-      padding: `${theme.spacing(0.75)} ${theme.spacing(2)}`,
-      textTransform: 'none',
-      minWidth: 'auto',
-      backgroundColor: 'transparent',
-      fontSize: '14px',
-      fontWeight: 400,
-      '&:hover': {
-        backgroundColor: 'rgba(79, 195, 247, 0.1)',
-        border: `1px solid ${ComponentColors.BUTTON_BORDER}`,
-      },
-    }),
-  };
-};
+import { formatCurrency } from '../../../../utils';
+import { useProjectionCardStyles } from './ProjectionCard.styles';
 
 const ProjectionCard = () => {
-  const theme = useTheme();
   const styles = useProjectionCardStyles();
   const [activeScenario, setActiveScenario] = useState<ProjectionScenario>(
     projectionCardData.activeScenario
@@ -98,19 +19,10 @@ const ProjectionCard = () => {
 
   return (
     <CardLayout variant="grey" sx={styles.container}>
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.spacing(3),
-          width: '100%',
-          position: 'relative',
-        }}
-      >
+      <Box sx={styles.contentRow}>
         <Box sx={styles.leftSection}>
           <Typography sx={styles.title}>
-            {ComponentLabels.PROJECTION}
+            {COMPONENT_LABELS.PROJECTION}
           </Typography>
         </Box>
         <Box sx={styles.centerSection}>
@@ -119,38 +31,38 @@ const ProjectionCard = () => {
           </Typography>
           <Box sx={styles.metricsContainer}>
             <Typography sx={styles.metric}>
-              {ComponentLabels.STOCK_PRICE}: $
-              {projectionCardData.stockPrice.toFixed(2)}
+              {COMPONENT_LABELS.STOCK_PRICE}:{' '}
+              {formatCurrency(projectionCardData.stockPrice, 2)}
             </Typography>
             <Typography sx={styles.separator}>|</Typography>
             <Typography sx={styles.metric}>
-              {ComponentLabels.MKT_CAP} {projectionCardData.marketCap}
+              {COMPONENT_LABELS.MKT_CAP} {projectionCardData.marketCap}
             </Typography>
             <Typography sx={styles.separator}>|</Typography>
             <Typography sx={styles.metric}>
-              {ComponentLabels.SHARES_OUTSTANDING}:{' '}
+              {COMPONENT_LABELS.SHARES_OUTSTANDING}:{' '}
               {projectionCardData.sharesOutstanding}
             </Typography>
           </Box>
         </Box>
         <Box sx={styles.rightSection}>
           <Button
-            sx={styles.scenarioButton(activeScenario === 'Base')}
+            sx={styles.getScenarioButton(activeScenario === 'Base')}
             onClick={() => handleScenarioChange('Base')}
           >
-            {ComponentLabels.BASE}
+            {COMPONENT_LABELS.BASE}
           </Button>
           <Button
-            sx={styles.scenarioButton(activeScenario === 'Bear')}
+            sx={styles.getScenarioButton(activeScenario === 'Bear')}
             onClick={() => handleScenarioChange('Bear')}
           >
-            {ComponentLabels.BEAR}
+            {COMPONENT_LABELS.BEAR}
           </Button>
           <Button
-            sx={styles.scenarioButton(activeScenario === 'Bull')}
+            sx={styles.getScenarioButton(activeScenario === 'Bull')}
             onClick={() => handleScenarioChange('Bull')}
           >
-            {ComponentLabels.BULL}
+            {COMPONENT_LABELS.BULL}
           </Button>
         </Box>
       </Box>

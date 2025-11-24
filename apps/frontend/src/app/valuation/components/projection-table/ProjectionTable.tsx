@@ -7,111 +7,17 @@ import {
   TableHead,
   TableRow,
   Button,
-  useTheme,
 } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors, ComponentLabels } from '../../utils/constants';
-import { themeColors } from '../../../../theme/palette';
+import { COMPONENT_LABELS } from '../../utils/constants';
 import { projectionTableData } from '../../mock-data/projection-table-data';
 import { ProjectionYear, ProjectionTableCell } from '../../utils/types';
-
-const useProjectionTableStyles = () => {
-  const theme = useTheme();
-
-  return {
-    container: {
-      width: '100%',
-      backgroundColor: themeColors.black,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
-      padding: theme.spacing(3),
-    },
-    tableContainer: {
-      width: '100%',
-      overflowX: 'auto',
-    },
-    table: {
-      backgroundColor: 'transparent',
-      borderCollapse: 'separate',
-      borderSpacing: 0,
-      width: '100%',
-      '& .MuiTableCell-root': {
-        borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-        borderRight: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-        padding: theme.spacing(1.5, 2),
-      },
-      '& .MuiTableHead-root .MuiTableCell-root': {
-        borderBottom: `2px solid ${ComponentColors.BORDER_DEFAULT}`,
-        borderTop: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      },
-      '& .MuiTableHead-root .MuiTableRow-root .MuiTableCell-root:first-of-type':
-        {
-          borderLeft: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-        },
-      '& .MuiTableBody-root .MuiTableRow-root .MuiTableCell-root:first-of-type':
-        {
-          borderLeft: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-        },
-      '& .MuiTableHead-root .MuiTableRow-root .MuiTableCell-root:last-of-type':
-        {
-          borderRight: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-        },
-      '& .MuiTableBody-root .MuiTableRow-root .MuiTableCell-root:last-of-type':
-        {
-          borderRight: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-        },
-      '& .MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root': {
-        borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      },
-    },
-    headerCell: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 600,
-      textAlign: 'center',
-      whiteSpace: 'nowrap',
-    },
-    metricCell: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
-      whiteSpace: 'nowrap',
-      textAlign: 'center',
-    },
-    metricText: {
-      backgroundColor: themeColors.grey2,
-      padding: `${theme.spacing(0.5)} ${theme.spacing(1)}`,
-      borderRadius: theme.spacing(0.5),
-      display: 'block',
-      width: '90%',
-      textAlign: 'center',
-    },
-    valueCell: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
-      textAlign: 'center',
-      whiteSpace: 'nowrap',
-    },
-    emptyCell: {
-      color: 'rgba(255, 255, 255, 0.3)',
-    },
-    enterValuesButton: {
-      backgroundColor: themeColors.grey2,
-      color: ComponentColors.TEXT_WHITE,
-      borderRadius: theme.spacing(0.5),
-      padding: `${theme.spacing(0.5)} ${theme.spacing(1.5)}`,
-      textTransform: 'none',
-      fontSize: '12px',
-      fontWeight: 400,
-      minWidth: 'auto',
-      border: 'none',
-      '&:hover': {
-        backgroundColor: themeColors.grey3,
-      },
-    },
-  };
-};
+import {
+  formatCurrency,
+  formatPercentage,
+  formatNumber,
+} from '../../../../utils';
+import { useProjectionTableStyles } from './ProjectionTable.styles';
 
 const formatCellValue = (cell: ProjectionTableCell): string => {
   if (cell.value === null) {
@@ -120,24 +26,22 @@ const formatCellValue = (cell: ProjectionTableCell): string => {
 
   switch (cell.type) {
     case 'currency':
-      if (typeof cell.value === 'number') {
-        if (cell.value === 0) {
-          return '$0.00';
-        }
-        // Format large numbers with commas
-        return `$${cell.value.toLocaleString('en-US', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}`;
-      }
-      return `$${cell.value}`;
+      return formatCurrency(
+        typeof cell.value === 'string' ? parseFloat(cell.value) : cell.value,
+        2
+      );
     case 'percentage':
       if (cell.value === null || cell.value === 'NAN') {
         return 'NAN%';
       }
-      return `${cell.value}%`;
+      return formatPercentage(
+        typeof cell.value === 'string' ? parseFloat(cell.value) : cell.value,
+        2
+      );
     case 'number':
-      return cell.value.toString();
+      return formatNumber(
+        typeof cell.value === 'string' ? parseFloat(cell.value) : cell.value
+      );
     default:
       return cell.value.toString();
   }
@@ -155,7 +59,7 @@ const ProjectionTable = () => {
             <TableRow>
               <TableCell sx={styles.headerCell}>
                 <Typography sx={styles.metricText}>
-                  {ComponentLabels.YEAR}
+                  {COMPONENT_LABELS.YEAR}
                 </Typography>
               </TableCell>
               {years.map((year) => (
@@ -186,12 +90,12 @@ const ProjectionTable = () => {
                           sx={styles.enterValuesButton}
                           onClick={() => {
                             // Handle edit action
-                            console.log(`Edit ${row.metric} for ${year}`);
+                            // TODO: Implement edit functionality
                           }}
                         >
                           {cell.value !== null && cell.value !== 0
                             ? formatCellValue(cell)
-                            : ComponentLabels.ENTER_VALUES}
+                            : COMPONENT_LABELS.ENTER_VALUES}
                         </Button>
                       ) : (
                         <Typography>{formatCellValue(cell)}</Typography>

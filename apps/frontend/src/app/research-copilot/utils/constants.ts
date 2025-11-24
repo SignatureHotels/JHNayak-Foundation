@@ -13,13 +13,14 @@ import {
   mdiMicrosoftExcel,
   mdiContentCopy,
 } from '@mdi/js';
+import { themeColors } from '../../../theme/palette';
 
 export const CHART_COLORS = {
-  primary: '#FF8A00', // Orange for bars
-  background: '#0A0A0A',
+  primary: '#FF8A00', // Orange for bars - specific chart color
+  background: themeColors.black,
 };
 
-export const AI_SUGGESTION_COLOR = '#0FEDBE'; // Turquoise/light blue
+export const AI_SUGGESTION_COLOR = themeColors.green;
 
 export const ICONS = {
   zoomIn: mdiMagnifyPlus,
@@ -37,7 +38,7 @@ export const ICONS = {
   copy: mdiContentCopy,
 };
 
-export const ComponentIcons = {
+export const COMPONENT_ICONS = {
   ZOOM_IN: mdiMagnifyPlus,
   ZOOM_OUT: mdiMagnifyMinus,
   COPY: mdiContentCopy,
@@ -45,17 +46,17 @@ export const ComponentIcons = {
   PENCIL: mdiPencil,
 };
 
-export const ComponentColors = {
-  TEXT_WHITE: '#FFFFFF',
+export const COMPONENT_COLORS = {
+  TEXT_WHITE: themeColors.white,
 };
 
-export const ComponentLabels = {
+export const COMPONENT_LABELS = {
   GROWTH_PER_YEAR: 'Growth Per Year',
   EXECUTIVE_SUMMARY: 'Executive summary',
   AI_SUGGESTION: 'AI Suggestion',
 };
 
-export const ChartConfig = {
+export const CHART_CONFIG = {
   BARCHART: {
     MAX_VALUE: 40,
     Y_AXIS_LABELS: [0, 15, 25, 35],

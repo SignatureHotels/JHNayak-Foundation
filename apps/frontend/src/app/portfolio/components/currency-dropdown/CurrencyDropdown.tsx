@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Button, Menu, MenuItem, useTheme } from '@mui/material';
+import { Button, Menu, MenuItem } from '@mui/material';
 import Icon from '@mdi/react';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
 import { ComponentIcons } from '../../utils/constants';
+import { useCurrencyDropdownStyles } from './CurrencyDropdown.styles';
 
 interface CurrencyDropdownProps {
   currencies?: string[];
@@ -11,57 +10,6 @@ interface CurrencyDropdownProps {
 }
 
 const defaultCurrencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY'];
-
-const useCurrencyDropdownStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    button: {
-      backgroundColor: themeColors.grey2,
-      color: '#FFFFFF',
-      borderRadius: theme.spacing(1),
-      ...commonStyles.paddingX(2),
-      ...commonStyles.paddingY(1),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
-      textTransform: 'none' as const,
-      minWidth: '100px',
-      '&:hover': {
-        backgroundColor: themeColors.grey2,
-        border: `1px solid rgba(255, 255, 255, 0.2)`,
-      },
-      '& .MuiSvgIcon-root': {
-        color: '#FFFFFF',
-        fontSize: '18px',
-      },
-    },
-    menu: {
-      '& .MuiPaper-root': {
-        backgroundColor: themeColors.grey2,
-        borderRadius: theme.spacing(1),
-        border: `1px solid rgba(255, 255, 255, 0.1)`,
-        marginTop: theme.spacing(0.5),
-        minWidth: '200px',
-        ...commonStyles.paddingY(0.5),
-        paddingLeft: 0,
-        paddingRight: 0,
-      },
-      '& .MuiList-root': {
-        padding: theme.spacing(0.5, 0.75),
-      },
-    },
-    menuItem: {
-      color: '#FFFFFF',
-      ...commonStyles.paddingX(1.5),
-      ...commonStyles.paddingY(1),
-      margin: theme.spacing(0.25, 0.5),
-      borderRadius: theme.spacing(0.5),
-      '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-      },
-    },
-  };
-};
 
 const CurrencyDropdown = ({
   currencies = defaultCurrencies,
@@ -100,6 +48,7 @@ const CurrencyDropdown = ({
         open={open}
         onClose={handleClose}
         sx={styles.menu}
+        elevation={0}
         anchorOrigin={{
           vertical: 'bottom',
           horizontal: 'left',

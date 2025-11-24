@@ -1,61 +1,12 @@
 import { Box, Typography } from '@mui/material';
 import Icon from '@mdi/react';
-import { useTheme } from '@mui/material';
-import { ComponentIcons, ComponentLabels, ComponentColors } from '../../utils/constants';
+import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useAlertsHeaderStyles } from './Alerts.styles';
 
 interface AlertsHeaderProps {
   totalAlerts: number;
 }
-
-const useAlertsHeaderStyles = () => {
-  const theme = useTheme();
-
-  return {
-    header: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: theme.spacing(1.5, 2),
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-    },
-    headerLeft: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
-    },
-    alertIconContainer: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      width: '20px',
-      height: '20px',
-    },
-    headerTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 600,
-      lineHeight: 1.5,
-    },
-    headerRight: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
-    },
-    alertsCount: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '12px',
-      fontWeight: 400,
-    },
-    separator: {
-      width: '1px',
-      height: '12px',
-      backgroundColor: ComponentColors.BORDER_DEFAULT,
-    },
-  };
-};
 
 const AlertsHeader = ({ totalAlerts }: AlertsHeaderProps) => {
   const styles = useAlertsHeaderStyles();
@@ -65,18 +16,18 @@ const AlertsHeader = ({ totalAlerts }: AlertsHeaderProps) => {
       <Box sx={styles.headerLeft}>
         <Box sx={styles.alertIconContainer}>
           <Icon
-            path={ComponentIcons.ALERT}
+            path={COMPONENT_ICONS.ALERT}
             size={0.9}
-            color={ComponentColors.TEXT_WHITE}
+            color={themeColors.white}
           />
         </Box>
         <Typography sx={styles.headerTitle}>
-          {ComponentLabels.ALERT}
+          {COMPONENT_LABELS.ALERT}
         </Typography>
       </Box>
       <Box sx={styles.headerRight}>
         <Typography sx={styles.alertsCount}>
-          {totalAlerts} {ComponentLabels.ALERTS}
+          {totalAlerts} {COMPONENT_LABELS.ALERTS}
         </Typography>
         <Box sx={styles.separator} />
       </Box>
@@ -85,4 +36,3 @@ const AlertsHeader = ({ totalAlerts }: AlertsHeaderProps) => {
 };
 
 export default AlertsHeader;
-

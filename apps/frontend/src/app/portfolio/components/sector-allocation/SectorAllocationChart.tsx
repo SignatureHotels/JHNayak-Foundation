@@ -1,40 +1,48 @@
-import {
-  AgChartOptions,
-  AgPieSeriesTooltipRendererParams,
-} from 'ag-charts-community';
-import { AgCharts, AgChartProps } from 'ag-charts-react';
-import { useState } from 'react';
+import { AgChartOptions } from 'ag-charts-community';
+import { AgCharts } from 'ag-charts-react';
+import { useMemo } from 'react';
 import { sectorAllocationData } from '../../dummy-data/sector-allocation-data';
-import { themeColors } from '../../../../theme/palette';
-import { Box, Typography } from '@mui/material';
-import { SectorAllocationData } from '../../utils/types';
+import { useSectorAllocationChartStyles } from './SectorAllocationChart.styles';
 
-const SectorAllocationChart = () => {
-  const [options] = useState<AgChartOptions>({
-    data: sectorAllocationData,
-    series: [
-      {
-        type: 'pie',
-        angleKey: 'allocation',
-        calloutLabelKey: 'sector',
-        calloutLabel: {
-          color: themeColors.white,
+interface SectorAllocationChartProps {
+  data?: typeof sectorAllocationData;
+}
+
+const SectorAllocationChart = ({ data = sectorAllocationData }: SectorAllocationChartProps) => {
+  const styles = useSectorAllocationChartStyles();
+
+  const chartOptions = useMemo<AgChartOptions>(() => {
+    return {
+      data: data,
+      series: [
+        {
+          type: 'pie',
+          angleKey: 'allocation',
+          calloutLabelKey: 'sector',
+          calloutLabel: {
+            color: styles.calloutLabelColor,
+            fontFamily: styles.calloutLabelFontFamily,
+            fontSize: styles.calloutLabelFontSize,
+          },
+          sectorLabelKey: 'allocation',
+          sectorLabel: {
+            color: styles.sectorLabelColor,
+            fontWeight: styles.sectorLabelFontWeight,
+            fontFamily: styles.sectorLabelFontFamily,
+            fontSize: styles.sectorLabelFontSize,
+            formatter: (params) => `${params.value}`,
+          },
         },
-        sectorLabelKey: 'allocation',
-        sectorLabel: {
-          color: themeColors.black,
-          fontWeight: 'normal',
-          formatter: (params) => `${params.value}`,
-        },
+      ],
+      background: {
+        fill: styles.backgroundColor,
       },
-    ],
-    background: {
-      fill: themeColors.black,
-    },
-    height: 430,
-    tooltip: {},
-  });
-  return <AgCharts options={options} />;
+      height: styles.chartHeight,
+      tooltip: {},
+    } as AgChartOptions;
+  }, [styles]);
+
+  return <AgCharts options={chartOptions} />;
 };
 
 export default SectorAllocationChart;

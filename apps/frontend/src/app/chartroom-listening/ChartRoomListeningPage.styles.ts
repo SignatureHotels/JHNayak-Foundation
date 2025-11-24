@@ -1,66 +1,57 @@
-import { useTheme } from '@mui/material';
+import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { themeColors } from '../../theme/palette';
 
 export const useChartRoomListeningStyles = () => {
-  const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     pageContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      backgroundColor: themeColors.grey1,
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.backgroundColor(themeColors.grey1),
       minHeight: '100vh',
-      paddingTop: theme.spacing(2),
-      paddingBottom: theme.spacing(2),
+      ...commonStyles.paddingTop(1),
+      ...commonStyles.paddingBottom(1),
     },
     contentContainer: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
+      width: '100%',
       flex: 1,
       minHeight: 0,
-      gap: theme.spacing(3),
-      maxWidth: '1400px',
-      margin: '0 auto',
-      width: '100%',
+      ...commonStyles.paddingTop(2),
     },
     mainContent: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
+      ...commonStyles.flexRowGap(3),
+      ...commonStyles.flexAlignStart,
       flex: 1,
       minHeight: 0,
+      ...commonStyles.paddingTop(2),
     },
     rightContent: {
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(3),
       flex: 1,
       minWidth: 0,
       minHeight: 0,
-      gap: theme.spacing(3),
     },
     bottomRightContent: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
+      ...commonStyles.flexColumnGap(3),
+      ...commonStyles.flexAlignStart,
     },
     topRow: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(3),
-      alignItems: 'flex-start',
+      ...commonStyles.flexRowGap(3),
+      ...commonStyles.flexAlignStart,
       width: '100%',
+      justifyContent: 'space-between',
     },
     leftColumn: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
+      ...commonStyles.flexColumnGap(3),
+      flex: 1,
+      minWidth: 0,
     },
     rightColumn: {
+      ...commonStyles.flexColumnGap(3),
       display: 'flex',
       flexDirection: 'column',
-      gap: theme.spacing(3),
+      alignItems: 'flex-end',
     },
   };
 };

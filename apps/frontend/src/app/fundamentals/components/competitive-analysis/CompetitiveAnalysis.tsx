@@ -1,82 +1,17 @@
-import { Box, Typography, IconButton, useTheme } from '@mui/material';
+import { Box, Typography, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors, ComponentIcons } from '../../utils/constants';
+import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { competitiveAnalysisData } from '../../mock-data/competitive-analysis-data';
-
-const useCompetitiveAnalysisStyles = () => {
-  const theme = useTheme();
-
-  return {
-    container: {
-      width: '100%',
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    content: {
-      padding: theme.spacing(2),
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(2),
-      position: 'relative',
-    },
-    header: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      width: '100%',
-    },
-    title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '18px',
-      fontWeight: 600,
-      lineHeight: 1.25,
-    },
-    copyButton: {
-      padding: theme.spacing(0.5),
-      minWidth: 'auto',
-      '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-      },
-      '& svg': {
-        color: ComponentColors.TEXT_WHITE,
-      },
-    },
-    textContent: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
-      lineHeight: 1.6,
-      textAlign: 'left',
-      flex: 1,
-    },
-    footer: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
-      alignItems: 'center',
-      width: '100%',
-      marginTop: 'auto',
-      paddingTop: theme.spacing(1),
-    },
-    aiGenerated: {
-      color: themeColors.green,
-      fontSize: '12px',
-      fontWeight: 400,
-      lineHeight: 1.5,
-    },
-  };
-};
+import { useCompetitiveAnalysisStyles } from './CompetitiveAnalysis.styles';
 
 const CompetitiveAnalysis = () => {
   const styles = useCompetitiveAnalysisStyles();
 
   const handleCopy = () => {
     navigator.clipboard.writeText(competitiveAnalysisData.content).then(() => {
-      console.log('Content copied to clipboard');
+      // TODO: Show success notification
     });
   };
 
@@ -89,9 +24,9 @@ const CompetitiveAnalysis = () => {
           </Typography>
           <IconButton onClick={handleCopy} sx={styles.copyButton} size="small">
             <Icon
-              path={ComponentIcons.COPY}
+              path={COMPONENT_ICONS.COPY}
               size={1}
-              color={ComponentColors.TEXT_WHITE}
+              color={themeColors.white}
             />
           </IconButton>
         </Box>

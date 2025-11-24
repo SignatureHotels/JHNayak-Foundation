@@ -1,6 +1,7 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, alpha } from '@mui/material';
 import { userRevenueMetrics, MetricData } from './data';
 import { themeColors } from '../../theme/palette';
+import { useCommonStyles } from '../../assets/styles/commonStyles';
 
 interface MetricProps {
   label: string;
@@ -10,44 +11,43 @@ interface MetricProps {
 
 const useUserRevenueStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   return {
     container: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: theme.spacing(4),
+      ...commonStyles.flexRowGap(4),
+      ...commonStyles.flexAlignCenter,
       padding: theme.spacing(0, 2),
     },
     metric: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(0.5),
+      ...commonStyles.flexColumnGap(0.5),
     },
     metricLabel: {
-      color: 'rgba(255, 255, 255, 0.6)',
-      fontSize: '12px',
-      fontWeight: 400,
+      color: alpha(themeColors.white, 0.6),
+      fontSize: theme.typography.caption.fontSize || '12px',
+      fontWeight: theme.typography.body2.fontWeight || 400,
+      fontFamily: theme.typography.fontFamily,
       lineHeight: 1.2,
     },
     metricValue: {
       color: themeColors.white,
-      fontSize: '16px',
-      fontWeight: 600,
+      fontSize: theme.typography.body1.fontSize || '16px',
+      fontWeight: theme.typography.h6.fontWeight || 600,
+      fontFamily: theme.typography.fontFamily,
       lineHeight: 1.2,
     },
     metricChange: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: theme.spacing(0.5),
-      color: '#00E5CC',
-      fontSize: '12px',
-      fontWeight: 500,
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
+      color: themeColors.green,
+      fontSize: theme.typography.caption.fontSize || '12px',
+      fontWeight: theme.typography.button.fontWeight || 500,
+      fontFamily: theme.typography.fontFamily,
       lineHeight: 1.2,
     },
     metricRow: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: theme.spacing(1),
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
     },
   };
 };

@@ -1,65 +1,12 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, alpha } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { ComponentColors, ComponentLabels } from '../../utils/constants';
+import { COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { projectionData } from '../../mock-data/projection-data';
-
-const useProjectionChartStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      width: '100%',
-      backgroundColor: themeColors.black,
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
-      padding: theme.spacing(3),
-    },
-    title: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '20px',
-      fontWeight: 600,
-      lineHeight: 1.25,
-      marginBottom: theme.spacing(0.5),
-    },
-    subtitle: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
-      lineHeight: 1.5,
-      marginBottom: theme.spacing(3),
-      marginTop: theme.spacing(1.5),
-    },
-    metricsContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(4),
-      marginBottom: theme.spacing(3),
-    },
-    metric: {
-      ...commonStyles.flexColumnGap(0.5),
-    },
-    metricLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
-      lineHeight: 1.5,
-    },
-    metricValue: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '16px',
-      fontWeight: 400,
-      lineHeight: 1.5,
-    },
-    chartContainer: {
-      width: '100%',
-    },
-  };
-};
+import { formatPercentage, formatCurrency } from '../../../../utils';
+import { useProjectionChartStyles } from './ProjectionChart.styles';
 
 const ProjectionChart = () => {
   const styles = useProjectionChartStyles();
@@ -72,7 +19,7 @@ const ProjectionChart = () => {
         type: 'area',
         xKey: 'x',
         yKey: 'y',
-        fill: 'rgba(255, 255, 255, 0.1)',
+        fill: alpha(themeColors.white, 0.1),
         fillOpacity: 1,
         stroke: undefined,
         marker: {
@@ -106,13 +53,13 @@ const ProjectionChart = () => {
           enabled: false,
         },
         label: {
-          color: 'rgba(255, 255, 255, 0.7)',
+          color: alpha(themeColors.white, 0.7),
           fontSize: 12,
         },
         gridLine: {
           style: [
             {
-              stroke: 'rgba(255, 255, 255, 0.1)',
+              stroke: alpha(themeColors.white, 0.1),
               lineDash: [4, 4],
             },
           ],
@@ -125,10 +72,10 @@ const ProjectionChart = () => {
           enabled: false,
         },
         label: {
-          color: 'rgba(255, 255, 255, 0.7)',
+          color: alpha(themeColors.white, 0.7),
           fontSize: 12,
           formatter: (params: { value: number }) => {
-            return `$${params.value}`;
+            return formatCurrency(params.value, 0);
           },
         },
         min: 100,
@@ -137,7 +84,7 @@ const ProjectionChart = () => {
         gridLine: {
           style: [
             {
-              stroke: 'rgba(255, 255, 255, 0.1)',
+              stroke: alpha(themeColors.white, 0.1),
               lineDash: [4, 4],
             },
           ],
@@ -159,27 +106,27 @@ const ProjectionChart = () => {
   return (
     <CardLayout variant="grey" sx={styles.container}>
       <Typography sx={styles.title}>
-        {ComponentLabels.FIVE_YEAR_PROJECTION}
+        {COMPONENT_LABELS.FIVE_YEAR_PROJECTION}
       </Typography>
       <Typography sx={styles.subtitle}>
-        {ComponentLabels.CALCULATION_RESULTS}
+        {COMPONENT_LABELS.CALCULATION_RESULTS}
       </Typography>
 
       <Box sx={styles.metricsContainer}>
         <Box sx={styles.metric}>
           <Typography sx={styles.metricLabel}>
-            {ComponentLabels.RETURN_FROM_TODAYS_PRICE}
+            {COMPONENT_LABELS.RETURN_FROM_TODAYS_PRICE}
           </Typography>
           <Typography sx={styles.metricValue}>
-            {calculationResults.returnFromTodaysPrice.toFixed(2)}%
+            {formatPercentage(calculationResults.returnFromTodaysPrice, 2)}
           </Typography>
         </Box>
         <Box sx={styles.metric}>
           <Typography sx={styles.metricLabel}>
-            {ComponentLabels.ENTRY_PRICE_FOR_30_PERCENT_RETURN}
+            {COMPONENT_LABELS.ENTRY_PRICE_FOR_30_PERCENT_RETURN}
           </Typography>
           <Typography sx={styles.metricValue}>
-            ${calculationResults.entryPriceFor30PercentReturn.toFixed(2)}
+            {formatCurrency(calculationResults.entryPriceFor30PercentReturn, 2)}
           </Typography>
         </Box>
       </Box>

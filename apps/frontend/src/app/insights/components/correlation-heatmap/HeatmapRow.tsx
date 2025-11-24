@@ -1,30 +1,7 @@
 import React from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
-import { ComponentColors, FontSizes, FontWeights } from '../../utils/constants';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import HeatmapCell from './HeatmapCell';
-
-const useHeatmapRowStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    row: {
-      display: 'grid',
-      gridTemplateColumns: '80px repeat(4, 1fr)',
-      gap: theme.spacing(0.5),
-    },
-    rowLabel: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'flex-start',
-      ...commonStyles.paddingLeft(1),
-    },
-  };
-};
+import { Box, Typography } from '@mui/material';
+import { HeatmapCell } from './';
+import { useHeatmapRowStyles } from './CorrelationHeatmap.styles';
 
 interface HeatmapRowProps {
   rowLabel: string;
@@ -43,7 +20,7 @@ const HeatmapRow: React.FC<HeatmapRowProps> = ({
 
   return (
     <Box sx={styles.row}>
-      <Typography variant="body2" color="whiteText" sx={styles.rowLabel}>
+      <Typography variant="body2" sx={styles.rowLabel}>
         {rowLabel}
       </Typography>
       {columnLabels.map((colLabel) => {

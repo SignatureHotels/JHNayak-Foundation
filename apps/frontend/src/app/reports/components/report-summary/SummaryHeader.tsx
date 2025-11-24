@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Box, useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
-import { themeColors } from '../../../../theme/palette';
-import DocumentTitleSection from './DocumentTitleSection';
-import PageNavigation from './PageNavigation';
-import ZoomControls from './ZoomControls';
-import ToolbarActions from './ToolbarActions';
+import { Box } from '@mui/material';
+import {
+  DocumentTitleSection,
+  PageNavigation,
+  ZoomControls,
+  ToolbarActions,
+} from './';
+import { useSummaryHeaderStyles } from './ReportSummary.styles';
 
 interface SummaryHeaderProps {
   title?: string;
@@ -24,33 +25,6 @@ interface SummaryHeaderProps {
   onPrint?: () => void;
   onMoreOptions?: () => void;
 }
-
-const useSummaryHeaderStyles = () => {
-  const theme = useTheme();
-
-  return {
-    container: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: theme.spacing(1, 1.5),
-      backgroundColor: themeColors.grey1,
-      borderBottom: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      width: '98%',
-      gap: theme.spacing(1),
-      marginTop: theme.spacing(2),
-    },
-    middleSection: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(0.5),
-      flex: 1,
-      justifyContent: 'center',
-    },
-  };
-};
 
 const SummaryHeader = ({
   title = 'Annual Report',

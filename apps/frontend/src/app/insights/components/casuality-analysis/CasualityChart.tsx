@@ -2,44 +2,17 @@ import { useState } from 'react';
 import { Box, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
-import { ComponentColors, ChartConfig } from '../../utils/constants';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import CasualityChartLegend from './CasualityChartLegend';
+import { ChartConfig } from '../../utils/constants';
+import { formatPercentage } from '../../../../utils';
+import { CasualityChartLegend } from './';
 import {
   casualityChartData,
   CasualityChartData,
 } from '../../mock-data/casuality-chart-data';
-
-const useCasualityChartStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    chartContainer: {
-      width: '100%',
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      boxSizing: 'border-box',
-    },
-    chartWrapper: {
-      width: '100%',
-      flex: 1,
-      minHeight: 0,
-      display: 'flex',
-      alignItems: 'stretch',
-      justifyContent: 'stretch',
-      padding: theme.spacing(1, 0),
-      position: 'relative',
-      '& > div': {
-        width: '100%',
-        height: '100%',
-      },
-    },
-  };
-};
+import { useCasualityChartStyles } from './CasualityChart.styles';
 
 const CasualityChart = () => {
+  const theme = useTheme();
   const styles = useCasualityChartStyles();
   const [showCausality1, setShowCausality1] = useState(true);
   const [showCausality2, setShowCausality2] = useState(true);
@@ -112,7 +85,10 @@ const CasualityChart = () => {
         },
         label: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
-          fontSize: 12,
+          fontSize:
+            typeof theme.typography.body2.fontSize === 'number'
+              ? theme.typography.body2.fontSize
+              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
         },
         gridLine: {
           style: [
@@ -131,7 +107,10 @@ const CasualityChart = () => {
         },
         label: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
-          fontSize: 12,
+          fontSize:
+            typeof theme.typography.body2.fontSize === 'number'
+              ? theme.typography.body2.fontSize
+              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
         },
         min: ChartConfig.CASUALITY_CHART.LEFT_Y_AXIS_MIN,
         max: ChartConfig.CASUALITY_CHART.LEFT_Y_AXIS_MAX,
@@ -153,9 +132,12 @@ const CasualityChart = () => {
         },
         label: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
-          fontSize: 12,
+          fontSize:
+            typeof theme.typography.body2.fontSize === 'number'
+              ? theme.typography.body2.fontSize
+              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
           formatter: (params: { value: number }) => {
-            return `${params.value}%`;
+            return formatPercentage(params.value);
           },
         },
         min: 20,
@@ -196,4 +178,3 @@ const CasualityChart = () => {
 };
 
 export default CasualityChart;
-

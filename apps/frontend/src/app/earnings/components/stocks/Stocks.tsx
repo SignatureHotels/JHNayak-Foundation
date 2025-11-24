@@ -1,5 +1,5 @@
 import { useMemo, useState, lazy, Suspense } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { LoadingFallbackComponents } from '../../../../components';
 import {
   generateEarningsDataForWeek,
@@ -7,11 +7,10 @@ import {
   StockCard,
 } from '../../mock-data/StockData';
 import { FilterState } from '../../utils/types';
-import { generateCompanyEarningsData } from '../company-earnings/CompanyEarningsData';
+import { generateCompanyEarningsData } from '../company-earnings/companyearningsdata';
 import { CardLayout } from '../../../../components/card-layout';
-import { themeColors } from '../../../../theme/palette';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { ComponentColors, ComponentLabels } from '../../utils/constants';
+import { COMPONENT_LABELS } from '../../utils/constants';
+import { useStocksStyles } from './Stocks.styles';
 
 // Lazy load modal
 const CompanyEarningModal = lazy(
@@ -33,146 +32,6 @@ interface StockCardItemProps {
   onClick: () => void;
 }
 
-const useStocksStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      width: '100%',
-      marginTop: 0,
-    },
-    weekContainer: {
-      display: 'flex',
-      gap: theme.spacing(3),
-      width: '100%',
-      overflowX: 'auto',
-    },
-    dayColumn: {
-      flex: 1,
-      minWidth: '200px',
-      ...commonStyles.flexColumnGap(1),
-    },
-    dayHeader: {
-      ...commonStyles.flexColumnGap(0.5),
-      ...commonStyles.flexAlignCenter,
-      ...commonStyles.mb(1.5),
-    },
-    dayLabel: {
-      color: themeColors.white,
-      fontWeight: 600,
-      fontSize: '14px',
-    },
-    dateLabel: {
-      color: themeColors.white,
-      fontSize: '18px',
-      fontWeight: 600,
-    },
-    dateLabelActive: {
-      color: themeColors.white,
-      fontSize: '18px',
-      fontWeight: 600,
-      width: theme.spacing(5),
-      height: theme.spacing(5),
-      borderRadius: '50%',
-      display: 'flex',
-      ...commonStyles.flexAlignCenter,
-      justifyContent: 'center',
-      backgroundColor: 'rgba(79, 195, 247, 0.2)',
-      border: `2px solid rgba(79, 195, 247, 0.5)`,
-    },
-    dateSeparator: {
-      width: '100%',
-      height: '1px',
-      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-      ...commonStyles.mt(1),
-    },
-    stocksGrid: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(2, 1fr)',
-      gap: theme.spacing(1),
-      minHeight: '400px',
-    },
-    tickerSquareContainer: {
-      display: 'flex',
-      justifyContent: 'center',
-      ...commonStyles.flexAlignCenter,
-      marginBottom: theme.spacing(0.25),
-      width: '100%',
-    },
-    statusContainer: {
-      ...commonStyles.flexRowGap(0.5),
-      ...commonStyles.flexAlignCenter,
-      marginBottom: theme.spacing(0.25),
-    },
-    statusDot: {
-      width: theme.spacing(0.75),
-      height: theme.spacing(0.75),
-      borderRadius: '50%',
-      backgroundColor: themeColors.lightBlue,
-    },
-    statusText: {
-      color: themeColors.white,
-      fontSize: '10px',
-      fontWeight: 400,
-      opacity: 0.9,
-    },
-    tickerSquare: {
-      width: theme.spacing(5.5),
-      height: theme.spacing(5.5),
-      borderRadius: theme.spacing(0.75),
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      fontWeight: 700,
-      fontSize: '14px',
-      color: '#FFFFFF',
-      boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.2)',
-    },
-    companyName: {
-      color: themeColors.white,
-      fontSize: '11px',
-      fontWeight: 400,
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
-      textAlign: 'center',
-      opacity: 0.9,
-      lineHeight: 1.2,
-    },
-    stockCard: {
-      backgroundColor: themeColors.grey2,
-      cursor: 'pointer',
-      transition: 'all 0.2s ease',
-      minHeight: '80px',
-      padding: theme.spacing(1),
-      borderRadius: theme.spacing(1),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(0.75),
-      boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.2)',
-      '&:hover': {
-        border: `1px solid ${ComponentColors.BORDER_HOVER}`,
-        transform: 'translateY(-2px)',
-        boxShadow: '0px 4px 12px rgba(0, 0, 0, 0.3)',
-      },
-    },
-    emptyState: {
-      gridColumn: '1 / -1',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: theme.spacing(3),
-      minHeight: '100px',
-    },
-    emptyStateText: {
-      color: themeColors.textSecondary,
-      fontSize: '14px',
-    },
-  };
-};
-
 const StockCardItem = ({ stock, onClick }: StockCardItemProps) => {
   const styles = useStocksStyles();
 
@@ -180,21 +39,14 @@ const StockCardItem = ({ stock, onClick }: StockCardItemProps) => {
     <CardLayout variant="grey" onClick={onClick} sx={styles.stockCard}>
       <Box sx={styles.statusContainer}>
         <Box sx={styles.statusDot} />
-        <Typography variant="caption" color="whiteText" sx={styles.statusText}>
+        <Typography variant="caption" sx={styles.statusText}>
           {stock.status}
         </Typography>
       </Box>
       <Box sx={styles.tickerSquareContainer}>
-        <Box
-          sx={{
-            ...styles.tickerSquare,
-            backgroundColor: stock.color,
-          }}
-        >
-          {stock.ticker}
-        </Box>
+        <Box sx={styles.getTickerSquare(stock.color)}>{stock.ticker}</Box>
       </Box>
-      <Typography variant="body2" color="whiteText" sx={styles.companyName}>
+      <Typography variant="body2" sx={styles.companyName}>
         {stock.companyName}
       </Typography>
     </CardLayout>
@@ -207,14 +59,13 @@ const DayColumn = ({ dayData, isActive, onStockClick }: DayColumnProps) => {
   return (
     <Box sx={styles.dayColumn}>
       <Box sx={styles.dayHeader}>
-        <Typography variant="body2" color="whiteText" sx={styles.dayLabel}>
+        <Typography variant="body2" sx={styles.dayLabel}>
           {dayData.day}
         </Typography>
-        <Box sx={isActive ? styles.dateLabelActive : {}}>
+        <Box sx={styles.dateLabelContainer}>
           <Typography
             variant="body1"
-            color="whiteText"
-            sx={isActive ? {} : styles.dateLabel}
+            sx={isActive ? styles.dateLabelActive : styles.dateLabel}
           >
             {dayData.date}
           </Typography>
@@ -232,12 +83,8 @@ const DayColumn = ({ dayData, isActive, onStockClick }: DayColumnProps) => {
           ))
         ) : (
           <Box sx={styles.emptyState}>
-            <Typography
-              variant="body2"
-              color="textSecondary"
-              sx={styles.emptyStateText}
-            >
-              {ComponentLabels.NO_STOCKS_FOUND}
+            <Typography variant="body2" sx={styles.emptyStateText}>
+              {COMPONENT_LABELS.NO_STOCKS_FOUND}
             </Typography>
           </Box>
         )}
@@ -272,7 +119,7 @@ const Stocks = ({ filters }: StocksProps) => {
       }
 
       // Filter by country
-      if (filters.selectedCountry !== ComponentLabels.COUNTRY) {
+      if (filters.selectedCountry !== COMPONENT_LABELS.COUNTRY) {
         filteredStocks = filteredStocks.filter(
           (stock: StockCard) => stock.country === filters.selectedCountry
         );
@@ -280,8 +127,8 @@ const Stocks = ({ filters }: StocksProps) => {
 
       // Filter by market cap
       if (
-        filters.selectedMarketCap !== ComponentLabels.MARKET_CAP &&
-        filters.selectedMarketCap !== ComponentLabels.ALL
+        filters.selectedMarketCap !== COMPONENT_LABELS.MARKET_CAP &&
+        filters.selectedMarketCap !== COMPONENT_LABELS.ALL
       ) {
         filteredStocks = filteredStocks.filter(
           (stock: StockCard) => stock.marketCap === filters.selectedMarketCap
@@ -352,9 +199,7 @@ const Stocks = ({ filters }: StocksProps) => {
       </Box>
 
       {selectedStock && modalOpen && (
-        <Suspense
-          fallback={<LoadingFallbackComponents />}
-        >
+        <Suspense fallback={<LoadingFallbackComponents />}>
           <CompanyEarningModal
             open={modalOpen}
             onClose={handleCloseModal}

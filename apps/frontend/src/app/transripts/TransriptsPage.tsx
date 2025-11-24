@@ -2,10 +2,10 @@ import { useState, lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
-import { useTransriptsPageStyles } from './TransriptsPage.styles';
-import SectionHeader from './components/transcripts-header/Header';
+import { TranscriptHeader } from './components/transcripts-header';
 import { QuarterlyReport } from './utils/types';
 import { quarterlyReportsData } from './mock-data/quarterly-reports';
+import { useTransriptsPageStyles } from './TransriptsPage.styles';
 
 // Lazy load components
 const MicroPort = lazy(() => import('./components/microport/MicroPort'));
@@ -27,7 +27,7 @@ const TransriptsPage = () => {
     <Box sx={styles.pageContainer}>
       <CommonContainer>
         <Box sx={styles.contentContainer}>
-          <SectionHeader />
+          <TranscriptHeader />
           <Box sx={styles.mainContent}>
             <Suspense fallback={<LoadingFallbackComponents />}>
               <MicroPort

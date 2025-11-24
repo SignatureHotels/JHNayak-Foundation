@@ -1,19 +1,24 @@
 import {
   Dialog,
   DialogContent,
-  useTheme,
   Table,
   TableBody,
+  TableCell,
   TableContainer,
   TableHead,
+  TableRow,
+  Box,
+  Typography,
+  Button,
+  IconButton,
 } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
+import Icon from '@mdi/react';
+import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { StockData, ComparisonMetric } from '../../utils/types';
 import { comparisonMetrics } from '../../dummy-data/comparison-metrics-data';
-import CompareStocksModalHeader from './CompareStocksModalHeader';
-import CompareStocksTableHeaderRow from './CompareStocksTableHeaderRow';
-import CompareStocksTableRow from './CompareStocksTableRow';
+import { ComponentIcons, ComponentLabels } from '../../utils/constants';
+import { CompareStocksTableRow } from './';
+import { useCompareStocksModalStyles } from './CompareStocksModal.styles';
 
 interface CompareStocksModalProps {
   open: boolean;
@@ -21,60 +26,6 @@ interface CompareStocksModalProps {
   selectedStocks: StockData[];
   metrics?: ComparisonMetric[];
 }
-
-const useCompareStocksModalStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    dialog: {
-      '& .MuiDialog-container': {
-        alignItems: 'flex-start',
-        paddingTop: theme.spacing(4),
-      },
-    },
-    dialogPaper: {
-      ...commonStyles.backgroundColor(themeColors.black),
-      borderRadius: theme.spacing(2),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
-      maxHeight: '90vh',
-      ...commonStyles.flexColumnGap(0),
-    },
-    content: {
-      ...commonStyles.paddingX(3),
-      ...commonStyles.backgroundColor(themeColors.black),
-      paddingTop: theme.spacing(2),
-      paddingBottom: theme.spacing(3),
-      flex: 1,
-      overflow: 'auto',
-    },
-    tableContainer: {
-      ...commonStyles.backgroundColor(themeColors.black),
-      maxHeight: 'calc(90vh - 200px)',
-      overflowY: 'auto',
-      '&::-webkit-scrollbar': {
-        width: '8px',
-      },
-      '&::-webkit-scrollbar-track': {
-        backgroundColor: themeColors.black,
-        borderRadius: theme.spacing(0.5),
-      },
-      '&::-webkit-scrollbar-thumb': {
-        backgroundColor: themeColors.grey2,
-        borderRadius: theme.spacing(0.5),
-        '&:hover': {
-          backgroundColor: 'rgba(255, 255, 255, 0.2)',
-        },
-      },
-    },
-    table: {
-      backgroundColor: 'transparent',
-      '& .MuiTableCell-root': {
-        borderBottom: `1px solid rgba(255, 255, 255, 0.1)`,
-      },
-    },
-  };
-};
 
 const CompareStocksModal = ({
   open,
@@ -110,13 +61,68 @@ const CompareStocksModal = ({
         },
       }}
     >
-      <CompareStocksModalHeader onClose={onClose} onDownload={handleDownload} />
+      <Box sx={styles.headerContainer}>
+        <SectionHeader
+          title={
+            <Box sx={styles.titleContainer}>
+              <Icon
+                path={ComponentIcons.COMPARE_STOCKS}
+                size={1}
+                color={styles.iconColor}
+              />
+              <Typography variant="h5" sx={styles.title}>
+                {ComponentLabels.COMPARE_STOCKS}
+              </Typography>
+            </Box>
+          }
+          innerHeader={true}
+          rightComponent={
+            <Box sx={styles.headerActions}>
+              <Button
+                startIcon={<Icon path={ComponentIcons.DOWNLOAD} size={1} />}
+                sx={styles.downloadButton}
+                onClick={handleDownload}
+              >
+                {ComponentLabels.DOWNLOAD}
+              </Button>
+              <IconButton
+                onClick={onClose}
+                sx={styles.closeButton}
+                size="small"
+              >
+                <Icon path={ComponentIcons.CLOSE} size={1} />
+              </IconButton>
+            </Box>
+          }
+        />
+      </Box>
 
       <DialogContent sx={styles.content}>
         <TableContainer sx={styles.tableContainer}>
           <Table sx={styles.table}>
             <TableHead>
-              <CompareStocksTableHeaderRow stocks={stocksWithMetrics} />
+              <TableRow sx={styles.headerRow}>
+                <TableCell sx={styles.metricHeaderCell}>
+                  <Typography variant="body2" sx={styles.metricHeaderText}>
+                    {ComponentLabels.METRIC}
+                  </Typography>
+                </TableCell>
+                {stocksWithMetrics.map((stock, index) => (
+                  <TableCell
+                    key={`${stock.ticker}-${index}`}
+                    sx={styles.companyHeaderCell}
+                  >
+                    <Typography variant="body2" sx={styles.companyHeaderText}>
+                      {stock.company.toUpperCase()}
+                    </Typography>
+                  </TableCell>
+                ))}
+                <TableCell sx={styles.industryHeaderCell}>
+                  <Typography variant="body2" sx={styles.industryHeaderText}>
+                    {ComponentLabels.INDUSTRY_AVERAGE}
+                  </Typography>
+                </TableCell>
+              </TableRow>
             </TableHead>
             <TableBody>
               {metrics.map((metric) => (

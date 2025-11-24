@@ -1,45 +1,46 @@
-import { useTheme } from '@mui/material';
-import { themeColors } from '../../theme/palette';
+import { alpha } from '@mui/material';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
+import { themeColors } from '../../theme/palette';
 
 export const useResearchCopilotPageStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
-  
+
   return {
     container: {
       ...commonStyles.mt(2),
-      display: 'flex',
-      flexDirection: 'column',
+      ...commonStyles.flexColumnGap(0),
       flex: 1,
     },
     content: {
-      display: 'flex',
-      gap: theme.spacing(2),
+      ...commonStyles.flexRowGap(2),
       width: '100%',
       flex: 1,
+      display: 'flex',
+      alignItems: 'stretch',
     },
     leftContainer: {
       width: 'calc((100% - 16px) / 2)',
       ...commonStyles.backgroundColor(themeColors.grey1),
-      borderRadius: theme.spacing(2),
-      border: `1px solid ${themeColors.grey3}`,
+      ...commonStyles.borderRadius(2),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.flexColumnGap(0),
       display: 'flex',
       flexDirection: 'column',
-      height: '100%',
+      minHeight: '100%',
       ...commonStyles.padding(2),
-      boxSizing: 'border-box',
+      boxSizing: 'border-box' as const,
     },
     rightContainer: {
       width: 'calc((100% - 16px) / 2)',
-      backgroundColor: themeColors.black,
-      borderRadius: theme.spacing(2),
-      border: `1px solid ${themeColors.grey3}`,
+      ...commonStyles.backgroundColor(themeColors.black),
+      ...commonStyles.borderRadius(2),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.flexColumnGap(0),
       display: 'flex',
       flexDirection: 'column',
-      height: '100%',
+      minHeight: '100%',
       ...commonStyles.padding(2),
-      boxSizing: 'border-box',
+      boxSizing: 'border-box' as const,
     },
   };
 };

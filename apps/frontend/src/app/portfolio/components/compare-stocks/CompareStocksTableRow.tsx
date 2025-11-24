@@ -1,52 +1,12 @@
-import { TableCell, TableRow, Typography, useTheme } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
+import { TableCell, TableRow, Typography } from '@mui/material';
 import { StockData, ComparisonMetric } from '../../utils/types';
 import { ComponentLabels } from '../../utils/constants';
+import { useCompareStocksTableRowStyles } from './CompareStocksModal.styles';
 
 interface CompareStocksTableRowProps {
   metric: ComparisonMetric;
   stocks: StockData[];
 }
-
-const useCompareStocksTableRowStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    bodyRow: {
-      '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-      },
-      '&:last-child td': {
-        borderBottom: 'none',
-      },
-    },
-    metricCell: {
-      color: themeColors.white,
-      padding: theme.spacing(1.5, 2),
-      whiteSpace: 'nowrap' as const,
-    },
-    valueCell: {
-      padding: theme.spacing(1.5, 2),
-      whiteSpace: 'nowrap' as const,
-      textAlign: 'center' as const,
-    },
-    valueText: {
-      color: themeColors.green,
-    },
-    noDataText: {
-      color: 'rgba(255, 255, 255, 0.5)',
-    },
-    industryCell: {
-      padding: theme.spacing(1.5, 2),
-      whiteSpace: 'nowrap' as const,
-    },
-    industryText: {
-      color: 'rgba(255, 255, 255, 0.6)',
-    },
-  };
-};
 
 const CompareStocksTableRow = ({
   metric,
@@ -57,7 +17,9 @@ const CompareStocksTableRow = ({
   return (
     <TableRow sx={styles.bodyRow}>
       <TableCell sx={styles.metricCell}>
-        <Typography variant="body2">{metric.label}</Typography>
+        <Typography variant="body2" sx={styles.metricText}>
+          {metric.label}
+        </Typography>
       </TableCell>
       {stocks.map((stock, index) => {
         const value = stock.comparisonMetrics?.[metric.key] ?? null;
@@ -85,4 +47,3 @@ const CompareStocksTableRow = ({
 };
 
 export default CompareStocksTableRow;
-

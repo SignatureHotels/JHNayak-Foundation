@@ -2,14 +2,22 @@ import { lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
+import SectionHeader from './components/chartroom-header/ChartRoomHeader';
 import { useChartRoomListeningStyles } from './ChartRoomListeningPage.styles';
-import SectionHeader from './components/section-header/SectionHeader';
 
 // Lazy load components
-const ChartRoomFilters = lazy(() => import('./components/chartroom-filters/ChartRoomFilters'));
-const FilterSection = lazy(() => import('./components/filter-section/FilterSection'));
-const SentimentScore = lazy(() => import('./components/sentiment-score/SentimentScore'));
-const ActiveChartBox = lazy(() => import('./components/active-chartbox/ActiveChartBox'));
+const ChartRoomFilters = lazy(
+  () => import('./components/chartroom-filters/ChartRoomFilters')
+);
+const FilterSection = lazy(
+  () => import('./components/filter-section/FilterSection')
+);
+const SentimentScore = lazy(
+  () => import('./components/sentiment-score/SentimentScore')
+);
+const ActiveChartBox = lazy(
+  () => import('./components/active-chartbox/ActiveChartBox')
+);
 const Alerts = lazy(() => import('./components/alerts/Alerts'));
 const WordCloud = lazy(() => import('./components/word-cloud/WordCloud'));
 const AIChartBot = lazy(() => import('./components/ai-chartbot/AIChartBot'));

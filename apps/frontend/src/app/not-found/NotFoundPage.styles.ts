@@ -1,34 +1,36 @@
+import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { themeColors } from '../../theme/palette';
 
 export const useNotFoundPageStyles = () => {
+  const commonStyles = useCommonStyles();
+
   return {
     container: {
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       minHeight: '100vh',
-      backgroundColor: themeColors.black,
+      ...commonStyles.backgroundColor(themeColors.black),
       color: themeColors.white,
-      padding: 4,
+      ...commonStyles.padding(4),
     },
     title: {
       fontSize: '72px',
       fontWeight: 700,
-      marginBottom: 2,
+      ...commonStyles.mb(2),
     },
     subtitle: {
-      marginBottom: 2,
+      ...commonStyles.mb(2),
     },
     description: {
-      marginBottom: 4,
+      ...commonStyles.mb(4),
       opacity: 0.7,
     },
     button: {
-      backgroundColor: themeColors.lightBlue,
+      ...commonStyles.backgroundColor(themeColors.lightBlue),
       color: themeColors.white,
       '&:hover': {
-        backgroundColor: themeColors.lightBlue,
+        ...commonStyles.backgroundColor(themeColors.lightBlue),
         opacity: 0.9,
       },
     },

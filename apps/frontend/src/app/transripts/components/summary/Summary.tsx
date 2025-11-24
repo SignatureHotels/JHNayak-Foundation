@@ -1,46 +1,12 @@
 import { useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
+import { Box, Typography } from '@mui/material';
 import { QuarterlyReport, TabType } from '../../utils/types';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import MediaPlayer from './MediaPlayer';
-import Tabs from './Tabs';
-import SummaryContent from './SummaryContent';
+import { MediaPlayer, Tabs, SummaryContent } from './';
+import { useSummaryStyles } from './Summary.styles';
 
 interface SummaryProps {
   selectedReport: QuarterlyReport | null;
 }
-
-const useSummaryStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    container: {
-      ...commonStyles.flexColumnGap(2),
-      flex: 1,
-      minWidth: 0,
-      height: '100%',
-      minHeight: 0,
-      ...commonStyles.backgroundColor(ComponentColors.BG_GREY1),
-      borderRadius: theme.spacing(1.5),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      ...commonStyles.padding(3),
-      overflow: 'hidden',
-    },
-    emptyState: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '400px',
-    },
-    emptyText: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: '14px',
-      fontWeight: 400,
-    },
-  };
-};
 
 const parseDuration = (duration: string): number => {
   const [mins, secs] = duration.split(':').map(Number);

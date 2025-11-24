@@ -1,49 +1,9 @@
 import { useState } from 'react';
-import { Box, useTheme } from '@mui/material';
+import { Box } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import SummaryHeader from './SummaryHeader';
+import { SummaryHeader } from './';
 import reportSummaryImage from '../../../../assets/reportsummary.png';
-
-const useReportSummaryStyles = () => {
-  const theme = useTheme();
-
-  return {
-    container: {
-      width: '100%',
-      height: '100%',
-      minHeight: '400px',
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    content: {
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'flex-start',
-      width: '100%',
-      flex: 1,
-      overflow: 'auto',
-      padding: theme.spacing(2),
-    },
-    imageContainer: {
-      width: '80%',
-      maxWidth: '900px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(255, 255, 255, 0.02)',
-      borderRadius: theme.spacing(0.5),
-      padding: theme.spacing(2),
-      border: `1px solid rgba(255, 255, 255, 0.1)`,
-    },
-    image: {
-      width: '100%',
-      height: 'auto',
-      objectFit: 'contain',
-      display: 'block',
-    },
-  };
-};
+import { useReportSummaryStyles } from './ReportSummary.styles';
 
 const ReportSummary = () => {
   const styles = useReportSummaryStyles();

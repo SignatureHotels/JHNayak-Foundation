@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { Box } from '@mui/material';
-import { useTheme } from '@mui/material';
-import { ComponentColors } from '../../utils/constants';
 import { filterCategories } from '../../mock-data/filters';
 import {
   chatRoomOptions,
@@ -12,44 +10,7 @@ import ActiveFilters from './ActiveFilters';
 import FilterCategory from './FilterCategory';
 import ChatRoomSection from './ChatRoomSection';
 import DedicatedSearchSection from './DedicatedSearchSection';
-
-const useChartRoomFiltersStyles = () => {
-  const theme = useTheme();
-
-  return {
-    container: {
-      display: 'flex',
-      flexDirection: 'column',
-      width: '230px',
-      maxHeight: '700px',
-      backgroundColor: ComponentColors.BG_BLACK,
-      borderRadius: theme.spacing(1.5),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      padding: theme.spacing(2),
-      gap: theme.spacing(2),
-      overflow: 'hidden',
-    },
-    scrollableContent: {
-      display: 'flex',
-      flexDirection: 'column',
-      flex: 1,
-      minHeight: 0,
-      overflowY: 'auto',
-      gap: theme.spacing(2),
-      // Hide scrollbar
-      '&::-webkit-scrollbar': {
-        display: 'none',
-      },
-      scrollbarWidth: 'none',
-      msOverflowStyle: 'none',
-    },
-    categoriesContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(3),
-    },
-  };
-};
+import { useChartRoomFiltersStyles } from './ChartRoomFilters.styles';
 
 const ChartRoomFilters = () => {
   const styles = useChartRoomFiltersStyles();

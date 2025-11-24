@@ -1,62 +1,7 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { ComponentColors } from '../../utils/constants';
 import { fundamentalCardsData } from '../../mock-data/fundamental-cards-data';
-
-const useFundamentalCardsStyles = () => {
-  const theme = useTheme();
-
-  return {
-    cardsRow: {
-      width: '100%',
-      display: 'flex',
-      flexDirection: 'row',
-      gap: theme.spacing(2),
-      boxSizing: 'border-box',
-      marginTop: theme.spacing(0),
-    },
-    card: {
-      flex: 1,
-      minWidth: 0,
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    cardTitle: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '16px',
-      fontWeight: 600,
-      lineHeight: 1.5,
-      marginBottom: theme.spacing(2),
-    },
-    metricsContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: theme.spacing(1.5),
-      width: '100%',
-    },
-    metricRow: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      width: '100%',
-    },
-    metricLabel: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      fontSize: '14px',
-      fontWeight: 400,
-      lineHeight: 1.5,
-      textAlign: 'left',
-    },
-    metricValue: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: '14px',
-      fontWeight: 400,
-      lineHeight: 1.5,
-      textAlign: 'right',
-    },
-  };
-};
+import { useFundamentalCardsStyles } from './FundamentalCards.styles';
 
 const FundamentalCards = () => {
   const styles = useFundamentalCardsStyles();

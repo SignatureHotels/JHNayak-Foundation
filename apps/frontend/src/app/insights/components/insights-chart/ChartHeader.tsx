@@ -1,75 +1,7 @@
 import React from 'react';
-import {
-  Box,
-  Typography,
-  Checkbox,
-  FormControlLabel,
-  useTheme,
-} from '@mui/material';
-import {
-  ComponentColors,
-  ChartLabels,
-  FontSizes,
-  FontWeights,
-} from '../../utils/constants';
-import { themeColors } from '../../../../theme/palette';
-
-const useChartHeaderStyles = () => {
-  const theme = useTheme();
-
-  return {
-    headerContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      width: '100%',
-      flexWrap: 'wrap',
-      gap: theme.spacing(2),
-    },
-    titleContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(1),
-    },
-    titleText: {
-      color: themeColors.lightBlue,
-      fontSize: FontSizes.COMPANY_NAME,
-      fontWeight: FontWeights.MEDIUM,
-      lineHeight: 1.5,
-    },
-    checkboxesContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(2),
-      flexWrap: 'wrap',
-    },
-    checkbox: {
-      color: ComponentColors.TEXT_WHITE,
-      '&.Mui-checked': {
-        color: ComponentColors.TEXT_WHITE,
-      },
-      '& .MuiSvgIcon-root': {
-        color: ComponentColors.TEXT_WHITE,
-        backgroundColor: ComponentColors.BG_GREY1,
-        borderRadius: theme.spacing(0.5),
-      },
-      '&.Mui-checked .MuiSvgIcon-root': {
-        backgroundColor: ComponentColors.TEXT_WHITE,
-        color: ComponentColors.TEXT_BLACK,
-      },
-    },
-    checkboxLabel: {
-      '& .MuiFormControlLabel-label': {
-        color: ComponentColors.TEXT_WHITE,
-        fontSize: FontSizes.OVERLAY_LABEL,
-        fontWeight: FontWeights.REGULAR,
-      },
-    },
-  };
-};
+import { Box, Typography, Checkbox, FormControlLabel } from '@mui/material';
+import { ChartLabels } from '../../utils/constants';
+import { useChartHeaderStyles } from './InsightsChart.styles';
 
 interface ChartHeaderProps {
   showForex: boolean;

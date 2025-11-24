@@ -2,49 +2,25 @@ import { useState } from 'react';
 import {
   Dialog,
   DialogContent,
+  DialogTitle,
+  DialogActions,
   Box,
   Typography,
-  useTheme,
+  IconButton,
+  Button,
 } from '@mui/material';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import Icon from '@mdi/react';
+import CardLayout from '../../../../components/card-layout/CardLayout';
+import SectionHeader from '../../../../components/section-header/SectionHeader';
+import { FormField } from './';
+import { ComponentIcons } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import ModalHeader from './ModalHeader';
-import FormField from './FormField';
-import ModalActions from './ModalActions';
+import { useNewPortfolioModalStyles } from './NewPortfolioModal.styles';
 
 interface NewPortfolioModalProps {
   open: boolean;
   onClose: () => void;
 }
-
-const useNewPortfolioModalStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    dialog: {
-      '& .MuiBackdrop-root': {
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
-      },
-    },
-    dialogPaper: {
-      backgroundColor: themeColors.grey2,
-      borderRadius: theme.spacing(2),
-      padding: 0,
-    },
-    dialogContent: {
-      ...commonStyles.paddingX(3),
-      ...commonStyles.paddingY(3),
-    },
-    description: {
-      color: 'rgba(255, 255, 255, 0.7)',
-      ...commonStyles.mb(3),
-    },
-    formContainer: {
-      ...commonStyles.flexColumnGap(2.5),
-    },
-  };
-};
 
 const NewPortfolioModal = ({ open, onClose }: NewPortfolioModalProps) => {
   const [portfolioName, setPortfolioName] = useState('');
@@ -78,27 +54,50 @@ const NewPortfolioModal = ({ open, onClose }: NewPortfolioModalProps) => {
         },
       }}
     >
-      <ModalHeader title="Create New Portfolio" onClose={onClose} />
-      <DialogContent sx={styles.dialogContent}>
-        <Typography variant="body2" sx={styles.description}>
-          Enter a portfolio name and select the stocks you want to add.
-        </Typography>
-        <Box sx={styles.formContainer}>
-          <FormField
-            label="Portfolio Name"
-            placeholder="e.g., Tech Growth Portfolio"
-            value={portfolioName}
-            onChange={setPortfolioName}
+      <CardLayout variant="black" sx={styles.cardLayout}>
+        <DialogTitle sx={styles.dialogTitle}>
+          <SectionHeader
+            title="Create New Portfolio"
+            innerHeader={true}
+            rightComponent={
+              <IconButton onClick={onClose} sx={styles.closeButton} size="small">
+                <Icon
+                  path={ComponentIcons.CLOSE}
+                  size={1}
+                  color={themeColors.white}
+                />
+              </IconButton>
+            }
           />
-          <FormField
-            label="Select Stocks"
-            placeholder="Search for stocks..."
-            value={selectedStocks}
-            onChange={setSelectedStocks}
-          />
-        </Box>
-      </DialogContent>
-      <ModalActions onCancel={handleCancel} onCreate={handleCreate} />
+        </DialogTitle>
+        <DialogContent sx={styles.dialogContent}>
+          <Typography variant="body2" sx={styles.description}>
+            Enter a portfolio name and select the stocks you want to add.
+          </Typography>
+          <Box sx={styles.formContainer}>
+            <FormField
+              label="Portfolio Name"
+              placeholder="e.g., Tech Growth Portfolio"
+              value={portfolioName}
+              onChange={setPortfolioName}
+            />
+            <FormField
+              label="Select Stocks"
+              placeholder="Search for stocks..."
+              value={selectedStocks}
+              onChange={setSelectedStocks}
+            />
+          </Box>
+        </DialogContent>
+        <DialogActions sx={styles.dialogActions}>
+          <Button onClick={handleCancel} sx={styles.cancelButton}>
+            Cancel
+          </Button>
+          <Button onClick={handleCreate} sx={styles.createButton} variant="contained">
+            Create Portfolio
+          </Button>
+        </DialogActions>
+      </CardLayout>
     </Dialog>
   );
 };

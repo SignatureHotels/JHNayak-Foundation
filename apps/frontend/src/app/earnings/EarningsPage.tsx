@@ -1,15 +1,10 @@
 import { useState, lazy, Suspense } from 'react';
-import { Box, Typography } from '@mui/material';
-import { useNavigate } from 'react-router';
-import Icon from '@mdi/react';
+import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
-import SectionHeader from '../../components/section-header/SectionHeader';
-import { SearchField } from '../../components/search-field';
+import EarningsHeader from './components/earnings-header/EarningsHeader';
 import { LoadingFallbackComponents } from '../../components';
-import { useEarningsPageStyles } from './EarningsPage.styles';
-import { ComponentIcons, ComponentLabels } from './utils/constants';
-import { themeColors } from '../../theme/palette';
 import { FilterState } from './utils/types';
+import { useEarningsPageStyles } from './EarningsPage.styles';
 
 // Lazy load components
 const FilterSection = lazy(
@@ -19,8 +14,6 @@ const Stocks = lazy(() => import('./components/stocks/Stocks'));
 
 const EarningsPage = () => {
   const styles = useEarningsPageStyles();
-  const navigate = useNavigate();
-  const [searchValue, setSearchValue] = useState('');
 
   // Default to current week
   const getCurrentWeekStart = () => {
@@ -43,51 +36,11 @@ const EarningsPage = () => {
     setFilters((prev) => ({ ...prev, ...updates }));
   };
 
-  const handleBack = () => {
-    navigate(-1);
-  };
-
-  const handleSearch = () => {
-    // Handle search logic
-    console.log('Searching for:', searchValue);
-  };
-
-  const leftComponent = (
-    <Box sx={styles.leftComponent} onClick={handleBack}>
-      <Icon
-        path={ComponentIcons.ARROW_LEFT}
-        size={1}
-        color={themeColors.white}
-      />
-      <Typography variant="h5" color="whiteText" sx={styles.titleTypography}>
-        {ComponentLabels.EARNINGS}
-      </Typography>
-    </Box>
-  );
-
-  const rightComponent = (
-    <Box sx={styles.rightComponent}>
-      <SearchField
-        placeholder={ComponentLabels.SEARCH_STOCK}
-        value={searchValue}
-        onChange={setSearchValue}
-        onRightIconClick={handleSearch}
-        leftIcon={ComponentIcons.MAGNIFY}
-        rightIcon={ComponentIcons.ARROW_RIGHT}
-        leftIconColor={themeColors.white}
-        rightIconColor={themeColors.white}
-      />
-    </Box>
-  );
-
   return (
     <Box sx={styles.pageContainer}>
       <CommonContainer paddingBottom={5}>
         <Box sx={styles.contentContainer}>
-          <SectionHeader
-            leftComponent={leftComponent}
-            rightComponent={rightComponent}
-          />
+          <EarningsHeader />
           <Suspense fallback={<LoadingFallbackComponents />}>
             <FilterSection filters={filters} onFiltersChange={updateFilters} />
           </Suspense>

@@ -1,26 +1,27 @@
 // utils/constants.ts
+import { alpha } from '@mui/material';
 import { mdiArrowLeft, mdiArrowRight, mdiMagnify, mdiCheck } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
 
-export const ComponentIcons = {
+export const COMPONENT_ICONS = {
   ARROW_LEFT: mdiArrowLeft,
   ARROW_RIGHT: mdiArrowRight,
   MAGNIFY: mdiMagnify,
   CHECK: mdiCheck,
 } as const;
 
-export const ComponentColors = {
-  TEXT_WHITE: '#FFFFFF',
-  BORDER_DEFAULT: 'rgba(255, 255, 255, 0.1)',
+export const COMPONENT_COLORS = {
+  TEXT_WHITE: themeColors.white,
+  BORDER_DEFAULT: alpha(themeColors.white, 0.1),
   ICON_PRIMARY: themeColors.lightBlue,
   PRICE_POSITIVE: themeColors.green,
   BUTTON_BORDER: themeColors.lightBlue,
   BUTTON_TEXT: themeColors.lightBlue,
-  ICON_BG_DARK: '#1F1F1F',
-  ICON_BG_BLUE: '#2D4A7C',
+  ICON_BG_DARK: themeColors.grey2,
+  ICON_BG_BLUE: '#2D4A7C', // Dark blue for icon background - specific brand color
 } as const;
 
-export const ComponentLabels = {
+export const COMPONENT_LABELS = {
   VALUATION: 'Valuation',
   SEARCH_STOCK: 'Search Stock',
   EARNINGS: 'Earnings',

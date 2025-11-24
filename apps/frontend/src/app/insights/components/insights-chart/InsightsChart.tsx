@@ -2,53 +2,18 @@ import { useState } from 'react';
 import { Box, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
-import { ComponentColors, ChartConfig } from '../../utils/constants';
+import { ChartConfig } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import ChartHeader from './ChartHeader';
-import ChartLegend from './ChartLegend';
+import { formatPercentage } from '../../../../utils';
+import { ChartHeader, ChartLegend } from './';
 import {
   insightsChartData,
   InsightsChartData,
 } from '../../mock-data/insights-chart-data';
-
-const useInsightsChartStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    cardContainer: {
-      ...commonStyles.backgroundColor(ComponentColors.BG_BLACK),
-      padding: theme.spacing(2),
-      borderRadius: theme.spacing(1.5),
-      border: `1px solid ${ComponentColors.BORDER_DEFAULT}`,
-      height: `${ChartConfig.RSI_CHART.HEIGHT}px`,
-      display: 'flex',
-      flexDirection: 'column',
-      width: '100%',
-    },
-    headerContainer: {
-      width: '100%',
-      flexShrink: 0,
-    },
-    chartContainer: {
-      width: '100%',
-      flex: 1,
-      minHeight: 0,
-      display: 'flex',
-      alignItems: 'stretch',
-      justifyContent: 'stretch',
-      padding: theme.spacing(1, 0),
-      position: 'relative',
-      '& > div': {
-        width: '100%',
-        height: '100%',
-      },
-    },
-  };
-};
+import { useInsightsChartStyles } from './InsightsChart.styles';
 
 const InsightsChart = () => {
+  const theme = useTheme();
   const styles = useInsightsChartStyles();
   const [showForex, setShowForex] = useState(true);
   const [showHSI, setShowHSI] = useState(true);
@@ -136,7 +101,10 @@ const InsightsChart = () => {
         },
         label: {
           color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
-          fontSize: 12,
+          fontSize:
+            typeof theme.typography.body2.fontSize === 'number'
+              ? theme.typography.body2.fontSize
+              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
         },
         gridLine: {
           style: [
@@ -155,7 +123,10 @@ const InsightsChart = () => {
         },
         label: {
           color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
-          fontSize: 12,
+          fontSize:
+            typeof theme.typography.body2.fontSize === 'number'
+              ? theme.typography.body2.fontSize
+              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
         },
         min: ChartConfig.RSI_CHART.LEFT_Y_AXIS_MIN,
         max: ChartConfig.RSI_CHART.LEFT_Y_AXIS_MAX,
@@ -177,9 +148,12 @@ const InsightsChart = () => {
         },
         label: {
           color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
-          fontSize: 12,
+          fontSize:
+            typeof theme.typography.body2.fontSize === 'number'
+              ? theme.typography.body2.fontSize
+              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
           formatter: (params: { value: number }) => {
-            return `${params.value}%`;
+            return formatPercentage(params.value);
           },
         },
         min: 20,

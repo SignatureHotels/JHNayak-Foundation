@@ -1,46 +1,8 @@
 import React from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { EventData } from '../../utils/types';
-import {
-  ComponentColors,
-  FontSizes,
-  FontWeights,
-} from '../../utils/constants';
-import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-
-const useEventCardStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    eventItem: {
-      ...commonStyles.flexColumnGap(0),
-      position: 'relative',
-      minHeight: '80px',
-    },
-    source: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
-      ...commonStyles.mb(1),
-    },
-    headline: {
-      color: ComponentColors.TEXT_WHITE,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.SEMIBOLD,
-      lineHeight: 1.5,
-      ...commonStyles.mb(1),
-      flex: 1,
-    },
-    dateTime: {
-      color: ComponentColors.TEXT_WHITE_70,
-      fontSize: FontSizes.OVERLAY_LABEL,
-      fontWeight: FontWeights.REGULAR,
-      alignSelf: 'flex-end',
-      marginTop: 'auto',
-    },
-  };
-};
+import { formatShortDate } from '../../../../utils';
+import { useEventCardStyles } from './Events.styles';
 
 interface EventCardProps {
   event: EventData;
@@ -51,18 +13,17 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
 
   return (
     <Box sx={styles.eventItem}>
-      <Typography variant="body2" color="whiteText" sx={styles.source}>
+      <Typography variant="body2" sx={styles.source}>
         {event.source}
       </Typography>
-      <Typography variant="body2" color="whiteText" sx={styles.headline}>
+      <Typography variant="body2" sx={styles.headline}>
         {event.headline}
       </Typography>
-      <Typography variant="body2" color="whiteText" sx={styles.dateTime}>
-        {event.date} {event.time}
+      <Typography variant="body2" sx={styles.dateTime}>
+        {formatShortDate(event.date)} {event.time}
       </Typography>
     </Box>
   );
 };
 
 export default EventCard;
-

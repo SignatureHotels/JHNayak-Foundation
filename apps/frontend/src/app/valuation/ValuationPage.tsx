@@ -2,8 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
+import { ValuationHeader } from './components/valuation-header';
 import { useValuationPageStyles } from './ValuationPage.styles';
-import ValuationHeader from './components/valuation-header/ValuationHeader';
 
 // Lazy load components
 const MicroportSection = lazy(
@@ -46,9 +46,11 @@ const ValuationPage = () => {
                 </Suspense>
               </Box>
             </Box>
-            <Suspense fallback={<LoadingFallbackComponents />}>
-              <ProjectionCard />
-            </Suspense>
+            <Box sx={styles.projectionCardWrapper}>
+              <Suspense fallback={<LoadingFallbackComponents />}>
+                <ProjectionCard />
+              </Suspense>
+            </Box>
             <Suspense fallback={<LoadingFallbackComponents />}>
               <ProjectionTable />
             </Suspense>

@@ -3,6 +3,7 @@ import {
   PortfolioPeriodData,
   Period,
 } from '../utils/types';
+import { formatDate } from '../../../utils';
 
 const generateChartData = (period: Period) => {
   const data = [];
@@ -33,7 +34,7 @@ const generateChartData = (period: Period) => {
         );
         const yValue = Math.floor(Math.random() * 200) + 200;
         data.push({
-          x: date.toLocaleDateString('en-US', { weekday: 'short' }),
+          x: formatDate(date, 'EEE'),
           y: yValue,
           benchmark: yValue - (Math.random() * 40 - 20),
           event: Math.random() > 0.9,
@@ -48,10 +49,7 @@ const generateChartData = (period: Period) => {
         );
         const yValue = Math.floor(Math.random() * 500) + 500;
         data.push({
-          x: date.toLocaleDateString('en-US', {
-            day: 'numeric',
-            month: 'short',
-          }),
+          x: formatDate(date, 'MMM d'),
           y: yValue,
           benchmark: yValue - (Math.random() * 100 - 50),
           event: Math.random() > 0.8,
@@ -68,7 +66,7 @@ const generateChartData = (period: Period) => {
         );
         const yValue = Math.floor(Math.random() * 1000) + 1000;
         data.push({
-          x: date.toLocaleDateString('en-US', { month: 'short' }),
+          x: formatDate(date, 'MMM'),
           y: yValue,
           benchmark: yValue - (Math.random() * 200 - 100),
           event: Math.random() > 0.8,

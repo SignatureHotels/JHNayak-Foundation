@@ -2,8 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
-import { useFundamentalsPageStyles } from './FundamentalsPage.styles';
 import FundamentalHeader from './components/fundamental-header/FundamentalHeader';
+import { useFundamentalsPageStyles } from './FundamentalsPage.styles';
 
 // Lazy load components
 const FundamentalCards = lazy(

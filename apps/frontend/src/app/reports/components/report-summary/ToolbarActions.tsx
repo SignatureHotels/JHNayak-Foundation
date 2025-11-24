@@ -1,4 +1,4 @@
-import { Box, IconButton, useTheme } from '@mui/material';
+import { Box, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
 import {
   mdiFitToScreen,
@@ -7,7 +7,8 @@ import {
   mdiPrinter,
   mdiDotsVertical,
 } from '@mdi/js';
-import { ComponentColors } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { useToolbarActionsStyles } from './ReportSummary.styles';
 
 interface ToolbarActionsProps {
   onFitToScreen?: () => void;
@@ -16,37 +17,6 @@ interface ToolbarActionsProps {
   onPrint?: () => void;
   onMoreOptions?: () => void;
 }
-
-const useToolbarActionsStyles = () => {
-  const theme = useTheme();
-
-  return {
-    container: {
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing(0.5),
-      flexShrink: 0,
-    },
-    separator: {
-      width: '1px',
-      height: '20px',
-      backgroundColor: ComponentColors.BORDER_DEFAULT,
-      margin: `0 ${theme.spacing(1)}`,
-    },
-    iconButton: {
-      padding: theme.spacing(0.5),
-      minWidth: 'auto',
-      color: ComponentColors.TEXT_WHITE,
-      '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-      },
-      '& svg': {
-        color: ComponentColors.TEXT_WHITE,
-      },
-    },
-  };
-};
 
 const ToolbarActions = ({
   onFitToScreen,
@@ -63,28 +33,28 @@ const ToolbarActions = ({
         <Icon
           path={mdiFitToScreen}
           size={0.9}
-          color={ComponentColors.TEXT_WHITE}
+          color={themeColors.white}
         />
       </IconButton>
       <IconButton sx={styles.iconButton} onClick={onRotate}>
         <Icon
           path={mdiRotateRight}
           size={0.9}
-          color={ComponentColors.TEXT_WHITE}
+          color={themeColors.white}
         />
       </IconButton>
       <Box sx={styles.separator} />
       <IconButton sx={styles.iconButton} onClick={onDownload}>
-        <Icon path={mdiDownload} size={0.9} color={ComponentColors.TEXT_WHITE} />
+        <Icon path={mdiDownload} size={0.9} color={themeColors.white} />
       </IconButton>
       <IconButton sx={styles.iconButton} onClick={onPrint}>
-        <Icon path={mdiPrinter} size={0.9} color={ComponentColors.TEXT_WHITE} />
+        <Icon path={mdiPrinter} size={0.9} color={themeColors.white} />
       </IconButton>
       <IconButton sx={styles.iconButton} onClick={onMoreOptions}>
         <Icon
           path={mdiDotsVertical}
           size={0.9}
-          color={ComponentColors.TEXT_WHITE}
+          color={themeColors.white}
         />
       </IconButton>
     </Box>
