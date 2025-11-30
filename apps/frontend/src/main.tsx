@@ -4,6 +4,9 @@ import App from './app/app';
 import { ThemeProvider } from './providers/ThemeProvider';
 import { BrowserRouter } from 'react-router';
 import './global.css';
+import { ApiClientProvider } from './providers/ApiClientProvider';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './utils/api-client';
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
@@ -11,10 +14,14 @@ const root = ReactDOM.createRoot(
 
 root.render(
   <StrictMode>
-    <ThemeProvider>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ApiClientProvider>
+        <ThemeProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </ThemeProvider>
+      </ApiClientProvider>
+    </QueryClientProvider>
   </StrictMode>
 );

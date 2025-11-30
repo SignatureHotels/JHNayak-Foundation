@@ -1,19 +1,12 @@
 import { SectionHeader } from '../../../../components';
 import { CardLayout } from '../../../../components/card-layout';
 import { SectorAllocationChart } from './';
-import { sectorAllocationData } from '../../dummy-data/sector-allocation-data';
 
-interface SectorAllocationProps {
-  data?: typeof sectorAllocationData;
-}
-
-const SectorAllocation = ({
-  data = sectorAllocationData,
-}: SectorAllocationProps) => {
+const SectorAllocation = () => {
   return (
     <CardLayout height="100%">
       <SectionHeader title="Sector Allocation" innerHeader />
-      <SectorAllocationChart data={data} />
+      <SectorAllocationChart />
     </CardLayout>
   );
 };

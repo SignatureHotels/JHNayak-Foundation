@@ -9,6 +9,7 @@
     "vitest": "^4.0.7"
   },
   "dependencies": {
+    "@ef-workspace/shared-utility": "workspace:*",
     "@mui/x-date-pickers": "^8.18.0",
     "date-fns": "^4.1.0"
   }
