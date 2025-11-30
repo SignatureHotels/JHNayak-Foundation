@@ -23,6 +23,7 @@ export interface NewsData {
   source: string;
   date: Date;
   trend: 'positive' | 'negative' | 'neutral';
+  url?: string;
 }
 
 export interface UpcomingEarningData {

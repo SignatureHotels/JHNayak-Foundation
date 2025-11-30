@@ -1,7 +1,12 @@
 import Icon from '@mdi/react';
 import { CardLayout } from '../../../../components/card-layout';
-import { Box, Typography } from '@mui/material';
-import { mdiMinus, mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
+import { Box, Typography, IconButton } from '@mui/material';
+import {
+  mdiMinus,
+  mdiTrendingDown,
+  mdiTrendingUp,
+  mdiOpenInNew,
+} from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
 import { NewsData } from '../../utils/types';
 import { formatShortDate } from '../../../../utils';
@@ -28,6 +33,12 @@ const NewsCard = ({ news }: NewsCardProps) => {
   const iconPath = getIconPath(news.trend);
   const iconColor = getIconColor(news.trend);
 
+  const handleOpenLink = () => {
+    if (news.url) {
+      window.open(news.url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
   return (
     <CardLayout>
       <Box sx={styles.root}>
@@ -42,6 +53,16 @@ const NewsCard = ({ news }: NewsCardProps) => {
             {news.source} - {formatShortDate(news.date)}
           </Typography>
         </Box>
+        {news.url && (
+          <IconButton
+            onClick={handleOpenLink}
+            size="small"
+            sx={styles.linkButton}
+            aria-label="Open news article"
+          >
+            <Icon path={mdiOpenInNew} size={1} color={styles.linkButtonColor} />
+          </IconButton>
+        )}
       </Box>
     </CardLayout>
   );

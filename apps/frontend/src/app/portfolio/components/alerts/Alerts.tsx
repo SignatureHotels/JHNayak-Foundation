@@ -24,8 +24,8 @@ const Alerts = ({ data = alertsData }: AlertsProps) => {
           </Typography>
         </Stack>
         <Box sx={styles.alertsList}>
-          {data.map((alert) => (
-            <AlertsCard key={alert.title} alert={alert} />
+          {data.map((alert, index) => (
+            <AlertsCard key={`${alert.title}-${index}`} alert={alert} />
           ))}
         </Box>
       </Box>
