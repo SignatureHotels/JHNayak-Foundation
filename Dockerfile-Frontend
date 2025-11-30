@@ -23,7 +23,7 @@ RUN yarn add -D typescript
 
 ENV NODE_OPTIONS=--experimental-specifier-resolution=node
 
-ARG VITE_API_URL=/api
+ARG VITE_API_URL=""
 ENV VITE_API_URL=$VITE_API_URL
 
 #RUN yarn workspace @fortifai-app/frontend build && yarn cache clean
