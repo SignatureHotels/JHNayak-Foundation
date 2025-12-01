@@ -83,3 +83,250 @@ export const PortfolioStocksMarketNewsSchema = {
 export type PortfolioStocksMarketNews = FromSchema<
   typeof PortfolioStocksMarketNewsSchema
 >;
+
+export const PortfolioStocksMarketAlertsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_id: {
+      type: 'integer',
+    },
+    alert_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    stock_symbol: {
+      type: 'string',
+    },
+    alert_type: {
+      type: 'string',
+    },
+    description: {
+      type: 'string',
+    },
+    source: {
+      type: 'string',
+    },
+    alert_date: {
+      type: 'string',
+    },
+    severity: {
+      type: 'string',
+    },
+    url: {
+      type: 'string',
+    },
+    status: {
+      type: 'string',
+    },
+    created_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type PortfolioStocksMarketAlerts = FromSchema<
+  typeof PortfolioStocksMarketAlertsSchema
+>;
+
+export const PortfolioStocksUpcomingEarningsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_id: {
+      type: 'integer',
+    },
+    ticker: {
+      type: 'string',
+    },
+    company_name: {
+      type: 'string',
+    },
+    market_cap_local_curr: {
+      type: 'number',
+    },
+    market_cap_usd: {
+      type: 'number',
+    },
+    earnings_date: {
+      type: 'string',
+    },
+    estimated_eps_local_curr: {
+      type: 'number',
+    },
+    estimated_eps_usd: {
+      type: 'number',
+    },
+  },
+} as const;
+
+export type PortfolioStocksUpcomingEarnings = FromSchema<
+  typeof PortfolioStocksUpcomingEarningsSchema
+>;
+
+export const PortfolioBenchmarkDrawdownValueTrendSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_id: {
+      type: 'integer',
+    },
+    valuation_date: {
+      type: 'string',
+    },
+    portfolio_value_local_curr: {
+      type: 'number',
+    },
+    portfolio_value_usd: {
+      type: 'number',
+    },
+    benchmark_name: {
+      type: 'string',
+    },
+    benchmark_value_local_curr: {
+      type: 'number',
+    },
+    benchmark_value_usd: {
+      type: 'number',
+    },
+    drawdown_value_local_curr: {
+      type: 'number',
+    },
+    drawdown_value_usd: {
+      type: 'number',
+    },
+  },
+} as const;
+
+export type PortfolioBenchmarkDrawdownValueTrend = FromSchema<
+  typeof PortfolioBenchmarkDrawdownValueTrendSchema
+>;
+
+export const PortfolioStocksDetailsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    ticker: {
+      type: 'string',
+    },
+    company_name: {
+      type: 'string',
+    },
+    quantity: {
+      type: 'number',
+    },
+    local_currency: {
+      type: 'string',
+    },
+    last_price_local_curr: {
+      type: 'number',
+    },
+    last_price_usd: {
+      type: 'number',
+    },
+    value_local_curr: {
+      type: 'number',
+    },
+    value_usd: {
+      type: 'number',
+    },
+    day_price_change_local_curr: {
+      type: 'number',
+    },
+    day_price_change_usd: {
+      type: 'number',
+    },
+    day_price_change_pct: {
+      type: 'number',
+    },
+    volume: {
+      type: 'number',
+    },
+    volume_30d: {
+      type: 'number',
+    },
+    sentiment_score: {
+      type: 'number',
+    },
+    sentiment_label: {
+      type: 'string',
+    },
+    stock_flags: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type PortfolioStocksDetails = FromSchema<
+  typeof PortfolioStocksDetailsSchema
+>;
+
+export const PortfolioSummarySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_id: {
+      type: 'integer',
+    },
+    portfolio_name: {
+      type: 'string',
+    },
+    total_value_local_curr: {
+      type: 'number',
+    },
+    total_value_usd: {
+      type: 'number',
+    },
+    daily_profit_loss_local_curr: {
+      type: 'number',
+    },
+    daily_profit_loss_usd: {
+      type: 'number',
+    },
+    total_return_pct: {
+      type: 'number',
+    },
+    sentiment_index: {
+      type: 'number',
+    },
+    holdings: {
+      type: 'integer',
+    },
+    sector_count: {
+      type: 'integer',
+    },
+  },
+} as const;
+
+export type PortfolioSummary = FromSchema<typeof PortfolioSummarySchema>;
+
+export const PortfolioAiAnalysisSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_id: {
+      type: 'integer',
+    },
+    analysis_category: {
+      type: 'string',
+    },
+    analysis_text: {
+      type: 'string',
+    },
+    created_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type PortfolioAiAnalysis = FromSchema<
+  typeof PortfolioAiAnalysisSchema
+>;

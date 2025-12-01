@@ -1,8 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import Ajv from 'ajv';
 import {
   PortfolioSectorWiseStocksAllocation,
   PortfolioStocksMarketNews,
+  PortfolioStocksMarketAlerts,
+  PortfolioStocksUpcomingEarnings,
+  PortfolioBenchmarkDrawdownValueTrend,
+  PortfolioStocksDetails,
+  PortfolioSummary,
+  PortfolioAiAnalysis,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -10,7 +15,6 @@ import { sql } from 'drizzle-orm';
 
 @Injectable()
 export class PortfolioService {
-  private readonly ajv = new Ajv();
   constructor(private readonly queryEngine: QueryEngine) {}
 
   private checkPortfolioId(portfolioId: number) {
@@ -44,5 +48,85 @@ export class PortfolioService {
     )} WHERE portfolio_id = ${portfolioId}`;
 
     return sectorWisePortfolioStocksAllocation.rows;
+  }
+
+  async getPortfolioAlerts(
+    portfolioId: number
+  ): Promise<PortfolioStocksMarketAlerts[]> {
+    this.checkPortfolioId(portfolioId);
+
+    const portfolioAlerts = await this.queryEngine
+      .executeSql<PortfolioStocksMarketAlerts>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+    )} WHERE portfolio_id = ${portfolioId}`;
+
+    return portfolioAlerts.rows;
+  }
+
+  async getPortfolioUpcomingEarnings(
+    portfolioId: number
+  ): Promise<PortfolioStocksUpcomingEarnings[]> {
+    this.checkPortfolioId(portfolioId);
+
+    const portfolioUpcomingEarnings = await this.queryEngine
+      .executeSql<PortfolioStocksUpcomingEarnings>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+        .VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS
+    )} WHERE portfolio_id = ${portfolioId}`;
+
+    return portfolioUpcomingEarnings.rows;
+  }
+
+  async getPortfolioBenchmarkDrawdownValueTrend(
+    portfolioId: number
+  ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
+    this.checkPortfolioId(portfolioId);
+
+    const portfolioBenchmarkDrawdown = await this.queryEngine
+      .executeSql<PortfolioBenchmarkDrawdownValueTrend>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+        .VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
+    )} WHERE portfolio_id = ${portfolioId}`;
+
+    return portfolioBenchmarkDrawdown.rows;
+  }
+
+  async getPortfolioStocksDetails(
+    portfolioId: number
+  ): Promise<PortfolioStocksDetails[]> {
+    this.checkPortfolioId(portfolioId);
+
+    const portfolioStocksDetails = await this.queryEngine
+      .executeSql<PortfolioStocksDetails>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
+    )} WHERE portfolio_id = ${portfolioId}`;
+
+    return portfolioStocksDetails.rows;
+  }
+
+  async getPortfolioSummary(
+    portfolioId: number
+  ): Promise<PortfolioSummary[]> {
+    this.checkPortfolioId(portfolioId);
+
+    const portfolioSummary = await this.queryEngine
+      .executeSql<PortfolioSummary>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_SUMMARY
+    )} WHERE portfolio_id = ${portfolioId}`;
+
+    return portfolioSummary.rows;
+  }
+
+  async getPortfolioAiAnalysis(
+    portfolioId: number
+  ): Promise<PortfolioAiAnalysis[]> {
+    this.checkPortfolioId(portfolioId);
+
+    const portfolioAiAnalysis = await this.queryEngine
+      .executeSql<PortfolioAiAnalysis>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
+    )} WHERE portfolio_id = ${portfolioId}`;
+
+    return portfolioAiAnalysis.rows;
   }
 }
