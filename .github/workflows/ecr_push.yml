@@ -11,7 +11,9 @@ permissions:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-
+    outputs:
+      registry: ${{ steps.login-ecr.outputs.registry }}
+      image_tag: ${{ github.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,4 +48,52 @@ jobs:
           tags: |
             ${{ steps.login-ecr.outputs.registry }}/equitiesfirst/eq-backend:${{ github.sha }}
             ${{ steps.login-ecr.outputs.registry }}/equitiesfirst/eq-backend:latest
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Update Kubeconfig
+        run: aws eks update-kubeconfig --name EquitiesFirstARGUS --region us-east-1
+        
+      - name: Deploy Backend
+        id: deploy-backend
+        run: |
+          kubectl set image deployment/eq-backend-deployment \
+            eq-backend=${{ needs.build-and-push.outputs.registry }}/equitiesfirst/eq-backend:${{ needs.build-and-push.outputs.image_tag }} \
+            -n backend
+          
+          kubectl rollout status deployment/eq-backend-deployment -n backend --timeout=60s
+
+      - name: Rollback Backend on Failure
+        if: failure() && steps.deploy-backend.outcome == 'failure'
+        run: |
+          echo "Backend deployment failed! Rolling back..."
+          kubectl rollout undo deployment/eq-backend-deployment -n backend
+          kubectl rollout status deployment/eq-backend-deployment -n backend
+          exit 1
+          
+      - name: Deploy Frontend
+        id: deploy-frontend
+        run: |
+          kubectl set image deployment/eq-frontend-deployment \
+            eq-frontend=${{ needs.build-and-push.outputs.registry }}/equitiesfirst/eq-frontend:${{ needs.build-and-push.outputs.image_tag }} \
+            -n frontend
+          
+          kubectl rollout status deployment/eq-frontend-deployment -n frontend --timeout=60s
+
+      - name: Rollback Frontend on Failure
+        if: failure() && steps.deploy-frontend.outcome == 'failure'
+        run: |
+          echo "Frontend deployment failed! Rolling back..."
+          kubectl rollout undo deployment/eq-frontend-deployment -n frontend
+          kubectl rollout status deployment/eq-frontend-deployment -n frontend
+          exit 1
+
 
