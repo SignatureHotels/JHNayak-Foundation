@@ -29,7 +29,7 @@ const PortfolioValueChart = ({
   const backgroundColor = styles.backgroundColor;
   const chartHeight = styles.chartHeight;
 
-  // Fetch real data from API
+  // Fetch real data from API using API types directly
   const {
     data: apiData,
     isLoading: isLoadingTrend,
@@ -45,7 +45,7 @@ const PortfolioValueChart = ({
   const isLoading = isLoadingTrend || isLoadingEvents;
   const error = errorTrend || errorEvents;
 
-  // Transform API data to 90 days chart format
+  // Transform API data to chart format (chart-specific formatting, using API types directly)
   const chartData = useMemo<PortfolioChartDataPoint[]>(() => {
     if (!apiData || apiData.length === 0) {
       return [];

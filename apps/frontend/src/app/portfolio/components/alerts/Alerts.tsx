@@ -4,28 +4,25 @@ import { CardLayout } from '../../../../components/card-layout';
 import Icon from '@mdi/react';
 import { AlertsCard } from './';
 import { useAlertsStyles } from './Alerts.styles';
-import { AlertData } from '../../utils/types';
 import { usePortfolioAlerts } from '../../../../api-hooks/portfolio/usePortfolioAlerts';
 import { useMemo } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
+import { PortfolioStocksMarketAlerts } from '@ef-workspace/shared-utility';
 
 const Alerts = () => {
   const styles = useAlertsStyles();
   const { data: portfolioAlerts, isLoading, error } = usePortfolioAlerts(1);
 
-  // Map API response to AlertData format and sort by date (newest first)
-  const alertsData = useMemo<AlertData[]>(() => {
+  // Sort by date (newest first) using API data directly
+  const sortedAlerts = useMemo<PortfolioStocksMarketAlerts[]>(() => {
     if (!portfolioAlerts || !Array.isArray(portfolioAlerts)) {
       return [];
     }
-    return portfolioAlerts
-      .map((item) => ({
-        title: item.description || '',
-        source: item.source || '',
-        date: new Date(item.alert_date || item.created_at || ''),
-        url: item.url || undefined,
-      }))
-      .sort((a, b) => b.date.getTime() - a.date.getTime()); // Sort by date descending (newest first)
+    return [...portfolioAlerts].sort((a, b) => {
+      const dateA = a.alert_date || a.created_at || '';
+      const dateB = b.alert_date || b.created_at || '';
+      return new Date(dateB).getTime() - new Date(dateA).getTime();
+    });
   }, [portfolioAlerts]);
 
   if (isLoading) {
@@ -74,15 +71,18 @@ const Alerts = () => {
           </Typography>
         </Stack>
         <Box sx={styles.alertsList}>
-          {alertsData.length === 0 ? (
+          {sortedAlerts.length === 0 ? (
             <Box sx={styles.emptyContainer}>
               <Typography variant="body2" color="textSecondary">
                 No alerts available
               </Typography>
             </Box>
           ) : (
-            alertsData.map((alert, index) => (
-            <AlertsCard key={`${alert.title}-${index}`} alert={alert} />
+            sortedAlerts.map((alert, index) => (
+              <AlertsCard
+                key={`${alert.alert_id || alert.description}-${index}`}
+                alert={alert}
+              />
             ))
           )}
         </Box>

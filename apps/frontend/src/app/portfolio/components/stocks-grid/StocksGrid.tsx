@@ -2,7 +2,6 @@ import { useState, useRef, lazy, Suspense, useMemo } from 'react';
 import { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useNavigate } from 'react-router';
-import { StockData } from '../../utils/types';
 import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
 import { formatNumber, formatCurrency } from '../../../../utils';
@@ -18,69 +17,20 @@ import { mdiCompareHorizontal } from '@mdi/js';
 import { useStocksGridStyles } from './StocksGrid.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import { StockData } from '../../utils/types';
 
 interface StocksGridProps {
-  data?: StockData[];
+  data?: PortfolioStocksDetails[];
 }
-
-/**
- * Converts volume_30d number to 'Low' | 'Medium' | 'High'
- * You can adjust the thresholds based on your business logic
- */
-const getVolumeLevel = (
-  volume: number | null | undefined
-): 'Low' | 'Medium' | 'High' => {
-  if (volume === null || volume === undefined) {
-    return 'Low';
-  }
-  // Adjust these thresholds based on your data distribution
-  if (volume < 1000000) {
-    return 'Low';
-  } else if (volume < 10000000) {
-    return 'Medium';
-  } else {
-    return 'High';
-  }
-};
-
-/**
- * Maps PortfolioStocksDetails from API to StockData format for the grid
- * Deduplicates stocks by ticker (keeps the first occurrence)
- */
-const mapPortfolioStocksDetailsToStockData = (
-  apiData: PortfolioStocksDetails[]
-): StockData[] => {
-  // Deduplicate by ticker - use a Map to keep only the first occurrence
-  const uniqueStocksMap = new Map<string, PortfolioStocksDetails>();
-
-  apiData.forEach((item) => {
-    const ticker = item.ticker || '';
-    // Only add if we haven't seen this ticker before
-    if (ticker && !uniqueStocksMap.has(ticker)) {
-      uniqueStocksMap.set(ticker, item);
-    }
-  });
-
-  // Convert to StockData array
-  return Array.from(uniqueStocksMap.values()).map((item) => ({
-    ticker: item.ticker || '',
-    company: item.company_name || '',
-    quantity: item.quantity || 0,
-    lastPrice: item.last_price_usd || 0,
-    value: item.value_usd || 0,
-    dailyChange: item.day_price_change_pct || 0,
-    volume_30d: getVolumeLevel(item.volume_30d),
-    sentiment: item.sentiment_score || 0,
-    flag: item.stock_flags || '',
-  }));
-};
 
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
 );
 
-// Company cell renderer component
-const CompanyCellRenderer = (params: ICellRendererParams<StockData>) => {
+// Company cell renderer component using API types directly
+const CompanyCellRenderer = (
+  params: ICellRendererParams<PortfolioStocksDetails>
+) => {
   const navigate = useNavigate();
   const styles = useStocksGridStyles();
 
@@ -110,9 +60,9 @@ const CompanyCellRenderer = (params: ICellRendererParams<StockData>) => {
 const getColumnDefs = (
   styles: ReturnType<typeof useStocksGridStyles>,
   CompanyCellRendererComponent: React.ComponentType<
-    ICellRendererParams<StockData>
+    ICellRendererParams<PortfolioStocksDetails>
   >
-): ColDef<StockData>[] => [
+): ColDef<PortfolioStocksDetails>[] => [
   {
     field: 'ticker',
     headerName: 'Ticker',
@@ -122,7 +72,7 @@ const getColumnDefs = (
     headerStyle: styles.tickerHeader,
   },
   {
-    field: 'company',
+    field: 'company_name',
     headerName: 'Company',
     flex: 2,
     minWidth: 200,
@@ -144,7 +94,7 @@ const getColumnDefs = (
     },
   },
   {
-    field: 'lastPrice',
+    field: 'last_price_usd',
     headerName: 'Last',
     flex: 1,
     minWidth: 60,
@@ -156,7 +106,7 @@ const getColumnDefs = (
     },
   },
   {
-    field: 'value',
+    field: 'value_usd',
     headerName: 'Value',
     flex: 1,
     minWidth: 100,
@@ -168,13 +118,13 @@ const getColumnDefs = (
     },
   },
   {
-    field: 'dailyChange',
+    field: 'day_price_change_pct',
     headerName: 'Day',
     flex: 1,
     minWidth: 90,
     cellStyle: styles.centeredCell,
     headerStyle: styles.centeredHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
+    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
       <CellRenderer {...params} cellType="price" />
     ),
   },
@@ -185,29 +135,29 @@ const getColumnDefs = (
     minWidth: 60,
     cellStyle: styles.centeredCell,
     headerStyle: styles.centeredHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
+    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
       <CellRenderer {...params} cellType="volume" />
     ),
   },
   {
-    field: 'sentiment',
+    field: 'sentiment_score',
     headerName: 'Sentiment',
     flex: 1,
     minWidth: 60,
     hide: false,
     cellStyle: styles.centeredCell,
     headerStyle: styles.centeredHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
+    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
       <CellRenderer {...params} cellType="sentiment" />
     ),
   },
   {
-    field: 'flag',
+    field: 'stock_flags',
     headerName: 'Flag',
     flex: 1,
     cellStyle: styles.flagCell,
     headerStyle: styles.flagHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
+    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
       <CellRenderer {...params} cellType="flag" />
     ),
     minWidth: 210,
@@ -218,24 +168,34 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
   const styles = useStocksGridStyles();
   const columnDefs = getColumnDefs(styles, CompanyCellRenderer);
 
-  // Fetch real data from API
+  // Fetch real data from API using API types directly
   const { data: apiData, isLoading, error } = usePortfolioStocksDetails(1);
 
-  // Map API data to StockData format
-  const stocksData = useMemo<StockData[]>(() => {
+  // Deduplicate stocks by ticker and use API data directly
+  const stocksData = useMemo<PortfolioStocksDetails[]>(() => {
     if (propData) {
       return propData; // Use prop data if provided
     }
     if (!apiData || apiData.length === 0) {
       return [];
     }
-    return mapPortfolioStocksDetailsToStockData(apiData);
+    // Deduplicate by ticker - use a Map to keep only the first occurrence
+    const uniqueStocksMap = new Map<string, PortfolioStocksDetails>();
+    apiData.forEach((item) => {
+      const ticker = item.ticker || '';
+      if (ticker && !uniqueStocksMap.has(ticker)) {
+        uniqueStocksMap.set(ticker, item);
+      }
+    });
+    return Array.from(uniqueStocksMap.values());
   }, [apiData, propData]);
 
-  const gridRef = useRef<AgGridReact<StockData>>(null);
+  const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
   const [selectedRowsCount, setSelectedRowsCount] = useState(0);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
-  const [selectedStocks, setSelectedStocks] = useState<StockData[]>([]);
+  const [selectedStocks, setSelectedStocks] = useState<
+    PortfolioStocksDetails[]
+  >([]);
 
   const onSelectionChanged = () => {
     const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
@@ -329,12 +289,24 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
         domLayout="normal"
         height={styles.gridContainerStyle.height}
       />
-      {compareModalOpen && (
+      {compareModalOpen && selectedStocks.length > 0 && (
         <Suspense fallback={<LoadingFallbackComponents />}>
           <CompareStocksModal
             open={compareModalOpen}
             onClose={handleCloseModal}
-            selectedStocks={selectedStocks}
+            selectedStocks={selectedStocks.map(
+              (stock): StockData => ({
+                ticker: stock.ticker || '',
+                company: stock.company_name || '',
+                quantity: stock.quantity || 0,
+                lastPrice: stock.last_price_usd || 0,
+                value: stock.value_usd || 0,
+                dailyChange: stock.day_price_change_pct || 0,
+                volume_30d: 'Low' as const, // Volume level not needed for comparison
+                sentiment: stock.sentiment_score || 0,
+                flag: stock.stock_flags || '',
+              })
+            )}
           />
         </Suspense>
       )}

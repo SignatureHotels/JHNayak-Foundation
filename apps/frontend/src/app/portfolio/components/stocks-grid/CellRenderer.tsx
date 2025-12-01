@@ -2,7 +2,7 @@ import { Box, Typography, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
-import { StockData } from '../../utils/types';
+import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { Flags, FlagIconMap } from '../../utils/constants';
 import {
   formatPercentageChange,
@@ -22,9 +22,30 @@ const VOLUME_LEVELS = {
   High: 'High',
 } as const;
 
+/**
+ * Converts volume_30d number to 'Low' | 'Medium' | 'High'
+ * Used for display formatting only
+ */
+const getVolumeLevel = (
+  volume: number | null | undefined
+): 'Low' | 'Medium' | 'High' => {
+  if (volume === null || volume === undefined) {
+    return 'Low';
+  }
+  // Adjust these thresholds based on your data distribution
+  if (volume < 1000000) {
+    return 'Low';
+  } else if (volume < 10000000) {
+    return 'Medium';
+  } else {
+    return 'High';
+  }
+};
+
 type CellRendererType = 'price' | 'sentiment' | 'flag' | 'checkbox' | 'volume';
 
-interface CellRendererProps extends ICellRendererParams<StockData> {
+interface CellRendererProps
+  extends ICellRendererParams<PortfolioStocksDetails> {
   cellType: CellRendererType;
 }
 
@@ -43,9 +64,10 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
         (sentimentValue > 0 && sentimentValue < 0.05) ||
         sentimentValue >= 0.35
       : false;
+  // For volume, convert number to display level
   const volumeValue =
     cellType === 'volume'
-      ? (value as keyof typeof VOLUME_LEVELS) || 'Low'
+      ? getVolumeLevel(value as number | null | undefined)
       : 'Low';
 
   // Call hooks at the top level

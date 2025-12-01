@@ -12,6 +12,7 @@ import {
 import Icon from '@mdi/react';
 import { mdiTrendingUp, mdiTrendingDown } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
+import { PortfolioSummary } from '@ef-workspace/shared-utility';
 
 const PortfolioCardFlex = () => {
   const styles = usePortfolioCardFlexStyles();
@@ -21,8 +22,8 @@ const PortfolioCardFlex = () => {
     error,
   } = usePortfolioSummary(1);
 
-  // Get the first summary item (should be only one per portfolio)
-  const summary = useMemo(() => {
+  // Get the first summary item using API data directly
+  const summary = useMemo<PortfolioSummary | null>(() => {
     if (
       !portfolioSummaryData ||
       !Array.isArray(portfolioSummaryData) ||

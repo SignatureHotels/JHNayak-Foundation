@@ -4,10 +4,10 @@ import { UpcomingEarningCard } from './';
 import { mdiNewspaper } from '@mdi/js';
 import Icon from '@mdi/react';
 import { useUpcomingEarningsStyles } from './UpcomingEarnings.styles';
-import { UpcomingEarningData } from '../../utils/types';
 import { usePortfolioUpcomingEarnings } from '../../../../api-hooks/portfolio/usePortfolioUpcomingEarnings';
 import { useMemo } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
+import { PortfolioStocksUpcomingEarnings } from '@ef-workspace/shared-utility';
 
 const UpcomingEarnings = () => {
   const styles = useUpcomingEarningsStyles();
@@ -17,8 +17,8 @@ const UpcomingEarnings = () => {
     error,
   } = usePortfolioUpcomingEarnings(1);
 
-  // Map API response to UpcomingEarningData format, filter out past dates, deduplicate, and sort by date (earliest first)
-  const upcomingEarningsData = useMemo<UpcomingEarningData[]>(() => {
+  // Filter out past dates, deduplicate, and sort by date using API data directly
+  const sortedEarnings = useMemo<PortfolioStocksUpcomingEarnings[]>(() => {
     if (
       !portfolioUpcomingEarnings ||
       !Array.isArray(portfolioUpcomingEarnings)
@@ -30,40 +30,33 @@ const UpcomingEarnings = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Map and filter out past dates
-    const mappedData = portfolioUpcomingEarnings
-      .map((item) => {
-        const earningsDate = new Date(item.earnings_date || '');
-        earningsDate.setHours(0, 0, 0, 0); // Set to start of day for accurate comparison
-
-        return {
-          ticker: item.ticker || '',
-          company: item.company_name || '',
-          estimatedEarnings: item.estimated_eps_usd || 0,
-          date: earningsDate,
-          value: item.market_cap_usd || 0,
-        };
-      })
-      .filter((item) => {
-        // Only include earnings that are today or in the future
-        return item.date.getTime() >= today.getTime();
-      });
+    // Filter out past dates using API data directly
+    const futureEarnings = portfolioUpcomingEarnings.filter((item) => {
+      if (!item.earnings_date) return false;
+      const earningsDate = new Date(item.earnings_date);
+      earningsDate.setHours(0, 0, 0, 0);
+      return earningsDate.getTime() >= today.getTime();
+    });
 
     // Deduplicate by ticker (keep only the first occurrence)
-    const uniqueEarningsMap = new Map<string, UpcomingEarningData>();
+    const uniqueEarningsMap = new Map<
+      string,
+      PortfolioStocksUpcomingEarnings
+    >();
 
-    mappedData.forEach((item) => {
+    futureEarnings.forEach((item) => {
       const ticker = item.ticker || '';
-      // Only add if we haven't seen this ticker before
       if (ticker && !uniqueEarningsMap.has(ticker)) {
         uniqueEarningsMap.set(ticker, item);
       }
     });
 
     // Convert to array and sort by date ascending (earliest first)
-    return Array.from(uniqueEarningsMap.values()).sort(
-      (a, b) => a.date.getTime() - b.date.getTime()
-    );
+    return Array.from(uniqueEarningsMap.values()).sort((a, b) => {
+      const dateA = a.earnings_date ? new Date(a.earnings_date).getTime() : 0;
+      const dateB = b.earnings_date ? new Date(b.earnings_date).getTime() : 0;
+      return dateA - dateB;
+    });
   }, [portfolioUpcomingEarnings]);
 
   if (isLoading) {
@@ -105,25 +98,25 @@ const UpcomingEarnings = () => {
   return (
     <CardLayout height="100%">
       <Box sx={styles.container}>
-      <Stack direction="row" sx={styles.headerStack}>
-        <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
-        <Typography variant="h3" color="whiteText">
-          Upcoming Earnings
-        </Typography>
-      </Stack>
-      <Box sx={styles.earningsList}>
-          {upcomingEarningsData.length === 0 ? (
+        <Stack direction="row" sx={styles.headerStack}>
+          <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
+          <Typography variant="h3" color="whiteText">
+            Upcoming Earnings
+          </Typography>
+        </Stack>
+        <Box sx={styles.earningsList}>
+          {sortedEarnings.length === 0 ? (
             <Box sx={styles.emptyContainer}>
               <Typography variant="body2" color="textSecondary">
                 No upcoming earnings available
               </Typography>
             </Box>
           ) : (
-            upcomingEarningsData.map((upcomingEarning, index) => (
-          <UpcomingEarningCard
-                key={`${upcomingEarning.ticker}-${index}`}
-            upcomingEarning={upcomingEarning}
-          />
+            sortedEarnings.map((upcomingEarning, index) => (
+              <UpcomingEarningCard
+                key={`${upcomingEarning.ticker || 'earnings'}-${index}`}
+                upcomingEarning={upcomingEarning}
+              />
             ))
           )}
         </Box>

@@ -5,7 +5,10 @@ import {
 } from '../utils/types';
 import { formatDate } from '../../../utils';
 
-
+/**
+ * Transforms API data (PortfolioBenchmarkDrawdownValueTrend) to chart format
+ * Uses API types directly - only performs chart-specific formatting
+ */
 export const transformBenchmarkDataTo90Days = (
   apiData: PortfolioBenchmarkDrawdownValueTrend[],
   eventsData?: PortfolioStocksEvents[],
@@ -94,7 +97,7 @@ export const transformBenchmarkDataTo90Days = (
     }
   }
 
-  // Transform to chart data points
+  // Transform to chart data points using API types directly
   const chartData: Array<PortfolioChartDataPoint & { dateTimestamp: number }> = [];
   const sortedDates = Array.from(dataByDate.keys()).sort();
 
@@ -104,31 +107,30 @@ export const transformBenchmarkDataTo90Days = (
       return;
     }
     
-    // Get portfolio value (should be same for all benchmarks on same date)
+    // Get portfolio value from API data directly (should be same for all benchmarks on same date)
     // Use the first item's portfolio value as it should be consistent
-    // Convert to number (PostgreSQL NUMERIC returns as string)
     const portfolioValueRaw = itemsForDate[0]?.portfolio_value_usd;
-    const portfolioValue = typeof portfolioValueRaw === 'string' 
-      ? parseFloat(portfolioValueRaw) 
-      : Number(portfolioValueRaw);
+    const portfolioValue = portfolioValueRaw !== undefined && portfolioValueRaw !== null
+      ? Number(portfolioValueRaw)
+      : undefined;
     
     if (portfolioValue === undefined || portfolioValue === null || isNaN(portfolioValue)) {
       return; // Skip invalid data points
     }
     
-    // Find benchmark value for the selected benchmark
+    // Find benchmark value for the selected benchmark using API data directly
     const benchmarkItem = itemsForDate.find(
       (item) => item.benchmark_name === benchmarkToUse
     );
     const benchmarkValueRaw = benchmarkItem?.benchmark_value_usd;
     const benchmarkValue = benchmarkValueRaw !== undefined && benchmarkValueRaw !== null
-      ? (typeof benchmarkValueRaw === 'string' ? parseFloat(benchmarkValueRaw) : Number(benchmarkValueRaw))
+      ? Number(benchmarkValueRaw)
       : undefined;
     
-    // Get drawdown value for the selected benchmark
+    // Get drawdown value from API data directly
     const drawdownValueRaw = benchmarkItem?.drawdown_value_usd;
     const drawdownValue = drawdownValueRaw !== undefined && drawdownValueRaw !== null
-      ? (typeof drawdownValueRaw === 'string' ? parseFloat(drawdownValueRaw) : Number(drawdownValueRaw))
+      ? Number(drawdownValueRaw)
       : undefined;
 
     // Format date for 90-day view (MMM d format like "Aug 15", "Sep 12")
@@ -138,13 +140,13 @@ export const transformBenchmarkDataTo90Days = (
     }
     const formattedDate = formatDate(date, 'MMM d');
 
-    // Check if there's an event on this date
+    // Check if there's an event on this date using API data directly
     let hasEvent = false;
     if (eventsData && eventsData.length > 0) {
       const eventDate = new Date(dateKey);
       eventDate.setHours(0, 0, 0, 0);
       
-      hasEvent = eventsData.some((eventItem) => {
+      hasEvent = eventsData.some((eventItem: PortfolioStocksEvents) => {
         if (!eventItem.event_time) return false;
         const eventTime = new Date(eventItem.event_time);
         eventTime.setHours(0, 0, 0, 0);
@@ -202,6 +204,7 @@ export const calculatePeriodData = (
 
 /**
  * Transforms API data into chart format for 90 days view
+ * Uses API types directly - only performs chart-specific formatting
  */
 export const transformTo90DaysChartData = (
   apiData: PortfolioBenchmarkDrawdownValueTrend[],

@@ -20,61 +20,25 @@ const PortfolioAnalysis = () => {
     error,
   } = usePortfolioAiAnalysis(1);
 
-  // Process AI Analysis data: filter by category and parse into points
-  const { qualitiesPoints, risksPoints, lastUpdated } = useMemo(() => {
+  // Filter and process API data directly
+  const { qualityEntries, riskEntries, lastUpdated } = useMemo(() => {
     if (!portfolioAiAnalysis || !Array.isArray(portfolioAiAnalysis)) {
       return {
-        qualitiesPoints: [],
-        risksPoints: [],
+        qualityEntries: [],
+        riskEntries: [],
         lastUpdated: null,
       };
     }
-
-    // Helper function to parse entries into points
-    const parseEntriesIntoPoints = (
-      entries: typeof portfolioAiAnalysis,
-      categoryType: 'QUALITY' | 'RISK'
-    ): string[] => {
-      return entries
-        .map((item) => {
-          const categoryName =
-            item.analysis_category?.replace(`${categoryType}:`, '').trim() ||
-            '';
-          const text = item.analysis_text || '';
-
-          if (!text.trim()) {
-            return null;
-          }
-
-          // Check if text already contains the heading
-          const headingPattern = `**Portfolio ${
-            categoryType === 'QUALITY' ? 'Quality' : 'Risk'
-          }:`;
-          if (text.includes(headingPattern)) {
-            // Text already has the heading, use it as is
-            return text;
-          }
-
-          // Format as: **Portfolio Quality/Risk: CategoryName**\nText
-          const heading = `**Portfolio ${
-            categoryType === 'QUALITY' ? 'Quality' : 'Risk'
-          }: ${categoryName}**`;
-          return `${heading}\n${text}`;
-        })
-        .filter((point): point is string => point !== null);
-    };
 
     // Filter QUALITY entries
     const qualityEntries = portfolioAiAnalysis.filter((item) =>
       item.analysis_category?.startsWith('QUALITY:')
     );
-    const qualitiesPoints = parseEntriesIntoPoints(qualityEntries, 'QUALITY');
 
     // Filter RISK entries
     const riskEntries = portfolioAiAnalysis.filter((item) =>
       item.analysis_category?.startsWith('RISK:')
     );
-    const risksPoints = parseEntriesIntoPoints(riskEntries, 'RISK');
 
     // Find the most recent created_at timestamp
     const timestamps = portfolioAiAnalysis
@@ -87,8 +51,8 @@ const PortfolioAnalysis = () => {
         : null;
 
     return {
-      qualitiesPoints,
-      risksPoints,
+      qualityEntries,
+      riskEntries,
       lastUpdated,
     };
   }, [portfolioAiAnalysis]);
@@ -172,14 +136,16 @@ const PortfolioAnalysis = () => {
         <Grid size={{ xs: 12, md: 12, lg: 6, xl: 6 }}>
           <PortfolioAnalysisCard
             title="Qualities"
-            points={qualitiesPoints}
+            analysisData={qualityEntries}
+            categoryType="QUALITY"
             emptyMessage="No quality analysis available at this time."
           />
         </Grid>
         <Grid size={{ xs: 12, md: 12, lg: 6, xl: 6 }}>
           <PortfolioAnalysisCard
             title="Risks"
-            points={risksPoints}
+            analysisData={riskEntries}
+            categoryType="RISK"
             emptyMessage="No risk analysis available at this time."
           />
         </Grid>

@@ -1,23 +1,56 @@
 import { Box, IconButton, Paper, Typography, Button } from '@mui/material';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Icon from '@mdi/react';
 import { mdiContentCopy, mdiCheck } from '@mdi/js';
+import { PortfolioAiAnalysis } from '@ef-workspace/shared-utility';
 import { usePortfolioAnalysisCardStyles } from './PortfolioAnalysis.styles';
 
 interface PortfolioAnalysisCardProps {
   title: string;
-  points: string[];
+  analysisData: PortfolioAiAnalysis[];
+  categoryType: 'QUALITY' | 'RISK';
   emptyMessage?: string;
 }
 
 const PortfolioAnalysisCard = ({
   title,
-  points,
+  analysisData,
+  categoryType,
   emptyMessage = 'No analysis available at this time.',
 }: PortfolioAnalysisCardProps) => {
   const styles = usePortfolioAnalysisCardStyles();
   const [copied, setCopied] = useState(false);
   const [showAll, setShowAll] = useState(false);
+
+  // Format API data into display points
+  const points = useMemo(() => {
+    return analysisData
+      .map((item) => {
+        const categoryName =
+          item.analysis_category?.replace(`${categoryType}:`, '').trim() || '';
+        const text = item.analysis_text || '';
+
+        if (!text.trim()) {
+          return null;
+        }
+
+        // Check if text already contains the heading
+        const headingPattern = `**Portfolio ${
+          categoryType === 'QUALITY' ? 'Quality' : 'Risk'
+        }:`;
+        if (text.includes(headingPattern)) {
+          // Text already has the heading, use it as is
+          return text;
+        }
+
+        // Format as: **Portfolio Quality/Risk: CategoryName**\nText
+        const heading = `**Portfolio ${
+          categoryType === 'QUALITY' ? 'Quality' : 'Risk'
+        }: ${categoryName}**`;
+        return `${heading}\n${text}`;
+      })
+      .filter((point): point is string => point !== null);
+  }, [analysisData, categoryType]);
 
   const MAX_POINTS_TO_SHOW = 1;
   const hasMorePoints = points.length > MAX_POINTS_TO_SHOW;
@@ -27,7 +60,7 @@ const PortfolioAnalysisCard = ({
 
   const handleCopy = async () => {
     const textToCopy = points.join('\n\n');
-    
+
     try {
       await navigator.clipboard.writeText(textToCopy);
       setCopied(true);
@@ -41,7 +74,7 @@ const PortfolioAnalysisCard = ({
   const renderPointText = (point: string) => {
     // Split by ** to handle bold text, then split by newlines
     const lines = point.split('\n');
-    
+
     return lines.map((line, lineIndex) => {
       if (!line.trim()) {
         return <br key={lineIndex} />;
@@ -106,7 +139,9 @@ const PortfolioAnalysisCard = ({
             <Icon
               path={copied ? mdiCheck : mdiContentCopy}
               size={0.7}
-              color={copied ? styles.successColor || '#4caf50' : styles.iconColor}
+              color={
+                copied ? styles.successColor || '#4caf50' : styles.iconColor
+              }
             />
           </IconButton>
         </Box>
