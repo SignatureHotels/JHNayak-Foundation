@@ -330,3 +330,40 @@ export const PortfolioAiAnalysisSchema = {
 export type PortfolioAiAnalysis = FromSchema<
   typeof PortfolioAiAnalysisSchema
 >;
+
+export const PortfolioStocksEventsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_id: {
+      type: 'integer',
+    },
+    event_time: {
+      type: 'string',
+    },
+    events: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          stock_id: {
+            type: 'integer',
+          },
+          ticker: {
+            type: 'string',
+          },
+          event_type: {
+            type: 'string',
+          },
+          event_description: {
+            type: 'string',
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+export type PortfolioStocksEvents = FromSchema<
+  typeof PortfolioStocksEventsSchema
+>;

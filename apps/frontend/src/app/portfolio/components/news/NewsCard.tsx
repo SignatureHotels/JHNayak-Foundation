@@ -50,7 +50,7 @@ const NewsCard = ({ news }: NewsCardProps) => {
             {news.title}
           </Typography>
           <Typography variant="body2" color="whiteText" sx={styles.sourceText}>
-            {news.source} - {formatShortDate(news.date)}
+            {formatShortDate(news.date)}
           </Typography>
         </Box>
         {news.url && (

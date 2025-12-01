@@ -1,15 +1,8 @@
-import { useState, useRef, lazy, Suspense } from 'react';
+import { useState, useRef, lazy, Suspense, useMemo } from 'react';
+import { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
-import {
-  ModuleRegistry,
-  AllCommunityModule,
-  ColDef,
-  themeMaterial,
-  colorSchemeDark,
-  ICellRendererParams,
-} from 'ag-grid-community';
+import { useNavigate } from 'react-router';
 import { StockData } from '../../utils/types';
-import { stocksData } from '../../dummy-data/stocks-data';
 import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
 import { formatNumber, formatCurrency } from '../../../../utils';
@@ -18,38 +11,108 @@ import {
   SectionHeader,
   LoadingFallbackComponents,
 } from '../../../../components';
-import { Box, Button, useTheme, alpha } from '@mui/material';
+import { CommonGrid } from '../../../../components/common-grid';
+import { Box, Button, Typography } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiCompareHorizontal } from '@mdi/js';
 import { useStocksGridStyles } from './StocksGrid.styles';
+import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 
 interface StocksGridProps {
   data?: StockData[];
 }
 
+/**
+ * Converts volume_30d number to 'Low' | 'Medium' | 'High'
+ * You can adjust the thresholds based on your business logic
+ */
+const getVolumeLevel = (
+  volume: number | null | undefined
+): 'Low' | 'Medium' | 'High' => {
+  if (volume === null || volume === undefined) {
+    return 'Low';
+  }
+  // Adjust these thresholds based on your data distribution
+  if (volume < 1000000) {
+    return 'Low';
+  } else if (volume < 10000000) {
+    return 'Medium';
+  } else {
+    return 'High';
+  }
+};
+
+/**
+ * Maps PortfolioStocksDetails from API to StockData format for the grid
+ * Deduplicates stocks by ticker (keeps the first occurrence)
+ */
+const mapPortfolioStocksDetailsToStockData = (
+  apiData: PortfolioStocksDetails[]
+): StockData[] => {
+  // Deduplicate by ticker - use a Map to keep only the first occurrence
+  const uniqueStocksMap = new Map<string, PortfolioStocksDetails>();
+
+  apiData.forEach((item) => {
+    const ticker = item.ticker || '';
+    // Only add if we haven't seen this ticker before
+    if (ticker && !uniqueStocksMap.has(ticker)) {
+      uniqueStocksMap.set(ticker, item);
+    }
+  });
+
+  // Convert to StockData array
+  return Array.from(uniqueStocksMap.values()).map((item) => ({
+    ticker: item.ticker || '',
+    company: item.company_name || '',
+    quantity: item.quantity || 0,
+    lastPrice: item.last_price_usd || 0,
+    value: item.value_usd || 0,
+    dailyChange: item.day_price_change_pct || 0,
+    volume_30d: getVolumeLevel(item.volume_30d),
+    sentiment: item.sentiment_score || 0,
+    flag: item.stock_flags || '',
+  }));
+};
+
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
 );
 
-ModuleRegistry.registerModules([AllCommunityModule]);
+// Company cell renderer component
+const CompanyCellRenderer = (params: ICellRendererParams<StockData>) => {
+  const navigate = useNavigate();
+  const styles = useStocksGridStyles();
+
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent row selection
+    if (params.data?.ticker) {
+      navigate(
+        `/stock-analysis/insights?ticker=${encodeURIComponent(
+          params.data.ticker
+        )}`
+      );
+    }
+  };
+
+  return (
+    <Typography
+      variant="body1"
+      sx={styles.companyLink}
+      onClick={handleClick}
+      component="span"
+    >
+      {params.value}
+    </Typography>
+  );
+};
 
 const getColumnDefs = (
-  styles: ReturnType<typeof useStocksGridStyles>
+  styles: ReturnType<typeof useStocksGridStyles>,
+  CompanyCellRendererComponent: React.ComponentType<
+    ICellRendererParams<StockData>
+  >
 ): ColDef<StockData>[] => [
-  {
-    checkboxSelection: false,
-    headerCheckboxSelection: false,
-    headerName: '',
-    width: styles.checkboxColumnWidth,
-    pinned: 'left',
-    lockPosition: true,
-    suppressMovable: true,
-    cellStyle: styles.checkboxCell,
-    headerStyle: styles.checkboxHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
-      <CellRenderer {...params} cellType="checkbox" />
-    ),
-  },
   {
     field: 'ticker',
     headerName: 'Ticker',
@@ -65,6 +128,7 @@ const getColumnDefs = (
     minWidth: 200,
     cellStyle: styles.companyCell,
     headerStyle: styles.companyHeader,
+    cellRenderer: CompanyCellRendererComponent,
   },
   {
     field: 'quantity',
@@ -150,34 +214,23 @@ const getColumnDefs = (
   },
 ];
 
-const StocksGrid = ({ data = stocksData }: StocksGridProps) => {
-  const theme = useTheme();
+const StocksGrid = ({ data: propData }: StocksGridProps) => {
   const styles = useStocksGridStyles();
-  const columnDefs = getColumnDefs(styles);
+  const columnDefs = getColumnDefs(styles, CompanyCellRenderer);
 
-  const headerFontSize =
-    typeof theme.typography.body2.fontSize === 'string'
-      ? parseInt(theme.typography.body2.fontSize, 10)
-      : 14;
-  const bodyFontSize =
-    typeof theme.typography.body1.fontSize === 'string'
-      ? parseInt(theme.typography.body1.fontSize, 10)
-      : 16;
+  // Fetch real data from API
+  const { data: apiData, isLoading, error } = usePortfolioStocksDetails(1);
 
-  const myTheme = themeMaterial.withPart(colorSchemeDark).withParams({
-    textColor: themeColors.white,
-    headerTextColor: themeColors.white,
-    backgroundColor: themeColors.grey1,
-    borderWidth: 0,
-    headerFontSize: headerFontSize,
-    fontSize: bodyFontSize,
-    fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
-    headerRowBorder: { width: 1, color: alpha(themeColors.white, 0.1) },
-    headerColumnBorder: { width: 1, color: alpha(themeColors.white, 0.1) },
-    rowHoverColor: themeColors.grey2,
-    rowBorder: { width: 0 },
-    cellHorizontalPadding: 0,
-  });
+  // Map API data to StockData format
+  const stocksData = useMemo<StockData[]>(() => {
+    if (propData) {
+      return propData; // Use prop data if provided
+    }
+    if (!apiData || apiData.length === 0) {
+      return [];
+    }
+    return mapPortfolioStocksDetailsToStockData(apiData);
+  }, [apiData, propData]);
 
   const gridRef = useRef<AgGridReact<StockData>>(null);
   const [selectedRowsCount, setSelectedRowsCount] = useState(0);
@@ -185,15 +238,14 @@ const StocksGrid = ({ data = stocksData }: StocksGridProps) => {
   const [selectedStocks, setSelectedStocks] = useState<StockData[]>([]);
 
   const onSelectionChanged = () => {
-    const selectedRows = gridRef.current?.api.getSelectedRows() || [];
+    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
     setSelectedRowsCount(selectedRows.length);
   };
 
   const handleCompare = () => {
-    const selectedRows = gridRef.current?.api.getSelectedRows() || [];
+    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
     if (selectedRows.length < 2) {
       // You can show a toast/alert here
-      console.log('Please select at least 2 stocks to compare');
       return;
     }
     setSelectedStocks(selectedRows);
@@ -204,6 +256,34 @@ const StocksGrid = ({ data = stocksData }: StocksGridProps) => {
     setCompareModalOpen(false);
     setSelectedStocks([]);
   };
+
+  if (isLoading) {
+    return (
+      <CardLayout variant="grey" sx={styles.cardLayout}>
+        <Box sx={styles.headerContainer}>
+          <SectionHeader title="Stocks" innerHeader />
+        </Box>
+        <Box sx={styles.loadingContainer}>
+          <LoadingFallbackComponents />
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <CardLayout variant="grey" sx={styles.cardLayout}>
+        <Box sx={styles.headerContainer}>
+          <SectionHeader title="Stocks" innerHeader />
+        </Box>
+        <Box sx={styles.errorContainer}>
+          <Typography variant="body2" color="error">
+            Failed to load stocks data
+          </Typography>
+        </Box>
+      </CardLayout>
+    );
+  }
 
   return (
     <CardLayout variant="grey" sx={styles.cardLayout}>
@@ -232,23 +312,23 @@ const StocksGrid = ({ data = stocksData }: StocksGridProps) => {
           }
         />
       </Box>
-      <Box sx={styles.gridContainer}>
-        <style>{styles.agGridCustomStyles}</style>
-        <AgGridReact<StockData>
-          ref={gridRef}
-          rowModelType="clientSide"
-          rowData={data}
-          columnDefs={columnDefs}
-          containerStyle={styles.gridContainerStyle}
-          theme={myTheme}
-          rowSelection="multiple"
-          onSelectionChanged={onSelectionChanged}
-          suppressRowClickSelection={true}
-          domLayout="normal"
-          rowHeight={56}
-          headerHeight={48}
-        />
-      </Box>
+      <CommonGrid
+        ref={gridRef}
+        rowModelType="clientSide"
+        rowData={stocksData}
+        columnDefs={columnDefs}
+        gridContainerStyle={styles.gridContainerStyle}
+        customStyles={styles.agGridCustomStyles}
+        rowSelection={{
+          mode: 'multiRow',
+          enableClickSelection: false,
+          checkboxes: true,
+          headerCheckbox: true,
+        }}
+        onSelectionChanged={onSelectionChanged}
+        domLayout="normal"
+        height={styles.gridContainerStyle.height}
+      />
       {compareModalOpen && (
         <Suspense fallback={<LoadingFallbackComponents />}>
           <CompareStocksModal

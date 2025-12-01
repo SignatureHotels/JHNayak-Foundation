@@ -36,7 +36,6 @@ const News = () => {
     return portfolioNews
       .map((item) => ({
         title: item.headline || '',
-        source: item.source || '',
         date: new Date(item.published_date || item.created_at || ''),
         trend: mapSentimentToTrend(item.sentiment_label),
         url: item.url || undefined,
@@ -70,14 +69,7 @@ const News = () => {
               News
             </Typography>
           </Stack>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              padding: 2,
-            }}
-          >
+          <Box sx={styles.errorContainer}>
             <Typography variant="body2" color="error">
               Failed to load news
             </Typography>
@@ -98,14 +90,7 @@ const News = () => {
         </Stack>
         <Box sx={styles.newsList}>
           {newsData.length === 0 ? (
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                padding: 2,
-              }}
-            >
+            <Box sx={styles.emptyContainer}>
               <Typography variant="body2" color="textSecondary">
                 No news available
               </Typography>

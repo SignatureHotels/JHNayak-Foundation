@@ -1,88 +1,284 @@
 import { AgCharts } from 'ag-charts-react';
-import { portfolioValueData } from '../../dummy-data/portfolio-value-data';
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
-import { Period } from '../../utils/types';
-import { Box, Button, ButtonGroup } from '@mui/material';
+import { PortfolioChartDataPoint } from '../../utils/types';
+import { Box, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { usePortfolioValueChartStyles } from './PortfolioValue.styles';
+import { usePortfolioBenchmarkDrawdownValueTrend } from '../../../../api-hooks/portfolio/usePortfolioBenchmarkDrawdownValueTrend';
+import { usePortfolioStocksEvents } from '../../../../api-hooks/portfolio/usePortfolioStocksEvents';
+import { transformTo90DaysChartData } from '../../utils/transformBenchmarkData';
+import { LoadingFallbackComponents } from '../../../../components';
+import { themeColors } from '../../../../theme/palette';
 
 interface PortfolioValueChartProps {
-  data?: typeof portfolioValueData;
+  showBenchmark: boolean;
+  showDrawdown: boolean;
 }
 
-const PortfolioValueChart = ({ data = portfolioValueData }: PortfolioValueChartProps) => {
+const PortfolioValueChart = ({
+  showBenchmark,
+  showDrawdown,
+}: PortfolioValueChartProps) => {
   const styles = usePortfolioValueChartStyles();
-  const [activePeriod, setActivePeriod] = useState<Period>('1Y');
 
-  const chartData = data[activePeriod].chartData;
-  const eventData = chartData.filter((d) => d.event);
+  // Extract style values to prevent unnecessary re-renders
+  const portfolioStrokeColor = styles.portfolioStrokeColor;
+  const portfolioMarkerFill = styles.portfolioMarkerFill;
+  const eventFill = styles.eventFill;
+  const backgroundColor = styles.backgroundColor;
+  const chartHeight = styles.chartHeight;
+
+  // Fetch real data from API
+  const {
+    data: apiData,
+    isLoading: isLoadingTrend,
+    error: errorTrend,
+  } = usePortfolioBenchmarkDrawdownValueTrend(1);
+
+  const {
+    data: eventsData,
+    isLoading: isLoadingEvents,
+    error: errorEvents,
+  } = usePortfolioStocksEvents(1);
+
+  const isLoading = isLoadingTrend || isLoadingEvents;
+  const error = errorTrend || errorEvents;
+
+  // Transform API data to 90 days chart format
+  const chartData = useMemo<PortfolioChartDataPoint[]>(() => {
+    if (!apiData || apiData.length === 0) {
+      return [];
+    }
+    return transformTo90DaysChartData(apiData, eventsData);
+  }, [apiData, eventsData]);
+
+  // Calculate min and max for Y-axis
+  // Ensure min is 0 and max is rounded up to next million with padding
+  const yValues = useMemo(() => {
+    const portfolioValues = chartData
+      .map((d) => d.y)
+      .filter((v) => v !== undefined && v !== null && !isNaN(v)) as number[];
+    const benchmarkValues = showBenchmark
+      ? (chartData
+          .map((d) => d.benchmark)
+          .filter(
+            (v) => v !== undefined && v !== null && !isNaN(v)
+          ) as number[])
+      : [];
+    const allValues = [...portfolioValues, ...benchmarkValues];
+
+    if (allValues.length === 0) {
+      return { min: 0, max: 4000000 }; // Default to 4M if no data
+    }
+
+    const min = 0; // Always start from 0
+    const maxValue = Math.max(...allValues);
+    // Round up to next million, then add 10% padding
+    const maxInMillions = Math.ceil(maxValue / 1000000);
+    const max = maxInMillions * 1000000 * 1.1; // Add 10% padding
+
+    return {
+      min,
+      max,
+    };
+  }, [chartData, showBenchmark]);
 
   const chartOptions = useMemo<AgCartesianChartOptions>(() => {
+    // Separate data points with and without events
+    const regularData = chartData.filter((d) => !d.event);
+    const eventDataPoints = chartData.filter((d) => d.event);
+
+    type SeriesType =
+      | import('ag-charts-community').AgLineSeriesOptions
+      | import('ag-charts-community').AgAreaSeriesOptions
+      | import('ag-charts-community').AgScatterSeriesOptions;
+
+    const series: SeriesType[] = [
+      {
+        type: 'line' as const,
+        xKey: 'x',
+        yKey: 'y',
+        yName: 'Portfolio',
+        stroke: portfolioStrokeColor,
+        data: regularData.length > 0 ? regularData : chartData, // Use all data if no events
+        marker: {
+          fill: portfolioMarkerFill,
+          enabled: true,
+          size: 4,
+        },
+      },
+    ];
+
+    // Add events as orange markers on the portfolio line
+    if (eventDataPoints.length > 0) {
+      series.push({
+        type: 'scatter' as const,
+        xKey: 'x',
+        yKey: 'y',
+        yName: 'Events',
+        data: eventDataPoints,
+        fill: eventFill,
+        size: 12,
+      } as import('ag-charts-community').AgScatterSeriesOptions);
+    }
+
+    // Add benchmark series if enabled
+    if (showBenchmark) {
+      series.push({
+        type: 'line' as const,
+        xKey: 'x',
+        yKey: 'benchmark',
+        yName: 'Benchmark',
+        stroke: themeColors.lightBlue,
+        strokeWidth: 2,
+        lineDash: [5, 5], // Dashed line
+        marker: {
+          enabled: false,
+          fill: themeColors.lightBlue, // Must be a valid color, even if disabled
+          size: 0,
+        },
+      });
+    }
+
+    // Add drawdown series if enabled
+    if (showDrawdown) {
+      series.push({
+        type: 'area' as const,
+        xKey: 'x',
+        yKey: 'drawdown',
+        yName: 'Drawdown',
+        fill: alpha(themeColors.red, 0.2),
+        stroke: themeColors.red,
+        strokeWidth: 1,
+        marker: {
+          enabled: false,
+          fill: themeColors.lightBlue, // Must be a valid color, even if disabled
+          size: 0,
+        },
+      });
+    }
+
     return {
       data: chartData,
-      series: [
+      series,
+      background: {
+        fill: backgroundColor,
+      },
+      height: chartHeight,
+      theme: 'ag-material-dark',
+      axes: [
         {
-          type: 'line',
-          xKey: 'x',
-          yKey: 'benchmark',
-          yName: 'Benchmark',
-          marker: {
+          type: 'category',
+          position: 'bottom',
+          title: {
             enabled: false,
           },
-        },
-        {
-          type: 'line',
-          xKey: 'x',
-          yKey: 'y',
-          yName: 'Portfolio',
-          stroke: styles.portfolioStrokeColor,
-          marker: {
-            fill: styles.portfolioMarkerFill,
+          label: {
+            color: alpha(themeColors.white, 0.7),
+            fontSize: 12,
+          },
+          gridLine: {
+            style: [
+              {
+                stroke: alpha(themeColors.white, 0.1),
+                lineDash: [4, 4],
+              },
+            ],
           },
         },
         {
-          type: 'scatter',
-          xKey: 'x',
-          yKey: 'y',
-          yName: 'Events',
-          data: eventData,
-          stroke: undefined,
-          size: 12,
-          fill: styles.eventFill,
+          type: 'number',
+          position: 'left',
+          title: {
+            enabled: false,
+          },
+          label: {
+            color: alpha(themeColors.white, 0.7),
+            fontSize: 12,
+            formatter: (params: { value: number }) => {
+              // Format as millions with one decimal place
+              const valueInMillions = params.value / 1000000;
+              return `$${valueInMillions.toFixed(1)}M`;
+            },
+          },
+          min: yValues.min,
+          max: yValues.max,
+          nice: false, // Use exact min/max to match image
+          gridLine: {
+            style: [
+              {
+                stroke: alpha(themeColors.white, 0.1),
+                lineDash: [4, 4],
+              },
+            ],
+          },
         },
       ],
-      background: {
-        fill: styles.backgroundColor,
+      padding: {
+        top: 20,
+        right: 20,
+        bottom: 40,
+        left: 60,
       },
-      height: styles.chartHeight,
-      theme: 'ag-material-dark',
-      animation: {
-        duration: 1000,
+      legend: {
         enabled: true,
+        position: 'bottom',
+        item: {
+          label: {
+            color: alpha(themeColors.white, 0.7),
+            fontSize: 12,
+          },
+        },
       },
     };
-  }, [chartData, eventData, styles]);
+  }, [
+    chartData,
+    showBenchmark,
+    showDrawdown,
+    yValues,
+    portfolioStrokeColor,
+    portfolioMarkerFill,
+    eventFill,
+    backgroundColor,
+    chartHeight,
+  ]);
 
-  const handlePeriodChange = (period: Period) => {
-    setActivePeriod(period);
-  };
+  if (isLoading) {
+    return (
+      <Box sx={styles.root}>
+        <LoadingFallbackComponents />
+      </Box>
+    );
+  }
+
+  if (error) {
+    return (
+      <Box sx={styles.root}>
+        <Box sx={styles.errorContainer}>
+          <Typography variant="body2" color="error">
+            Failed to load portfolio value data
+          </Typography>
+        </Box>
+      </Box>
+    );
+  }
+
+  if (!chartData || chartData.length === 0) {
+    return (
+      <Box sx={styles.root}>
+        <Box sx={styles.emptyContainer}>
+          <Typography variant="body2" color="textSecondary">
+            No data available for the last 90 days
+          </Typography>
+        </Box>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={styles.root}>
       <AgCharts options={chartOptions} />
-      <Box sx={styles.buttonGroupContainer}>
-        <ButtonGroup variant="outlined" aria-label="Basic button group">
-          {(Object.keys(data) as Period[]).map((period) => (
-            <Button
-              key={period}
-              onClick={() => handlePeriodChange(period)}
-              variant={activePeriod === period ? 'contained' : 'outlined'}
-            >
-              {period}
-            </Button>
-          ))}
-        </ButtonGroup>
-      </Box>
     </Box>
   );
 };

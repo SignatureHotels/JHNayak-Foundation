@@ -26,7 +26,7 @@ export const COMPONENT_COLORS = {
 } as const;
 
 export const COMPONENT_LABELS = {
-  FUNDAMENTALS: 'Fundamentals',
+  FUNDAMENTALS: 'Portfolio',
   SEARCH_STOCK: 'Search Stock',
   PRICE: 'Price',
   VALUATION: 'Valuation',

@@ -14,8 +14,8 @@ export const COMPONENT_COLORS = {
   ICON_PRIMARY: themeColors.lightBlue,
 } as const;
 
-export const COMPONENT_LABELS = {
-  RESEARCH_COPILOT: 'Research Copilot',
+export const COMPONENT_LABELS = { 
+  RESEARCH_COPILOT: 'Portfolio',
   SEARCH_STOCK: 'Search Stock',
 } as const;
 

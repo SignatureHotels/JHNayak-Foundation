@@ -8,6 +8,7 @@ import {
   PortfolioStocksDetails,
   PortfolioSummary,
   PortfolioAiAnalysis,
+  PortfolioStocksEvents,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -115,6 +116,19 @@ export class PortfolioService {
     )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioSummary.rows;
+  }
+
+  async getPortfolioStocksEvents(
+    portfolioId: number
+  ): Promise<PortfolioStocksEvents[]> {
+    this.checkPortfolioId(portfolioId);
+
+    const portfolioStocksEvents = await this.queryEngine
+      .executeSql<PortfolioStocksEvents>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
+    )} WHERE portfolio_id = ${portfolioId}`;
+
+    return portfolioStocksEvents.rows;
   }
 
   async getPortfolioAiAnalysis(

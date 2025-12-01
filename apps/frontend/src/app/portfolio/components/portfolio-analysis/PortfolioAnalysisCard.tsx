@@ -1,19 +1,89 @@
-import { Box, IconButton, Paper, Typography } from '@mui/material';
-import { ReactNode } from 'react';
+import { Box, IconButton, Paper, Typography, Button } from '@mui/material';
+import { useState } from 'react';
 import Icon from '@mdi/react';
-import { mdiContentCopy } from '@mdi/js';
+import { mdiContentCopy, mdiCheck } from '@mdi/js';
 import { usePortfolioAnalysisCardStyles } from './PortfolioAnalysis.styles';
 
 interface PortfolioAnalysisCardProps {
   title: string;
-  content: ReactNode;
+  points: string[];
+  emptyMessage?: string;
 }
 
 const PortfolioAnalysisCard = ({
   title,
-  content,
+  points,
+  emptyMessage = 'No analysis available at this time.',
 }: PortfolioAnalysisCardProps) => {
   const styles = usePortfolioAnalysisCardStyles();
+  const [copied, setCopied] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  const MAX_POINTS_TO_SHOW = 1;
+  const hasMorePoints = points.length > MAX_POINTS_TO_SHOW;
+  const displayedPoints = showAll
+    ? points
+    : points.slice(0, MAX_POINTS_TO_SHOW);
+
+  const handleCopy = async () => {
+    const textToCopy = points.join('\n\n');
+    
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000); // Reset after 2 seconds
+    } catch (err) {
+      console.error('Failed to copy text:', err);
+    }
+  };
+
+  // Helper function to render point text with markdown-style bold
+  const renderPointText = (point: string) => {
+    // Split by ** to handle bold text, then split by newlines
+    const lines = point.split('\n');
+    
+    return lines.map((line, lineIndex) => {
+      if (!line.trim()) {
+        return <br key={lineIndex} />;
+      }
+
+      // Split by ** to handle bold text
+      const parts = line.split(/(\*\*.*?\*\*)/g);
+      const renderedParts = parts.map((part, partIndex) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+          // Bold text
+          const boldText = part.slice(2, -2);
+          return (
+            <Typography
+              key={`${lineIndex}-${partIndex}`}
+              component="span"
+              variant="body1"
+              sx={{ ...styles.contentText, ...styles.boldText }}
+            >
+              {boldText}
+            </Typography>
+          );
+        }
+        // Regular text
+        return (
+          <Typography
+            key={`${lineIndex}-${partIndex}`}
+            component="span"
+            variant="body1"
+            sx={styles.contentText}
+          >
+            {part}
+          </Typography>
+        );
+      });
+
+      return (
+        <Box key={lineIndex} component="span" display="block">
+          {renderedParts}
+        </Box>
+      );
+    });
+  };
 
   return (
     <Paper elevation={0} sx={styles.root}>
@@ -27,18 +97,47 @@ const PortfolioAnalysisCard = ({
           </Typography>
         </Box>
         <Box>
-          <IconButton size="small" sx={styles.iconButton}>
-            <Icon path={mdiContentCopy} size={0.7} color={styles.iconColor} />
+          <IconButton
+            size="small"
+            sx={styles.iconButton}
+            onClick={handleCopy}
+            aria-label="Copy to clipboard"
+          >
+            <Icon
+              path={copied ? mdiCheck : mdiContentCopy}
+              size={0.7}
+              color={copied ? styles.successColor || '#4caf50' : styles.iconColor}
+            />
           </IconButton>
         </Box>
       </Box>
-      <Box>
-        {typeof content === 'string' ? (
+      <Box sx={styles.contentContainer}>
+        {points.length === 0 ? (
           <Typography variant="body1" sx={styles.contentText}>
-            {content}
+            {emptyMessage}
           </Typography>
         ) : (
-          content
+          <>
+            <Box sx={styles.pointsList}>
+              {displayedPoints.map((point, index) => (
+                <Box key={index} sx={styles.pointItem}>
+                  {renderPointText(point)}
+                </Box>
+              ))}
+            </Box>
+            {hasMorePoints && (
+              <Box sx={styles.showMoreContainer}>
+                <Button
+                  variant="text"
+                  size="small"
+                  onClick={() => setShowAll(!showAll)}
+                  sx={styles.showMoreButton}
+                >
+                  {showAll ? 'Show Less' : 'Show More'}
+                </Button>
+              </Box>
+            )}
+          </>
         )}
       </Box>
     </Paper>

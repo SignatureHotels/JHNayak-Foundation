@@ -22,26 +22,12 @@ export const useStocksGridStyles = () => {
     gridContainer: {
       width: '100%',
     },
-    checkboxCell: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...commonStyles.paddingY(1),
-      borderRight: 'none',
-    },
-    checkboxHeader: {
-      ...commonStyles.paddingY(1),
-      textAlign: 'center' as const,
-      borderRight: 'none',
-    },
     tickerCell: {
       ...commonStyles.paddingX(1),
-      borderLeft: 'none',
     },
     tickerHeader: {
       ...commonStyles.paddingX(1),
       textAlign: 'center' as const,
-      borderLeft: 'none',
     },
     companyCell: {
       ...commonStyles.paddingX(1.5),
@@ -49,6 +35,16 @@ export const useStocksGridStyles = () => {
     companyHeader: {
       ...commonStyles.paddingX(1.5),
       textAlign: 'center' as const,
+    },
+    companyLink: {
+      color: themeColors.white,
+      cursor: 'pointer',
+      textDecoration: 'none',
+      '&:hover': {
+        color: themeColors.lightBlue,
+        textDecoration: 'underline',
+      },
+      transition: 'color 0.2s ease, text-decoration 0.2s ease',
     },
     numericCell: {
       ...commonStyles.paddingX(1),
@@ -76,22 +72,19 @@ export const useStocksGridStyles = () => {
       height: theme.spacing(62.5), // 500px = 62.5 * 8px
       width: '100%',
     },
-    checkboxColumnWidth: (() => {
-      const spacingValue = theme.spacing(6.25); // 50px = 6.25 * 8px
-      return typeof spacingValue === 'string'
-        ? parseInt(spacingValue, 10)
-        : spacingValue;
-    })(),
-    agGridCustomStyles: `
-      .ag-theme-material .ag-pinned-left-cols-container .ag-header-cell:first-child,
-      .ag-theme-material .ag-pinned-left-cols-container .ag-cell:first-child {
-        border-right: none !important;
-      }
-      .ag-theme-material .ag-center-cols-container .ag-header-cell:first-child,
-      .ag-theme-material .ag-center-cols-container .ag-cell:first-child {
-        border-left: none !important;
-      }
-    `,
+    agGridCustomStyles: '',
+    loadingContainer: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: theme.spacing(62.5), // 500px = 62.5 * 8px
+    },
+    errorContainer: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: theme.spacing(62.5), // 500px = 62.5 * 8px
+    },
   };
 };
 

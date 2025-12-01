@@ -23,5 +23,6 @@ export const VIEW_NAMES = {
     VW_PORTFOLIO_STOCKS_DETAILS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_stocks_details`,
     VW_PORTFOLIO_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_summary`,
     VW_PORTFOLIO_AI_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_ai_analysis`,
+    VW_PORTFOLIO_STOCKS_EVENTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_stocks_events`,
   },
 };

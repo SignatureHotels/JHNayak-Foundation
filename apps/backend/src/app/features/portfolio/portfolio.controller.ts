@@ -9,6 +9,7 @@ import {
   PortfolioStocksDetails,
   PortfolioSummary,
   PortfolioAiAnalysis,
+  PortfolioStocksEvents,
 } from '@ef-workspace/shared-utility';
 
 @Controller('portfolio')
@@ -73,5 +74,12 @@ export class PortfolioController {
     @Param('portfolioId') portfolioId: number
   ): Promise<PortfolioAiAnalysis[]> {
     return this.portfolioService.getPortfolioAiAnalysis(portfolioId);
+  }
+
+  @Get('stocks-events/:portfolioId')
+  async getPortfolioStocksEvents(
+    @Param('portfolioId') portfolioId: number
+  ): Promise<PortfolioStocksEvents[]> {
+    return this.portfolioService.getPortfolioStocksEvents(portfolioId);
   }
 }

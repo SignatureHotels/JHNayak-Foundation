@@ -25,7 +25,7 @@ export const COMPONENT_COLORS = {
 } as const;
 
 export const COMPONENT_LABELS = {
-  REPORTS: 'Reports',
+  REPORTS: 'Portfolio',
   SEARCH_STOCK: 'Search Stock',
   MICROPORT: 'Microport',
   ANNUAL_REPORT: 'Annual Report',

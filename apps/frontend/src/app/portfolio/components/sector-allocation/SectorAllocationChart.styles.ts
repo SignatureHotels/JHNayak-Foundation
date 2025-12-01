@@ -27,6 +27,18 @@ export const useSectorAllocationChartStyles = () => {
     sectorLabelFontFamily: fontFamily,
     sectorLabelFontSize,
     backgroundColor: themeColors.black,
+    errorContainer: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: 430,
+    },
+    emptyContainer: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: 430,
+    },
   };
 };
 

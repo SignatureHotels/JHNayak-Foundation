@@ -70,58 +70,33 @@ export const useCompareStocksModalStyles = () => {
       flex: 1,
       overflow: 'auto',
     },
-    tableContainer: {
+    gridContainer: {
+      width: '100%',
       ...commonStyles.backgroundColor(themeColors.black),
-      maxHeight: 'calc(90vh - 200px)',
-      overflowY: 'auto',
-      '&::-webkit-scrollbar': {
-        width: '8px',
-      },
-      '&::-webkit-scrollbar-track': {
-        backgroundColor: themeColors.black,
-        ...commonStyles.borderRadius(0.5),
-      },
-      '&::-webkit-scrollbar-thumb': {
-        backgroundColor: themeColors.grey2,
-        ...commonStyles.borderRadius(0.5),
-        '&:hover': {
-          backgroundColor: alpha(themeColors.white, 0.2),
-        },
-      },
     },
-    table: {
-      backgroundColor: 'transparent',
-      '& .MuiTableCell-root': {
-        borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    gridContainerStyle: {
+      height: 'calc(90vh - 200px)',
+      width: '100%',
       },
-    },
-    headerRow: {
-      '&:hover': {
-        backgroundColor: 'transparent',
-      },
-    },
+    gridHeight: 'calc(90vh - 200px)',
     metricHeaderCell: {
       color: themeColors.white,
-      ...commonStyles.paddingX(2),
-      ...commonStyles.paddingY(1.5),
+      paddingLeft: theme.spacing(2),
+      paddingRight: theme.spacing(2),
+      paddingTop: theme.spacing(1.5),
+      paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
       backgroundColor: 'transparent',
     },
-    metricHeaderText: {
-      color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
-    },
     companyHeaderCell: {
-      ...commonStyles.paddingX(2),
-      ...commonStyles.paddingY(1.5),
+      paddingLeft: theme.spacing(2),
+      paddingRight: theme.spacing(2),
+      paddingTop: theme.spacing(1.5),
+      paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
       backgroundColor: 'transparent',
       borderBottom: `2px solid ${themeColors.lightBlue}`,
       borderRadius: 0,
-    },
-    companyHeaderText: {
       color: themeColors.lightBlue,
       fontWeight: theme.typography.button.fontWeight as number,
       fontSize: theme.typography.body2.fontSize as string,
@@ -129,37 +104,26 @@ export const useCompareStocksModalStyles = () => {
     },
     industryHeaderCell: {
       color: themeColors.white,
-      ...commonStyles.paddingX(2),
-      ...commonStyles.paddingY(1.5),
+      paddingLeft: theme.spacing(2),
+      paddingRight: theme.spacing(2),
+      paddingTop: theme.spacing(1.5),
+      paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
       backgroundColor: 'transparent',
-    },
-    industryHeaderText: {
-      color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
     },
   };
 };
 
-export const useCompareStocksTableRowStyles = () => {
+export const useCompareStocksGridStyles = () => {
   const theme = useTheme();
-  const commonStyles = useCommonStyles();
 
   return {
-    bodyRow: {
-      '&:hover': {
-        backgroundColor: alpha(themeColors.white, 0.05),
-      },
-      '&:last-child td': {
-        borderBottom: 'none',
-      },
-    },
     metricCell: {
       color: themeColors.white,
-      ...commonStyles.paddingX(2),
-      ...commonStyles.paddingY(1.5),
+      paddingLeft: theme.spacing(2),
+      paddingRight: theme.spacing(2),
+      paddingTop: theme.spacing(1.5),
+      paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
     },
     metricText: {
@@ -169,8 +133,10 @@ export const useCompareStocksTableRowStyles = () => {
       fontWeight: theme.typography.body2.fontWeight as number,
     },
     valueCell: {
-      ...commonStyles.paddingX(2),
-      ...commonStyles.paddingY(1.5),
+      paddingLeft: theme.spacing(2),
+      paddingRight: theme.spacing(2),
+      paddingTop: theme.spacing(1.5),
+      paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
       textAlign: 'center' as const,
     },
@@ -187,8 +153,10 @@ export const useCompareStocksTableRowStyles = () => {
       fontWeight: theme.typography.body2.fontWeight as number,
     },
     industryCell: {
-      ...commonStyles.paddingX(2),
-      ...commonStyles.paddingY(1.5),
+      paddingLeft: theme.spacing(2),
+      paddingRight: theme.spacing(2),
+      paddingTop: theme.spacing(1.5),
+      paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
     },
     industryText: {

@@ -31,7 +31,7 @@ export const COMPONENT_COLORS = {
 } as const;
 
 export const COMPONENT_LABELS = {
-  TRANSCRIPT: 'Transcript',
+  TRANSCRIPT: 'Portfolio',
   SEARCH_STOCK: 'Search Stock',
   PRESENTATION: 'Presentation',
   QA: 'Q&A',
