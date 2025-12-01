@@ -4,44 +4,25 @@ import Icon from '@mdi/react';
 import { mdiNewspaper } from '@mdi/js';
 import { NewsCard } from './';
 import { useNewsStyles } from './News.styles';
-import { NewsData } from '../../utils/types';
 import { usePortfolioNews } from '../../../../api-hooks/portfolio/usePortfolioNews';
 import { useMemo } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
-
-// Helper function to map sentiment_label to trend
-const mapSentimentToTrend = (
-  sentimentLabel?: string
-): 'positive' | 'negative' | 'neutral' => {
-  if (!sentimentLabel) return 'neutral';
-  const lower = sentimentLabel.toLowerCase();
-  if (lower.includes('positive') || lower.includes('bullish')) {
-    return 'positive';
-  }
-  if (lower.includes('negative') || lower.includes('bearish')) {
-    return 'negative';
-  }
-  return 'neutral';
-};
+import { PortfolioStocksMarketNews } from '@ef-workspace/shared-utility';
 
 const News = () => {
   const styles = useNewsStyles();
   const { data: portfolioNews, isLoading, error } = usePortfolioNews(1);
 
-  // Map API response to NewsData format and sort by date (newest first)
-  const newsData = useMemo<NewsData[]>(() => {
+  // Sort by date (newest first) using API data directly
+  const sortedNews = useMemo<PortfolioStocksMarketNews[]>(() => {
     if (!portfolioNews || !Array.isArray(portfolioNews)) {
       return [];
     }
-    return portfolioNews
-      .map((item) => ({
-        title: item.headline || '',
-        source: item.source || '',
-        date: new Date(item.published_date || item.created_at || ''),
-        trend: mapSentimentToTrend(item.sentiment_label),
-        url: item.url || undefined,
-      }))
-      .sort((a, b) => b.date.getTime() - a.date.getTime()); // Sort by date descending (newest first)
+    return [...portfolioNews].sort((a, b) => {
+      const dateA = a.published_date || a.created_at || '';
+      const dateB = b.published_date || b.created_at || '';
+      return new Date(dateB).getTime() - new Date(dateA).getTime();
+    });
   }, [portfolioNews]);
 
   if (isLoading) {
@@ -97,7 +78,7 @@ const News = () => {
           </Typography>
         </Stack>
         <Box sx={styles.newsList}>
-          {newsData.length === 0 ? (
+          {sortedNews.length === 0 ? (
             <Box
               sx={{
                 display: 'flex',
@@ -111,8 +92,11 @@ const News = () => {
               </Typography>
             </Box>
           ) : (
-            newsData.map((news, index) => (
-              <NewsCard key={`${news.title}-${index}`} news={news} />
+            sortedNews.map((news, index) => (
+              <NewsCard
+                key={`${news.news_id || news.headline}-${index}`}
+                news={news}
+              />
             ))
           )}
         </Box>
