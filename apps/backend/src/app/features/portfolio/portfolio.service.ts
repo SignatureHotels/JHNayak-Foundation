@@ -9,8 +9,14 @@ import {
   PortfolioSummary,
   PortfolioAiAnalysis,
   PortfolioStocksEvents,
+  StockMetricsDetails,
+  IndustryAverageMetricValues,
 } from '@ef-workspace/shared-utility';
-import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
+import {
+  SCHEMA_NAMES,
+  VIEW_NAMES,
+  TABLE_NAMES,
+} from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { sql } from 'drizzle-orm';
 
@@ -142,5 +148,49 @@ export class PortfolioService {
     )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioAiAnalysis.rows;
+  }
+
+  async getPortfolioStocksMetricsDetails(
+    portfolioId: number
+  ): Promise<StockMetricsDetails[]> {
+    this.checkPortfolioId(portfolioId);
+
+    // Join vw_stocks_metrics_details with portfolio_stocks to filter by portfolio_id
+    const stocksMetricsDetails = await this.queryEngine
+      .executeSql<StockMetricsDetails>`
+      SELECT 
+        smd.stock_id,
+        smd.metric_id,
+        smd.metric_value,
+        smd.snapshot_timestamp,
+        smd.metric_name,
+        smd.metric_category,
+        smd.metric_unit
+      FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
+      )} smd
+      INNER JOIN ${sql.raw(
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+      )} ps
+      ON smd.stock_id = ps.stock_id
+      WHERE ps.portfolio_id = ${portfolioId}
+    `;
+
+    return stocksMetricsDetails.rows;
+  }
+
+  async getIndustryAverageMetricValues(
+    sector: string
+  ): Promise<IndustryAverageMetricValues[]> {
+    if (!sector) {
+      throw new BadRequestException('Sector is required');
+    }
+
+    const industryAverageMetrics = await this.queryEngine
+      .executeSql<IndustryAverageMetricValues>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
+    )} WHERE sector = ${sector}`;
+
+    return industryAverageMetrics.rows;
   }
 }

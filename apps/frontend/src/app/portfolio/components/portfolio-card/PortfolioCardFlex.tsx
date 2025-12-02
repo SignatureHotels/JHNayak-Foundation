@@ -35,9 +35,7 @@ const PortfolioCardFlex = () => {
   }, [portfolioSummaryData]);
 
   // Format values
-  const portfolioValue = summary?.total_value_usd
-    ? formatCurrencyCompact(summary.total_value_usd, 1)
-    : '$0';
+  const portfolioValue = formatCurrencyCompact(summary?.total_value_usd, 1);
 
   const dailyProfitLossValue =
     summary?.daily_profit_loss_usd !== undefined
@@ -53,15 +51,13 @@ const PortfolioCardFlex = () => {
   const dailyProfitLossPercentage =
     totalValueUsd !== 0
       ? formatPercentageChange((dailyProfitLossValue / totalValueUsd) * 100, 0)
-      : '0%';
+      : formatPercentageChange(0, 0);
 
   const totalReturns = summary?.total_return_pct
     ? formatPercentage(summary.total_return_pct, 0)
-    : '0%';
+    : formatPercentage(0, 0);
 
-  const sentimentIndex = summary?.sentiment_index
-    ? formatNumber(summary.sentiment_index, 2)
-    : '0.00';
+  const sentimentIndex = formatNumber(summary?.sentiment_index, 2);
   const sentimentVariant: 'positive' | 'negative' | 'neutral' =
     summary?.sentiment_index !== undefined
       ? summary.sentiment_index > 0.5
@@ -79,10 +75,8 @@ const PortfolioCardFlex = () => {
         : 'Neutral'
       : 'Neutral';
 
-  const holdings = summary?.holdings ? formatNumber(summary.holdings, 0) : '0';
-  const sectorCount = summary?.sector_count
-    ? formatNumber(summary.sector_count, 0)
-    : '0';
+  const holdings = formatNumber(summary?.holdings, 0);
+  const sectorCount = formatNumber(summary?.sector_count, 0);
 
   // Determine variant for daily profit/loss
   const dailyProfitLossVariant: 'positive' | 'negative' | 'neutral' =

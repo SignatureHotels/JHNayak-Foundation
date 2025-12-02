@@ -14,6 +14,10 @@ export const useStocksGridStyles = () => {
     headerContainer: {
       ...commonStyles.mb(2),
     },
+    headerActions: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+    },
     compareButton: {
       '& .MuiSvgIcon-root': {
         color: themeColors.textSecondary,
@@ -188,6 +192,12 @@ export const useCellRendererStyles = (
         justifyContent: 'center',
         ...commonStyles.paddingX(1.5),
         ...commonStyles.paddingY(0.5),
+        cursor: 'pointer',
+        transition: 'border-color 0.2s ease, background-color 0.2s ease',
+        '&:hover': {
+          borderColor: alpha(themeColors.flagFill, 0.8),
+          backgroundColor: alpha(themeColors.flagFill, 0.1),
+        },
       },
       textOverflow: {
         overflow: 'hidden',
@@ -270,3 +280,91 @@ export const getFlagTypographyStyles = (
   color: themeColors.flagFill,
   ...textOverflow,
 });
+
+export const useFilterStocksStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    container: {
+      position: 'relative' as const,
+      display: 'inline-block',
+    },
+    filterButton: {
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1),
+      minWidth: 'auto',
+      textTransform: 'none' as const,
+      fontWeight: theme.typography.fontWeightMedium,
+    },
+    dropdown: {
+      position: 'absolute' as const,
+      top: '100%',
+      right: 0,
+      marginTop: theme.spacing(1),
+      zIndex: 1000,
+      minWidth: 400,
+      maxWidth: 'calc(100vw - 32px)',
+    },
+    dropdownContent: {
+      width: '100%',
+      boxShadow: `0 4px 12px ${alpha(themeColors.black, 0.3)}`,
+    },
+    section: {
+      ...commonStyles.mb(2),
+      '&:last-of-type': {
+        marginBottom: 0,
+      },
+    },
+    sectionTitle: {
+      color: themeColors.white,
+      fontWeight: theme.typography.fontWeightMedium,
+      ...commonStyles.mb(1.5),
+      fontSize: theme.typography.body2.fontSize,
+    },
+    optionsGrid: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, 1fr)',
+      gap: theme.spacing(1),
+    },
+    optionItem: {
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
+    },
+    checkbox: {
+      padding: theme.spacing(0.5),
+      color: themeColors.white,
+      '&.Mui-checked': {
+        color: themeColors.green,
+      },
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.1),
+      },
+    },
+    optionLabel: {
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: alpha(themeColors.white, 0.1),
+      ...commonStyles.my(2),
+    },
+    resetContainer: {
+      display: 'flex',
+      justifyContent: 'flex-end',
+      ...commonStyles.mt(2),
+      ...commonStyles.paddingTop(2),
+      borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    },
+    resetButton: {
+      color: themeColors.white,
+      textTransform: 'none' as const,
+      padding: theme.spacing(0.5, 1.5),
+      minWidth: 'auto',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.1),
+      },
+    },
+  };
+};

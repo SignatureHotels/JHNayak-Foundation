@@ -9,6 +9,8 @@ import {
   PortfolioAiAnalysis,
   PortfolioStocksEvents,
   PortfolioStocksDetails,
+  StockMetricsDetails,
+  IndustryAverageMetricValues,
 } from '@ef-workspace/shared-utility';
 
 export const getPortfolioNews = async (
@@ -97,6 +99,26 @@ export const getPortfolioStocksDetails = async (
 ): Promise<PortfolioStocksDetails[]> => {
   const response = await apiClient.get<PortfolioStocksDetails[]>(
     `/portfolio/stocks-details/${portfolioId}`
+  );
+  return response.data;
+};
+
+export const getPortfolioStocksMetricsDetails = async (
+  apiClient: AxiosInstance,
+  portfolioId: number
+): Promise<StockMetricsDetails[]> => {
+  const response = await apiClient.get<StockMetricsDetails[]>(
+    `/portfolio/stocks-metrics-details/${portfolioId}`
+  );
+  return response.data;
+};
+
+export const getIndustryAverageMetricValues = async (
+  apiClient: AxiosInstance,
+  sector: string
+): Promise<IndustryAverageMetricValues[]> => {
+  const response = await apiClient.get<IndustryAverageMetricValues[]>(
+    `/portfolio/industry-average-metrics/${encodeURIComponent(sector)}`
   );
   return response.data;
 };

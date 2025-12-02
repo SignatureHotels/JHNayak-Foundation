@@ -1,0 +1,206 @@
+import { useState, useEffect, useRef } from 'react';
+import { Box, Typography, Checkbox, Button } from '@mui/material';
+import Icon from '@mdi/react';
+import { useFilterStocksStyles } from './StocksGrid.styles';
+import {
+  ComponentIcons,
+  FILTER_SECTORS,
+  FILTER_SENTIMENTS,
+  FILTER_MARKET_CAPS,
+} from '../../utils/constants';
+import { FilterOptions } from '../../utils/types';
+import { CardLayout } from '../../../../components/card-layout';
+
+interface FilterStocksProps {
+  onFilterChange?: (filters: FilterOptions) => void;
+}
+
+const FilterStocks = ({ onFilterChange }: FilterStocksProps) => {
+  const styles = useFilterStocksStyles();
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [selectedFilters, setSelectedFilters] = useState<FilterOptions>({
+    sectors: [],
+    sentiments: [],
+    marketCaps: [],
+  });
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen]);
+
+  const handleToggle = () => {
+    setIsOpen(!isOpen);
+  };
+
+  const handleSectorToggle = (sector: string) => {
+    setSelectedFilters((prev) => {
+      const newSectors = prev.sectors.includes(sector)
+        ? prev.sectors.filter((s) => s !== sector)
+        : [...prev.sectors, sector];
+      const newFilters = { ...prev, sectors: newSectors };
+      onFilterChange?.(newFilters);
+      return newFilters;
+    });
+  };
+
+  const handleSentimentToggle = (sentiment: string) => {
+    setSelectedFilters((prev) => {
+      const newSentiments = prev.sentiments.includes(sentiment)
+        ? prev.sentiments.filter((s) => s !== sentiment)
+        : [...prev.sentiments, sentiment];
+      const newFilters = { ...prev, sentiments: newSentiments };
+      onFilterChange?.(newFilters);
+      return newFilters;
+    });
+  };
+
+  const handleMarketCapToggle = (marketCap: string) => {
+    setSelectedFilters((prev) => {
+      const newMarketCaps = prev.marketCaps.includes(marketCap)
+        ? prev.marketCaps.filter((m) => m !== marketCap)
+        : [...prev.marketCaps, marketCap];
+      const newFilters = { ...prev, marketCaps: newMarketCaps };
+      onFilterChange?.(newFilters);
+      return newFilters;
+    });
+  };
+
+  const handleReset = () => {
+    const resetFilters: FilterOptions = {
+      sectors: [],
+      sentiments: [],
+      marketCaps: [],
+    };
+    setSelectedFilters(resetFilters);
+    onFilterChange?.(resetFilters);
+    setIsOpen(false); // Close dropdown after reset
+  };
+
+  return (
+    <Box ref={containerRef} sx={styles.container}>
+      <Button
+        onClick={handleToggle}
+        sx={styles.filterButton}
+        variant="contained"
+        color="fairButton"
+        size="small"
+        endIcon={
+          <Icon
+            path={ComponentIcons.CHEVRON_DOWN}
+            size={1}
+            style={{
+              transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: 'transform 0.2s ease',
+            }}
+          />
+        }
+      >
+        Filter
+      </Button>
+
+      {isOpen && (
+        <Box sx={styles.dropdown}>
+          <CardLayout variant="grey" sx={styles.dropdownContent}>
+            {/* Sector Section */}
+            <Box sx={styles.section}>
+              <Typography variant="body2" sx={styles.sectionTitle}>
+                Sector
+              </Typography>
+              <Box sx={styles.optionsGrid}>
+                {FILTER_SECTORS.map((sector) => (
+                  <Box key={sector} sx={styles.optionItem}>
+                    <Checkbox
+                      checked={selectedFilters.sectors.includes(sector)}
+                      onChange={() => handleSectorToggle(sector)}
+                      sx={styles.checkbox}
+                      size="small"
+                    />
+                    <Typography variant="body2" sx={styles.optionLabel}>
+                      {sector}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+
+            {/* Divider */}
+            <Box sx={styles.divider} />
+
+            {/* Sentiment Section */}
+            <Box sx={styles.section}>
+              <Typography variant="body2" sx={styles.sectionTitle}>
+                Sentiment
+              </Typography>
+              <Box sx={styles.optionsGrid}>
+                {FILTER_SENTIMENTS.map((sentiment) => (
+                  <Box key={sentiment} sx={styles.optionItem}>
+                    <Checkbox
+                      checked={selectedFilters.sentiments.includes(sentiment)}
+                      onChange={() => handleSentimentToggle(sentiment)}
+                      sx={styles.checkbox}
+                      size="small"
+                    />
+                    <Typography variant="body2" sx={styles.optionLabel}>
+                      {sentiment}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+
+            {/* Divider */}
+            <Box sx={styles.divider} />
+
+            {/* Market Cap Section */}
+            <Box sx={styles.section}>
+              <Typography variant="body2" sx={styles.sectionTitle}>
+                Market Cap
+              </Typography>
+              <Box sx={styles.optionsGrid}>
+                {FILTER_MARKET_CAPS.map((marketCap) => (
+                  <Box key={marketCap} sx={styles.optionItem}>
+                    <Checkbox
+                      checked={selectedFilters.marketCaps.includes(marketCap)}
+                      onChange={() => handleMarketCapToggle(marketCap)}
+                      sx={styles.checkbox}
+                      size="small"
+                    />
+                    <Typography variant="body2" sx={styles.optionLabel}>
+                      {marketCap}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+
+            {/* Reset Button */}
+            <Box sx={styles.resetContainer}>
+              <Button onClick={handleReset} sx={styles.resetButton}>
+                Reset
+              </Button>
+            </Box>
+          </CardLayout>
+        </Box>
+      )}
+    </Box>
+  );
+};
+
+export default FilterStocks;

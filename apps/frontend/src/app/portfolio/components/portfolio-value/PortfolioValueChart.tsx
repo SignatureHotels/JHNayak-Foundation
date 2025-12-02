@@ -10,6 +10,7 @@ import { usePortfolioStocksEvents } from '../../../../api-hooks/portfolio/usePor
 import { transformTo90DaysChartData } from '../../utils/transformBenchmarkData';
 import { LoadingFallbackComponents } from '../../../../components';
 import { themeColors } from '../../../../theme/palette';
+import { formatCurrencyCompact } from '../../../../utils';
 
 interface PortfolioValueChartProps {
   showBenchmark: boolean;
@@ -197,9 +198,8 @@ const PortfolioValueChart = ({
             color: alpha(themeColors.white, 0.7),
             fontSize: 12,
             formatter: (params: { value: number }) => {
-              // Format as millions with one decimal place
-              const valueInMillions = params.value / 1000000;
-              return `$${valueInMillions.toFixed(1)}M`;
+              // Use formatter utility for consistent currency formatting
+              return formatCurrencyCompact(params.value, 1);
             },
           },
           min: yValues.min,

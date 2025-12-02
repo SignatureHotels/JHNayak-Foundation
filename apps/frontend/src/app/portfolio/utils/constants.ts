@@ -34,3 +34,20 @@ export const ComponentLabels = {
 export const ComponentColors = {
   ICON_PRIMARY: themeColors.white,
 };
+
+// Filter constants
+export const FILTER_SECTORS = [
+  'Healthcare',
+  'Technology',
+  'Travel',
+  'Manufacturing',
+  'Finance',
+  'Pharma',
+  'Science',
+  'Biotech',
+  'Services',
+] as const;
+
+export const FILTER_SENTIMENTS = ['Bullish', 'Neutral', 'Bearish'] as const;
+
+export const FILTER_MARKET_CAPS = ['Large', 'Small', 'Mid'] as const;

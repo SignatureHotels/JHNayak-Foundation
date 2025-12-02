@@ -63,3 +63,9 @@ export interface PortfolioPeriodData {
 }
 
 export type PortfolioValueData = Record<Period, PortfolioPeriodData>;
+
+export interface FilterOptions {
+  sectors: string[];
+  sentiments: string[];
+  marketCaps: string[];
+}

@@ -8,6 +8,8 @@ export const usePortfolioAnalysisStyles = () => {
   return {
     cardLayout: {
       ...commonStyles.mt(3),
+      display: 'flex',
+      flexDirection: 'column',
     },
     updatedText: {
       ...commonStyles.flexRowGap(0.1),
@@ -16,6 +18,7 @@ export const usePortfolioAnalysisStyles = () => {
     iconColor: themeColors.green,
     gridContainer: {
       ...commonStyles.paddingTop(3),
+      alignItems: 'stretch', // Make both cards same height
       '& > .MuiGrid-item': {
         display: 'flex',
         flexDirection: 'column',
@@ -36,9 +39,9 @@ export const usePortfolioAnalysisCardStyles = () => {
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(),
-      height: '100%',
       display: 'flex',
       flexDirection: 'column',
+      minHeight: 'fit-content', // Allow card to grow with content
     },
     headerContainer: {
       ...commonStyles.flexRowGap(1),
@@ -58,13 +61,13 @@ export const usePortfolioAnalysisCardStyles = () => {
     contentContainer: {
       ...commonStyles.mt(2),
       position: 'relative' as const,
-      flex: 1,
       display: 'flex',
       flexDirection: 'column',
+      width: '100%',
     },
     pointsList: {
       ...commonStyles.flexColumnGap(2),
-      flex: 1,
+      width: '100%',
     },
     pointItem: {
       ...commonStyles.paddingBottom(2),

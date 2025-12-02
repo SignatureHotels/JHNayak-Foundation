@@ -1,4 +1,4 @@
-import { useState, useRef, lazy, Suspense, useMemo } from 'react';
+import { useState, useRef, lazy, Suspense, useMemo, useEffect } from 'react';
 import { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useNavigate } from 'react-router';
@@ -6,6 +6,7 @@ import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
 import { formatNumber, formatCurrency } from '../../../../utils';
 import { CellRenderer } from './';
+import FilterStocks from './FilterStocks';
 import {
   SectionHeader,
   LoadingFallbackComponents,
@@ -17,7 +18,7 @@ import { mdiCompareHorizontal } from '@mdi/js';
 import { useStocksGridStyles } from './StocksGrid.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
-import { StockData } from '../../utils/types';
+import { StockData, FilterOptions } from '../../utils/types';
 
 interface StocksGridProps {
   data?: PortfolioStocksDetails[];
@@ -171,8 +172,44 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
   // Fetch real data from API using API types directly
   const { data: apiData, isLoading, error } = usePortfolioStocksDetails(1);
 
+  // Filter state - will be used for filtering functionality
+  const [filters, setFilters] = useState<FilterOptions>({
+    sectors: [],
+    sentiments: [],
+    marketCaps: [],
+  });
+
+  // Helper function to convert sentiment_score to sentiment category
+  const getSentimentCategory = (
+    sentimentScore?: number | null,
+    sentimentLabel?: string | null
+  ): 'Bullish' | 'Neutral' | 'Bearish' => {
+    // First try to use sentiment_label if available
+    if (sentimentLabel) {
+      const lower = sentimentLabel.toLowerCase();
+      if (lower.includes('bullish') || lower.includes('positive')) {
+        return 'Bullish';
+      }
+      if (lower.includes('bearish') || lower.includes('negative')) {
+        return 'Bearish';
+      }
+    }
+
+    // Fall back to sentiment_score
+    if (sentimentScore === null || sentimentScore === undefined) {
+      return 'Neutral';
+    }
+
+    if (sentimentScore > 0.1) {
+      return 'Bullish';
+    } else if (sentimentScore < -0.1) {
+      return 'Bearish';
+    }
+    return 'Neutral';
+  };
+
   // Deduplicate stocks by ticker and use API data directly
-  const stocksData = useMemo<PortfolioStocksDetails[]>(() => {
+  const baseStocksData = useMemo<PortfolioStocksDetails[]>(() => {
     if (propData) {
       return propData; // Use prop data if provided
     }
@@ -190,12 +227,82 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
     return Array.from(uniqueStocksMap.values());
   }, [apiData, propData]);
 
+  // Apply filters to stocks data
+  const stocksData = useMemo<PortfolioStocksDetails[]>(() => {
+    if (!baseStocksData || baseStocksData.length === 0) {
+      return [];
+    }
+
+    // If no filters are selected, return all data
+    const hasActiveFilters =
+      filters.sectors.length > 0 ||
+      filters.sentiments.length > 0 ||
+      filters.marketCaps.length > 0;
+
+    if (!hasActiveFilters) {
+      return baseStocksData;
+    }
+
+    return baseStocksData.filter((stock) => {
+      // Filter by sector (if sector field exists in data)
+      // Note: PortfolioStocksDetails doesn't have sector field currently
+      // This filter will work once sector data is available in the API
+      if (filters.sectors.length > 0) {
+        // For now, if sector filter is selected but no sector data available, skip this filter
+        // TODO: Add sector filtering when sector field is available in PortfolioStocksDetails
+        // const stockSector = (stock as any).sector;
+        // if (!stockSector || !filters.sectors.includes(stockSector)) {
+        //   return false;
+        // }
+      }
+
+      // Filter by sentiment
+      if (filters.sentiments.length > 0) {
+        const sentimentCategory = getSentimentCategory(
+          stock.sentiment_score,
+          stock.sentiment_label || undefined
+        );
+        if (!filters.sentiments.includes(sentimentCategory)) {
+          return false;
+        }
+      }
+
+      // Filter by market cap (if market_cap field exists in data)
+      // Note: PortfolioStocksDetails doesn't have market_cap field currently
+      // This filter will work once market cap data is available in the API
+      if (filters.marketCaps.length > 0) {
+        // For now, if market cap filter is selected but no market cap data available, skip this filter
+        // TODO: Add market cap filtering when market_cap field is available in PortfolioStocksDetails
+        // const stockMarketCap = (stock as any).market_cap_category_name;
+        // if (!stockMarketCap || !filters.marketCaps.includes(stockMarketCap)) {
+        //   return false;
+        // }
+      }
+
+      return true;
+    });
+  }, [baseStocksData, filters]);
+
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
   const [selectedRowsCount, setSelectedRowsCount] = useState(0);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [selectedStocks, setSelectedStocks] = useState<
     PortfolioStocksDetails[]
   >([]);
+
+  // Clear grid selections and refresh when filters are reset
+  useEffect(() => {
+    const hasActiveFilters =
+      filters.sectors.length > 0 ||
+      filters.sentiments.length > 0 ||
+      filters.marketCaps.length > 0;
+
+    // If filters are cleared (reset), clear grid selections and scroll to top
+    if (!hasActiveFilters && gridRef.current?.api) {
+      gridRef.current.api.deselectAll();
+      gridRef.current.api.ensureIndexVisible(0, 'top');
+    }
+  }, [filters]);
 
   const onSelectionChanged = () => {
     const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
@@ -252,23 +359,26 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
           title="Stocks"
           innerHeader
           rightComponent={
-            <Button
-              startIcon={
-                <Icon
-                  path={mdiCompareHorizontal}
-                  size={1}
-                  color={themeColors.textSecondary}
-                />
-              }
-              sx={styles.compareButton}
-              variant="contained"
-              color="fairButton"
-              size="small"
-              onClick={handleCompare}
-              disabled={selectedRowsCount < 2}
-            >
-              Compare Stocks
-            </Button>
+            <Box sx={styles.headerActions}>
+              <FilterStocks onFilterChange={setFilters} />
+              <Button
+                startIcon={
+                  <Icon
+                    path={mdiCompareHorizontal}
+                    size={1}
+                    color={themeColors.textSecondary}
+                  />
+                }
+                sx={styles.compareButton}
+                variant="contained"
+                color="fairButton"
+                size="small"
+                onClick={handleCompare}
+                disabled={selectedRowsCount < 2}
+              >
+                Compare Stocks
+              </Button>
+            </Box>
           }
         />
       </Box>

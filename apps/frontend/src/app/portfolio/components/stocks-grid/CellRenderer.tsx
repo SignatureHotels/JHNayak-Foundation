@@ -1,4 +1,4 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, Tooltip } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
@@ -168,16 +168,76 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
 
     return (
       <Box sx={flagStyles.root}>
-        <Box sx={flagStyles.flagChip}>
-          <Icon
-            path={FlagIconMap[flagValue]}
-            size={1}
-            color={themeColors.flagFill}
-          />
-          <Typography variant="body2" sx={typographyStyles}>
-            {flagValue}
-          </Typography>
-        </Box>
+        <Tooltip
+          title={flagValue}
+          arrow
+          placement="top"
+          PopperProps={{
+            modifiers: [
+              {
+                name: 'preventOverflow',
+                enabled: true,
+                options: {
+                  boundary: 'clippingParents',
+                  padding: 8,
+                },
+              },
+              {
+                name: 'flip',
+                enabled: true,
+                options: {
+                  fallbackPlacements: [
+                    'top-start',
+                    'top-end',
+                    'bottom',
+                    'bottom-start',
+                  ],
+                },
+              },
+              {
+                name: 'offset',
+                enabled: true,
+                options: {
+                  offset: [0, 8],
+                },
+              },
+            ],
+            style: {
+              maxWidth: 'min(400px, calc(100vw - 32px))',
+            },
+          }}
+          slotProps={{
+            tooltip: {
+              sx: {
+                backgroundColor: themeColors.black,
+                color: themeColors.white,
+                border: `1px solid ${themeColors.flagFill}`,
+                fontSize: theme.typography.body2.fontSize,
+                padding: theme.spacing(1, 1.5),
+                maxWidth: 'min(400px, calc(100vw - 32px))',
+                whiteSpace: 'normal',
+                wordBreak: 'break-word',
+                boxSizing: 'border-box',
+              },
+            },
+            arrow: {
+              sx: {
+                color: themeColors.flagFill,
+              },
+            },
+          }}
+        >
+          <Box sx={flagStyles.flagChip}>
+            <Icon
+              path={FlagIconMap[flagValue]}
+              size={1}
+              color={themeColors.flagFill}
+            />
+            <Typography variant="body2" sx={typographyStyles}>
+              {flagValue}
+            </Typography>
+          </Box>
+        </Tooltip>
       </Box>
     );
   }

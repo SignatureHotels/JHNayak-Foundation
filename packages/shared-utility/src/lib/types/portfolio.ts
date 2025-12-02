@@ -367,3 +367,67 @@ export const PortfolioStocksEventsSchema = {
 export type PortfolioStocksEvents = FromSchema<
   typeof PortfolioStocksEventsSchema
 >;
+
+export const StockMetricsDetailsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    stock_id: {
+      type: 'integer',
+    },
+    metric_id: {
+      type: 'integer',
+    },
+    metric_value: {
+      type: 'number',
+    },
+    snapshot_timestamp: {
+      type: 'string',
+    },
+    metric_name: {
+      type: 'string',
+    },
+    metric_category: {
+      type: 'string',
+    },
+    metric_unit: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type StockMetricsDetails = FromSchema<
+  typeof StockMetricsDetailsSchema
+>;
+
+export const IndustryAverageMetricValuesSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    sector: {
+      type: 'string',
+    },
+    metric_id: {
+      type: 'integer',
+    },
+    metric_value: {
+      type: 'number',
+    },
+    snapshot_timestamp: {
+      type: 'string',
+    },
+    metric_name: {
+      type: 'string',
+    },
+    metric_category: {
+      type: 'string',
+    },
+    metric_unit: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type IndustryAverageMetricValues = FromSchema<
+  typeof IndustryAverageMetricValuesSchema
+>;

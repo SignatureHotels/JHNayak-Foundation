@@ -1,7 +1,11 @@
 import { Box, Chip, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import { PortfolioStocksUpcomingEarnings } from '@ef-workspace/shared-utility';
-import { formatShortDate, formatCurrency } from '../../../../utils';
+import {
+  formatShortDate,
+  formatCurrency,
+  formatCurrencyTrillion,
+} from '../../../../utils';
 import { useUpcomingEarningCardStyles } from './UpcomingEarnings.styles';
 
 interface UpcomingEarningCardProps {
@@ -22,7 +26,7 @@ const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
               {upcomingEarning.ticker || ''}
             </Typography>
             <Chip
-              label={`${formatCurrency(estimatedEps, 2)}T`}
+              label={formatCurrencyTrillion(estimatedEps, 2)}
               variant="outlined"
               color="greyChip"
               size="small"

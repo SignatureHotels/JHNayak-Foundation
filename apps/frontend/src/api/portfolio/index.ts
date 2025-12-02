@@ -9,6 +9,8 @@ import {
   getPortfolioAiAnalysis,
   getPortfolioStocksEvents,
   getPortfolioStocksDetails,
+  getPortfolioStocksMetricsDetails,
+  getIndustryAverageMetricValues,
 } from './portfolio';
 import { PORTFOLIO_QUERY_KEYS } from './query-constants';
 
@@ -58,5 +60,16 @@ export const portfolioQueries = {
     queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_STOCKS_DETAILS(portfolioId),
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioStocksDetails(apiClient, portfolioId),
+  }),
+  stocksMetricsDetails: (portfolioId: number) => ({
+    queryKey:
+      PORTFOLIO_QUERY_KEYS.PORTFOLIO_STOCKS_METRICS_DETAILS(portfolioId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getPortfolioStocksMetricsDetails(apiClient, portfolioId),
+  }),
+  industryAverageMetricValues: (sector: string) => ({
+    queryKey: PORTFOLIO_QUERY_KEYS.INDUSTRY_AVERAGE_METRIC_VALUES(sector),
+    queryFn: (apiClient: AxiosInstance) =>
+      getIndustryAverageMetricValues(apiClient, sector),
   }),
 };

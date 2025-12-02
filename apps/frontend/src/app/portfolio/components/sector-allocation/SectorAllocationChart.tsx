@@ -74,14 +74,7 @@ const SectorAllocationChart = () => {
 
   if (error) {
     return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          height: styles.chartHeight,
-        }}
-      >
+      <Box sx={styles.errorContainer}>
         <Typography variant="body2" color="error">
           Failed to load sector allocation data
         </Typography>
@@ -91,14 +84,7 @@ const SectorAllocationChart = () => {
 
   if (!chartData || chartData.length === 0) {
     return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          height: styles.chartHeight,
-        }}
-      >
+      <Box sx={styles.emptyContainer}>
         <Typography variant="body2" color="textSecondary">
           No sector allocation data available
         </Typography>

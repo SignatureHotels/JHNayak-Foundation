@@ -33,16 +33,14 @@ export const useUpcomingEarningsStyles = () => {
       scrollbarWidth: 'none',
     },
     errorContainer: {
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 2,
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyCenter,
+      ...commonStyles.padding(2),
     },
     emptyContainer: {
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 2,
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyCenter,
+      ...commonStyles.padding(2),
     },
   };
 };
