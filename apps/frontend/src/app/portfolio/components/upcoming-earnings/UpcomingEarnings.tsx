@@ -11,7 +11,9 @@ interface UpcomingEarningsProps {
   data?: UpcomingEarningData[];
 }
 
-const UpcomingEarnings = ({ data = upcomingEarningData }: UpcomingEarningsProps) => {
+const UpcomingEarnings = ({
+  data = upcomingEarningData,
+}: UpcomingEarningsProps) => {
   const styles = useUpcomingEarningsStyles();
 
   return (
@@ -23,9 +25,9 @@ const UpcomingEarnings = ({ data = upcomingEarningData }: UpcomingEarningsProps)
         </Typography>
       </Stack>
       <Box sx={styles.earningsList}>
-        {data.map((upcomingEarning) => (
+        {data.map((upcomingEarning, index) => (
           <UpcomingEarningCard
-            key={upcomingEarning.ticker}
+            key={`${upcomingEarning.ticker}-${index}`}
             upcomingEarning={upcomingEarning}
           />
         ))}

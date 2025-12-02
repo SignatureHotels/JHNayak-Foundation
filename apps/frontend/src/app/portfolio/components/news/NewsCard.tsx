@@ -1,32 +1,60 @@
 import Icon from '@mdi/react';
 import { CardLayout } from '../../../../components/card-layout';
-import { Box, Typography } from '@mui/material';
-import { mdiMinus, mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
+import { Box, Typography, IconButton } from '@mui/material';
+import {
+  mdiMinus,
+  mdiTrendingDown,
+  mdiTrendingUp,
+  mdiOpenInNew,
+} from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
-import { NewsData } from '../../utils/types';
+import { PortfolioStocksMarketNews } from '@ef-workspace/shared-utility';
 import { formatShortDate } from '../../../../utils';
 import { useNewsCardStyles } from './News.styles';
 
-const getIconPath = (trend: string) => {
+// Helper function to map sentiment_label to trend
+const mapSentimentToTrend = (
+  sentimentLabel?: string
+): 'positive' | 'negative' | 'neutral' => {
+  if (!sentimentLabel) return 'neutral';
+  const lower = sentimentLabel.toLowerCase();
+  if (lower.includes('positive') || lower.includes('bullish')) {
+    return 'positive';
+  }
+  if (lower.includes('negative') || lower.includes('bearish')) {
+    return 'negative';
+  }
+  return 'neutral';
+};
+
+const getIconPath = (trend: 'positive' | 'negative' | 'neutral') => {
   if (trend === 'positive') return mdiTrendingUp;
   if (trend === 'negative') return mdiTrendingDown;
   return mdiMinus;
 };
 
-const getIconColor = (trend: string) => {
+const getIconColor = (trend: 'positive' | 'negative' | 'neutral') => {
   if (trend === 'positive') return themeColors.green;
   if (trend === 'negative') return themeColors.red;
   return themeColors.white;
 };
 
 interface NewsCardProps {
-  news: NewsData;
+  news: PortfolioStocksMarketNews;
 }
 
 const NewsCard = ({ news }: NewsCardProps) => {
   const styles = useNewsCardStyles();
-  const iconPath = getIconPath(news.trend);
-  const iconColor = getIconColor(news.trend);
+  const trend = mapSentimentToTrend(news.sentiment_label);
+  const iconPath = getIconPath(trend);
+  const iconColor = getIconColor(trend);
+  const dateString = news.published_date || news.created_at || '';
+
+  const handleOpenLink = () => {
+    if (news.url) {
+      window.open(news.url, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   return (
     <CardLayout>
@@ -36,12 +64,22 @@ const NewsCard = ({ news }: NewsCardProps) => {
         </Box>
         <Box sx={styles.textContainer}>
           <Typography variant="body1" color="whiteText">
-            {news.title}
+            {news.headline || ''}
           </Typography>
           <Typography variant="body2" color="whiteText" sx={styles.sourceText}>
-            {news.source} - {formatShortDate(news.date)}
+            {news.source || ''} - {formatShortDate(dateString)}
           </Typography>
         </Box>
+        {news.url && (
+          <IconButton
+            onClick={handleOpenLink}
+            size="small"
+            sx={styles.linkButton}
+            aria-label="Open news article"
+          >
+            <Icon path={mdiOpenInNew} size={1} color={styles.linkButtonColor} />
+          </IconButton>
+        )}
       </Box>
     </CardLayout>
   );

@@ -3,13 +3,22 @@ import { AgCharts } from 'ag-charts-react';
 import { useMemo } from 'react';
 import { useSectorAllocationChartStyles } from './SectorAllocationChart.styles';
 import { usePortfolioSectorWiseAllocation } from '../../../../api-hooks/portfolio/usePortfolioSectorWiseAllocation';
+import { LoadingFallbackComponents } from '../../../../components';
+import { Box, Typography } from '@mui/material';
 
 const SectorAllocationChart = () => {
   const styles = useSectorAllocationChartStyles();
-  const { data: sectorAllocationData } = usePortfolioSectorWiseAllocation(1);
+  const {
+    data: sectorAllocationData,
+    isLoading,
+    error,
+  } = usePortfolioSectorWiseAllocation(1);
 
   const chartData = useMemo(() => {
-    return sectorAllocationData?.map((item) => ({
+    if (!sectorAllocationData || !Array.isArray(sectorAllocationData)) {
+      return [];
+    }
+    return sectorAllocationData.map((item) => ({
       sector: item.sector,
       allocation: parseFloat(item.allocation_pct?.toString() ?? '0'),
     }));
@@ -46,8 +55,56 @@ const SectorAllocationChart = () => {
       tooltip: {
         enabled: true,
       },
+      legend: {
+        enabled: true,
+        item: {
+          label: {
+            color: styles.calloutLabelColor,
+            fontFamily: styles.calloutLabelFontFamily,
+            fontSize: styles.calloutLabelFontSize,
+          },
+        },
+      },
     } as AgChartOptions;
   }, [styles, chartData]);
+
+  if (isLoading) {
+    return <LoadingFallbackComponents minHeight={styles.chartHeight} />;
+  }
+
+  if (error) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: styles.chartHeight,
+        }}
+      >
+        <Typography variant="body2" color="error">
+          Failed to load sector allocation data
+        </Typography>
+      </Box>
+    );
+  }
+
+  if (!chartData || chartData.length === 0) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: styles.chartHeight,
+        }}
+      >
+        <Typography variant="body2" color="textSecondary">
+          No sector allocation data available
+        </Typography>
+      </Box>
+    );
+  }
 
   return <AgCharts options={chartOptions} />;
 };
