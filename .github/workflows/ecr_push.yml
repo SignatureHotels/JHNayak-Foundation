@@ -12,7 +12,7 @@ jobs:
   build-and-push:
     runs-on: ubuntu-latest
     outputs:
-      registry: ${{ steps.login-ecr.outputs.registry }}
+      #registry: ${{ steps.login-ecr.outputs.registry }}
       image_tag: ${{ github.sha }}
     steps:
       - name: Checkout repository
@@ -66,7 +66,7 @@ jobs:
         id: deploy-backend
         run: |
           kubectl set image deployment/eq-backend-deployment \
-            eq-backend=${{ needs.build-and-push.outputs.registry }}/equitiesfirst/eq-backend:${{ needs.build-and-push.outputs.image_tag }} \
+            eq-backend=724134393175.dkr.ecr.us-east-1.amazonaws.com/equitiesfirst/eq-backend:${{ needs.build-and-push.outputs.image_tag }} \
             -n backend
           
           kubectl rollout status deployment/eq-backend-deployment -n backend --timeout=10m
@@ -83,7 +83,7 @@ jobs:
         id: deploy-frontend
         run: |
           kubectl set image deployment/eq-frontend-deployment \
-            eq-frontend=${{ needs.build-and-push.outputs.registry }}/equitiesfirst/eq-frontend:${{ needs.build-and-push.outputs.image_tag }} \
+            eq-frontend=724134393175.dkr.ecr.us-east-1.amazonaws.com/equitiesfirst/eq-frontend:${{ needs.build-and-push.outputs.image_tag }} \
             -n frontend
           
           kubectl rollout status deployment/eq-frontend-deployment -n frontend --timeout=10m
