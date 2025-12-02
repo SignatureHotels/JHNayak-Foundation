@@ -17,5 +17,11 @@ export const VIEW_NAMES = {
     VW_STOCK_DETAILS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stock_details`,
     VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_sectorwise_portfolio_stocks_allocation`,
     VW_PORTFOLIO_STOCKS_MARKET_NEWS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_stocks_market_news`,
+    VW_PORTFOLIO_STOCKS_MARKET_ALERTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_stocks_market_alerts`,
+    VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_stocks_upcoming_earnings`,
+    VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_benchmark_drawdown_value_trend`,
+    VW_PORTFOLIO_STOCKS_DETAILS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_stocks_details`,
+    VW_PORTFOLIO_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_summary`,
+    VW_PORTFOLIO_AI_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_portfolio_ai_analysis`,
   },
 };

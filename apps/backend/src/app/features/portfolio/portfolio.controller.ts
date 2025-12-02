@@ -3,6 +3,12 @@ import { PortfolioService } from './portfolio.service';
 import {
   PortfolioSectorWiseStocksAllocation,
   PortfolioStocksMarketNews,
+  PortfolioStocksMarketAlerts,
+  PortfolioStocksUpcomingEarnings,
+  PortfolioBenchmarkDrawdownValueTrend,
+  PortfolioStocksDetails,
+  PortfolioSummary,
+  PortfolioAiAnalysis,
 } from '@ef-workspace/shared-utility';
 
 @Controller('portfolio')
@@ -23,5 +29,49 @@ export class PortfolioController {
     return this.portfolioService.getSectorWisePortfolioStocksAllocation(
       portfolioId
     );
+  }
+
+  @Get('alerts/:portfolioId')
+  async getPortfolioAlerts(
+    @Param('portfolioId') portfolioId: number
+  ): Promise<PortfolioStocksMarketAlerts[]> {
+    return this.portfolioService.getPortfolioAlerts(portfolioId);
+  }
+
+  @Get('upcoming-earnings/:portfolioId')
+  async getPortfolioUpcomingEarnings(
+    @Param('portfolioId') portfolioId: number
+  ): Promise<PortfolioStocksUpcomingEarnings[]> {
+    return this.portfolioService.getPortfolioUpcomingEarnings(portfolioId);
+  }
+
+  @Get('benchmark-drawdown-trend/:portfolioId')
+  async getPortfolioBenchmarkDrawdownValueTrend(
+    @Param('portfolioId') portfolioId: number
+  ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
+    return this.portfolioService.getPortfolioBenchmarkDrawdownValueTrend(
+      portfolioId
+    );
+  }
+
+  @Get('stocks-details/:portfolioId')
+  async getPortfolioStocksDetails(
+    @Param('portfolioId') portfolioId: number
+  ): Promise<PortfolioStocksDetails[]> {
+    return this.portfolioService.getPortfolioStocksDetails(portfolioId);
+  }
+
+  @Get('summary/:portfolioId')
+  async getPortfolioSummary(
+    @Param('portfolioId') portfolioId: number
+  ): Promise<PortfolioSummary[]> {
+    return this.portfolioService.getPortfolioSummary(portfolioId);
+  }
+
+  @Get('ai-analysis/:portfolioId')
+  async getPortfolioAiAnalysis(
+    @Param('portfolioId') portfolioId: number
+  ): Promise<PortfolioAiAnalysis[]> {
+    return this.portfolioService.getPortfolioAiAnalysis(portfolioId);
   }
 }
