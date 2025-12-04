@@ -8,17 +8,50 @@ export const useFilterSectionStyles = () => {
 
   return {
     container: {
-      ...commonStyles.flexColumnGap(0),
-      flex: 1,
-      minWidth: 0,
+      ...commonStyles.flexColumnGap(1.5),
+      width: '100%',
+      ...commonStyles.backgroundColor(themeColors.black),
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      padding: theme.spacing(2, 3),
+      paddingRight: theme.spacing(2),
+    },
+    topRow: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
+      width: '100%',
+    },
+    title: {
+      color: themeColors.white,
+      fontSize: (theme.typography.h6.fontSize || '16px') as string,
+      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      lineHeight: 1.5,
+    },
+    bottomRow: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
+      width: '100%',
     },
     filtersContainer: {
       ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
-      ...commonStyles.backgroundColor(themeColors.grey2),
-      ...commonStyles.borderRadius(1),
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      padding: theme.spacing(1.5, 2),
+      width: '100%',
+    },
+    rsiText: {
+      color: themeColors.green,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      lineHeight: 1.5,
+      paddingRight: theme.spacing(5),
+    },
+    fullscreenButton: {
+      color: themeColors.white,
+      padding: theme.spacing(0.5),
+      '&:hover': {
+        ...commonStyles.backgroundColor(themeColors.grey1),
+      },
+      paddingRight: theme.spacing(5),
     },
     dropdownButton: {
       ...commonStyles.backgroundColor(themeColors.grey2),

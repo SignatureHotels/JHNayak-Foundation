@@ -22,7 +22,7 @@ import { StockData, FilterOptions } from '../../utils/types';
 
 interface StocksGridProps {
   data?: PortfolioStocksDetails[];
-    }
+}
 
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
@@ -361,23 +361,23 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
           rightComponent={
             <Box sx={styles.headerActions}>
               <FilterStocks onFilterChange={setFilters} />
-            <Button
-              startIcon={
-                <Icon
-                  path={mdiCompareHorizontal}
-                  size={1}
-                  color={themeColors.textSecondary}
-                />
-              }
-              sx={styles.compareButton}
-              variant="contained"
-              color="fairButton"
-              size="small"
-              onClick={handleCompare}
-              disabled={selectedRowsCount < 2}
-            >
-              Compare Stocks
-            </Button>
+              <Button
+                startIcon={
+                  <Icon
+                    path={mdiCompareHorizontal}
+                    size={1}
+                    color={themeColors.textSecondary}
+                  />
+                }
+                sx={styles.compareButton}
+                variant="contained"
+                color="fairButton"
+                size="small"
+                onClick={handleCompare}
+                disabled={selectedRowsCount < 2}
+              >
+                Compare Stocks
+              </Button>
             </Box>
           }
         />

@@ -1,3 +1,5 @@
+import { COMPONENT_LABELS } from '../utils/constants';
+
 export interface FilterDropdownOption {
   id: string;
   label: string;
@@ -18,7 +20,7 @@ export const featureOptions: FilterDropdownOption[] = [
 ];
 
 export const timeOptions: FilterDropdownOption[] = [
-  { id: 'last-2-weeks', label: 'Last 2 Weeks' },
+  { id: 'today', label: COMPONENT_LABELS.TODAY },
   { id: 'last-week', label: 'Last Week' },
   { id: 'last-month', label: 'Last Month' },
   { id: 'last-3-months', label: 'Last 3 Months' },

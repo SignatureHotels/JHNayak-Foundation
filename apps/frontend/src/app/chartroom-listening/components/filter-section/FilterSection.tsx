@@ -1,7 +1,14 @@
 import { useState } from 'react';
-import { Box, Button, Menu, MenuItem } from '@mui/material';
+import {
+  Box,
+  Button,
+  Menu,
+  MenuItem,
+  Typography,
+  IconButton,
+} from '@mui/material';
 import Icon from '@mdi/react';
-import { COMPONENT_ICONS } from '../../utils/constants';
+import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import {
   reactionOptions,
   featureOptions,
@@ -9,8 +16,17 @@ import {
   FilterDropdownOption,
 } from '../../mock-data/filter-options';
 import { useFilterSectionStyles } from './FilterSection.styles';
+import { themeColors } from '../../../../theme/palette';
 
-const FilterSection = () => {
+interface FilterSectionProps {
+  onTimeChange?: (timeFilter: string) => void;
+  onReactionChange?: (reactionFilter: string) => void;
+}
+
+const FilterSection = ({
+  onTimeChange,
+  onReactionChange,
+}: FilterSectionProps) => {
   const styles = useFilterSectionStyles();
   const [reactionAnchor, setReactionAnchor] = useState<null | HTMLElement>(
     null
@@ -20,7 +36,7 @@ const FilterSection = () => {
 
   const [selectedReaction, setSelectedReaction] = useState<string>('all');
   const [selectedFeature, setSelectedFeature] = useState<string>('all');
-  const [selectedTime, setSelectedTime] = useState<string>('last-2-weeks');
+  const [selectedTime, setSelectedTime] = useState<string>('today');
 
   const handleReactionClick = (event: React.MouseEvent<HTMLElement>) => {
     setReactionAnchor(event.currentTarget);
@@ -49,6 +65,7 @@ const FilterSection = () => {
   const handleReactionSelect = (optionId: string) => {
     setSelectedReaction(optionId);
     handleReactionClose();
+    onReactionChange?.(optionId);
   };
 
   const handleFeatureSelect = (optionId: string) => {
@@ -59,6 +76,7 @@ const FilterSection = () => {
   const handleTimeSelect = (optionId: string) => {
     setSelectedTime(optionId);
     handleTimeClose();
+    onTimeChange?.(optionId);
   };
 
   const getSelectedLabel = (
@@ -72,78 +90,95 @@ const FilterSection = () => {
 
   return (
     <Box sx={styles.container}>
-      <Box sx={styles.filtersContainer}>
-        <Button
-          sx={styles.dropdownButton}
-          onClick={handleReactionClick}
-          endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
-        >
-          {getSelectedLabel(reactionOptions, selectedReaction)}
-        </Button>
-        <Menu
-          anchorEl={reactionAnchor}
-          open={Boolean(reactionAnchor)}
-          onClose={handleReactionClose}
-          sx={styles.menu}
-        >
-          {reactionOptions.map((option) => (
-            <MenuItem
-              key={option.id}
-              onClick={() => handleReactionSelect(option.id)}
-              sx={styles.getMenuItem(selectedReaction === option.id)}
-            >
-              {option.label}
-            </MenuItem>
-          ))}
-        </Menu>
+      <Box sx={styles.topRow}>
+        <Typography sx={styles.title}>
+          {COMPONENT_LABELS.CASUALITY_ANALYSIS_WITH_SENTIMENT_SCORE}
+        </Typography>
+        <Typography sx={styles.rsiText}>RSI 14:62:56</Typography>
+      </Box>
 
-        <Button
-          sx={styles.dropdownButton}
-          onClick={handleFeatureClick}
-          endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
-        >
-          {getSelectedLabel(featureOptions, selectedFeature)}
-        </Button>
-        <Menu
-          anchorEl={featureAnchor}
-          open={Boolean(featureAnchor)}
-          onClose={handleFeatureClose}
-          sx={styles.menu}
-        >
-          {featureOptions.map((option) => (
-            <MenuItem
-              key={option.id}
-              onClick={() => handleFeatureSelect(option.id)}
-              sx={styles.getMenuItem(selectedFeature === option.id)}
-            >
-              {option.label}
-            </MenuItem>
-          ))}
-        </Menu>
+      <Box sx={styles.bottomRow}>
+        <Box sx={styles.filtersContainer}>
+          <Button
+            sx={styles.dropdownButton}
+            onClick={handleReactionClick}
+            endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
+          >
+            {getSelectedLabel(reactionOptions, selectedReaction)}
+          </Button>
+          <Menu
+            anchorEl={reactionAnchor}
+            open={Boolean(reactionAnchor)}
+            onClose={handleReactionClose}
+            sx={styles.menu}
+          >
+            {reactionOptions.map((option) => (
+              <MenuItem
+                key={option.id}
+                onClick={() => handleReactionSelect(option.id)}
+                sx={styles.getMenuItem(selectedReaction === option.id)}
+              >
+                {option.label}
+              </MenuItem>
+            ))}
+          </Menu>
 
-        <Button
-          sx={styles.dropdownButton}
-          onClick={handleTimeClick}
-          endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
-        >
-          {getSelectedLabel(timeOptions, selectedTime)}
-        </Button>
-        <Menu
-          anchorEl={timeAnchor}
-          open={Boolean(timeAnchor)}
-          onClose={handleTimeClose}
-          sx={styles.menu}
-        >
-          {timeOptions.map((option) => (
-            <MenuItem
-              key={option.id}
-              onClick={() => handleTimeSelect(option.id)}
-              sx={styles.getMenuItem(selectedTime === option.id)}
-            >
-              {option.label}
-            </MenuItem>
-          ))}
-        </Menu>
+          <Button
+            sx={styles.dropdownButton}
+            onClick={handleFeatureClick}
+            endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
+          >
+            {getSelectedLabel(featureOptions, selectedFeature)}
+          </Button>
+          <Menu
+            anchorEl={featureAnchor}
+            open={Boolean(featureAnchor)}
+            onClose={handleFeatureClose}
+            sx={styles.menu}
+          >
+            {featureOptions.map((option) => (
+              <MenuItem
+                key={option.id}
+                onClick={() => handleFeatureSelect(option.id)}
+                sx={styles.getMenuItem(selectedFeature === option.id)}
+              >
+                {option.label}
+              </MenuItem>
+            ))}
+          </Menu>
+
+          <Button
+            sx={styles.dropdownButton}
+            onClick={handleTimeClick}
+            endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
+          >
+            {getSelectedLabel(timeOptions, selectedTime)}
+          </Button>
+          <Menu
+            anchorEl={timeAnchor}
+            open={Boolean(timeAnchor)}
+            onClose={handleTimeClose}
+            sx={styles.menu}
+          >
+            {timeOptions.map((option) => (
+              <MenuItem
+                key={option.id}
+                onClick={() => handleTimeSelect(option.id)}
+                sx={styles.getMenuItem(selectedTime === option.id)}
+              >
+                {option.label}
+              </MenuItem>
+            ))}
+          </Menu>
+        </Box>
+
+        <IconButton sx={styles.fullscreenButton} size="small">
+          <Icon
+            path={COMPONENT_ICONS.FULLSCREEN}
+            size={1}
+            color={themeColors.white}
+          />
+        </IconButton>
       </Box>
     </Box>
   );

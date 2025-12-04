@@ -30,6 +30,18 @@ export const useActiveChartBoxStyles = () => {
       scrollbarWidth: 'none' as const,
       msOverflowStyle: 'none' as const,
     },
+    loadingContainer: {
+      padding: theme.spacing(2),
+      color: themeColors.white,
+      textAlign: 'center' as const,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+    },
+    emptyContainer: {
+      padding: theme.spacing(2),
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      textAlign: 'center' as const,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+    },
   };
 };
 

@@ -127,3 +127,152 @@ export type StocksPriceDataHistory = FromSchema<
   typeof StocksPriceDataHistorySchema
 >;
 
+export const StocksWordCloudMetricsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    word_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    keyword: {
+      type: 'string',
+    },
+    positive_reaction_percent: {
+      type: 'number',
+      nullable: true,
+    },
+    negative_reaction_percent: {
+      type: 'number',
+      nullable: true,
+    },
+    recorded_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type StocksWordCloudMetrics = FromSchema<
+  typeof StocksWordCloudMetricsSchema
+>;
+
+export const ChatroomStocksAlertsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    alert_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    stock_symbol: {
+      type: 'string',
+    },
+    alert_type: {
+      type: 'string',
+    },
+    description: {
+      type: 'string',
+    },
+    source: {
+      type: 'string',
+    },
+    alert_date: {
+      type: 'string',
+    },
+    severity: {
+      type: 'string',
+    },
+    url: {
+      type: 'string',
+    },
+    status: {
+      type: 'string',
+    },
+    created_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type ChatroomStocksAlerts = FromSchema<
+  typeof ChatroomStocksAlertsSchema
+>;
+
+export const ChatroomAiChatInteractionsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    chat_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    sender_type: {
+      type: 'string',
+      nullable: true,
+    },
+    user_id: {
+      type: 'string',
+      nullable: true,
+    },
+    message_text: {
+      type: 'string',
+    },
+    message_time: {
+      type: 'string',
+    },
+    context_topic: {
+      type: 'string',
+      nullable: true,
+    },
+  },
+} as const;
+
+export type ChatroomAiChatInteractions = FromSchema<
+  typeof ChatroomAiChatInteractionsSchema
+>;
+
+export const ChatroomStocksNewsChatSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    message_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    username: {
+      type: 'string',
+      nullable: true,
+    },
+    message_text: {
+      type: 'string',
+    },
+    source: {
+      type: 'string',
+      nullable: true,
+    },
+    message_time: {
+      type: 'string',
+    },
+    likes_count: {
+      type: 'integer',
+      nullable: true,
+    },
+    dislikes_count: {
+      type: 'integer',
+      nullable: true,
+    },
+  },
+} as const;
+
+export type ChatroomStocksNewsChat = FromSchema<
+  typeof ChatroomStocksNewsChatSchema
+>;
+

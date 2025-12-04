@@ -30,6 +30,22 @@ export const useAlertsStyles = () => {
       scrollbarWidth: 'none' as const,
       msOverflowStyle: 'none' as const,
     },
+    loadingContainer: {
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyCenter,
+      flex: 1,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      padding: theme.spacing(3),
+    },
+    emptyContainer: {
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyCenter,
+      flex: 1,
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      padding: theme.spacing(3),
+    },
   };
 };
 
@@ -95,13 +111,22 @@ export const useAlertsCardStyles = () => {
       ...commonStyles.backgroundColor(themeColors.grey1),
       flexShrink: 0,
     },
+    alertContent: {
+      ...commonStyles.flexColumnGap(0.5),
+      flex: 1,
+      minWidth: 0,
+    },
     alertMessage: {
       color: themeColors.white,
       fontSize: (theme.typography.body2.fontSize || '13px') as string,
       fontWeight: (theme.typography.body2.fontWeight || 400) as number,
       lineHeight: 1.4,
-      flex: 1,
-      minWidth: 0,
+    },
+    alertSource: {
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: (theme.typography.body2.fontSize || '12px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      lineHeight: 1.4,
     },
   };
 };

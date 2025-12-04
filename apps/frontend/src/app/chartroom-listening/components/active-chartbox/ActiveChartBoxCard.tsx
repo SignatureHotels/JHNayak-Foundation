@@ -1,39 +1,87 @@
+import { useMemo } from 'react';
 import { Box, Typography, Avatar } from '@mui/material';
 import Icon from '@mdi/react';
-import {
-  COMPONENT_ICONS,
-  COMPONENT_LABELS,
-} from '../../utils/constants';
+import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import { ChatPost } from '../../mock-data/active-chatbox';
+import { ChatroomStocksNewsChat } from '@ef-workspace/shared-utility';
 import { useActiveChartBoxCardStyles } from './ActiveChartBox.styles';
 
 interface ActiveChartBoxCardProps {
-  post: ChatPost;
+  message: ChatroomStocksNewsChat;
   isLast: boolean;
 }
 
-const ActiveChartBoxCard = ({ post, isLast }: ActiveChartBoxCardProps) => {
+// Parse message_text JSON to extract English text
+const parseMessageText = (messageText: string): string => {
+  try {
+    const parsed = JSON.parse(messageText);
+    // Return English text if available, otherwise return content
+    return parsed.text_en || parsed.content || messageText;
+  } catch {
+    // If not JSON, return as is
+    return messageText;
+  }
+};
+
+// Format timestamp for display
+const formatMessageTime = (messageTime: string): string => {
+  try {
+    const date = new Date(messageTime);
+    if (isNaN(date.getTime())) {
+      return messageTime;
+    }
+    // Format as "YYYY-MM-DD HH:MM A.M./P.M."
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    let hours = date.getHours();
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'P.M.' : 'A.M.';
+    hours = hours % 12;
+    hours = hours ? hours : 12; // 0 should be 12
+    const hoursStr = String(hours).padStart(2, '0');
+    return `${year}-${month}-${day} ${hoursStr}:${minutes} ${ampm}`;
+  } catch {
+    return messageTime;
+  }
+};
+
+const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
   const styles = useActiveChartBoxCardStyles();
+
+  // Extract English text from message_text
+  const englishText = useMemo(() => {
+    if (!message.message_text) return '';
+    return parseMessageText(message.message_text);
+  }, [message.message_text]);
+
+  // Format timestamp
+  const formattedTime = useMemo(() => {
+    if (!message.message_time) return '';
+    return formatMessageTime(message.message_time);
+  }, [message.message_time]);
+
+  // Get username or fallback
+  const username = message.username || 'Anonymous';
 
   return (
     <>
       <Box sx={styles.postContainer}>
         {/* User Info */}
         <Box sx={styles.userInfo}>
-          <Avatar sx={styles.avatar}>{post.username.charAt(0)}</Avatar>
+          <Avatar sx={styles.avatar}>{username.charAt(0).toUpperCase()}</Avatar>
           <Box sx={styles.userDetails}>
-            <Typography sx={styles.username}>{post.username}</Typography>
+            <Typography sx={styles.username}>{username}</Typography>
           </Box>
-          <Typography sx={styles.timestamp}>{post.timestamp}</Typography>
+          <Typography sx={styles.timestamp}>{formattedTime}</Typography>
         </Box>
 
         {/* Post Content */}
         <Box sx={styles.postContent}>
-          <Typography sx={styles.headline}>{post.headline}</Typography>
-          <Typography sx={styles.source}>
-            {COMPONENT_LABELS.SOURCE} {post.source}
-          </Typography>
+          <Typography sx={styles.headline}>{englishText}</Typography>
+          {message.source && (
+            <Typography sx={styles.source}>{message.source}</Typography>
+          )}
         </Box>
 
         {/* Engagement Metrics */}
@@ -44,7 +92,9 @@ const ActiveChartBoxCard = ({ post, isLast }: ActiveChartBoxCardProps) => {
               size={0.9}
               color={themeColors.green}
             />
-            <Typography sx={styles.upvoteCount}>{post.upvotes}</Typography>
+            <Typography sx={styles.upvoteCount}>
+              {message.likes_count ?? 0}
+            </Typography>
           </Box>
           <Box sx={styles.voteContainer}>
             <Icon
@@ -52,7 +102,9 @@ const ActiveChartBoxCard = ({ post, isLast }: ActiveChartBoxCardProps) => {
               size={0.9}
               color={themeColors.white}
             />
-            <Typography sx={styles.downvoteCount}>{post.downvotes}</Typography>
+            <Typography sx={styles.downvoteCount}>
+              {message.dislikes_count ?? 0}
+            </Typography>
           </Box>
         </Box>
       </Box>

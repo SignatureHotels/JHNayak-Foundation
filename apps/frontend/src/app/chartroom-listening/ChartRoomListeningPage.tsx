@@ -9,9 +9,6 @@ import { useChartRoomListeningStyles } from './ChartRoomListeningPage.styles';
 const ChartRoomFilters = lazy(
   () => import('./components/chartroom-filters/ChartRoomFilters')
 );
-const FilterSection = lazy(
-  () => import('./components/filter-section/FilterSection')
-);
 const SentimentScore = lazy(
   () => import('./components/sentiment-score/SentimentScore')
 );
@@ -35,9 +32,6 @@ const ChartRoomListeningPage = () => {
               <ChartRoomFilters />
             </Suspense>
             <Box sx={styles.rightContent}>
-              <Suspense fallback={<LoadingFallbackComponents />}>
-                <FilterSection />
-              </Suspense>
               <Box sx={styles.bottomRightContent}>
                 <Box sx={styles.topRow}>
                   <Box sx={styles.leftColumn}>

@@ -54,8 +54,8 @@ const PortfolioValueChart = ({
     return transformTo90DaysChartData(apiData, eventsData);
   }, [apiData, eventsData]);
 
-  // Calculate min and max for Y-axis
-  // Ensure min is 0 and max is rounded up to next million with padding
+  // Calculate min and max for Y-axis dynamically based on actual data
+  // Scale Y-axis to highest value in data for better chart visibility
   const yValues = useMemo(() => {
     const portfolioValues = chartData
       .map((d) => d.y)
@@ -70,14 +70,38 @@ const PortfolioValueChart = ({
     const allValues = [...portfolioValues, ...benchmarkValues];
 
     if (allValues.length === 0) {
-      return { min: 0, max: 4000000 }; // Default to 4M if no data
+      return { min: 0, max: 70000 }; // Default to 70k if no data
     }
 
     const min = 0; // Always start from 0
     const maxValue = Math.max(...allValues);
-    // Round up to next million, then add 10% padding
-    const maxInMillions = Math.ceil(maxValue / 1000000);
-    const max = maxInMillions * 1000000 * 1.1; // Add 10% padding
+
+    // Calculate max with nice intervals that show appropriate tick marks
+    let max: number;
+    if (maxValue < 10000) {
+      // Very small values: round up to next 5k
+      max = Math.ceil(maxValue / 5000) * 5000;
+      if (max === maxValue) max += 5000; // Add one more interval
+    } else if (maxValue < 100000) {
+      // Small to medium values: round up to next 10k interval
+      // This ensures we show nice labels like 20k, 30k, 40k, 50k, 60k, 70k
+      const roundedUp = Math.ceil(maxValue / 10000) * 10000;
+      // If max is around 60k, show up to 70k
+      if (roundedUp <= 60000) {
+        max = 70000;
+      } else {
+        // Add one more 10k interval for padding
+        max = roundedUp + 10000;
+      }
+    } else if (maxValue < 1000000) {
+      // Medium values: round up to next 100k and add 10% padding
+      const roundedUp = Math.ceil(maxValue / 100000) * 100000;
+      max = roundedUp * 1.1;
+    } else {
+      // Large values: round up to next 100k and add 10% padding
+      const roundedUp = Math.ceil(maxValue / 100000) * 100000;
+      max = roundedUp * 1.1;
+    }
 
     return {
       min,
@@ -219,7 +243,7 @@ const PortfolioValueChart = ({
         top: 20,
         right: 20,
         bottom: 40,
-        left: 60,
+        left: 40, // Reduced from 60 to make chart wider
       },
       legend: {
         enabled: true,

@@ -4,6 +4,10 @@ import {
   StocksChatroomFilters,
   StocksSentimentAnalysis,
   StocksPriceDataHistory,
+  StocksWordCloudMetrics,
+  ChatroomStocksAlerts,
+  ChatroomAiChatInteractions,
+  ChatroomStocksNewsChat,
 } from '@ef-workspace/shared-utility';
 
 @Controller('chatroom-listening')
@@ -29,6 +33,34 @@ export class ChatroomListeningController {
     @Param('stockId') stockId: number
   ): Promise<StocksPriceDataHistory[]> {
     return this.chatroomListeningService.getStocksPriceDataHistory(stockId);
+  }
+
+  @Get('word-cloud-metrics/:stockId')
+  async getStocksWordCloudMetrics(
+    @Param('stockId') stockId: number
+  ): Promise<StocksWordCloudMetrics[]> {
+    return this.chatroomListeningService.getStocksWordCloudMetrics(stockId);
+  }
+
+  @Get('stocks-alerts/:stockId')
+  async getChatroomStocksAlerts(
+    @Param('stockId') stockId: number
+  ): Promise<ChatroomStocksAlerts[]> {
+    return this.chatroomListeningService.getChatroomStocksAlerts(stockId);
+  }
+
+  @Get('ai-chat-interactions/:stockId')
+  async getChatroomAiChatInteractions(
+    @Param('stockId') stockId: number
+  ): Promise<ChatroomAiChatInteractions[]> {
+    return this.chatroomListeningService.getChatroomAiChatInteractions(stockId);
+  }
+
+  @Get('stocks-news-chat/:stockId')
+  async getChatroomStocksNewsChat(
+    @Param('stockId') stockId: number
+  ): Promise<ChatroomStocksNewsChat[]> {
+    return this.chatroomListeningService.getChatroomStocksNewsChat(stockId);
   }
 }
 
