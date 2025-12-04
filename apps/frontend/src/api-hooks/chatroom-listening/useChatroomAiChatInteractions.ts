@@ -1,10 +1,10 @@
 import { ChatroomAiChatInteractions } from '@ef-workspace/shared-utility';
 import { chatroomListeningQueries } from '../../api/chatroom-listening';
-import { usePortfolioQueryWithAutoRefresh } from '../../hooks/usePortfolioQueryWithAutoRefresh';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const useChatroomAiChatInteractions = (stockId: number) => {
   const query = chatroomListeningQueries.aiChatInteractions(stockId);
-  return usePortfolioQueryWithAutoRefresh<ChatroomAiChatInteractions[]>(
+  return useApiQuery<ChatroomAiChatInteractions[]>(
     query.queryKey,
     query.queryFn,
     false,

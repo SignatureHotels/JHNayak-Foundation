@@ -1,10 +1,10 @@
 import { StocksPriceDataHistory } from '@ef-workspace/shared-utility';
 import { chatroomListeningQueries } from '../../api/chatroom-listening';
-import { usePortfolioQueryWithAutoRefresh } from '../../hooks/usePortfolioQueryWithAutoRefresh';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const useStocksPriceDataHistory = (stockId: number) => {
   const query = chatroomListeningQueries.priceDataHistory(stockId);
-  return usePortfolioQueryWithAutoRefresh<StocksPriceDataHistory[]>(
+  return useApiQuery<StocksPriceDataHistory[]>(
     query.queryKey,
     query.queryFn,
     false,
