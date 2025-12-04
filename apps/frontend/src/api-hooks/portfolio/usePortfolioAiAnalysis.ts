@@ -1,10 +1,10 @@
 import { PortfolioAiAnalysis } from '@ef-workspace/shared-utility';
 import { portfolioQueries } from '../../api/portfolio';
-import { usePortfolioQueryWithAutoRefresh } from '../../hooks/usePortfolioQueryWithAutoRefresh';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const usePortfolioAiAnalysis = (portfolioId: number) => {
   const query = portfolioQueries.aiAnalysis(portfolioId);
-  return usePortfolioQueryWithAutoRefresh<PortfolioAiAnalysis[]>(
+  return useApiQuery<PortfolioAiAnalysis[]>(
     query.queryKey,
     query.queryFn,
     false,

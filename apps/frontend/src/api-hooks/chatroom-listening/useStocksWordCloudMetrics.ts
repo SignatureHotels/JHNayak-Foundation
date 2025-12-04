@@ -1,10 +1,10 @@
 import { StocksWordCloudMetrics } from '@ef-workspace/shared-utility';
 import { chatroomListeningQueries } from '../../api/chatroom-listening';
-import { usePortfolioQueryWithAutoRefresh } from '../../hooks/usePortfolioQueryWithAutoRefresh';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const useStocksWordCloudMetrics = (stockId: number) => {
   const query = chatroomListeningQueries.wordCloudMetrics(stockId);
-  return usePortfolioQueryWithAutoRefresh<StocksWordCloudMetrics[]>(
+  return useApiQuery<StocksWordCloudMetrics[]>(
     query.queryKey,
     query.queryFn,
     false,

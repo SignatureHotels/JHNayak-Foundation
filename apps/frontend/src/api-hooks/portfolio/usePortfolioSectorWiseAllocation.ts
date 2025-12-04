@@ -1,10 +1,10 @@
 import { PortfolioSectorWiseStocksAllocation } from '@ef-workspace/shared-utility';
 import { portfolioQueries } from '../../api/portfolio';
-import { usePortfolioQueryWithAutoRefresh } from '../../hooks/usePortfolioQueryWithAutoRefresh';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const usePortfolioSectorWiseAllocation = (portfolioId: number) => {
   const query = portfolioQueries.sectorWiseAllocation(portfolioId);
-  return usePortfolioQueryWithAutoRefresh<PortfolioSectorWiseStocksAllocation[]>(
+  return useApiQuery<PortfolioSectorWiseStocksAllocation[]>(
     query.queryKey,
     query.queryFn,
     false,
