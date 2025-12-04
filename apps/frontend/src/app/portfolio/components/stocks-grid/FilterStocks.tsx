@@ -102,14 +102,12 @@ const FilterStocks = ({ onFilterChange }: FilterStocksProps) => {
         color="fairButton"
         size="small"
         endIcon={
-          <Icon
-            path={ComponentIcons.CHEVRON_DOWN}
-            size={1}
-            style={{
-              transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 0.2s ease',
-            }}
-          />
+          <Box sx={styles.chevronIcon(isOpen)}>
+            <Icon
+              path={ComponentIcons.CHEVRON_DOWN}
+              size={1}
+            />
+          </Box>
         }
       >
         Filter

@@ -220,6 +220,9 @@ export const PortfolioStocksDetailsSchema = {
     company_name: {
       type: 'string',
     },
+    sector: {
+      type: 'string',
+    },
     quantity: {
       type: 'number',
     },
@@ -372,6 +375,9 @@ export const StockMetricsDetailsSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    stock_metric_id: {
+      type: 'integer',
+    },
     stock_id: {
       type: 'integer',
     },

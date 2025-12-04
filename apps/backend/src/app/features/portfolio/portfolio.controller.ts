@@ -85,11 +85,11 @@ export class PortfolioController {
     return this.portfolioService.getPortfolioStocksEvents(portfolioId);
   }
 
-  @Get('stocks-metrics-details/:portfolioId')
-  async getPortfolioStocksMetricsDetails(
-    @Param('portfolioId') portfolioId: number
+  @Get('stocks-metrics-details/:stockId')
+  async getStocksMetricsDetails(
+    @Param('stockId') stockId: number
   ): Promise<StockMetricsDetails[]> {
-    return this.portfolioService.getPortfolioStocksMetricsDetails(portfolioId);
+    return this.portfolioService.getStocksMetricsDetails(stockId);
   }
 
   @Get('industry-average-metrics/:sector')
