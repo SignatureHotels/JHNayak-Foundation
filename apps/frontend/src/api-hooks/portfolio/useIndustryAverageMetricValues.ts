@@ -1,10 +1,10 @@
 import { IndustryAverageMetricValues } from '@ef-workspace/shared-utility';
 import { portfolioQueries } from '../../api/portfolio';
-import { usePortfolioQueryWithAutoRefresh } from '../../hooks/usePortfolioQueryWithAutoRefresh';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const useIndustryAverageMetricValues = (sector: string) => {
   const query = portfolioQueries.industryAverageMetricValues(sector);
-  return usePortfolioQueryWithAutoRefresh<IndustryAverageMetricValues[]>(
+  return useApiQuery<IndustryAverageMetricValues[]>(
     query.queryKey,
     query.queryFn,
     false,
