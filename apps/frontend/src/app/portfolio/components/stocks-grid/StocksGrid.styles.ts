@@ -281,6 +281,12 @@ export const getFlagTypographyStyles = (
   ...textOverflow,
 });
 
+export const getTooltipPopperStyles = () => ({
+  style: {
+    maxWidth: 'min(400px, calc(100vw - 32px))',
+  },
+});
+
 export const useFilterStocksStyles = () => {
   const theme = useTheme();
   const commonStyles = useCommonStyles();
@@ -297,6 +303,10 @@ export const useFilterStocksStyles = () => {
       textTransform: 'none' as const,
       fontWeight: theme.typography.fontWeightMedium,
     },
+    chevronIcon: (isOpen: boolean) => ({
+      transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+      transition: 'transform 0.2s ease',
+    }),
     dropdown: {
       position: 'absolute' as const,
       top: '100%',

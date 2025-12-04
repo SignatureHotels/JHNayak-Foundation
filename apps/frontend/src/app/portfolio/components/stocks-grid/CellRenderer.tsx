@@ -14,6 +14,7 @@ import {
   useCellRendererStyles,
   getSentimentTypographyStyles,
   getFlagTypographyStyles,
+  getTooltipPopperStyles,
 } from './StocksGrid.styles';
 
 const VOLUME_LEVELS = {
@@ -202,9 +203,7 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
                 },
               },
             ],
-            style: {
-              maxWidth: 'min(400px, calc(100vw - 32px))',
-            },
+            ...getTooltipPopperStyles(),
           }}
           slotProps={{
             tooltip: {
