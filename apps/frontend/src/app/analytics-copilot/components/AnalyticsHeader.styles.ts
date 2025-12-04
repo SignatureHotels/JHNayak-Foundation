@@ -1,4 +1,4 @@
-import { useTheme } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../assets/styles/commonStyles';
 import { themeColors } from '../../../theme/palette';
 
@@ -7,22 +7,18 @@ export const useHeaderStyles = () => {
   const commonStyles = useCommonStyles();
 
   return {
-    leftSection: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      cursor: 'pointer',
-      '&:hover': {
-        opacity: 0.8,
-      },
-    },
-    backIcon: {
-      ...commonStyles.flexAlignCenter,
+    container: {
+      width: '100%',
+      ...commonStyles.backgroundColor(themeColors.black),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.borderRadius(1),
+      padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
     },
     title: {
       color: themeColors.white,
-      fontSize: (theme.typography.h5.fontSize || '18px') as string,
+      fontSize: (theme.typography.h4.fontSize || '20px') as string,
       fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.h5.fontWeight || 600) as number,
+      fontWeight: (theme.typography.h4.fontWeight || 600) as number,
       lineHeight: 1.25,
     },
     rightSection: {

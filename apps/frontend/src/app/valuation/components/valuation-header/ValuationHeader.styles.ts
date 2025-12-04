@@ -9,27 +9,11 @@ export const useValuationHeaderStyles = () => {
   return {
     container: {
       width: '100%',
-      backgroundColor: themeColors.grey2,
+      backgroundColor: themeColors.black,
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.borderRadius(1),
       ...commonStyles.paddingY(1),
       ...commonStyles.paddingX(3),
-    },
-    leftSection: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      cursor: 'pointer',
-      flexShrink: 0,
-      '&:hover': {
-        opacity: 0.8,
-      },
-    },
-    backIcon: {
-      ...commonStyles.flexAlignCenter,
-      justifyContent: 'center',
-      '& svg': {
-        color: themeColors.white,
-      },
     },
     title: {
       color: themeColors.white,

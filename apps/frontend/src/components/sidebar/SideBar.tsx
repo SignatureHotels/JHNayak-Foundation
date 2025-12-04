@@ -1,0 +1,129 @@
+import { Box, IconButton, Typography } from '@mui/material';
+import { useLocation, useNavigate } from 'react-router';
+import Icon from '@mdi/react';
+import {
+  mdiChartPieOutline,
+  mdiChartLine,
+  mdiChatOutline,
+  mdiBookOpenPageVariant,
+  mdiCurrencyUsd,
+  mdiFileChartOutline,
+  mdiEqualBox,
+  mdiChevronLeft,
+} from '@mdi/js';
+import { useSidebarStyles } from './SideBar.styles';
+import { useSidebar } from './SidebarContext';
+import { themeColors } from '../../theme/palette';
+
+const menuItems = [
+  {
+    id: 'insights',
+    label: 'Insights',
+    path: '/stock-analysis/insights',
+    icon: mdiChartPieOutline,
+  },
+  {
+    id: 'fundamentals',
+    label: 'Fundamentals',
+    path: '/stock-analysis/fundamentals',
+    icon: mdiChartLine,
+  },
+  {
+    id: 'chatroom-listening',
+    label: 'Chatroom Listening',
+    path: '/stock-analysis/chatroom-listening',
+    icon: mdiChatOutline,
+  },
+  {
+    id: 'research-copilot',
+    label: 'Research Copilot',
+    path: '/stock-analysis/analytics-copilot',
+    icon: mdiBookOpenPageVariant,
+  },
+  {
+    id: 'valuation',
+    label: 'Valuation',
+    path: '/stock-analysis/valuation',
+    icon: mdiCurrencyUsd,
+  },
+  {
+    id: 'transcripts',
+    label: 'Transcript',
+    path: '/stock-analysis/transcripts',
+    icon: mdiEqualBox,
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    path: '/stock-analysis/reports',
+    icon: mdiFileChartOutline,
+  },
+];
+
+const SideBar = () => {
+  const styles = useSidebarStyles();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { isCollapsed, setIsCollapsed } = useSidebar();
+
+  const handleItemClick = (path: string) => {
+    navigate(path);
+  };
+
+  const handleCollapse = () => {
+    setIsCollapsed(!isCollapsed);
+  };
+
+  const getActiveItem = () => {
+    const currentPath = location.pathname;
+    return (
+      menuItems.find((item) => currentPath === item.path)?.id || 'insights'
+    );
+  };
+
+  const activeItem = getActiveItem();
+
+  return (
+    <Box sx={styles.sidebar(isCollapsed)}>
+      <Box sx={styles.header}>
+        {!isCollapsed && <Box sx={styles.spacer} />}
+        <IconButton
+          onClick={handleCollapse}
+          sx={styles.collapseButton}
+          size="small"
+        >
+          <Box sx={styles.chevronIcon(isCollapsed)}>
+            <Icon path={mdiChevronLeft} size={1} color={themeColors.white} />
+          </Box>
+        </IconButton>
+      </Box>
+
+      <Box sx={styles.menuContainer}>
+        {menuItems.map((item) => {
+          const isActive = activeItem === item.id;
+          return (
+            <Box
+              key={item.id}
+              onClick={() => handleItemClick(item.path)}
+              sx={styles.menuItem(isActive, isCollapsed)}
+            >
+              {isActive && <Box sx={styles.activeIndicator} />}
+              <Icon
+                path={item.icon}
+                size={1.25}
+                color={isActive ? themeColors.lightBlue : themeColors.white}
+              />
+              {!isCollapsed && (
+                <Typography sx={styles.menuItemText(isActive)}>
+                  {item.label}
+                </Typography>
+              )}
+            </Box>
+          );
+        })}
+      </Box>
+    </Box>
+  );
+};
+
+export default SideBar;
