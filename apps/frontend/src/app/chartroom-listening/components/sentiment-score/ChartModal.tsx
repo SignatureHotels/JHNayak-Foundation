@@ -1,0 +1,77 @@
+import { Dialog, DialogContent, Box, IconButton } from '@mui/material';
+import Icon from '@mdi/react';
+import { COMPONENT_ICONS } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
+import { CardLayout } from '../../../../components/card-layout';
+import FilterSection from '../filter-section/FilterSection';
+import SentimentChart from './SentimentChart';
+import { useChartModalStyles } from './SentimentScore.styles';
+
+interface ChartModalProps {
+  open: boolean;
+  onClose: () => void;
+  stockId: number;
+  timeFilter: string;
+  reactionFilter: string;
+  onTimeChange: (timeFilter: string) => void;
+  onReactionChange: (reactionFilter: string) => void;
+}
+
+const ChartModal = ({
+  open,
+  onClose,
+  stockId,
+  timeFilter,
+  reactionFilter,
+  onTimeChange,
+  onReactionChange,
+}: ChartModalProps) => {
+  const styles = useChartModalStyles();
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth={false}
+      fullWidth
+      sx={styles.dialog}
+      slotProps={{
+        paper: {
+          sx: styles.dialogPaper,
+        },
+      }}
+    >
+      <DialogContent sx={styles.content}>
+        <CardLayout variant="black" sx={styles.cardLayout}>
+          <Box sx={styles.header}>
+            <IconButton onClick={onClose} sx={styles.closeButton} size="small">
+              <Icon
+                path={COMPONENT_ICONS.CLOSE}
+                size={1}
+                color={themeColors.white}
+              />
+            </IconButton>
+          </Box>
+          <FilterSection
+            onTimeChange={onTimeChange}
+            onReactionChange={onReactionChange}
+            hideFullscreen={true}
+            showRSINextToTitle={true}
+            initialTimeFilter={timeFilter}
+            initialReactionFilter={reactionFilter}
+          />
+          <Box sx={styles.chartContainer}>
+            <SentimentChart
+              stockId={stockId}
+              timeFilter={timeFilter}
+              reactionFilter={reactionFilter}
+              legendPosition="none"
+            />
+          </Box>
+        </CardLayout>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default ChartModal;

@@ -7,7 +7,7 @@ import CardLayout from '../../../../components/card-layout/CardLayout';
 import SharedSectionHeader from '../../../../components/section-header/SectionHeader';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import { useSectionHeaderStyles } from './ChartRoomHeader.styles';
+import { useSectionHeaderStyles } from './ChatRoomHeader.styles';
 
 const SectionHeader = () => {
   const styles = useSectionHeaderStyles();

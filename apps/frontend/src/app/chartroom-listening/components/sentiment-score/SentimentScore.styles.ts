@@ -65,6 +65,14 @@ export const useSentimentChartStyles = () => {
       ...commonStyles.paddingTop(1),
       flexShrink: 0,
     },
+    legendTopRight: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'flex-end',
+      ...commonStyles.paddingBottom(1),
+      flexShrink: 0,
+      width: '100%',
+    },
     legendItem: {
       ...commonStyles.flexRowGap(0.5),
       ...commonStyles.flexAlignCenter,
@@ -167,6 +175,83 @@ export const useSentimentChartStyles = () => {
       fontSize: (theme.typography.body2.fontSize || '9px') as string,
       fontWeight: (theme.typography.body2.fontWeight || 400) as number,
       opacity: 0.9,
+    },
+  };
+};
+
+export const useChartModalStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    dialog: {
+      '& .MuiBackdrop-root': {
+        backgroundColor: alpha(themeColors.black, 0.7),
+      },
+    },
+    dialogPaper: {
+      backgroundColor: 'transparent',
+      padding: 0,
+      overflow: 'hidden',
+      maxWidth: '90vw',
+      maxHeight: '90vh',
+      width: '90vw',
+      height: '90vh',
+      margin: theme.spacing(5),
+    },
+    content: {
+      ...commonStyles.flexColumnGap(0),
+      padding: 0,
+      width: '100%',
+      height: '100%',
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    cardLayout: {
+      width: '100%',
+      height: '100%',
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.backgroundColor(themeColors.black),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      overflow: 'hidden' as const,
+      padding: 0,
+      display: 'flex',
+      flexDirection: 'column',
+    },
+    header: {
+      ...commonStyles.flexRowGap(0),
+      justifyContent: 'flex-end',
+      ...commonStyles.flexAlignCenter,
+      padding: theme.spacing(2, 3),
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      flexShrink: 0,
+    },
+    closeButton: {
+      padding: theme.spacing(0.5),
+      minWidth: 'auto',
+      '&:hover': {
+        ...commonStyles.backgroundColor(alpha(themeColors.white, 0.1)),
+      },
+      '& svg': {
+        color: themeColors.white,
+      },
+    },
+    chartContainer: {
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'center',
+      flex: 1,
+      minHeight: 0,
+      padding: theme.spacing(3, 4),
+      ...commonStyles.backgroundColor(themeColors.black),
+      overflow: 'auto',
+      // Hide scrollbar
+      '&::-webkit-scrollbar': {
+        display: 'none',
+      },
+      scrollbarWidth: 'none' as const,
+      msOverflowStyle: 'none' as const,
     },
   };
 };

@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { CardLayout } from '../../../../components/card-layout';
 import SentimentChart from './SentimentChart';
 import FilterSection from '../filter-section/FilterSection';
+import ChartModal from './ChartModal';
 import { useSentimentScoreStyles } from './SentimentScore.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 
@@ -11,8 +12,9 @@ const SentimentScore = () => {
   const styles = useSentimentScoreStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
-  const [timeFilter, setTimeFilter] = useState<string>('today');
+  const [timeFilter, setTimeFilter] = useState<string>('last-week');
   const [reactionFilter, setReactionFilter] = useState<string>('all');
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 
   // Fetch portfolio stocks to get stockId from ticker
   const { data: portfolioStocks } = usePortfolioStocksDetails(1);
@@ -29,21 +31,35 @@ const SentimentScore = () => {
   }, [ticker, portfolioStocks]);
 
   return (
-    <Box sx={styles.container}>
-      <CardLayout variant="black" sx={styles.cardLayout}>
-        <FilterSection
-          onTimeChange={setTimeFilter}
-          onReactionChange={setReactionFilter}
-        />
-        <Box sx={styles.chartContainer}>
-          <SentimentChart
-            stockId={stockId}
-            timeFilter={timeFilter}
-            reactionFilter={reactionFilter}
+    <>
+      <Box sx={styles.container}>
+        <CardLayout variant="black" sx={styles.cardLayout}>
+          <FilterSection
+            onTimeChange={setTimeFilter}
+            onReactionChange={setReactionFilter}
+            onFullscreenClick={() => setIsModalOpen(true)}
+            initialTimeFilter={timeFilter}
+            initialReactionFilter={reactionFilter}
           />
-        </Box>
-      </CardLayout>
-    </Box>
+          <Box sx={styles.chartContainer}>
+            <SentimentChart
+              stockId={stockId}
+              timeFilter={timeFilter}
+              reactionFilter={reactionFilter}
+            />
+          </Box>
+        </CardLayout>
+      </Box>
+      <ChartModal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        stockId={stockId}
+        timeFilter={timeFilter}
+        reactionFilter={reactionFilter}
+        onTimeChange={setTimeFilter}
+        onReactionChange={setReactionFilter}
+      />
+    </>
   );
 };
 

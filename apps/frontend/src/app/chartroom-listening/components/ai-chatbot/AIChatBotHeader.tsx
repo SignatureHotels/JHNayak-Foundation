@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
 import { COMPONENT_LABELS } from '../../utils/constants';
-import { useAIChartBotHeaderStyles } from './AIChartBot.styles';
+import { useAIChartBotHeaderStyles } from './AIChatBot.styles';
 
 const AIChartBotHeader = () => {
   const styles = useAIChartBotHeaderStyles();
@@ -15,4 +15,3 @@ const AIChartBotHeader = () => {
 };
 
 export default AIChartBotHeader;
-

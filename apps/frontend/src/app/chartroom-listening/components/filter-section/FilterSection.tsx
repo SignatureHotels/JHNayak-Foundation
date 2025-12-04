@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box,
   Button,
@@ -21,11 +21,21 @@ import { themeColors } from '../../../../theme/palette';
 interface FilterSectionProps {
   onTimeChange?: (timeFilter: string) => void;
   onReactionChange?: (reactionFilter: string) => void;
+  onFullscreenClick?: () => void;
+  hideFullscreen?: boolean;
+  showRSINextToTitle?: boolean;
+  initialTimeFilter?: string;
+  initialReactionFilter?: string;
 }
 
 const FilterSection = ({
   onTimeChange,
   onReactionChange,
+  onFullscreenClick,
+  hideFullscreen = false,
+  showRSINextToTitle = false,
+  initialTimeFilter = 'last-week',
+  initialReactionFilter = 'all',
 }: FilterSectionProps) => {
   const styles = useFilterSectionStyles();
   const [reactionAnchor, setReactionAnchor] = useState<null | HTMLElement>(
@@ -34,9 +44,20 @@ const FilterSection = ({
   const [featureAnchor, setFeatureAnchor] = useState<null | HTMLElement>(null);
   const [timeAnchor, setTimeAnchor] = useState<null | HTMLElement>(null);
 
-  const [selectedReaction, setSelectedReaction] = useState<string>('all');
+  const [selectedReaction, setSelectedReaction] = useState<string>(
+    initialReactionFilter
+  );
   const [selectedFeature, setSelectedFeature] = useState<string>('all');
-  const [selectedTime, setSelectedTime] = useState<string>('today');
+  const [selectedTime, setSelectedTime] = useState<string>(initialTimeFilter);
+
+  // Sync internal state with props when they change
+  useEffect(() => {
+    setSelectedReaction(initialReactionFilter);
+  }, [initialReactionFilter]);
+
+  useEffect(() => {
+    setSelectedTime(initialTimeFilter);
+  }, [initialTimeFilter]);
 
   const handleReactionClick = (event: React.MouseEvent<HTMLElement>) => {
     setReactionAnchor(event.currentTarget);
@@ -91,10 +112,28 @@ const FilterSection = ({
   return (
     <Box sx={styles.container}>
       <Box sx={styles.topRow}>
-        <Typography sx={styles.title}>
-          {COMPONENT_LABELS.CASUALITY_ANALYSIS_WITH_SENTIMENT_SCORE}
-        </Typography>
-        <Typography sx={styles.rsiText}>RSI 14:62:56</Typography>
+        <Box sx={styles.titleContainer}>
+          <Typography sx={styles.title}>
+            {COMPONENT_LABELS.CASUALITY_ANALYSIS_WITH_SENTIMENT_SCORE}
+          </Typography>
+          {showRSINextToTitle && (
+            <Typography sx={styles.rsiTextNextToTitle}>RSI 14:62:56</Typography>
+          )}
+        </Box>
+        {showRSINextToTitle ? (
+          <Box sx={styles.legendContainer}>
+            <Box sx={styles.legendItem}>
+              <Box sx={styles.getLegendLine(themeColors.green, true)} />
+              <Typography sx={styles.legendText}>Sentiment Score</Typography>
+            </Box>
+            <Box sx={styles.legendItem}>
+              <Box sx={styles.getLegendLine(themeColors.white, false)} />
+              <Typography sx={styles.legendText}>Stock Price</Typography>
+            </Box>
+          </Box>
+        ) : (
+          <Typography sx={styles.rsiText}>RSI 14:62:56</Typography>
+        )}
       </Box>
 
       <Box sx={styles.bottomRow}>
@@ -172,13 +211,19 @@ const FilterSection = ({
           </Menu>
         </Box>
 
-        <IconButton sx={styles.fullscreenButton} size="small">
-          <Icon
-            path={COMPONENT_ICONS.FULLSCREEN}
-            size={1}
-            color={themeColors.white}
-          />
-        </IconButton>
+        {!hideFullscreen && (
+          <IconButton
+            sx={styles.fullscreenButton}
+            size="small"
+            onClick={onFullscreenClick}
+          >
+            <Icon
+              path={COMPONENT_ICONS.FULLSCREEN}
+              size={1}
+              color={themeColors.white}
+            />
+          </IconButton>
+        )}
       </Box>
     </Box>
   );

@@ -16,12 +16,14 @@ interface SentimentChartProps {
   stockId: number;
   timeFilter: string;
   reactionFilter: string;
+  legendPosition?: 'bottom' | 'top-right' | 'none';
 }
 
 const SentimentChart = ({
   stockId,
   timeFilter,
   reactionFilter,
+  legendPosition = 'bottom',
 }: SentimentChartProps) => {
   const styles = useSentimentChartStyles();
 
@@ -233,11 +235,23 @@ const SentimentChart = ({
           if (isNaN(stockPrice)) stockPrice = null;
         }
 
+        // Extract EPS information from sentiment analysis description
+        let epsType: 'high' | 'low' | null = null;
+        if (data.sentiment?.analysis_description) {
+          const description = data.sentiment.analysis_description.toLowerCase();
+          if (description.includes('high eps')) {
+            epsType = 'high';
+          } else if (description.includes('low eps')) {
+            epsType = 'low';
+          }
+        }
+
         return {
           timestamp: data.timestamp,
           time: new Date(data.timestamp),
           sentimentScore,
           stockPrice,
+          epsType,
         };
       })
       .sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -348,10 +362,46 @@ const SentimentChart = ({
     }
   };
 
+  // Calculate percentage change for each data point
+  // Compare current price with previous valid price
+  const transformedDataWithChange = useMemo(() => {
+    return chartData.map((d, index) => {
+      // Find the previous valid stock price
+      let previousPrice: number | null = null;
+      for (let i = index - 1; i >= 0; i--) {
+        if (
+          chartData[i].stockPrice !== null &&
+          chartData[i].stockPrice !== undefined
+        ) {
+          previousPrice = chartData[i].stockPrice;
+          break;
+        }
+      }
+
+      // Calculate percentage change if we have both current and previous prices
+      let priceChangePercent: number | null = null;
+      if (
+        d.stockPrice !== null &&
+        d.stockPrice !== undefined &&
+        previousPrice !== null &&
+        previousPrice !== 0
+      ) {
+        priceChangePercent =
+          ((d.stockPrice - previousPrice) / previousPrice) * 100;
+      }
+
+      return {
+        ...d,
+        previousPrice,
+        priceChangePercent,
+      };
+    });
+  }, [chartData]);
+
   // Transform data for chart
   // Format time label for X-axis display, keep timestamp for reference
   // Ensure all numeric values are properly converted
-  const transformedData = chartData.map((d) => ({
+  const transformedData = transformedDataWithChange.map((d) => ({
     time: formatTimeLabel(d.timestamp, timeFilter), // Formatted label for X-axis
     timestamp: d.timestamp,
     timeValue: d.time.getTime(), // Numeric timestamp for sorting
@@ -364,6 +414,11 @@ const SentimentChart = ({
       d.stockPrice !== null && d.stockPrice !== undefined
         ? Number(d.stockPrice)
         : null,
+    priceChangePercent:
+      d.priceChangePercent !== null && d.priceChangePercent !== undefined
+        ? Number(d.priceChangePercent)
+        : null,
+    epsType: d.epsType || null,
   }));
 
   const chartOptions: AgCartesianChartOptions = {
@@ -376,13 +431,9 @@ const SentimentChart = ({
         yName: 'Sentiment Score',
         stroke: themeColors.green,
         strokeWidth: 2,
-        lineDash: [5, 5], // Dotted line for sentiment
+        lineDash: [5, 5], // Dashed green line for sentiment
         marker: {
-          enabled: true, // Enable markers (yellow dots) for sentiment
-          size: 6,
-          fill: '#FFD700', // Yellow color
-          stroke: '#FFD700',
-          strokeWidth: 1,
+          enabled: false, // No markers, just the dashed line
         },
         // Connect data points even if some are missing
         connectMissingData: true,
@@ -400,6 +451,43 @@ const SentimentChart = ({
         },
         // Connect data points even if some are missing
         connectMissingData: true,
+        tooltip: {
+          renderer: (params: {
+            datum: {
+              stockPrice: number | null;
+              priceChangePercent: number | null;
+              epsType: 'high' | 'low' | null;
+            };
+          }) => {
+            const data = params.datum;
+            const price = data.stockPrice;
+            const changePercent = data.priceChangePercent;
+            const epsType = data.epsType;
+
+            if (price === null || price === undefined) {
+              return 'Stock Price: N/A';
+            }
+
+            const priceFormatted = formatCurrency(price, 2);
+            let content = `Stock Price ${priceFormatted}`;
+
+            // Add EPS information if available
+            if (epsType) {
+              const epsLabel = epsType === 'high' ? 'High EPS' : 'Low EPS';
+              content = `${epsLabel}<br/>${content}`;
+            }
+
+            // Add percentage change if available
+            if (changePercent !== null && changePercent !== undefined) {
+              const changeType = changePercent >= 0 ? 'Increase' : 'Decrease';
+              content += `<br/>${changeType} of ${Math.abs(
+                changePercent
+              ).toFixed(2)}% in stock`;
+            }
+
+            return content;
+          },
+        },
       },
     ],
     background: {
@@ -509,18 +597,32 @@ const SentimentChart = ({
   return (
     <Box sx={styles.container}>
       <Box sx={styles.chartContainer}>
+        <style>
+          {`
+            .ag-charts-tooltip {
+              background-color: ${themeColors.black} !important;
+              border: 1px solid ${alpha(themeColors.white, 0.1)} !important;
+              border-radius: 12px !important;
+              color: ${themeColors.white} !important;
+              padding: 8px 12px !important;
+            }
+          `}
+        </style>
         <AgCharts options={chartOptions} />
       </Box>
-      <Box sx={styles.legend}>
-        <Box sx={styles.legendItem}>
-          <Box sx={styles.getLegendLine(themeColors.green, true)} />
-          <Box sx={styles.legendText}>Sentiment Score</Box>
+      {legendPosition === 'bottom' && (
+        <Box sx={styles.legend}>
+          <Box sx={styles.legendItem}>
+            <Box sx={styles.getLegendLine(themeColors.green, true)} />
+            <Box sx={styles.legendText}>Sentiment Score</Box>
+          </Box>
+          <Box sx={styles.legendItem}>
+            <Box sx={styles.getLegendLine(themeColors.white, false)} />
+            <Box sx={styles.legendText}>Stock Price</Box>
+          </Box>
         </Box>
-        <Box sx={styles.legendItem}>
-          <Box sx={styles.getLegendLine(themeColors.white, false)} />
-          <Box sx={styles.legendText}>Stock Price</Box>
-        </Box>
-      </Box>
+      )}
+      {legendPosition === 'none' && null}
     </Box>
   );
 };

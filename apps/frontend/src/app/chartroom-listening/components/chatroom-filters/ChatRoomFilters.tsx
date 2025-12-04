@@ -10,7 +10,7 @@ import ActiveFilters from './ActiveFilters';
 import FilterCategory from './FilterCategory';
 import ChatRoomSection from './ChatRoomSection';
 import DedicatedSearchSection from './DedicatedSearchSection';
-import { useChartRoomFiltersStyles } from './ChartRoomFilters.styles';
+import { useChartRoomFiltersStyles } from './ChatRoomFilters.styles';
 
 const ChartRoomFilters = () => {
   const styles = useChartRoomFiltersStyles();
