@@ -1,10 +1,10 @@
 import { PortfolioSummary } from '@ef-workspace/shared-utility';
 import { portfolioQueries } from '../../api/portfolio';
-import { usePortfolioQueryWithAutoRefresh } from '../../hooks/usePortfolioQueryWithAutoRefresh';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const usePortfolioSummary = (portfolioId: number) => {
   const query = portfolioQueries.summary(portfolioId);
-  return usePortfolioQueryWithAutoRefresh<PortfolioSummary[]>(
+  return useApiQuery<PortfolioSummary[]>(
     query.queryKey,
     query.queryFn,
     false,

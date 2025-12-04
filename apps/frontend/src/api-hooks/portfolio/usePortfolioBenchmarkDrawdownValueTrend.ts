@@ -1,10 +1,10 @@
 import { PortfolioBenchmarkDrawdownValueTrend } from '@ef-workspace/shared-utility';
 import { portfolioQueries } from '../../api/portfolio';
-import { usePortfolioQueryWithAutoRefresh } from '../../hooks/usePortfolioQueryWithAutoRefresh';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const usePortfolioBenchmarkDrawdownValueTrend = (portfolioId: number) => {
   const query = portfolioQueries.benchmarkDrawdownTrend(portfolioId);
-  return usePortfolioQueryWithAutoRefresh<PortfolioBenchmarkDrawdownValueTrend[]>(
+  return useApiQuery<PortfolioBenchmarkDrawdownValueTrend[]>(
     query.queryKey,
     query.queryFn,
     false,
