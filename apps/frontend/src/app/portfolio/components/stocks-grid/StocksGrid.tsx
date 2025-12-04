@@ -244,16 +244,12 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
     }
 
     return baseStocksData.filter((stock) => {
-      // Filter by sector (if sector field exists in data)
-      // Note: PortfolioStocksDetails doesn't have sector field currently
-      // This filter will work once sector data is available in the API
+      // Filter by sector
       if (filters.sectors.length > 0) {
-        // For now, if sector filter is selected but no sector data available, skip this filter
-        // TODO: Add sector filtering when sector field is available in PortfolioStocksDetails
-        // const stockSector = (stock as any).sector;
-        // if (!stockSector || !filters.sectors.includes(stockSector)) {
-        //   return false;
-        // }
+        const stockSector = stock.sector;
+        if (!stockSector || !filters.sectors.includes(stockSector)) {
+          return false;
+        }
       }
 
       // Filter by sentiment

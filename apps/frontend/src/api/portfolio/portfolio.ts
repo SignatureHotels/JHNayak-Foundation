@@ -103,12 +103,12 @@ export const getPortfolioStocksDetails = async (
   return response.data;
 };
 
-export const getPortfolioStocksMetricsDetails = async (
+export const getStocksMetricsDetails = async (
   apiClient: AxiosInstance,
-  portfolioId: number
+  stockId: number
 ): Promise<StockMetricsDetails[]> => {
   const response = await apiClient.get<StockMetricsDetails[]>(
-    `/portfolio/stocks-metrics-details/${portfolioId}`
+    `/portfolio/stocks-metrics-details/${stockId}`
   );
   return response.data;
 };
