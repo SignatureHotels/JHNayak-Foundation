@@ -11,7 +11,7 @@ const SentimentScore = () => {
   const styles = useSentimentScoreStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
-  const [timeFilter, setTimeFilter] = useState<string>('today');
+  const [timeFilter, setTimeFilter] = useState<string>('last-week');
   const [reactionFilter, setReactionFilter] = useState<string>('all');
 
   // Fetch portfolio stocks to get stockId from ticker

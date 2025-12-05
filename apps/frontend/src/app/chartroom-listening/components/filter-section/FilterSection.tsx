@@ -36,7 +36,7 @@ const FilterSection = ({
 
   const [selectedReaction, setSelectedReaction] = useState<string>('all');
   const [selectedFeature, setSelectedFeature] = useState<string>('all');
-  const [selectedTime, setSelectedTime] = useState<string>('today');
+  const [selectedTime, setSelectedTime] = useState<string>('last-week');
 
   const handleReactionClick = (event: React.MouseEvent<HTMLElement>) => {
     setReactionAnchor(event.currentTarget);
