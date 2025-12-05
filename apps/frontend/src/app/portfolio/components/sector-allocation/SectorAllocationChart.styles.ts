@@ -1,8 +1,10 @@
 import { useTheme } from '@mui/material';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useSectorAllocationChartStyles = () => {
   const theme = useTheme();
+  const commonStyles = useCommonStyles();
 
   const calloutLabelFontSize =
     typeof theme.typography.body2.fontSize === 'string'
@@ -27,6 +29,16 @@ export const useSectorAllocationChartStyles = () => {
     sectorLabelFontFamily: fontFamily,
     sectorLabelFontSize,
     backgroundColor: themeColors.black,
+    errorContainer: {
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyCenter,
+      height: 430,
+    },
+    emptyContainer: {
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyCenter,
+      height: 430,
+    },
   };
 };
 

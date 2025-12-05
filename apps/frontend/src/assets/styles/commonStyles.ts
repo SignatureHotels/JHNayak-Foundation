@@ -15,6 +15,9 @@ export const useCommonStyles = () => {
     flexJustifyBetween: {
       justifyContent: 'space-between',
     },
+    flexJustifyCenter: {
+      justifyContent: 'center',
+    },
     flexAlignCenter: {
       alignItems: 'center',
     },

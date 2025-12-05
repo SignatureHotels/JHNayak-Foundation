@@ -48,19 +48,25 @@ export const formatPercentageFromDecimal = (
 
 /**
  * Formats a percentage change with appropriate sign
- * @param value - The percentage change value
+ * @param value - The percentage change value (can be a number or string)
  * @param decimals - Number of decimal places (default: 2)
  * @returns Formatted percentage change string (e.g., "+5.25%" or "-3.10%")
  */
 export const formatPercentageChange = (
-  value: number | null | undefined,
+  value: number | string | null | undefined,
   decimals = 2
 ): string => {
-  if (value === null || value === undefined || isNaN(value)) {
+  if (value === null || value === undefined) {
     return '0.00%';
   }
 
-  const sign = value >= 0 ? '+' : '';
-  return `${sign}${value.toFixed(decimals)}%`;
+  const numValue = typeof value === 'string' ? parseFloat(value) : value;
+
+  if (isNaN(numValue)) {
+    return '0.00%';
+  }
+
+  const sign = numValue >= 0 ? '+' : '';
+  return `${sign}${numValue.toFixed(decimals)}%`;
 };
 

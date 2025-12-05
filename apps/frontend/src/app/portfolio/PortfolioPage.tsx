@@ -41,7 +41,6 @@ const PortfolioPage = () => {
 
   const handleDeletePortfolio = () => {
     // Handle delete portfolio logic here
-    console.log('Portfolio deleted');
   };
 
   return (

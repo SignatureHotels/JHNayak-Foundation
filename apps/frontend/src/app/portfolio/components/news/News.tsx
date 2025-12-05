@@ -51,14 +51,7 @@ const News = () => {
               News
             </Typography>
           </Stack>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              padding: 2,
-            }}
-          >
+          <Box sx={styles.errorContainer}>
             <Typography variant="body2" color="error">
               Failed to load news
             </Typography>
@@ -79,14 +72,7 @@ const News = () => {
         </Stack>
         <Box sx={styles.newsList}>
           {sortedNews.length === 0 ? (
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                padding: 2,
-              }}
-            >
+            <Box sx={styles.emptyContainer}>
               <Typography variant="body2" color="textSecondary">
                 No news available
               </Typography>

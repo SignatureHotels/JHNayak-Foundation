@@ -8,15 +8,16 @@ export {
   formatCurrency,
   formatCurrencyCompact,
   formatCurrencyBillion,
+  formatCurrencyTrillion,
   formatAmount,
-} from './formatCurrency';
+} from './formater/formatCurrency';
 
 // Percentage formatting
 export {
   formatPercentage,
   formatPercentageFromDecimal,
   formatPercentageChange,
-} from './formatPercentage';
+} from './formater/formatPercentage';
 
 // Date formatting
 export {
@@ -25,11 +26,11 @@ export {
   formatTimeAgo,
   formatShortDate,
   formatLongDate,
-} from './formatDate';
+} from './formater/formatDate';
 
 // Time formatting
-export { formatTime, formatTimeLong } from './formatTime';
+export { formatTime, formatTimeLong } from './formater/formatTime';
 
 // Number formatting
-export { formatNumber, formatNumberSafe } from './formatNumber';
+export { formatNumber, formatNumberSafe } from './formater/formatNumber';
 

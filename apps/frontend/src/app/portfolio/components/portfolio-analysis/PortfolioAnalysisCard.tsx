@@ -1,19 +1,122 @@
-import { Box, IconButton, Paper, Typography } from '@mui/material';
-import { ReactNode } from 'react';
+import { Box, IconButton, Paper, Typography, Button } from '@mui/material';
+import { useState, useMemo } from 'react';
 import Icon from '@mdi/react';
-import { mdiContentCopy } from '@mdi/js';
+import { mdiContentCopy, mdiCheck } from '@mdi/js';
+import { PortfolioAiAnalysis } from '@ef-workspace/shared-utility';
 import { usePortfolioAnalysisCardStyles } from './PortfolioAnalysis.styles';
 
 interface PortfolioAnalysisCardProps {
   title: string;
-  content: ReactNode;
+  analysisData: PortfolioAiAnalysis[];
+  categoryType: 'QUALITY' | 'RISK';
+  emptyMessage?: string;
 }
 
 const PortfolioAnalysisCard = ({
   title,
-  content,
+  analysisData,
+  categoryType,
+  emptyMessage = 'No analysis available at this time.',
 }: PortfolioAnalysisCardProps) => {
   const styles = usePortfolioAnalysisCardStyles();
+  const [copied, setCopied] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  // Format API data into display points
+  const points = useMemo(() => {
+    return analysisData
+      .map((item) => {
+        const categoryName =
+          item.analysis_category?.replace(`${categoryType}:`, '').trim() || '';
+        const text = item.analysis_text || '';
+
+        if (!text.trim()) {
+          return null;
+        }
+
+        // Check if text already contains the heading
+        const headingPattern = `**Portfolio ${
+          categoryType === 'QUALITY' ? 'Quality' : 'Risk'
+        }:`;
+        if (text.includes(headingPattern)) {
+          // Text already has the heading, use it as is
+          return text;
+        }
+
+        // Format as: **Portfolio Quality/Risk: CategoryName**\nText
+        const heading = `**Portfolio ${
+          categoryType === 'QUALITY' ? 'Quality' : 'Risk'
+        }: ${categoryName}**`;
+        return `${heading}\n${text}`;
+      })
+      .filter((point): point is string => point !== null);
+  }, [analysisData, categoryType]);
+
+  const MAX_POINTS_TO_SHOW = 1;
+  const hasMorePoints = points.length > MAX_POINTS_TO_SHOW;
+  const displayedPoints = showAll
+    ? points
+    : points.slice(0, MAX_POINTS_TO_SHOW);
+
+  const handleCopy = async () => {
+    const textToCopy = points.join('\n\n');
+
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000); // Reset after 2 seconds
+    } catch (err) {
+      console.error('Failed to copy text:', err);
+    }
+  };
+
+  // Helper function to render point text with markdown-style bold
+  const renderPointText = (point: string) => {
+    // Split by ** to handle bold text, then split by newlines
+    const lines = point.split('\n');
+
+    return lines.map((line, lineIndex) => {
+      if (!line.trim()) {
+        return <br key={lineIndex} />;
+      }
+
+      // Split by ** to handle bold text
+      const parts = line.split(/(\*\*.*?\*\*)/g);
+      const renderedParts = parts.map((part, partIndex) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+          // Bold text
+          const boldText = part.slice(2, -2);
+          return (
+            <Typography
+              key={`${lineIndex}-${partIndex}`}
+              component="span"
+              variant="body1"
+              sx={{ ...styles.contentText, ...styles.boldText }}
+            >
+              {boldText}
+            </Typography>
+          );
+        }
+        // Regular text
+        return (
+          <Typography
+            key={`${lineIndex}-${partIndex}`}
+            component="span"
+            variant="body1"
+            sx={styles.contentText}
+          >
+            {part}
+          </Typography>
+        );
+      });
+
+      return (
+        <Box key={lineIndex} component="span" display="block">
+          {renderedParts}
+        </Box>
+      );
+    });
+  };
 
   return (
     <Paper elevation={0} sx={styles.root}>
@@ -27,18 +130,49 @@ const PortfolioAnalysisCard = ({
           </Typography>
         </Box>
         <Box>
-          <IconButton size="small" sx={styles.iconButton}>
-            <Icon path={mdiContentCopy} size={0.7} color={styles.iconColor} />
+          <IconButton
+            size="small"
+            sx={styles.iconButton}
+            onClick={handleCopy}
+            aria-label="Copy to clipboard"
+          >
+            <Icon
+              path={copied ? mdiCheck : mdiContentCopy}
+              size={0.7}
+              color={
+                copied ? styles.successColor || '#4caf50' : styles.iconColor
+              }
+            />
           </IconButton>
         </Box>
       </Box>
-      <Box>
-        {typeof content === 'string' ? (
+      <Box sx={styles.contentContainer}>
+        {points.length === 0 ? (
           <Typography variant="body1" sx={styles.contentText}>
-            {content}
+            {emptyMessage}
           </Typography>
         ) : (
-          content
+          <>
+            <Box sx={styles.pointsList}>
+              {displayedPoints.map((point, index) => (
+                <Box key={index} sx={styles.pointItem}>
+                  {renderPointText(point)}
+                </Box>
+              ))}
+            </Box>
+            {hasMorePoints && (
+              <Box sx={styles.showMoreContainer}>
+                <Button
+                  variant="text"
+                  size="small"
+                  onClick={() => setShowAll(!showAll)}
+                  sx={styles.showMoreButton}
+                >
+                  {showAll ? 'Show Less' : 'Show More'}
+                </Button>
+              </Box>
+            )}
+          </>
         )}
       </Box>
     </Paper>

@@ -8,8 +8,14 @@ import {
   PortfolioStocksDetails,
   PortfolioSummary,
   PortfolioAiAnalysis,
+  PortfolioStocksEvents,
+  StockMetricsDetails,
+  IndustryAverageMetricValues,
 } from '@ef-workspace/shared-utility';
-import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
+import {
+  SCHEMA_NAMES,
+  VIEW_NAMES,
+} from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { sql } from 'drizzle-orm';
 
@@ -117,6 +123,19 @@ export class PortfolioService {
     return portfolioSummary.rows;
   }
 
+  async getPortfolioStocksEvents(
+    portfolioId: number
+  ): Promise<PortfolioStocksEvents[]> {
+    this.checkPortfolioId(portfolioId);
+
+    const portfolioStocksEvents = await this.queryEngine
+      .executeSql<PortfolioStocksEvents>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
+    )} WHERE portfolio_id = ${portfolioId}`;
+
+    return portfolioStocksEvents.rows;
+  }
+
   async getPortfolioAiAnalysis(
     portfolioId: number
   ): Promise<PortfolioAiAnalysis[]> {
@@ -128,5 +147,35 @@ export class PortfolioService {
     )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioAiAnalysis.rows;
+  }
+
+  async getStocksMetricsDetails(
+    stockId: number
+  ): Promise<StockMetricsDetails[]> {
+    if (!stockId) {
+      throw new BadRequestException('Stock ID is required');
+    }
+
+    const stocksMetricsDetails = await this.queryEngine
+      .executeSql<StockMetricsDetails>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
+    )} WHERE stock_id = ${stockId}`;
+
+    return stocksMetricsDetails.rows;
+  }
+
+  async getIndustryAverageMetricValues(
+    sector: string
+  ): Promise<IndustryAverageMetricValues[]> {
+    if (!sector) {
+      throw new BadRequestException('Sector is required');
+    }
+
+    const industryAverageMetrics = await this.queryEngine
+      .executeSql<IndustryAverageMetricValues>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
+    )} WHERE sector = ${sector}`;
+
+    return industryAverageMetrics.rows;
   }
 }

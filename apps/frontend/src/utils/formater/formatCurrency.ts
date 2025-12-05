@@ -29,25 +29,33 @@ export const formatCurrency = (
 };
 
 /**
- * Formats a number as compact currency (e.g., $1.2k, $3.4M)
- * @param value - The number to format
+ * Formats a number as compact currency (e.g., $1.2k, $3.4M, $1.5T)
+ * @param value - The number to format (can be a number or string)
  * @param decimals - Number of decimal places for compact format (default: 1)
  * @returns Formatted compact currency string
  */
 export const formatCurrencyCompact = (
-  value: number | null | undefined,
+  value: number | string | null | undefined,
   decimals = 1
 ): string => {
-  if (value === null || value === undefined || isNaN(value)) {
+  if (value === null || value === undefined) {
     return '$0';
   }
 
-  if (value >= 1000000) {
-    return `$${(value / 1000000).toFixed(decimals)}M`;
-  } else if (value >= 1000) {
-    return `$${(value / 1000).toFixed(decimals)}k`;
+  const numValue = typeof value === 'string' ? parseFloat(value) : value;
+
+  if (isNaN(numValue)) {
+    return '$0';
   }
-  return `$${value.toFixed(decimals)}`;
+
+  if (numValue >= 1000000000000) {
+    return `$${(numValue / 1000000000000).toFixed(decimals)}T`;
+  } else if (numValue >= 1000000) {
+    return `$${(numValue / 1000000).toFixed(decimals)}M`;
+  } else if (numValue >= 1000) {
+    return `$${(numValue / 1000).toFixed(decimals)}k`;
+  }
+  return `$${numValue.toFixed(decimals)}`;
 };
 
 /**
@@ -57,13 +65,41 @@ export const formatCurrencyCompact = (
  * @returns Formatted currency string with 'b' suffix
  */
 export const formatCurrencyBillion = (
-  value: number | null | undefined,
+  value: number | string | null | undefined,
   decimals = 2
 ): string => {
-  if (value === null || value === undefined || isNaN(value)) {
+  if (value === null || value === undefined) {
     return '$0.00b';
   }
-  return `$${value.toFixed(decimals)}b`;
+
+  const numValue = typeof value === 'string' ? parseFloat(value) : value;
+
+  if (isNaN(numValue)) {
+    return '$0.00b';
+  }
+  return `$${numValue.toFixed(decimals)}b`;
+};
+
+/**
+ * Formats a number as currency with trillion suffix (e.g., $1.2T)
+ * @param value - The number to format (value is already in trillions, e.g., 1.2 for $1.2T)
+ * @param decimals - Number of decimal places (default: 2)
+ * @returns Formatted currency string with 'T' suffix
+ */
+export const formatCurrencyTrillion = (
+  value: number | string | null | undefined,
+  decimals = 2
+): string => {
+  if (value === null || value === undefined) {
+    return '$0.00T';
+  }
+
+  const numValue = typeof value === 'string' ? parseFloat(value) : value;
+
+  if (isNaN(numValue)) {
+    return '$0.00T';
+  }
+  return `$${numValue.toFixed(decimals)}T`;
 };
 
 /**

@@ -45,5 +45,9 @@ export const usePortfolioCardFlexStyles = () => {
       fontFamily: theme.typography.fontFamily,
       fontWeight: theme.typography.body2.fontWeight as number,
     },
+    titleSubtextStack: {
+      ...commonStyles.flexAlignCenter,
+      flexShrink: 0,
+    },
   };
 };

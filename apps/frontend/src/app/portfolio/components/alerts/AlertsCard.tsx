@@ -1,25 +1,26 @@
 import { mdiCircleSmall } from '@mdi/js';
 import Icon from '@mdi/react';
 import { Box, Stack, Typography } from '@mui/material';
-import { AlertData } from '../../utils/types';
+import { PortfolioStocksMarketAlerts } from '@ef-workspace/shared-utility';
 import { formatShortDate } from '../../../../utils';
 import { useAlertsCardStyles } from './Alerts.styles';
 
 interface AlertsCardProps {
-  alert: AlertData;
+  alert: PortfolioStocksMarketAlerts;
 }
 
 const AlertsCard = ({ alert }: AlertsCardProps) => {
   const styles = useAlertsCardStyles();
+  const dateString = alert.alert_date || alert.created_at || '';
 
   return (
     <Box sx={styles.root}>
       <Stack direction="row" sx={styles.headerStack}>
         <Typography variant="body2" color="textSecondary">
-          {alert.source}
+          {alert.source || ''}
         </Typography>
         <Typography variant="body2" color="textSecondary">
-          {formatShortDate(alert.date)}
+          {formatShortDate(dateString)}
         </Typography>
       </Stack>
       <Stack direction="row" sx={styles.titleStack}>
@@ -27,7 +28,7 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
           <Icon path={mdiCircleSmall} color={styles.iconColor} size={1} />
         </Box>
         <Typography variant="body1" color="whiteText">
-          {alert.title}
+          {alert.description || ''}
         </Typography>
       </Stack>
     </Box>

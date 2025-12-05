@@ -34,6 +34,16 @@ export const useNewsStyles = () => {
       msOverflowStyle: 'none',
       scrollbarWidth: 'none',
     },
+    errorContainer: {
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyCenter,
+      ...commonStyles.padding(2),
+    },
+    emptyContainer: {
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyCenter,
+      ...commonStyles.padding(2),
+    },
   };
 };
 

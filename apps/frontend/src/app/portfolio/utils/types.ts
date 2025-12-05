@@ -20,7 +20,6 @@ export interface ComparisonMetric {
 
 export interface NewsData {
   title: string;
-  source: string;
   date: Date;
   trend: 'positive' | 'negative' | 'neutral';
   url?: string;
@@ -38,6 +37,7 @@ export interface AlertData {
   source: string;
   date: Date;
   title: string;
+  url?: string;
 }
 
 export interface SectorAllocationData {
@@ -49,6 +49,7 @@ export interface PortfolioChartDataPoint {
   x: string;
   y: number;
   benchmark?: number;
+  drawdown?: number;
   event?: boolean;
 }
 
@@ -62,3 +63,9 @@ export interface PortfolioPeriodData {
 }
 
 export type PortfolioValueData = Record<Period, PortfolioPeriodData>;
+
+export interface FilterOptions {
+  sectors: string[];
+  sentiments: string[];
+  marketCaps: string[];
+}

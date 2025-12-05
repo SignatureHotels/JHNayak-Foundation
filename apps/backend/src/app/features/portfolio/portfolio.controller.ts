@@ -9,6 +9,9 @@ import {
   PortfolioStocksDetails,
   PortfolioSummary,
   PortfolioAiAnalysis,
+  PortfolioStocksEvents,
+  StockMetricsDetails,
+  IndustryAverageMetricValues,
 } from '@ef-workspace/shared-utility';
 
 @Controller('portfolio')
@@ -73,5 +76,26 @@ export class PortfolioController {
     @Param('portfolioId') portfolioId: number
   ): Promise<PortfolioAiAnalysis[]> {
     return this.portfolioService.getPortfolioAiAnalysis(portfolioId);
+  }
+
+  @Get('stocks-events/:portfolioId')
+  async getPortfolioStocksEvents(
+    @Param('portfolioId') portfolioId: number
+  ): Promise<PortfolioStocksEvents[]> {
+    return this.portfolioService.getPortfolioStocksEvents(portfolioId);
+  }
+
+  @Get('stocks-metrics-details/:stockId')
+  async getStocksMetricsDetails(
+    @Param('stockId') stockId: number
+  ): Promise<StockMetricsDetails[]> {
+    return this.portfolioService.getStocksMetricsDetails(stockId);
+  }
+
+  @Get('industry-average-metrics/:sector')
+  async getIndustryAverageMetricValues(
+    @Param('sector') sector: string
+  ): Promise<IndustryAverageMetricValues[]> {
+    return this.portfolioService.getIndustryAverageMetricValues(sector);
   }
 }

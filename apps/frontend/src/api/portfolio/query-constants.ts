@@ -5,4 +5,49 @@ export const PORTFOLIO_QUERY_KEYS = {
     'sector-wise-allocation',
     portfolioId,
   ],
+  PORTFOLIO_SUMMARY: (portfolioId: number) => [
+    'portfolio',
+    'summary',
+    portfolioId,
+  ],
+  PORTFOLIO_ALERTS: (portfolioId: number) => [
+    'portfolio',
+    'alerts',
+    portfolioId,
+  ],
+  PORTFOLIO_UPCOMING_EARNINGS: (portfolioId: number) => [
+    'portfolio',
+    'upcoming-earnings',
+    portfolioId,
+  ],
+  PORTFOLIO_BENCHMARK_DRAWDOWN_TREND: (portfolioId: number) => [
+    'portfolio',
+    'benchmark-drawdown-trend',
+    portfolioId,
+  ],
+  PORTFOLIO_AI_ANALYSIS: (portfolioId: number) => [
+    'portfolio',
+    'ai-analysis',
+    portfolioId,
+  ],
+  PORTFOLIO_STOCKS_EVENTS: (portfolioId: number) => [
+    'portfolio',
+    'stocks-events',
+    portfolioId,
+  ],
+  PORTFOLIO_STOCKS_DETAILS: (portfolioId: number) => [
+    'portfolio',
+    'stocks-details',
+    portfolioId,
+  ],
+  STOCKS_METRICS_DETAILS: (stockId: number) => [
+    'portfolio',
+    'stocks-metrics-details',
+    stockId,
+  ],
+  INDUSTRY_AVERAGE_METRIC_VALUES: (sector: string) => [
+    'portfolio',
+    'industry-average-metrics',
+    sector,
+  ],
 };

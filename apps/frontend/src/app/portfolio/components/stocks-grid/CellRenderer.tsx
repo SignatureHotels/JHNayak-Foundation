@@ -1,8 +1,8 @@
-import { Box, Typography, useTheme } from '@mui/material';
+import { Box, Typography, useTheme, Tooltip } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
-import { StockData } from '../../utils/types';
+import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { Flags, FlagIconMap } from '../../utils/constants';
 import {
   formatPercentageChange,
@@ -14,6 +14,7 @@ import {
   useCellRendererStyles,
   getSentimentTypographyStyles,
   getFlagTypographyStyles,
+  getTooltipPopperStyles,
 } from './StocksGrid.styles';
 
 const VOLUME_LEVELS = {
@@ -22,9 +23,30 @@ const VOLUME_LEVELS = {
   High: 'High',
 } as const;
 
+/**
+ * Converts volume_30d number to 'Low' | 'Medium' | 'High'
+ * Used for display formatting only
+ */
+const getVolumeLevel = (
+  volume: number | null | undefined
+): 'Low' | 'Medium' | 'High' => {
+  if (volume === null || volume === undefined) {
+    return 'Low';
+  }
+  // Adjust these thresholds based on your data distribution
+  if (volume < 1000000) {
+    return 'Low';
+  } else if (volume < 10000000) {
+    return 'Medium';
+  } else {
+    return 'High';
+  }
+};
+
 type CellRendererType = 'price' | 'sentiment' | 'flag' | 'checkbox' | 'volume';
 
-interface CellRendererProps extends ICellRendererParams<StockData> {
+interface CellRendererProps
+  extends ICellRendererParams<PortfolioStocksDetails> {
   cellType: CellRendererType;
 }
 
@@ -43,9 +65,10 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
         (sentimentValue > 0 && sentimentValue < 0.05) ||
         sentimentValue >= 0.35
       : false;
+  // For volume, convert number to display level
   const volumeValue =
     cellType === 'volume'
-      ? (value as keyof typeof VOLUME_LEVELS) || 'Low'
+      ? getVolumeLevel(value as number | null | undefined)
       : 'Low';
 
   // Call hooks at the top level
@@ -146,16 +169,74 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
 
     return (
       <Box sx={flagStyles.root}>
-        <Box sx={flagStyles.flagChip}>
-          <Icon
-            path={FlagIconMap[flagValue]}
-            size={1}
-            color={themeColors.flagFill}
-          />
-          <Typography variant="body2" sx={typographyStyles}>
-            {flagValue}
-          </Typography>
-        </Box>
+        <Tooltip
+          title={flagValue}
+          arrow
+          placement="top"
+          PopperProps={{
+            modifiers: [
+              {
+                name: 'preventOverflow',
+                enabled: true,
+                options: {
+                  boundary: 'clippingParents',
+                  padding: 8,
+                },
+              },
+              {
+                name: 'flip',
+                enabled: true,
+                options: {
+                  fallbackPlacements: [
+                    'top-start',
+                    'top-end',
+                    'bottom',
+                    'bottom-start',
+                  ],
+                },
+              },
+              {
+                name: 'offset',
+                enabled: true,
+                options: {
+                  offset: [0, 8],
+                },
+              },
+            ],
+            ...getTooltipPopperStyles(),
+          }}
+          slotProps={{
+            tooltip: {
+              sx: {
+                backgroundColor: themeColors.black,
+                color: themeColors.white,
+                border: `1px solid ${themeColors.flagFill}`,
+                fontSize: theme.typography.body2.fontSize,
+                padding: theme.spacing(1, 1.5),
+                maxWidth: 'min(400px, calc(100vw - 32px))',
+                whiteSpace: 'normal',
+                wordBreak: 'break-word',
+                boxSizing: 'border-box',
+              },
+            },
+            arrow: {
+              sx: {
+                color: themeColors.flagFill,
+              },
+            },
+          }}
+        >
+          <Box sx={flagStyles.flagChip}>
+            <Icon
+              path={FlagIconMap[flagValue]}
+              size={1}
+              color={themeColors.flagFill}
+            />
+            <Typography variant="body2" sx={typographyStyles}>
+              {flagValue}
+            </Typography>
+          </Box>
+        </Tooltip>
       </Box>
     );
   }

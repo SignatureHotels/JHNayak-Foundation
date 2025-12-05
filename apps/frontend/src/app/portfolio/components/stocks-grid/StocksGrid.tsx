@@ -1,55 +1,69 @@
-import { useState, useRef, lazy, Suspense } from 'react';
+import { useState, useRef, lazy, Suspense, useMemo, useEffect } from 'react';
+import { ColDef, ICellRendererParams } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
-import {
-  ModuleRegistry,
-  AllCommunityModule,
-  ColDef,
-  themeMaterial,
-  colorSchemeDark,
-  ICellRendererParams,
-} from 'ag-grid-community';
-import { StockData } from '../../utils/types';
-import { stocksData } from '../../dummy-data/stocks-data';
+import { useNavigate } from 'react-router';
 import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
 import { formatNumber, formatCurrency } from '../../../../utils';
 import { CellRenderer } from './';
+import FilterStocks from './FilterStocks';
 import {
   SectionHeader,
   LoadingFallbackComponents,
 } from '../../../../components';
-import { Box, Button, useTheme, alpha } from '@mui/material';
+import { CommonGrid } from '../../../../components/common-grid';
+import { Box, Button, Typography } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiCompareHorizontal } from '@mdi/js';
 import { useStocksGridStyles } from './StocksGrid.styles';
+import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import { StockData, FilterOptions } from '../../utils/types';
 
 interface StocksGridProps {
-  data?: StockData[];
+  data?: PortfolioStocksDetails[];
 }
 
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
 );
 
-ModuleRegistry.registerModules([AllCommunityModule]);
+// Company cell renderer component using API types directly
+const CompanyCellRenderer = (
+  params: ICellRendererParams<PortfolioStocksDetails>
+) => {
+  const navigate = useNavigate();
+  const styles = useStocksGridStyles();
+
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent row selection
+    if (params.data?.ticker) {
+      navigate(
+        `/stock-analysis/insights?ticker=${encodeURIComponent(
+          params.data.ticker
+        )}`
+      );
+    }
+  };
+
+  return (
+    <Typography
+      variant="body1"
+      sx={styles.companyLink}
+      onClick={handleClick}
+      component="span"
+    >
+      {params.value}
+    </Typography>
+  );
+};
 
 const getColumnDefs = (
-  styles: ReturnType<typeof useStocksGridStyles>
-): ColDef<StockData>[] => [
-  {
-    checkboxSelection: false,
-    headerCheckboxSelection: false,
-    headerName: '',
-    width: styles.checkboxColumnWidth,
-    pinned: 'left',
-    lockPosition: true,
-    suppressMovable: true,
-    cellStyle: styles.checkboxCell,
-    headerStyle: styles.checkboxHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
-      <CellRenderer {...params} cellType="checkbox" />
-    ),
-  },
+  styles: ReturnType<typeof useStocksGridStyles>,
+  CompanyCellRendererComponent: React.ComponentType<
+    ICellRendererParams<PortfolioStocksDetails>
+  >
+): ColDef<PortfolioStocksDetails>[] => [
   {
     field: 'ticker',
     headerName: 'Ticker',
@@ -59,12 +73,13 @@ const getColumnDefs = (
     headerStyle: styles.tickerHeader,
   },
   {
-    field: 'company',
+    field: 'company_name',
     headerName: 'Company',
     flex: 2,
     minWidth: 200,
     cellStyle: styles.companyCell,
     headerStyle: styles.companyHeader,
+    cellRenderer: CompanyCellRendererComponent,
   },
   {
     field: 'quantity',
@@ -80,7 +95,7 @@ const getColumnDefs = (
     },
   },
   {
-    field: 'lastPrice',
+    field: 'last_price_usd',
     headerName: 'Last',
     flex: 1,
     minWidth: 60,
@@ -92,7 +107,7 @@ const getColumnDefs = (
     },
   },
   {
-    field: 'value',
+    field: 'value_usd',
     headerName: 'Value',
     flex: 1,
     minWidth: 100,
@@ -104,13 +119,13 @@ const getColumnDefs = (
     },
   },
   {
-    field: 'dailyChange',
+    field: 'day_price_change_pct',
     headerName: 'Day',
     flex: 1,
     minWidth: 90,
     cellStyle: styles.centeredCell,
     headerStyle: styles.centeredHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
+    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
       <CellRenderer {...params} cellType="price" />
     ),
   },
@@ -121,79 +136,179 @@ const getColumnDefs = (
     minWidth: 60,
     cellStyle: styles.centeredCell,
     headerStyle: styles.centeredHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
+    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
       <CellRenderer {...params} cellType="volume" />
     ),
   },
   {
-    field: 'sentiment',
+    field: 'sentiment_score',
     headerName: 'Sentiment',
     flex: 1,
     minWidth: 60,
     hide: false,
     cellStyle: styles.centeredCell,
     headerStyle: styles.centeredHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
+    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
       <CellRenderer {...params} cellType="sentiment" />
     ),
   },
   {
-    field: 'flag',
+    field: 'stock_flags',
     headerName: 'Flag',
     flex: 1,
     cellStyle: styles.flagCell,
     headerStyle: styles.flagHeader,
-    cellRenderer: (params: ICellRendererParams<StockData>) => (
+    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
       <CellRenderer {...params} cellType="flag" />
     ),
     minWidth: 210,
   },
 ];
 
-const StocksGrid = ({ data = stocksData }: StocksGridProps) => {
-  const theme = useTheme();
+const StocksGrid = ({ data: propData }: StocksGridProps) => {
   const styles = useStocksGridStyles();
-  const columnDefs = getColumnDefs(styles);
+  const columnDefs = getColumnDefs(styles, CompanyCellRenderer);
 
-  const headerFontSize =
-    typeof theme.typography.body2.fontSize === 'string'
-      ? parseInt(theme.typography.body2.fontSize, 10)
-      : 14;
-  const bodyFontSize =
-    typeof theme.typography.body1.fontSize === 'string'
-      ? parseInt(theme.typography.body1.fontSize, 10)
-      : 16;
+  // Fetch real data from API using API types directly
+  const { data: apiData, isLoading, error } = usePortfolioStocksDetails(1);
 
-  const myTheme = themeMaterial.withPart(colorSchemeDark).withParams({
-    textColor: themeColors.white,
-    headerTextColor: themeColors.white,
-    backgroundColor: themeColors.grey1,
-    borderWidth: 0,
-    headerFontSize: headerFontSize,
-    fontSize: bodyFontSize,
-    fontFamily: theme.typography.fontFamily || 'Golos Text, sans-serif',
-    headerRowBorder: { width: 1, color: alpha(themeColors.white, 0.1) },
-    headerColumnBorder: { width: 1, color: alpha(themeColors.white, 0.1) },
-    rowHoverColor: themeColors.grey2,
-    rowBorder: { width: 0 },
-    cellHorizontalPadding: 0,
+  // Filter state - will be used for filtering functionality
+  const [filters, setFilters] = useState<FilterOptions>({
+    sectors: [],
+    sentiments: [],
+    marketCaps: [],
   });
 
-  const gridRef = useRef<AgGridReact<StockData>>(null);
+  // Helper function to convert sentiment_score to sentiment category
+  const getSentimentCategory = (
+    sentimentScore?: number | null,
+    sentimentLabel?: string | null
+  ): 'Bullish' | 'Neutral' | 'Bearish' => {
+    // First try to use sentiment_label if available
+    if (sentimentLabel) {
+      const lower = sentimentLabel.toLowerCase();
+      if (lower.includes('bullish') || lower.includes('positive')) {
+        return 'Bullish';
+      }
+      if (lower.includes('bearish') || lower.includes('negative')) {
+        return 'Bearish';
+      }
+    }
+
+    // Fall back to sentiment_score
+    if (sentimentScore === null || sentimentScore === undefined) {
+      return 'Neutral';
+    }
+
+    if (sentimentScore > 0.1) {
+      return 'Bullish';
+    } else if (sentimentScore < -0.1) {
+      return 'Bearish';
+    }
+    return 'Neutral';
+  };
+
+  // Deduplicate stocks by ticker and use API data directly
+  const baseStocksData = useMemo<PortfolioStocksDetails[]>(() => {
+    if (propData) {
+      return propData; // Use prop data if provided
+    }
+    if (!apiData || apiData.length === 0) {
+      return [];
+    }
+    // Deduplicate by ticker - use a Map to keep only the first occurrence
+    const uniqueStocksMap = new Map<string, PortfolioStocksDetails>();
+    apiData.forEach((item) => {
+      const ticker = item.ticker || '';
+      if (ticker && !uniqueStocksMap.has(ticker)) {
+        uniqueStocksMap.set(ticker, item);
+      }
+    });
+    return Array.from(uniqueStocksMap.values());
+  }, [apiData, propData]);
+
+  // Apply filters to stocks data
+  const stocksData = useMemo<PortfolioStocksDetails[]>(() => {
+    if (!baseStocksData || baseStocksData.length === 0) {
+      return [];
+    }
+
+    // If no filters are selected, return all data
+    const hasActiveFilters =
+      filters.sectors.length > 0 ||
+      filters.sentiments.length > 0 ||
+      filters.marketCaps.length > 0;
+
+    if (!hasActiveFilters) {
+      return baseStocksData;
+    }
+
+    return baseStocksData.filter((stock) => {
+      // Filter by sector
+      if (filters.sectors.length > 0) {
+        const stockSector = stock.sector;
+        if (!stockSector || !filters.sectors.includes(stockSector)) {
+          return false;
+        }
+      }
+
+      // Filter by sentiment
+      if (filters.sentiments.length > 0) {
+        const sentimentCategory = getSentimentCategory(
+          stock.sentiment_score,
+          stock.sentiment_label || undefined
+        );
+        if (!filters.sentiments.includes(sentimentCategory)) {
+          return false;
+        }
+      }
+
+      // Filter by market cap (if market_cap field exists in data)
+      // Note: PortfolioStocksDetails doesn't have market_cap field currently
+      // This filter will work once market cap data is available in the API
+      if (filters.marketCaps.length > 0) {
+        // For now, if market cap filter is selected but no market cap data available, skip this filter
+        // TODO: Add market cap filtering when market_cap field is available in PortfolioStocksDetails
+        // const stockMarketCap = (stock as any).market_cap_category_name;
+        // if (!stockMarketCap || !filters.marketCaps.includes(stockMarketCap)) {
+        //   return false;
+        // }
+      }
+
+      return true;
+    });
+  }, [baseStocksData, filters]);
+
+  const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
   const [selectedRowsCount, setSelectedRowsCount] = useState(0);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
-  const [selectedStocks, setSelectedStocks] = useState<StockData[]>([]);
+  const [selectedStocks, setSelectedStocks] = useState<
+    PortfolioStocksDetails[]
+  >([]);
+
+  // Clear grid selections and refresh when filters are reset
+  useEffect(() => {
+    const hasActiveFilters =
+      filters.sectors.length > 0 ||
+      filters.sentiments.length > 0 ||
+      filters.marketCaps.length > 0;
+
+    // If filters are cleared (reset), clear grid selections and scroll to top
+    if (!hasActiveFilters && gridRef.current?.api) {
+      gridRef.current.api.deselectAll();
+      gridRef.current.api.ensureIndexVisible(0, 'top');
+    }
+  }, [filters]);
 
   const onSelectionChanged = () => {
-    const selectedRows = gridRef.current?.api.getSelectedRows() || [];
+    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
     setSelectedRowsCount(selectedRows.length);
   };
 
   const handleCompare = () => {
-    const selectedRows = gridRef.current?.api.getSelectedRows() || [];
+    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
     if (selectedRows.length < 2) {
       // You can show a toast/alert here
-      console.log('Please select at least 2 stocks to compare');
       return;
     }
     setSelectedStocks(selectedRows);
@@ -205,6 +320,34 @@ const StocksGrid = ({ data = stocksData }: StocksGridProps) => {
     setSelectedStocks([]);
   };
 
+  if (isLoading) {
+    return (
+      <CardLayout variant="grey" sx={styles.cardLayout}>
+        <Box sx={styles.headerContainer}>
+          <SectionHeader title="Stocks" innerHeader />
+        </Box>
+        <Box sx={styles.loadingContainer}>
+          <LoadingFallbackComponents />
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <CardLayout variant="grey" sx={styles.cardLayout}>
+        <Box sx={styles.headerContainer}>
+          <SectionHeader title="Stocks" innerHeader />
+        </Box>
+        <Box sx={styles.errorContainer}>
+          <Typography variant="body2" color="error">
+            Failed to load stocks data
+          </Typography>
+        </Box>
+      </CardLayout>
+    );
+  }
+
   return (
     <CardLayout variant="grey" sx={styles.cardLayout}>
       <Box sx={styles.headerContainer}>
@@ -212,49 +355,64 @@ const StocksGrid = ({ data = stocksData }: StocksGridProps) => {
           title="Stocks"
           innerHeader
           rightComponent={
-            <Button
-              startIcon={
-                <Icon
-                  path={mdiCompareHorizontal}
-                  size={1}
-                  color={themeColors.textSecondary}
-                />
-              }
-              sx={styles.compareButton}
-              variant="contained"
-              color="fairButton"
-              size="small"
-              onClick={handleCompare}
-              disabled={selectedRowsCount < 2}
-            >
-              Compare Stocks
-            </Button>
+            <Box sx={styles.headerActions}>
+              <FilterStocks onFilterChange={setFilters} />
+              <Button
+                startIcon={
+                  <Icon
+                    path={mdiCompareHorizontal}
+                    size={1}
+                    color={themeColors.textSecondary}
+                  />
+                }
+                sx={styles.compareButton}
+                variant="contained"
+                color="fairButton"
+                size="small"
+                onClick={handleCompare}
+                disabled={selectedRowsCount < 2}
+              >
+                Compare Stocks
+              </Button>
+            </Box>
           }
         />
       </Box>
-      <Box sx={styles.gridContainer}>
-        <style>{styles.agGridCustomStyles}</style>
-        <AgGridReact<StockData>
-          ref={gridRef}
-          rowModelType="clientSide"
-          rowData={data}
-          columnDefs={columnDefs}
-          containerStyle={styles.gridContainerStyle}
-          theme={myTheme}
-          rowSelection="multiple"
-          onSelectionChanged={onSelectionChanged}
-          suppressRowClickSelection={true}
-          domLayout="normal"
-          rowHeight={56}
-          headerHeight={48}
-        />
-      </Box>
-      {compareModalOpen && (
+      <CommonGrid
+        ref={gridRef}
+        rowModelType="clientSide"
+        rowData={stocksData}
+        columnDefs={columnDefs}
+        gridContainerStyle={styles.gridContainerStyle}
+        customStyles={styles.agGridCustomStyles}
+        rowSelection={{
+          mode: 'multiRow',
+          enableClickSelection: false,
+          checkboxes: true,
+          headerCheckbox: true,
+        }}
+        onSelectionChanged={onSelectionChanged}
+        domLayout="normal"
+        height={styles.gridContainerStyle.height}
+      />
+      {compareModalOpen && selectedStocks.length > 0 && (
         <Suspense fallback={<LoadingFallbackComponents />}>
           <CompareStocksModal
             open={compareModalOpen}
             onClose={handleCloseModal}
-            selectedStocks={selectedStocks}
+            selectedStocks={selectedStocks.map(
+              (stock): StockData => ({
+                ticker: stock.ticker || '',
+                company: stock.company_name || '',
+                quantity: stock.quantity || 0,
+                lastPrice: stock.last_price_usd || 0,
+                value: stock.value_usd || 0,
+                dailyChange: stock.day_price_change_pct || 0,
+                volume_30d: 'Low' as const, // Volume level not needed for comparison
+                sentiment: stock.sentiment_score || 0,
+                flag: stock.stock_flags || '',
+              })
+            )}
           />
         </Suspense>
       )}

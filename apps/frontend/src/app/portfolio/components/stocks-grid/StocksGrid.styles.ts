@@ -14,6 +14,10 @@ export const useStocksGridStyles = () => {
     headerContainer: {
       ...commonStyles.mb(2),
     },
+    headerActions: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+    },
     compareButton: {
       '& .MuiSvgIcon-root': {
         color: themeColors.textSecondary,
@@ -22,26 +26,12 @@ export const useStocksGridStyles = () => {
     gridContainer: {
       width: '100%',
     },
-    checkboxCell: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...commonStyles.paddingY(1),
-      borderRight: 'none',
-    },
-    checkboxHeader: {
-      ...commonStyles.paddingY(1),
-      textAlign: 'center' as const,
-      borderRight: 'none',
-    },
     tickerCell: {
       ...commonStyles.paddingX(1),
-      borderLeft: 'none',
     },
     tickerHeader: {
       ...commonStyles.paddingX(1),
       textAlign: 'center' as const,
-      borderLeft: 'none',
     },
     companyCell: {
       ...commonStyles.paddingX(1.5),
@@ -49,6 +39,16 @@ export const useStocksGridStyles = () => {
     companyHeader: {
       ...commonStyles.paddingX(1.5),
       textAlign: 'center' as const,
+    },
+    companyLink: {
+      color: themeColors.white,
+      cursor: 'pointer',
+      textDecoration: 'none',
+      '&:hover': {
+        color: themeColors.lightBlue,
+        textDecoration: 'underline',
+      },
+      transition: 'color 0.2s ease, text-decoration 0.2s ease',
     },
     numericCell: {
       ...commonStyles.paddingX(1),
@@ -76,22 +76,19 @@ export const useStocksGridStyles = () => {
       height: theme.spacing(62.5), // 500px = 62.5 * 8px
       width: '100%',
     },
-    checkboxColumnWidth: (() => {
-      const spacingValue = theme.spacing(6.25); // 50px = 6.25 * 8px
-      return typeof spacingValue === 'string'
-        ? parseInt(spacingValue, 10)
-        : spacingValue;
-    })(),
-    agGridCustomStyles: `
-      .ag-theme-material .ag-pinned-left-cols-container .ag-header-cell:first-child,
-      .ag-theme-material .ag-pinned-left-cols-container .ag-cell:first-child {
-        border-right: none !important;
-      }
-      .ag-theme-material .ag-center-cols-container .ag-header-cell:first-child,
-      .ag-theme-material .ag-center-cols-container .ag-cell:first-child {
-        border-left: none !important;
-      }
-    `,
+    agGridCustomStyles: '',
+    loadingContainer: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: theme.spacing(62.5), // 500px = 62.5 * 8px
+    },
+    errorContainer: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: theme.spacing(62.5), // 500px = 62.5 * 8px
+    },
   };
 };
 
@@ -195,6 +192,12 @@ export const useCellRendererStyles = (
         justifyContent: 'center',
         ...commonStyles.paddingX(1.5),
         ...commonStyles.paddingY(0.5),
+        cursor: 'pointer',
+        transition: 'border-color 0.2s ease, background-color 0.2s ease',
+        '&:hover': {
+          borderColor: alpha(themeColors.flagFill, 0.8),
+          backgroundColor: alpha(themeColors.flagFill, 0.1),
+        },
       },
       textOverflow: {
         overflow: 'hidden',
@@ -277,3 +280,101 @@ export const getFlagTypographyStyles = (
   color: themeColors.flagFill,
   ...textOverflow,
 });
+
+export const getTooltipPopperStyles = () => ({
+  style: {
+    maxWidth: 'min(400px, calc(100vw - 32px))',
+  },
+});
+
+export const useFilterStocksStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    container: {
+      position: 'relative' as const,
+      display: 'inline-block',
+    },
+    filterButton: {
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1),
+      minWidth: 'auto',
+      textTransform: 'none' as const,
+      fontWeight: theme.typography.fontWeightMedium,
+    },
+    chevronIcon: (isOpen: boolean) => ({
+      transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+      transition: 'transform 0.2s ease',
+    }),
+    dropdown: {
+      position: 'absolute' as const,
+      top: '100%',
+      right: 0,
+      marginTop: theme.spacing(1),
+      zIndex: 1000,
+      minWidth: 400,
+      maxWidth: 'calc(100vw - 32px)',
+    },
+    dropdownContent: {
+      width: '100%',
+      boxShadow: `0 4px 12px ${alpha(themeColors.black, 0.3)}`,
+    },
+    section: {
+      ...commonStyles.mb(2),
+      '&:last-of-type': {
+        marginBottom: 0,
+      },
+    },
+    sectionTitle: {
+      color: themeColors.white,
+      fontWeight: theme.typography.fontWeightMedium,
+      ...commonStyles.mb(1.5),
+      fontSize: theme.typography.body2.fontSize,
+    },
+    optionsGrid: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, 1fr)',
+      gap: theme.spacing(1),
+    },
+    optionItem: {
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
+    },
+    checkbox: {
+      padding: theme.spacing(0.5),
+      color: themeColors.white,
+      '&.Mui-checked': {
+        color: themeColors.green,
+      },
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.1),
+      },
+    },
+    optionLabel: {
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: alpha(themeColors.white, 0.1),
+      ...commonStyles.my(2),
+    },
+    resetContainer: {
+      display: 'flex',
+      justifyContent: 'flex-end',
+      ...commonStyles.mt(2),
+      ...commonStyles.paddingTop(2),
+      borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    },
+    resetButton: {
+      color: themeColors.white,
+      textTransform: 'none' as const,
+      padding: theme.spacing(0.5, 1.5),
+      minWidth: 'auto',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.1),
+      },
+    },
+  };
+};

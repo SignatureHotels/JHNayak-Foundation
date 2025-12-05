@@ -31,7 +31,7 @@ export const COMPONENT_COLORS = {
 } as const;
 
 export const COMPONENT_LABELS = {
-  CHATROOM_LISTENING: 'Chatroom Listening',
+  CHATROOM_LISTENING: 'Portfolio',
   SEARCH_STOCK: 'Search Stock',
   FILTER: 'Filter',
   CLEAR_FILTERS: 'Clear Filters',
