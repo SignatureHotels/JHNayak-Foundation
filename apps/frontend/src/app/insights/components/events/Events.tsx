@@ -6,8 +6,15 @@ import { SectionHeader } from '../../../../components/section-header';
 import { EventCard } from './';
 import { useEventsStyles } from './Events.styles';
 
-const Events = () => {
+interface EventsProps {
+  stockId: number;
+}
+
+const Events = ({ stockId }: EventsProps) => {
   const styles = useEventsStyles();
+
+  // TODO: Replace mock data with API call using stockId
+  // const { data: events = [] } = useStockEvents(stockId);
 
   return (
     <CardLayout variant="black" sx={styles.container}>

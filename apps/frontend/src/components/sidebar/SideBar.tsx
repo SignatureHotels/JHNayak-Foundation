@@ -1,5 +1,5 @@
 import { Box, IconButton, Typography } from '@mui/material';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import Icon from '@mdi/react';
 import {
   mdiChartPieOutline,
@@ -64,10 +64,17 @@ const SideBar = () => {
   const styles = useSidebarStyles();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { isCollapsed, setIsCollapsed } = useSidebar();
 
   const handleItemClick = (path: string) => {
-    navigate(path);
+    // Preserve ticker parameter when switching tabs
+    const ticker = searchParams.get('ticker');
+    if (ticker) {
+      navigate(`${path}?ticker=${encodeURIComponent(ticker)}`);
+    } else {
+      navigate(path);
+    }
   };
 
   const handleCollapse = () => {

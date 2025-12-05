@@ -12,7 +12,11 @@ import {
 } from '../../mock-data/insights-chart-data';
 import { useInsightsChartStyles } from './InsightsChart.styles';
 
-const InsightsChart = () => {
+interface InsightsChartProps {
+  stockId: number;
+}
+
+const InsightsChart = ({ stockId }: InsightsChartProps) => {
   const theme = useTheme();
   const styles = useInsightsChartStyles();
   const [showForex, setShowForex] = useState(true);
@@ -20,6 +24,8 @@ const InsightsChart = () => {
   const [showPeer, setShowPeer] = useState(false);
   const [showMarketIndex, setShowMarketIndex] = useState(false);
 
+  // TODO: Replace mock data with API call using stockId
+  // const { data: chartData } = useStockInsightsChart(stockId);
   const data: InsightsChartData = insightsChartData;
   const { data: chartData } = data;
 

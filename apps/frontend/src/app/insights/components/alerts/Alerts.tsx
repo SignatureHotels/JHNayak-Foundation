@@ -6,8 +6,15 @@ import { SectionHeader } from '../../../../components/section-header';
 import { AlertCard } from './';
 import { useAlertsStyles } from './Alerts.styles';
 
-const Alerts = () => {
+interface AlertsProps {
+  stockId: number;
+}
+
+const Alerts = ({ stockId }: AlertsProps) => {
   const styles = useAlertsStyles();
+
+  // TODO: Replace mock data with API call using stockId
+  // const { data: alerts = [] } = useStockAlerts(stockId);
 
   return (
     <CardLayout variant="black" sx={styles.container}>

@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Box, Button } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
 import CommonContainer from '../common-container/CommonContainer';
 import { useNavigationTabStyles } from './NavigationTab.styles';
 import { LoadingFallbackComponents } from '../loading-fallback';
+import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 
 // Lazy load conditionally rendered components
 const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
@@ -22,6 +23,31 @@ const NavigationTab = () => {
 
   const isResearchCopilot = location.pathname === '/research-copilot';
 
+  // Fetch portfolio stocks to get first stock ticker
+  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
+
+  // Get first stock ticker for Stock Analysis navigation
+  const firstStockTicker = useMemo(() => {
+    if (!portfolioStocks || portfolioStocks.length === 0) {
+      return null;
+    }
+    return portfolioStocks[0]?.ticker || null;
+  }, [portfolioStocks]);
+
+  const handleStockAnalysisClick = () => {
+    // If we have a first stock ticker, navigate with it
+    if (firstStockTicker) {
+      navigate(
+        `/stock-analysis/insights?ticker=${encodeURIComponent(
+          firstStockTicker
+        )}`
+      );
+    } else {
+      // Fallback to insights without ticker (will default to stockId=1)
+      navigate('/stock-analysis/insights');
+    }
+  };
+
   return (
     <Box sx={styles.root}>
       <CommonContainer>
@@ -34,10 +60,16 @@ const NavigationTab = () => {
                   ? location.pathname.startsWith('/stock-analysis')
                   : location.pathname === route.path;
 
+              // Special handling for Stock Analysis button
+              const handleClick =
+                route.path === '/stock-analysis/insights'
+                  ? handleStockAnalysisClick
+                  : () => navigate(route.path);
+
               return (
                 <Button
                   key={route.path}
-                  onClick={() => navigate(route.path)}
+                  onClick={handleClick}
                   sx={{
                     ...styles.tabButton,
                     ...(isActive

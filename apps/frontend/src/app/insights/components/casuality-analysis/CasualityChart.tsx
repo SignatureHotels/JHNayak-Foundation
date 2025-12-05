@@ -11,12 +11,19 @@ import {
 } from '../../mock-data/casuality-chart-data';
 import { useCasualityChartStyles } from './CasualityChart.styles';
 
-const CasualityChart = () => {
+interface CasualityChartProps {
+  stockId: number;
+}
+
+const CasualityChart = ({ stockId }: CasualityChartProps) => {
   const theme = useTheme();
   const styles = useCasualityChartStyles();
   const [showCausality1, setShowCausality1] = useState(true);
   const [showCausality2, setShowCausality2] = useState(true);
   const [showCausality3, setShowCausality3] = useState(false);
+
+  // TODO: Replace mock data with API call using stockId
+  // const { data: chartData } = useStockCasualityChart(stockId);
 
   const data: CasualityChartData = casualityChartData;
   const { data: chartData } = data;

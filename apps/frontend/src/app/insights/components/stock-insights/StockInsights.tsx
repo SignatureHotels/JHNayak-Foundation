@@ -5,21 +5,28 @@ import { CorrelationHeatmap } from '../correlation-heatmap';
 import { VolatilityBenchmark } from '../volatility-benchmark';
 import { StockInsightsHeaderCard } from './';
 import { useStockInsightsStyles } from './StockInsights.styles';
+import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 
-const StockInsights = () => {
+interface StockInsightsProps {
+  stockId: number;
+  ticker?: string;
+  stockData?: PortfolioStocksDetails | null;
+}
+
+const StockInsights = ({ stockId, ticker, stockData }: StockInsightsProps) => {
   const styles = useStockInsightsStyles();
 
   return (
     <Box sx={styles.container}>
-      <StockInsightsHeaderCard />
+      <StockInsightsHeaderCard stockId={stockId} ticker={ticker} stockData={stockData} />
 
-      <InsightsChart />
+      <InsightsChart stockId={stockId} />
 
-      <VolatilityOverviewChart />
+      <VolatilityOverviewChart stockId={stockId} />
 
       <Box sx={styles.bottomChartsContainer}>
-        <CorrelationHeatmap />
-        <VolatilityBenchmark />
+        <CorrelationHeatmap stockId={stockId} />
+        <VolatilityBenchmark stockId={stockId} />
       </Box>
     </Box>
   );
