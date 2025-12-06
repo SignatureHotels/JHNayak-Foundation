@@ -50,4 +50,13 @@ export const PORTFOLIO_QUERY_KEYS = {
     'industry-average-metrics',
     sector,
   ],
+  UPDATE_PORTFOLIO_STOCK_QUANTITY: (
+    portfolioId: number,
+    stockId: number
+  ) => [
+    'portfolio',
+    'update-stock-quantity',
+    portfolioId,
+    stockId,
+  ],
 };

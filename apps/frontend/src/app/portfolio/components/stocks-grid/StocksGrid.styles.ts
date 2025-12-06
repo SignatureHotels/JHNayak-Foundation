@@ -89,6 +89,46 @@ export const useStocksGridStyles = () => {
       alignItems: 'center',
       height: theme.spacing(62.5), // 500px = 62.5 * 8px
     },
+    editableQuantityContainer: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(0.5),
+      height: '100%',
+      width: '100%',
+    },
+    editableQuantityInput: {
+      '& .MuiOutlinedInput-root': {
+        backgroundColor: alpha(themeColors.grey2, 0.5),
+        border: `1px solid ${alpha(themeColors.lightBlue, 0.5)}`,
+        borderRadius: theme.spacing(0.5),
+        '& fieldset': {
+          border: 'none',
+        },
+        '&:hover fieldset': {
+          border: 'none',
+        },
+        '&.Mui-focused fieldset': {
+          border: 'none',
+        },
+        '& input': {
+          color: themeColors.white,
+          textAlign: 'right',
+          padding: theme.spacing(0.5, 1),
+        },
+      },
+    },
+    editableQuantityLoader: {
+      color: themeColors.lightBlue,
+    },
+    editableQuantityDisplay: {
+      cursor: 'pointer',
+      padding: theme.spacing(0.5, 1),
+      borderRadius: theme.spacing(0.5),
+      transition: 'background-color 0.2s ease',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+    },
   };
 };
 

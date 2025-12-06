@@ -6,6 +6,7 @@ import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
 import { formatNumber, formatCurrency } from '../../../../utils';
 import { CellRenderer } from './';
+import EditableQuantityCell from './EditableQuantityCell';
 import FilterStocks from './FilterStocks';
 import {
   SectionHeader,
@@ -89,10 +90,8 @@ const getColumnDefs = (
     hide: false,
     cellStyle: styles.numericCell,
     headerStyle: styles.numericHeader,
-    valueFormatter: (params) => {
-      if (params.value == null) return '';
-      return formatNumber(params.value);
-    },
+    cellRenderer: EditableQuantityCell,
+    editable: false, // We handle editing through the custom cell renderer
   },
   {
     field: 'last_price_usd',

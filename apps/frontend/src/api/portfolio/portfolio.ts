@@ -11,6 +11,8 @@ import {
   PortfolioStocksDetails,
   StockMetricsDetails,
   IndustryAverageMetricValues,
+  UpdatePortfolioStockQuantityRequest,
+  UpdatePortfolioStockQuantityResponse,
 } from '@ef-workspace/shared-utility';
 
 export const getPortfolioNews = async (
@@ -119,6 +121,19 @@ export const getIndustryAverageMetricValues = async (
 ): Promise<IndustryAverageMetricValues[]> => {
   const response = await apiClient.get<IndustryAverageMetricValues[]>(
     `/portfolio/industry-average-metrics/${encodeURIComponent(sector)}`
+  );
+  return response.data;
+};
+
+export const updatePortfolioStockQuantity = async (
+  apiClient: AxiosInstance,
+  portfolioId: number,
+  stockId: number,
+  updateRequest: UpdatePortfolioStockQuantityRequest
+): Promise<UpdatePortfolioStockQuantityResponse> => {
+  const response = await apiClient.put<UpdatePortfolioStockQuantityResponse>(
+    `/portfolio/stocks/${portfolioId}/${stockId}/quantity`,
+    updateRequest
   );
   return response.data;
 };

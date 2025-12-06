@@ -1,4 +1,11 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Put,
+  Body,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { PortfolioService } from './portfolio.service';
 import {
   PortfolioSectorWiseStocksAllocation,
@@ -12,6 +19,10 @@ import {
   PortfolioStocksEvents,
   StockMetricsDetails,
   IndustryAverageMetricValues,
+} from '@ef-workspace/shared-utility';
+import type {
+  UpdatePortfolioStockQuantityRequest,
+  UpdatePortfolioStockQuantityResponse,
 } from '@ef-workspace/shared-utility';
 
 @Controller('portfolio')
@@ -97,5 +108,18 @@ export class PortfolioController {
     @Param('sector') sector: string
   ): Promise<IndustryAverageMetricValues[]> {
     return this.portfolioService.getIndustryAverageMetricValues(sector);
+  }
+
+  @Put('stocks/:portfolioId/:stockId/quantity')
+  async updatePortfolioStockQuantity(
+    @Param('portfolioId', ParseIntPipe) portfolioId: number,
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Body() updateRequest: UpdatePortfolioStockQuantityRequest
+  ): Promise<UpdatePortfolioStockQuantityResponse> {
+    return this.portfolioService.updatePortfolioStockQuantity(
+      portfolioId,
+      stockId,
+      updateRequest
+    );
   }
 }
