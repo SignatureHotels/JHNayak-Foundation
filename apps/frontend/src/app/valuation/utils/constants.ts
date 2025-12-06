@@ -22,7 +22,7 @@ export const COMPONENT_COLORS = {
 } as const;
 
 export const COMPONENT_LABELS = {
-  VALUATION: 'Portfolio',
+  VALUATION: 'Valuation',
   SEARCH_STOCK: 'Search Stock',
   EARNINGS: 'Earnings',
   CASH_FLOW: 'Cash Flow',

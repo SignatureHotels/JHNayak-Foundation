@@ -6,9 +6,6 @@ import { useNavigationTabStyles } from './NavigationTab.styles';
 import { LoadingFallbackComponents } from '../loading-fallback';
 
 // Lazy load conditionally rendered components
-const StockAnalysisTabs = lazy(
-  () => import('../stockanalysis-tabs/StockAnalysisTabs')
-);
 const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
 
 const routes = [
@@ -24,24 +21,6 @@ const NavigationTab = () => {
   const styles = useNavigationTabStyles();
 
   const isResearchCopilot = location.pathname === '/research-copilot';
-  const isStockAnalysis = location.pathname.startsWith('/stock-analysis');
-
-  // If on Stock Analysis page, show StockAnalysisTabs instead of main tabs
-  if (isStockAnalysis) {
-    return (
-      <Box sx={styles.root}>
-        <CommonContainer>
-          <Suspense
-            fallback={
-              <LoadingFallbackComponents minHeight="48px" size="small" />
-            }
-          >
-            <StockAnalysisTabs />
-          </Suspense>
-        </CommonContainer>
-      </Box>
-    );
-  }
 
   return (
     <Box sx={styles.root}>

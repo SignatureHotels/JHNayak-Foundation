@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { Box, Typography } from '@mui/material';
-import { useNavigate } from 'react-router';
-import Icon from '@mdi/react';
 import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SharedSectionHeader from '../../../../components/section-header/SectionHeader';
@@ -16,12 +14,7 @@ import { useSectionHeaderStyles } from './TranscriptHeader.styles';
 
 const SectionHeader = () => {
   const styles = useSectionHeaderStyles();
-  const navigate = useNavigate();
   const [searchValue, setSearchValue] = useState('');
-
-  const handleBack = () => {
-    navigate('/portfolio');
-  };
 
   const handleSearch = () => {
     // Handle search logic
@@ -29,16 +22,7 @@ const SectionHeader = () => {
   };
 
   const leftComponent = (
-    <Box sx={styles.leftSection} onClick={handleBack}>
-      <Box sx={styles.backIcon}>
-        <Icon
-          path={COMPONENT_ICONS.ARROW_LEFT}
-          size={1}
-          color={COMPONENT_COLORS.TEXT_WHITE}
-        />
-      </Box>
-      <Typography sx={styles.title}>{COMPONENT_LABELS.TRANSCRIPT}</Typography>
-    </Box>
+    <Typography sx={styles.title}>{COMPONENT_LABELS.TRANSCRIPT}</Typography>
   );
 
   const rightComponent = (
@@ -67,7 +51,7 @@ const SectionHeader = () => {
   );
 
   return (
-    <CardLayout variant="grey" marginBottom={3} sx={styles.container}>
+    <CardLayout variant="black" marginBottom={3} sx={styles.container}>
       <SharedSectionHeader
         leftComponent={leftComponent}
         rightComponent={rightComponent}

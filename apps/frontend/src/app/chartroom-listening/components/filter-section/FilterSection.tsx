@@ -208,10 +208,28 @@ const FilterSection = ({
   return (
     <Box sx={styles.container}>
       <Box sx={styles.topRow}>
-        <Typography sx={styles.title}>
-          {COMPONENT_LABELS.CASUALITY_ANALYSIS_WITH_SENTIMENT_SCORE}
-        </Typography>
-        <Typography sx={styles.rsiText}>RSI 14:62:56</Typography>
+        <Box sx={styles.titleContainer}>
+          <Typography sx={styles.title}>
+            {COMPONENT_LABELS.CASUALITY_ANALYSIS_WITH_SENTIMENT_SCORE}
+          </Typography>
+          {showRSINextToTitle && (
+            <Typography sx={styles.rsiTextNextToTitle}>RSI 14:62:56</Typography>
+          )}
+        </Box>
+        {showRSINextToTitle ? (
+          <Box sx={styles.legendContainer}>
+            <Box sx={styles.legendItem}>
+              <Box sx={styles.getLegendLine(themeColors.green, true)} />
+              <Typography sx={styles.legendText}>Sentiment Score</Typography>
+            </Box>
+            <Box sx={styles.legendItem}>
+              <Box sx={styles.getLegendLine(themeColors.white, false)} />
+              <Typography sx={styles.legendText}>Stock Price</Typography>
+            </Box>
+          </Box>
+        ) : (
+          <Typography sx={styles.rsiText}>RSI 14:62:56</Typography>
+        )}
       </Box>
 
       <Box sx={styles.bottomRow}>

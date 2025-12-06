@@ -65,6 +65,14 @@ export const useSentimentChartStyles = () => {
       ...commonStyles.paddingTop(1),
       flexShrink: 0,
     },
+    legendTopRight: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'flex-end',
+      ...commonStyles.paddingBottom(1),
+      flexShrink: 0,
+      width: '100%',
+    },
     legendItem: {
       ...commonStyles.flexRowGap(0.5),
       ...commonStyles.flexAlignCenter,
@@ -181,6 +189,9 @@ export const useChartModalStyles = () => {
         alignItems: 'flex-start',
         paddingTop: theme.spacing(3),
       },
+      '& .MuiBackdrop-root': {
+        backgroundColor: alpha(themeColors.black, 0.7),
+      },
       // Transparent scrollbar
       '& ::-webkit-scrollbar': {
         width: '8px',
@@ -256,7 +267,12 @@ export const useChartModalStyles = () => {
       height: '100%',
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.backgroundColor(themeColors.black),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      overflow: 'hidden' as const,
       padding: 0,
+      display: 'flex',
+      flexDirection: 'column',
       minHeight: '80vh',
       // Transparent scrollbar
       '& ::-webkit-scrollbar': {
@@ -278,16 +294,21 @@ export const useChartModalStyles = () => {
     },
     header: {
       ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexJustifyEnd,
+      justifyContent: 'flex-end',
       ...commonStyles.flexAlignCenter,
       padding: theme.spacing(2, 3),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      flexShrink: 0,
     },
     closeButton: {
       color: themeColors.white,
       padding: theme.spacing(0.5),
+      minWidth: 'auto',
       '&:hover': {
         ...commonStyles.backgroundColor(themeColors.grey1),
+      },
+      '& svg': {
+        color: themeColors.white,
       },
     },
     chartContainer: {

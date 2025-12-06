@@ -37,6 +37,8 @@ const SentimentScore = () => {
           onTimeChange={setTimeFilter}
           onReactionChange={setReactionFilter}
           onFullscreenClick={() => setIsModalOpen(true)}
+          initialTimeFilter={timeFilter}
+          initialReactionFilter={reactionFilter}
         />
         <Box sx={styles.chartContainer}>
           <SentimentChart

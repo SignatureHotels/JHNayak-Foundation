@@ -10,28 +10,11 @@ export const useSectionHeaderStyles = () => {
   return {
     container: {
       width: '100%',
-      backgroundColor: themeColors.grey2,
+      backgroundColor: themeColors.black,
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       ...commonStyles.borderRadius(1),
       ...commonStyles.paddingY(1),
       ...commonStyles.paddingX(3),
-    },
-    leftSection: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      cursor: 'pointer',
-      flexShrink: 0,
-      '&:hover': {
-        opacity: 0.8,
-      },
-    },
-    backIcon: {
-      ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexAlignCenter,
-      justifyContent: 'center',
-      '& svg': {
-        color: COMPONENT_COLORS.TEXT_WHITE,
-      },
     },
     title: {
       color: COMPONENT_COLORS.TEXT_WHITE,

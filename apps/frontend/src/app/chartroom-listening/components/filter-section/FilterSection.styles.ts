@@ -21,10 +21,20 @@ export const useFilterSectionStyles = () => {
       ...commonStyles.flexAlignCenter,
       width: '100%',
     },
+    titleContainer: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+    },
     title: {
       color: themeColors.white,
       fontSize: (theme.typography.h6.fontSize || '16px') as string,
       fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      lineHeight: 1.5,
+    },
+    rsiTextNextToTitle: {
+      color: themeColors.green,
+      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
       lineHeight: 1.5,
     },
     bottomRow: {
@@ -51,15 +61,30 @@ export const useFilterSectionStyles = () => {
       lineHeight: 1.5,
       paddingRight: theme.spacing(5),
     },
+    legendContainer: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+      paddingRight: theme.spacing(5),
+    },
+    legendItem: {
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
+    },
+    getLegendLine: (color: string, isDashed: boolean) => ({
+      width: theme.spacing(3),
+      height: '2px',
+      backgroundColor: 'transparent',
+      borderTop: isDashed ? `2px dashed ${color}` : `2px solid ${color}`,
+      borderBottom: 'none',
+    }),
+    legendText: {
+      fontSize: (theme.typography.body2.fontSize || '12px') as string,
+      color: themeColors.white,
+      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+    },
     titleWithRSI: {
       ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
-    },
-    rsiTextNextToTitle: {
-      color: themeColors.green,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      lineHeight: 1.5,
     },
     fullscreenButton: {
       color: themeColors.white,

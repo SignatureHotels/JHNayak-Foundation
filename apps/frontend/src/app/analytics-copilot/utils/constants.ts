@@ -15,7 +15,7 @@ export const COMPONENT_COLORS = {
 } as const;
 
 export const COMPONENT_LABELS = { 
-  RESEARCH_COPILOT: 'Portfolio',
+  RESEARCH_COPILOT: 'Research Copilot',
   SEARCH_STOCK: 'Search Stock',
 } as const;
 
