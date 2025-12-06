@@ -2,12 +2,12 @@ import { lazy, Suspense } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
-import SectionHeader from './components/chartroom-header/ChartRoomHeader';
-import { useChartRoomListeningStyles } from './ChartRoomListeningPage.styles';
+import SectionHeader from './components/chatroom-header/ChatRoomHeader';
+import { useChartRoomListeningStyles } from './ChatRoomListeningPage.styles';
 
 // Lazy load components
 const ChartRoomFilters = lazy(
-  () => import('./components/chartroom-filters/ChartRoomFilters')
+  () => import('./components/chatroom-filters/ChatRoomFilters')
 );
 const SentimentScore = lazy(
   () => import('./components/sentiment-score/SentimentScore')
@@ -17,7 +17,7 @@ const ActiveChartBox = lazy(
 );
 const Alerts = lazy(() => import('./components/alerts/Alerts'));
 const WordCloud = lazy(() => import('./components/word-cloud/WordCloud'));
-const AIChartBot = lazy(() => import('./components/ai-chartbot/AIChartBot'));
+const AIChartBot = lazy(() => import('./components/ai-chatbot/AIChatBot'));
 
 const ChartRoomListeningPage = () => {
   const styles = useChartRoomListeningStyles();

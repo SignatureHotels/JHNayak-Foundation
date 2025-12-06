@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
-import { useAIChartBotMessageStyles } from './AIChartBot.styles';
+import { useAIChartBotMessageStyles } from './AIChatBot.styles';
 
 interface AIChartBotMessageProps {
   message: ChatMessage;

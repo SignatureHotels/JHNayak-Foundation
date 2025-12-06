@@ -1,10 +1,10 @@
 import { Box } from '@mui/material';
 import { chatMessages } from '../../mock-data/ai-chatbot';
 import { CardLayout } from '../../../../components/card-layout';
-import AIChartBotHeader from './AIChartBotHeader';
-import AIChartBotMessage from './AIChartBotMessage';
-import AIChartBotInput from './AIChartBotInput';
-import { useAIChartBotStyles } from './AIChartBot.styles';
+import AIChartBotHeader from './AIChatBotHeader';
+import AIChartBotMessage from './AIChatBotMessage';
+import AIChartBotInput from './AIChatBotInput';
+import { useAIChartBotStyles } from './AIChatBot.styles';
 
 const AIChartBot = () => {
   const styles = useAIChartBotStyles();

@@ -3,7 +3,7 @@ import { Box, TextField, IconButton, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import { useAIChartBotInputStyles } from './AIChartBot.styles';
+import { useAIChartBotInputStyles } from './AIChatBot.styles';
 
 interface AIChartBotInputProps {
   onSend: (message: string) => void;
