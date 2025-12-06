@@ -170,3 +170,151 @@ export const useSentimentChartStyles = () => {
     },
   };
 };
+
+export const useChartModalStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    dialog: {
+      '& .MuiDialog-container': {
+        alignItems: 'flex-start',
+        paddingTop: theme.spacing(3),
+      },
+      // Transparent scrollbar
+      '& ::-webkit-scrollbar': {
+        width: '8px',
+        height: '8px',
+      },
+      '& ::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '& ::-webkit-scrollbar-thumb': {
+        background: alpha(themeColors.white, 0.2),
+        borderRadius: '4px',
+        '&:hover': {
+          background: alpha(themeColors.white, 0.3),
+        },
+      },
+      // Firefox scrollbar
+      scrollbarWidth: 'thin',
+      scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
+    },
+    dialogPaper: {
+      maxWidth: '95vw',
+      width: '100%',
+      maxHeight: '95vh',
+      margin: 0,
+      ...commonStyles.backgroundColor(themeColors.black),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      overflow: 'hidden',
+      // Transparent scrollbar for paper
+      '& ::-webkit-scrollbar': {
+        width: '8px',
+        height: '8px',
+      },
+      '& ::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '& ::-webkit-scrollbar-thumb': {
+        background: alpha(themeColors.white, 0.2),
+        borderRadius: '4px',
+        '&:hover': {
+          background: alpha(themeColors.white, 0.3),
+        },
+      },
+      scrollbarWidth: 'thin',
+      scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
+    },
+    content: {
+      padding: 0,
+      ...commonStyles.backgroundColor(themeColors.black),
+      '&.MuiDialogContent-root': {
+        padding: 0,
+        // Transparent scrollbar
+        '& ::-webkit-scrollbar': {
+          width: '8px',
+          height: '8px',
+        },
+        '& ::-webkit-scrollbar-track': {
+          background: 'transparent',
+        },
+        '& ::-webkit-scrollbar-thumb': {
+          background: alpha(themeColors.white, 0.2),
+          borderRadius: '4px',
+          '&:hover': {
+            background: alpha(themeColors.white, 0.3),
+          },
+        },
+        scrollbarWidth: 'thin',
+        scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
+      },
+    },
+    cardLayout: {
+      width: '100%',
+      height: '100%',
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.backgroundColor(themeColors.black),
+      padding: 0,
+      minHeight: '80vh',
+      // Transparent scrollbar
+      '& ::-webkit-scrollbar': {
+        width: '8px',
+        height: '8px',
+      },
+      '& ::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '& ::-webkit-scrollbar-thumb': {
+        background: alpha(themeColors.white, 0.2),
+        borderRadius: '4px',
+        '&:hover': {
+          background: alpha(themeColors.white, 0.3),
+        },
+      },
+      scrollbarWidth: 'thin',
+      scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
+    },
+    header: {
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyEnd,
+      ...commonStyles.flexAlignCenter,
+      padding: theme.spacing(2, 3),
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    },
+    closeButton: {
+      color: themeColors.white,
+      padding: theme.spacing(0.5),
+      '&:hover': {
+        ...commonStyles.backgroundColor(themeColors.grey1),
+      },
+    },
+    chartContainer: {
+      flex: 1,
+      minHeight: 0,
+      padding: theme.spacing(2, 3),
+      ...commonStyles.flexColumnGap(0),
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'center',
+      ...commonStyles.backgroundColor(themeColors.black),
+      // Transparent scrollbar
+      '& ::-webkit-scrollbar': {
+        width: '8px',
+        height: '8px',
+      },
+      '& ::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '& ::-webkit-scrollbar-thumb': {
+        background: alpha(themeColors.white, 0.2),
+        borderRadius: '4px',
+        '&:hover': {
+          background: alpha(themeColors.white, 0.3),
+        },
+      },
+      scrollbarWidth: 'thin',
+      scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
+    },
+  };
+};

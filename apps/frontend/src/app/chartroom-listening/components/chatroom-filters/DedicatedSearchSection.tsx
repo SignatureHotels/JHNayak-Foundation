@@ -1,10 +1,7 @@
 import { Box, Typography, Chip, TextField, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
-import {
-  COMPONENT_LABELS,
-  COMPONENT_ICONS,
-} from '../../utils/constants';
-import { useDedicatedSearchSectionStyles } from './ChartRoomFilters.styles';
+import { COMPONENT_LABELS, COMPONENT_ICONS } from '../../utils/constants';
+import { useDedicatedSearchSectionStyles } from './ChatRoomFilters.styles';
 
 interface DedicatedSearchSectionProps {
   searchValue: string;

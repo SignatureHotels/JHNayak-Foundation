@@ -1,7 +1,7 @@
 import { Box, Chip } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS } from '../../utils/constants';
-import { useActiveFiltersStyles } from './ChartRoomFilters.styles';
+import { useActiveFiltersStyles } from './ChatRoomFilters.styles';
 
 interface ActiveFilter {
   id: string;
@@ -36,4 +36,3 @@ const ActiveFilters = ({ filters, onRemove }: ActiveFiltersProps) => {
 };
 
 export default ActiveFilters;
-

@@ -1,3 +1,3 @@
-export { default } from './ChartRoomListeningPage';
-export { default as ChartRoomListeningPage } from './ChartRoomListeningPage';
+export { default } from './ChatRoomListeningPage';
+export { default as ChatRoomListeningPage } from './ChatRoomListeningPage';
 
