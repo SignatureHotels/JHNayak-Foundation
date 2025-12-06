@@ -20,9 +20,7 @@ export const useAssumptionsStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h4.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h4.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h4"
       lineHeight: 1.25,
       ...commonStyles.mb(3),
     },
@@ -35,16 +33,12 @@ export const useAssumptionsStyles = () => {
     },
     readOnlyLabel: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     readOnlyValue: {
       color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
       lineHeight: 1.5,
     },
     assumptionsContainer: {
@@ -58,23 +52,17 @@ export const useAssumptionsStyles = () => {
     },
     label: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     subLabel: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       lineHeight: 1.5,
     },
     description: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       lineHeight: 1.5,
     },
     textField: {
@@ -94,8 +82,7 @@ export const useAssumptionsStyles = () => {
       },
       '& .MuiInputBase-input': {
         color: themeColors.white,
-        fontSize: theme.typography.body2.fontSize as string,
-        fontFamily: theme.typography.fontFamily,
+        // fontSize and fontFamily handled by Typography (for TextField input)
         ...commonStyles.paddingY(1.25),
         ...commonStyles.paddingX(1.5),
         '&::placeholder': {
@@ -106,8 +93,7 @@ export const useAssumptionsStyles = () => {
     },
     currencyPrefix: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       ...commonStyles.mr(0.5),
     },
     validationIndicator: {
@@ -121,9 +107,7 @@ export const useAssumptionsStyles = () => {
     },
     percentageSymbol: {
       color: COMPONENT_COLORS.PRICE_POSITIVE,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
   };
 };

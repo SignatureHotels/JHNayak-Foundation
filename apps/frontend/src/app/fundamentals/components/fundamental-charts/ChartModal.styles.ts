@@ -54,7 +54,7 @@ export const useChartModalStyles = () => {
       '& .MuiSelect-select': {
         color: themeColors.white,
         padding: theme.spacing(1, 2),
-        fontSize: theme.typography.body2.fontSize || '14px',
+        // fontSize handled by Typography variant="body2"
       },
       '& .MuiSvgIcon-root': {
         color: themeColors.white,
@@ -62,8 +62,7 @@ export const useChartModalStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h4.fontSize || '20px',
-      fontWeight: theme.typography.h4.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h4"
       lineHeight: 1.25,
     },
     closeButton: {

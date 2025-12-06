@@ -60,14 +60,18 @@ const PreviousEarningsList = ({ earnings }: PreviousEarningsListProps) => {
               {/* Column 3: Revenue Metrics */}
               <Box sx={styles.column3}>
                 <Box sx={styles.metricColumn}>
-                  <Typography sx={styles.metricLabel}>Expected</Typography>
-                  <Typography sx={styles.metricValue}>
+                  <Typography variant="body2" sx={styles.metricLabel}>
+                    Expected
+                  </Typography>
+                  <Typography variant="body2" sx={styles.metricValue}>
                     {formatCurrencyBillion(earningsItem.revenueEstimate)}
                   </Typography>
                 </Box>
                 <Box sx={styles.metricColumn}>
-                  <Typography sx={styles.metricLabel}>Actual</Typography>
-                  <Typography sx={styles.metricValue}>
+                  <Typography variant="body2" sx={styles.metricLabel}>
+                    Actual
+                  </Typography>
+                  <Typography variant="body2" sx={styles.metricValue}>
                     {formatCurrencyBillion(earningsItem.revenueActual)}
                   </Typography>
                 </Box>
@@ -76,14 +80,18 @@ const PreviousEarningsList = ({ earnings }: PreviousEarningsListProps) => {
               {/* Column 4: EPS Metrics */}
               <Box sx={styles.column4}>
                 <Box sx={styles.metricColumn}>
-                  <Typography sx={styles.metricLabel}>Expected</Typography>
-                  <Typography sx={styles.metricValue}>
+                  <Typography variant="body2" sx={styles.metricLabel}>
+                    Expected
+                  </Typography>
+                  <Typography variant="body2" sx={styles.metricValue}>
                     {formatCurrency(earningsItem.epsEstimate, 2)}
                   </Typography>
                 </Box>
                 <Box sx={styles.metricColumn}>
-                  <Typography sx={styles.metricLabel}>Actual</Typography>
-                  <Typography sx={styles.metricValue}>
+                  <Typography variant="body2" sx={styles.metricLabel}>
+                    Actual
+                  </Typography>
+                  <Typography variant="body2" sx={styles.metricValue}>
                     {formatCurrency(earningsItem.epsActual, 2)}
                   </Typography>
                 </Box>

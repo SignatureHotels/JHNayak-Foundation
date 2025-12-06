@@ -15,8 +15,8 @@ export const useStockInsightsStyles = () => {
       ...commonStyles.flexColumnGap(0),
       width: '100%',
       height: '100%',
-      minHeight: LayoutConfig.STOCK_INSIGHTS.MIN_HEIGHT,
-      gap: LayoutConfig.STOCK_INSIGHTS.GAP,
+      minHeight: theme.spacing(109.25), // 874px
+      gap: theme.spacing(3), // 24px
       ...commonStyles.backgroundColor(themeColors.grey1),
       ...commonStyles.borderRadius(1.5),
       ...commonStyles.padding(3),
@@ -38,7 +38,7 @@ export const useStockInsightsHeaderCardStyles = () => {
     headerCard: {
       ...commonStyles.flexRowGap(2),
       width: '100%',
-      height: LayoutConfig.STOCK_INSIGHTS.HEADER_CARD_HEIGHT,
+      height: theme.spacing(16.75), // 134px
       ...commonStyles.borderRadius(1.5),
       ...commonStyles.padding(2),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
@@ -66,16 +66,12 @@ export const useStockInsightsLeftCardStyles = () => {
     },
     companyName: {
       color: themeColors.white,
-      fontSize: (theme.typography.h6.fontSize || '16px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="h6"
       lineHeight: 1.4,
     },
     overlayLabel: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1.4,
     },
     priceSection: {
@@ -85,9 +81,7 @@ export const useStockInsightsLeftCardStyles = () => {
     },
     mainPrice: {
       color: themeColors.green,
-      fontSize: (theme.typography.h1.fontSize || '28px') as string,
-      fontWeight: (theme.typography.h1.fontWeight || 600) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="h1"
       lineHeight: 1.2,
       ...commonStyles.mt(2),
     },
@@ -99,9 +93,7 @@ export const useStockInsightsLeftCardStyles = () => {
     },
     priceChange: {
       color: themeColors.green,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1.2,
       whiteSpace: 'nowrap' as const,
     },
@@ -113,16 +105,12 @@ export const useStockInsightsLeftCardStyles = () => {
     },
     alertText: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1,
     },
     alertHighlight: {
       color: themeColors.red,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1,
     },
   };
@@ -151,21 +139,15 @@ export const useStockInsightsRightCardStyles = () => {
     },
     currencyLabel: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
     currencyValue: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
     currencyValueRed: {
       color: themeColors.red,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
   };
 };

@@ -15,8 +15,7 @@ export const useNotFoundPageStyles = () => {
       ...commonStyles.padding(4),
     },
     title: {
-      fontSize: '72px',
-      fontWeight: 700,
+      // fontSize and fontWeight handled by Typography variant="h1"
       ...commonStyles.mb(2),
     },
     subtitle: {

@@ -82,10 +82,14 @@ export const usePortfolioAnalysisCardStyles = () => {
       lineHeight: 1.6,
     },
     contentText: {
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
       color: themeColors.white,
+      lineHeight: 1.6,
+    },
+    boldContentText: {
+      // fontSize, fontFamily handled by Typography variant="body1"
+      color: themeColors.white,
+      fontWeight: 'bold',
       lineHeight: 1.6,
     },
     showMoreContainer: {

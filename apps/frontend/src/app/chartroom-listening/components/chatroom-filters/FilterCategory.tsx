@@ -17,7 +17,9 @@ const FilterCategory = ({
 
   return (
     <Box sx={styles.categorySection}>
-      <Typography sx={styles.categoryTitle}>{category.label}</Typography>
+      <Typography variant="body2" sx={styles.categoryTitle}>
+        {category.label}
+      </Typography>
       <Box sx={styles.optionsContainer}>
         {category.options.map((option) => {
           const isSelected = selectedFilters.has(option.id);

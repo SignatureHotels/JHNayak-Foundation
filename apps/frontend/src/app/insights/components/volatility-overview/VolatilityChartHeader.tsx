@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Checkbox, FormControlLabel } from '@mui/material';
+import { Box, Checkbox, FormControlLabel, Typography } from '@mui/material';
 import { ChartLabels, VOLATILITY_RSI_TITLE } from '../../utils/constants';
 import { useVolatilityChartHeaderStyles } from './VolatilityOverviewChart.styles';
 
@@ -27,9 +27,9 @@ const VolatilityChartHeader: React.FC<VolatilityChartHeaderProps> = ({
   return (
     <Box sx={styles.chartHeader}>
       <Box sx={styles.checkboxesContainer}>
-        <Box component="span" sx={styles.rsiTitle}>
+        <Typography variant="body2" sx={styles.rsiTitle}>
           {rsiTitle}
-        </Box>
+        </Typography>
         <FormControlLabel
           control={
             <Checkbox

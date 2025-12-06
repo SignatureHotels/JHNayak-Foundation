@@ -29,16 +29,12 @@ export const useDeletePortfolioModalStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h4.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h4.fontWeight,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h4"
       ...commonStyles.mb(2),
     },
     warningText: {
       color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
       lineHeight: 1.5,
     },
     dialogActions: {
@@ -68,7 +64,7 @@ export const useDeletePortfolioModalStyles = () => {
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       textTransform: 'none' as const,
-      minWidth: '160px',
+      minWidth: theme.spacing(20), // 160px
       ...commonStyles.flexRowGap(0.5),
       '&:hover': {
         backgroundColor: alpha(themeColors.red, 0.8),

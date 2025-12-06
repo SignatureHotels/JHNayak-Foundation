@@ -24,8 +24,7 @@ export const useBaseChartStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize || '18px',
-      fontWeight: theme.typography.h5.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
     },
     priceInfo: {
@@ -35,20 +34,17 @@ export const useBaseChartStyles = () => {
     },
     priceValue: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize || '18px',
-      fontWeight: theme.typography.h5.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
     },
     priceChange: {
       color: themeColors.green,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.25,
     },
     priceChangeNegative: {
       color: themeColors.red,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.25,
     },
     chartContainer: {

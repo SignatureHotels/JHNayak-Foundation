@@ -1,4 +1,4 @@
-import { Box, Typography, alpha } from '@mui/material';
+import { Box, Typography, alpha, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { themeColors } from '../../../../theme/palette';
@@ -17,8 +17,15 @@ const BaseChart = ({
   data,
   color = themeColors.green,
 }: BaseChartProps) => {
+  const theme = useTheme();
   const styles = useBaseChartStyles();
   const { currentPrice, priceChange, chartData } = data;
+  
+  // Parse fontSize from theme (ag-Charts expects number, not string)
+  const chartFontSize = parseInt(
+    theme.typography.body2.fontSize?.toString() || '14',
+    10
+  );
 
   const chartOptions: AgCartesianChartOptions = {
     data: chartData.map((d) => ({ x: d.month, y: d.price })),
@@ -49,7 +56,7 @@ const BaseChart = ({
         },
         label: {
           color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
+          fontSize: chartFontSize,
         },
         gridLine: {
           style: [
@@ -68,7 +75,7 @@ const BaseChart = ({
         },
         label: {
           color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
+          fontSize: chartFontSize,
           formatter: (params: { value: number }) => {
             return `$${params.value}`;
           },
@@ -101,12 +108,15 @@ const BaseChart = ({
   return (
     <Box sx={styles.container}>
       <Box sx={styles.header}>
-        <Typography sx={styles.title}>{title}</Typography>
+        <Typography variant="h5" sx={styles.title}>
+          {title}
+        </Typography>
         <Box sx={styles.priceInfo}>
-          <Typography sx={styles.priceValue}>
+          <Typography variant="h5" sx={styles.priceValue}>
             {formatCurrency(currentPrice, 2)}
           </Typography>
           <Typography
+            variant="body2"
             sx={
               priceChange >= 0 ? styles.priceChange : styles.priceChangeNegative
             }

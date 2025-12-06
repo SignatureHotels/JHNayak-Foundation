@@ -1,4 +1,4 @@
-import { Box, Typography, alpha } from '@mui/material';
+import { Box, Typography, alpha, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import CardLayout from '../../../../components/card-layout/CardLayout';
@@ -9,6 +9,7 @@ import { formatPercentage, formatCurrency } from '../../../../utils';
 import { useProjectionChartStyles } from './ProjectionChart.styles';
 
 const ProjectionChart = () => {
+  const theme = useTheme();
   const styles = useProjectionChartStyles();
   const { calculationResults, chartData } = projectionData;
 
@@ -54,7 +55,7 @@ const ProjectionChart = () => {
         },
         label: {
           color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
+          fontSize: parseFloat(theme.typography.body2.fontSize?.toString() || '14'),
         },
         gridLine: {
           style: [
@@ -73,7 +74,7 @@ const ProjectionChart = () => {
         },
         label: {
           color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
+          fontSize: parseFloat(theme.typography.body2.fontSize?.toString() || '14'),
           formatter: (params: { value: number }) => {
             return formatCurrency(params.value, 0);
           },
@@ -105,27 +106,27 @@ const ProjectionChart = () => {
 
   return (
     <CardLayout variant="grey" sx={styles.container}>
-      <Typography sx={styles.title}>
+      <Typography variant="h4" sx={styles.title}>
         {COMPONENT_LABELS.FIVE_YEAR_PROJECTION}
       </Typography>
-      <Typography sx={styles.subtitle}>
+      <Typography variant="body2" sx={styles.subtitle}>
         {COMPONENT_LABELS.CALCULATION_RESULTS}
       </Typography>
 
       <Box sx={styles.metricsContainer}>
         <Box sx={styles.metric}>
-          <Typography sx={styles.metricLabel}>
+          <Typography variant="body2" sx={styles.metricLabel}>
             {COMPONENT_LABELS.RETURN_FROM_TODAYS_PRICE}
           </Typography>
-          <Typography sx={styles.metricValue}>
+          <Typography variant="body1" sx={styles.metricValue}>
             {formatPercentage(calculationResults.returnFromTodaysPrice, 2)}
           </Typography>
         </Box>
         <Box sx={styles.metric}>
-          <Typography sx={styles.metricLabel}>
+          <Typography variant="body2" sx={styles.metricLabel}>
             {COMPONENT_LABELS.ENTRY_PRICE_FOR_30_PERCENT_RETURN}
           </Typography>
-          <Typography sx={styles.metricValue}>
+          <Typography variant="body1" sx={styles.metricValue}>
             {formatCurrency(calculationResults.entryPriceFor30PercentReturn, 2)}
           </Typography>
         </Box>

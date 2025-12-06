@@ -11,7 +11,7 @@ export const useCasualityAnalysisStyles = () => {
     mainContainer: {
       ...commonStyles.flexColumnGap(2),
       width: '100%',
-      height: '418px',
+      height: theme.spacing(52.25),
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
@@ -100,27 +100,25 @@ export const useCasualityChartLegendStyles = () => {
     },
     legendLine: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
     },
     legendLabel: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
     legendLineCausality1: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.CASUALITY_CHART.CAUSALITY_1_COLOR,
     },
     legendLineCausality2: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
     },
     legendLineCausality3: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.CASUALITY_CHART.CAUSALITY_3_COLOR,
     },
     checkbox: {
@@ -141,9 +139,7 @@ export const useCasualityChartLegendStyles = () => {
     checkboxLabel: {
       '& .MuiFormControlLabel-label': {
         color: themeColors.white,
-        fontSize: (theme.typography.body2.fontSize || '14px') as string,
-        fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-        fontFamily: theme.typography.fontFamily,
+        // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       },
     },
   };
@@ -175,17 +171,13 @@ export const useListItemStyles = () => {
     },
     itemTitle: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1.4,
       ...commonStyles.mb(0.5),
     },
     itemDateTime: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       alignSelf: 'flex-end',
       textAlign: 'right' as const,
     },

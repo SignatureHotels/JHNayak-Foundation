@@ -32,11 +32,14 @@ const FilterSection = () => {
               onClick={() => handleFilterClick(option)}
               sx={styles.filterButton(isActive)}
             >
-              <Typography sx={styles.activeButtonText}>{option}</Typography>
+              <Typography variant="body2" sx={styles.activeButtonText}>
+                {option}
+              </Typography>
             </CardLayout>
           ) : (
             <Typography
               key={option}
+              variant="body2"
               onClick={() => handleFilterClick(option)}
               sx={styles.inactiveButtonText}
             >

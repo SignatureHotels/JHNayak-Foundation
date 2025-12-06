@@ -60,9 +60,7 @@ export const useVolatilityChartHeaderStyles = () => {
     },
     rsiTitle: {
       color: themeColors.red,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       ...commonStyles.mr(35),
     },
     checkbox: {
@@ -83,9 +81,7 @@ export const useVolatilityChartHeaderStyles = () => {
     checkboxLabel: {
       '& .MuiFormControlLabel-label': {
         color: themeColors.white,
-        fontSize: (theme.typography.body2.fontSize || '14px') as string,
-        fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-        fontFamily: theme.typography.fontFamily,
+        // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       },
     },
   };
@@ -109,32 +105,30 @@ export const useVolatilityChartLegendStyles = () => {
     },
     legendLine: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
     },
     legendLabel: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
     legendLine30Days: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR,
     },
     legendLine60Days: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR,
     },
     legendLine90Days: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR,
     },
     legendLinePrice: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.VOLATILITY_CHART.PRICE_COLOR,
     },
   };

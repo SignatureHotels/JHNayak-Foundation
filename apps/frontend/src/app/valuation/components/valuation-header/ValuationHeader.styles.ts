@@ -17,9 +17,7 @@ export const useValuationHeaderStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: (theme.typography.h4.fontSize || '20px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.h4.fontWeight || 600) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h4"
       lineHeight: 1.25,
     },
     rightSection: {

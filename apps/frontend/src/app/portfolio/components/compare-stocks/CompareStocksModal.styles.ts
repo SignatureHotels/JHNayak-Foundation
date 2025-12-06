@@ -128,9 +128,7 @@ export const useCompareStocksGridStyles = () => {
     },
     metricText: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     valueCell: {
       paddingLeft: theme.spacing(2),
@@ -142,15 +140,11 @@ export const useCompareStocksGridStyles = () => {
     },
     valueText: {
       color: themeColors.green,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     noDataText: {
       color: alpha(themeColors.white, 0.5),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     industryCell: {
       paddingLeft: theme.spacing(2),
@@ -161,9 +155,7 @@ export const useCompareStocksGridStyles = () => {
     },
     industryText: {
       color: alpha(themeColors.white, 0.6),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
   };
 };

@@ -18,7 +18,7 @@ const ChatRoomSection = ({
 
   return (
     <Box sx={styles.categorySection}>
-      <Typography sx={styles.categoryTitle}>
+      <Typography variant="body2" sx={styles.categoryTitle}>
         {COMPONENT_LABELS.CHAT_ROOM}
       </Typography>
       <Box sx={styles.chatRoomOptions}>
@@ -31,7 +31,9 @@ const ChatRoomSection = ({
                 onChange={() => onToggle(option.id)}
                 sx={styles.checkbox}
               />
-              <Typography sx={styles.chatRoomLabel}>{option.label}</Typography>
+              <Typography variant="body2" sx={styles.chatRoomLabel}>
+                {option.label}
+              </Typography>
             </Box>
           );
         })}

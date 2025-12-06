@@ -18,8 +18,7 @@ export const useCompanyInsiderStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize || '18px',
-      fontWeight: theme.typography.h5.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
     },
     table: {
@@ -28,28 +27,24 @@ export const useCompanyInsiderStyles = () => {
     },
     tableHeader: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       textAlign: 'left',
       padding: theme.spacing(1, 1.5),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     tableCell: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       padding: theme.spacing(1, 1.5),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     typeBuy: {
       color: themeColors.green,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
     },
     typeSale: {
       color: themeColors.red,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
     },
   };
 };

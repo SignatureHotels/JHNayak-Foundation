@@ -10,9 +10,11 @@ import {
 import { themeColors } from '../../../../theme/palette';
 import {
   useCellRendererStyles,
+  getTooltipPopperStyles,
   getSentimentTypographyStyles,
   getFlagTypographyStyles,
-  getTooltipPopperStyles,
+  getTooltipStyles,
+  getTooltipArrowStyles,
 } from './StocksGrid.styles';
 
 const VOLUME_LEVELS = {
@@ -143,12 +145,14 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
     const displayValue =
       sentimentValue >= 0 ? `+${formattedValue}` : formattedValue;
 
-    const typographyStyles = getSentimentTypographyStyles(theme);
-
     return (
       <Box sx={sentimentStyles.root}>
         <Box sx={sentimentStyles.sentimentBadge}>
-          <Typography variant="body2" sx={typographyStyles}>
+          <Typography 
+            variant="body2" 
+            component="span"
+            sx={getSentimentTypographyStyles()}
+          >
             {displayValue}
           </Typography>
         </Box>
@@ -162,11 +166,6 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
     if (!flagValue) {
       return <Box sx={flagStyles.root} />;
     }
-
-    const typographyStyles = getFlagTypographyStyles(
-      theme,
-      flagStyles.textOverflow as Record<string, unknown>
-    );
 
     return (
       <Box sx={flagStyles.root}>
@@ -208,22 +207,10 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
           }}
           slotProps={{
             tooltip: {
-              sx: {
-                backgroundColor: themeColors.black,
-                color: themeColors.white,
-                border: `1px solid ${themeColors.flagFill}`,
-                fontSize: theme.typography.body2.fontSize,
-                padding: theme.spacing(1, 1.5),
-                maxWidth: 'min(400px, calc(100vw - 32px))',
-                whiteSpace: 'normal',
-                wordBreak: 'break-word',
-                boxSizing: 'border-box',
-              },
+              sx: getTooltipStyles(theme),
             },
             arrow: {
-              sx: {
-                color: themeColors.flagFill,
-              },
+              sx: getTooltipArrowStyles(),
             },
           }}
         >
@@ -233,7 +220,13 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
               size={1}
               color={themeColors.flagFill}
             />
-            <Typography variant="body2" sx={typographyStyles}>
+            <Typography 
+              variant="body2" 
+              component="span"
+              sx={getFlagTypographyStyles(
+                flagStyles.textOverflow as Record<string, unknown>
+              )}
+            >
               {flagValue}
             </Typography>
           </Box>

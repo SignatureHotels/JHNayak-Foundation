@@ -28,9 +28,7 @@ export const useCopilotHeaderStyles = () => {
     shareText: {
       color: themeColors.white,
       cursor: 'pointer',
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     downloadButton: {
       ...commonStyles.backgroundColor(themeColors.white),
@@ -48,9 +46,7 @@ export const useCopilotHeaderStyles = () => {
     },
     promptTitle: {
       color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: (theme.typography.body1.fontWeight || 500) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
     },
     iconButtonsStack: {
       ...commonStyles.flexRowGap(1),
@@ -76,7 +72,7 @@ export const useCopilotChatAreaStyles = () => {
     root: {
       flex: 1,
       height: '100%',
-      minHeight: '530px',
+      minHeight: theme.spacing(66.25), // 530px
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.borderRadius(1),
       paddingTop: 0,
@@ -86,11 +82,11 @@ export const useCopilotChatAreaStyles = () => {
       overflowX: 'hidden',
       // White scrollbar styling - always visible
       '&::-webkit-scrollbar': {
-        width: '8px',
-        '-webkit-appearance': 'none',
+        width: theme.spacing(1), // 8px
+        WebkitAppearance: 'none',
       },
       '&::-webkit-scrollbar:vertical': {
-        width: '8px',
+        width: theme.spacing(1), // 8px
       },
       '&::-webkit-scrollbar-track': {
         ...commonStyles.backgroundColor(themeColors.grey3),
@@ -99,7 +95,7 @@ export const useCopilotChatAreaStyles = () => {
       '&::-webkit-scrollbar-thumb': {
         ...commonStyles.backgroundColor(themeColors.white),
         ...commonStyles.borderRadius(0.5),
-        minHeight: '20px',
+        minHeight: theme.spacing(2.5), // 20px
         '&:hover': {
           ...commonStyles.backgroundColor(themeColors.grey3),
         },
@@ -113,12 +109,10 @@ export const useCopilotChatAreaStyles = () => {
       ...commonStyles.mb(1),
       border: `1px solid ${alpha(themeColors.white, 1)}`,
       ...commonStyles.borderRadius(1),
-      minHeight: '100px',
+      minHeight: theme.spacing(12.5), // 100px
     },
     promptText: {
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
       color: themeColors.white,
     },
     actionsStack: {
@@ -133,9 +127,7 @@ export const useCopilotChatAreaStyles = () => {
     editIconColor: themeColors.textSecondary,
     timeAgoText: {
       color: themeColors.textSecondary,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
     },
     editButtonBox: {
       color: themeColors.black,
@@ -145,9 +137,7 @@ export const useCopilotChatAreaStyles = () => {
       ...commonStyles.paddingY(0.25),
       ...commonStyles.borderRadius(0.5),
       border: 'none',
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography (for button text)
       '&:hover': {
         ...commonStyles.backgroundColor(themeColors.grey2),
       },
@@ -197,8 +187,7 @@ export const useCopilotInputStyles = () => {
       flex: 1,
       '& .MuiInputBase-root': {
         color: themeColors.white,
-        fontSize: theme.typography.body2.fontSize as string,
-        fontFamily: theme.typography.fontFamily,
+        // fontSize and fontFamily handled by Typography (for TextField input)
         '&::before': {
           display: 'none',
         },

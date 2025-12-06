@@ -24,25 +24,19 @@ const useUserRevenueStyles = () => {
     },
     metricLabel: {
       color: alpha(themeColors.white, 0.6),
-      fontSize: theme.typography.caption.fontSize || '12px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="caption"
       lineHeight: 1.2,
     },
     metricValue: {
       color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize || '16px',
-      fontWeight: theme.typography.h6.fontWeight || 600,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body1"
       lineHeight: 1.2,
     },
     metricChange: {
       ...commonStyles.flexRowGap(0.5),
       ...commonStyles.flexAlignCenter,
       color: themeColors.green,
-      fontSize: theme.typography.caption.fontSize || '12px',
-      fontWeight: theme.typography.button.fontWeight || 500,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="caption"
       lineHeight: 1.2,
     },
     metricRow: {
@@ -57,10 +51,18 @@ const Metric = ({ label, value, change }: MetricProps) => {
 
   return (
     <Box sx={styles.metric}>
-      <Typography sx={styles.metricLabel}>{label}</Typography>
+      <Typography variant="caption" sx={styles.metricLabel}>
+        {label}
+      </Typography>
       <Box sx={styles.metricRow}>
-        <Typography sx={styles.metricValue}>{value}</Typography>
-        {change && <Typography sx={styles.metricChange}>{change}</Typography>}
+        <Typography variant="body1" sx={styles.metricValue}>
+          {value}
+        </Typography>
+        {change && (
+          <Typography variant="caption" sx={styles.metricChange}>
+            {change}
+          </Typography>
+        )}
       </Box>
     </Box>
   );

@@ -7,7 +7,7 @@ const AIChartBotHeader = () => {
 
   return (
     <Box sx={styles.header}>
-      <Typography sx={styles.headerTitle}>
+      <Typography variant="h6" sx={styles.headerTitle}>
         {COMPONENT_LABELS.CHAT_WITH_ARGUS_AI}
       </Typography>
     </Box>

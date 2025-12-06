@@ -24,8 +24,7 @@ export const useEarningsOutlookStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize || '18px',
-      fontWeight: theme.typography.h5.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
     },
     toggleContainer: {
@@ -37,8 +36,7 @@ export const useEarningsOutlookStyles = () => {
       border: `1px solid ${themeColors.lightBlue}`,
       backgroundColor: isActive ? themeColors.lightBlue : 'transparent',
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       cursor: 'pointer',
       transition: 'all 0.2s ease',
       '&:hover': {
@@ -51,16 +49,14 @@ export const useEarningsOutlookStyles = () => {
     },
     tableHeader: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       textAlign: 'left',
       padding: theme.spacing(1, 1.5),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     tableHeaderFirst: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       textAlign: 'left',
       padding: theme.spacing(1, 1.5),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
@@ -68,15 +64,13 @@ export const useEarningsOutlookStyles = () => {
     },
     tableCell: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       padding: theme.spacing(1, 1.5),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },
     tableCellFirst: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       padding: theme.spacing(1, 1.5),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
     },

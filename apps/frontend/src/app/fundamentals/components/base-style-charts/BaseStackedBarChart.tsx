@@ -1,4 +1,4 @@
-import { Box, Typography, alpha } from '@mui/material';
+import { Box, Typography, alpha, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { themeColors } from '../../../../theme/palette';
@@ -18,8 +18,15 @@ const BaseStackedBarChart = ({
   cashColor = themeColors.green,
   debtColor = themeColors.white,
 }: BaseStackedBarChartProps) => {
+  const theme = useTheme();
   const styles = useBaseStackedBarChartStyles();
   const { chartData } = data;
+  
+  // Parse fontSize from theme (ag-Charts expects number, not string)
+  const chartFontSize = parseInt(
+    theme.typography.body2.fontSize?.toString() || '14',
+    10
+  );
 
   const chartOptions: AgCartesianChartOptions = {
     data: chartData,
@@ -61,7 +68,7 @@ const BaseStackedBarChart = ({
         },
         label: {
           color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
+          fontSize: chartFontSize,
         },
         gridLine: {
           style: [
@@ -80,7 +87,7 @@ const BaseStackedBarChart = ({
         },
         label: {
           color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
+          fontSize: chartFontSize,
           formatter: (params: { value: number }) => {
             return `$${params.value}`;
           },
@@ -113,7 +120,9 @@ const BaseStackedBarChart = ({
   return (
     <Box sx={styles.container}>
       <Box sx={styles.header}>
-        <Typography sx={styles.title}>{title}</Typography>
+        <Typography variant="h5" sx={styles.title}>
+          {title}
+        </Typography>
       </Box>
       <Box sx={styles.chartContainer}>
         <AgCharts options={chartOptions} />
@@ -121,12 +130,18 @@ const BaseStackedBarChart = ({
       <Box sx={styles.legend}>
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendColorCash(cashColor)} />
-          <Typography sx={styles.legendText}>Total Cash</Typography>
+          <Typography variant="body2" sx={styles.legendText}>
+            Total Cash
+          </Typography>
         </Box>
-        <Typography sx={styles.legendSeparator}>/</Typography>
+        <Typography variant="body2" sx={styles.legendSeparator}>
+          /
+        </Typography>
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendColorDebt(debtColor)} />
-          <Typography sx={styles.legendTextDebt}>Debt</Typography>
+          <Typography variant="body2" sx={styles.legendTextDebt}>
+            Debt
+          </Typography>
         </Box>
       </Box>
     </Box>

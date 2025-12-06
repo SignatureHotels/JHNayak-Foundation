@@ -4,7 +4,6 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_COLORS } from '../../utils/constants';
 
 export const useVolatilityBenchmarkStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -18,9 +17,7 @@ export const useVolatilityBenchmarkStyles = () => {
     },
     description: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       ...commonStyles.mb(2),
       ...commonStyles.mt(2),
       lineHeight: 1.5,
@@ -44,9 +41,7 @@ export const useBenchmarkBarStyles = () => {
     },
     barLabel: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       minWidth: theme.spacing(12.5),
     },
     barContainer: {
@@ -86,9 +81,7 @@ export const useBenchmarkBarStyles = () => {
     }),
     multiplierText: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
   };
 };
@@ -112,9 +105,7 @@ export const useUpdateFooterStyles = () => {
     },
     updateText: {
       color: alpha(themeColors.lightBlue, 0.5),
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       ...commonStyles.mt(3),
     },
   };

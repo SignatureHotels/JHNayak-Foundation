@@ -31,7 +31,7 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
   return (
     <Box sx={styles.headerContainer}>
       <Box sx={styles.titleContainer}>
-        <Typography sx={styles.titleText}>{title}</Typography>
+        <Typography variant="h6" sx={styles.titleText}>{title}</Typography>
       </Box>
       <Box sx={styles.checkboxesContainer}>
         <FormControlLabel

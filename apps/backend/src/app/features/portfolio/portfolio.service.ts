@@ -194,17 +194,28 @@ export class PortfolioService {
     stockId: number,
     updateRequest: UpdatePortfolioStockQuantityRequest
   ): Promise<UpdatePortfolioStockQuantityResponse> {
-    // Validate portfolio_id
-    if (!portfolioId) {
-      throw new BadRequestException('Portfolio ID is required');
-    }
+    this.validateUpdateRequest(portfolioId, stockId, updateRequest);
 
-    // Validate stock_id
+    const existing = await this.getExistingPortfolioStock(portfolioId, stockId);
+
+    try {
+      return await this.insertPortfolioStock(existing, updateRequest.quantity);
+    } catch (error: unknown) {
+      return this.handleInsertError(error, existing, updateRequest.quantity);
+    }
+  }
+
+  private validateUpdateRequest(
+    portfolioId: number,
+    stockId: number,
+    updateRequest: UpdatePortfolioStockQuantityRequest
+  ): void {
+    this.checkPortfolioId(portfolioId);
+
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
-    // Validate quantity
     if (updateRequest.quantity === null || updateRequest.quantity === undefined) {
       throw new BadRequestException('Quantity is required');
     }
@@ -212,19 +223,26 @@ export class PortfolioService {
     if (updateRequest.quantity < 0) {
       throw new BadRequestException('Quantity cannot be negative');
     }
+  }
 
-    // First, get the existing row to copy avg_buy_price and currency_code
-    // We'll get the most recent row for this portfolio_id + stock_id combination
-    const existingRow = await this.queryEngine
-      .executeSql<{
-        portfolio_stock_id: number;
-        portfolio_id: number;
-        stock_id: number;
-        quantity: number;
-        avg_buy_price: number;
-        currency_code: string;
-        last_updated: string;
-      }>`
+  private async getExistingPortfolioStock(
+    portfolioId: number,
+    stockId: number
+  ): Promise<{
+    portfolio_id: number;
+    stock_id: number;
+    avg_buy_price: number;
+    currency_code: string;
+  }> {
+    const existingRow = await this.queryEngine.executeSql<{
+      portfolio_stock_id: number;
+      portfolio_id: number;
+      stock_id: number;
+      quantity: number;
+      avg_buy_price: number;
+      currency_code: string;
+      last_updated: string;
+    }>`
       SELECT 
         portfolio_stock_id,
         portfolio_id,
@@ -247,77 +265,140 @@ export class PortfolioService {
     }
 
     const existing = existingRow.rows[0];
+    return {
+      portfolio_id: existing.portfolio_id,
+      stock_id: existing.stock_id,
+      avg_buy_price: existing.avg_buy_price,
+      currency_code: existing.currency_code,
+    };
+  }
 
-    // INSERT a new row with:
-    // - Same portfolio_id, stock_id, avg_buy_price, currency_code
-    // - NEW quantity and NEW last_updated timestamp
-    // The old row remains in the table (history/audit trail)
-    try {
-      const insertResult = await this.queryEngine
-        .executeSql<UpdatePortfolioStockQuantityResponse>`
-        INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
-          (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, last_updated)
-        VALUES
-          (${existing.portfolio_id}, ${existing.stock_id}, ${updateRequest.quantity}, ${existing.avg_buy_price}, ${existing.currency_code}, CURRENT_TIMESTAMP)
-        RETURNING 
-          portfolio_stock_id,
-          portfolio_id,
-          stock_id,
-          quantity,
-          last_updated
-      `;
+  private async insertPortfolioStock(
+    existing: {
+      portfolio_id: number;
+      stock_id: number;
+      avg_buy_price: number;
+      currency_code: string;
+    },
+    quantity: number
+  ): Promise<UpdatePortfolioStockQuantityResponse> {
+    const insertResult = await this.queryEngine.executeSql<UpdatePortfolioStockQuantityResponse>`
+      INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+        (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, last_updated)
+      VALUES
+        (${existing.portfolio_id}, ${existing.stock_id}, ${quantity}, ${existing.avg_buy_price}, ${existing.currency_code}, CURRENT_TIMESTAMP)
+      RETURNING 
+        portfolio_stock_id,
+        portfolio_id,
+        stock_id,
+        quantity,
+        last_updated
+    `;
 
-      return insertResult.rows[0];
-    } catch (error: unknown) {
-      // Log the full error for debugging
-      this.logger.error('Error updating portfolio stock quantity:', error);
+    return insertResult.rows[0];
+  }
 
-      // Handle database permission errors
-      if (
-        error &&
-        typeof error === 'object' &&
-        'cause' in error &&
-        error.cause &&
-        typeof error.cause === 'object' &&
-        'code' in error.cause
-      ) {
-        const dbError = error.cause as { code?: string; message?: string; detail?: string };
-        
-        if (dbError.code === '42501') {
-          throw new InternalServerErrorException(
-            'Database permission denied. Please grant INSERT permission on ingest_db.portfolio_stocks table to the database user.'
-          );
-        }
-        
-        // Handle primary key constraint violation (sequence out of sync)
-        if (dbError.code === '23505') {
-          throw new InternalServerErrorException(
-            `Duplicate key error: ${dbError.detail || dbError.message || 'The portfolio_stock_id sequence may be out of sync. Please sync the sequence with: SELECT setval(\'ingest_db.portfolio_stocks_portfolio_stock_id_seq\', (SELECT MAX(portfolio_stock_id) FROM ingest_db.portfolio_stocks));'}`
-          );
-        }
-        
-        // Handle other database errors
+  private async handleInsertError(
+    error: unknown,
+    existing: {
+      portfolio_id: number;
+      stock_id: number;
+      avg_buy_price: number;
+      currency_code: string;
+    },
+    quantity: number
+  ): Promise<UpdatePortfolioStockQuantityResponse> {
+    this.logger.error('Error updating portfolio stock quantity:', error);
+
+    const dbError = this.extractDatabaseError(error);
+
+    if (dbError) {
+      if (dbError.code === '42501') {
         throw new InternalServerErrorException(
-          `Database error: ${dbError.message || 'Unknown database error'} (Code: ${dbError.code})`
+          'Database permission denied. Please grant INSERT permission on ingest_db.portfolio_stocks table to the database user.'
         );
       }
 
-      // Handle Drizzle query errors
-      if (
-        error &&
-        typeof error === 'object' &&
-        'message' in error &&
-        typeof error.message === 'string'
-      ) {
-        throw new InternalServerErrorException(
-          `Failed to update portfolio stock quantity: ${error.message}`
-        );
+      if (dbError.code === '23505') {
+        return this.handleSequenceSyncError(existing, quantity, dbError);
       }
 
-      // Re-throw other errors as-is
       throw new InternalServerErrorException(
-        'An unexpected error occurred while updating portfolio stock quantity'
+        `Database error: ${dbError.message || 'Unknown database error'} (Code: ${dbError.code})`
       );
     }
+
+    // Handle Drizzle query errors
+    if (this.isDrizzleError(error)) {
+      throw new InternalServerErrorException(
+        `Failed to update portfolio stock quantity: ${error.message}`
+      );
+    }
+
+    throw new InternalServerErrorException(
+      'An unexpected error occurred while updating portfolio stock quantity'
+    );
+  }
+
+  private extractDatabaseError(
+    error: unknown
+  ): { code?: string; message?: string; detail?: string } | null {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'cause' in error &&
+      error.cause &&
+      typeof error.cause === 'object' &&
+      'code' in error.cause
+    ) {
+      return error.cause as { code?: string; message?: string; detail?: string };
+    }
+    return null;
+  }
+
+  private isDrizzleError(error: unknown): error is { message: string } {
+    return (
+      error !== null &&
+      typeof error === 'object' &&
+      'message' in error &&
+      typeof error.message === 'string'
+    );
+  }
+
+  private async handleSequenceSyncError(
+    existing: {
+      portfolio_id: number;
+      stock_id: number;
+      avg_buy_price: number;
+      currency_code: string;
+    },
+    quantity: number,
+    dbError: { code?: string; message?: string; detail?: string }
+  ): Promise<UpdatePortfolioStockQuantityResponse> {
+    this.logger.warn(
+      'Portfolio stock ID sequence is out of sync. Attempting to fix automatically...'
+    );
+
+    try {
+      await this.syncPortfolioStockSequence();
+      this.logger.log('Sequence fixed successfully. Retrying insert...');
+
+      return await this.insertPortfolioStock(existing, quantity);
+    } catch (retryError: unknown) {
+      this.logger.error('Failed to fix sequence and retry:', retryError);
+      throw new InternalServerErrorException(
+        `Duplicate key error: ${dbError.detail || dbError.message || 'The portfolio_stock_id sequence may be out of sync. Please sync the sequence with: SELECT setval(\'ingest_db.portfolio_stocks_portfolio_stock_id_seq\', (SELECT MAX(portfolio_stock_id) FROM ingest_db.portfolio_stocks));'}`
+      );
+    }
+  }
+
+  private async syncPortfolioStockSequence(): Promise<void> {
+    await this.queryEngine.executeSql`
+      SELECT setval(
+        '${sql.raw(`${SCHEMA_NAMES.INGEST_DB}.portfolio_stocks_portfolio_stock_id_seq`)}',
+        COALESCE((SELECT MAX(portfolio_stock_id) FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}), 0) + 1,
+        false
+      )
+    `;
   }
 }

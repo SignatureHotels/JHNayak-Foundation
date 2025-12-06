@@ -18,8 +18,7 @@ export const useSectionHeaderStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: (theme.typography.h4.fontSize || '20px') as string,
-      fontWeight: (theme.typography.h4.fontWeight || 600) as number,
+      // fontSize and fontWeight handled by Typography variant="h4"
       lineHeight: 1.25,
     },
     rightSection: {

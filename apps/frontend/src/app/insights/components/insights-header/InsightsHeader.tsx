@@ -22,7 +22,7 @@ const SectionHeader = ({ stockId }: InsightsHeaderProps) => {
 
   const leftComponent = (
     <Box sx={styles.titleContainer}>
-      <Typography variant="h5" sx={styles.title}>
+      <Typography variant="h4" sx={styles.title}>
         {COMPONENT_LABELS.INSIGHTS}
       </Typography>
       <Typography variant="body2" sx={styles.stockId}>

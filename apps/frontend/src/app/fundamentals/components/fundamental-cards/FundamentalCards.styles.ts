@@ -19,8 +19,7 @@ export const useFundamentalCardsStyles = () => {
     },
     cardTitle: {
       color: themeColors.white,
-      fontSize: theme.typography.h6.fontSize || '16px',
-      fontWeight: theme.typography.h6.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h6"
       lineHeight: 1.5,
       ...commonStyles.mb(2),
     },
@@ -36,15 +35,13 @@ export const useFundamentalCardsStyles = () => {
     },
     metricLabel: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       textAlign: 'left',
     },
     metricValue: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       textAlign: 'right',
     },

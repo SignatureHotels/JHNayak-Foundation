@@ -1,4 +1,4 @@
-import { Box, Typography, alpha } from '@mui/material';
+import { Box, Typography, alpha, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { themeColors } from '../../../../theme/palette';
@@ -17,8 +17,15 @@ const BaseGroupedBarChart = ({
   data,
   color = themeColors.lightBlue,
 }: BaseGroupedBarChartProps) => {
+  const theme = useTheme();
   const styles = useBaseGroupedBarChartStyles();
   const { currentValue, valueChange, chartData } = data;
+  
+  // Parse fontSize from theme (ag-Charts expects number, not string)
+  const chartFontSize = parseInt(
+    theme.typography.body2.fontSize?.toString() || '14',
+    10
+  );
 
   const maxBars = Math.max(...chartData.map((d) => d.values.length));
 
@@ -49,7 +56,7 @@ const BaseGroupedBarChart = ({
         return label || `${value}`;
       },
       color: alpha(themeColors.white, 0.9),
-      fontSize: 12,
+      fontSize: chartFontSize,
     },
   }));
 
@@ -72,7 +79,7 @@ const BaseGroupedBarChart = ({
         },
         label: {
           color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
+          fontSize: chartFontSize,
         },
         gridLine: {
           style: [
@@ -91,7 +98,7 @@ const BaseGroupedBarChart = ({
         },
         label: {
           color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
+          fontSize: chartFontSize,
           formatter: (params: { value: number }) => {
             return `$${params.value}B`;
           },
@@ -124,12 +131,15 @@ const BaseGroupedBarChart = ({
   return (
     <Box sx={styles.container}>
       <Box sx={styles.header}>
-        <Typography sx={styles.title}>{title}</Typography>
+        <Typography variant="h5" sx={styles.title}>
+          {title}
+        </Typography>
         <Box sx={styles.valueInfo}>
-          <Typography sx={styles.valueText}>
+          <Typography variant="h5" sx={styles.valueText}>
             {formatCurrency(currentValue, 2)}
           </Typography>
           <Typography
+            variant="body2"
             sx={
               valueChange >= 0 ? styles.valueChange : styles.valueChangeNegative
             }

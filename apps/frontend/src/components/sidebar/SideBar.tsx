@@ -121,7 +121,7 @@ const SideBar = () => {
                 color={isActive ? themeColors.lightBlue : themeColors.white}
               />
               {!isCollapsed && (
-                <Typography sx={styles.menuItemText(isActive)}>
+                <Typography variant="body1" sx={styles.menuItemText(isActive)}>
                   {item.label}
                 </Typography>
               )}

@@ -145,13 +145,6 @@ const EditableQuantityCell = (
           variant="outlined"
           disabled={updateMutation.isPending}
           sx={styles.editableQuantityInput}
-          inputProps={{
-            style: {
-              padding: '4px 8px',
-              fontSize: '14px',
-              textAlign: 'right',
-            },
-          }}
         />
         {updateMutation.isPending && (
           <CircularProgress size={16} sx={styles.editableQuantityLoader} />

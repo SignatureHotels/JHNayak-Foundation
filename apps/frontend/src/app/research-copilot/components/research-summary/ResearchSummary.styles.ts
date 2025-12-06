@@ -33,9 +33,7 @@ export const useResearchSummaryStyles = () => {
       ...commonStyles.mb(2),
     },
     headerTitle: {
-      fontSize: theme.typography.h5.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h5.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h5"
       color: themeColors.white,
     },
     pencilIconButton: {
@@ -60,9 +58,7 @@ export const useResearchSummaryStyles = () => {
     },
     summaryText: {
       ...commonStyles.mb(1),
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
       color: themeColors.white,
     },
     list: {
@@ -77,16 +73,12 @@ export const useResearchSummaryStyles = () => {
       },
     },
     listItemText: {
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       color: themeColors.white,
     },
     paragraph: {
       ...commonStyles.mt(2),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       color: themeColors.white,
     },
     aiSuggestionBox: {
@@ -97,15 +89,11 @@ export const useResearchSummaryStyles = () => {
     },
     aiSuggestionLabel: {
       ...commonStyles.mb(1),
-      fontSize: (theme.typography.subtitle2?.fontSize || theme.typography.body2.fontSize) as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: (theme.typography.subtitle2?.fontWeight || theme.typography.body2.fontWeight) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="subtitle2"
       color: themeColors.black,
     },
     aiSuggestionText: {
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       color: themeColors.black,
     },
   };
@@ -130,23 +118,21 @@ export const useGrowthChartStyles = () => {
     yAxis: {
       ...commonStyles.flexColumnGap(0),
       justifyContent: 'space-between',
-      height: '200px',
+      height: theme.spacing(25), // 200px
       ...commonStyles.paddingBottom(3),
       minWidth: theme.spacing(4),
     },
     yAxisLabel: {
       color: themeColors.white,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
     },
     chartContainer: {
       position: 'relative' as const,
-      height: '200px',
+      height: theme.spacing(25), // 200px
       ...commonStyles.paddingY(2),
       ...commonStyles.paddingX(0),
       width: 'auto',
-      minWidth: '300px',
+      minWidth: theme.spacing(37.5), // 300px
     },
     gridLines: {
       position: 'absolute' as const,
@@ -162,7 +148,7 @@ export const useGrowthChartStyles = () => {
       top: `${position}%`,
       left: 0,
       right: 0,
-      height: '1px',
+      height: theme.spacing(0.125), // 1px
       borderTop: `1px dashed ${alpha(themeColors.white, 0.2)}`,
     }),
     barsContainer: {
@@ -178,7 +164,7 @@ export const useGrowthChartStyles = () => {
       ...commonStyles.flexAlignCenter,
       height: '100%',
       justifyContent: 'flex-end',
-      width: '60px',
+      width: theme.spacing(7.5), // 60px
       position: 'relative' as const,
     },
     getBar: (height: number) => ({
@@ -188,7 +174,7 @@ export const useGrowthChartStyles = () => {
       ...commonStyles.borderRadius(0.5),
       borderBottomLeftRadius: 0,
       borderBottomRightRadius: 0,
-      minHeight: '20px',
+      minHeight: theme.spacing(2.5), // 20px
       transition: 'height 0.3s ease',
     }),
     valueLabel: {
@@ -196,9 +182,8 @@ export const useGrowthChartStyles = () => {
       position: 'absolute' as const,
       ...commonStyles.mb(0.5),
       whiteSpace: 'nowrap' as const,
-      fontSize: '10px',
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
+      // Note: Using smaller fontSize for chart labels, handled by Typography
     },
     getValueLabelPosition: (labelPosition: number) => ({
       bottom: `${labelPosition}%`,
@@ -206,14 +191,11 @@ export const useGrowthChartStyles = () => {
     yearLabel: {
       ...commonStyles.mt(0.5),
       color: themeColors.white,
-      fontSize: '10px',
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
+      // Note: Using smaller fontSize for chart labels, handled by Typography
     },
     titleText: {
-      fontSize: theme.typography.h5.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h5.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h5"
       color: themeColors.white,
     },
   };

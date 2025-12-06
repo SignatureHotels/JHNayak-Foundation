@@ -33,16 +33,18 @@ const CurrentEarnings = ({ earnings }: CurrentEarningsProps) => {
         <Box sx={styles.metricsContainer}>
           {/* Revenue Metric */}
           <Box sx={styles.metricRow}>
-            <Typography sx={styles.metricLabel}>REV</Typography>
+            <Typography variant="body2" sx={styles.metricLabel}>
+              REV
+            </Typography>
             <Box sx={styles.metricValuesContainer}>
-              <Typography sx={styles.estimateValue}>
+              <Typography variant="body2" sx={styles.estimateValue}>
                 {formatCurrencyBillion(earnings.revenueEstimate)} (
                 {COMPONENT_LABELS.EST})
               </Typography>
-              <Typography sx={styles.actualValue}>
+              <Typography variant="body2" sx={styles.actualValue}>
                 {formatCurrencyBillion(earnings.revenueActual)}
               </Typography>
-              <Typography sx={styles.beatPercent}>
+              <Typography variant="body2" sx={styles.beatPercent}>
                 {formatPercentageChange(earnings.revenueBeatPercent, 2)}
               </Typography>
             </Box>
@@ -50,16 +52,18 @@ const CurrentEarnings = ({ earnings }: CurrentEarningsProps) => {
 
           {/* EPS Metric */}
           <Box sx={styles.metricRow}>
-            <Typography sx={styles.metricLabel}>EPS</Typography>
+            <Typography variant="body2" sx={styles.metricLabel}>
+              EPS
+            </Typography>
             <Box sx={styles.metricValuesContainer}>
-              <Typography sx={styles.estimateValue}>
+              <Typography variant="body2" sx={styles.estimateValue}>
                 {formatCurrency(earnings.epsEstimate, 2)} (
                 {COMPONENT_LABELS.EST})
               </Typography>
-              <Typography sx={styles.actualValue}>
+              <Typography variant="body2" sx={styles.actualValue}>
                 {formatCurrency(earnings.epsActual, 2)}
               </Typography>
-              <Typography sx={styles.beatPercent}>
+              <Typography variant="body2" sx={styles.beatPercent}>
                 {formatPercentageChange(earnings.epsBeatPercent, 2)}
               </Typography>
             </Box>

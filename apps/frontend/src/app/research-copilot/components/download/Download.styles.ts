@@ -11,8 +11,8 @@ export const useDownloadStyles = () => {
         ...commonStyles.backgroundColor(themeColors.black),
         ...commonStyles.borderRadius(1),
         border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-        minWidth: '500px',
-        maxWidth: '600px',
+        minWidth: theme.spacing(62.5), // 500px
+        maxWidth: theme.spacing(75), // 600px
       },
     },
     dialogContent: {
@@ -42,9 +42,7 @@ export const useDownloadStyles = () => {
     descriptionText: {
       color: themeColors.white,
       opacity: 0.8,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       ...commonStyles.mt(0.5),
     },
     closeIconColor: themeColors.white,
@@ -74,15 +72,11 @@ export const useDownloadOptionCardStyles = () => {
     },
     titleText: {
       color: themeColors.white,
-      fontSize: theme.typography.h6.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h6.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h6"
     },
     descriptionText: {
       color: themeColors.textSecondary,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     iconColor: themeColors.white,
   };

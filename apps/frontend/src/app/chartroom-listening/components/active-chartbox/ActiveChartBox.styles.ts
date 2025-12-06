@@ -34,13 +34,13 @@ export const useActiveChartBoxStyles = () => {
       padding: theme.spacing(2),
       color: themeColors.white,
       textAlign: 'center' as const,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      // fontSize handled by Typography variant="body2"
     },
     emptyContainer: {
       padding: theme.spacing(2),
       color: COMPONENT_COLORS.TEXT_WHITE_70,
       textAlign: 'center' as const,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      // fontSize handled by Typography variant="body2"
     },
   };
 };
@@ -63,8 +63,7 @@ export const useActiveChartBoxHeaderStyles = () => {
     },
     headerTitle: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     headerRight: {
@@ -73,11 +72,10 @@ export const useActiveChartBoxHeaderStyles = () => {
     },
     commentsCount: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
     },
     separator: {
-      width: '1px',
+      width: theme.spacing(0.125), // 1px
       height: theme.spacing(1.5),
       backgroundColor: COMPONENT_COLORS.BORDER_DEFAULT,
     },
@@ -103,8 +101,7 @@ export const useActiveChartBoxCardStyles = () => {
       height: theme.spacing(4),
       ...commonStyles.backgroundColor(themeColors.grey1),
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.button.fontWeight || 500) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       flexShrink: 0,
     },
     userDetails: {
@@ -115,14 +112,12 @@ export const useActiveChartBoxCardStyles = () => {
     },
     username: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '13px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.4,
     },
     timestamp: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.4,
       marginLeft: 'auto',
     },
@@ -133,14 +128,12 @@ export const useActiveChartBoxCardStyles = () => {
     },
     headline: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '13px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.4,
     },
     source: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,
-      fontSize: (theme.typography.body2.fontSize || '11px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.4,
       ...commonStyles.mt(0.25),
     },
@@ -156,17 +149,15 @@ export const useActiveChartBoxCardStyles = () => {
     },
     upvoteCount: {
       color: themeColors.green,
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
     },
     downvoteCount: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
     },
     separatorLine: {
       width: 'calc(100% - 32px)',
-      height: '1px',
+      height: theme.spacing(0.125), // 1px
       backgroundColor: COMPONENT_COLORS.BORDER_DEFAULT,
       ...commonStyles.ml(5),
       ...commonStyles.mr(2),

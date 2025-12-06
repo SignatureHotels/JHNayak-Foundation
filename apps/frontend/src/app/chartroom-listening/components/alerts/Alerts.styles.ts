@@ -35,7 +35,7 @@ export const useAlertsStyles = () => {
       ...commonStyles.flexJustifyCenter,
       flex: 1,
       color: COMPONENT_COLORS.TEXT_WHITE_70,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      // fontSize handled by Typography variant="body2"
       padding: theme.spacing(3),
     },
     emptyContainer: {
@@ -43,7 +43,7 @@ export const useAlertsStyles = () => {
       ...commonStyles.flexJustifyCenter,
       flex: 1,
       color: COMPONENT_COLORS.TEXT_WHITE_70,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
+      // fontSize handled by Typography variant="body2"
       padding: theme.spacing(3),
     },
   };
@@ -72,8 +72,7 @@ export const useAlertsHeaderStyles = () => {
     },
     headerTitle: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     headerRight: {
@@ -82,11 +81,10 @@ export const useAlertsHeaderStyles = () => {
     },
     alertsCount: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
     },
     separator: {
-      width: '1px',
+      width: theme.spacing(0.125), // 1px
       height: theme.spacing(1.5),
       backgroundColor: alpha(themeColors.white, 0.1),
     },
@@ -118,14 +116,12 @@ export const useAlertsCardStyles = () => {
     },
     alertMessage: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '13px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.4,
     },
     alertSource: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.4,
     },
   };

@@ -47,8 +47,7 @@ export const useAIChartBotHeaderStyles = () => {
     },
     headerTitle: {
       color: themeColors.white,
-      fontSize: (theme.typography.h6.fontSize || '16px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      // fontSize and fontWeight handled by Typography variant="h6"
       lineHeight: 1.5,
     },
   };
@@ -82,7 +81,7 @@ export const useAIChartBotInputStyles = () => {
         },
         '& input': {
           color: themeColors.white,
-          fontSize: (theme.typography.body2.fontSize || '14px') as string,
+          // fontSize handled by Typography variant="body2"
           padding: theme.spacing(1.5, 2),
           '&::placeholder': {
             color: alpha(themeColors.white, 0.7),
@@ -125,15 +124,13 @@ export const useAIChartBotMessageStyles = () => {
     }),
     getMessageText: (sender: 'user' | 'ai') => ({
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       wordWrap: 'break-word' as const,
     }),
     getTimestamp: (sender: 'user' | 'ai') => ({
       color: COMPONENT_COLORS.TEXT_WHITE_70,
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       alignSelf: 'flex-end' as const,
       ...commonStyles.mt(0.5),
     }),

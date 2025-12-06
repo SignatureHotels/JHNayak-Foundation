@@ -18,7 +18,9 @@ const EarningsOutlook = () => {
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.content}>
         <Box sx={styles.header}>
-          <Typography sx={styles.title}>Earnings Outlook</Typography>
+          <Typography variant="h5" sx={styles.title}>
+            Earnings Outlook
+          </Typography>
           <Box sx={styles.toggleContainer}>
             <Box
               sx={styles.toggleButton(viewType === 'peRatio')}

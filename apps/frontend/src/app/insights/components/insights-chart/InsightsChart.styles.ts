@@ -56,9 +56,7 @@ export const useChartHeaderStyles = () => {
     },
     titleText: {
       color: themeColors.lightBlue,
-      fontSize: (theme.typography.h6.fontSize || '16px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="h6"
       lineHeight: 1.5,
     },
     checkboxesContainer: {
@@ -84,9 +82,7 @@ export const useChartHeaderStyles = () => {
     checkboxLabel: {
       '& .MuiFormControlLabel-label': {
         color: themeColors.white,
-        fontSize: (theme.typography.body2.fontSize || '14px') as string,
-        fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-        fontFamily: theme.typography.fontFamily,
+        // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       },
     },
   };
@@ -110,32 +106,30 @@ export const useChartLegendStyles = () => {
     },
     legendLine: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
     },
     legendLabel: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
     legendLineForex: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.RSI_CHART.FOREX_COLOR,
     },
     legendLineHSI: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.RSI_CHART.HSI_COLOR,
     },
     legendLinePeer: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.RSI_CHART.PEER_COLOR,
     },
     legendLineMarketIndex: {
       width: theme.spacing(2.5),
-      height: '2px',
+      height: theme.spacing(0.25),
       backgroundColor: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
     },
   };

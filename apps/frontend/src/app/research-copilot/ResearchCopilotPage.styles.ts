@@ -1,9 +1,11 @@
-import { alpha } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { themeColors } from '../../theme/palette';
 
 export const useResearchCopilotPageStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
+  const gap = theme.spacing(2); // 16px
 
   return {
     container: {
@@ -19,7 +21,7 @@ export const useResearchCopilotPageStyles = () => {
       alignItems: 'stretch',
     },
     leftContainer: {
-      width: 'calc((100% - 16px) / 2)',
+      width: `calc((100% - ${gap}) / 2)`,
       ...commonStyles.backgroundColor(themeColors.grey1),
       ...commonStyles.borderRadius(2),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
@@ -31,7 +33,7 @@ export const useResearchCopilotPageStyles = () => {
       boxSizing: 'border-box' as const,
     },
     rightContainer: {
-      width: 'calc((100% - 16px) / 2)',
+      width: `calc((100% - ${gap}) / 2)`,
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.borderRadius(2),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,

@@ -1,8 +1,9 @@
-import { alpha } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useNewPortfolioModalStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -78,7 +79,7 @@ export const useNewPortfolioModalStyles = () => {
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       textTransform: 'none' as const,
-      minWidth: '140px',
+      minWidth: theme.spacing(17.5), // 140px
       '&:hover': {
         backgroundColor: alpha(themeColors.lightBlue, 0.1),
         border: `1px solid ${themeColors.lightBlue}`,

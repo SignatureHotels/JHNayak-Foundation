@@ -60,9 +60,13 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
         />
       </Box>
       <Box sx={styles.alertContent}>
-        <Typography sx={styles.alertMessage}>{alertMessage}</Typography>
+        <Typography variant="body2" sx={styles.alertMessage}>
+          {alertMessage}
+        </Typography>
         {alert.source && (
-          <Typography sx={styles.alertSource}>{alert.source}</Typography>
+          <Typography variant="body2" sx={styles.alertSource}>
+            {alert.source}
+          </Typography>
         )}
       </Box>
     </Box>

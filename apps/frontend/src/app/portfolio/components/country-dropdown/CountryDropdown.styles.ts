@@ -15,7 +15,7 @@ export const useCountryDropdownStyles = () => {
       ...commonStyles.paddingY(1),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       textTransform: 'none' as const,
-      minWidth: '100px',
+      minWidth: theme.spacing(12.5), // 100px
       '&:hover': {
         backgroundColor: themeColors.black,
         border: `1px solid ${alpha(themeColors.white, 0.2)}`,
@@ -32,7 +32,7 @@ export const useCountryDropdownStyles = () => {
         border: `1px solid ${alpha(themeColors.white, 0.1)}`,
         boxShadow: 'none',
         ...commonStyles.mt(0.5),
-        minWidth: '220px',
+        minWidth: theme.spacing(27.5), // 220px
         ...commonStyles.paddingY(0.5),
         ...commonStyles.paddingX(0),
       },

@@ -1,7 +1,10 @@
+import { useTheme } from '@mui/material';
+import { useTheme } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const usePortfolioValueStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -26,7 +29,7 @@ export const usePortfolioValueStyles = () => {
       margin: 0,
       '& .MuiFormControlLabel-label': {
         color: themeColors.white,
-        fontSize: '14px',
+        fontSize: theme.typography.body2.fontSize,
         marginLeft: 1,
       },
     },
@@ -34,6 +37,7 @@ export const usePortfolioValueStyles = () => {
 };
 
 export const usePortfolioValueChartStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -68,7 +72,7 @@ export const usePortfolioValueChartStyles = () => {
       margin: 0,
       '& .MuiFormControlLabel-label': {
         color: themeColors.white,
-        fontSize: '14px',
+        fontSize: theme.typography.body2.fontSize,
         marginLeft: 1,
       },
     },

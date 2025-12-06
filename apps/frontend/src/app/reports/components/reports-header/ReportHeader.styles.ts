@@ -18,9 +18,7 @@ export const useReportHeaderStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h5.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
     },
     rightSection: {
@@ -30,8 +28,8 @@ export const useReportHeaderStyles = () => {
       marginLeft: 'auto',
     },
     searchFieldWrapper: {
-      minWidth: '280px',
-      maxWidth: '350px',
+      minWidth: theme.spacing(35), // 280px
+      maxWidth: theme.spacing(43.75), // 350px
     },
   };
 };

@@ -4,13 +4,14 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useReportSummaryStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
       height: '100%',
-      minHeight: '400px',
+      minHeight: theme.spacing(50), // 400px
       ...commonStyles.flexColumnGap(0),
     },
     content: {
@@ -24,7 +25,7 @@ export const useReportSummaryStyles = () => {
     },
     imageContainer: {
       width: '80%',
-      maxWidth: '900px',
+      maxWidth: theme.spacing(112.5), // 900px
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
@@ -67,7 +68,6 @@ export const useSummaryHeaderStyles = () => {
 };
 
 export const useDocumentTitleSectionStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -87,9 +87,7 @@ export const useDocumentTitleSectionStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
   };
@@ -105,21 +103,19 @@ export const usePageNavigationStyles = () => {
       ...commonStyles.flexAlignCenter,
     },
     separator: {
-      width: '1px',
-      height: '20px',
+      width: theme.spacing(0.125), // 1px
+      height: theme.spacing(2.5), // 20px
       backgroundColor: COMPONENT_COLORS.BORDER_DEFAULT,
       ...commonStyles.mx(1),
     },
     pageButton: {
-      minWidth: '28px',
-      height: '28px',
+      minWidth: theme.spacing(3.5), // 28px
+      height: theme.spacing(3.5), // 28px
       ...commonStyles.paddingX(0.75),
       ...commonStyles.paddingY(0.5),
       backgroundColor: alpha(themeColors.white, 0.1),
       color: themeColors.white,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography (for button text)
       ...commonStyles.borderRadius(0.5),
       border: 'none',
       cursor: 'pointer',
@@ -133,9 +129,7 @@ export const usePageNavigationStyles = () => {
     },
     pageText: {
       color: themeColors.white,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       ...commonStyles.mx(0.5),
     },
   };
@@ -170,15 +164,13 @@ export const useZoomControlsStyles = () => {
       },
     },
     zoomLevelButton: {
-      minWidth: '40px',
-      height: '28px',
+      minWidth: theme.spacing(5), // 40px
+      height: theme.spacing(3.5), // 28px
       ...commonStyles.paddingX(0.75),
       ...commonStyles.paddingY(0.5),
       backgroundColor: alpha(themeColors.white, 0.1),
       color: themeColors.white,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography (for button text)
       ...commonStyles.borderRadius(0.5),
       border: 'none',
       cursor: 'pointer',
@@ -190,6 +182,7 @@ export const useZoomControlsStyles = () => {
 };
 
 export const useToolbarActionsStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -199,8 +192,8 @@ export const useToolbarActionsStyles = () => {
       flexShrink: 0,
     },
     separator: {
-      width: '1px',
-      height: '20px',
+      width: theme.spacing(0.125), // 1px
+      height: theme.spacing(2.5), // 20px
       backgroundColor: COMPONENT_COLORS.BORDER_DEFAULT,
       ...commonStyles.mx(1),
     },

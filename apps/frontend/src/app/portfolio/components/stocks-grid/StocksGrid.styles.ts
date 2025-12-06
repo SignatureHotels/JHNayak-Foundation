@@ -114,6 +114,7 @@ export const useStocksGridStyles = () => {
           color: themeColors.white,
           textAlign: 'right',
           padding: theme.spacing(0.5, 1),
+          fontSize: theme.typography.body2.fontSize,
         },
       },
     },
@@ -202,29 +203,27 @@ export const useCellRendererStyles = (
     const sentimentValue = props?.sentimentValue ?? 0;
     
     // Calculate color intensity based on sentiment value
+    // Only use red and green colors - no neutral blue
     // For negative: lighter red (less negative) to darker red (more negative)
     // For positive: lighter green (less positive) to darker green (more positive)
+    // For zero: use lightest green (treat as neutral-positive)
     let color: string;
     let borderColor: string;
     
-    if (sentimentValue < 0) {
-      // Negative values: use red gradient
+    if (sentimentValue <= 0) {
+      // Negative values and zero: use red gradient
       // Map from -1.0 (darkest red) to 0 (lightest red)
       const intensity = Math.min(Math.abs(sentimentValue), 1.0); // Clamp to 0-1
       const alphaValue = 0.3 + intensity * 0.7; // Range from 0.3 (light) to 1.0 (dark)
       color = alpha(themeColors.red, alphaValue);
       borderColor = alpha(themeColors.red, alphaValue);
-    } else if (sentimentValue > 0) {
+    } else {
       // Positive values: use green gradient
-      // Map from 0 (lightest green) to 1.0 (darkest green)
+      // Map from 0 (lightest green) to 1.0+ (darkest green)
       const intensity = Math.min(sentimentValue, 1.0); // Clamp to 0-1
       const alphaValue = 0.3 + intensity * 0.7; // Range from 0.3 (light) to 1.0 (dark)
       color = alpha(themeColors.green, alphaValue);
       borderColor = alpha(themeColors.green, alphaValue);
-    } else {
-      // Zero or neutral: use neutral color
-      color = themeColors.neutralFill;
-      borderColor = themeColors.neutralFill;
     }
     
     return {
@@ -238,9 +237,7 @@ export const useCellRendererStyles = (
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        fontWeight: theme.typography.button.fontWeight,
-        fontSize: theme.typography.body2.fontSize,
-        fontFamily: theme.typography.fontFamily,
+        // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
         border: `1px solid ${borderColor}`,
       },
     } as CellRendererStyles;
@@ -332,22 +329,33 @@ export const useCellRendererStyles = (
   } as CellRendererStyles;
 };
 
-export const getSentimentTypographyStyles = (theme: Theme) => ({
-  fontWeight: theme.typography.button.fontWeight as number,
-  fontSize: theme.typography.body2.fontSize as string,
-  fontFamily: theme.typography.fontFamily,
+// Typography styles for sentiment and flag cells
+export const getSentimentTypographyStyles = () => ({
   color: 'inherit',
+  fontWeight: 'inherit',
 });
 
 export const getFlagTypographyStyles = (
-  theme: Theme,
   textOverflow: Record<string, unknown>
 ) => ({
-  fontWeight: theme.typography.button.fontWeight as number,
-  fontSize: theme.typography.body2.fontSize as string,
-  fontFamily: theme.typography.fontFamily,
   color: themeColors.flagFill,
   ...textOverflow,
+});
+
+export const getTooltipStyles = (theme: Theme) => ({
+  backgroundColor: themeColors.black,
+  color: themeColors.white,
+  border: `1px solid ${themeColors.flagFill}`,
+  fontSize: theme.typography.body2.fontSize,
+  padding: theme.spacing(1, 1.5),
+  maxWidth: 'min(400px, calc(100vw - 32px))',
+  whiteSpace: 'normal',
+  wordBreak: 'break-word',
+  boxSizing: 'border-box',
+});
+
+export const getTooltipArrowStyles = () => ({
+  color: themeColors.flagFill,
 });
 
 export const getTooltipPopperStyles = () => ({
@@ -397,9 +405,9 @@ export const useFilterStocksStyles = () => {
     },
     sectionTitle: {
       color: themeColors.white,
-      fontWeight: theme.typography.fontWeightMedium,
+      // fontSize and fontWeight handled by Typography variant="body2"
+      // Only keep color and spacing here
       ...commonStyles.mb(1.5),
-      fontSize: theme.typography.body2.fontSize,
     },
     optionsGrid: {
       display: 'grid',
@@ -422,7 +430,8 @@ export const useFilterStocksStyles = () => {
     },
     optionLabel: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize,
+      // fontSize handled by Typography variant="body2"
+      // Only keep color here
     },
     divider: {
       height: 1,

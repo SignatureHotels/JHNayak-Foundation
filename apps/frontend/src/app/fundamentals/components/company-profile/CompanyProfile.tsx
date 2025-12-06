@@ -21,15 +21,24 @@ const CompanyProfile = () => {
   return (
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.content}>
-        <Typography sx={styles.title}>Company Profile</Typography>
+        <Typography variant="h5" sx={styles.title}>
+          Company Profile
+        </Typography>
         <Box sx={styles.detailsContainer}>
           <Box sx={styles.detailRow}>
-            <Typography sx={styles.detailLabel}>Chairman:</Typography>
-            <Typography sx={styles.detailValue}>{chairman}</Typography>
+            <Typography variant="body2" sx={styles.detailLabel}>
+              Chairman:
+            </Typography>
+            <Typography variant="body2" sx={styles.detailValue}>
+              {chairman}
+            </Typography>
           </Box>
           <Box sx={styles.detailRow}>
-            <Typography sx={styles.detailLabel}>Website:</Typography>
+            <Typography variant="body2" sx={styles.detailLabel}>
+              Website:
+            </Typography>
             <Typography
+              variant="body2"
               component="a"
               href={website}
               target="_blank"
@@ -40,33 +49,49 @@ const CompanyProfile = () => {
             </Typography>
           </Box>
           <Box sx={styles.detailRow}>
-            <Typography sx={styles.detailLabel}>Sector:</Typography>
-            <Typography sx={styles.detailValue}>{sector}</Typography>
+            <Typography variant="body2" sx={styles.detailLabel}>
+              Sector:
+            </Typography>
+            <Typography variant="body2" sx={styles.detailValue}>
+              {sector}
+            </Typography>
           </Box>
           <Box sx={styles.detailRow}>
-            <Typography sx={styles.detailLabel}>Industry:</Typography>
-            <Typography sx={styles.detailValue}>{industry}</Typography>
+            <Typography variant="body2" sx={styles.detailLabel}>
+              Industry:
+            </Typography>
+            <Typography variant="body2" sx={styles.detailValue}>
+              {industry}
+            </Typography>
           </Box>
           <Box sx={styles.detailRow}>
-            <Typography sx={styles.detailLabel}>
+            <Typography variant="body2" sx={styles.detailLabel}>
               Full Time Employees:
             </Typography>
-            <Typography sx={styles.detailValue}>
+            <Typography variant="body2" sx={styles.detailValue}>
               {formatNumber(fullTimeEmployees)}
             </Typography>
           </Box>
           <Box sx={styles.detailRow}>
-            <Typography sx={styles.detailLabel}>Beta:</Typography>
-            <Typography sx={styles.detailValue}>{beta}</Typography>
+            <Typography variant="body2" sx={styles.detailLabel}>
+              Beta:
+            </Typography>
+            <Typography variant="body2" sx={styles.detailValue}>
+              {beta}
+            </Typography>
           </Box>
           <Box sx={styles.detailRow}>
-            <Typography sx={styles.detailLabel}>Piotroski Score:</Typography>
-            <Typography sx={styles.piotroskiScore}>
+            <Typography variant="body2" sx={styles.detailLabel}>
+              Piotroski Score:
+            </Typography>
+            <Typography variant="body2" sx={styles.piotroskiScore}>
               {piotroskiScore} | ({piotroskiRating})
             </Typography>
           </Box>
         </Box>
-        <Typography sx={styles.description}>{description}</Typography>
+        <Typography variant="body2" sx={styles.description}>
+          {description}
+        </Typography>
       </Box>
     </CardLayout>
   );

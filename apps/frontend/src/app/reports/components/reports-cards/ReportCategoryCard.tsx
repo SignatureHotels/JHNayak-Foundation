@@ -24,11 +24,11 @@ const ReportCategoryCard = ({
       <Box sx={styles.cardContent} onClick={onToggle}>
         <Box sx={styles.reportItemHeader}>
           <Box sx={styles.getReportIcon(category.iconColor)}>
-            <Typography sx={styles.reportIconText}>
+            <Typography variant="caption" sx={styles.reportIconText}>
               {category.iconInitials}
             </Typography>
           </Box>
-          <Typography sx={styles.reportLabel}>{category.label}</Typography>
+          <Typography variant="body2" sx={styles.reportLabel}>{category.label}</Typography>
           <Box sx={styles.getExpandIcon(isExpanded)}>
             <Icon
               path={COMPONENT_ICONS.ARROW_UP}
@@ -48,7 +48,7 @@ const ReportCategoryCard = ({
                     color={themeColors.white}
                   />
                 </Box>
-                <Typography sx={styles.subItemLabel}>
+                <Typography variant="body2" sx={styles.subItemLabel}>
                   {subItem.label}
                 </Typography>
               </Box>

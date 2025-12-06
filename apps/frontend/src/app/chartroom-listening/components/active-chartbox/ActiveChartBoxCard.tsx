@@ -71,16 +71,24 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
         <Box sx={styles.userInfo}>
           <Avatar sx={styles.avatar}>{username.charAt(0).toUpperCase()}</Avatar>
           <Box sx={styles.userDetails}>
-            <Typography sx={styles.username}>{username}</Typography>
+            <Typography variant="body2" sx={styles.username}>
+              {username}
+            </Typography>
           </Box>
-          <Typography sx={styles.timestamp}>{formattedTime}</Typography>
+          <Typography variant="body2" sx={styles.timestamp}>
+            {formattedTime}
+          </Typography>
         </Box>
 
         {/* Post Content */}
         <Box sx={styles.postContent}>
-          <Typography sx={styles.headline}>{englishText}</Typography>
+          <Typography variant="body2" sx={styles.headline}>
+            {englishText}
+          </Typography>
           {message.source && (
-            <Typography sx={styles.source}>{message.source}</Typography>
+            <Typography variant="body2" sx={styles.source}>
+              {message.source}
+            </Typography>
           )}
         </Box>
 
@@ -92,7 +100,7 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
               size={0.9}
               color={themeColors.green}
             />
-            <Typography sx={styles.upvoteCount}>
+            <Typography variant="body2" sx={styles.upvoteCount}>
               {message.likes_count ?? 0}
             </Typography>
           </Box>
@@ -102,7 +110,7 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
               size={0.9}
               color={themeColors.white}
             />
-            <Typography sx={styles.downvoteCount}>
+            <Typography variant="body2" sx={styles.downvoteCount}>
               {message.dislikes_count ?? 0}
             </Typography>
           </Box>
