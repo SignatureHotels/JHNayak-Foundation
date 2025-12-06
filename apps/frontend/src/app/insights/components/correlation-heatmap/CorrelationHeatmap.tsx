@@ -10,8 +10,15 @@ import { SectionHeader } from '../../../../components/section-header';
 import { HeatmapRow, ColumnLabels } from './';
 import { useCorrelationHeatmapStyles } from './CorrelationHeatmap.styles';
 
-const CorrelationHeatmap = () => {
+interface CorrelationHeatmapProps {
+  stockId: number;
+}
+
+const CorrelationHeatmap = ({ stockId }: CorrelationHeatmapProps) => {
   const styles = useCorrelationHeatmapStyles();
+
+  // TODO: Replace mock data with API call using stockId
+  // const { data: heatmapData } = useStockCorrelationHeatmap(stockId);
 
   // Get value for a specific row and column
   const getValue = (row: string, column: string): number | null => {

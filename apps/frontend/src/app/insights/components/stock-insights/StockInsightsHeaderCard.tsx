@@ -1,14 +1,21 @@
 import { Box } from '@mui/material';
 import { StockInsightsLeftCard, StockInsightsRightCard } from './';
 import { useStockInsightsHeaderCardStyles } from './StockInsights.styles';
+import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 
-const StockInsightsHeaderCard = () => {
+interface StockInsightsHeaderCardProps {
+  stockId: number;
+  ticker?: string;
+  stockData?: PortfolioStocksDetails | null;
+}
+
+const StockInsightsHeaderCard = ({ stockId, ticker, stockData }: StockInsightsHeaderCardProps) => {
   const styles = useStockInsightsHeaderCardStyles();
 
   return (
     <Box sx={styles.headerCard}>
-      <StockInsightsLeftCard />
-      <StockInsightsRightCard />
+      <StockInsightsLeftCard stockId={stockId} ticker={ticker} stockData={stockData} />
+      <StockInsightsRightCard stockId={stockId} ticker={ticker} stockData={stockData} />
     </Box>
   );
 };

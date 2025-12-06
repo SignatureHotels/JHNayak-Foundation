@@ -11,7 +11,6 @@ import { formatCurrency } from '../../../../utils';
 import { useSentimentChartStyles } from './SentimentScore.styles';
 import { useStocksSentimentAnalysis } from '../../../../api-hooks/chatroom-listening/useStocksSentimentAnalysis';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
-import { getTimeRange } from '../../utils/dateFilters';
 
 interface SentimentChartProps {
   stockId: number;
@@ -28,82 +27,136 @@ const SentimentChart = ({
 }: SentimentChartProps) => {
   const styles = useSentimentChartStyles();
 
-  // Calculate time range based on filter - recalculate when filter changes
-  // This captures the exact moment and calculates backwards from NOW
-  const { startDate, endDate } = useMemo(() => {
-    return getTimeRange(timeFilter);
-  }, [timeFilter]);
-
-  // Prepare filters for API calls
-  const sentimentFilters = useMemo(
-    () => ({
-      startDate,
-      endDate,
-      sentimentLabel: reactionFilter !== 'all' ? reactionFilter : undefined,
-    }),
-    [startDate, endDate, reactionFilter]
-  );
-
-  const priceFilters = useMemo(
-    () => ({
-      startDate,
-      endDate,
-    }),
-    [startDate, endDate]
-  );
-
-  // Fetch sentiment and price data with filters applied at API level
+  // Fetch sentiment and price data
   const { data: sentimentData = [], isLoading: isLoadingSentiment } =
-    useStocksSentimentAnalysis(stockId, sentimentFilters);
+    useStocksSentimentAnalysis(stockId);
   const { data: priceData = [], isLoading: isLoadingPrice } =
-    useStocksPriceDataHistory(stockId, priceFilters);
+    useStocksPriceDataHistory(stockId);
 
-  // Merge API data - filter by date range as safety measure (API should filter, but ensure client-side too)
+  // Calculate time range based on filter
+  const getTimeRange = (filter: string): { startDate: Date; endDate: Date } => {
+    const endDate = new Date();
+    const startDate = new Date();
+
+    switch (filter) {
+      case 'today':
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+        break;
+      case 'last-week':
+        // Last 7 days including today
+        startDate.setDate(endDate.getDate() - 6); // -6 to include today (7 days total)
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+        break;
+      case 'last-month':
+        startDate.setMonth(endDate.getMonth() - 1);
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+        break;
+      case 'last-3-months':
+        startDate.setMonth(endDate.getMonth() - 3);
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+        break;
+      case 'last-6-months':
+        startDate.setMonth(endDate.getMonth() - 6);
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+        break;
+      default:
+        startDate.setDate(endDate.getDate() - 6);
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+    }
+
+    return { startDate, endDate };
+  };
+
+  // Filter and merge API data directly - keep all timestamps for accurate line rendering
   const chartData = useMemo(() => {
     if (!stockId || isLoadingSentiment || isLoadingPrice) {
       return [];
     }
 
-    // Parse date range for filtering
-    const startDateObj = new Date(startDate);
-    const endDateObj = new Date(endDate);
+    const { startDate, endDate } = getTimeRange(timeFilter);
 
-    // Filter sentiment data by date range and validate
-    const validSentiment = sentimentData.filter(
+    // Filter sentiment data by time range and reaction (sentiment_label) - using API types directly
+    const filteredSentiment = sentimentData.filter(
       (item: StocksSentimentAnalysis) => {
         if (
           !item.analyzed_at ||
           item.sentiment_score === null ||
           item.sentiment_score === undefined
-        ) {
+        )
           return false;
-        }
-
-        // Ensure data is within the selected date range
         const analyzedDate = new Date(item.analyzed_at);
         if (isNaN(analyzedDate.getTime())) return false;
 
-        // Check if date is within range (inclusive)
-        return analyzedDate >= startDateObj && analyzedDate <= endDateObj;
+        // Check time range (inclusive: >= startDate and <= endDate)
+        // Compare dates by normalizing to start of day for accurate comparison
+        const analyzedDateOnly = new Date(
+          analyzedDate.getFullYear(),
+          analyzedDate.getMonth(),
+          analyzedDate.getDate()
+        );
+        const startDateOnly = new Date(
+          startDate.getFullYear(),
+          startDate.getMonth(),
+          startDate.getDate()
+        );
+        const endDateOnly = new Date(
+          endDate.getFullYear(),
+          endDate.getMonth(),
+          endDate.getDate()
+        );
+
+        if (analyzedDateOnly < startDateOnly || analyzedDateOnly > endDateOnly)
+          return false;
+
+        // Filter by sentiment_label if reaction filter is not 'all'
+        if (reactionFilter !== 'all' && item.sentiment_label) {
+          const sentimentLabel = item.sentiment_label.toLowerCase();
+          const filterLabel = reactionFilter.toLowerCase();
+          if (sentimentLabel !== filterLabel) return false;
+        }
+
+        return true;
       }
     );
 
-    // Filter price data by date range and validate
-    const validPrice = priceData.filter((item: StocksPriceDataHistory) => {
+    // Filter price data by time range - using API types directly
+    const filteredPrice = priceData.filter((item: StocksPriceDataHistory) => {
       if (
         !item.captured_at ||
         item.price_usd === null ||
         item.price_usd === undefined
-      ) {
+      )
         return false;
-      }
-
-      // Ensure data is within the selected date range
       const capturedDate = new Date(item.captured_at);
       if (isNaN(capturedDate.getTime())) return false;
 
-      // Check if date is within range (inclusive)
-      return capturedDate >= startDateObj && capturedDate <= endDateObj;
+      // Check time range (inclusive: >= startDate and <= endDate)
+      // Compare dates by normalizing to start of day for accurate comparison
+      const capturedDateOnly = new Date(
+        capturedDate.getFullYear(),
+        capturedDate.getMonth(),
+        capturedDate.getDate()
+      );
+      const startDateOnly = new Date(
+        startDate.getFullYear(),
+        startDate.getMonth(),
+        startDate.getDate()
+      );
+      const endDateOnly = new Date(
+        endDate.getFullYear(),
+        endDate.getMonth(),
+        endDate.getDate()
+      );
+
+      return (
+        capturedDateOnly >= startDateOnly && capturedDateOnly <= endDateOnly
+      );
     });
 
     // Create a map to store all data points by their timestamp
@@ -119,7 +172,7 @@ const SentimentChart = ({
     >();
 
     // Add all sentiment data points with their actual timestamps (analyzed_at)
-    validSentiment.forEach((item: StocksSentimentAnalysis) => {
+    filteredSentiment.forEach((item: StocksSentimentAnalysis) => {
       if (!item.analyzed_at) return;
       const timestamp = item.analyzed_at;
       const existing = dataMap.get(timestamp);
@@ -137,7 +190,7 @@ const SentimentChart = ({
 
     // Add all price data points with their actual timestamps (captured_at)
     // If timestamp matches exactly with sentiment, merge; otherwise create new entry
-    validPrice.forEach((item: StocksPriceDataHistory) => {
+    filteredPrice.forEach((item: StocksPriceDataHistory) => {
       if (!item.captured_at) return;
       const timestamp = item.captured_at;
       const existing = dataMap.get(timestamp);
@@ -206,8 +259,8 @@ const SentimentChart = ({
     stockId,
     sentimentData,
     priceData,
-    startDate,
-    endDate,
+    timeFilter,
+    reactionFilter,
     isLoadingSentiment,
     isLoadingPrice,
   ]);

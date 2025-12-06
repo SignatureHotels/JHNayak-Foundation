@@ -1,22 +1,14 @@
 export const CHATROOM_LISTENING_QUERY_KEYS = {
   STOCKS_CHATROOM_FILTERS: () => ['chatroom-listening', 'filters'],
-  STOCKS_SENTIMENT_ANALYSIS: (
-    stockId: number,
-    filters?: { startDate?: string; endDate?: string; sentimentLabel?: string }
-  ) => [
+  STOCKS_SENTIMENT_ANALYSIS: (stockId: number) => [
     'chatroom-listening',
     'sentiment-analysis',
     stockId,
-    filters,
   ],
-  STOCKS_PRICE_DATA_HISTORY: (
-    stockId: number,
-    filters?: { startDate?: string; endDate?: string }
-  ) => [
+  STOCKS_PRICE_DATA_HISTORY: (stockId: number) => [
     'chatroom-listening',
     'price-data-history',
     stockId,
-    filters,
   ],
   STOCKS_WORD_CLOUD_METRICS: (stockId: number) => [
     'chatroom-listening',

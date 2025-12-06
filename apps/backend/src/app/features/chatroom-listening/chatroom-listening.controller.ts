@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
 import { ChatroomListeningService } from './chatroom-listening.service';
 import {
   StocksChatroomFilters,
@@ -23,30 +23,16 @@ export class ChatroomListeningController {
 
   @Get('sentiment-analysis/:stockId')
   async getStocksSentimentAnalysis(
-    @Param('stockId') stockId: number,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
-    @Query('sentimentLabel') sentimentLabel?: string
+    @Param('stockId') stockId: number
   ): Promise<StocksSentimentAnalysis[]> {
-    return this.chatroomListeningService.getStocksSentimentAnalysis(
-      stockId,
-      startDate,
-      endDate,
-      sentimentLabel
-    );
+    return this.chatroomListeningService.getStocksSentimentAnalysis(stockId);
   }
 
   @Get('price-data-history/:stockId')
   async getStocksPriceDataHistory(
-    @Param('stockId') stockId: number,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string
+    @Param('stockId') stockId: number
   ): Promise<StocksPriceDataHistory[]> {
-    return this.chatroomListeningService.getStocksPriceDataHistory(
-      stockId,
-      startDate,
-      endDate
-    );
+    return this.chatroomListeningService.getStocksPriceDataHistory(stockId);
   }
 
   @Get('word-cloud-metrics/:stockId')

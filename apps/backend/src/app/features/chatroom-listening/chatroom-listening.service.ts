@@ -26,76 +26,36 @@ export class ChatroomListeningService {
   }
 
   async getStocksSentimentAnalysis(
-    stockId: number,
-    startDate?: string,
-    endDate?: string,
-    sentimentLabel?: string
+    stockId: number
   ): Promise<StocksSentimentAnalysis[]> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
-    // Build WHERE conditions dynamically
-    const conditions: string[] = [`stock_id = ${stockId}`];
-
-    if (startDate) {
-      conditions.push(`analyzed_at >= TIMESTAMP '${startDate}'`);
-    }
-
-    if (endDate) {
-      conditions.push(`analyzed_at <= TIMESTAMP '${endDate}'`);
-    }
-
-    if (sentimentLabel && sentimentLabel !== 'all') {
-      conditions.push(`sentiment_label = '${sentimentLabel}'`);
-    }
-
-    const whereClause = conditions.join(' AND ');
-
     const sentimentAnalysis = await this.queryEngine
       .executeSql<StocksSentimentAnalysis>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_SENTIMENT_ANALYSIS
       )} 
-      WHERE ${sql.raw(whereClause)} 
+      WHERE stock_id = ${stockId} 
       ORDER BY analyzed_at`;
 
     return sentimentAnalysis.rows;
   }
 
   async getStocksPriceDataHistory(
-    stockId: number,
-    startDate?: string,
-    endDate?: string
+    stockId: number
   ): Promise<StocksPriceDataHistory[]> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
-    // Build WHERE conditions dynamically
-    const conditions: string[] = [`stock_id = ${stockId}`];
-
-    if (startDate) {
-      conditions.push(`captured_at >= TIMESTAMP '${startDate}'`);
-    }
-
-    if (endDate) {
-      conditions.push(`captured_at <= TIMESTAMP '${endDate}'`);
-    }
-
-    // If no date filters provided, default to last 6 months (180 days) for backward compatibility
-    if (!startDate && !endDate) {
-      conditions.push(
-        `captured_at >= CURRENT_DATE - INTERVAL '180 days'`
-      );
-    }
-
-    const whereClause = conditions.join(' AND ');
-
+    // Get data for last 90 days
     const priceData = await this.queryEngine
       .executeSql<StocksPriceDataHistory>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
       )} 
-      WHERE ${sql.raw(whereClause)} 
+      WHERE captured_at >= CURRENT_DATE - INTERVAL '90 days'
+      AND stock_id = ${stockId} 
       ORDER BY captured_at`;
 
     return priceData.rows;

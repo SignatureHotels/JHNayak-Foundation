@@ -13,13 +13,19 @@ import {
 } from '../../mock-data/volatility-chart-data';
 import { useVolatilityOverviewChartStyles } from './VolatilityOverviewChart.styles';
 
-const VolatilityOverviewChart = () => {
+interface VolatilityOverviewChartProps {
+  stockId: number;
+}
+
+const VolatilityOverviewChart = ({ stockId }: VolatilityOverviewChartProps) => {
   const theme = useTheme();
   const styles = useVolatilityOverviewChartStyles();
   const [show30Days, setShow30Days] = useState(true);
   const [show60Days, setShow60Days] = useState(true);
   const [show90Days, setShow90Days] = useState(false);
 
+  // TODO: Replace mock data with API call using stockId
+  // const { data: chartData } = useStockVolatilityChart(stockId);
   const data: VolatilityChartData = volatilityChartData;
   const { data: chartData } = data;
 

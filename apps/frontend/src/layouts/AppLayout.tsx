@@ -1,6 +1,9 @@
 import { Box } from '@mui/material';
+import { useLocation } from 'react-router';
 import Navbar from '../components/navbar/Navbar';
 import NavigationTab from '../components/navigation-tab/NavigationTab';
+import SideBar from '../components/sidebar/SideBar';
+import { SidebarProvider, useSidebar } from '../components/sidebar/SidebarContext';
 import Footer from '../components/footer/Footer';
 import { Outlet } from 'react-router';
 
@@ -22,14 +25,25 @@ const useAppLayoutStyles = () => {
       zIndex: 999,
       width: '100%',
     },
-    content: {
+    content: (sidebarWidth: number) => ({
       marginTop: '144px',
-    },
+      marginLeft: `${sidebarWidth}px`,
+      width: sidebarWidth > 0 ? `calc(100% - ${sidebarWidth}px)` : '100%',
+      minWidth: sidebarWidth > 0 ? `calc(100% - ${sidebarWidth}px)` : '100%',
+      maxWidth: sidebarWidth > 0 ? `calc(100% - ${sidebarWidth}px)` : '100%',
+      transition: 'margin-left 0.3s ease, width 0.3s ease',
+      boxSizing: 'border-box' as const,
+      overflowX: 'hidden' as const,
+    }),
   };
 };
 
-export const AppLayout = () => {
+const AppLayoutContent = () => {
   const styles = useAppLayoutStyles();
+  const location = useLocation();
+  const isStockAnalysis = location.pathname.startsWith('/stock-analysis');
+  const { sidebarWidth } = useSidebar();
+
   return (
     <Box>
       <Box sx={styles.navbar}>
@@ -38,10 +52,19 @@ export const AppLayout = () => {
       <Box sx={styles.navigationTab}>
         <NavigationTab />
       </Box>
-      <Box sx={styles.content}>
+      {isStockAnalysis && <SideBar />}
+      <Box sx={styles.content(isStockAnalysis ? sidebarWidth : 0)}>
         <Outlet />
       </Box>
       <Footer />
     </Box>
+  );
+};
+
+export const AppLayout = () => {
+  return (
+    <SidebarProvider>
+      <AppLayoutContent />
+    </SidebarProvider>
   );
 };

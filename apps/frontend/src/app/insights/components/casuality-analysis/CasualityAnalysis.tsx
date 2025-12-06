@@ -6,15 +6,19 @@ import {
   upcomingEventsData,
   driverAnalysisData,
 } from '../../mock-data/casuality-analysis';
-import {
-  UpcomingEventsCard,
-  DriverAnalysisCard,
-  CasualityChart,
-} from './';
+import { UpcomingEventsCard, DriverAnalysisCard, CasualityChart } from './';
 import { useCasualityAnalysisStyles } from './CasualityAnalysis.styles';
 
-const CasualityAnalysis = () => {
+interface CasualityAnalysisProps {
+  stockId: number;
+}
+
+const CasualityAnalysis = ({ stockId }: CasualityAnalysisProps) => {
   const styles = useCasualityAnalysisStyles();
+
+  // TODO: Replace mock data with API calls using stockId
+  // const { data: upcomingEvents = [] } = useStockUpcomingEvents(stockId);
+  // const { data: driverAnalysis = [] } = useStockDriverAnalysis(stockId);
 
   return (
     <CardLayout variant="black" sx={styles.mainContainer}>
@@ -22,7 +26,7 @@ const CasualityAnalysis = () => {
       <Box sx={styles.contentWrapper}>
         {/* Left Section - Large wide box */}
         <CardLayout variant="black" sx={styles.leftSection}>
-          <CasualityChart />
+          <CasualityChart stockId={stockId} />
         </CardLayout>
 
         {/* Right Section - Two stacked boxes */}

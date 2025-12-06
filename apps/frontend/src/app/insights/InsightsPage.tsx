@@ -4,6 +4,7 @@ import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import { InsightsHeader } from './components/insights-header';
 import { useInsightsPageStyles } from './InsightsPage.styles';
+import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 
 // Lazy load components
 const StockInsights = lazy(
@@ -18,32 +19,38 @@ const AISummary = lazy(() => import('./components/ai-summary/AISummary'));
 
 const InsightsPage = () => {
   const styles = useInsightsPageStyles();
+  // Get stockId from ticker in URL (or default to first stock)
+  const { stockId, ticker, stockData } = useStockFromTicker();
 
   return (
     <Box sx={styles.pageContainer}>
       <CommonContainer>
         <Box sx={styles.contentContainer}>
-          <InsightsHeader />
+          <InsightsHeader stockId={stockId} />
           <Box sx={styles.mainContent}>
             <Box sx={styles.stockInsightsWrapper}>
               <Suspense fallback={<LoadingFallbackComponents />}>
-                <StockInsights />
+                <StockInsights
+                  stockId={stockId}
+                  ticker={ticker}
+                  stockData={stockData}
+                />
               </Suspense>
             </Box>
             <Box sx={styles.rightSidebar}>
               <Suspense fallback={<LoadingFallbackComponents />}>
-                <Alerts />
+                <Alerts stockId={stockId} />
               </Suspense>
               <Suspense fallback={<LoadingFallbackComponents />}>
-                <Events />
+                <Events stockId={stockId} />
               </Suspense>
             </Box>
           </Box>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <CasualityAnalysis />
+            <CasualityAnalysis stockId={stockId} />
           </Suspense>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <AISummary />
+            <AISummary stockId={stockId} />
           </Suspense>
         </Box>
       </CommonContainer>

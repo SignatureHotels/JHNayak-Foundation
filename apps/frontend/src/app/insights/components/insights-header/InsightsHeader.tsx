@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { Box, Typography } from '@mui/material';
-import { useNavigate } from 'react-router';
-import Icon from '@mdi/react';
 import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SharedSectionHeader from '../../../../components/section-header/SectionHeader';
@@ -9,14 +7,13 @@ import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useInsightsHeaderStyles } from './InsightsHeader.styles';
 
-const SectionHeader = () => {
-  const styles = useInsightsHeaderStyles();
-  const navigate = useNavigate();
-  const [searchValue, setSearchValue] = useState('');
+interface InsightsHeaderProps {
+  stockId: number;
+}
 
-  const handleBack = () => {
-    navigate('/portfolio');
-  };
+const SectionHeader = ({ stockId }: InsightsHeaderProps) => {
+  const styles = useInsightsHeaderStyles();
+  const [searchValue, setSearchValue] = useState('');
 
   const handleSearch = () => {
     // Handle search logic
@@ -24,16 +21,12 @@ const SectionHeader = () => {
   };
 
   const leftComponent = (
-    <Box sx={styles.leftSection} onClick={handleBack}>
-      <Box sx={styles.backIcon}>
-        <Icon
-          path={COMPONENT_ICONS.ARROW_LEFT}
-          size={1}
-          color={themeColors.white}
-        />
-      </Box>
+    <Box sx={styles.titleContainer}>
       <Typography variant="h5" sx={styles.title}>
         {COMPONENT_LABELS.INSIGHTS}
+      </Typography>
+      <Typography variant="body2" sx={styles.stockId}>
+        (Stock ID: {stockId})
       </Typography>
     </Box>
   );
@@ -54,7 +47,7 @@ const SectionHeader = () => {
   );
 
   return (
-    <CardLayout variant="grey" marginBottom={3} sx={styles.container}>
+    <CardLayout variant="black" marginBottom={3} sx={styles.container}>
       <SharedSectionHeader
         leftComponent={leftComponent}
         rightComponent={rightComponent}
