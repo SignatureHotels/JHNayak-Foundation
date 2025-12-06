@@ -185,27 +185,82 @@ export const useChartModalStyles = () => {
 
   return {
     dialog: {
+      '& .MuiDialog-container': {
+        alignItems: 'flex-start',
+        paddingTop: theme.spacing(3),
+      },
       '& .MuiBackdrop-root': {
         backgroundColor: alpha(themeColors.black, 0.7),
       },
+      // Transparent scrollbar
+      '& ::-webkit-scrollbar': {
+        width: '8px',
+        height: '8px',
+      },
+      '& ::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '& ::-webkit-scrollbar-thumb': {
+        background: alpha(themeColors.white, 0.2),
+        borderRadius: '4px',
+        '&:hover': {
+          background: alpha(themeColors.white, 0.3),
+        },
+      },
+      // Firefox scrollbar
+      scrollbarWidth: 'thin',
+      scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
     },
     dialogPaper: {
-      backgroundColor: 'transparent',
-      padding: 0,
+      maxWidth: '95vw',
+      width: '100%',
+      maxHeight: '95vh',
+      margin: 0,
+      ...commonStyles.backgroundColor(themeColors.black),
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       overflow: 'hidden',
-      maxWidth: '90vw',
-      maxHeight: '90vh',
-      width: '90vw',
-      height: '90vh',
-      margin: theme.spacing(5),
+      // Transparent scrollbar for paper
+      '& ::-webkit-scrollbar': {
+        width: '8px',
+        height: '8px',
+      },
+      '& ::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '& ::-webkit-scrollbar-thumb': {
+        background: alpha(themeColors.white, 0.2),
+        borderRadius: '4px',
+        '&:hover': {
+          background: alpha(themeColors.white, 0.3),
+        },
+      },
+      scrollbarWidth: 'thin',
+      scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
     },
     content: {
-      ...commonStyles.flexColumnGap(0),
       padding: 0,
-      width: '100%',
-      height: '100%',
-      position: 'relative',
-      overflow: 'hidden',
+      ...commonStyles.backgroundColor(themeColors.black),
+      '&.MuiDialogContent-root': {
+        padding: 0,
+        // Transparent scrollbar
+        '& ::-webkit-scrollbar': {
+          width: '8px',
+          height: '8px',
+        },
+        '& ::-webkit-scrollbar-track': {
+          background: 'transparent',
+        },
+        '& ::-webkit-scrollbar-thumb': {
+          background: alpha(themeColors.white, 0.2),
+          borderRadius: '4px',
+          '&:hover': {
+            background: alpha(themeColors.white, 0.3),
+          },
+        },
+        scrollbarWidth: 'thin',
+        scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
+      },
     },
     cardLayout: {
       width: '100%',
@@ -218,6 +273,24 @@ export const useChartModalStyles = () => {
       padding: 0,
       display: 'flex',
       flexDirection: 'column',
+      minHeight: '80vh',
+      // Transparent scrollbar
+      '& ::-webkit-scrollbar': {
+        width: '8px',
+        height: '8px',
+      },
+      '& ::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '& ::-webkit-scrollbar-thumb': {
+        background: alpha(themeColors.white, 0.2),
+        borderRadius: '4px',
+        '&:hover': {
+          background: alpha(themeColors.white, 0.3),
+        },
+      },
+      scrollbarWidth: 'thin',
+      scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
     },
     header: {
       ...commonStyles.flexRowGap(0),
@@ -228,30 +301,41 @@ export const useChartModalStyles = () => {
       flexShrink: 0,
     },
     closeButton: {
+      color: themeColors.white,
       padding: theme.spacing(0.5),
       minWidth: 'auto',
       '&:hover': {
-        ...commonStyles.backgroundColor(alpha(themeColors.white, 0.1)),
+        ...commonStyles.backgroundColor(themeColors.grey1),
       },
       '& svg': {
         color: themeColors.white,
       },
     },
     chartContainer: {
+      flex: 1,
+      minHeight: 0,
+      padding: theme.spacing(2, 3),
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      flex: 1,
-      minHeight: 0,
-      padding: theme.spacing(3, 4),
       ...commonStyles.backgroundColor(themeColors.black),
-      overflow: 'auto',
-      // Hide scrollbar
-      '&::-webkit-scrollbar': {
-        display: 'none',
+      // Transparent scrollbar
+      '& ::-webkit-scrollbar': {
+        width: '8px',
+        height: '8px',
       },
-      scrollbarWidth: 'none' as const,
-      msOverflowStyle: 'none' as const,
+      '& ::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '& ::-webkit-scrollbar-thumb': {
+        background: alpha(themeColors.white, 0.2),
+        borderRadius: '4px',
+        '&:hover': {
+          background: alpha(themeColors.white, 0.3),
+        },
+      },
+      scrollbarWidth: 'thin',
+      scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
     },
   };
 };
