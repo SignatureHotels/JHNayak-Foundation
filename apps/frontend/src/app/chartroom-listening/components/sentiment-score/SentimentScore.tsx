@@ -31,25 +31,23 @@ const SentimentScore = () => {
   }, [ticker, portfolioStocks]);
 
   return (
-    <>
-      <Box sx={styles.container}>
-        <CardLayout variant="black" sx={styles.cardLayout}>
-          <FilterSection
-            onTimeChange={setTimeFilter}
-            onReactionChange={setReactionFilter}
-            onFullscreenClick={() => setIsModalOpen(true)}
-            initialTimeFilter={timeFilter}
-            initialReactionFilter={reactionFilter}
+    <Box sx={styles.container}>
+      <CardLayout variant="black" sx={styles.cardLayout}>
+        <FilterSection
+          onTimeChange={setTimeFilter}
+          onReactionChange={setReactionFilter}
+          onFullscreenClick={() => setIsModalOpen(true)}
+          initialTimeFilter={timeFilter}
+          initialReactionFilter={reactionFilter}
+        />
+        <Box sx={styles.chartContainer}>
+          <SentimentChart
+            stockId={stockId}
+            timeFilter={timeFilter}
+            reactionFilter={reactionFilter}
           />
-          <Box sx={styles.chartContainer}>
-            <SentimentChart
-              stockId={stockId}
-              timeFilter={timeFilter}
-              reactionFilter={reactionFilter}
-            />
-          </Box>
-        </CardLayout>
-      </Box>
+        </Box>
+      </CardLayout>
       <ChartModal
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -59,7 +57,7 @@ const SentimentScore = () => {
         onTimeChange={setTimeFilter}
         onReactionChange={setReactionFilter}
       />
-    </>
+    </Box>
   );
 };
 

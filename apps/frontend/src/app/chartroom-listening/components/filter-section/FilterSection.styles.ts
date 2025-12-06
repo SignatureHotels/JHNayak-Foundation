@@ -48,6 +48,12 @@ export const useFilterSectionStyles = () => {
       ...commonStyles.flexAlignCenter,
       width: '100%',
     },
+    filtersContainerModal: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+      flexShrink: 0,
+      paddingRight: theme.spacing(5),
+    },
     rsiText: {
       color: themeColors.green,
       fontSize: (theme.typography.body2.fontSize || '14px') as string,
@@ -75,6 +81,10 @@ export const useFilterSectionStyles = () => {
       fontSize: (theme.typography.body2.fontSize || '12px') as string,
       color: themeColors.white,
       fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+    },
+    titleWithRSI: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
     },
     fullscreenButton: {
       color: themeColors.white,
