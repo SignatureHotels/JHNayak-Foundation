@@ -7,7 +7,11 @@ import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useInsightsHeaderStyles } from './InsightsHeader.styles';
 
-const SectionHeader = () => {
+interface InsightsHeaderProps {
+  stockId: number;
+}
+
+const SectionHeader = ({ stockId }: InsightsHeaderProps) => {
   const styles = useInsightsHeaderStyles();
   const [searchValue, setSearchValue] = useState('');
 
@@ -17,9 +21,14 @@ const SectionHeader = () => {
   };
 
   const leftComponent = (
+    <Box sx={styles.titleContainer}>
       <Typography variant="h5" sx={styles.title}>
         {COMPONENT_LABELS.INSIGHTS}
       </Typography>
+      <Typography variant="body2" sx={styles.stockId}>
+        (Stock ID: {stockId})
+      </Typography>
+    </Box>
   );
 
   const rightComponent = (

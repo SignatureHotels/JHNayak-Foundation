@@ -18,12 +18,24 @@ export const useInsightsHeaderStyles = () => {
       ...commonStyles.mb(0.5),
       ...commonStyles.paddingTop(2),
     },
+    titleContainer: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(1.5),
+    },
     title: {
       color: themeColors.white,
       fontSize: (theme.typography.h4.fontSize || '20px') as string,
       fontWeight: (theme.typography.h4.fontWeight || 600) as number,
       fontFamily: theme.typography.fontFamily,
       lineHeight: 1.25,
+    },
+    stockId: {
+      color: themeColors.lightBlue,
+      fontSize: theme.typography.body2.fontSize,
+      fontWeight: 400,
+      fontFamily: theme.typography.fontFamily,
+      opacity: 0.8,
     },
     rightSection: {
       ...commonStyles.flexRowGap(0),

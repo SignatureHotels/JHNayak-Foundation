@@ -10,8 +10,15 @@ import { SectionHeader } from '../../../../components/section-header';
 import { BenchmarkBar, UpdateFooter } from './';
 import { useVolatilityBenchmarkStyles } from './VolatilityBenchmark.styles';
 
-const VolatilityBenchmark = () => {
+interface VolatilityBenchmarkProps {
+  stockId: number;
+}
+
+const VolatilityBenchmark = ({ stockId }: VolatilityBenchmarkProps) => {
   const styles = useVolatilityBenchmarkStyles();
+
+  // TODO: Replace mock data with API call using stockId
+  // const { data: benchmarkData } = useStockVolatilityBenchmark(stockId);
 
   return (
     <CardLayout variant="black" sx={styles.cardContainer}>

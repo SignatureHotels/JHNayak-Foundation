@@ -6,8 +6,15 @@ import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { useAISummaryStyles } from './AISummary.styles';
 
-const AISummary = () => {
+interface AISummaryProps {
+  stockId: number;
+}
+
+const AISummary = ({ stockId }: AISummaryProps) => {
   const styles = useAISummaryStyles();
+
+  // TODO: Replace mock data with API call using stockId
+  // const { data: summary } = useStockAISummary(stockId);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(aiSummaryText);
