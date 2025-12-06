@@ -9,7 +9,7 @@ interface CurrencyDropdownProps {
   defaultCurrency?: string;
 }
 
-const defaultCurrencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY'];
+const defaultCurrencies = ['USD'];
 
 const CurrencyDropdown = ({
   currencies = defaultCurrencies,
@@ -73,4 +73,3 @@ const CurrencyDropdown = ({
 };
 
 export default CurrencyDropdown;
-

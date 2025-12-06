@@ -5,8 +5,6 @@ import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { Flags, FlagIconMap } from '../../utils/constants';
 import {
-  formatPercentageChange,
-  formatPercentageFromDecimal,
   formatAmount,
 } from '../../../../utils';
 import { themeColors } from '../../../../theme/palette';
@@ -56,15 +54,12 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
   // Calculate all necessary values upfront to avoid conditional hook calls
   const isSelected =
     cellType === 'checkbox' ? node?.isSelected() || false : false;
-  const priceValue = cellType === 'price' ? (value as number) ?? 0 : 0;
+  // Convert priceValue to number, handling string values from API
+  const priceValue = cellType === 'price' 
+    ? (typeof value === 'string' ? parseFloat(value) : (value as number) ?? 0)
+    : 0;
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
   const sentimentValue = cellType === 'sentiment' ? (value as number) ?? 0 : 0;
-  const useGreen =
-    cellType === 'sentiment'
-      ? sentimentValue < 0 ||
-        (sentimentValue > 0 && sentimentValue < 0.05) ||
-        sentimentValue >= 0.35
-      : false;
   // For volume, convert number to display level
   const volumeValue =
     cellType === 'volume'
@@ -82,7 +77,9 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
     iconColor: string;
     textColor: 'greenText' | 'redText';
   };
-  const sentimentStyles = useCellRendererStyles('sentiment', { useGreen }) as {
+  const sentimentStyles = useCellRendererStyles('sentiment', { 
+    sentimentValue: cellType === 'sentiment' ? sentimentValue : 0 
+  }) as {
     root: Record<string, unknown>;
     sentimentBadge: Record<string, unknown>;
   };
@@ -118,10 +115,14 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
   }
 
   if (cellType === 'price') {
-    const formattedValue =
-      Math.abs(priceValue) < 1 && priceValue !== 0
-        ? formatPercentageFromDecimal(priceValue, 1)
-        : formatPercentageChange(priceValue, 1);
+    // day_price_change_pct is already in percentage format from database (e.g., 3.94 = 3.94%)
+    // Just add % sign - no conversion needed
+    // Ensure priceValue is a valid number
+    const numValue = typeof priceValue === 'number' && !isNaN(priceValue) 
+      ? priceValue 
+      : 0;
+    // Format to 2 decimal places to match database precision, add + sign for positive values
+    const formattedValue = `${numValue >= 0 ? '+' : ''}${numValue.toFixed(2)}%`;
 
     return (
       <Box sx={priceStyles.root}>

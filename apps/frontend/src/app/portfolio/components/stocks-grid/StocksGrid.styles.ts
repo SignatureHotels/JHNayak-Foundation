@@ -126,6 +126,7 @@ export const useCellRendererStyles = (
     isSelected?: boolean;
     useGreen?: boolean;
     value?: string;
+    sentimentValue?: number;
   }
 ): CellRendererStyles => {
   const theme = useTheme();
@@ -158,11 +159,39 @@ export const useCellRendererStyles = (
   }
 
   if (type === 'sentiment') {
+    const sentimentValue = props?.sentimentValue ?? 0;
+    
+    // Calculate color intensity based on sentiment value
+    // For negative: lighter red (less negative) to darker red (more negative)
+    // For positive: lighter green (less positive) to darker green (more positive)
+    let color: string;
+    let borderColor: string;
+    
+    if (sentimentValue < 0) {
+      // Negative values: use red gradient
+      // Map from -1.0 (darkest red) to 0 (lightest red)
+      const intensity = Math.min(Math.abs(sentimentValue), 1.0); // Clamp to 0-1
+      const alphaValue = 0.3 + intensity * 0.7; // Range from 0.3 (light) to 1.0 (dark)
+      color = alpha(themeColors.red, alphaValue);
+      borderColor = alpha(themeColors.red, alphaValue);
+    } else if (sentimentValue > 0) {
+      // Positive values: use green gradient
+      // Map from 0 (lightest green) to 1.0 (darkest green)
+      const intensity = Math.min(sentimentValue, 1.0); // Clamp to 0-1
+      const alphaValue = 0.3 + intensity * 0.7; // Range from 0.3 (light) to 1.0 (dark)
+      color = alpha(themeColors.green, alphaValue);
+      borderColor = alpha(themeColors.green, alphaValue);
+    } else {
+      // Zero or neutral: use neutral color
+      color = themeColors.neutralFill;
+      borderColor = themeColors.neutralFill;
+    }
+    
     return {
       ...baseStyles,
       sentimentBadge: {
         backgroundColor: 'transparent',
-        color: props?.useGreen ? themeColors.gainColor : themeColors.neutralFill,
+        color: color,
         ...commonStyles.paddingX(1),
         ...commonStyles.paddingY(0.5),
         ...commonStyles.borderRadius(0.5),
@@ -172,7 +201,7 @@ export const useCellRendererStyles = (
         fontWeight: theme.typography.button.fontWeight,
         fontSize: theme.typography.body2.fontSize,
         fontFamily: theme.typography.fontFamily,
-        border: `1px solid ${props?.useGreen ? themeColors.gainColor : themeColors.neutralFill}`,
+        border: `1px solid ${borderColor}`,
       },
     } as CellRendererStyles;
   }

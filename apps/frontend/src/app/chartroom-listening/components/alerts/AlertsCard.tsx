@@ -1,33 +1,70 @@
+import { useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import { Alert } from '../../mock-data/alerts';
+import { ChatroomStocksAlerts } from '@ef-workspace/shared-utility';
 import { useAlertsCardStyles } from './Alerts.styles';
 
 interface AlertsCardProps {
-  alert: Alert;
+  alert: ChatroomStocksAlerts;
 }
+
+// Determine icon type based on alert_type or severity
+const getIconType = (
+  alertType?: string,
+  severity?: string
+): 'exclamation' | 'trending' => {
+  const type = (alertType || '').toLowerCase();
+  const sev = (severity || '').toLowerCase();
+
+  // Use exclamation for critical/warning/error alerts
+  if (
+    type.includes('warning') ||
+    type.includes('critical') ||
+    type.includes('error') ||
+    type.includes('alert') ||
+    sev === 'high' ||
+    sev === 'critical'
+  ) {
+    return 'exclamation';
+  }
+
+  // Default to trending for other alerts
+  return 'trending';
+};
 
 const AlertsCard = ({ alert }: AlertsCardProps) => {
   const styles = useAlertsCardStyles();
 
-  const getIconPath = (iconType: 'exclamation' | 'trending') => {
-    return iconType === 'exclamation'
+  const iconType = useMemo(() => {
+    return getIconType(alert.alert_type, alert.severity);
+  }, [alert.alert_type, alert.severity]);
+
+  const getIconPath = (type: 'exclamation' | 'trending') => {
+    return type === 'exclamation'
       ? COMPONENT_ICONS.ALERT
       : COMPONENT_ICONS.TRENDING_UP;
   };
+
+  // Use description from API, fallback to empty string
+  const alertMessage = alert.description || '';
 
   return (
     <Box sx={styles.alertItem}>
       <Box sx={styles.alertIconCircle}>
         <Icon
-          path={getIconPath(alert.icon)}
+          path={getIconPath(iconType)}
           size={0.75}
           color={themeColors.white}
         />
       </Box>
-      <Typography sx={styles.alertMessage}>{alert.message}</Typography>
+      <Box sx={styles.alertContent}>
+        <Typography sx={styles.alertMessage}>{alertMessage}</Typography>
+        {alert.source && (
+          <Typography sx={styles.alertSource}>{alert.source}</Typography>
+        )}
+      </Box>
     </Box>
   );
 };

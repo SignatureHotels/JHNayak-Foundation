@@ -1,6 +1,6 @@
 // utils/constants.ts
 import { alpha } from '@mui/material';
-import { mdiArrowLeft, mdiArrowRight, mdiFilter, mdiClose, mdiChevronDown, mdiChatOutline, mdiArrowUp, mdiArrowDown, mdiAlert, mdiTrendingUp, mdiContentCopy, mdiSend, mdiMagnify } from '@mdi/js';
+import { mdiArrowLeft, mdiArrowRight, mdiFilter, mdiClose, mdiChevronDown, mdiChatOutline, mdiArrowUp, mdiArrowDown, mdiAlert, mdiTrendingUp, mdiContentCopy, mdiSend, mdiMagnify, mdiFullscreen } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
 
 export const COMPONENT_ICONS = {
@@ -17,6 +17,7 @@ export const COMPONENT_ICONS = {
   COPY: mdiContentCopy,
   SEND: mdiSend,
   MAGNIFY: mdiMagnify,
+  FULLSCREEN: mdiFullscreen,
 } as const;
 
 export const COMPONENT_COLORS = {
@@ -47,5 +48,6 @@ export const COMPONENT_LABELS = {
   CHAT_ROOM: 'Chat Room',
   DEDICATED_SEARCH: 'Dedicated Search',
   SEARCH: 'Search',
+  TODAY: 'Today',
 } as const;
 

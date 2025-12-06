@@ -1,27 +1,316 @@
+import { useMemo } from 'react';
 import { Box, Typography, alpha } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
-import { themeColors } from '../../../../theme/palette';
 import {
-  sentimentChartData,
-  SentimentChartData,
-} from '../../mock-data/sentiment-chart-data';
+  StocksSentimentAnalysis,
+  StocksPriceDataHistory,
+} from '@ef-workspace/shared-utility';
+import { themeColors } from '../../../../theme/palette';
 import { formatCurrency } from '../../../../utils';
 import { useSentimentChartStyles } from './SentimentScore.styles';
+import { useStocksSentimentAnalysis } from '../../../../api-hooks/chatroom-listening/useStocksSentimentAnalysis';
+import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
+import { getTimeRange } from '../../utils/dateFilters';
 
 interface SentimentChartProps {
-  data?: SentimentChartData;
+  stockId: number;
+  timeFilter: string;
+  reactionFilter: string;
 }
 
-const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
+const SentimentChart = ({
+  stockId,
+  timeFilter,
+  reactionFilter,
+}: SentimentChartProps) => {
   const styles = useSentimentChartStyles();
-  const { data: chartData, events } = data;
+
+  // Calculate time range based on filter - recalculate when filter changes
+  // This captures the exact moment and calculates backwards from NOW
+  const { startDate, endDate } = useMemo(() => {
+    return getTimeRange(timeFilter);
+  }, [timeFilter]);
+
+  // Prepare filters for API calls
+  const sentimentFilters = useMemo(
+    () => ({
+      startDate,
+      endDate,
+      sentimentLabel: reactionFilter !== 'all' ? reactionFilter : undefined,
+    }),
+    [startDate, endDate, reactionFilter]
+  );
+
+  const priceFilters = useMemo(
+    () => ({
+      startDate,
+      endDate,
+    }),
+    [startDate, endDate]
+  );
+
+  // Fetch sentiment and price data with filters applied at API level
+  const { data: sentimentData = [], isLoading: isLoadingSentiment } =
+    useStocksSentimentAnalysis(stockId, sentimentFilters);
+  const { data: priceData = [], isLoading: isLoadingPrice } =
+    useStocksPriceDataHistory(stockId, priceFilters);
+
+  // Merge API data - filter by date range as safety measure (API should filter, but ensure client-side too)
+  const chartData = useMemo(() => {
+    if (!stockId || isLoadingSentiment || isLoadingPrice) {
+      return [];
+    }
+
+    // Parse date range for filtering
+    const startDateObj = new Date(startDate);
+    const endDateObj = new Date(endDate);
+
+    // Filter sentiment data by date range and validate
+    const validSentiment = sentimentData.filter(
+      (item: StocksSentimentAnalysis) => {
+        if (
+          !item.analyzed_at ||
+          item.sentiment_score === null ||
+          item.sentiment_score === undefined
+        ) {
+          return false;
+        }
+
+        // Ensure data is within the selected date range
+        const analyzedDate = new Date(item.analyzed_at);
+        if (isNaN(analyzedDate.getTime())) return false;
+
+        // Check if date is within range (inclusive)
+        return analyzedDate >= startDateObj && analyzedDate <= endDateObj;
+      }
+    );
+
+    // Filter price data by date range and validate
+    const validPrice = priceData.filter((item: StocksPriceDataHistory) => {
+      if (
+        !item.captured_at ||
+        item.price_usd === null ||
+        item.price_usd === undefined
+      ) {
+        return false;
+      }
+
+      // Ensure data is within the selected date range
+      const capturedDate = new Date(item.captured_at);
+      if (isNaN(capturedDate.getTime())) return false;
+
+      // Check if date is within range (inclusive)
+      return capturedDate >= startDateObj && capturedDate <= endDateObj;
+    });
+
+    // Create a map to store all data points by their timestamp
+    // We'll include ALL timestamps from both sentiment and price data
+    // If timestamps match, merge them; otherwise create separate entries
+    const dataMap = new Map<
+      string,
+      {
+        sentiment?: StocksSentimentAnalysis;
+        price?: StocksPriceDataHistory;
+        timestamp: string;
+      }
+    >();
+
+    // Add all sentiment data points with their actual timestamps (analyzed_at)
+    validSentiment.forEach((item: StocksSentimentAnalysis) => {
+      if (!item.analyzed_at) return;
+      const timestamp = item.analyzed_at;
+      const existing = dataMap.get(timestamp);
+      if (existing) {
+        // Merge with existing entry
+        existing.sentiment = item;
+      } else {
+        // Create new entry
+        dataMap.set(timestamp, {
+          timestamp,
+          sentiment: item,
+        });
+      }
+    });
+
+    // Add all price data points with their actual timestamps (captured_at)
+    // If timestamp matches exactly with sentiment, merge; otherwise create new entry
+    validPrice.forEach((item: StocksPriceDataHistory) => {
+      if (!item.captured_at) return;
+      const timestamp = item.captured_at;
+      const existing = dataMap.get(timestamp);
+      if (existing) {
+        // Merge with existing entry (might have sentiment data)
+        existing.price = item;
+      } else {
+        // Create new entry for price-only data point
+        dataMap.set(timestamp, {
+          timestamp,
+          price: item,
+        });
+      }
+    });
+
+    // Convert to array, using API types directly
+    // Each entry can have sentiment, price, or both
+    // This ensures both lines can be drawn independently
+    return Array.from(dataMap.values())
+      .map((data) => {
+        // Convert sentiment_score to number (handle string values from API)
+        let sentimentScore: number | null = null;
+        if (
+          data.sentiment?.sentiment_score !== undefined &&
+          data.sentiment.sentiment_score !== null
+        ) {
+          const score = data.sentiment.sentiment_score;
+          sentimentScore =
+            typeof score === 'string' ? parseFloat(score) : Number(score);
+          if (isNaN(sentimentScore)) sentimentScore = null;
+        }
+
+        // Convert price_usd to number (handle string values from API)
+        let stockPrice: number | null = null;
+        if (
+          data.price?.price_usd !== undefined &&
+          data.price.price_usd !== null
+        ) {
+          const price = data.price.price_usd;
+          stockPrice =
+            typeof price === 'string' ? parseFloat(price) : Number(price);
+          if (isNaN(stockPrice)) stockPrice = null;
+        }
+
+        return {
+          timestamp: data.timestamp,
+          time: new Date(data.timestamp),
+          sentimentScore,
+          stockPrice,
+        };
+      })
+      .sort((a, b) => a.time.getTime() - b.time.getTime());
+  }, [
+    stockId,
+    sentimentData,
+    priceData,
+    startDate,
+    endDate,
+    isLoadingSentiment,
+    isLoadingPrice,
+  ]);
+
+  // Calculate Y-axis ranges
+  // Left Y-axis: Sentiment Score range (-1 to 1, or dynamic based on data)
+  const sentimentRange = useMemo(() => {
+    const sentimentValues = chartData
+      .map((d) => d.sentimentScore)
+      .filter((v): v is number => v !== null && v !== undefined);
+
+    if (sentimentValues.length === 0) {
+      return { min: -1, max: 1 }; // Default range
+    }
+
+    const min = Math.min(...sentimentValues);
+    const max = Math.max(...sentimentValues);
+    const padding = (max - min) * 0.1 || 0.2; // 10% padding
+
+    // Ensure range includes -1 to 1 if data spans that range, otherwise use data range
+    const calculatedMin = Math.min(-1, Math.floor(min - padding));
+    const calculatedMax = Math.max(1, Math.ceil(max + padding));
+
+    return {
+      min: calculatedMin,
+      max: calculatedMax,
+    };
+  }, [chartData]);
+
+  // Right Y-axis: Stock Price range (min to max dollar values for the stock)
+  const priceRange = useMemo(() => {
+    const priceValues = chartData
+      .map((d) => d.stockPrice)
+      .filter((v): v is number => v !== null && v !== undefined);
+
+    if (priceValues.length === 0) {
+      return { min: 0, max: 100 }; // Default range
+    }
+
+    const min = Math.min(...priceValues);
+    const max = Math.max(...priceValues);
+    const padding = (max - min) * 0.1 || 1; // 10% padding
+
+    return {
+      min: Math.max(0, Math.floor(min - padding)),
+      max: Math.ceil(max + padding),
+    };
+  }, [chartData]);
+
+  // Format time/date for X-axis based on time filter
+  const formatTimeLabel = (timestamp: string, filter: string): string => {
+    const date = new Date(timestamp);
+
+    switch (filter) {
+      case 'today': {
+        // Show time only (HH:MM)
+        const hours = date.getHours().toString().padStart(2, '0');
+        const minutes = date.getMinutes().toString().padStart(2, '0');
+        return `${hours}:${minutes}`;
+      }
+
+      case 'last-week': {
+        // Show date with time (MMM d HH:MM)
+        const month = date.toLocaleString('en-US', { month: 'short' });
+        const day = date.getDate();
+        const weekHours = date.getHours().toString().padStart(2, '0');
+        const weekMinutes = date.getMinutes().toString().padStart(2, '0');
+        return `${month} ${day} ${weekHours}:${weekMinutes}`;
+      }
+
+      case 'last-month': {
+        // Show date (MMM d)
+        const monthShort = date.toLocaleString('en-US', { month: 'short' });
+        const monthDay = date.getDate();
+        return `${monthShort} ${monthDay}`;
+      }
+
+      case 'last-3-months': {
+        // Show month and day (MMM d)
+        const month3 = date.toLocaleString('en-US', { month: 'short' });
+        const day3 = date.getDate();
+        return `${month3} ${day3}`;
+      }
+
+      case 'last-6-months': {
+        // Show month and year (MMM yyyy) or just month if same year
+        const month6 = date.toLocaleString('en-US', { month: 'short' });
+        const year6 = date.getFullYear();
+        const currentYear = new Date().getFullYear();
+        return year6 === currentYear ? month6 : `${month6} ${year6}`;
+      }
+
+      default: {
+        // Default to time format
+        const defaultHours = date.getHours().toString().padStart(2, '0');
+        const defaultMinutes = date.getMinutes().toString().padStart(2, '0');
+        return `${defaultHours}:${defaultMinutes}`;
+      }
+    }
+  };
 
   // Transform data for chart
+  // Format time label for X-axis display, keep timestamp for reference
+  // Ensure all numeric values are properly converted
   const transformedData = chartData.map((d) => ({
-    month: d.month,
-    sentimentScore: d.sentimentScore,
-    stockPrice: d.stockPrice,
+    time: formatTimeLabel(d.timestamp, timeFilter), // Formatted label for X-axis
+    timestamp: d.timestamp,
+    timeValue: d.time.getTime(), // Numeric timestamp for sorting
+    // Ensure numbers (not strings) - already converted in chartData, but double-check
+    sentimentScore:
+      d.sentimentScore !== null && d.sentimentScore !== undefined
+        ? Number(d.sentimentScore)
+        : null,
+    stockPrice:
+      d.stockPrice !== null && d.stockPrice !== undefined
+        ? Number(d.stockPrice)
+        : null,
   }));
 
   const chartOptions: AgCartesianChartOptions = {
@@ -29,26 +318,35 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
     series: [
       {
         type: 'line',
-        xKey: 'month',
+        xKey: 'time',
         yKey: 'sentimentScore',
         yName: 'Sentiment Score',
         stroke: themeColors.green,
         strokeWidth: 2,
-        lineDash: [5, 5],
+        lineDash: [5, 5], // Dotted line for sentiment
         marker: {
-          enabled: false,
+          enabled: true, // Enable markers (yellow dots) for sentiment
+          size: 6,
+          fill: '#FFD700', // Yellow color
+          stroke: '#FFD700',
+          strokeWidth: 1,
         },
+        // Connect data points even if some are missing
+        connectMissingData: true,
       },
       {
         type: 'line',
-        xKey: 'month',
+        xKey: 'time',
         yKey: 'stockPrice',
         yName: 'Stock Price',
         stroke: themeColors.white,
         strokeWidth: 2,
+        // No lineDash = solid line for price
         marker: {
           enabled: false,
         },
+        // Connect data points even if some are missing
+        connectMissingData: true,
       },
     ],
     background: {
@@ -89,8 +387,8 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
           fontSize: 12,
         },
         keys: ['sentimentScore'],
-        min: -2,
-        max: 3,
+        min: sentimentRange.min,
+        max: sentimentRange.max,
         nice: false,
         gridLine: {
           style: [
@@ -115,8 +413,8 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
           },
         },
         keys: ['stockPrice'],
-        min: 119,
-        max: 125,
+        min: priceRange.min,
+        max: priceRange.max,
         nice: false,
         gridLine: {
           enabled: false,
@@ -129,51 +427,36 @@ const SentimentChart = ({ data = sentimentChartData }: SentimentChartProps) => {
       bottom: 5,
       left: 5,
     },
-    animation: {
-      duration: 1000,
-      enabled: true,
-    },
   };
 
-  // Calculate positions for event annotations (simplified - would need actual chart coordinates in production)
-  const getEventPosition = (month: string) => {
-    const monthIndex = chartData.findIndex((d) => d.month === month);
-    const totalMonths = chartData.length;
-    // Approximate position based on month index (would need actual chart coordinates)
-    return {
-      left: `${((monthIndex + 0.5) / totalMonths) * 100}%`,
-    };
-  };
+  if (isLoadingSentiment || isLoadingPrice) {
+    return (
+      <Box sx={styles.container}>
+        <Box sx={styles.chartContainer}>
+          <Typography variant="body2" sx={{ color: themeColors.white }}>
+            Loading chart data...
+          </Typography>
+        </Box>
+      </Box>
+    );
+  }
+
+  if (chartData.length === 0) {
+    return (
+      <Box sx={styles.container}>
+        <Box sx={styles.chartContainer}>
+          <Typography variant="body2" sx={{ color: themeColors.white }}>
+            No data available for the selected time period
+          </Typography>
+        </Box>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={styles.container}>
       <Box sx={styles.chartContainer}>
         <AgCharts options={chartOptions} />
-        {/* Event Annotations Overlay */}
-        <Box sx={styles.annotationsContainer}>
-          {events.map((event, index) => {
-            const position = getEventPosition(event.month);
-            const eventColor =
-              event.type === 'high' ? themeColors.green : themeColors.red;
-            const isHigh = event.type === 'high';
-
-            return (
-              <Box key={index} sx={styles.getEventContainer(position.left)}>
-                {/* Event Marker */}
-                <Box sx={styles.getEventMarker(eventColor)} />
-                {/* Vertical Line */}
-                <Box sx={styles.getEventLine(eventColor, isHigh)} />
-                {/* Annotation Box */}
-                <Box sx={styles.getEventAnnotation(eventColor, isHigh)}>
-                  <Typography sx={styles.eventLabel}>{event.label}</Typography>
-                  <Typography sx={styles.eventDescription}>
-                    {event.description}
-                  </Typography>
-                </Box>
-              </Box>
-            );
-          })}
-        </Box>
       </Box>
       <Box sx={styles.legend}>
         <Box sx={styles.legendItem}>

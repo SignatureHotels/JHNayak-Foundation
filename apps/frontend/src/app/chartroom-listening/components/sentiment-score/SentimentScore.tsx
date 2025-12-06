@@ -1,26 +1,48 @@
-import { Box, Typography } from '@mui/material';
-import { COMPONENT_LABELS } from '../../utils/constants';
+import { useState, useMemo } from 'react';
+import { Box } from '@mui/material';
+import { useSearchParams } from 'react-router';
 import { CardLayout } from '../../../../components/card-layout';
 import SentimentChart from './SentimentChart';
+import FilterSection from '../filter-section/FilterSection';
 import { useSentimentScoreStyles } from './SentimentScore.styles';
+import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 
 const SentimentScore = () => {
   const styles = useSentimentScoreStyles();
+  const [searchParams] = useSearchParams();
+  const ticker = searchParams.get('ticker') || '';
+  const [timeFilter, setTimeFilter] = useState<string>('last-week');
+  const [reactionFilter, setReactionFilter] = useState<string>('all');
+
+  // Fetch portfolio stocks to get stockId from ticker
+  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
+
+  // Find stockId from ticker, default to 1 for testing
+  const stockId = useMemo<number>(() => {
+    if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
+      return 1; // Default stockId for testing
+    }
+    const stock = portfolioStocks.find(
+      (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
+    );
+    return stock?.stock_id ?? 1; // Default to 1 if stock not found
+  }, [ticker, portfolioStocks]);
 
   return (
     <Box sx={styles.container}>
-      <Box sx={styles.header}>
-        <Typography sx={styles.title}>
-          {COMPONENT_LABELS.CASUALITY_ANALYSIS_WITH_SENTIMENT_SCORE}
-        </Typography>
-        <Typography sx={styles.rsiText}>RSI 14:62:56</Typography>
-      </Box>
       <CardLayout variant="black" sx={styles.cardLayout}>
+        <FilterSection
+          onTimeChange={setTimeFilter}
+          onReactionChange={setReactionFilter}
+        />
         <Box sx={styles.chartContainer}>
-          <SentimentChart />
+          <SentimentChart
+            stockId={stockId}
+            timeFilter={timeFilter}
+            reactionFilter={reactionFilter}
+          />
         </Box>
       </CardLayout>
-      <Box sx={styles.content}>{/* Content will be added here */}</Box>
     </Box>
   );
 };

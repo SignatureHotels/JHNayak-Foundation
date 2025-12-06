@@ -2,8 +2,9 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PortfolioModule } from './features/portfolio/portfolio.module';
+import { ChatroomListeningModule } from './features/chatroom-listening/chatroom-listening.module';
 @Module({
-  imports: [PortfolioModule],
+  imports: [PortfolioModule, ChatroomListeningModule],
   controllers: [AppController],
   providers: [AppService],
 })
