@@ -34,8 +34,8 @@ const FilterSection = ({
   onFullscreenClick,
   hideFullscreen = false,
   showRSINextToTitle = false,
-  initialTimeFilter = 'last-week',
-  initialReactionFilter = 'all',
+  initialTimeFilter,
+  initialReactionFilter,
 }: FilterSectionProps) => {
   const styles = useFilterSectionStyles();
   const [reactionAnchor, setReactionAnchor] = useState<null | HTMLElement>(
@@ -45,18 +45,24 @@ const FilterSection = ({
   const [timeAnchor, setTimeAnchor] = useState<null | HTMLElement>(null);
 
   const [selectedReaction, setSelectedReaction] = useState<string>(
-    initialReactionFilter
+    initialReactionFilter || 'all'
   );
   const [selectedFeature, setSelectedFeature] = useState<string>('all');
-  const [selectedTime, setSelectedTime] = useState<string>(initialTimeFilter);
+  const [selectedTime, setSelectedTime] = useState<string>(
+    initialTimeFilter || 'last-week'
+  );
 
-  // Sync internal state with props when they change
+  // Sync selected values when initial props change
   useEffect(() => {
-    setSelectedReaction(initialReactionFilter);
+    if (initialReactionFilter !== undefined) {
+      setSelectedReaction(initialReactionFilter);
+    }
   }, [initialReactionFilter]);
 
   useEffect(() => {
-    setSelectedTime(initialTimeFilter);
+    if (initialTimeFilter !== undefined) {
+      setSelectedTime(initialTimeFilter);
+    }
   }, [initialTimeFilter]);
 
   const handleReactionClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -109,6 +115,96 @@ const FilterSection = ({
     );
   };
 
+  // Modal layout: RSI next to title, filters on top right
+  if (showRSINextToTitle) {
+    return (
+      <Box sx={styles.container}>
+        <Box sx={styles.topRow}>
+          <Box sx={styles.titleWithRSI}>
+            <Typography sx={styles.title}>
+              {COMPONENT_LABELS.CASUALITY_ANALYSIS_WITH_SENTIMENT_SCORE}
+            </Typography>
+            <Typography sx={styles.rsiTextNextToTitle}>RSI 14:62:56</Typography>
+          </Box>
+          <Box sx={styles.filtersContainerModal}>
+            <Button
+              sx={styles.dropdownButton}
+              onClick={handleReactionClick}
+              endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
+            >
+              {getSelectedLabel(reactionOptions, selectedReaction)}
+            </Button>
+            <Menu
+              anchorEl={reactionAnchor}
+              open={Boolean(reactionAnchor)}
+              onClose={handleReactionClose}
+              sx={styles.menu}
+            >
+              {reactionOptions.map((option) => (
+                <MenuItem
+                  key={option.id}
+                  onClick={() => handleReactionSelect(option.id)}
+                  sx={styles.getMenuItem(selectedReaction === option.id)}
+                >
+                  {option.label}
+                </MenuItem>
+              ))}
+            </Menu>
+
+            <Button
+              sx={styles.dropdownButton}
+              onClick={handleFeatureClick}
+              endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
+            >
+              {getSelectedLabel(featureOptions, selectedFeature)}
+            </Button>
+            <Menu
+              anchorEl={featureAnchor}
+              open={Boolean(featureAnchor)}
+              onClose={handleFeatureClose}
+              sx={styles.menu}
+            >
+              {featureOptions.map((option) => (
+                <MenuItem
+                  key={option.id}
+                  onClick={() => handleFeatureSelect(option.id)}
+                  sx={styles.getMenuItem(selectedFeature === option.id)}
+                >
+                  {option.label}
+                </MenuItem>
+              ))}
+            </Menu>
+
+            <Button
+              sx={styles.dropdownButton}
+              onClick={handleTimeClick}
+              endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
+            >
+              {getSelectedLabel(timeOptions, selectedTime)}
+            </Button>
+            <Menu
+              anchorEl={timeAnchor}
+              open={Boolean(timeAnchor)}
+              onClose={handleTimeClose}
+              sx={styles.menu}
+            >
+              {timeOptions.map((option) => (
+                <MenuItem
+                  key={option.id}
+                  onClick={() => handleTimeSelect(option.id)}
+                  sx={styles.getMenuItem(selectedTime === option.id)}
+                >
+                  {option.label}
+                </MenuItem>
+              ))}
+            </Menu>
+          </Box>
+        </Box>
+      </Box>
+    );
+  }
+
+  // Default layout: RSI on top right, filters on bottom row
   return (
     <Box sx={styles.container}>
       <Box sx={styles.topRow}>
