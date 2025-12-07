@@ -33,6 +33,7 @@ export const useChartModalStyles = () => {
       overflow: 'hidden', // Prevent DialogContent from showing scrollbars (chartContainer handles scrolling)
       display: 'flex',
       flexDirection: 'column',
+      backgroundColor: themeColors.black,
     },
     header: {
       ...commonStyles.flexRowGap(2),
@@ -41,6 +42,7 @@ export const useChartModalStyles = () => {
       padding: theme.spacing(2, 3),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
       flexShrink: 0,
+      backgroundColor: themeColors.black,
     },
     yearSelect: {
       minWidth: theme.spacing(12),
@@ -87,6 +89,7 @@ export const useChartModalStyles = () => {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.flexAlignStart,
       justifyContent: 'stretch',
+      backgroundColor: themeColors.black,
       // Smooth scrolling behavior
       scrollBehavior: 'smooth',
       // Allow chart to be wider than container

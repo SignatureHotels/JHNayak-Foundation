@@ -3,29 +3,73 @@ import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { themeColors } from '../../../../theme/palette';
 import { BarChartData } from '../../utils/types';
-import { formatCurrency, formatPercentageChange } from '../../../../utils';
+import {
+  formatCurrencyCompact,
+  formatPercentageChange,
+} from '../../../../utils';
 import { useBaseBarChartStyles } from './BaseBarCharts.styles';
 
 export interface BaseBarChartProps {
   title: string;
   data: BarChartData;
   color?: string;
+  yAxisDecimals?: number;
 }
 
 const BaseBarCharts = ({
   title,
   data,
   color = themeColors.lightBlue,
+  yAxisDecimals = 0,
 }: BaseBarChartProps) => {
   const theme = useTheme();
   const styles = useBaseBarChartStyles();
   const { currentValue, valueChange, chartData } = data;
-  
+
   // Parse fontSize from theme (ag-Charts expects number, not string)
   const chartFontSize = parseInt(
     theme.typography.body2.fontSize?.toString() || '14',
     10
   );
+
+  // Calculate dynamic Y-axis range based on data
+  const revenues = chartData.map((d) => d.revenue);
+  const minRevenue = revenues.length > 0 ? Math.min(...revenues) : 0;
+  const maxRevenue = revenues.length > 0 ? Math.max(...revenues) : 1000;
+
+  // Add 10% padding above and below the data range
+  const range = maxRevenue - minRevenue;
+  const padding =
+    range > 0 ? range * 0.1 : Math.max(Math.abs(minRevenue), maxRevenue) * 0.1;
+  // Allow negative values - don't force minimum to 0
+  const yAxisMin = minRevenue - padding;
+  const yAxisMax = maxRevenue + padding;
+
+  // Determine the best unit for Y-axis labels based on data range
+  const determineUnit = (value: number): { divisor: number; unit: string } => {
+    const absValue = Math.abs(value);
+    if (absValue >= 1000000000000) {
+      return { divisor: 1000000000000, unit: 'T' }; // Trillions
+    } else if (absValue >= 1000000000) {
+      return { divisor: 1000000000, unit: 'B' }; // Billions
+    } else if (absValue >= 1000000) {
+      return { divisor: 1000000, unit: 'M' }; // Millions
+    } else if (absValue >= 1000) {
+      return { divisor: 1000, unit: 'K' }; // Thousands
+    }
+    return { divisor: 1, unit: '' }; // No unit
+  };
+
+  // Use the maximum value to determine the unit for all labels
+  const { divisor, unit } = determineUnit(yAxisMax);
+
+  // Create Y-axis formatter that uses the determined unit
+  const formatYAxisLabel = (value: number): string => {
+    const scaledValue = value / divisor;
+    // Format with specified decimal places
+    const formatted = scaledValue.toFixed(yAxisDecimals);
+    return unit ? `$${formatted}${unit}` : `$${formatted}`;
+  };
 
   const chartOptions: AgCartesianChartOptions = {
     data: chartData.map((d) => ({ x: d.quarter, y: d.revenue })),
@@ -38,15 +82,7 @@ const BaseBarCharts = ({
         stroke: color,
         cornerRadius: 0,
         label: {
-          enabled: true,
-          formatter: (params: { datum: { x: string; y: number } }) => {
-            const dataPoint = chartData.find(
-              (d) => d.quarter === params.datum.x
-            );
-            return dataPoint?.label || `${params.datum.y}`;
-          },
-          color: alpha(themeColors.white, 0.9),
-          fontSize: chartFontSize,
+          enabled: false, // Disable labels on bars
         },
       },
     ],
@@ -84,12 +120,12 @@ const BaseBarCharts = ({
           color: alpha(themeColors.white, 0.7),
           fontSize: chartFontSize,
           formatter: (params: { value: number }) => {
-            return `$${params.value}B`;
+            return formatYAxisLabel(params.value);
           },
         },
-        min: 0,
-        max: 80,
-        nice: false,
+        min: yAxisMin,
+        max: yAxisMax,
+        nice: true,
         gridLine: {
           style: [
             {
@@ -101,7 +137,7 @@ const BaseBarCharts = ({
       },
     ],
     padding: {
-      top: 5,
+      top: 8,
       right: 8,
       bottom: 5,
       left: 5,
@@ -120,7 +156,7 @@ const BaseBarCharts = ({
         </Typography>
         <Box sx={styles.valueInfo}>
           <Typography variant="h5" sx={styles.valueText}>
-            {formatCurrency(currentValue, 2)}
+            {formatCurrencyCompact(currentValue, 1, true, true)}
           </Typography>
           <Typography
             variant="body2"
@@ -128,7 +164,8 @@ const BaseBarCharts = ({
               valueChange >= 0 ? styles.valueChange : styles.valueChangeNegative
             }
           >
-            {formatPercentageChange(valueChange, 1)}{valueChange >= 0 ? '↑' : '↓'}
+            {formatPercentageChange(valueChange, 1)}
+            {valueChange >= 0 ? '↑' : '↓'}
           </Typography>
         </Box>
       </Box>

@@ -14,21 +14,32 @@ import BaseGroupedBarChart from '../base-style-charts/BaseGroupedBarChart';
 import BaseStackedBarChart from '../base-style-charts/BaseStackedBarChart';
 import BaseRevenueBySegmentChart from '../revenue-by-segment/BaseRevenueBySegmentChart';
 import { FilterPeriod } from '../../utils/period-mapping';
-import { filterChartDataByYearRange } from '../../utils/transform-chart-data';
+import {
+  filterChartDataByYearRange,
+  filterBarChartDataByYearRange,
+} from '../../utils/transform-chart-data';
 import { transformValuationChartData } from '../../utils/valuation-transform-chart-data';
 import { transformPriceChartData } from '../../utils/price-transform-chart-data';
+import { transformNetIncomeChartData } from '../../utils/net-income-transform-chart-data';
+import { transformEpsChartData } from '../../utils/eps-transform-chart-data';
+import { transformRevenueChartData } from '../../utils/revenue-transform-chart-data';
+import { transformEbitdaChartData } from '../../utils/ebitda-transform-chart-data';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useStocksValuationTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksValuationTrendAnalysis';
 import { useStocksPriceTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksPriceTrendAnalysis';
+import { useStocksNetIncomeTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksNetIncomeTrendAnalysis';
+import { useStocksEpsTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksEpsTrendAnalysis';
+import { useStocksRevenueTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksRevenueTrendAnalysis';
+import { useStocksEbitdaTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksEbitdaTrendAnalysis';
 
 // Import all mock data
 // import { priceChartData } from '../../mock-data/price-chart-data'; // Commented out to use real API data
 // import { valuationChartData } from '../../mock-data/valuation-chart-data'; // Commented out to use real API data
-import { revenueChartData } from '../../mock-data/revenue-chart-data';
-import { ebidtaChartData } from '../../mock-data/ebidta-chart-data';
-import { incomeChartData } from '../../mock-data/income-chart-data';
+// import { incomeChartData } from '../../mock-data/income-chart-data'; // Commented out to use real API data
+// import { epsChartData } from '../../mock-data/eps-chart-data'; // Commented out to use real API data
+// import { revenueChartData } from '../../mock-data/revenue-chart-data'; // Commented out to use real API data
+// import { ebidtaChartData } from '../../mock-data/ebidta-chart-data'; // Commented out to use real API data
 import { freeCashFlowChartData } from '../../mock-data/free-cash-flow-chart-data';
-import { epsChartData } from '../../mock-data/eps-chart-data';
 import { cashDebtChartData } from '../../mock-data/cash-debt-chart-data';
 import { revenueBySegmentChartData } from '../../mock-data/revenue-by-segment-chart-data';
 import { returnCapitalChartData } from '../../mock-data/return-capital-chart-data';
@@ -96,19 +107,34 @@ const chartConfigs: Record<ChartType, ChartConfig> = {
   revenue: {
     label: COMPONENT_LABELS.REVENUE,
     baseType: 'bar',
-    defaultData: revenueChartData,
+    // defaultData: revenueChartData, // Commented out to use real API data
+    defaultData: {
+      currentValue: 0,
+      valueChange: 0,
+      chartData: [],
+    },
     color: themeColors.lightBlue,
   },
   ebidta: {
     label: COMPONENT_LABELS.EBIDTA,
     baseType: 'bar',
-    defaultData: ebidtaChartData,
+    // defaultData: ebidtaChartData, // Commented out to use real API data
+    defaultData: {
+      currentValue: 0,
+      valueChange: 0,
+      chartData: [],
+    },
     color: themeColors.lightBlue,
   },
   income: {
     label: COMPONENT_LABELS.NET_INCOME,
     baseType: 'line',
-    defaultData: incomeChartData,
+    // defaultData: incomeChartData, // Commented out to use real API data
+    defaultData: {
+      currentPrice: 0,
+      priceChange: 0,
+      chartData: [],
+    },
     color: themeColors.red,
   },
   freeCashFlow: {
@@ -120,7 +146,12 @@ const chartConfigs: Record<ChartType, ChartConfig> = {
   eps: {
     label: COMPONENT_LABELS.EPS,
     baseType: 'line',
-    defaultData: epsChartData,
+    // defaultData: epsChartData, // Commented out to use real API data
+    defaultData: {
+      currentPrice: 0,
+      priceChange: 0,
+      chartData: [],
+    },
   },
   cashDepth: {
     label: COMPONENT_LABELS.CASH_AND_DEBT,
@@ -188,6 +219,22 @@ const FundamentalChart = ({
   const { data: priceApiData, isLoading: isLoadingPrice } =
     useStocksPriceTrendAnalysis(stockId);
 
+  // Fetch API data for net income chart (always call hook, even if not used)
+  const { data: netIncomeApiData, isLoading: isLoadingNetIncome } =
+    useStocksNetIncomeTrendAnalysis(stockId);
+
+  // Fetch API data for EPS chart (always call hook, even if not used)
+  const { data: epsApiData, isLoading: isLoadingEps } =
+    useStocksEpsTrendAnalysis(stockId);
+
+  // Fetch API data for revenue chart (always call hook, even if not used)
+  const { data: revenueApiData, isLoading: isLoadingRevenue } =
+    useStocksRevenueTrendAnalysis(stockId);
+
+  // Fetch API data for EBITDA chart (always call hook, even if not used)
+  const { data: ebitdaApiData, isLoading: isLoadingEbitda } =
+    useStocksEbitdaTrendAnalysis(stockId);
+
   // Transform valuation API data to chart format
   const valuationChartData = useMemo(() => {
     if (chartType === 'valuation' && valuationApiData) {
@@ -204,6 +251,38 @@ const FundamentalChart = ({
     return null;
   }, [chartType, priceApiData, selectedPeriod]);
 
+  // Transform net income API data to chart format
+  const netIncomeChartData = useMemo(() => {
+    if (chartType === 'income' && netIncomeApiData) {
+      return transformNetIncomeChartData(netIncomeApiData, selectedPeriod);
+    }
+    return null;
+  }, [chartType, netIncomeApiData, selectedPeriod]);
+
+  // Transform EPS API data to chart format
+  const epsChartData = useMemo(() => {
+    if (chartType === 'eps' && epsApiData) {
+      return transformEpsChartData(epsApiData, selectedPeriod);
+    }
+    return null;
+  }, [chartType, epsApiData, selectedPeriod]);
+
+  // Transform revenue API data to chart format
+  const revenueChartData = useMemo(() => {
+    if (chartType === 'revenue' && revenueApiData) {
+      return transformRevenueChartData(revenueApiData, selectedPeriod);
+    }
+    return null;
+  }, [chartType, revenueApiData, selectedPeriod]);
+
+  // Transform EBITDA API data to chart format
+  const ebitdaChartData = useMemo(() => {
+    if (chartType === 'ebidta' && ebitdaApiData) {
+      return transformEbitdaChartData(ebitdaApiData, selectedPeriod);
+    }
+    return null;
+  }, [chartType, ebitdaApiData, selectedPeriod]);
+
   const config = chartConfigs[chartType];
   if (!config) {
     return null;
@@ -212,7 +291,7 @@ const FundamentalChart = ({
   // Use provided data, transformed API data, or fall back to default mock data
   let rawData = data;
 
-  // For valuation and price charts, prioritize transformed API data
+  // For valuation, price, income, eps, revenue, and EBITDA charts, prioritize transformed API data
   if (chartType === 'valuation') {
     rawData = valuationChartData
       ? (valuationChartData as PriceChartData)
@@ -225,20 +304,53 @@ const FundamentalChart = ({
       : isLoadingPrice
       ? config.defaultData
       : config.defaultData;
+  } else if (chartType === 'income') {
+    rawData = netIncomeChartData
+      ? (netIncomeChartData as PriceChartData)
+      : isLoadingNetIncome
+      ? config.defaultData
+      : config.defaultData;
+  } else if (chartType === 'eps') {
+    rawData = epsChartData
+      ? (epsChartData as PriceChartData)
+      : isLoadingEps
+      ? config.defaultData
+      : config.defaultData;
+  } else if (chartType === 'revenue') {
+    rawData = revenueChartData
+      ? (revenueChartData as BarChartData)
+      : isLoadingRevenue
+      ? config.defaultData
+      : config.defaultData;
+  } else if (chartType === 'ebidta') {
+    rawData = ebitdaChartData
+      ? (ebitdaChartData as BarChartData)
+      : isLoadingEbitda
+      ? config.defaultData
+      : config.defaultData;
   } else if (!rawData) {
     rawData = config.defaultData;
   }
 
-  // Apply year range filter for valuation/price charts in modal
+  // Apply year range filter for charts in modal
   // For revenueBySegment, always show all data regardless of year selector
   const finalChartData =
     chartType === 'revenueBySegment'
       ? rawData
       : (chartType === 'valuation' && valuationChartData && year) ||
-        (chartType === 'price' && priceChartData && year)
+        (chartType === 'price' && priceChartData && year) ||
+        (chartType === 'income' && netIncomeChartData && year) ||
+        (chartType === 'eps' && epsChartData && year)
       ? filterChartDataByYearRange(rawData as PriceChartData, year)
+      : (chartType === 'revenue' && revenueChartData && year) ||
+        (chartType === 'ebidta' && ebitdaChartData && year)
+      ? filterBarChartDataByYearRange(rawData as BarChartData, year)
       : (chartType === 'valuation' && valuationChartData) ||
-        (chartType === 'price' && priceChartData)
+        (chartType === 'price' && priceChartData) ||
+        (chartType === 'income' && netIncomeChartData) ||
+        (chartType === 'eps' && epsChartData) ||
+        (chartType === 'revenue' && revenueChartData) ||
+        (chartType === 'ebidta' && ebitdaChartData)
       ? rawData
       : year && 'years' in rawData && rawData.years?.[year]
       ? { ...rawData, chartData: rawData.years[year] }
@@ -252,6 +364,7 @@ const FundamentalChart = ({
           title={config.label}
           data={finalChartData as PriceChartData}
           color={config.color}
+          yAxisDecimals={chartType === 'eps' ? 2 : 0}
         />
       );
     case 'bar':
@@ -260,6 +373,9 @@ const FundamentalChart = ({
           title={config.label}
           data={finalChartData as BarChartData}
           color={config.color}
+          yAxisDecimals={
+            chartType === 'revenue' && selectedPeriod === 'Annually' ? 1 : 0
+          }
         />
       );
     case 'groupedBar':

@@ -13,12 +13,14 @@ export interface BaseChartProps {
   title: string;
   data: PriceChartData;
   color?: string;
+  yAxisDecimals?: number; // Number of decimal places for Y-axis labels (default: 0)
 }
 
 const BaseChart = ({
   title,
   data,
   color = themeColors.green,
+  yAxisDecimals = 0,
 }: BaseChartProps) => {
   const theme = useTheme();
   const styles = useBaseChartStyles();
@@ -122,9 +124,8 @@ const BaseChart = ({
   // Create Y-axis formatter that uses the determined unit
   const formatYAxisLabel = (value: number): string => {
     const scaledValue = value / divisor;
-    // Format with appropriate decimals based on unit
-    const decimals = unit === 'T' || unit === 'B' ? 1 : unit === 'M' ? 1 : 0;
-    const formatted = scaledValue.toFixed(decimals);
+    // Format with specified decimal places (default: 0 for whole numbers)
+    const formatted = scaledValue.toFixed(yAxisDecimals);
     return unit ? `$${formatted}${unit}` : `$${formatted}`;
   };
 
