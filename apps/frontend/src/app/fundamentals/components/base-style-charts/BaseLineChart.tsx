@@ -230,7 +230,7 @@ const BaseChart = ({
       },
     ],
     padding: {
-      top: 5,
+      top: 8,
       right: 16,
       bottom: 5,
       left: 5,

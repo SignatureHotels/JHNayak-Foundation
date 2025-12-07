@@ -59,15 +59,7 @@ export const filterChartDataByYearRange = (
     }
 
     // Include if year is >= cutoff year
-    // For example, if yearRange is 2 and currentYear is 2025, cutoffYear is 2023
-    // So include 2023, 2024, 2025
-    const shouldInclude = year >= cutoffYear;
-    
-    if (process.env.NODE_ENV === 'development') {
-      console.log(`  Period "${point.month}" (year: ${year}) ${shouldInclude ? '✅ INCLUDED' : '❌ EXCLUDED'} (cutoff: ${cutoffYear})`);
-    }
-    
-    return shouldInclude;
+    return year >= cutoffYear;
   });
 
   if (filteredDataPoints.length === 0) {
@@ -102,21 +94,6 @@ export const filterChartDataByYearRange = (
             : 0;
         })()
       : 0;
-
-  if (process.env.NODE_ENV === 'development') {
-    console.log('📅 Year Range Filter Applied:', {
-      yearRange,
-      cutoffYear,
-      currentYear: new Date().getFullYear(),
-      originalDataLength: chartData.chartData.length,
-      filteredDataLength: filteredDataPoints.length,
-      originalPeriods: chartData.chartData.map((p) => p.month),
-      filteredPeriods: filteredDataPoints.map((p) => p.month),
-      removedPeriods: chartData.chartData
-        .filter((p) => !filteredDataPoints.includes(p))
-        .map((p) => p.month),
-    });
-  }
 
   return {
     currentPrice,

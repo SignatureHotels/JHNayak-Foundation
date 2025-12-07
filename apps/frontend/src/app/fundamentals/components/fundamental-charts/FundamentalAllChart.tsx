@@ -191,30 +191,7 @@ const FundamentalChart = ({
   // Transform valuation API data to chart format
   const valuationChartData = useMemo(() => {
     if (chartType === 'valuation' && valuationApiData) {
-      const transformed = transformValuationChartData(
-        valuationApiData,
-        selectedPeriod
-      );
-      // Debug: Log to verify data flow (remove in production)
-      if (process.env.NODE_ENV === 'development') {
-        console.log('🔵 Valuation Chart Data (Transformed):', {
-          apiDataLength: valuationApiData.length,
-          selectedPeriod,
-          transformed: transformed ? 'Success' : 'Failed',
-          chartDataPoints: transformed?.chartData?.length || 0,
-          chartData: transformed?.chartData,
-          currentPrice: transformed?.currentPrice,
-          priceChange: transformed?.priceChange,
-        });
-      }
-      return transformed;
-    }
-    if (process.env.NODE_ENV === 'development' && chartType === 'valuation') {
-      console.log('🔴 Valuation Chart Data: No API data or wrong chart type', {
-        chartType,
-        hasApiData: !!valuationApiData,
-        apiDataLength: valuationApiData?.length || 0,
-      });
+      return transformValuationChartData(valuationApiData, selectedPeriod);
     }
     return null;
   }, [chartType, valuationApiData, selectedPeriod]);
@@ -222,27 +199,7 @@ const FundamentalChart = ({
   // Transform price API data to chart format
   const priceChartData = useMemo(() => {
     if (chartType === 'price' && priceApiData) {
-      const transformed = transformPriceChartData(priceApiData, selectedPeriod);
-      // Debug: Log to verify data flow (remove in production)
-      if (process.env.NODE_ENV === 'development') {
-        console.log('🔵 Price Chart Data (Transformed):', {
-          apiDataLength: priceApiData.length,
-          selectedPeriod,
-          transformed: transformed ? 'Success' : 'Failed',
-          chartDataPoints: transformed?.chartData?.length || 0,
-          chartData: transformed?.chartData,
-          currentPrice: transformed?.currentPrice,
-          priceChange: transformed?.priceChange,
-        });
-      }
-      return transformed;
-    }
-    if (process.env.NODE_ENV === 'development' && chartType === 'price') {
-      console.log('🔴 Price Chart Data: No API data or wrong chart type', {
-        chartType,
-        hasApiData: !!priceApiData,
-        apiDataLength: priceApiData?.length || 0,
-      });
+      return transformPriceChartData(priceApiData, selectedPeriod);
     }
     return null;
   }, [chartType, priceApiData, selectedPeriod]);
@@ -255,124 +212,37 @@ const FundamentalChart = ({
   // Use provided data, transformed API data, or fall back to default mock data
   let rawData = data;
 
-  // For valuation chart, prioritize transformed API data
+  // For valuation and price charts, prioritize transformed API data
   if (chartType === 'valuation') {
-    if (valuationChartData) {
-      // Use real API data - THIS IS THE REAL DATA
-      rawData = valuationChartData as PriceChartData;
-      if (process.env.NODE_ENV === 'development') {
-        console.log('✅ Using REAL API data for valuation:', {
-          chartDataLength: rawData.chartData?.length || 0,
-          currentPrice: rawData.currentPrice,
-        });
-      }
-    } else if (isLoadingValuation) {
-      // Show empty data while loading (not mock data)
-      rawData = config.defaultData; // Empty data structure
-      if (process.env.NODE_ENV === 'development') {
-        console.log('⏳ Valuation loading, using empty data');
-      }
-    } else {
-      // No API data available - use empty default (not mock)
-      rawData = config.defaultData;
-      if (process.env.NODE_ENV === 'development') {
-        console.log('⚠️ No valuation API data, using empty default');
-      }
-    }
+    rawData = valuationChartData
+      ? (valuationChartData as PriceChartData)
+      : isLoadingValuation
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'price') {
-    // For price chart, prioritize transformed API data
-    if (priceChartData) {
-      // Use real API data - THIS IS THE REAL DATA
-      rawData = priceChartData as PriceChartData;
-      if (process.env.NODE_ENV === 'development') {
-        console.log('✅ Using REAL API data for price:', {
-          chartDataLength: rawData.chartData?.length || 0,
-          currentPrice: rawData.currentPrice,
-        });
-      }
-    } else if (isLoadingPrice) {
-      // Show empty data while loading (not mock data)
-      rawData = config.defaultData; // Empty data structure
-      if (process.env.NODE_ENV === 'development') {
-        console.log('⏳ Price loading, using empty data');
-      }
-    } else {
-      // No API data available - use empty default (not mock)
-      rawData = config.defaultData;
-      if (process.env.NODE_ENV === 'development') {
-        console.log('⚠️ No price API data, using empty default');
-      }
-    }
+    rawData = priceChartData
+      ? (priceChartData as PriceChartData)
+      : isLoadingPrice
+      ? config.defaultData
+      : config.defaultData;
   } else if (!rawData) {
-    // For other charts, use default mock data
     rawData = config.defaultData;
   }
 
-  // Filter data by year if year is provided and years data exists
-  // For revenueBySegment, always show all data (full chartData) regardless of year selector
-  // For valuation and price charts with API data, apply year range filtering
+  // Apply year range filter for valuation/price charts in modal
+  // For revenueBySegment, always show all data regardless of year selector
   const finalChartData =
     chartType === 'revenueBySegment'
-      ? rawData // Always show all data for Revenue By Segment
+      ? rawData
       : (chartType === 'valuation' && valuationChartData && year) ||
         (chartType === 'price' && priceChartData && year)
-      ? (() => {
-          // Apply year range filter for valuation/price chart in modal
-          const filtered = filterChartDataByYearRange(
-            rawData as PriceChartData,
-            year
-          );
-          if (process.env.NODE_ENV === 'development') {
-            const rawPriceData = rawData as PriceChartData;
-            console.log(
-              `📅 ${
-                chartType === 'valuation' ? 'Valuation' : 'Price'
-              } Chart - Year Filter Applied:`,
-              {
-                yearRange: year,
-                originalDataPoints: rawPriceData.chartData?.length || 0,
-                filteredDataPoints: filtered.chartData?.length || 0,
-                originalPeriods:
-                  rawPriceData.chartData?.map((p) => p.month) || [],
-                filteredPeriods: filtered.chartData?.map((p) => p.month) || [],
-              }
-            );
-          }
-          return filtered;
-        })()
+      ? filterChartDataByYearRange(rawData as PriceChartData, year)
       : (chartType === 'valuation' && valuationChartData) ||
         (chartType === 'price' && priceChartData)
-      ? rawData // For valuation/price with API data but no year filter, use all data
+      ? rawData
       : year && 'years' in rawData && rawData.years?.[year]
       ? { ...rawData, chartData: rawData.years[year] }
       : rawData;
-
-  // Debug: Log final chart data
-  if (
-    process.env.NODE_ENV === 'development' &&
-    (chartType === 'valuation' || chartType === 'price')
-  ) {
-    const priceData = finalChartData as PriceChartData;
-    console.log(
-      `🟢 Final Chart Data for ${
-        chartType === 'valuation' ? 'Valuation' : 'Price'
-      }:`,
-      {
-        selectedPeriod,
-        yearFilter: year || 'none',
-        hasApiChartData:
-          chartType === 'valuation' ? !!valuationChartData : !!priceChartData,
-        rawDataChartDataLength: rawData?.chartData?.length || 0,
-        finalChartDataLength: priceData?.chartData?.length || 0,
-        rawDataPeriods:
-          (rawData as PriceChartData)?.chartData?.map((p) => p.month) || [],
-        finalChartDataPeriods: priceData?.chartData?.map((p) => p.month) || [],
-        finalChartData: priceData?.chartData,
-        currentPrice: priceData?.currentPrice,
-        priceChange: priceData?.priceChange,
-      }
-    );
-  }
 
   // Render the appropriate base chart component
   switch (config.baseType) {
