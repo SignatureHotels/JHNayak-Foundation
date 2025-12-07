@@ -1,31 +1,18 @@
 import { useMemo } from 'react';
 import { Box, Typography, CircularProgress } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { fundamentalCardsData } from '../../mock-data/fundamental-cards-data';
 import { useFundamentalCardsStyles } from './FundamentalCards.styles';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useStocksFundamentalsValuation } from '../../../../api-hooks/fundamentals/useStocksFundamentalsValuation';
 import { useStocksFundamentalsCashflow } from '../../../../api-hooks/fundamentals/useStocksFundamentalsCashflow';
-import { formatNumber } from '../../../../utils';
+import { useStocksFundamentalsMarginGrowth } from '../../../../api-hooks/fundamentals/useStocksFundamentalsMarginGrowth';
+import { useStocksFundamentalsBalance } from '../../../../api-hooks/fundamentals/useStocksFundamentalsBalance';
+import {
+  formatNumber,
+  formatCurrencyCompact,
+  formatPercentageFromDecimal,
+} from '../../../../utils';
 import { FundamentalCardData } from '../../utils/types';
-
-/**
- * Formats a value in USD to billions with "B" suffix
- * @param value - The value in USD
- * @param decimals - Number of decimal places (default: 1)
- * @returns Formatted string like "$275.5 B"
- */
-const formatCurrencyBillions = (
-  value: number | null | undefined,
-  decimals = 1
-): string => {
-  if (value === null || value === undefined || value === 0) {
-    return '$0 B';
-  }
-
-  const billions = value / 1000000000;
-  return `$${billions.toFixed(decimals)} B`;
-};
 
 /**
  * Gets metric value from API data by metric type
@@ -53,6 +40,10 @@ const FundamentalCards = () => {
     useStocksFundamentalsValuation(stockId);
   const { data: cashflowData, isLoading: isLoadingCashflow } =
     useStocksFundamentalsCashflow(stockId);
+  const { data: marginGrowthData, isLoading: isLoadingMarginGrowth } =
+    useStocksFundamentalsMarginGrowth(stockId);
+  const { data: balanceData, isLoading: isLoadingBalance } =
+    useStocksFundamentalsBalance(stockId);
 
   // Transform API data for Valuation card
   const valuationMetrics = useMemo(() => {
@@ -61,7 +52,7 @@ const FundamentalCards = () => {
         { label: 'Market Cap', value: '$0 B' },
         { label: 'Price to Sales', value: '0' },
         { label: 'Price to book', value: '0' },
-        { label: 'P/E Ratio', value: '0%' },
+        { label: 'P/E Ratio', value: '0' },
       ];
     }
 
@@ -73,7 +64,7 @@ const FundamentalCards = () => {
     return [
       {
         label: 'Market Cap',
-        value: formatCurrencyBillions(marketCap ?? 0),
+        value: formatCurrencyCompact(marketCap ?? 0, 1, true, true),
       },
       {
         label: 'Price to Sales',
@@ -85,7 +76,7 @@ const FundamentalCards = () => {
       },
       {
         label: 'P/E Ratio',
-        value: peRatio !== null ? `${formatNumber(peRatio, 2)}%` : '0%',
+        value: peRatio !== null ? formatNumber(peRatio, 2) : '0',
       },
     ];
   }, [valuationData]);
@@ -105,7 +96,12 @@ const FundamentalCards = () => {
     const freeCashFlow = getMetricValue(cashflowData, 'Free Cash Flow');
 
     // Format Free Cash Flow Yield (using Free Cash Flow value)
-    const freeCashFlowYield = formatCurrencyBillions(freeCashFlow ?? 0);
+    const freeCashFlowYield = formatCurrencyCompact(
+      freeCashFlow ?? 0,
+      1,
+      true,
+      true
+    );
 
     // For metrics that require additional calculations (FCF Per Share/Price, SBC Adj., etc.)
     // We don't have the necessary data (shares, price, SBC data), so we show 0 or placeholder
@@ -139,9 +135,94 @@ const FundamentalCards = () => {
     ];
   }, [cashflowData]);
 
-  // Combine real Valuation and Cash Flow data with mock data for other cards
+  // Transform API data for Margin & Growth card
+  const marginGrowthMetrics = useMemo(() => {
+    if (!marginGrowthData || marginGrowthData.length === 0) {
+      return [
+        { label: 'Profit Margin', value: '$0 B' },
+        { label: 'Operating Margin', value: '$0 B' },
+        { label: 'Quarterly Earning (YoY)', value: '$0 B' },
+        { label: 'Quarterly Revenue (YoY)', value: '0%' },
+      ];
+    }
+
+    const profitMargin = getMetricValue(marginGrowthData, 'Profit Margin');
+    const operatingMargin = getMetricValue(
+      marginGrowthData,
+      'Operating Margin'
+    );
+    const earningsQuarterlyGrowth = getMetricValue(
+      marginGrowthData,
+      'Earnings Quarterly Growth'
+    );
+    // Quarterly Revenue (YoY) comes from "Revenue Growth" metric_type in the database
+    const revenueGrowth = getMetricValue(marginGrowthData, 'Revenue Growth');
+
+    return [
+      {
+        label: 'Profit Margin',
+        value: formatCurrencyCompact(profitMargin ?? 0, 1, true, true),
+      },
+      {
+        label: 'Operating Margin',
+        value: formatCurrencyCompact(operatingMargin ?? 0, 1, true, true),
+      },
+      {
+        label: 'Quarterly Earning (YoY)',
+        value: formatCurrencyCompact(
+          earningsQuarterlyGrowth ?? 0,
+          1,
+          true,
+          true
+        ),
+      },
+      {
+        label: 'Quarterly Revenue (YoY)',
+        value: formatPercentageFromDecimal(revenueGrowth, 2),
+      },
+    ];
+  }, [marginGrowthData]);
+
+  // Transform API data for Balance card
+  const balanceMetrics = useMemo(() => {
+    if (!balanceData || balanceData.length === 0) {
+      return [
+        { label: 'Cash', value: '$0 B' },
+        { label: 'Debt', value: '$0 B' },
+        { label: 'Profit', value: '$0 B' },
+        { label: 'Net', value: '$0 B' },
+      ];
+    }
+
+    const cash = getMetricValue(balanceData, 'Cash');
+    const debt = getMetricValue(balanceData, 'Debt');
+    // Profit comes from "Gross Profit" metric_type in the database
+    const grossProfit = getMetricValue(balanceData, 'Gross Profit');
+    // Net comes from "Net Income" metric_type in the database, formatted as currency
+    const netIncome = getMetricValue(balanceData, 'Net Income');
+
+    return [
+      {
+        label: 'Cash',
+        value: formatCurrencyCompact(cash ?? 0, 1, true, true),
+      },
+      {
+        label: 'Debt',
+        value: formatCurrencyCompact(debt ?? 0, 1, true, true),
+      },
+      {
+        label: 'Profit',
+        value: formatCurrencyCompact(grossProfit ?? 0, 1, true, true),
+      },
+      {
+        label: 'Net',
+        value: formatCurrencyCompact(netIncome ?? 0, 1, true, true),
+      },
+    ];
+  }, [balanceData]);
+
+  // Combine real Valuation, Cash Flow, Margin & Growth, and Balance data
   const cardsData = useMemo(() => {
-    const otherCards = fundamentalCardsData.cards.slice(2); // Margin & Growth, Balance
     return [
       {
         title: 'Valuation',
@@ -153,13 +234,26 @@ const FundamentalCards = () => {
         metrics: cashflowMetrics,
         isLoading: isLoadingCashflow,
       } as FundamentalCardData & { isLoading?: boolean },
-      ...otherCards,
+      {
+        title: 'Margin & Growth',
+        metrics: marginGrowthMetrics,
+        isLoading: isLoadingMarginGrowth,
+      } as FundamentalCardData & { isLoading?: boolean },
+      {
+        title: 'Balance',
+        metrics: balanceMetrics,
+        isLoading: isLoadingBalance,
+      } as FundamentalCardData & { isLoading?: boolean },
     ];
   }, [
     valuationMetrics,
     isLoadingValuation,
     cashflowMetrics,
     isLoadingCashflow,
+    marginGrowthMetrics,
+    isLoadingMarginGrowth,
+    balanceMetrics,
+    isLoadingBalance,
   ]);
 
   return (

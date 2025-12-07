@@ -27,6 +27,45 @@ const BaseChart = ({
     10
   );
 
+  // Calculate dynamic Y-axis range based on data
+  const prices = chartData.map((d) => d.price);
+  const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+  const maxPrice = prices.length > 0 ? Math.max(...prices) : 1000;
+  
+  // Add 10% padding above and below the data range
+  const range = maxPrice - minPrice;
+  const padding = range > 0 ? range * 0.1 : maxPrice * 0.1;
+  const yAxisMin = Math.max(0, minPrice - padding);
+  const yAxisMax = maxPrice + padding;
+
+  // Determine the best unit for Y-axis labels based on data range
+  // Use the maximum value to determine the unit scale
+  const determineUnit = (value: number): { divisor: number; unit: string } => {
+    const absValue = Math.abs(value);
+    if (absValue >= 1000000000000) {
+      return { divisor: 1000000000000, unit: 'T' }; // Trillions
+    } else if (absValue >= 1000000000) {
+      return { divisor: 1000000000, unit: 'B' }; // Billions
+    } else if (absValue >= 1000000) {
+      return { divisor: 1000000, unit: 'M' }; // Millions
+    } else if (absValue >= 1000) {
+      return { divisor: 1000, unit: 'K' }; // Thousands
+    }
+    return { divisor: 1, unit: '' }; // No unit
+  };
+
+  // Use the maximum value to determine the unit for all labels
+  const { divisor, unit } = determineUnit(yAxisMax);
+  
+  // Create Y-axis formatter that uses the determined unit
+  const formatYAxisLabel = (value: number): string => {
+    const scaledValue = value / divisor;
+    // Format with appropriate decimals based on unit
+    const decimals = unit === 'T' || unit === 'B' ? 1 : unit === 'M' ? 1 : 0;
+    const formatted = scaledValue.toFixed(decimals);
+    return unit ? `$${formatted}${unit}` : `$${formatted}`;
+  };
+
   const chartOptions: AgCartesianChartOptions = {
     data: chartData.map((d) => ({ x: d.month, y: d.price })),
     series: [
@@ -77,12 +116,12 @@ const BaseChart = ({
           color: alpha(themeColors.white, 0.7),
           fontSize: chartFontSize,
           formatter: (params: { value: number }) => {
-            return `$${params.value}`;
+            return formatYAxisLabel(params.value);
           },
         },
-        min: 0,
-        max: 1000,
-        nice: false,
+        min: yAxisMin,
+        max: yAxisMax,
+        nice: true, // Auto-adjust to nice round numbers
         gridLine: {
           style: [
             {

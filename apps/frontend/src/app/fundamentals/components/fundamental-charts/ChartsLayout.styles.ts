@@ -11,7 +11,7 @@ export const useChartsLayoutStyles = () => {
       width: '100%',
       display: 'grid',
       gridTemplateColumns: 'repeat(3, 1fr)',
-      gridTemplateRows: 'repeat(4, 1fr)',
+      gridTemplateRows: 'repeat(5, 1fr)',
       gap: theme.spacing(2),
       ...commonStyles.mt(2),
     },

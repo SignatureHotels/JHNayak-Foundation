@@ -70,6 +70,21 @@ export interface StackedBarChartData {
   };
 }
 
+export interface RevenueBySegmentDataPoint {
+  month: string;
+  automotive: number;
+  dataCenter: number;
+  gaming: number;
+  professionalVisualization: number;
+}
+
+export interface RevenueBySegmentData {
+  chartData: RevenueBySegmentDataPoint[];
+  years?: {
+    [year: number]: RevenueBySegmentDataPoint[];
+  };
+}
+
 export interface EarningsOutlookPeriod {
   period: string;
   numberOfEstimates: number;

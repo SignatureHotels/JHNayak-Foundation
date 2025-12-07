@@ -1,96 +1,136 @@
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, CircularProgress } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { companyProfileData } from '../../mock-data/company-profile-data';
 import { formatNumber } from '../../../../utils';
 import { useCompanyProfileStyles } from './CompanyProfile.styles';
+import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
+import { useCompanyProfile } from '../../../../api-hooks/fundamentals/useCompanyProfile';
+import {
+  COMPONENT_LABELS,
+  FINANCIAL_RATING_MAP,
+  DEFAULT_VALUES,
+} from '../../utils/constants';
 
 const CompanyProfile = () => {
   const styles = useCompanyProfileStyles();
-  const {
-    chairman,
-    website,
-    sector,
-    industry,
-    fullTimeEmployees,
-    beta,
-    piotroskiScore,
-    piotroskiRating,
-    description,
-  } = companyProfileData;
+  const { stockId } = useStockFromTicker();
+  const { data: companyProfile, isLoading } = useCompanyProfile(stockId);
+
+  // Helper to get financial rating from score
+  const getFinancialRating = (score: string | null | undefined): string => {
+    if (!score) return DEFAULT_VALUES.NOT_AVAILABLE;
+    return FINANCIAL_RATING_MAP[score.toUpperCase()] || score;
+  };
+
+  if (isLoading) {
+    return (
+      <CardLayout variant="black" sx={styles.container}>
+        <Box sx={styles.content}>
+          <Typography variant="h5" sx={styles.title}>
+            {COMPONENT_LABELS.COMPANY_PROFILE}
+          </Typography>
+          <Box sx={{ display: 'flex', justifyContent: 'center', padding: 4 }}>
+            <CircularProgress size={24} />
+          </Box>
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  if (!companyProfile) {
+    return (
+      <CardLayout variant="black" sx={styles.container}>
+        <Box sx={styles.content}>
+          <Typography variant="h5" sx={styles.title}>
+            {COMPONENT_LABELS.COMPANY_PROFILE}
+          </Typography>
+          <Typography variant="body2" sx={styles.description}>
+            {DEFAULT_VALUES.NOT_AVAILABLE}
+          </Typography>
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  // Use API data directly - no mapping needed
+  const financialRating = getFinancialRating(companyProfile.financial_score);
 
   return (
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.content}>
         <Typography variant="h5" sx={styles.title}>
-          Company Profile
+          {COMPONENT_LABELS.COMPANY_PROFILE}
         </Typography>
         <Box sx={styles.detailsContainer}>
           <Box sx={styles.detailRow}>
             <Typography variant="body2" sx={styles.detailLabel}>
-              Chairman:
+              {COMPONENT_LABELS.CHAIRMAN}:
             </Typography>
             <Typography variant="body2" sx={styles.detailValue}>
-              {chairman}
+              {companyProfile.ceo || DEFAULT_VALUES.NOT_AVAILABLE}
             </Typography>
           </Box>
           <Box sx={styles.detailRow}>
             <Typography variant="body2" sx={styles.detailLabel}>
-              Website:
+              {COMPONENT_LABELS.WEBSITE}:
             </Typography>
             <Typography
               variant="body2"
               component="a"
-              href={website}
+              href={companyProfile.website || DEFAULT_VALUES.NO_WEBSITE}
               target="_blank"
               rel="noopener noreferrer"
               sx={styles.websiteLink}
             >
-              {website}
+              {companyProfile.website || DEFAULT_VALUES.NOT_AVAILABLE}
             </Typography>
           </Box>
           <Box sx={styles.detailRow}>
             <Typography variant="body2" sx={styles.detailLabel}>
-              Sector:
+              {COMPONENT_LABELS.SECTOR}:
             </Typography>
             <Typography variant="body2" sx={styles.detailValue}>
-              {sector}
+              {companyProfile.sector || DEFAULT_VALUES.NOT_AVAILABLE}
             </Typography>
           </Box>
           <Box sx={styles.detailRow}>
             <Typography variant="body2" sx={styles.detailLabel}>
-              Industry:
+              {COMPONENT_LABELS.INDUSTRY}:
             </Typography>
             <Typography variant="body2" sx={styles.detailValue}>
-              {industry}
+              {companyProfile.industry || DEFAULT_VALUES.NOT_AVAILABLE}
             </Typography>
           </Box>
           <Box sx={styles.detailRow}>
             <Typography variant="body2" sx={styles.detailLabel}>
-              Full Time Employees:
+              {COMPONENT_LABELS.FULL_TIME_EMPLOYEES}:
             </Typography>
             <Typography variant="body2" sx={styles.detailValue}>
-              {formatNumber(fullTimeEmployees)}
+              {formatNumber(companyProfile.full_time_employees ?? 0)}
             </Typography>
           </Box>
           <Box sx={styles.detailRow}>
             <Typography variant="body2" sx={styles.detailLabel}>
-              Beta:
+              {COMPONENT_LABELS.BETA}:
             </Typography>
             <Typography variant="body2" sx={styles.detailValue}>
-              {beta}
+              {DEFAULT_VALUES.NOT_AVAILABLE}
             </Typography>
           </Box>
           <Box sx={styles.detailRow}>
             <Typography variant="body2" sx={styles.detailLabel}>
-              Piotroski Score:
+              {COMPONENT_LABELS.PIOTROSKI_SCORE}:
             </Typography>
             <Typography variant="body2" sx={styles.piotroskiScore}>
-              {piotroskiScore} | ({piotroskiRating})
+              {companyProfile.data_points !== null &&
+              companyProfile.data_points !== undefined
+                ? `${companyProfile.data_points}`
+                : DEFAULT_VALUES.NOT_AVAILABLE}{' '}
+              | ({financialRating})
             </Typography>
           </Box>
         </Box>
         <Typography variant="body2" sx={styles.description}>
-          {description}
+          {companyProfile.description || DEFAULT_VALUES.NO_DESCRIPTION}
         </Typography>
       </Box>
     </CardLayout>

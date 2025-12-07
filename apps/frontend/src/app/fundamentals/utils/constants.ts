@@ -40,5 +40,28 @@ export const COMPONENT_LABELS = {
   RATIOS: 'Ratios',
   RETURN_OF_CAPITAL: 'Return of Capital',
   CASH_AND_DEBT: 'Cash & Debt',
+  REVENUE_BY_SEGMENT: 'Revenue By Segment',
+  COMPANY_PROFILE: 'Company Profile',
+  CHAIRMAN: 'Chairman',
+  WEBSITE: 'Website',
+  SECTOR: 'Sector',
+  INDUSTRY: 'Industry',
+  FULL_TIME_EMPLOYEES: 'Full Time Employees',
+  BETA: 'Beta',
+  PIOTROSKI_SCORE: 'Piotroski Score',
+} as const;
+
+export const FINANCIAL_RATING_MAP: Record<string, string> = {
+  'A': 'Excellent',
+  'B': 'Good',
+  'C': 'Fair',
+  'D': 'Poor',
+  'F': 'Very Poor',
+} as const;
+
+export const DEFAULT_VALUES = {
+  NOT_AVAILABLE: 'N/A',
+  NO_DESCRIPTION: 'No description available.',
+  NO_WEBSITE: '#',
 } as const;
 

@@ -1,30 +1,34 @@
-import { useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import { useFilterSectionStyles } from './FilterSection.styles';
+import { FilterPeriod } from '../../utils/period-mapping';
 
-type FilterOption = 'Quarterly' | 'Quarterly (TTM)' | 'Annually';
+interface FilterSectionProps {
+  selectedPeriod: FilterPeriod;
+  onFilterChange: (period: FilterPeriod) => void;
+}
 
-const FilterSection = () => {
+const FilterSection = ({
+  selectedPeriod,
+  onFilterChange,
+}: FilterSectionProps) => {
   const styles = useFilterSectionStyles();
-  const [selectedFilter, setSelectedFilter] =
-    useState<FilterOption>('Annually');
 
-  const filterOptions: FilterOption[] = [
+  const filterOptions: FilterPeriod[] = [
     'Quarterly',
     'Quarterly (TTM)',
     'Annually',
   ];
 
-  const handleFilterClick = (option: FilterOption) => {
-    setSelectedFilter(option);
+  const handleFilterClick = (option: FilterPeriod) => {
+    onFilterChange(option);
   };
 
   return (
     <Box sx={styles.container}>
       <Box sx={styles.subContainer}>
         {filterOptions.map((option) => {
-          const isActive = selectedFilter === option;
+          const isActive = selectedPeriod === option;
           return isActive ? (
             <CardLayout
               key={option}
