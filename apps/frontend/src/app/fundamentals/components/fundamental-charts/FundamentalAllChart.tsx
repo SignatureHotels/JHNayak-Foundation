@@ -358,10 +358,15 @@ const FundamentalChart = ({
         chartType === 'valuation' ? 'Valuation' : 'Price'
       }:`,
       {
+        selectedPeriod,
+        yearFilter: year || 'none',
         hasApiChartData:
           chartType === 'valuation' ? !!valuationChartData : !!priceChartData,
         rawDataChartDataLength: rawData?.chartData?.length || 0,
         finalChartDataLength: priceData?.chartData?.length || 0,
+        rawDataPeriods:
+          (rawData as PriceChartData)?.chartData?.map((p) => p.month) || [],
+        finalChartDataPeriods: priceData?.chartData?.map((p) => p.month) || [],
         finalChartData: priceData?.chartData,
         currentPrice: priceData?.currentPrice,
         priceChange: priceData?.priceChange,

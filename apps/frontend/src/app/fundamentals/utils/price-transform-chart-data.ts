@@ -26,12 +26,30 @@ export const transformPriceChartData = (
     matchesPeriodFilter(item.period_type, item.period_label, selectedPeriod)
   );
 
+  if (process.env.NODE_ENV === 'development') {
+    console.log('🔍 transformPriceChartData - Period Filter Debug:', {
+      selectedPeriod,
+      totalApiData: apiData.length,
+      filteredDataLength: filteredData.length,
+      allPeriodTypes: [...new Set(apiData.map(d => d.period_type))],
+      allPeriodLabels: [...new Set(apiData.map(d => d.period_label))],
+      filteredPeriodLabels: [...new Set(filteredData.map(d => d.period_label))],
+      sampleApiData: apiData.slice(0, 5).map(d => ({
+        period_type: d.period_type,
+        period_label: d.period_label,
+        metric_type: d.metric_type,
+        price: d.price,
+      })),
+    });
+  }
+
   if (filteredData.length === 0) {
     if (process.env.NODE_ENV === 'development') {
       console.warn('transformPriceChartData: No data matches period filter', {
         selectedPeriod,
         totalApiData: apiData.length,
         periodTypes: [...new Set(apiData.map(d => d.period_type))],
+        periodLabels: [...new Set(apiData.map(d => d.period_label))],
       });
     }
     return null;
@@ -126,6 +144,17 @@ export const transformPriceChartData = (
           return aParsed.year - bParsed.year;
         }
         return aParsed.quarter - bParsed.quarter;
+      })
+      .filter((point) => {
+        // Filter to show only last 5 years of data
+        const currentYear = new Date().getFullYear();
+        const cutoffYear = currentYear - 5;
+        const parseQuarter = (label: string): number | null => {
+          const match = label.match(/Q\d+\s+(\d{4})/);
+          return match ? parseInt(match[1], 10) : null;
+        };
+        const year = parseQuarter(point.month);
+        return year !== null && year >= cutoffYear;
       });
 
     if (chartData.length === 0) return null;
@@ -206,7 +235,27 @@ export const transformPriceChartData = (
           price: price,
         };
       })
-      .sort((a, b) => parseInt(a.month) - parseInt(b.month)); // Sort years chronologically
+      .sort((a, b) => parseInt(a.month) - parseInt(b.month)) // Sort years chronologically
+      .filter((point) => {
+        // Filter to show only last 5 years of data
+        const currentYear = new Date().getFullYear();
+        const cutoffYear = currentYear - 5;
+        const year = parseInt(point.month);
+        return !isNaN(year) && year >= cutoffYear;
+      });
+
+    if (process.env.NODE_ENV === 'development') {
+      console.log('📊 transformPriceChartData - Annual Data Processing:', {
+        selectedPeriod,
+        priceDataLength: priceData.length,
+        yearGroupsSize: yearGroups.size,
+        yearGroupKeys: Array.from(yearGroups.keys()),
+        chartDataLength: chartData.length,
+        chartDataPoints: chartData.map(d => ({ month: d.month, price: d.price })),
+        currentYear: new Date().getFullYear(),
+        cutoffYear: new Date().getFullYear() - 5,
+      });
+    }
 
     if (chartData.length === 0) return null;
 

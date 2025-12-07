@@ -123,6 +123,14 @@ export const transformValuationChartData = (
         const [yB, qB] = b.month.split('-Q');
         if (yA !== yB) return parseInt(yA) - parseInt(yB);
         return parseInt(qA || '0') - parseInt(qB || '0');
+      })
+      .filter((point) => {
+        // Filter to show only last 5 years of data
+        const currentYear = new Date().getFullYear();
+        const cutoffYear = currentYear - 5;
+        const [yearStr] = point.month.split('-Q');
+        const year = parseInt(yearStr);
+        return !isNaN(year) && year >= cutoffYear;
       });
 
     if (chartData.length === 0) return null;
@@ -210,7 +218,14 @@ export const transformValuationChartData = (
           price: valuation,
         };
       })
-      .sort((a, b) => parseInt(a.month) - parseInt(b.month)); // Sort years chronologically
+      .sort((a, b) => parseInt(a.month) - parseInt(b.month)) // Sort years chronologically
+      .filter((point) => {
+        // Filter to show only last 5 years of data
+        const currentYear = new Date().getFullYear();
+        const cutoffYear = currentYear - 5;
+        const year = parseInt(point.month);
+        return !isNaN(year) && year >= cutoffYear;
+      });
 
     if (chartData.length === 0) return null;
 
