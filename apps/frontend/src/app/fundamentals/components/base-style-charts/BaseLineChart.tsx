@@ -3,7 +3,10 @@ import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { themeColors } from '../../../../theme/palette';
 import { PriceChartData } from '../../utils/types';
-import { formatCurrency, formatPercentageChange } from '../../../../utils';
+import {
+  formatPercentageChange,
+  formatCurrencyCompact,
+} from '../../../../utils';
 import { useBaseChartStyles } from './BaseLineChart.styles';
 
 export interface BaseChartProps {
@@ -20,18 +23,77 @@ const BaseChart = ({
   const theme = useTheme();
   const styles = useBaseChartStyles();
   const { currentPrice, priceChange, chartData } = data;
-  
+
+  // Debug: Log chart data
+  if (process.env.NODE_ENV === 'development') {
+    console.log('BaseLineChart received data:', {
+      currentPrice,
+      priceChange,
+      chartDataLength: chartData?.length || 0,
+      chartData: chartData,
+      firstDataPoint: chartData?.[0],
+      lastDataPoint: chartData?.[chartData?.length - 1],
+    });
+  }
+
   // Parse fontSize from theme (ag-Charts expects number, not string)
   const chartFontSize = parseInt(
     theme.typography.body2.fontSize?.toString() || '14',
     10
   );
 
+  // Validate chartData before processing
+  if (!chartData || chartData.length === 0) {
+    if (process.env.NODE_ENV === 'development') {
+      console.warn('BaseLineChart: No chart data provided', {
+        data,
+        chartData,
+      });
+    }
+    return (
+      <Box sx={styles.container}>
+        <Box sx={styles.header}>
+          <Typography variant="h5" sx={styles.title}>
+            {title}
+          </Typography>
+          <Box sx={styles.priceInfo}>
+            <Typography variant="h5" sx={styles.priceValue}>
+              {formatCurrencyCompact(currentPrice, 1, true, true)}
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={
+                priceChange >= 0
+                  ? styles.priceChange
+                  : styles.priceChangeNegative
+              }
+            >
+              {formatPercentageChange(priceChange, 1)}
+              {priceChange >= 0 ? '↑' : '↓'}
+            </Typography>
+          </Box>
+        </Box>
+        <Box sx={styles.chartContainer}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: 'rgba(255,255,255,0.5)',
+              textAlign: 'center',
+              padding: 4,
+            }}
+          >
+            No data to display
+          </Typography>
+        </Box>
+      </Box>
+    );
+  }
+
   // Calculate dynamic Y-axis range based on data
   const prices = chartData.map((d) => d.price);
   const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
   const maxPrice = prices.length > 0 ? Math.max(...prices) : 1000;
-  
+
   // Add 10% padding above and below the data range
   const range = maxPrice - minPrice;
   const padding = range > 0 ? range * 0.1 : maxPrice * 0.1;
@@ -56,7 +118,7 @@ const BaseChart = ({
 
   // Use the maximum value to determine the unit for all labels
   const { divisor, unit } = determineUnit(yAxisMax);
-  
+
   // Create Y-axis formatter that uses the determined unit
   const formatYAxisLabel = (value: number): string => {
     const scaledValue = value / divisor;
@@ -66,8 +128,40 @@ const BaseChart = ({
     return unit ? `$${formatted}${unit}` : `$${formatted}`;
   };
 
+  // Transform chart data for AG Charts
+  const transformedChartData = chartData.map((d) => {
+    const price =
+      typeof d.price === 'number' ? d.price : parseFloat(String(d.price)) || 0;
+    return {
+      x: d.month,
+      y: price,
+    };
+  });
+
+  // For single data point, duplicate it to create a visible line/area
+  // AG Charts area chart needs at least 2 points to render properly
+  const finalChartData =
+    transformedChartData.length === 1
+      ? [
+          { x: transformedChartData[0].x, y: transformedChartData[0].y },
+          { x: transformedChartData[0].x, y: transformedChartData[0].y },
+        ]
+      : transformedChartData;
+
+  // Debug: Log transformed data
+  if (process.env.NODE_ENV === 'development') {
+    console.log('📊 AG Charts Data:', {
+      originalDataLength: transformedChartData.length,
+      finalDataLength: finalChartData.length,
+      transformedData: transformedChartData,
+      finalData: finalChartData,
+      firstPoint: finalChartData[0],
+      isSinglePoint: transformedChartData.length === 1,
+    });
+  }
+
   const chartOptions: AgCartesianChartOptions = {
-    data: chartData.map((d) => ({ x: d.month, y: d.price })),
+    data: finalChartData,
     series: [
       {
         type: 'area',
@@ -78,7 +172,10 @@ const BaseChart = ({
         stroke: color,
         strokeWidth: 2,
         marker: {
-          enabled: false,
+          enabled: transformedChartData.length <= 2, // Enable markers for single or few data points
+          size: 6,
+          fill: color,
+          stroke: color,
         },
       },
     ],
@@ -134,7 +231,7 @@ const BaseChart = ({
     ],
     padding: {
       top: 5,
-      right: 8,
+      right: 16,
       bottom: 5,
       left: 5,
     },
@@ -152,7 +249,7 @@ const BaseChart = ({
         </Typography>
         <Box sx={styles.priceInfo}>
           <Typography variant="h5" sx={styles.priceValue}>
-            {formatCurrency(currentPrice, 2)}
+            {formatCurrencyCompact(currentPrice, 1, true, true)}
           </Typography>
           <Typography
             variant="body2"
@@ -160,7 +257,8 @@ const BaseChart = ({
               priceChange >= 0 ? styles.priceChange : styles.priceChangeNegative
             }
           >
-            {formatPercentageChange(priceChange, 1)}{priceChange >= 0 ? '↑' : '↓'}
+            {formatPercentageChange(priceChange, 1)}
+            {priceChange >= 0 ? '↑' : '↓'}
           </Typography>
         </Box>
       </Box>

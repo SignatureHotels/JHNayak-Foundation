@@ -1,213 +1,128 @@
-import { StocksValuationTrendAnalysis } from '@ef-workspace/shared-utility';
-import { PriceChartData, PriceChartDataPoint } from './types';
-import {
-  FilterPeriod,
-  matchesPeriodFilter,
-  getQuarterLabel,
-  getYearLabel,
-} from './period-mapping';
+import { PriceChartData } from './types';
+
+// Export transformation functions from separate files
+export { transformValuationChartData } from './valuation-transform-chart-data';
+export { transformPriceChartData } from './price-transform-chart-data';
 
 /**
- * Transforms valuation trend analysis API data to PriceChartData format
- * Filters by selected period and aggregates data accordingly
+ * Filters PriceChartData by year range (e.g., last 1, 2, 3, 4, or 5 years)
+ * @param chartData - The chart data to filter
+ * @param yearRange - Number of years to show (1, 2, 3, 4, or 5)
+ * @returns Filtered chart data with recalculated currentPrice and priceChange
  */
-export const transformValuationChartData = (
-  apiData: StocksValuationTrendAnalysis[] | undefined,
-  selectedPeriod: FilterPeriod
-): PriceChartData | null => {
-  if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformValuationChartData: No API data provided');
+export const filterChartDataByYearRange = (
+  chartData: PriceChartData,
+  yearRange: number
+): PriceChartData => {
+  if (!chartData || !chartData.chartData || chartData.chartData.length === 0) {
+    return chartData;
+  }
+
+  // Calculate cutoff year (current year - yearRange)
+  const currentYear = new Date().getFullYear();
+  const cutoffYear = currentYear - yearRange;
+
+  // Filter chart data points based on period label
+  const filteredDataPoints = chartData.chartData.filter((point) => {
+    // Parse period label to extract year
+    // Handle formats: "2024-Q2", "2024", "TTM"
+    let year: number | null = null;
+
+    if (point.month === 'TTM') {
+      // TTM is always included (most recent data)
+      return true;
     }
-    return null;
-  }
 
-  // Filter data by selected period
-  const filteredData = apiData.filter((item) =>
-    matchesPeriodFilter(item.period_type, item.period_label, selectedPeriod)
-  );
-
-  if (filteredData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformValuationChartData: No data matches period filter', {
-        selectedPeriod,
-        totalApiData: apiData.length,
-        periodTypes: [...new Set(apiData.map(d => d.period_type))],
-      });
+    // Try to parse quarter format: "2024-Q2" or "Q4 2020"
+    const quarterMatch1 = point.month.match(/^(\d{4})-Q\d+$/); // "2024-Q2" format
+    const quarterMatch2 = point.month.match(/Q\d+\s+(\d{4})/); // "Q4 2020" format
+    if (quarterMatch1) {
+      year = parseInt(quarterMatch1[1], 10);
+    } else if (quarterMatch2) {
+      year = parseInt(quarterMatch2[1], 10);
+    } else {
+      // Try to parse year format: "2024" or "2023"
+      const yearMatch = point.month.match(/^(\d{4})$/);
+      if (yearMatch) {
+        year = parseInt(yearMatch[1], 10);
+      }
     }
-    return null;
-  }
 
-  // For TTM, use period_label directly
-  if (selectedPeriod === 'Quarterly (TTM)') {
-    const ttmData = filteredData.find((item) => item.period_label === 'TTM');
-    if (!ttmData) return null;
-
-    return {
-      currentPrice: ttmData.valuation || 0,
-      priceChange: 0, // TTM doesn't have change calculation
-      chartData: [
-        {
-          month: 'TTM',
-          price: ttmData.valuation || 0,
-        },
-      ],
-    };
-  }
-
-  // For Quarterly, aggregate Daily data by quarter
-  // Strategy: Filter for Valuation metric first, fallback to Market Cap if Valuation not available
-  if (selectedPeriod === 'Quarterly') {
-    // First, try to filter for Valuation metric type
-    let valuationData = filteredData.filter((item) => {
-      if (!item.captured_date) return false;
-      return item.metric_type === 'Valuation';
-    });
-
-    // Fallback to Market Cap if Valuation is not available
-    if (valuationData.length === 0) {
+    if (year === null) {
+      // If we can't parse, include it (better to show than hide)
       if (process.env.NODE_ENV === 'development') {
-        console.warn('transformValuationChartData: No Valuation metric found, using Market Cap as fallback', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-          totalFilteredData: filteredData.length,
+        console.warn('filterChartDataByYearRange: Could not parse year from period label', {
+          periodLabel: point.month,
         });
       }
-      valuationData = filteredData.filter((item) => {
-        if (!item.captured_date) return false;
-        return item.metric_type === 'Market Cap';
-      });
-      
-      if (valuationData.length === 0) {
-        return null;
-      }
+      return true;
     }
 
-    // Group by quarter (year + quarter)
-    const quarterGroups = new Map<string, StocksValuationTrendAnalysis[]>();
+    // Include if year is >= cutoff year
+    // For example, if yearRange is 2 and currentYear is 2025, cutoffYear is 2023
+    // So include 2023, 2024, 2025
+    const shouldInclude = year >= cutoffYear;
     
-    valuationData.forEach((item) => {
-      const quarterKey = getQuarterLabel(item.captured_date || '');
-      if (!quarterGroups.has(quarterKey)) {
-        quarterGroups.set(quarterKey, []);
-      }
-      const group = quarterGroups.get(quarterKey);
-      if (group) {
-        group.push(item);
-      }
-    });
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`  Period "${point.month}" (year: ${year}) ${shouldInclude ? '✅ INCLUDED' : '❌ EXCLUDED'} (cutoff: ${cutoffYear})`);
+    }
+    
+    return shouldInclude;
+  });
 
-    // For each quarter, get the latest entry (by captured_date)
-    const chartData: PriceChartDataPoint[] = Array.from(quarterGroups.entries())
-      .map(([quarterLabel, items]) => {
-        // Sort by date descending and take the latest
-        const sorted = items.sort((a, b) => {
-          const dateA = new Date(a.captured_date || '').getTime();
-          const dateB = new Date(b.captured_date || '').getTime();
-          return dateB - dateA; // Descending
-        });
-        const latest = sorted[0];
-        return {
-          month: quarterLabel,
-          price: latest.valuation || 0,
-        };
-      })
-      .sort((a, b) => {
-        // Sort quarters chronologically
-        const [qA, yA] = a.month.split(' ');
-        const [qB, yB] = b.month.split(' ');
-        if (yA !== yB) return parseInt(yA) - parseInt(yB);
-        const qOrder = { Q1: 1, Q2: 2, Q3: 3, Q4: 4 };
-        return (qOrder[qA as keyof typeof qOrder] || 0) - (qOrder[qB as keyof typeof qOrder] || 0);
+  if (filteredDataPoints.length === 0) {
+    // If no data after filtering, return original data to avoid empty chart
+    if (process.env.NODE_ENV === 'development') {
+      console.warn('filterChartDataByYearRange: No data after filtering, returning original data', {
+        yearRange,
+        cutoffYear,
+        originalDataLength: chartData.chartData.length,
       });
+    }
+    return chartData;
+  }
 
-    if (chartData.length === 0) return null;
+  // Recalculate currentPrice and priceChange based on filtered data
+  const currentPrice =
+    filteredDataPoints.length > 0
+      ? (typeof filteredDataPoints[filteredDataPoints.length - 1].price === 'number'
+          ? filteredDataPoints[filteredDataPoints.length - 1].price
+          : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 1].price)) || 0)
+      : chartData.currentPrice;
 
-    const currentPrice = chartData[chartData.length - 1].price;
-    const previousPrice = chartData.length > 1 ? chartData[chartData.length - 2].price : currentPrice;
-    const priceChange = previousPrice !== 0 
-      ? ((currentPrice - previousPrice) / previousPrice) * 100 
+  const priceChange =
+    filteredDataPoints.length > 1
+      ? (() => {
+          const previousPrice =
+            typeof filteredDataPoints[filteredDataPoints.length - 2].price === 'number'
+              ? filteredDataPoints[filteredDataPoints.length - 2].price
+              : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 2].price)) || 0;
+          return previousPrice !== 0
+            ? ((currentPrice - previousPrice) / previousPrice) * 100
+            : 0;
+        })()
       : 0;
 
-    return {
-      currentPrice,
-      priceChange,
-      chartData,
-    };
+  if (process.env.NODE_ENV === 'development') {
+    console.log('📅 Year Range Filter Applied:', {
+      yearRange,
+      cutoffYear,
+      currentYear: new Date().getFullYear(),
+      originalDataLength: chartData.chartData.length,
+      filteredDataLength: filteredDataPoints.length,
+      originalPeriods: chartData.chartData.map((p) => p.month),
+      filteredPeriods: filteredDataPoints.map((p) => p.month),
+      removedPeriods: chartData.chartData
+        .filter((p) => !filteredDataPoints.includes(p))
+        .map((p) => p.month),
+    });
   }
 
-  // For Annually, aggregate Daily data by year
-  // Strategy: Filter for Valuation metric first, fallback to Market Cap if Valuation not available
-  if (selectedPeriod === 'Annually') {
-    // First, try to filter for Valuation metric type
-    let valuationData = filteredData.filter((item) => {
-      if (!item.captured_date) return false;
-      return item.metric_type === 'Valuation';
-    });
-
-    // Fallback to Market Cap if Valuation is not available
-    if (valuationData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformValuationChartData: No Valuation metric found, using Market Cap as fallback', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-          totalFilteredData: filteredData.length,
-        });
-      }
-      valuationData = filteredData.filter((item) => {
-        if (!item.captured_date) return false;
-        return item.metric_type === 'Market Cap';
-      });
-      
-      if (valuationData.length === 0) {
-        return null;
-      }
-    }
-
-    // Group by year
-    const yearGroups = new Map<string, StocksValuationTrendAnalysis[]>();
-    
-    valuationData.forEach((item) => {
-      const yearKey = getYearLabel(item.captured_date || '');
-      if (!yearGroups.has(yearKey)) {
-        yearGroups.set(yearKey, []);
-      }
-      const group = yearGroups.get(yearKey);
-      if (group) {
-        group.push(item);
-      }
-    });
-
-    // For each year, get the latest entry (by captured_date)
-    const chartData: PriceChartDataPoint[] = Array.from(yearGroups.entries())
-      .map(([yearLabel, items]) => {
-        // Sort by date descending and take the latest
-        const sorted = items.sort((a, b) => {
-          const dateA = new Date(a.captured_date || '').getTime();
-          const dateB = new Date(b.captured_date || '').getTime();
-          return dateB - dateA; // Descending
-        });
-        const latest = sorted[0];
-        return {
-          month: yearLabel,
-          price: latest.valuation || 0,
-        };
-      })
-      .sort((a, b) => parseInt(a.month) - parseInt(b.month)); // Sort years chronologically
-
-    if (chartData.length === 0) return null;
-
-    const currentPrice = chartData[chartData.length - 1].price;
-    const previousPrice = chartData.length > 1 ? chartData[chartData.length - 2].price : currentPrice;
-    const priceChange = previousPrice !== 0 
-      ? ((currentPrice - previousPrice) / previousPrice) * 100 
-      : 0;
-
-    return {
-      currentPrice,
-      priceChange,
-      chartData,
-    };
-  }
-
-  return null;
+  return {
+    currentPrice,
+    priceChange,
+    chartData: filteredDataPoints,
+    years: chartData.years, // Preserve years structure if it exists
+  };
 };
 

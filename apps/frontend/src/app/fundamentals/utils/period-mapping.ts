@@ -7,14 +7,14 @@ export type FilterPeriod = 'Quarterly' | 'Quarterly (TTM)' | 'Annually';
 /**
  * Maps frontend filter period to API period_type values
  * Based on database structure:
- * - "Quarterly (TTM)" → period_type: "ttm"
- * - "Quarterly" → period_type: "Daily" (will be aggregated by quarter)
- * - "Annually" → period_type: "Daily" (will be aggregated by year)
+ * - "Quarterly (TTM)" → period_type: "TTM" or "ttm"
+ * - "Quarterly" → period_type: "Quarterly" (pre-aggregated quarterly data)
+ * - "Annually" → period_type: "Annual" (pre-aggregated annual data)
  */
 export const PERIOD_TYPE_MAP: Record<FilterPeriod, string[]> = {
-  'Quarterly (TTM)': ['ttm'],
-  'Quarterly': ['Daily'], // Will filter Daily data and aggregate by quarter
-  'Annually': ['Daily'], // Will filter Daily data and aggregate by year
+  'Quarterly (TTM)': ['TTM', 'ttm'],
+  'Quarterly': ['Quarterly'], // Pre-aggregated quarterly data from database
+  'Annually': ['Annual'], // Pre-aggregated annual data from database
 };
 
 /**
@@ -29,17 +29,12 @@ export const matchesPeriodFilter = (
 
   const allowedTypes = PERIOD_TYPE_MAP[selectedPeriod];
   
-  // For TTM, exact match
+  // For TTM, match both "TTM" and "ttm" period types
   if (selectedPeriod === 'Quarterly (TTM)') {
-    return periodType === 'ttm' && periodLabel === 'TTM';
+    return (periodType === 'TTM' || periodType === 'ttm') && periodLabel === 'TTM';
   }
 
-  // For Quarterly and Annually, we accept Daily data
-  // The aggregation will happen in the transformation layer
-  if (selectedPeriod === 'Quarterly' || selectedPeriod === 'Annually') {
-    return periodType === 'Daily';
-  }
-
+  // For Quarterly and Annually, use pre-aggregated data directly
   return allowedTypes.includes(periodType);
 };
 
