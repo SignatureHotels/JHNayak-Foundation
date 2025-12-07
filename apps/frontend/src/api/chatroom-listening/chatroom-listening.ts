@@ -20,21 +20,55 @@ export const getStocksChatroomFilters = async (
 
 export const getStocksSentimentAnalysis = async (
   apiClient: AxiosInstance,
-  stockId: number
+  stockId: number,
+  filters?: {
+    startDate?: string;
+    endDate?: string;
+    sentimentLabel?: string;
+  }
 ): Promise<StocksSentimentAnalysis[]> => {
-  const response = await apiClient.get<StocksSentimentAnalysis[]>(
-    `/chatroom-listening/sentiment-analysis/${stockId}`
-  );
+  const params = new URLSearchParams();
+  if (filters?.startDate) {
+    params.append('startDate', filters.startDate);
+  }
+  if (filters?.endDate) {
+    params.append('endDate', filters.endDate);
+  }
+  if (filters?.sentimentLabel && filters.sentimentLabel !== 'all') {
+    params.append('sentimentLabel', filters.sentimentLabel);
+  }
+
+  const queryString = params.toString();
+  const url = `/chatroom-listening/sentiment-analysis/${stockId}${
+    queryString ? `?${queryString}` : ''
+  }`;
+
+  const response = await apiClient.get<StocksSentimentAnalysis[]>(url);
   return response.data;
 };
 
 export const getStocksPriceDataHistory = async (
   apiClient: AxiosInstance,
-  stockId: number
+  stockId: number,
+  filters?: {
+    startDate?: string;
+    endDate?: string;
+  }
 ): Promise<StocksPriceDataHistory[]> => {
-  const response = await apiClient.get<StocksPriceDataHistory[]>(
-    `/chatroom-listening/price-data-history/${stockId}`
-  );
+  const params = new URLSearchParams();
+  if (filters?.startDate) {
+    params.append('startDate', filters.startDate);
+  }
+  if (filters?.endDate) {
+    params.append('endDate', filters.endDate);
+  }
+
+  const queryString = params.toString();
+  const url = `/chatroom-listening/price-data-history/${stockId}${
+    queryString ? `?${queryString}` : ''
+  }`;
+
+  const response = await apiClient.get<StocksPriceDataHistory[]>(url);
   return response.data;
 };
 
