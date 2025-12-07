@@ -6,6 +6,7 @@ export interface FundamentalMetric {
 export interface FundamentalCardData {
   title: string;
   metrics: FundamentalMetric[];
+  isLoading?: boolean;
 }
 
 export interface FundamentalCardsData {

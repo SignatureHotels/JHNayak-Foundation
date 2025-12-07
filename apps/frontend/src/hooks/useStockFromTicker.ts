@@ -25,11 +25,31 @@ export const useStockFromTicker = (defaultStockId = 1) => {
     stockData: PortfolioStocksDetails | null;
   }>(() => {
     if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
-      // If no ticker provided, find first stock or use default
-      const firstStock = portfolioStocks?.[0];
+      // If no ticker provided, try to find stock_id: defaultStockId (usually 1)
+      // or fallback to first stock sorted by stock_id
+      if (portfolioStocks && portfolioStocks.length > 0) {
+        const stockWithDefaultId = portfolioStocks.find(
+          (stock) => stock.stock_id === defaultStockId
+        );
+        if (stockWithDefaultId) {
+          return {
+            stockId: defaultStockId,
+            stockData: stockWithDefaultId,
+          };
+        }
+        // If default stock_id not found, sort by stock_id and get the first one
+        const sortedStocks = [...portfolioStocks].sort(
+          (a, b) => (a.stock_id ?? 0) - (b.stock_id ?? 0)
+        );
+        const firstStock = sortedStocks[0];
+        return {
+          stockId: firstStock?.stock_id ?? defaultStockId,
+          stockData: firstStock ?? null,
+        };
+      }
       return {
-        stockId: firstStock?.stock_id ?? defaultStockId,
-        stockData: firstStock ?? null,
+        stockId: defaultStockId,
+        stockData: null,
       };
     }
 

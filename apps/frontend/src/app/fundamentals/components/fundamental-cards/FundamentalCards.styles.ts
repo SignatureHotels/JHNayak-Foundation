@@ -45,6 +45,12 @@ export const useFundamentalCardsStyles = () => {
       lineHeight: 1.5,
       textAlign: 'right',
     },
+    loadingContainer: {
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'center',
+      padding: theme.spacing(4),
+      minHeight: theme.spacing(20),
+    },
   };
 };
 
