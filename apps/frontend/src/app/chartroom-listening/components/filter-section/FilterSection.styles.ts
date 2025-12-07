@@ -27,14 +27,12 @@ export const useFilterSectionStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: (theme.typography.h6.fontSize || '16px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      // fontSize and fontWeight handled by Typography variant="h6"
       lineHeight: 1.5,
     },
     rsiTextNextToTitle: {
       color: themeColors.green,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     bottomRow: {
@@ -56,8 +54,7 @@ export const useFilterSectionStyles = () => {
     },
     rsiText: {
       color: themeColors.green,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       paddingRight: theme.spacing(5),
     },
@@ -72,15 +69,16 @@ export const useFilterSectionStyles = () => {
     },
     getLegendLine: (color: string, isDashed: boolean) => ({
       width: theme.spacing(3),
-      height: '2px',
+      height: theme.spacing(0.25), // 2px
       backgroundColor: 'transparent',
-      borderTop: isDashed ? `2px dashed ${color}` : `2px solid ${color}`,
+      borderTop: isDashed
+        ? `${theme.spacing(0.25)} dashed ${color}`
+        : `${theme.spacing(0.25)} solid ${color}`,
       borderBottom: 'none',
     }),
     legendText: {
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
+      // fontSize and fontWeight handled by Typography variant="body2"
       color: themeColors.white,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
     },
     titleWithRSI: {
       ...commonStyles.flexRowGap(2),
@@ -97,8 +95,7 @@ export const useFilterSectionStyles = () => {
     dropdownButton: {
       ...commonStyles.backgroundColor(themeColors.grey2),
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       textTransform: 'none' as const,
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.borderRadius(0.5),
@@ -126,10 +123,7 @@ export const useFilterSectionStyles = () => {
     },
     getMenuItem: (isSelected: boolean) => ({
       color: isSelected ? themeColors.green : themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (isSelected
-        ? theme.typography.button.fontWeight || 500
-        : theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       ...commonStyles.borderRadius(0.5),
       padding: theme.spacing(1, 1.5),
       '&:hover': {

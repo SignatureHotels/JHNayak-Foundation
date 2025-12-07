@@ -4,13 +4,14 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useReportsCardsStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
     container: {
       ...commonStyles.flexColumnGap(1),
-      width: '320px',
-      maxWidth: '320px',
+      width: theme.spacing(40), // 320px
+      maxWidth: theme.spacing(40), // 320px
       flexShrink: 0,
       overflow: 'hidden',
       boxSizing: 'border-box' as const,
@@ -24,9 +25,9 @@ export const useCompanyCardStyles = () => {
 
   return {
     container: {
-      width: '320px',
+      width: theme.spacing(40), // 320px
       flexShrink: 0,
-      maxWidth: '320px',
+      maxWidth: theme.spacing(40), // 320px
       overflow: 'hidden',
     },
     companySection: {
@@ -65,16 +66,12 @@ export const useCompanyCardStyles = () => {
     },
     companyName: {
       color: themeColors.white,
-      fontSize: theme.typography.h4.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h4.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h4"
       lineHeight: 1.25,
     },
     stockPrice: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
   };
@@ -86,9 +83,9 @@ export const useReportCategoryCardStyles = () => {
 
   return {
     container: {
-      width: '320px',
+      width: theme.spacing(40), // 320px
       flexShrink: 0,
-      maxWidth: '320px',
+      maxWidth: theme.spacing(40), // 320px
       overflow: 'hidden',
     },
     cardContent: {
@@ -123,16 +120,12 @@ export const useReportCategoryCardStyles = () => {
     }),
     reportIconText: {
       color: themeColors.white,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.button.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       lineHeight: 1,
     },
     reportLabel: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       flex: 1,
       textAlign: 'left' as const,
@@ -188,9 +181,7 @@ export const useReportCategoryCardStyles = () => {
     },
     subItemLabel: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       flex: 1,
       minWidth: 0,

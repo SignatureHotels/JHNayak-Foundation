@@ -26,9 +26,7 @@ export const useProjectionCardStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: (theme.typography.h5.fontSize || '18px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.h5.fontWeight || 600) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
     },
     centerSection: {
@@ -38,9 +36,7 @@ export const useProjectionCardStyles = () => {
     },
     companyName: {
       color: themeColors.white,
-      fontSize: (theme.typography.h5.fontSize || '18px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.h5.fontWeight || 600) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
       textAlign: 'center' as const,
     },
@@ -52,15 +48,12 @@ export const useProjectionCardStyles = () => {
     },
     metric: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.caption.fontSize || '12px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.caption.fontWeight || 400) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       lineHeight: 1.5,
     },
     separator: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.caption.fontSize || '12px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       ...commonStyles.mx(0.5),
     },
     rightSection: {
@@ -78,9 +71,7 @@ export const useProjectionCardStyles = () => {
       textTransform: 'none' as const,
       minWidth: 'auto',
       backgroundColor: 'transparent',
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography (for button text)
       '&:hover': {
         backgroundColor: alpha(themeColors.lightBlue, 0.1),
         border: `1px solid ${themeColors.lightBlue}`,

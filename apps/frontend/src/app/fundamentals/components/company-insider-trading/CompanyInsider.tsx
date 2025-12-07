@@ -15,7 +15,9 @@ const CompanyInsider = () => {
   return (
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.content}>
-        <Typography sx={styles.title}>Company Insider Trading</Typography>
+        <Typography variant="h5" sx={styles.title}>
+          Company Insider Trading
+        </Typography>
         <Box component="table" sx={styles.table}>
           <Box component="thead">
             <Box component="tr">
@@ -50,6 +52,7 @@ const CompanyInsider = () => {
                 </Box>
                 <Box component="td" sx={styles.tableCell}>
                   <Typography
+                    variant="body2"
                     sx={
                       transaction.type === 'Buy'
                         ? styles.typeBuy

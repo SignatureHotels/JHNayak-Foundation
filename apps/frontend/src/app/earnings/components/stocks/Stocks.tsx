@@ -64,7 +64,7 @@ const DayColumn = ({ dayData, isActive, onStockClick }: DayColumnProps) => {
         </Typography>
         <Box sx={styles.dateLabelContainer}>
           <Typography
-            variant="body1"
+            variant="h5"
             sx={isActive ? styles.dateLabelActive : styles.dateLabel}
           >
             {dayData.date}

@@ -24,8 +24,7 @@ export const useBaseStackedBarChartStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize || '18px',
-      fontWeight: theme.typography.h5.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
     },
     chartContainer: {
@@ -45,7 +44,7 @@ export const useBaseStackedBarChartStyles = () => {
       ...commonStyles.flexAlignCenter,
       justifyContent: 'flex-end',
       ...commonStyles.paddingTop(1),
-      fontSize: theme.typography.body2.fontSize || '12px',
+      // fontSize handled by Typography variant="body2"
       color: themeColors.white,
     },
     legendItem: {
@@ -70,15 +69,15 @@ export const useBaseStackedBarChartStyles = () => {
       backgroundColor: debtColor,
     }),
     legendText: {
-      fontSize: theme.typography.body2.fontSize || '12px',
+      // fontSize handled by Typography variant="body2"
       color: themeColors.white,
     },
     legendTextDebt: {
-      fontSize: theme.typography.body2.fontSize || '12px',
+      // fontSize handled by Typography variant="body2"
       color: themeColors.green,
     },
     legendSeparator: {
-      fontSize: theme.typography.body2.fontSize || '12px',
+      // fontSize handled by Typography variant="body2"
       color: themeColors.white,
     },
   };

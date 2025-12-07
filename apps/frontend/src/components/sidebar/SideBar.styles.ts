@@ -9,10 +9,10 @@ export const useSidebarStyles = () => {
   return {
     sidebar: (isCollapsed: boolean) => ({
       position: 'fixed' as const,
-      top: '112px', // Below Navbar (64px) + NavigationTab (48px)
+      top: theme.spacing(14), // Below Navbar (64px) + NavigationTab (48px) = 112px
       left: 0,
       bottom: 0,
-      width: isCollapsed ? '60px' : '240px',
+      width: isCollapsed ? theme.spacing(7.5) : theme.spacing(30), // 60px : 240px
       backgroundColor: themeColors.grey1,
       borderRight: `1px solid ${alpha(themeColors.white, 0.1)}`,
       zIndex: 998,
@@ -20,15 +20,15 @@ export const useSidebarStyles = () => {
       overflow: 'hidden',
       display: 'flex',
       flexDirection: 'column' as const,
-      height: 'calc(100vh - 112px)', // Full height minus navbar and navigation tab
-      maxHeight: 'calc(100vh - 112px)',
+      height: `calc(100vh - ${theme.spacing(14)})`, // Full height minus navbar and navigation tab
+      maxHeight: `calc(100vh - ${theme.spacing(14)})`,
     }),
     header: {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexJustifyBetween,
       ...commonStyles.flexAlignCenter,
       padding: theme.spacing(0, 1.5, 1, 1.5), // top, right, bottom, left - reduced bottom padding
-      minHeight: '56px',
+      minHeight: theme.spacing(7), // 56px
       marginTop: theme.spacing(1),
     },
     spacer: {
@@ -59,14 +59,14 @@ export const useSidebarStyles = () => {
       overflowX: 'hidden' as const,
       // Transparent scrollbar
       '&::-webkit-scrollbar': {
-        width: '4px',
+        width: theme.spacing(0.5), // 4px
       },
       '&::-webkit-scrollbar-track': {
         backgroundColor: 'transparent',
       },
       '&::-webkit-scrollbar-thumb': {
         backgroundColor: 'transparent',
-        borderRadius: '2px',
+        borderRadius: theme.spacing(0.25), // 2px
       },
       scrollbarWidth: 'thin' as const,
       scrollbarColor: 'transparent transparent',
@@ -83,7 +83,7 @@ export const useSidebarStyles = () => {
         ? alpha(themeColors.lightBlue, 0.1)
         : 'transparent',
       transition: 'background-color 0.2s ease',
-      minHeight: '48px',
+      minHeight: theme.spacing(6), // 48px
       '&:hover': {
         backgroundColor: isActive
           ? alpha(themeColors.lightBlue, 0.15)
@@ -98,20 +98,20 @@ export const useSidebarStyles = () => {
       left: 0,
       top: '50%',
       transform: 'translateY(-50%)',
-      width: '4px',
+      width: theme.spacing(0.5), // 4px
       height: '60%',
       backgroundColor: themeColors.lightBlue,
       borderRadius: '0 2px 2px 0',
     },
     menuItemText: (isActive: boolean) => ({
-      fontSize: (theme.typography.body1.fontSize || '14px') as string,
-      fontWeight: isActive
-        ? (theme.typography.fontWeightMedium || 500)
-        : (theme.typography.fontWeightRegular || 400),
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body1"
       color: isActive ? themeColors.lightBlue : themeColors.white,
       whiteSpace: 'nowrap' as const,
       overflow: 'hidden',
       textOverflow: 'ellipsis',
+      fontWeight: isActive
+        ? (theme.typography.fontWeightMedium || 500)
+        : (theme.typography.fontWeightRegular || 400),
     }),
   };
 };

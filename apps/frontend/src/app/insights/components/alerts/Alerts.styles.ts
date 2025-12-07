@@ -13,7 +13,7 @@ export const useAlertsStyles = () => {
       flex: 1,
       minHeight: 0,
       width: '100%',
-      maxHeight: '880px',
+      maxHeight: theme.spacing(110),
       overflowY: 'auto',
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
@@ -27,7 +27,7 @@ export const useAlertsStyles = () => {
       msOverflowStyle: 'none' as const, // IE and Edge
     },
     divider: {
-      height: '1px',
+      height: theme.spacing(0.125),
       ...commonStyles.backgroundColor(COMPONENT_COLORS.BORDER_DEFAULT),
       ...commonStyles.my(2),
     },
@@ -68,27 +68,19 @@ export const useAlertCardStyles = () => {
       backgroundColor: priorityColor,
     }),
     priorityText: {
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
     getPriorityText: (priorityColor: string) => ({
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       color: priorityColor,
     }),
     source: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
     headline: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1.5,
       ...commonStyles.mb(1),
     },
@@ -98,9 +90,7 @@ export const useAlertCardStyles = () => {
     },
     date: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
   };
 };

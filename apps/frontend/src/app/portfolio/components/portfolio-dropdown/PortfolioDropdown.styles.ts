@@ -15,7 +15,7 @@ export const usePortfolioDropdownStyles = () => {
       ...commonStyles.paddingX(2),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       textTransform: 'none' as const,
-      minWidth: '120px',
+      minWidth: theme.spacing(15), // 120px
       '&:hover': {
         backgroundColor: themeColors.black,
         border: `1px solid ${alpha(themeColors.white, 0.2)}`,
@@ -32,7 +32,7 @@ export const usePortfolioDropdownStyles = () => {
         border: `1px solid ${alpha(themeColors.white, 0.1)}`,
         boxShadow: 'none',
         ...commonStyles.mt(0.5),
-        minWidth: '200px',
+        minWidth: theme.spacing(25), // 200px
         ...commonStyles.paddingY(0.5),
         ...commonStyles.paddingX(0),
       },

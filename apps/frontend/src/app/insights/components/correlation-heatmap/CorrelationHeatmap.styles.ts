@@ -34,9 +34,7 @@ export const useHeatmapRowStyles = () => {
     },
     rowLabel: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'flex-start',
@@ -61,9 +59,7 @@ export const useHeatmapCellStyles = () => {
     }),
     cellValue: {
       color: themeColors.black,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
   };
 };
@@ -84,9 +80,7 @@ export const useColumnLabelsStyles = () => {
     },
     columnLabel: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',

@@ -19,8 +19,8 @@ const CompanyCard = ({ company }: CompanyCardProps) => {
         </Box>
       </Box>
       <Box sx={styles.companyInfo}>
-        <Typography sx={styles.companyName}>{company.name}</Typography>
-        <Typography sx={styles.stockPrice}>{company.stockPrice}</Typography>
+        <Typography variant="h4" sx={styles.companyName}>{company.name}</Typography>
+        <Typography variant="body2" sx={styles.stockPrice}>{company.stockPrice}</Typography>
       </Box>
     </Box>
   );

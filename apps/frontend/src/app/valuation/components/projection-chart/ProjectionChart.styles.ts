@@ -19,17 +19,13 @@ export const useProjectionChartStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h4.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h4.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h4"
       lineHeight: 1.25,
       ...commonStyles.mb(0.5),
     },
     subtitle: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       ...commonStyles.mb(3),
       ...commonStyles.mt(1.5),
@@ -43,16 +39,12 @@ export const useProjectionChartStyles = () => {
     },
     metricLabel: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     metricValue: {
       color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
       lineHeight: 1.5,
     },
     chartContainer: {

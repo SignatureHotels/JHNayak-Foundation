@@ -56,17 +56,13 @@ export const useProjectionTableStyles = () => {
     },
     headerCell: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       textAlign: 'center' as const,
       whiteSpace: 'nowrap' as const,
     },
     metricCell: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       whiteSpace: 'nowrap' as const,
       textAlign: 'center' as const,
     },
@@ -81,9 +77,7 @@ export const useProjectionTableStyles = () => {
     },
     valueCell: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       textAlign: 'center' as const,
       whiteSpace: 'nowrap' as const,
     },
@@ -97,9 +91,7 @@ export const useProjectionTableStyles = () => {
       ...commonStyles.paddingY(0.5),
       ...commonStyles.paddingX(1.5),
       textTransform: 'none' as const,
-      fontSize: (theme.typography.caption.fontSize || '12px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.caption.fontWeight || 400) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography (for button text)
       minWidth: 'auto',
       border: 'none',
       '&:hover': {

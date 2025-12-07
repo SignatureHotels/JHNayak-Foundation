@@ -521,7 +521,7 @@ const SentimentChart = ({
     return (
       <Box sx={styles.container}>
         <Box sx={styles.chartContainer}>
-          <Typography variant="body2" sx={{ color: themeColors.white }}>
+          <Typography variant="body2" sx={styles.loadingText}>
             Loading chart data...
           </Typography>
         </Box>
@@ -533,7 +533,7 @@ const SentimentChart = ({
     return (
       <Box sx={styles.container}>
         <Box sx={styles.chartContainer}>
-          <Typography variant="body2" sx={{ color: themeColors.white }}>
+          <Typography variant="body2" sx={styles.loadingText}>
             No data available for the selected time period
           </Typography>
         </Box>
@@ -549,9 +549,9 @@ const SentimentChart = ({
             .ag-charts-tooltip {
               background-color: ${themeColors.black} !important;
               border: 1px solid ${alpha(themeColors.white, 0.1)} !important;
-              border-radius: 12px !important;
+              border-radius: ${styles.tooltipBorderRadius} !important;
               color: ${themeColors.white} !important;
-              padding: 8px 12px !important;
+              padding: ${styles.tooltipPadding} !important;
             }
           `}
         </style>

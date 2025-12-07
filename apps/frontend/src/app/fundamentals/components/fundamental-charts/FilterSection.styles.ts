@@ -31,8 +31,7 @@ export const useFilterSectionStyles = () => {
     }),
     inactiveButtonText: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       textAlign: 'center',
       cursor: 'pointer',
@@ -42,8 +41,7 @@ export const useFilterSectionStyles = () => {
     },
     activeButtonText: {
       color: themeColors.lightBlue,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       textAlign: 'center',
     },

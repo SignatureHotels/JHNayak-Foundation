@@ -25,9 +25,7 @@ export const useStockHeaderStyles = () => {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      fontWeight: (theme.typography.h6.fontWeight || 700) as number,
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontFamily, and fontWeight handled by Typography (for ticker square)
       color: themeColors.white,
       backgroundColor,
       flexShrink: 0,
@@ -37,15 +35,11 @@ export const useStockHeaderStyles = () => {
     },
     tickerText: {
       color: themeColors.lightBlue,
-      fontSize: theme.typography.h5.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h5.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h6"
     },
     companyNameText: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     priceContainer: {
       ...commonStyles.flexRowGap(1),
@@ -54,14 +48,10 @@ export const useStockHeaderStyles = () => {
     },
     priceText: {
       color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
     },
     getPriceChangeText: (isPositive: boolean) => ({
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       color: isPositive
         ? COMPONENT_COLORS.PRICE_POSITIVE
         : COMPONENT_COLORS.PRICE_NEGATIVE,
@@ -86,9 +76,7 @@ export const usePreviousEarningsListStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
       ...commonStyles.mb(1),
     },
     earningsList: {
@@ -106,24 +94,20 @@ export const usePreviousEarningsListStyles = () => {
     },
     column1: {
       ...commonStyles.flexColumnGap(0.5),
-      minWidth: '100px',
+      minWidth: theme.spacing(12.5), // 100px
     },
     quarterText: {
       color: themeColors.lightBlue,
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
     },
     dateText: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     column2: {
       ...commonStyles.flexColumnGap(0.75),
       ...commonStyles.flexAlignStart,
-      minWidth: '120px',
+      minWidth: theme.spacing(15), // 120px
     },
     getBeatChip: (isPositive: boolean) => ({
       ...commonStyles.backgroundColor(
@@ -134,10 +118,8 @@ export const usePreviousEarningsListStyles = () => {
       color: isPositive
         ? COMPONENT_COLORS.PRICE_POSITIVE
         : COMPONENT_COLORS.PRICE_NEGATIVE,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.button.fontWeight as number,
-      height: '24px',
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
+      height: theme.spacing(3), // 24px
       border: `1px solid ${
         isPositive
           ? alpha(COMPONENT_COLORS.PRICE_POSITIVE, 0.3)
@@ -161,15 +143,11 @@ export const usePreviousEarningsListStyles = () => {
     },
     metricLabel: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     metricValue: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
   };
 };
@@ -191,8 +169,8 @@ export const useCompanyEarningModalStyles = () => {
     dialogPaper: {
       ...commonStyles.backgroundColor(themeColors.black),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      width: '600px',
-      maxWidth: '600px',
+      width: theme.spacing(75), // 600px
+      maxWidth: theme.spacing(75), // 600px
       height: '100vh',
       maxHeight: '100vh',
       margin: 0,
@@ -208,7 +186,7 @@ export const useCompanyEarningModalStyles = () => {
     },
     separator: {
       width: '100%',
-      height: '1px',
+      height: theme.spacing(0.125), // 1px
       backgroundImage: `repeating-linear-gradient(to right, ${alpha(
         themeColors.lightBlue,
         0.5
@@ -230,9 +208,7 @@ export const useCompanyEarningModalStyles = () => {
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       textTransform: 'none' as const,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.button.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       border: 'none',
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
@@ -245,10 +221,8 @@ export const useCompanyEarningModalStyles = () => {
     aiChip: {
       ...commonStyles.backgroundColor(themeColors.white),
       color: COMPONENT_COLORS.BUTTON_CYAN,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      height: '24px',
-      fontWeight: theme.typography.button.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
+      height: theme.spacing(3), // 24px
       '& .MuiChip-label': {
         ...commonStyles.paddingX(1),
         ...commonStyles.paddingY(0),
@@ -271,15 +245,11 @@ export const useCurrentEarningsStyles = () => {
     },
     titleText: {
       color: themeColors.white,
-      fontSize: theme.typography.h6.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h6.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h6"
     },
     dateText: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     cardLayout: {
       ...commonStyles.backgroundColor(themeColors.grey2),
@@ -298,10 +268,8 @@ export const useCurrentEarningsStyles = () => {
     },
     metricLabel: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
-      minWidth: '40px',
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
+      minWidth: theme.spacing(5), // 40px
     },
     metricValuesContainer: {
       ...commonStyles.flexRowGap(1.5),
@@ -311,21 +279,15 @@ export const useCurrentEarningsStyles = () => {
     },
     estimateValue: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     actualValue: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     beatPercent: {
       color: COMPONENT_COLORS.PRICE_POSITIVE,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     transcriptButton: {
       ...commonStyles.backgroundColor(COMPONENT_COLORS.BUTTON_CYAN),
@@ -334,9 +296,7 @@ export const useCurrentEarningsStyles = () => {
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1.25),
       textTransform: 'none' as const,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.button.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       border: 'none',
       width: '100%',
       ...commonStyles.mt(0.5),
@@ -363,19 +323,15 @@ export const useEarningsForecastStyles = () => {
     },
     titleText: {
       color: themeColors.white,
-      fontSize: theme.typography.body1.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body1.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
     },
     dateText: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     separator: {
       width: '100%',
-      height: '1px',
+      height: theme.spacing(0.125), // 1px
       ...commonStyles.backgroundColor(alpha(themeColors.white, 0.1)),
       ...commonStyles.my(1),
     },
@@ -396,9 +352,7 @@ export const useEarningsForecastStyles = () => {
     },
     estimateValue: {
       color: themeColors.black,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h6.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
   };
 };
@@ -433,9 +387,7 @@ export const useChartSectionStyles = () => {
     }),
     legendText: {
       color: themeColors.white,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
     },
     showEstimatesButton: {
       ...commonStyles.backgroundColor(alpha(themeColors.lightBlue, 0.2)),
@@ -444,9 +396,7 @@ export const useChartSectionStyles = () => {
       ...commonStyles.paddingX(1.5),
       ...commonStyles.paddingY(0.75),
       textTransform: 'none' as const,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.button.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       border: `1px solid ${alpha(themeColors.lightBlue, 0.3)}`,
       '&:hover': {
         ...commonStyles.backgroundColor(alpha(themeColors.lightBlue, 0.3)),

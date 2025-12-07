@@ -30,16 +30,14 @@ export const useEarningsHeaderStyles = () => {
       color: themeColors.white,
       position: 'relative' as const,
       ...commonStyles.paddingBottom(0.5),
-      fontSize: theme.typography.h5.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h5.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h5"
       '&::after': {
         content: '""',
         position: 'absolute' as const,
         bottom: 0,
         left: 0,
         right: 0,
-        height: '2px',
+        height: theme.spacing(0.25), // 2px
         backgroundColor: alpha(themeColors.lightBlue, 0.5),
       },
     },
@@ -47,7 +45,7 @@ export const useEarningsHeaderStyles = () => {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       flex: 1,
-      maxWidth: '400px',
+      maxWidth: theme.spacing(50), // 400px
       justifyContent: 'flex-end',
     },
   };

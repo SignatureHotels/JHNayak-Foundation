@@ -1,7 +1,9 @@
+import { useTheme } from '@mui/material';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { themeColors } from '../../theme/palette';
 
 export const useInsightsPageStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -33,8 +35,8 @@ export const useInsightsPageStyles = () => {
     rightSidebar: {
       ...commonStyles.flexColumnGap(0.5),
       width: '100%',
-      minWidth: '320px',
-      maxWidth: '380px',
+      minWidth: theme.spacing(40),
+      maxWidth: theme.spacing(47.5),
       flexShrink: 0,
     },
   };

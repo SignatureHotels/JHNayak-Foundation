@@ -58,14 +58,12 @@ export const useFilterHeaderStyles = () => {
     },
     filterTitle: {
       color: themeColors.white,
-      fontSize: (theme.typography.h6.fontSize || '16px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      // fontSize and fontWeight handled by Typography variant="h6"
       lineHeight: 1.25,
     },
     clearButton: {
       color: themeColors.green,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.button.fontWeight || 500) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       textTransform: 'none' as const,
       padding: 0,
       minWidth: 'auto',
@@ -90,10 +88,10 @@ export const useActiveFiltersStyles = () => {
       ...commonStyles.backgroundColor(themeColors.grey1),
       color: themeColors.white,
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
+      // fontSize handled by Typography variant="body2"
       height: theme.spacing(3),
       '& .MuiChip-label': {
-        padding: '0 8px',
+        padding: `0 ${theme.spacing(1)}`, // 0 8px
       },
       '& .MuiChip-deleteIcon': {
         color: themeColors.white,
@@ -117,8 +115,7 @@ export const useFilterCategoryStyles = () => {
     },
     categoryTitle: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.button.fontWeight || 500) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     optionsContainer: {
@@ -127,8 +124,7 @@ export const useFilterCategoryStyles = () => {
     },
     getFilterOption: (isSelected: boolean) => ({
       color: isSelected ? themeColors.green : themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       textTransform: 'none' as const,
       border: `1px solid ${
         isSelected ? themeColors.green : alpha(themeColors.white, 0.1)
@@ -157,8 +153,7 @@ export const useChatRoomSectionStyles = () => {
     },
     categoryTitle: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.button.fontWeight || 500) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     chatRoomOptions: {
@@ -180,8 +175,7 @@ export const useChatRoomSectionStyles = () => {
     },
     chatRoomLabel: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '13px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       wordBreak: 'break-all' as const,
     },
@@ -198,8 +192,7 @@ export const useDedicatedSearchSectionStyles = () => {
     },
     categoryTitle: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.button.fontWeight || 500) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     searchContainer: {
@@ -227,7 +220,7 @@ export const useDedicatedSearchSectionStyles = () => {
       flex: 1,
       '& .MuiInputBase-input': {
         color: themeColors.white,
-        fontSize: (theme.typography.body2.fontSize || '14px') as string,
+        // fontSize handled by Typography variant="body2"
         padding: theme.spacing(0.5, 0),
         '&::placeholder': {
           color: alpha(themeColors.white, 0.7),
@@ -268,10 +261,10 @@ export const useDedicatedSearchSectionStyles = () => {
       ...commonStyles.backgroundColor(themeColors.grey1),
       color: themeColors.white,
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
+      // fontSize handled by Typography variant="body2"
       height: theme.spacing(3.5),
       '& .MuiChip-label': {
-        padding: '0 8px',
+        padding: `0 ${theme.spacing(1)}`, // 0 8px
       },
       '& .MuiChip-deleteIcon': {
         color: themeColors.white,

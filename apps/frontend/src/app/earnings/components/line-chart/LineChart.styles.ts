@@ -1,8 +1,9 @@
-import { alpha } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useLineChartStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -12,8 +13,8 @@ export const useLineChartStyles = () => {
       justifyContent: 'center',
     },
     chartContainer: {
-      width: '368px',
-      height: '240px',
+      width: theme.spacing(46), // 368px
+      height: theme.spacing(30), // 240px
       ...commonStyles.padding(2),
       ...commonStyles.backgroundColor(themeColors.grey2),
       ...commonStyles.borderRadius(1.25),

@@ -21,25 +21,25 @@ const ProjectionCard = () => {
     <CardLayout variant="grey" sx={styles.container}>
       <Box sx={styles.contentRow}>
         <Box sx={styles.leftSection}>
-          <Typography sx={styles.title}>
+          <Typography variant="h5" sx={styles.title}>
             {COMPONENT_LABELS.PROJECTION}
           </Typography>
         </Box>
         <Box sx={styles.centerSection}>
-          <Typography sx={styles.companyName}>
+          <Typography variant="h5" sx={styles.companyName}>
             {projectionCardData.companyName}
           </Typography>
           <Box sx={styles.metricsContainer}>
-            <Typography sx={styles.metric}>
+            <Typography variant="caption" sx={styles.metric}>
               {COMPONENT_LABELS.STOCK_PRICE}:{' '}
               {formatCurrency(projectionCardData.stockPrice, 2)}
             </Typography>
-            <Typography sx={styles.separator}>|</Typography>
-            <Typography sx={styles.metric}>
+            <Typography variant="caption" sx={styles.separator}>|</Typography>
+            <Typography variant="caption" sx={styles.metric}>
               {COMPONENT_LABELS.MKT_CAP} {projectionCardData.marketCap}
             </Typography>
-            <Typography sx={styles.separator}>|</Typography>
-            <Typography sx={styles.metric}>
+            <Typography variant="caption" sx={styles.separator}>|</Typography>
+            <Typography variant="caption" sx={styles.metric}>
               {COMPONENT_LABELS.SHARES_OUTSTANDING}:{' '}
               {projectionCardData.sharesOutstanding}
             </Typography>

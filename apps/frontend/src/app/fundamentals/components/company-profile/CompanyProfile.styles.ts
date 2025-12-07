@@ -18,8 +18,7 @@ export const useCompanyProfileStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize || '18px',
-      fontWeight: theme.typography.h5.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
     },
     detailsContainer: {
@@ -33,8 +32,7 @@ export const useCompanyProfileStyles = () => {
     },
     detailLabel: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       textAlign: 'left',
       flexShrink: 0,
@@ -42,8 +40,7 @@ export const useCompanyProfileStyles = () => {
     },
     detailValue: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       textAlign: 'left',
       flex: 1,
@@ -51,8 +48,7 @@ export const useCompanyProfileStyles = () => {
     },
     websiteLink: {
       color: themeColors.lightBlue,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       textDecoration: 'none',
       '&:hover': {
@@ -61,14 +57,12 @@ export const useCompanyProfileStyles = () => {
     },
     piotroskiScore: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
     description: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.6,
       textAlign: 'left',
       ...commonStyles.mt(1),

@@ -120,7 +120,7 @@ export const useFilterSectionStyles = () => {
     },
     searchContainer: {
       flex: 1,
-      maxWidth: '300px',
+      maxWidth: theme.spacing(37.5), // 300px
     },
     dropdownButton: {
       ...commonStyles.backgroundColor(themeColors.grey2),

@@ -23,9 +23,7 @@ export const useFooterStyles = () => {
     },
     poweredByText: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize,
-      fontWeight: theme.typography.body2.fontWeight,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
     logoContainer: {
       ...commonStyles.flexAlignCenter,

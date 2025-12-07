@@ -16,7 +16,7 @@ const FilterHeader = ({ onClear }: FilterHeaderProps) => {
         <Box sx={styles.filterIcon}>
           <Icon path={COMPONENT_ICONS.FILTER} size={1} />
         </Box>
-        <Typography sx={styles.filterTitle}>
+        <Typography variant="h6" sx={styles.filterTitle}>
           {COMPONENT_LABELS.FILTER}
         </Typography>
       </Box>

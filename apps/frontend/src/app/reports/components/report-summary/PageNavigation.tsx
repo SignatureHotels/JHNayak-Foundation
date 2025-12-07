@@ -26,7 +26,7 @@ const PageNavigation = ({
       >
         {currentPage}
       </Button>
-      <Typography sx={styles.pageText}>/ {totalPages}</Typography>
+      <Typography variant="caption" sx={styles.pageText}>/ {totalPages}</Typography>
       <Button
         sx={styles.pageButton}
         onClick={onNextPage}

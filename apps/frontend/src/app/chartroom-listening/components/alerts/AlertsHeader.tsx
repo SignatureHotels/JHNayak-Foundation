@@ -21,12 +21,12 @@ const AlertsHeader = ({ totalAlerts }: AlertsHeaderProps) => {
             color={themeColors.white}
           />
         </Box>
-        <Typography sx={styles.headerTitle}>
+        <Typography variant="body2" sx={styles.headerTitle}>
           {COMPONENT_LABELS.ALERT}
         </Typography>
       </Box>
       <Box sx={styles.headerRight}>
-        <Typography sx={styles.alertsCount}>
+        <Typography variant="body2" sx={styles.alertsCount}>
           {totalAlerts} {COMPONENT_LABELS.ALERTS}
         </Typography>
         <Box sx={styles.separator} />

@@ -46,7 +46,9 @@ const DeletePortfolioModal = ({
     >
       <CardLayout variant="black" sx={styles.dialogPaper}>
         <Box sx={styles.headerContainer}>
-          <Typography sx={styles.title}>Are You Sure?</Typography>
+          <Typography variant="h4" component="h2" sx={styles.title}>
+            Are You Sure?
+          </Typography>
           <IconButton onClick={onClose} sx={styles.closeButton} size="small">
             <Icon
               path={ComponentIcons.CLOSE}
@@ -56,7 +58,7 @@ const DeletePortfolioModal = ({
           </IconButton>
         </Box>
         <DialogContent sx={styles.dialogContent}>
-          <Typography sx={styles.warningText}>
+          <Typography variant="body1" component="p" sx={styles.warningText}>
             This will permanently delete your portfolio and all its associated
             data. You won't be able to recover it later.
           </Typography>

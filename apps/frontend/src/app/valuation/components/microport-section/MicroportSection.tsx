@@ -15,12 +15,12 @@ const MicroportSection = () => {
         </Box>
       </Box>
       <Box sx={styles.companyInfo}>
-        <Typography sx={styles.companyName}>
+        <Typography variant="h2" sx={styles.companyName}>
           {COMPONENT_LABELS.MICROPORT}
         </Typography>
         <Box sx={styles.stockPerformance}>
-          <Typography sx={styles.stockValue}>+2.24</Typography>
-          <Typography sx={styles.stockPercentage}>+0.26%</Typography>
+          <Typography variant="caption" sx={styles.stockValue}>+2.24</Typography>
+          <Typography variant="caption" sx={styles.stockPercentage}>+0.26%</Typography>
         </Box>
       </Box>
     </Box>

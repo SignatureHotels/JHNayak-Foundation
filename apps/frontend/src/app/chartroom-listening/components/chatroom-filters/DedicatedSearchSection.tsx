@@ -31,7 +31,7 @@ const DedicatedSearchSection = ({
 
   return (
     <Box sx={styles.categorySection}>
-      <Typography sx={styles.categoryTitle}>
+      <Typography variant="body2" sx={styles.categoryTitle}>
         {COMPONENT_LABELS.DEDICATED_SEARCH}
       </Typography>
       <Box sx={styles.searchContainer}>

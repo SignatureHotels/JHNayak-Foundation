@@ -58,13 +58,13 @@ const ProjectionTable = () => {
           <TableHead>
             <TableRow>
               <TableCell sx={styles.headerCell}>
-                <Typography sx={styles.metricText}>
+                <Typography variant="body2" sx={styles.metricText}>
                   {COMPONENT_LABELS.YEAR}
                 </Typography>
               </TableCell>
               {years.map((year) => (
                 <TableCell key={year} sx={styles.headerCell}>
-                  {year}
+                  <Typography variant="body2">{year}</Typography>
                 </TableCell>
               ))}
             </TableRow>
@@ -73,7 +73,7 @@ const ProjectionTable = () => {
             {projectionTableData.rows.map((row) => (
               <TableRow key={row.metric}>
                 <TableCell sx={styles.metricCell}>
-                  <Typography sx={styles.metricText}>{row.label}</Typography>
+                  <Typography variant="body2" sx={styles.metricText}>{row.label}</Typography>
                 </TableCell>
                 {years.map((year) => {
                   const cell = row.values[year];
@@ -84,7 +84,7 @@ const ProjectionTable = () => {
                   return (
                     <TableCell key={year} sx={styles.valueCell}>
                       {isEmpty ? (
-                        <Typography sx={styles.emptyCell}>—</Typography>
+                        <Typography variant="body2" sx={styles.emptyCell}>—</Typography>
                       ) : isEditable ? (
                         <Button
                           sx={styles.enterValuesButton}
@@ -98,7 +98,7 @@ const ProjectionTable = () => {
                             : COMPONENT_LABELS.ENTER_VALUES}
                         </Button>
                       ) : (
-                        <Typography>{formatCellValue(cell)}</Typography>
+                        <Typography variant="body2">{formatCellValue(cell)}</Typography>
                       )}
                     </TableCell>
                   );

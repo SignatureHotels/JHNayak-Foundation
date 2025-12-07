@@ -11,8 +11,10 @@ import {
   getPortfolioStocksDetails,
   getStocksMetricsDetails,
   getIndustryAverageMetricValues,
+  updatePortfolioStockQuantity,
 } from './portfolio';
 import { PORTFOLIO_QUERY_KEYS } from './query-constants';
+import { UpdatePortfolioStockQuantityRequest } from '@ef-workspace/shared-utility';
 
 export const portfolioQueries = {
   sectorWiseAllocation: (portfolioId: number) => ({
@@ -70,5 +72,17 @@ export const portfolioQueries = {
     queryKey: PORTFOLIO_QUERY_KEYS.INDUSTRY_AVERAGE_METRIC_VALUES(sector),
     queryFn: (apiClient: AxiosInstance) =>
       getIndustryAverageMetricValues(apiClient, sector),
+  }),
+  updateStockQuantity: (
+    portfolioId: number,
+    stockId: number,
+    updateRequest: UpdatePortfolioStockQuantityRequest
+  ) => ({
+    queryKey: PORTFOLIO_QUERY_KEYS.UPDATE_PORTFOLIO_STOCK_QUANTITY(
+      portfolioId,
+      stockId
+    ),
+    queryFn: (apiClient: AxiosInstance) =>
+      updatePortfolioStockQuantity(apiClient, portfolioId, stockId, updateRequest),
   }),
 };

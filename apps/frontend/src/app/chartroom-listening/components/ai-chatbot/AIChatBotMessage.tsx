@@ -12,10 +12,10 @@ const AIChartBotMessage = ({ message }: AIChartBotMessageProps) => {
   return (
     <Box sx={styles.getMessageWrapper(message.sender)}>
       <Box sx={styles.getMessageBubble(message.sender)}>
-        <Typography sx={styles.getMessageText(message.sender)}>
+        <Typography variant="body2" sx={styles.getMessageText(message.sender)}>
           {message.text}
         </Typography>
-        <Typography sx={styles.getTimestamp(message.sender)}>
+        <Typography variant="body2" sx={styles.getTimestamp(message.sender)}>
           {message.timestamp}
         </Typography>
       </Box>

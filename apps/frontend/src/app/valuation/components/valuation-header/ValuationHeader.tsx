@@ -17,7 +17,7 @@ const ValuationHeader = () => {
   };
 
   const leftComponent = (
-    <Typography sx={styles.title}>{COMPONENT_LABELS.VALUATION}</Typography>
+    <Typography variant="h4" sx={styles.title}>{COMPONENT_LABELS.VALUATION}</Typography>
   );
 
   const rightComponent = (

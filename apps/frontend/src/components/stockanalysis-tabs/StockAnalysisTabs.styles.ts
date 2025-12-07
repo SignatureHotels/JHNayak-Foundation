@@ -14,7 +14,7 @@ export const useStockAnalysisTabsStyles = () => {
     },
     dottedLine: {
       width: '100%',
-      height: '1px',
+      height: theme.spacing(0.125), // 1px
       backgroundImage: `repeating-linear-gradient(to right, ${alpha(themeColors.primaryButtonBackground, 0.5)} 0px, ${alpha(themeColors.primaryButtonBackground, 0.5)} 2px, transparent 2px, transparent 4px)`,
     },
     tabsContainer: {
@@ -28,7 +28,7 @@ export const useStockAnalysisTabsStyles = () => {
       color: isActive ? themeColors.primaryButtonBackground : alpha(themeColors.white, 0.7),
       textTransform: 'none' as const,
       padding: `${theme.spacing(1.5)} ${theme.spacing(3)}`,
-      borderRadius: '1000px', // Pill shape
+      borderRadius: theme.spacing(125), // Pill shape (1000px)
       minHeight: theme.spacing(5), // 40px - increased to match NavigationTab
       border: isActive
         ? `1px solid ${alpha(themeColors.primaryButtonBackground, 0.5)}`
@@ -37,11 +37,7 @@ export const useStockAnalysisTabsStyles = () => {
       position: 'relative' as const,
       minWidth: 'auto',
       transition: 'all 0.3s ease',
-      fontSize: (theme.typography.body1.fontSize || '16px') as string,
-      fontWeight: (isActive 
-        ? (theme.typography.button.fontWeight || 500)
-        : (theme.typography.body2.fontWeight || 400)) as number,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
+      // fontSize, fontWeight, and fontFamily handled by Button component (Typography variant="body1")
       '&::after': isActive
         ? {
             content: '""',
@@ -50,9 +46,9 @@ export const useStockAnalysisTabsStyles = () => {
             left: '50%',
             transform: 'translateX(-50%)',
             width: 'calc(100% - 8px)',
-            height: '2px',
+            height: theme.spacing(0.25), // 2px
             backgroundColor: themeColors.primaryButtonBackground,
-            borderRadius: '1px',
+            borderRadius: theme.spacing(0.125), // 1px
           }
         : {},
       '&:hover': {

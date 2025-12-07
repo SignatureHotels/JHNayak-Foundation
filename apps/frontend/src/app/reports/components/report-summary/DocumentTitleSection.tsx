@@ -20,7 +20,7 @@ const DocumentTitleSection = ({
       <Box sx={styles.menuIcon} onClick={onMenuClick}>
         <Icon path={mdiMenu} size={1.2} color={themeColors.white} />
       </Box>
-      <Typography sx={styles.title}>{title}</Typography>
+      <Typography variant="body2" sx={styles.title}>{title}</Typography>
     </Box>
   );
 };

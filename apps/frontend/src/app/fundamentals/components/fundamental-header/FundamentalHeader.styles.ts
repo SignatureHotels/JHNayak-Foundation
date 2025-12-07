@@ -16,8 +16,7 @@ export const useFundamentalHeaderStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h4.fontSize || '20px',
-      fontWeight: theme.typography.h4.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h4"
       lineHeight: 1.25,
     },
     rightSection: {

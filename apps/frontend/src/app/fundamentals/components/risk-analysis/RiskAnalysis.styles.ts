@@ -25,8 +25,7 @@ export const useRiskAnalysisStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize || '18px',
-      fontWeight: theme.typography.h5.fontWeight || 600,
+      // fontSize and fontWeight handled by Typography variant="h5"
       lineHeight: 1.25,
     },
     copyButton: {
@@ -41,8 +40,7 @@ export const useRiskAnalysisStyles = () => {
     },
     textContent: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize || '14px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.6,
       textAlign: 'left',
       flex: 1,
@@ -57,8 +55,7 @@ export const useRiskAnalysisStyles = () => {
     },
     aiGenerated: {
       color: themeColors.green,
-      fontSize: theme.typography.body2.fontSize || '12px',
-      fontWeight: theme.typography.body2.fontWeight || 400,
+      // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
   };

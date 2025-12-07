@@ -50,9 +50,7 @@ export const useMicroportSectionStyles = () => {
     },
     companyName: {
       color: themeColors.white,
-      fontSize: (theme.typography.h2.fontSize || '24px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.h2.fontWeight || 600) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="h2"
       lineHeight: 1.25,
       textTransform: 'uppercase' as const,
     },
@@ -62,16 +60,12 @@ export const useMicroportSectionStyles = () => {
     },
     stockValue: {
       color: themeColors.green,
-      fontSize: (theme.typography.caption.fontSize || '12px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.caption.fontWeight || 400) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       lineHeight: 1.5,
     },
     stockPercentage: {
       color: themeColors.green,
-      fontSize: (theme.typography.caption.fontSize || '12px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.caption.fontWeight || 400) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       lineHeight: 1.5,
     },
     rightSection: {
@@ -88,9 +82,7 @@ export const useMicroportSectionStyles = () => {
       textTransform: 'none' as const,
       minWidth: 'auto',
       backgroundColor: 'transparent',
-      fontSize: (theme.typography.button.fontSize || '14px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.button.fontWeight || 500) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography (for button text)
       '&:hover': {
         backgroundColor: alpha(themeColors.lightBlue, 0.1),
         border: `1px solid ${themeColors.lightBlue}`,
@@ -105,9 +97,7 @@ export const useMicroportSectionStyles = () => {
       textTransform: 'none' as const,
       minWidth: 'auto',
       backgroundColor: 'transparent',
-      fontSize: (theme.typography.button.fontSize || '14px') as string,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
-      fontWeight: (theme.typography.button.fontWeight || 500) as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography (for button text)
       '&:hover': {
         backgroundColor: alpha(themeColors.lightBlue, 0.1),
       },

@@ -17,7 +17,7 @@ const FundamentalHeader = () => {
   };
 
   const leftComponent = (
-    <Typography variant="h5" sx={styles.title}>
+    <Typography variant="h4" sx={styles.title}>
       {COMPONENT_LABELS.FUNDAMENTALS}
     </Typography>
   );

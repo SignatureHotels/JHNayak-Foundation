@@ -2,7 +2,11 @@ export const CHATROOM_LISTENING_QUERY_KEYS = {
   STOCKS_CHATROOM_FILTERS: () => ['chatroom-listening', 'filters'],
   STOCKS_SENTIMENT_ANALYSIS: (
     stockId: number,
-    filters?: { startDate?: string; endDate?: string; sentimentLabel?: string }
+    filters?: {
+      startDate?: string;
+      endDate?: string;
+      sentimentLabel?: string;
+    }
   ) => [
     'chatroom-listening',
     'sentiment-analysis',

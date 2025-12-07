@@ -91,7 +91,7 @@ const PortfolioAnalysisCard = ({
               key={`${lineIndex}-${partIndex}`}
               component="span"
               variant="body1"
-              sx={{ ...styles.contentText, ...styles.boldText }}
+              sx={styles.boldContentText}
             >
               {boldText}
             </Typography>

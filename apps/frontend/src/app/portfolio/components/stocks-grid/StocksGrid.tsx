@@ -4,8 +4,9 @@ import { AgGridReact } from 'ag-grid-react';
 import { useNavigate } from 'react-router';
 import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
-import { formatNumber, formatCurrency } from '../../../../utils';
+import { formatCurrency } from '../../../../utils';
 import { CellRenderer } from './';
+import EditableQuantityCell from './EditableQuantityCell';
 import FilterStocks from './FilterStocks';
 import {
   SectionHeader,
@@ -89,10 +90,8 @@ const getColumnDefs = (
     hide: false,
     cellStyle: styles.numericCell,
     headerStyle: styles.numericHeader,
-    valueFormatter: (params) => {
-      if (params.value == null) return '';
-      return formatNumber(params.value);
-    },
+    cellRenderer: EditableQuantityCell,
+    editable: false, // We handle editing through the custom cell renderer
   },
   {
     field: 'last_price_usd',
@@ -209,41 +208,50 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
   };
 
   // Deduplicate stocks by ticker and use API data directly
+  // Always sort by stock_id in ascending order
   const baseStocksData = useMemo<PortfolioStocksDetails[]>(() => {
+    let data: PortfolioStocksDetails[] = [];
+
     if (propData) {
-      return propData; // Use prop data if provided
+      data = propData; // Use prop data if provided
+    } else if (apiData && apiData.length > 0) {
+      // Deduplicate by ticker - use a Map to keep only the first occurrence
+      const uniqueStocksMap = new Map<string, PortfolioStocksDetails>();
+      apiData.forEach((item) => {
+        const ticker = item.ticker || '';
+        if (ticker && !uniqueStocksMap.has(ticker)) {
+          uniqueStocksMap.set(ticker, item);
+        }
+      });
+      data = Array.from(uniqueStocksMap.values());
     }
-    if (!apiData || apiData.length === 0) {
-      return [];
-    }
-    // Deduplicate by ticker - use a Map to keep only the first occurrence
-    const uniqueStocksMap = new Map<string, PortfolioStocksDetails>();
-    apiData.forEach((item) => {
-      const ticker = item.ticker || '';
-      if (ticker && !uniqueStocksMap.has(ticker)) {
-        uniqueStocksMap.set(ticker, item);
-      }
+
+    // Sort by stock_id in ascending order
+    return data.sort((a, b) => {
+      const stockIdA = a.stock_id ?? 0;
+      const stockIdB = b.stock_id ?? 0;
+      return stockIdA - stockIdB;
     });
-    return Array.from(uniqueStocksMap.values());
   }, [apiData, propData]);
 
-  // Apply filters to stocks data
+  // Apply filters to stocks data and maintain stock_id ascending order
   const stocksData = useMemo<PortfolioStocksDetails[]>(() => {
     if (!baseStocksData || baseStocksData.length === 0) {
       return [];
     }
 
-    // If no filters are selected, return all data
+    // If no filters are selected, return all data (already sorted by stock_id)
     const hasActiveFilters =
       filters.sectors.length > 0 ||
       filters.sentiments.length > 0 ||
       filters.marketCaps.length > 0;
 
     if (!hasActiveFilters) {
-      return baseStocksData;
+      return baseStocksData; // Already sorted by stock_id ascending
     }
 
-    return baseStocksData.filter((stock) => {
+    // Filter the data
+    const filteredData = baseStocksData.filter((stock) => {
       // Filter by sector
       if (filters.sectors.length > 0) {
         const stockSector = stock.sector;
@@ -276,6 +284,13 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
       }
 
       return true;
+    });
+
+    // Ensure filtered data is still sorted by stock_id in ascending order
+    return filteredData.sort((a, b) => {
+      const stockIdA = a.stock_id ?? 0;
+      const stockIdB = b.stock_id ?? 0;
+      return stockIdA - stockIdB;
     });
   }, [baseStocksData, filters]);
 

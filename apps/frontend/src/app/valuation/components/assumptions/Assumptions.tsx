@@ -56,15 +56,15 @@ const Assumptions = () => {
 
   return (
     <CardLayout variant="grey" sx={styles.container}>
-      <Typography sx={styles.title}>{COMPONENT_LABELS.ASSUMPTIONS}</Typography>
+      <Typography variant="h4" sx={styles.title}>{COMPONENT_LABELS.ASSUMPTIONS}</Typography>
 
       {/* Read-only metrics */}
       <Box sx={styles.readOnlyMetricsContainer}>
         {assumptionsData.readOnlyMetrics.map(
           (metric: ReadOnlyMetric, index: number) => (
             <Box key={index} sx={styles.readOnlyMetric}>
-              <Typography sx={styles.readOnlyLabel}>{metric.label}</Typography>
-              <Typography sx={styles.readOnlyValue}>{metric.value}</Typography>
+              <Typography variant="body2" sx={styles.readOnlyLabel}>{metric.label}</Typography>
+              <Typography variant="body1" sx={styles.readOnlyValue}>{metric.value}</Typography>
             </Box>
           )
         )}
@@ -75,12 +75,12 @@ const Assumptions = () => {
         {assumptions.map((field, index) => (
           <Box key={index} sx={styles.assumptionField}>
             <Box sx={styles.labelContainer}>
-              <Typography sx={styles.label}>{field.label}</Typography>
+              <Typography variant="body2" sx={styles.label}>{field.label}</Typography>
               {field.subLabel && (
-                <Typography sx={styles.subLabel}>{field.subLabel}</Typography>
+                <Typography variant="caption" sx={styles.subLabel}>{field.subLabel}</Typography>
               )}
               {field.description && (
-                <Typography sx={styles.description}>
+                <Typography variant="caption" sx={styles.description}>
                   {field.description}
                 </Typography>
               )}
@@ -99,7 +99,7 @@ const Assumptions = () => {
                   startAdornment:
                     field.type === 'currency' ? (
                       <InputAdornment position="start">
-                        <Typography sx={styles.currencyPrefix}>$</Typography>
+                        <Typography variant="body2" sx={styles.currencyPrefix}>$</Typography>
                       </InputAdornment>
                     ) : null,
                   endAdornment: field.showValidation ? (
@@ -112,7 +112,7 @@ const Assumptions = () => {
                             color={COMPONENT_COLORS.PRICE_POSITIVE}
                           />
                         </Box>
-                        <Typography sx={styles.percentageSymbol}>%</Typography>
+                        <Typography variant="body2" sx={styles.percentageSymbol}>%</Typography>
                       </Box>
                     </InputAdornment>
                   ) : null,

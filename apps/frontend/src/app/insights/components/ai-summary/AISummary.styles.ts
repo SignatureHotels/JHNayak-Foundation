@@ -24,9 +24,7 @@ export const useAISummaryStyles = () => {
     },
     title: {
       color: themeColors.white,
-      fontSize: (theme.typography.h6.fontSize || '16px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="h6"
       lineHeight: 1.5,
     },
     copyButton: {
@@ -38,9 +36,7 @@ export const useAISummaryStyles = () => {
     },
     content: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1.6,
     },
   };

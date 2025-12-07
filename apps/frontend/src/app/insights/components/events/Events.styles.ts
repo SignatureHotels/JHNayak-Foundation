@@ -13,7 +13,7 @@ export const useEventsStyles = () => {
       flex: 1,
       minHeight: 0,
       width: '100%',
-      maxHeight: '880px',
+      maxHeight: theme.spacing(110),
       overflowY: 'auto',
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
@@ -28,7 +28,7 @@ export const useEventsStyles = () => {
       msOverflowStyle: 'none' as const, // IE and Edge
     },
     divider: {
-      height: '1px',
+      height: theme.spacing(0.125),
       ...commonStyles.backgroundColor(COMPONENT_COLORS.BORDER_DEFAULT),
       ...commonStyles.my(2),
     },
@@ -50,25 +50,19 @@ export const useEventCardStyles = () => {
     },
     source: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       ...commonStyles.mb(1),
     },
     headline: {
       color: themeColors.white,
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1.5,
       ...commonStyles.mb(1),
       flex: 1,
     },
     dateTime: {
       color: alpha(themeColors.white, 0.7),
-      fontSize: (theme.typography.body2.fontSize || '14px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       alignSelf: 'flex-end',
       marginTop: 'auto',
     },

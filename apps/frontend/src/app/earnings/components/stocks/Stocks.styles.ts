@@ -18,7 +18,7 @@ export const useStocksStyles = () => {
     },
     dayColumn: {
       flex: 1,
-      minWidth: '200px',
+      minWidth: theme.spacing(25), // 200px
       ...commonStyles.flexColumnGap(1),
     },
     dayHeader: {
@@ -28,21 +28,15 @@ export const useStocksStyles = () => {
     },
     dayLabel: {
       color: themeColors.white,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h6.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     dateLabel: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h5.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
     },
     dateLabelActive: {
       color: themeColors.white,
-      fontSize: theme.typography.h5.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.h5.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
       width: theme.spacing(5),
       height: theme.spacing(5),
       borderRadius: '50%',
@@ -58,7 +52,7 @@ export const useStocksStyles = () => {
     },
     dateSeparator: {
       width: '100%',
-      height: '1px',
+      height: theme.spacing(0.125), // 1px
       backgroundColor: alpha(themeColors.white, 0.1),
       ...commonStyles.mt(1),
     },
@@ -66,7 +60,7 @@ export const useStocksStyles = () => {
       display: 'grid',
       gridTemplateColumns: 'repeat(2, 1fr)',
       gap: theme.spacing(1),
-      minHeight: '400px',
+      minHeight: theme.spacing(50), // 400px
     },
     tickerSquareContainer: {
       ...commonStyles.flexRowGap(0),
@@ -88,9 +82,7 @@ export const useStocksStyles = () => {
     },
     statusText: {
       color: themeColors.white,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
       opacity: 0.9,
     },
     getTickerSquare: (backgroundColor: string) => ({
@@ -100,18 +92,14 @@ export const useStocksStyles = () => {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
-      fontWeight: (theme.typography.h6.fontWeight || 700) as number,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
+      // fontSize, fontFamily, and fontWeight handled by Typography (for ticker square)
       color: themeColors.white,
       backgroundColor,
       boxShadow: `0px 2px 4px ${alpha(themeColors.black, 0.2)}`,
     }),
     companyName: {
       color: themeColors.white,
-      fontSize: theme.typography.caption.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.caption.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       overflow: 'hidden',
       textOverflow: 'ellipsis',
       whiteSpace: 'nowrap',
@@ -123,7 +111,7 @@ export const useStocksStyles = () => {
       ...commonStyles.backgroundColor(themeColors.grey2),
       cursor: 'pointer',
       transition: 'all 0.2s ease',
-      minHeight: '80px',
+      minHeight: theme.spacing(10), // 80px
       ...commonStyles.padding(1),
       ...commonStyles.borderRadius(1),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
@@ -141,13 +129,11 @@ export const useStocksStyles = () => {
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       ...commonStyles.padding(3),
-      minHeight: '100px',
+      minHeight: theme.spacing(12.5), // 100px
     },
     emptyStateText: {
       color: themeColors.textSecondary,
-      fontSize: theme.typography.body2.fontSize as string,
-      fontFamily: theme.typography.fontFamily,
-      fontWeight: theme.typography.body2.fontWeight as number,
+      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
   };
 };

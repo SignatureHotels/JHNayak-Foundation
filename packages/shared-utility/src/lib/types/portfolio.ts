@@ -437,3 +437,53 @@ export const IndustryAverageMetricValuesSchema = {
 export type IndustryAverageMetricValues = FromSchema<
   typeof IndustryAverageMetricValuesSchema
 >;
+
+/**
+ * Schema for updating portfolio stock quantity
+ * Uses portfolio_id + stock_id as composite key (since view doesn't have portfolio_stock_id)
+ */
+export const UpdatePortfolioStockQuantityRequestSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['quantity'],
+  properties: {
+    quantity: {
+      type: 'number',
+      minimum: 0,
+    },
+  },
+} as const;
+
+export type UpdatePortfolioStockQuantityRequest = FromSchema<
+  typeof UpdatePortfolioStockQuantityRequestSchema
+>;
+
+/**
+ * Response schema for portfolio stock quantity update
+ * Returns the updated record from portfolio_stocks table
+ */
+export const UpdatePortfolioStockQuantityResponseSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_stock_id: {
+      type: 'integer',
+    },
+    portfolio_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    quantity: {
+      type: 'number',
+    },
+    last_updated: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type UpdatePortfolioStockQuantityResponse = FromSchema<
+  typeof UpdatePortfolioStockQuantityResponseSchema
+>;

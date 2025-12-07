@@ -1,4 +1,4 @@
-import { Box, CircularProgress, CircularProgressProps } from '@mui/material';
+import { Box, CircularProgress, CircularProgressProps, useTheme } from '@mui/material';
 import { useLoadingFallbackPageStyles } from './LoadingFallbackPage.styles';
 
 interface LoadingFallbackPageProps {
@@ -7,13 +7,15 @@ interface LoadingFallbackPageProps {
 }
 
 const LoadingFallbackPage = ({
-  minHeight = '400px',
+  minHeight,
   size = 'large',
 }: LoadingFallbackPageProps = {}) => {
+  const theme = useTheme();
   const styles = useLoadingFallbackPageStyles();
+  const defaultMinHeight = minHeight ?? theme.spacing(50); // 400px
 
   return (
-    <Box sx={styles.container(minHeight)}>
+    <Box sx={styles.container(defaultMinHeight)}>
       <CircularProgress size={size} />
     </Box>
   );

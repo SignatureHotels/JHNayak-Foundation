@@ -31,12 +31,12 @@ const EarningsForecast = ({
         <Box sx={styles.separator} />
         <Box sx={styles.estimatesContainer}>
           <Box sx={styles.estimateButton}>
-            <Typography sx={styles.estimateValue}>
+            <Typography variant="body2" sx={styles.estimateValue}>
               {formatCurrencyBillion(revenueEstimate)} ({COMPONENT_LABELS.EST})
             </Typography>
           </Box>
           <Box sx={styles.estimateButton}>
-            <Typography sx={styles.estimateValue}>
+            <Typography variant="body2" sx={styles.estimateValue}>
               {formatCurrency(epsEstimate, 2)} ({COMPONENT_LABELS.EST})
             </Typography>
           </Box>

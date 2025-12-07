@@ -21,7 +21,7 @@ const Header = () => {
   };
 
   const leftComponent = (
-    <Typography sx={styles.title}>
+    <Typography variant="h4" sx={styles.title}>
       {COMPONENT_LABELS.RESEARCH_COPILOT}
     </Typography>
   );

@@ -13,7 +13,7 @@ const WordCloudHeader = ({ onCopy }: WordCloudHeaderProps) => {
 
   return (
     <Box sx={styles.header}>
-      <Typography sx={styles.headerTitle}>
+      <Typography variant="h6" sx={styles.headerTitle}>
         {COMPONENT_LABELS.WORD_CLOUD}
       </Typography>
       <IconButton sx={styles.copyButton} onClick={onCopy} size="small">

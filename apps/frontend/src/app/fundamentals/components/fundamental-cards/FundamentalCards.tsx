@@ -10,12 +10,18 @@ const FundamentalCards = () => {
     <Box sx={styles.cardsRow}>
       {fundamentalCardsData.cards.map((card, index) => (
         <CardLayout key={index} variant="black" sx={styles.card}>
-          <Typography sx={styles.cardTitle}>{card.title}</Typography>
+          <Typography variant="h6" sx={styles.cardTitle}>
+            {card.title}
+          </Typography>
           <Box sx={styles.metricsContainer}>
             {card.metrics.map((metric, metricIndex) => (
               <Box key={metricIndex} sx={styles.metricRow}>
-                <Typography sx={styles.metricLabel}>{metric.label}</Typography>
-                <Typography sx={styles.metricValue}>{metric.value}</Typography>
+                <Typography variant="body2" sx={styles.metricLabel}>
+                  {metric.label}
+                </Typography>
+                <Typography variant="body2" sx={styles.metricValue}>
+                  {metric.value}
+                </Typography>
               </Box>
             ))}
           </Box>

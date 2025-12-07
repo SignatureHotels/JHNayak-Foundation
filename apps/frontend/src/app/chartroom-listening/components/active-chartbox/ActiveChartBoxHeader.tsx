@@ -15,12 +15,12 @@ const ActiveChartBoxHeader = ({ totalComments }: ActiveChartBoxHeaderProps) => {
     <Box sx={styles.header}>
       <Box sx={styles.headerLeft}>
         <Icon path={COMPONENT_ICONS.CHAT} size={1} color={themeColors.white} />
-        <Typography sx={styles.headerTitle}>
+        <Typography variant="body2" sx={styles.headerTitle}>
           {COMPONENT_LABELS.ACTIVE_CHATBOX}
         </Typography>
       </Box>
       <Box sx={styles.headerRight}>
-        <Typography sx={styles.commentsCount}>
+        <Typography variant="body2" sx={styles.commentsCount}>
           {totalComments} {COMPONENT_LABELS.COMMENTS}
         </Typography>
         <Box sx={styles.separator} />

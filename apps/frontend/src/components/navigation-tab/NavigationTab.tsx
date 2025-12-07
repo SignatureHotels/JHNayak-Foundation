@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react';
-import { Box, Button } from '@mui/material';
+import { Box, Button, useTheme } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
 import CommonContainer from '../common-container/CommonContainer';
 import { useNavigationTabStyles } from './NavigationTab.styles';
@@ -17,6 +17,7 @@ const routes = [
 ];
 
 const NavigationTab = () => {
+  const theme = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const styles = useNavigationTabStyles();
@@ -85,7 +86,10 @@ const NavigationTab = () => {
           {isResearchCopilot && (
             <Suspense
               fallback={
-                <LoadingFallbackComponents minHeight="48px" size="small" />
+                <LoadingFallbackComponents
+                  minHeight={theme.spacing(6)}
+                  size="small"
+                />
               }
             >
               <UserRevenue />

@@ -26,22 +26,22 @@ const StockInsightsRightCard = ({ stockId, ticker, stockData }: StockInsightsRig
     <Box sx={styles.rightCard}>
       <Box sx={styles.currencySection}>
         <Box sx={styles.currencyRow}>
-          <Typography sx={styles.currencyLabel}>
+          <Typography variant="body2" sx={styles.currencyLabel}>
             {COMPONENT_LABELS.CURRENCY_HKD}
           </Typography>
-          <Typography sx={styles.currencyValueRed}>{formatCurrency(hkdPrice)}</Typography>
+          <Typography variant="body2" sx={styles.currencyValueRed}>{formatCurrency(hkdPrice)}</Typography>
         </Box>
         <Box sx={styles.currencyRow}>
-          <Typography sx={styles.currencyLabel}>
+          <Typography variant="body2" sx={styles.currencyLabel}>
             {COMPONENT_LABELS.CURRENCY_USD}
           </Typography>
-          <Typography sx={styles.currencyValue}>{formatCurrency(usdPrice1)}</Typography>
+          <Typography variant="body2" sx={styles.currencyValue}>{formatCurrency(usdPrice1)}</Typography>
         </Box>
         <Box sx={styles.currencyRow}>
-          <Typography sx={styles.currencyLabel}>
+          <Typography variant="body2" sx={styles.currencyLabel}>
             {COMPONENT_LABELS.CURRENCY_USD}
           </Typography>
-          <Typography sx={styles.currencyValue}>{formatCurrency(usdPrice2)}</Typography>
+          <Typography variant="body2" sx={styles.currencyValue}>{formatCurrency(usdPrice2)}</Typography>
         </Box>
       </Box>
     </Box>

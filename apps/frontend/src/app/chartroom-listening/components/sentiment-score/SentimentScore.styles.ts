@@ -79,16 +79,23 @@ export const useSentimentChartStyles = () => {
     },
     getLegendLine: (color: string, isDashed: boolean) => ({
       width: theme.spacing(3),
-      height: '2px',
+      height: theme.spacing(0.25), // 2px
       backgroundColor: 'transparent',
-      borderTop: isDashed ? `2px dashed ${color}` : `2px solid ${color}`,
+      borderTop: isDashed
+        ? `${theme.spacing(0.25)} dashed ${color}`
+        : `${theme.spacing(0.25)} solid ${color}`,
       borderBottom: 'none',
     }),
     legendText: {
-      fontSize: (theme.typography.body2.fontSize || '12px') as string,
+      // fontSize and fontWeight handled by Typography variant="body2"
       color: themeColors.white,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
     },
+    loadingText: {
+      color: themeColors.white,
+      // fontSize and fontWeight handled by Typography variant="body2"
+    },
+    tooltipBorderRadius: theme.spacing(1.5), // 12px
+    tooltipPadding: `${theme.spacing(1)} ${theme.spacing(1.5)}`, // 8px 12px
     annotationsContainer: {
       position: 'absolute' as const,
       top: 0,
@@ -103,24 +110,24 @@ export const useSentimentChartStyles = () => {
     },
     getEventMarker: (color: string) => ({
       position: 'absolute' as const,
-      width: '8px',
-      height: '8px',
+      width: theme.spacing(1), // 8px
+      height: theme.spacing(1), // 8px
       borderRadius: '50%',
       backgroundColor: color,
-      border: `2px solid ${color}`,
+      border: `${theme.spacing(0.25)} solid ${color}`, // 2px
       transform: 'translate(-50%, -50%)',
       cursor: 'pointer',
       zIndex: 5,
     }),
     getEventLine: (color: string, isHigh: boolean) => ({
       position: 'absolute' as const,
-      width: '2px',
+      width: theme.spacing(0.25), // 2px
       backgroundColor: color,
       transform: 'translateX(-50%)',
       opacity: 0,
       transition: 'opacity 0.2s ease-in-out',
-      height: '60px',
-      top: isHigh ? '-30px' : '4px',
+      height: theme.spacing(7.5), // 60px
+      top: isHigh ? theme.spacing(-3.75) : theme.spacing(0.5), // -30px : 4px
     }),
     eventLineVisible: {
       opacity: 1,
@@ -131,8 +138,7 @@ export const useSentimentChartStyles = () => {
       color: themeColors.white,
       padding: theme.spacing(0.5, 1),
       ...commonStyles.borderRadius(0.5),
-      fontSize: (theme.typography.body2.fontSize || '11px') as string,
-      fontWeight: (theme.typography.button.fontWeight || 500) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       transform: isHigh ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
       marginBottom: isHigh ? theme.spacing(0.5) : 0,
       marginTop: isHigh ? 0 : theme.spacing(0.5),
@@ -141,7 +147,7 @@ export const useSentimentChartStyles = () => {
       opacity: 0,
       visibility: 'hidden' as const,
       transition: 'opacity 0.2s ease-in-out, visibility 0.2s ease-in-out',
-      top: isHigh ? '-90px' : '70px',
+      top: isHigh ? theme.spacing(-11.25) : theme.spacing(8.75), // -90px : 70px
     }),
     eventAnnotationVisible: {
       opacity: 1,
@@ -167,13 +173,11 @@ export const useSentimentChartStyles = () => {
       },
     }),
     eventLabel: {
-      fontSize: (theme.typography.body2.fontSize || '10px') as string,
-      fontWeight: (theme.typography.h6.fontWeight || 600) as number,
+      // fontSize handled by Typography variant, fontWeight handled by Typography
       ...commonStyles.mb(0.25),
     },
     eventDescription: {
-      fontSize: (theme.typography.body2.fontSize || '9px') as string,
-      fontWeight: (theme.typography.body2.fontWeight || 400) as number,
+      // fontSize and fontWeight handled by Typography variant="body2"
       opacity: 0.9,
     },
   };
@@ -194,15 +198,15 @@ export const useChartModalStyles = () => {
       },
       // Transparent scrollbar
       '& ::-webkit-scrollbar': {
-        width: '8px',
-        height: '8px',
+        width: theme.spacing(1), // 8px
+        height: theme.spacing(1), // 8px
       },
       '& ::-webkit-scrollbar-track': {
         background: 'transparent',
       },
       '& ::-webkit-scrollbar-thumb': {
         background: alpha(themeColors.white, 0.2),
-        borderRadius: '4px',
+        borderRadius: theme.spacing(0.5), // 4px
         '&:hover': {
           background: alpha(themeColors.white, 0.3),
         },
@@ -222,15 +226,15 @@ export const useChartModalStyles = () => {
       overflow: 'hidden',
       // Transparent scrollbar for paper
       '& ::-webkit-scrollbar': {
-        width: '8px',
-        height: '8px',
+        width: theme.spacing(1), // 8px
+        height: theme.spacing(1), // 8px
       },
       '& ::-webkit-scrollbar-track': {
         background: 'transparent',
       },
       '& ::-webkit-scrollbar-thumb': {
         background: alpha(themeColors.white, 0.2),
-        borderRadius: '4px',
+        borderRadius: theme.spacing(0.5), // 4px
         '&:hover': {
           background: alpha(themeColors.white, 0.3),
         },
@@ -245,15 +249,15 @@ export const useChartModalStyles = () => {
         padding: 0,
         // Transparent scrollbar
         '& ::-webkit-scrollbar': {
-          width: '8px',
-          height: '8px',
+          width: theme.spacing(1), // 8px
+          height: theme.spacing(1), // 8px
         },
         '& ::-webkit-scrollbar-track': {
           background: 'transparent',
         },
         '& ::-webkit-scrollbar-thumb': {
           background: alpha(themeColors.white, 0.2),
-          borderRadius: '4px',
+          borderRadius: theme.spacing(0.5), // 4px
           '&:hover': {
             background: alpha(themeColors.white, 0.3),
           },
@@ -276,15 +280,15 @@ export const useChartModalStyles = () => {
       minHeight: '80vh',
       // Transparent scrollbar
       '& ::-webkit-scrollbar': {
-        width: '8px',
-        height: '8px',
+        width: theme.spacing(1), // 8px
+        height: theme.spacing(1), // 8px
       },
       '& ::-webkit-scrollbar-track': {
         background: 'transparent',
       },
       '& ::-webkit-scrollbar-thumb': {
         background: alpha(themeColors.white, 0.2),
-        borderRadius: '4px',
+        borderRadius: theme.spacing(0.5), // 4px
         '&:hover': {
           background: alpha(themeColors.white, 0.3),
         },
@@ -321,15 +325,15 @@ export const useChartModalStyles = () => {
       ...commonStyles.backgroundColor(themeColors.black),
       // Transparent scrollbar
       '& ::-webkit-scrollbar': {
-        width: '8px',
-        height: '8px',
+        width: theme.spacing(1), // 8px
+        height: theme.spacing(1), // 8px
       },
       '& ::-webkit-scrollbar-track': {
         background: 'transparent',
       },
       '& ::-webkit-scrollbar-thumb': {
         background: alpha(themeColors.white, 0.2),
-        borderRadius: '4px',
+        borderRadius: theme.spacing(0.5), // 4px
         '&:hover': {
           background: alpha(themeColors.white, 0.3),
         },

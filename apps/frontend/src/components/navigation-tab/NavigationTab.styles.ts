@@ -31,9 +31,7 @@ export const useNavigationTabStyles = () => {
       position: 'relative' as const,
       minWidth: 'auto',
       textTransform: 'none' as const,
-      fontSize: (theme.typography.body1.fontSize || '16px') as string,
-      fontWeight: (theme.typography.body1.fontWeight || 400) as number,
-      fontFamily: (theme.typography.fontFamily || 'Golos Text, sans-serif') as string,
+      // fontSize, fontWeight, and fontFamily handled by Button component (Typography variant="body1")
       '&:hover': {
         backgroundColor: alpha(themeColors.white, 0.05),
       },
@@ -47,7 +45,7 @@ export const useNavigationTabStyles = () => {
         bottom: theme.spacing(-2),
         left: -1,
         right: -1,
-        height: '2px',
+        height: theme.spacing(0.25), // 2px
         backgroundColor: themeColors.lightBlue,
         borderRadius: '0 0 2px 2px',
       },
