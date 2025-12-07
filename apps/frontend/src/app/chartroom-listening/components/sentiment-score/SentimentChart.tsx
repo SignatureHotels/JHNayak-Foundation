@@ -137,7 +137,7 @@ const SentimentChart = ({
 
     // Add all price data points with their actual timestamps (captured_at)
     // If timestamp matches exactly with sentiment, merge; otherwise create new entry
-    filteredPrice.forEach((item: StocksPriceDataHistory) => {
+    validPrice.forEach((item: StocksPriceDataHistory) => {
       if (!item.captured_at) return;
       const timestamp = item.captured_at;
       const existing = dataMap.get(timestamp);
@@ -206,8 +206,8 @@ const SentimentChart = ({
     stockId,
     sentimentData,
     priceData,
-    timeFilter,
-    reactionFilter,
+    startDate,
+    endDate,
     isLoadingSentiment,
     isLoadingPrice,
   ]);
