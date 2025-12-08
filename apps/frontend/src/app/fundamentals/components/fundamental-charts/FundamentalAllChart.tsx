@@ -177,16 +177,15 @@ const FundamentalChart = ({
   data,
   year,
 }: FundamentalChartProps) => {
-  // Get stockId for API calls (hooks must be called unconditionally)
+  // Get stockId for API calls
   const { stockId } = useStockFromTicker();
 
-  // Fetch API data for valuation chart (always call hook, even if not used)
+  // Fetch API data only for the currently displayed chart
   const { data: valuationApiData, isLoading: isLoadingValuation } =
-    useStocksValuationTrendAnalysis(stockId);
+    useStocksValuationTrendAnalysis(stockId, chartType === 'valuation');
 
-  // Fetch API data for price chart (always call hook, even if not used)
   const { data: priceApiData, isLoading: isLoadingPrice } =
-    useStocksPriceTrendAnalysis(stockId);
+    useStocksPriceTrendAnalysis(stockId, chartType === 'price');
 
   // Transform valuation API data to chart format
   const valuationChartData = useMemo(() => {
