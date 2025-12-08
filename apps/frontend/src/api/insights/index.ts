@@ -1,0 +1,52 @@
+import { AxiosInstance } from 'axios';
+import { getStocksIndicators, getInstrumentPrices, getForexRates, getBenchmarkHistory, getInstrumentCorrelationMatrixLatest, getStockVsBenchmarkVolatility, getStocksUpcomingEvents, getStocksDriverAnalysis, getStocksInsightsAiSummary } from './insights';
+import { INSIGHTS_QUERY_KEYS } from './query-constants';
+
+export const insightsQueries = {
+  stocksIndicators: (stockId: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCKS_INDICATORS(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksIndicators(apiClient, stockId),
+  }),
+  instrumentPrices: (instrumentId: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.INSTRUMENT_PRICES(instrumentId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getInstrumentPrices(apiClient, instrumentId),
+  }),
+  forexRates: () => ({
+    queryKey: INSIGHTS_QUERY_KEYS.FOREX_RATES(),
+    queryFn: (apiClient: AxiosInstance) =>
+      getForexRates(apiClient),
+  }),
+  benchmarkHistory: (benchmarkId: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.BENCHMARK_HISTORY(benchmarkId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getBenchmarkHistory(apiClient, benchmarkId),
+  }),
+  instrumentCorrelationMatrixLatest: () => ({
+    queryKey: INSIGHTS_QUERY_KEYS.INSTRUMENT_CORRELATION_MATRIX_LATEST(),
+    queryFn: (apiClient: AxiosInstance) =>
+      getInstrumentCorrelationMatrixLatest(apiClient),
+  }),
+  stockVsBenchmarkVolatility: (stockId: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCK_VS_BENCHMARK_VOLATILITY(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStockVsBenchmarkVolatility(apiClient, stockId),
+  }),
+  stocksUpcomingEvents: (stockId: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCKS_UPCOMING_EVENTS(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksUpcomingEvents(apiClient, stockId),
+  }),
+  stocksDriverAnalysis: (stockId: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCKS_DRIVER_ANALYSIS(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksDriverAnalysis(apiClient, stockId),
+  }),
+  stocksInsightsAiSummary: (stockId: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCKS_INSIGHTS_AI_SUMMARY(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksInsightsAiSummary(apiClient, stockId),
+  }),
+};
+

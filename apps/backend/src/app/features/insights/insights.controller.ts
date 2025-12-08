@@ -1,0 +1,68 @@
+import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import { InsightsService } from './insights.service';
+import { StocksIndicators, InstrumentPrices, ForexRates, BenchmarkHistory, InstrumentCorrelationMatrixLatest, StockVsBenchmarkVolatility, StocksUpcomingEvents, StocksDriverAnalysis, StocksInsightsAiSummary } from '@ef-workspace/shared-utility';
+
+@Controller('insights')
+export class InsightsController {
+  constructor(private readonly insightsService: InsightsService) {}
+
+  @Get('stocks-indicators/:stockId')
+  async getStocksIndicators(
+    @Param('stockId', ParseIntPipe) stockId: number
+  ): Promise<StocksIndicators[]> {
+    return this.insightsService.getStocksIndicators(stockId);
+  }
+
+  @Get('instrument-prices/:instrumentId')
+  async getInstrumentPrices(
+    @Param('instrumentId', ParseIntPipe) instrumentId: number
+  ): Promise<InstrumentPrices[]> {
+    return this.insightsService.getInstrumentPrices(instrumentId);
+  }
+
+  @Get('forex-rates')
+  async getForexRates(): Promise<ForexRates[]> {
+    return this.insightsService.getForexRates();
+  }
+
+  @Get('benchmark-history/:benchmarkId')
+  async getBenchmarkHistory(
+    @Param('benchmarkId', ParseIntPipe) benchmarkId: number
+  ): Promise<BenchmarkHistory[]> {
+    return this.insightsService.getBenchmarkHistory(benchmarkId);
+  }
+
+  @Get('instrument-correlation-matrix-latest')
+  async getInstrumentCorrelationMatrixLatest(): Promise<InstrumentCorrelationMatrixLatest[]> {
+    return this.insightsService.getInstrumentCorrelationMatrixLatest();
+  }
+
+  @Get('stock-vs-benchmark-volatility/:stockId')
+  async getStockVsBenchmarkVolatility(
+    @Param('stockId', ParseIntPipe) stockId: number
+  ): Promise<StockVsBenchmarkVolatility[]> {
+    return this.insightsService.getStockVsBenchmarkVolatility(stockId);
+  }
+
+  @Get('stocks-upcoming-events/:stockId')
+  async getStocksUpcomingEvents(
+    @Param('stockId', ParseIntPipe) stockId: number
+  ): Promise<StocksUpcomingEvents[]> {
+    return this.insightsService.getStocksUpcomingEvents(stockId);
+  }
+
+  @Get('stocks-driver-analysis/:stockId')
+  async getStocksDriverAnalysis(
+    @Param('stockId', ParseIntPipe) stockId: number
+  ): Promise<StocksDriverAnalysis[]> {
+    return this.insightsService.getStocksDriverAnalysis(stockId);
+  }
+
+  @Get('stocks-insights-ai-summary/:stockId')
+  async getStocksInsightsAiSummary(
+    @Param('stockId', ParseIntPipe) stockId: number
+  ): Promise<StocksInsightsAiSummary | null> {
+    return this.insightsService.getStocksInsightsAiSummary(stockId);
+  }
+}
+

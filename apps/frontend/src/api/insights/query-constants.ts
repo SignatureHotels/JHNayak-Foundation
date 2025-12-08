@@ -1,0 +1,46 @@
+export const INSIGHTS_QUERY_KEYS = {
+  STOCKS_INDICATORS: (stockId: number) => [
+    'insights',
+    'stocks-indicators',
+    stockId,
+  ],
+  INSTRUMENT_PRICES: (instrumentId: number) => [
+    'insights',
+    'instrument-prices',
+    instrumentId,
+  ],
+  FOREX_RATES: () => [
+    'insights',
+    'forex-rates',
+  ],
+  BENCHMARK_HISTORY: (benchmarkId: number) => [
+    'insights',
+    'benchmark-history',
+    benchmarkId,
+  ],
+  INSTRUMENT_CORRELATION_MATRIX_LATEST: () => [
+    'insights',
+    'instrument-correlation-matrix-latest',
+  ],
+  STOCK_VS_BENCHMARK_VOLATILITY: (stockId: number) => [
+    'insights',
+    'stock-vs-benchmark-volatility',
+    stockId,
+  ],
+  STOCKS_UPCOMING_EVENTS: (stockId: number) => [
+    'insights',
+    'stocks-upcoming-events',
+    stockId,
+  ],
+  STOCKS_DRIVER_ANALYSIS: (stockId: number) => [
+    'insights',
+    'stocks-driver-analysis',
+    stockId,
+  ],
+  STOCKS_INSIGHTS_AI_SUMMARY: (stockId: number) => [
+    'insights',
+    'stocks-insights-ai-summary',
+    stockId,
+  ],
+};
+
