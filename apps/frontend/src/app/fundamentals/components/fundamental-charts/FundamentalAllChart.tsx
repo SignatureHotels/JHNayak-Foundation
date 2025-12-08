@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useCallback } from 'react';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import {
@@ -17,6 +17,8 @@ import { FilterPeriod } from '../../utils/period-mapping';
 import {
   filterChartDataByYearRange,
   filterBarChartDataByYearRange,
+  filterGroupedBarChartDataByYearRange,
+  filterStackedBarChartDataByYearRange,
 } from '../../utils/transform-chart-data';
 import { transformValuationChartData } from '../../utils/valuation-transform-chart-data';
 import { transformPriceChartData } from '../../utils/price-transform-chart-data';
@@ -24,6 +26,13 @@ import { transformNetIncomeChartData } from '../../utils/net-income-transform-ch
 import { transformEpsChartData } from '../../utils/eps-transform-chart-data';
 import { transformRevenueChartData } from '../../utils/revenue-transform-chart-data';
 import { transformEbitdaChartData } from '../../utils/ebitda-transform-chart-data';
+import { transformReturnOfCapitalChartData } from '../../utils/return-capital-transform-chart-data';
+import { transformSharesOutstandingChartData } from '../../utils/shares-outstanding-transform-chart-data';
+import { transformCashDebtChartData } from '../../utils/cash-debt-transform-chart-data';
+import { transformRatiosChartData } from '../../utils/ratios-transform-chart-data';
+import { transformFreeCashFlowChartData } from '../../utils/free-cash-flow-transform-chart-data';
+import { transformPriceToEarningChartData } from '../../utils/price-to-earning-transform-chart-data';
+import { transformRevenueBySegmentChartData } from '../../utils/revenue-by-segment-transform-chart-data';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useStocksValuationTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksValuationTrendAnalysis';
 import { useStocksPriceTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksPriceTrendAnalysis';
@@ -31,6 +40,14 @@ import { useStocksNetIncomeTrendAnalysis } from '../../../../api-hooks/fundament
 import { useStocksEpsTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksEpsTrendAnalysis';
 import { useStocksRevenueTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksRevenueTrendAnalysis';
 import { useStocksEbitdaTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksEbitdaTrendAnalysis';
+import { useStocksPriceDataLatest } from '../../../../api-hooks/fundamentals/useStocksPriceDataLatest';
+import { useStocksReturnOfCapitalTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksReturnOfCapitalTrendAnalysis';
+import { useStocksSharesOutstandingTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksSharesOutstandingTrendAnalysis';
+import { useStocksCashDebtTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksCashDebtTrendAnalysis';
+import { useStocksRatiosTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksRatiosTrendAnalysis';
+import { useStocksFreeCashFlowTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksFreeCashFlowTrendAnalysis';
+import { useStocksPriceToEarningTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksPriceToEarningTrendAnalysis';
+import { useStocksRevenueBySegmentTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksRevenueBySegmentTrendAnalysis';
 
 // Import all mock data
 // import { priceChartData } from '../../mock-data/price-chart-data'; // Commented out to use real API data
@@ -39,12 +56,10 @@ import { useStocksEbitdaTrendAnalysis } from '../../../../api-hooks/fundamentals
 // import { epsChartData } from '../../mock-data/eps-chart-data'; // Commented out to use real API data
 // import { revenueChartData } from '../../mock-data/revenue-chart-data'; // Commented out to use real API data
 // import { ebidtaChartData } from '../../mock-data/ebidta-chart-data'; // Commented out to use real API data
-import { freeCashFlowChartData } from '../../mock-data/free-cash-flow-chart-data';
 import { cashDebtChartData } from '../../mock-data/cash-debt-chart-data';
 import { revenueBySegmentChartData } from '../../mock-data/revenue-by-segment-chart-data';
-import { returnCapitalChartData } from '../../mock-data/return-capital-chart-data';
-import { sharesOutstandingChartData } from '../../mock-data/shares-outstanding-chart-data';
-import { ratiosChartData } from '../../mock-data/ratios-chart-data';
+// import { returnCapitalChartData } from '../../mock-data/return-capital-chart-data'; // Commented out to use real API data
+// import { sharesOutstandingChartData } from '../../mock-data/shares-outstanding-chart-data'; // Commented out to use real API data
 import { dividendChartData } from '../../mock-data/dividend-chart-data';
 
 export type ChartType =
@@ -60,6 +75,7 @@ export type ChartType =
   | 'returnCapital'
   | 'share'
   | 'ratio'
+  | 'priceToEarning'
   | 'dividend';
 
 type ChartBaseType =
@@ -139,8 +155,12 @@ const chartConfigs: Record<ChartType, ChartConfig> = {
   },
   freeCashFlow: {
     label: COMPONENT_LABELS.FREE_CASH_FLOW,
-    baseType: 'bar',
-    defaultData: freeCashFlowChartData,
+    baseType: 'line',
+    defaultData: {
+      currentPrice: 0,
+      priceChange: 0,
+      chartData: [],
+    },
     color: themeColors.lightBlue,
   },
   eps: {
@@ -168,20 +188,44 @@ const chartConfigs: Record<ChartType, ChartConfig> = {
   returnCapital: {
     label: COMPONENT_LABELS.RETURN_OF_CAPITAL,
     baseType: 'groupedBar',
-    defaultData: returnCapitalChartData,
+    // defaultData: returnCapitalChartData, // Commented out to use real API data
+    defaultData: {
+      currentValue: 0,
+      valueChange: 0,
+      chartData: [],
+    },
     color: themeColors.lightBlue,
   },
   share: {
     label: COMPONENT_LABELS.SHARES_OUTSTANDING,
     baseType: 'groupedBar',
-    defaultData: sharesOutstandingChartData,
+    // defaultData: sharesOutstandingChartData, // Commented out to use real API data
+    defaultData: {
+      currentValue: 0,
+      valueChange: 0,
+      chartData: [],
+    },
     color: themeColors.lightBlue,
   },
   ratio: {
     label: COMPONENT_LABELS.RATIOS,
     baseType: 'groupedBar',
-    defaultData: ratiosChartData,
+    defaultData: {
+      currentValue: 0,
+      valueChange: 0,
+      chartData: [],
+    },
     color: themeColors.lightBlue,
+  },
+  priceToEarning: {
+    label: 'Price To Earning',
+    baseType: 'line',
+    defaultData: {
+      currentPrice: 0,
+      priceChange: 0,
+      chartData: [],
+    },
+    color: themeColors.green,
   },
   dividend: {
     label: COMPONENT_LABELS.DIVIDEND,
@@ -200,6 +244,9 @@ interface FundamentalChartProps {
     | StackedBarChartData
     | RevenueBySegmentData;
   year?: number;
+  ratioMetric?: string;
+  freeCashFlowMetric?: string;
+  priceToEarningMetric?: string;
 }
 
 const FundamentalChart = ({
@@ -207,28 +254,109 @@ const FundamentalChart = ({
   selectedPeriod,
   data,
   year,
+  ratioMetric,
+  freeCashFlowMetric,
+  priceToEarningMetric,
 }: FundamentalChartProps) => {
   // Get stockId for API calls
   const { stockId } = useStockFromTicker();
 
   // Fetch API data only for the currently displayed chart
-  const { data: valuationApiData, isLoading: isLoadingValuation } =
-    useStocksValuationTrendAnalysis(stockId, chartType === 'valuation');
+  const {
+    data: valuationApiData,
+    isLoading: isLoadingValuation,
+    ref: valuationRef,
+  } = useStocksValuationTrendAnalysis(stockId, chartType === 'valuation');
 
-  const { data: priceApiData, isLoading: isLoadingPrice } =
-    useStocksPriceTrendAnalysis(stockId, chartType === 'price');
+  const {
+    data: priceApiData,
+    isLoading: isLoadingPrice,
+    ref: priceRef,
+  } = useStocksPriceTrendAnalysis(stockId, chartType === 'price');
 
-  const { data: netIncomeApiData, isLoading: isLoadingNetIncome } =
-    useStocksNetIncomeTrendAnalysis(stockId, chartType === 'income');
+  // Fetch latest price data for header values (current price and percentage change)
+  const {
+    data: priceDataLatest,
+    isLoading: isLoadingPriceLatest,
+    ref: priceLatestRef,
+  } = useStocksPriceDataLatest(stockId, chartType === 'price');
 
-  const { data: epsApiData, isLoading: isLoadingEps } =
-    useStocksEpsTrendAnalysis(stockId, chartType === 'eps');
+  const {
+    data: netIncomeApiData,
+    isLoading: isLoadingNetIncome,
+    ref: netIncomeRef,
+  } = useStocksNetIncomeTrendAnalysis(stockId, chartType === 'income');
 
-  const { data: revenueApiData, isLoading: isLoadingRevenue } =
-    useStocksRevenueTrendAnalysis(stockId, chartType === 'revenue');
+  const {
+    data: epsApiData,
+    isLoading: isLoadingEps,
+    ref: epsRef,
+  } = useStocksEpsTrendAnalysis(stockId, chartType === 'eps');
 
-  const { data: ebitdaApiData, isLoading: isLoadingEbitda } =
-    useStocksEbitdaTrendAnalysis(stockId, chartType === 'ebidta');
+  const {
+    data: revenueApiData,
+    isLoading: isLoadingRevenue,
+    ref: revenueRef,
+  } = useStocksRevenueTrendAnalysis(stockId, chartType === 'revenue');
+
+  const {
+    data: ebitdaApiData,
+    isLoading: isLoadingEbitda,
+    ref: ebitdaRef,
+  } = useStocksEbitdaTrendAnalysis(stockId, chartType === 'ebidta');
+
+  const {
+    data: returnOfCapitalApiData,
+    isLoading: isLoadingReturnOfCapital,
+    ref: returnCapitalRef,
+  } = useStocksReturnOfCapitalTrendAnalysis(
+    stockId,
+    chartType === 'returnCapital'
+  );
+
+  const {
+    data: sharesOutstandingApiData,
+    isLoading: isLoadingSharesOutstanding,
+    ref: sharesOutstandingRef,
+  } = useStocksSharesOutstandingTrendAnalysis(stockId, chartType === 'share');
+
+  const {
+    data: cashDebtApiData,
+    isLoading: isLoadingCashDebt,
+    ref: cashDebtRef,
+  } = useStocksCashDebtTrendAnalysis(stockId);
+
+  const {
+    data: ratiosApiData,
+    isLoading: isLoadingRatios,
+    ref: ratiosRef,
+  } = useStocksRatiosTrendAnalysis(stockId, ratioMetric, chartType === 'ratio');
+
+  const {
+    data: freeCashFlowApiData,
+    isLoading: isLoadingFreeCashFlow,
+    ref: freeCashFlowRef,
+  } = useStocksFreeCashFlowTrendAnalysis(
+    stockId,
+    freeCashFlowMetric,
+    chartType === 'freeCashFlow'
+  );
+
+  const {
+    data: priceToEarningApiData,
+    isLoading: isLoadingPriceToEarning,
+    ref: priceToEarningRef,
+  } = useStocksPriceToEarningTrendAnalysis(
+    stockId,
+    priceToEarningMetric,
+    chartType === 'priceToEarning'
+  );
+
+  const { data: revenueBySegmentApiData, ref: revenueBySegmentRef } =
+    useStocksRevenueBySegmentTrendAnalysis(
+      stockId,
+      chartType === 'revenueBySegment'
+    );
 
   // Transform valuation API data to chart format
   const valuationChartData = useMemo(() => {
@@ -241,10 +369,26 @@ const FundamentalChart = ({
   // Transform price API data to chart format
   const priceChartData = useMemo(() => {
     if (chartType === 'price' && priceApiData) {
-      return transformPriceChartData(priceApiData, selectedPeriod);
+      const transformedData = transformPriceChartData(
+        priceApiData,
+        selectedPeriod
+      );
+
+      // Override header values with latest price data if available
+      if (transformedData && priceDataLatest) {
+        return {
+          ...transformedData,
+          currentPrice:
+            priceDataLatest.price_usd || transformedData.currentPrice,
+          priceChange:
+            priceDataLatest.day_price_change_pct || transformedData.priceChange,
+        };
+      }
+
+      return transformedData;
     }
     return null;
-  }, [chartType, priceApiData, selectedPeriod]);
+  }, [chartType, priceApiData, selectedPeriod, priceDataLatest]);
 
   // Transform net income API data to chart format
   const netIncomeChartData = useMemo(() => {
@@ -278,6 +422,128 @@ const FundamentalChart = ({
     return null;
   }, [chartType, ebitdaApiData, selectedPeriod]);
 
+  // Transform return of capital API data to chart format
+  const returnOfCapitalChartData = useMemo(() => {
+    if (chartType === 'returnCapital' && returnOfCapitalApiData) {
+      return transformReturnOfCapitalChartData(
+        returnOfCapitalApiData,
+        selectedPeriod
+      );
+    }
+    return null;
+  }, [chartType, returnOfCapitalApiData, selectedPeriod]);
+
+  const sharesOutstandingChartData = useMemo(() => {
+    if (chartType === 'share' && sharesOutstandingApiData) {
+      return transformSharesOutstandingChartData(
+        sharesOutstandingApiData,
+        selectedPeriod
+      );
+    }
+    return null;
+  }, [chartType, sharesOutstandingApiData, selectedPeriod]);
+
+  const ratiosChartData = useMemo(() => {
+    if (chartType === 'ratio') {
+      return transformRatiosChartData(
+        ratiosApiData,
+        selectedPeriod,
+        ratioMetric
+      );
+    }
+    return null;
+  }, [chartType, ratiosApiData, selectedPeriod, ratioMetric]);
+
+  const cashDebtChartData = useMemo(() => {
+    if (chartType === 'cashDepth' && cashDebtApiData) {
+      return transformCashDebtChartData(cashDebtApiData, selectedPeriod);
+    }
+    return null;
+  }, [chartType, cashDebtApiData, selectedPeriod]);
+
+  const freeCashFlowChartData = useMemo(() => {
+    if (chartType === 'freeCashFlow' && freeCashFlowApiData) {
+      return transformFreeCashFlowChartData(
+        freeCashFlowApiData,
+        selectedPeriod,
+        freeCashFlowMetric
+      );
+    }
+    return null;
+  }, [chartType, freeCashFlowApiData, selectedPeriod, freeCashFlowMetric]);
+
+  const priceToEarningChartData = useMemo(() => {
+    if (chartType === 'priceToEarning' && priceToEarningApiData) {
+      return transformPriceToEarningChartData(
+        priceToEarningApiData,
+        selectedPeriod,
+        priceToEarningMetric
+      );
+    }
+    return null;
+  }, [chartType, priceToEarningApiData, selectedPeriod, priceToEarningMetric]);
+
+  const revenueBySegmentChartDataTransformed = useMemo(() => {
+    if (chartType === 'revenueBySegment' && revenueBySegmentApiData) {
+      return transformRevenueBySegmentChartData(
+        revenueBySegmentApiData,
+        selectedPeriod
+      );
+    }
+    return null;
+  }, [chartType, revenueBySegmentApiData, selectedPeriod]);
+
+  // Merge refs from the active chart (used for in-view lazy loading)
+  const mergedRef = useCallback(
+    (node: Element | null) => {
+      const refs: Array<(el: Element | null) => void> = [];
+      if (chartType === 'valuation' && valuationRef) refs.push(valuationRef);
+      if (chartType === 'price') {
+        if (priceRef) refs.push(priceRef);
+        if (priceLatestRef) refs.push(priceLatestRef);
+      }
+      if (chartType === 'income' && netIncomeRef) refs.push(netIncomeRef);
+      if (chartType === 'eps' && epsRef) refs.push(epsRef);
+      if (chartType === 'revenue' && revenueRef) refs.push(revenueRef);
+      if (chartType === 'ebidta' && ebitdaRef) refs.push(ebitdaRef);
+      if (chartType === 'returnCapital' && returnCapitalRef)
+        refs.push(returnCapitalRef);
+      if (chartType === 'share' && sharesOutstandingRef)
+        refs.push(sharesOutstandingRef);
+      if (chartType === 'cashDepth' && cashDebtRef) refs.push(cashDebtRef);
+      if (chartType === 'ratio' && ratiosRef) refs.push(ratiosRef);
+      if (chartType === 'freeCashFlow' && freeCashFlowRef)
+        refs.push(freeCashFlowRef);
+      if (chartType === 'priceToEarning' && priceToEarningRef)
+        refs.push(priceToEarningRef);
+      if (chartType === 'revenueBySegment' && revenueBySegmentRef)
+        refs.push(revenueBySegmentRef);
+
+      refs.forEach((refFn) => {
+        if (typeof refFn === 'function') {
+          refFn(node);
+        }
+      });
+    },
+    [
+      chartType,
+      valuationRef,
+      priceRef,
+      priceLatestRef,
+      netIncomeRef,
+      epsRef,
+      revenueRef,
+      ebitdaRef,
+      returnCapitalRef,
+      sharesOutstandingRef,
+      cashDebtRef,
+      ratiosRef,
+      freeCashFlowRef,
+      priceToEarningRef,
+      revenueBySegmentRef,
+    ]
+  );
+
   const config = chartConfigs[chartType];
   if (!config) {
     return null;
@@ -296,7 +562,7 @@ const FundamentalChart = ({
   } else if (chartType === 'price') {
     rawData = priceChartData
       ? (priceChartData as PriceChartData)
-      : isLoadingPrice
+      : isLoadingPrice || isLoadingPriceLatest
       ? config.defaultData
       : config.defaultData;
   } else if (chartType === 'income') {
@@ -323,6 +589,42 @@ const FundamentalChart = ({
       : isLoadingEbitda
       ? config.defaultData
       : config.defaultData;
+  } else if (chartType === 'returnCapital') {
+    rawData = returnOfCapitalChartData
+      ? (returnOfCapitalChartData as GroupedBarChartData)
+      : isLoadingReturnOfCapital
+      ? config.defaultData
+      : config.defaultData;
+  } else if (chartType === 'share') {
+    rawData = sharesOutstandingChartData
+      ? (sharesOutstandingChartData as GroupedBarChartData)
+      : isLoadingSharesOutstanding
+      ? config.defaultData
+      : config.defaultData;
+  } else if (chartType === 'cashDepth') {
+    rawData = cashDebtChartData
+      ? (cashDebtChartData as StackedBarChartData)
+      : isLoadingCashDebt
+      ? config.defaultData
+      : config.defaultData;
+  } else if (chartType === 'ratio') {
+    rawData = ratiosChartData
+      ? (ratiosChartData as GroupedBarChartData)
+      : isLoadingRatios
+      ? config.defaultData
+      : config.defaultData;
+  } else if (chartType === 'freeCashFlow') {
+    rawData = freeCashFlowChartData
+      ? (freeCashFlowChartData as PriceChartData)
+      : isLoadingFreeCashFlow
+      ? config.defaultData
+      : config.defaultData;
+  } else if (chartType === 'priceToEarning') {
+    rawData = priceToEarningChartData
+      ? (priceToEarningChartData as PriceChartData)
+      : isLoadingPriceToEarning
+      ? config.defaultData
+      : config.defaultData;
   } else if (!rawData) {
     rawData = config.defaultData;
   }
@@ -331,7 +633,7 @@ const FundamentalChart = ({
   // For revenueBySegment, always show all data regardless of year selector
   const finalChartData =
     chartType === 'revenueBySegment'
-      ? rawData
+      ? revenueBySegmentChartDataTransformed || rawData
       : (chartType === 'valuation' && valuationChartData && year) ||
         (chartType === 'price' && priceChartData && year) ||
         (chartType === 'income' && netIncomeChartData && year) ||
@@ -340,66 +642,96 @@ const FundamentalChart = ({
       : (chartType === 'revenue' && revenueChartData && year) ||
         (chartType === 'ebidta' && ebitdaChartData && year)
       ? filterBarChartDataByYearRange(rawData as BarChartData, year)
+      : (chartType === 'returnCapital' && returnOfCapitalChartData && year) ||
+        (chartType === 'share' && sharesOutstandingChartData && year)
+      ? filterGroupedBarChartDataByYearRange(
+          rawData as GroupedBarChartData,
+          year
+        )
+      : chartType === 'cashDepth' && cashDebtChartData && year
+      ? filterStackedBarChartDataByYearRange(
+          rawData as StackedBarChartData,
+          year
+        )
+      : chartType === 'ratio' && ratiosChartData
+      ? rawData
+      : chartType === 'priceToEarning' && priceToEarningChartData
+      ? rawData
+      : chartType === 'freeCashFlow' && freeCashFlowChartData
+      ? rawData
       : (chartType === 'valuation' && valuationChartData) ||
         (chartType === 'price' && priceChartData) ||
         (chartType === 'income' && netIncomeChartData) ||
         (chartType === 'eps' && epsChartData) ||
         (chartType === 'revenue' && revenueChartData) ||
-        (chartType === 'ebidta' && ebitdaChartData)
+        (chartType === 'ebidta' && ebitdaChartData) ||
+        (chartType === 'returnCapital' && returnOfCapitalChartData) ||
+        (chartType === 'share' && sharesOutstandingChartData) ||
+        (chartType === 'cashDepth' && cashDebtChartData) ||
+        (chartType === 'ratio' && ratiosChartData) ||
+        (chartType === 'priceToEarning' && priceToEarningChartData) ||
+        (chartType === 'freeCashFlow' && freeCashFlowChartData)
       ? rawData
       : year && 'years' in rawData && rawData.years?.[year]
       ? { ...rawData, chartData: rawData.years[year] }
       : rawData;
 
   // Render the appropriate base chart component
-  switch (config.baseType) {
-    case 'line':
-      return (
-        <BaseChart
-          title={config.label}
-          data={finalChartData as PriceChartData}
-          color={config.color}
-          yAxisDecimals={chartType === 'eps' ? 2 : 0}
-        />
-      );
-    case 'bar':
-      return (
-        <BaseBarCharts
-          title={config.label}
-          data={finalChartData as BarChartData}
-          color={config.color}
-          yAxisDecimals={
-            chartType === 'revenue' && selectedPeriod === 'Annually' ? 1 : 0
-          }
-        />
-      );
-    case 'groupedBar':
-      return (
-        <BaseGroupedBarChart
-          title={config.label}
-          data={finalChartData as GroupedBarChartData}
-          color={config.color}
-        />
-      );
-    case 'stackedBar':
-      return (
-        <BaseStackedBarChart
-          title={config.label}
-          data={finalChartData as StackedBarChartData}
-          cashColor={config.cashColor}
-          debtColor={config.debtColor}
-        />
-      );
-    case 'revenueBySegment':
-      return (
-        <BaseRevenueBySegmentChart
-          title={config.label}
-          data={finalChartData as RevenueBySegmentData}
-        />
-      );
-    default:
-      return null;
-  }
+  const chartNode = (() => {
+    switch (config.baseType) {
+      case 'line':
+        return (
+          <BaseChart
+            title={config.label}
+            data={finalChartData as PriceChartData}
+            color={config.color}
+            yAxisDecimals={chartType === 'eps' ? 2 : 0}
+            showHeaderValues={chartType === 'price'}
+          />
+        );
+      case 'bar':
+        return (
+          <BaseBarCharts
+            title={config.label}
+            data={finalChartData as BarChartData}
+            color={config.color}
+            yAxisDecimals={
+              chartType === 'revenue' && selectedPeriod === 'Annually' ? 1 : 0
+            }
+            showHeaderValues={false}
+          />
+        );
+      case 'groupedBar':
+        return (
+          <BaseGroupedBarChart
+            title={config.label}
+            data={finalChartData as GroupedBarChartData}
+            color={config.color}
+            showHeaderValues={false}
+          />
+        );
+      case 'stackedBar':
+        return (
+          <BaseStackedBarChart
+            title={config.label}
+            data={finalChartData as StackedBarChartData}
+            cashColor={config.cashColor}
+            debtColor={config.debtColor}
+          />
+        );
+      case 'revenueBySegment':
+        return (
+          <BaseRevenueBySegmentChart
+            title={config.label}
+            data={finalChartData as RevenueBySegmentData}
+          />
+        );
+      default:
+        return null;
+    }
+  })();
+
+  return <div ref={mergedRef}>{chartNode}</div>;
 };
 
 export default FundamentalChart;

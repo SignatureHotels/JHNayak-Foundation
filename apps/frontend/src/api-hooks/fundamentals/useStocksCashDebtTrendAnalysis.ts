@@ -7,7 +7,7 @@ export const useStocksCashDebtTrendAnalysis = (stockId: number) => {
   return useApiQuery<StocksCashDebtTrendAnalysis[]>(
     query.queryKey,
     query.queryFn,
-    false,
+    true,
     {
       enabled: !!stockId,
     }

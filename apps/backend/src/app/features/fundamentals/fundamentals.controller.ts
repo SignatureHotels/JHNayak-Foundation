@@ -23,6 +23,7 @@ import {
   StocksEpsTrendAnalysis,
   StocksCashDebtTrendAnalysis,
   StocksReturnOfCapitalTrendAnalysis,
+  StocksPriceDataLatest,
 } from '@ef-workspace/shared-utility';
 
 @Controller('fundamentals')
@@ -181,6 +182,13 @@ export class FundamentalsController {
     @Param('stockId', ParseIntPipe) stockId: number
   ): Promise<StocksReturnOfCapitalTrendAnalysis[]> {
     return this.fundamentalsService.getStocksReturnOfCapitalTrendAnalysis(stockId);
+  }
+
+  @Get('price-data-latest/:stockId')
+  async getStocksPriceDataLatest(
+    @Param('stockId', ParseIntPipe) stockId: number
+  ): Promise<StocksPriceDataLatest | null> {
+    return this.fundamentalsService.getStocksPriceDataLatest(stockId);
   }
 }
 

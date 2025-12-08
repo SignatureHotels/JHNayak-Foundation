@@ -10,7 +10,7 @@ export const useStocksRevenueTrendAnalysis = (
   return useApiQuery<StocksRevenueTrendAnalysis[]>(
     query.queryKey,
     query.queryFn,
-    false,
+    true,
     {
       enabled: !!stockId && enabled,
     }

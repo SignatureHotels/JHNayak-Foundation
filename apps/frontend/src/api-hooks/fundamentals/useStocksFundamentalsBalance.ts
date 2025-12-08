@@ -7,7 +7,7 @@ export const useStocksFundamentalsBalance = (stockId: number) => {
   return useApiQuery<StocksFundamentalsBalance[]>(
     query.queryKey,
     query.queryFn,
-    false,
+    true,
     {
       enabled: !!stockId,
     }

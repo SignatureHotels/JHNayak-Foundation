@@ -22,6 +22,7 @@ import {
   getStocksEpsTrendAnalysis,
   getStocksCashDebtTrendAnalysis,
   getStocksReturnOfCapitalTrendAnalysis,
+  getStocksPriceDataLatest,
 } from './fundamentals';
 import { FUNDAMENTALS_QUERY_KEYS } from './query-constants';
 
@@ -66,10 +67,13 @@ export const fundamentalsQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getStocksSharesOutstandingTrendAnalysis(apiClient, stockId),
   }),
-  ratiosTrendAnalysis: (stockId: number) => ({
-    queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_RATIOS_TREND_ANALYSIS(stockId),
+  ratiosTrendAnalysis: (stockId: number, metricType?: string) => ({
+    queryKey: [
+      ...FUNDAMENTALS_QUERY_KEYS.STOCKS_RATIOS_TREND_ANALYSIS(stockId),
+      metricType || 'all',
+    ],
     queryFn: (apiClient: AxiosInstance) =>
-      getStocksRatiosTrendAnalysis(apiClient, stockId),
+      getStocksRatiosTrendAnalysis(apiClient, stockId, metricType),
   }),
   dividendTrendAnalysis: (stockId: number) => ({
     queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_DIVIDEND_TREND_ANALYSIS(stockId),
@@ -96,20 +100,26 @@ export const fundamentalsQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getStocksFundamentalsAiAnalysis(apiClient, stockId),
   }),
-  priceToEarningTrendAnalysis: (stockId: number) => ({
-    queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_PRICE_TO_EARNING_TREND_ANALYSIS(stockId),
+  priceToEarningTrendAnalysis: (stockId: number, metricType?: string) => ({
+    queryKey: [
+      ...FUNDAMENTALS_QUERY_KEYS.STOCKS_PRICE_TO_EARNING_TREND_ANALYSIS(stockId),
+      metricType || 'all',
+    ],
     queryFn: (apiClient: AxiosInstance) =>
-      getStocksPriceToEarningTrendAnalysis(apiClient, stockId),
+      getStocksPriceToEarningTrendAnalysis(apiClient, stockId, metricType),
   }),
   revenueBySegmentTrendAnalysis: (stockId: number) => ({
     queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_REVENUE_BY_SEGMENT_TREND_ANALYSIS(stockId),
     queryFn: (apiClient: AxiosInstance) =>
       getStocksRevenueBySegmentTrendAnalysis(apiClient, stockId),
   }),
-  freeCashFlowTrendAnalysis: (stockId: number) => ({
-    queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_FREE_CASH_FLOW_TREND_ANALYSIS(stockId),
+  freeCashFlowTrendAnalysis: (stockId: number, metricType?: string) => ({
+    queryKey: [
+      ...FUNDAMENTALS_QUERY_KEYS.STOCKS_FREE_CASH_FLOW_TREND_ANALYSIS(stockId),
+      metricType || 'all',
+    ],
     queryFn: (apiClient: AxiosInstance) =>
-      getStocksFreeCashFlowTrendAnalysis(apiClient, stockId),
+      getStocksFreeCashFlowTrendAnalysis(apiClient, stockId, metricType),
   }),
   ebitdaTrendAnalysis: (stockId: number) => ({
     queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_EBITDA_TREND_ANALYSIS(stockId),
@@ -135,6 +145,11 @@ export const fundamentalsQueries = {
     queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_RETURN_OF_CAPITAL_TREND_ANALYSIS(stockId),
     queryFn: (apiClient: AxiosInstance) =>
       getStocksReturnOfCapitalTrendAnalysis(apiClient, stockId),
+  }),
+  priceDataLatest: (stockId: number) => ({
+    queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_PRICE_DATA_LATEST(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksPriceDataLatest(apiClient, stockId),
   }),
 };
 

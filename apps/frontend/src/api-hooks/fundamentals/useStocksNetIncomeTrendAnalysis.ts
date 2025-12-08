@@ -10,7 +10,7 @@ export const useStocksNetIncomeTrendAnalysis = (
   return useApiQuery<StocksNetIncomeTrendAnalysis[]>(
     query.queryKey,
     query.queryFn,
-    false,
+    true,
     {
       enabled: !!stockId && enabled,
     }

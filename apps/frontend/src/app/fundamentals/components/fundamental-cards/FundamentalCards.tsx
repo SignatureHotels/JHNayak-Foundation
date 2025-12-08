@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useCallback } from 'react';
 import { Box, Typography, CircularProgress } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import { useFundamentalCardsStyles } from './FundamentalCards.styles';
@@ -36,14 +36,26 @@ const getMetricValue = (
 const FundamentalCards = () => {
   const styles = useFundamentalCardsStyles();
   const { stockId } = useStockFromTicker();
-  const { data: valuationData, isLoading: isLoadingValuation } =
-    useStocksFundamentalsValuation(stockId);
-  const { data: cashflowData, isLoading: isLoadingCashflow } =
-    useStocksFundamentalsCashflow(stockId);
-  const { data: marginGrowthData, isLoading: isLoadingMarginGrowth } =
-    useStocksFundamentalsMarginGrowth(stockId);
-  const { data: balanceData, isLoading: isLoadingBalance } =
-    useStocksFundamentalsBalance(stockId);
+  const {
+    data: valuationData,
+    isLoading: isLoadingValuation,
+    ref: valuationRef,
+  } = useStocksFundamentalsValuation(stockId);
+  const {
+    data: cashflowData,
+    isLoading: isLoadingCashflow,
+    ref: cashflowRef,
+  } = useStocksFundamentalsCashflow(stockId);
+  const {
+    data: marginGrowthData,
+    isLoading: isLoadingMarginGrowth,
+    ref: marginGrowthRef,
+  } = useStocksFundamentalsMarginGrowth(stockId);
+  const {
+    data: balanceData,
+    isLoading: isLoadingBalance,
+    ref: balanceRef,
+  } = useStocksFundamentalsBalance(stockId);
 
   // Transform API data for Valuation card
   const valuationMetrics = useMemo(() => {
@@ -256,8 +268,21 @@ const FundamentalCards = () => {
     isLoadingBalance,
   ]);
 
+  const mergedRef = useCallback(
+    (node: Element | null) => {
+      const refs = [
+        valuationRef,
+        cashflowRef,
+        marginGrowthRef,
+        balanceRef,
+      ].filter(Boolean) as Array<(el: Element | null) => void>;
+      refs.forEach((refFn) => refFn(node));
+    },
+    [valuationRef, cashflowRef, marginGrowthRef, balanceRef]
+  );
+
   return (
-    <Box sx={styles.cardsRow}>
+    <Box sx={styles.cardsRow} ref={mergedRef}>
       {cardsData.map((card, index) => {
         const cardWithLoading = card as FundamentalCardData & {
           isLoading?: boolean;

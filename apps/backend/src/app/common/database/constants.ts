@@ -55,5 +55,6 @@ export const VIEW_NAMES = {
     VW_STOCKS_EPS_TREND_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_eps_trend_analysis`,
     VW_STOCKS_CASH_DEBT_TREND_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_cash_debt_trend_analysis`,
     VW_STOCKS_RETURN_OF_CAPITAL_TREND_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_return_of_capital_trend_analysis`,
+    VW_STOCKS_PRICE_DATA_LATEST: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_price_data_latest`,
   },
 };

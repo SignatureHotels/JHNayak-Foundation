@@ -14,6 +14,7 @@ export interface BaseBarChartProps {
   data: BarChartData;
   color?: string;
   yAxisDecimals?: number;
+  showHeaderValues?: boolean; // Show value and percentage change in header (default: false)
 }
 
 const BaseBarCharts = ({
@@ -21,6 +22,7 @@ const BaseBarCharts = ({
   data,
   color = themeColors.lightBlue,
   yAxisDecimals = 0,
+  showHeaderValues = false,
 }: BaseBarChartProps) => {
   const theme = useTheme();
   const styles = useBaseBarChartStyles();
@@ -154,20 +156,22 @@ const BaseBarCharts = ({
         <Typography variant="h5" sx={styles.title}>
           {title}
         </Typography>
-        <Box sx={styles.valueInfo}>
-          <Typography variant="h5" sx={styles.valueText}>
-            {formatCurrencyCompact(currentValue, 1, true, true)}
-          </Typography>
-          <Typography
-            variant="body2"
-            sx={
-              valueChange >= 0 ? styles.valueChange : styles.valueChangeNegative
-            }
-          >
-            {formatPercentageChange(valueChange, 1)}
-            {valueChange >= 0 ? '↑' : '↓'}
-          </Typography>
-        </Box>
+        {showHeaderValues && (
+          <Box sx={styles.valueInfo}>
+            <Typography variant="h5" sx={styles.valueText}>
+              {formatCurrencyCompact(currentValue, 1, true, true)}
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={
+                valueChange >= 0 ? styles.valueChange : styles.valueChangeNegative
+              }
+            >
+              {formatPercentageChange(valueChange, 1)}
+              {valueChange >= 0 ? '↑' : '↓'}
+            </Typography>
+          </Box>
+        )}
       </Box>
       <Box sx={styles.chartContainer}>
         <AgCharts options={chartOptions} />

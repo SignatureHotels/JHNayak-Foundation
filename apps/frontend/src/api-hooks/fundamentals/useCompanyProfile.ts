@@ -7,7 +7,7 @@ export const useCompanyProfile = (stockId: number) => {
   return useApiQuery<CompanyProfile | null>(
     query.queryKey,
     query.queryFn,
-    false,
+    true,
     {
       enabled: !!stockId,
     }

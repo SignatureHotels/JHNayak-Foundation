@@ -22,6 +22,7 @@ import {
   StocksEpsTrendAnalysis,
   StocksCashDebtTrendAnalysis,
   StocksReturnOfCapitalTrendAnalysis,
+  StocksPriceDataLatest,
 } from '@ef-workspace/shared-utility';
 
 export const getStocksFundamentalsValuation = async (
@@ -106,10 +107,14 @@ export const getStocksSharesOutstandingTrendAnalysis = async (
 
 export const getStocksRatiosTrendAnalysis = async (
   apiClient: AxiosInstance,
-  stockId: number
+  stockId: number,
+  metricType?: string
 ): Promise<StocksRatiosTrendAnalysis[]> => {
   const response = await apiClient.get<StocksRatiosTrendAnalysis[]>(
-    `/fundamentals/ratios-trend-analysis/${stockId}`
+    `/fundamentals/ratios-trend-analysis/${stockId}`,
+    {
+      params: metricType ? { metricType } : undefined,
+    }
   );
   return response.data;
 };
@@ -166,10 +171,14 @@ export const getStocksFundamentalsAiAnalysis = async (
 
 export const getStocksPriceToEarningTrendAnalysis = async (
   apiClient: AxiosInstance,
-  stockId: number
+  stockId: number,
+  metricType?: string
 ): Promise<StocksPriceToEarningTrendAnalysis[]> => {
   const response = await apiClient.get<StocksPriceToEarningTrendAnalysis[]>(
-    `/fundamentals/price-to-earning-trend-analysis/${stockId}`
+    `/fundamentals/price-to-earning-trend-analysis/${stockId}`,
+    {
+      params: metricType ? { metricType } : undefined,
+    }
   );
   return response.data;
 };
@@ -186,10 +195,14 @@ export const getStocksRevenueBySegmentTrendAnalysis = async (
 
 export const getStocksFreeCashFlowTrendAnalysis = async (
   apiClient: AxiosInstance,
-  stockId: number
+  stockId: number,
+  metricType?: string
 ): Promise<StocksFreeCashFlowTrendAnalysis[]> => {
   const response = await apiClient.get<StocksFreeCashFlowTrendAnalysis[]>(
-    `/fundamentals/free-cash-flow-trend-analysis/${stockId}`
+    `/fundamentals/free-cash-flow-trend-analysis/${stockId}`,
+    {
+      params: metricType ? { metricType } : undefined,
+    }
   );
   return response.data;
 };
@@ -240,6 +253,16 @@ export const getStocksReturnOfCapitalTrendAnalysis = async (
 ): Promise<StocksReturnOfCapitalTrendAnalysis[]> => {
   const response = await apiClient.get<StocksReturnOfCapitalTrendAnalysis[]>(
     `/fundamentals/return-of-capital-trend-analysis/${stockId}`
+  );
+  return response.data;
+};
+
+export const getStocksPriceDataLatest = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<StocksPriceDataLatest | null> => {
+  const response = await apiClient.get<StocksPriceDataLatest | null>(
+    `/fundamentals/price-data-latest/${stockId}`
   );
   return response.data;
 };

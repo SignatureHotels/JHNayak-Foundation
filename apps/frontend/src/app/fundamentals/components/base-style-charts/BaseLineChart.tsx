@@ -14,6 +14,7 @@ export interface BaseChartProps {
   data: PriceChartData;
   color?: string;
   yAxisDecimals?: number; // Number of decimal places for Y-axis labels (default: 0)
+  showHeaderValues?: boolean; // Show price and percentage change in header (default: false)
 }
 
 const BaseChart = ({
@@ -21,6 +22,7 @@ const BaseChart = ({
   data,
   color = themeColors.green,
   yAxisDecimals = 0,
+  showHeaderValues = false,
 }: BaseChartProps) => {
   const theme = useTheme();
   const styles = useBaseChartStyles();
@@ -37,7 +39,7 @@ const BaseChart = ({
       lastDataPoint: chartData?.[chartData?.length - 1],
     });
   }
-  
+
   // Parse fontSize from theme (ag-Charts expects number, not string)
   const chartFontSize = parseInt(
     theme.typography.body2.fontSize?.toString() || '14',
@@ -58,22 +60,24 @@ const BaseChart = ({
           <Typography variant="h5" sx={styles.title}>
             {title}
           </Typography>
-          <Box sx={styles.priceInfo}>
-            <Typography variant="h5" sx={styles.priceValue}>
-              {formatCurrencyCompact(currentPrice, 1, true, true)}
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={
-                priceChange >= 0
-                  ? styles.priceChange
-                  : styles.priceChangeNegative
-              }
-            >
-              {formatPercentageChange(priceChange, 1)}
-              {priceChange >= 0 ? '↑' : '↓'}
-            </Typography>
-          </Box>
+          {showHeaderValues && (
+            <Box sx={styles.priceInfo}>
+              <Typography variant="h5" sx={styles.priceValue}>
+                {formatCurrencyCompact(currentPrice, 1, true, true)}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={
+                  priceChange >= 0
+                    ? styles.priceChange
+                    : styles.priceChangeNegative
+                }
+              >
+                {formatPercentageChange(priceChange, 1)}
+                {priceChange >= 0 ? '↑' : '↓'}
+              </Typography>
+            </Box>
+          )}
         </Box>
         <Box sx={styles.chartContainer}>
           <Typography
@@ -232,7 +236,7 @@ const BaseChart = ({
     ],
     padding: {
       top: 8,
-      right: 16,
+      right: 8,
       bottom: 5,
       left: 5,
     },
@@ -248,20 +252,24 @@ const BaseChart = ({
         <Typography variant="h5" sx={styles.title}>
           {title}
         </Typography>
-        <Box sx={styles.priceInfo}>
-          <Typography variant="h5" sx={styles.priceValue}>
-            {formatCurrencyCompact(currentPrice, 1, true, true)}
-          </Typography>
-          <Typography
-            variant="body2"
-            sx={
-              priceChange >= 0 ? styles.priceChange : styles.priceChangeNegative
-            }
-          >
-            {formatPercentageChange(priceChange, 1)}
-            {priceChange >= 0 ? '↑' : '↓'}
-          </Typography>
-        </Box>
+        {showHeaderValues && (
+          <Box sx={styles.priceInfo}>
+            <Typography variant="h5" sx={styles.priceValue}>
+              {formatCurrencyCompact(currentPrice, 1, true, true)}
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={
+                priceChange >= 0
+                  ? styles.priceChange
+                  : styles.priceChangeNegative
+              }
+            >
+              {formatPercentageChange(priceChange, 1)}
+              {priceChange >= 0 ? '↑' : '↓'}
+            </Typography>
+          </Box>
+        )}
       </Box>
       <Box sx={styles.chartContainer}>
         <AgCharts options={chartOptions} />

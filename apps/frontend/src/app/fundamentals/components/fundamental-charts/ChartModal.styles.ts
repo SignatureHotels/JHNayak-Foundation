@@ -18,11 +18,12 @@ export const useChartModalStyles = () => {
       padding: 0,
       overflow: 'hidden',
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      maxWidth: '85vw',
+      maxWidth: '95vw',
       maxHeight: '85vh',
-      width: '85vw',
+      width: '95vw',
       height: '85vh',
       margin: theme.spacing(7.5),
+      
     },
     content: {
       ...commonStyles.flexColumnGap(0),
@@ -35,15 +36,16 @@ export const useChartModalStyles = () => {
       flexDirection: 'column',
       backgroundColor: themeColors.black,
     },
-    header: {
+    header: (centered = false) => ({
       ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexJustifyBetween,
       ...commonStyles.flexAlignCenter,
+      justifyContent: centered ? 'center' : 'space-between',
       padding: theme.spacing(2, 3),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
       flexShrink: 0,
       backgroundColor: themeColors.black,
-    },
+      position: 'relative',
+    }),
     yearSelect: {
       minWidth: theme.spacing(12),
       '& .MuiOutlinedInput-notchedOutline': {
@@ -72,6 +74,8 @@ export const useChartModalStyles = () => {
     closeButton: {
       padding: theme.spacing(0.5),
       minWidth: 'auto',
+      position: 'absolute',
+      right: theme.spacing(3),
       '&:hover': {
         ...commonStyles.backgroundColor(alpha(themeColors.white, 0.1)),
       },
@@ -79,11 +83,31 @@ export const useChartModalStyles = () => {
         color: themeColors.white,
       },
     },
+    ratioFilterContainer: {
+      ...commonStyles.flexRowGap(2),
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      width: '100%',
+    },
+    ratioFilterButton: (active: boolean) => ({
+      cursor: 'pointer',
+      border: `1px solid ${
+        active ? themeColors.lightBlue : alpha(themeColors.white, 0.3)
+      }`,
+      color: active ? themeColors.lightBlue : themeColors.white,
+      borderRadius: theme.spacing(1.5),
+      padding: theme.spacing(1, 1.5),
+      backgroundColor: active ? alpha(themeColors.lightBlue, 0.08) : 'transparent',
+      fontWeight: active ? 600 : 400,
+      transition: 'all 0.15s ease-in-out',
+    }),
     chartContainer: {
       width: '100%',
       flex: 1,
       minHeight: 0,
       ...commonStyles.padding(3),
+      paddingRight: theme.spacing(8),
+      paddingBottom: theme.spacing(2),
       overflowX: 'auto', // Enable horizontal scrolling
       overflowY: 'auto', // Enable vertical scrolling if needed
       ...commonStyles.flexColumnGap(0),
@@ -99,6 +123,7 @@ export const useChartModalStyles = () => {
         height: '100%',
         flex: '0 0 auto', // Don't shrink, allow natural width
         minHeight: 0,
+        paddingRight: theme.spacing(2),
       },
       // Custom scrollbar styling for better visibility
       '&::-webkit-scrollbar': {

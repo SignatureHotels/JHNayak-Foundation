@@ -10,7 +10,7 @@ export const useStocksEbitdaTrendAnalysis = (
   return useApiQuery<StocksEbitdaTrendAnalysis[]>(
     query.queryKey,
     query.queryFn,
-    false,
+    true,
     {
       enabled: !!stockId && enabled,
     }

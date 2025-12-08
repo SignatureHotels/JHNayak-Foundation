@@ -747,3 +747,68 @@ export type StocksReturnOfCapitalTrendAnalysis = FromSchema<
   typeof StocksReturnOfCapitalTrendAnalysisSchema
 >;
 
+export const StocksPriceDataLatestSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    market_data_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    local_currency: {
+      type: 'string',
+    },
+    price_local_curr: {
+      type: 'number',
+    },
+    price_usd: {
+      type: 'number',
+    },
+    opening_price_local_curr: {
+      type: 'number',
+    },
+    opening_price_usd: {
+      type: 'number',
+    },
+    closing_price_local_curr: {
+      type: 'number',
+    },
+    closing_price_usd: {
+      type: 'number',
+    },
+    day_price_change_local_curr: {
+      type: 'number',
+    },
+    day_price_change_usd: {
+      type: 'number',
+    },
+    day_price_change_pct: {
+      type: 'number',
+    },
+    currency_code: {
+      type: 'string',
+    },
+    volume: {
+      type: 'integer',
+    },
+    volume_30d: {
+      type: 'integer',
+    },
+    market_cap_local_curr: {
+      type: 'number',
+    },
+    market_cap_usd: {
+      type: 'number',
+    },
+    captured_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type StocksPriceDataLatest = FromSchema<
+  typeof StocksPriceDataLatestSchema
+>;
+

@@ -1,4 +1,9 @@
-import { PriceChartData, BarChartData } from './types';
+import {
+  PriceChartData,
+  BarChartData,
+  GroupedBarChartData,
+  StackedBarChartData,
+} from './types';
 
 // Export transformation functions from separate files
 export { transformValuationChartData } from './valuation-transform-chart-data';
@@ -7,6 +12,75 @@ export { transformNetIncomeChartData } from './net-income-transform-chart-data';
 export { transformEpsChartData } from './eps-transform-chart-data';
 export { transformRevenueChartData } from './revenue-transform-chart-data';
 export { transformEbitdaChartData } from './ebitda-transform-chart-data';
+export { transformReturnOfCapitalChartData } from './return-capital-transform-chart-data';
+export { transformSharesOutstandingChartData } from './shares-outstanding-transform-chart-data';
+export { transformCashDebtChartData } from './cash-debt-transform-chart-data';
+export { transformRatiosChartData } from './ratios-transform-chart-data';
+export { transformFreeCashFlowChartData } from './free-cash-flow-transform-chart-data';
+export { transformPriceToEarningChartData } from './price-to-earning-transform-chart-data';
+export { transformRevenueBySegmentChartData } from './revenue-by-segment-transform-chart-data';
+
+/**
+ * Filters StackedBarChartData by year range (e.g., last 1-5 years)
+ * @param chartData - The chart data to filter
+ * @param yearRange - Number of years to show
+ */
+export const filterStackedBarChartDataByYearRange = (
+  chartData: StackedBarChartData,
+  yearRange: number
+): StackedBarChartData => {
+  if (!chartData || !chartData.chartData || chartData.chartData.length === 0) {
+    return chartData;
+  }
+
+  const currentYear = new Date().getFullYear();
+  const cutoffYear = currentYear - yearRange;
+
+  const filteredDataPoints = chartData.chartData.filter((point) => {
+    if (point.month === 'TTM') return true;
+
+    const quarterMatch = point.month.match(/^(\d{4})-Q\d+$/);
+    const yearMatch = point.month.match(/^(\d{4})$/);
+
+    const year =
+      quarterMatch && quarterMatch[1]
+        ? parseInt(quarterMatch[1], 10)
+        : yearMatch && yearMatch[1]
+        ? parseInt(yearMatch[1], 10)
+        : null;
+
+    if (year === null) {
+      if (process.env.NODE_ENV === 'development') {
+        console.warn(
+          'filterStackedBarChartDataByYearRange: Could not parse year from label',
+          { label: point.month }
+        );
+      }
+      return true;
+    }
+
+    return year >= cutoffYear;
+  });
+
+  if (filteredDataPoints.length === 0) {
+    if (process.env.NODE_ENV === 'development') {
+      console.warn(
+        'filterStackedBarChartDataByYearRange: No data after filtering, returning original',
+        {
+          yearRange,
+          cutoffYear,
+          originalDataLength: chartData.chartData.length,
+        }
+      );
+    }
+    return chartData;
+  }
+
+  return {
+    ...chartData,
+    chartData: filteredDataPoints,
+  };
+};
 
 /**
  * Filters PriceChartData by year range (e.g., last 1, 2, 3, 4, or 5 years)
@@ -200,6 +274,86 @@ export const filterBarChartDataByYearRange = (
     valueChange,
     chartData: filteredDataPoints,
     years: chartData.years, // Preserve years structure if it exists
+  };
+};
+
+/**
+ * Filters GroupedBarChartData by year range (e.g., last 1-5 years)
+ * @param chartData - The chart data to filter
+ * @param yearRange - Number of years to show
+ */
+export const filterGroupedBarChartDataByYearRange = (
+  chartData: GroupedBarChartData,
+  yearRange: number
+): GroupedBarChartData => {
+  if (!chartData || !chartData.chartData || chartData.chartData.length === 0) {
+    return chartData;
+  }
+
+  const currentYear = new Date().getFullYear();
+  const cutoffYear = currentYear - yearRange;
+
+  const filteredDataPoints = chartData.chartData.filter((point) => {
+    if (point.quarter === 'TTM') return true;
+
+    const quarterMatch = point.quarter.match(/^(\d{4})-Q\d+$/);
+    const yearMatch = point.quarter.match(/^(\d{4})$/);
+
+    const year =
+      quarterMatch && quarterMatch[1]
+        ? parseInt(quarterMatch[1], 10)
+        : yearMatch && yearMatch[1]
+        ? parseInt(yearMatch[1], 10)
+        : null;
+
+    if (year === null) {
+      if (process.env.NODE_ENV === 'development') {
+        console.warn(
+          'filterGroupedBarChartDataByYearRange: Could not parse year from label',
+          { label: point.quarter }
+        );
+      }
+      return true;
+    }
+
+    return year >= cutoffYear;
+  });
+
+  if (filteredDataPoints.length === 0) {
+    if (process.env.NODE_ENV === 'development') {
+      console.warn(
+        'filterGroupedBarChartDataByYearRange: No data after filtering, returning original',
+        {
+          yearRange,
+          cutoffYear,
+          originalDataLength: chartData.chartData.length,
+        }
+      );
+    }
+    return chartData;
+  }
+
+  const currentValue =
+    filteredDataPoints.length > 0
+      ? filteredDataPoints[filteredDataPoints.length - 1].values[0] || 0
+      : chartData.currentValue;
+
+  const valueChange =
+    filteredDataPoints.length > 1
+      ? (() => {
+          const previousValue =
+            filteredDataPoints[filteredDataPoints.length - 2].values[0] || 0;
+          return previousValue !== 0
+            ? ((currentValue - previousValue) / previousValue) * 100
+            : 0;
+        })()
+      : 0;
+
+  return {
+    currentValue,
+    valueChange,
+    chartData: filteredDataPoints,
+    years: chartData.years,
   };
 };
 
