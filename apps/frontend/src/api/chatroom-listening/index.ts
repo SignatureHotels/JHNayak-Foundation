@@ -15,16 +15,31 @@ export const chatroomListeningQueries = {
     queryKey: CHATROOM_LISTENING_QUERY_KEYS.STOCKS_CHATROOM_FILTERS(),
     queryFn: (apiClient: AxiosInstance) => getStocksChatroomFilters(apiClient),
   }),
-  sentimentAnalysis: (stockId: number) => ({
-    queryKey:
-      CHATROOM_LISTENING_QUERY_KEYS.STOCKS_SENTIMENT_ANALYSIS(stockId),
+  sentimentAnalysis: (
+    stockId: number,
+    filters?: {
+      startDate?: string;
+      endDate?: string;
+      sentimentLabel?: string;
+    }
+  ) => ({
+    queryKey: CHATROOM_LISTENING_QUERY_KEYS.STOCKS_SENTIMENT_ANALYSIS(
+      stockId,
+      filters
+    ),
     queryFn: (apiClient: AxiosInstance) =>
-      getStocksSentimentAnalysis(apiClient, stockId),
+      getStocksSentimentAnalysis(apiClient, stockId, filters),
   }),
-  priceDataHistory: (stockId: number) => ({
-    queryKey: CHATROOM_LISTENING_QUERY_KEYS.STOCKS_PRICE_DATA_HISTORY(stockId),
+  priceDataHistory: (
+    stockId: number,
+    filters?: { startDate?: string; endDate?: string }
+  ) => ({
+    queryKey: CHATROOM_LISTENING_QUERY_KEYS.STOCKS_PRICE_DATA_HISTORY(
+      stockId,
+      filters
+    ),
     queryFn: (apiClient: AxiosInstance) =>
-      getStocksPriceDataHistory(apiClient, stockId),
+      getStocksPriceDataHistory(apiClient, stockId, filters),
   }),
   wordCloudMetrics: (stockId: number) => ({
     queryKey: CHATROOM_LISTENING_QUERY_KEYS.STOCKS_WORD_CLOUD_METRICS(stockId),
