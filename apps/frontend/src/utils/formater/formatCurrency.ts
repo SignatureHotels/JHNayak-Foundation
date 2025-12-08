@@ -32,30 +32,52 @@ export const formatCurrency = (
  * Formats a number as compact currency (e.g., $1.2k, $3.4M, $1.5T)
  * @param value - The number to format (can be a number or string)
  * @param decimals - Number of decimal places for compact format (default: 1)
+ * @param useSpaces - Whether to add spaces between number and unit (default: false)
+ * @param useCapitalUnits - Whether to use capital letters for units (default: false)
  * @returns Formatted compact currency string
  */
 export const formatCurrencyCompact = (
   value: number | string | null | undefined,
-  decimals = 1
+  decimals = 1,
+  useSpaces = false,
+  useCapitalUnits = false
 ): string => {
   if (value === null || value === undefined) {
-    return '$0';
+    return useSpaces ? '$0 B' : '$0';
   }
 
   const numValue = typeof value === 'string' ? parseFloat(value) : value;
 
   if (isNaN(numValue)) {
-    return '$0';
+    return useSpaces ? '$0 B' : '$0';
   }
 
-  if (numValue >= 1000000000000) {
-    return `$${(numValue / 1000000000000).toFixed(decimals)}T`;
-  } else if (numValue >= 1000000) {
-    return `$${(numValue / 1000000).toFixed(decimals)}M`;
-  } else if (numValue >= 1000) {
-    return `$${(numValue / 1000).toFixed(decimals)}k`;
+  if (numValue === 0) {
+    return useSpaces ? '$0 B' : '$0';
   }
-  return `$${numValue.toFixed(decimals)}`;
+
+  const absValue = Math.abs(numValue);
+  const sign = numValue < 0 ? '-' : '';
+  const space = useSpaces ? ' ' : '';
+
+  if (absValue >= 1000000000000) {
+    const trillions = absValue / 1000000000000;
+    const unit = useCapitalUnits ? 'T' : 'T';
+    return `${sign}$${trillions.toFixed(decimals)}${space}${unit}`;
+  } else if (absValue >= 1000000000) {
+    const billions = absValue / 1000000000;
+    const unit = useCapitalUnits ? 'B' : 'B';
+    return `${sign}$${billions.toFixed(decimals)}${space}${unit}`;
+  } else if (absValue >= 1000000) {
+    const millions = absValue / 1000000;
+    const unit = useCapitalUnits ? 'M' : 'M';
+    return `${sign}$${millions.toFixed(decimals)}${space}${unit}`;
+  } else if (absValue >= 1000) {
+    const thousands = absValue / 1000;
+    const unit = useCapitalUnits ? 'K' : 'k';
+    return `${sign}$${thousands.toFixed(decimals)}${space}${unit}`;
+  }
+  return `${sign}$${absValue.toFixed(decimals)}`;
 };
 
 /**

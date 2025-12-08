@@ -24,23 +24,34 @@ const NavigationTab = () => {
 
   const isResearchCopilot = location.pathname === '/research-copilot';
 
-  // Fetch portfolio stocks to get first stock ticker
+  // Fetch portfolio stocks to get stock with stock_id: 1
   const { data: portfolioStocks } = usePortfolioStocksDetails(1);
 
-  // Get first stock ticker for Stock Analysis navigation
-  const firstStockTicker = useMemo(() => {
+  // Get ticker for stock_id: 1 (default stock)
+  const defaultStockTicker = useMemo(() => {
     if (!portfolioStocks || portfolioStocks.length === 0) {
       return null;
     }
-    return portfolioStocks[0]?.ticker || null;
+    // Find stock with stock_id: 1, or fallback to first stock sorted by stock_id
+    const stockWithId1 = portfolioStocks.find(
+      (stock) => stock.stock_id === 1
+    );
+    if (stockWithId1?.ticker) {
+      return stockWithId1.ticker;
+    }
+    // If stock_id: 1 not found, sort by stock_id and get the first one
+    const sortedStocks = [...portfolioStocks].sort(
+      (a, b) => (a.stock_id ?? 0) - (b.stock_id ?? 0)
+    );
+    return sortedStocks[0]?.ticker || null;
   }, [portfolioStocks]);
 
   const handleStockAnalysisClick = () => {
-    // If we have a first stock ticker, navigate with it
-    if (firstStockTicker) {
+    // If we have a default stock ticker, navigate with it
+    if (defaultStockTicker) {
       navigate(
         `/stock-analysis/insights?ticker=${encodeURIComponent(
-          firstStockTicker
+          defaultStockTicker
         )}`
       );
     } else {

@@ -30,7 +30,9 @@ export const useChartModalStyles = () => {
       width: '100%',
       height: '100%',
       position: 'relative',
-      overflow: 'hidden', // Prevent DialogContent from showing scrollbars
+      overflow: 'hidden', // Prevent DialogContent from showing scrollbars (chartContainer handles scrolling)
+      display: 'flex',
+      flexDirection: 'column',
     },
     header: {
       ...commonStyles.flexRowGap(2),
@@ -80,34 +82,40 @@ export const useChartModalStyles = () => {
       flex: 1,
       minHeight: 0,
       ...commonStyles.padding(3),
-      overflow: 'hidden',
+      overflowX: 'auto', // Enable horizontal scrolling
+      overflowY: 'auto', // Enable vertical scrolling if needed
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.flexAlignStart,
       justifyContent: 'stretch',
+      // Smooth scrolling behavior
+      scrollBehavior: 'smooth',
+      // Allow chart to be wider than container
       '& > *': {
-        width: '100%',
+        minWidth: '100%', // Minimum width is container width
+        width: 'auto', // Allow chart to expand beyond container
         height: '100%',
-        flex: 1,
+        flex: '0 0 auto', // Don't shrink, allow natural width
         minHeight: 0,
       },
-      // Make scrollbar transparent (if needed)
+      // Custom scrollbar styling for better visibility
       '&::-webkit-scrollbar': {
-        width: theme.spacing(1),
-        height: theme.spacing(1),
+        width: theme.spacing(1.5),
+        height: theme.spacing(1.5),
       },
       '&::-webkit-scrollbar-track': {
-        background: 'transparent',
+        background: alpha(themeColors.white, 0.05),
+        ...commonStyles.borderRadius(0.5),
       },
       '&::-webkit-scrollbar-thumb': {
-        background: alpha(themeColors.white, 0.2),
+        background: alpha(themeColors.white, 0.3),
         ...commonStyles.borderRadius(0.5),
         '&:hover': {
-          background: alpha(themeColors.white, 0.3),
+          background: alpha(themeColors.white, 0.4),
         },
       },
       // Firefox scrollbar
       scrollbarWidth: 'thin',
-      scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
+      scrollbarColor: `${alpha(themeColors.white, 0.3)} ${alpha(themeColors.white, 0.05)}`,
     },
   };
 };

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import React from 'react';
-import { Box, IconButton } from '@mui/material';
+import { Box, IconButton, CircularProgress } from '@mui/material';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
 import { COMPONENT_ICONS } from '../../utils/constants';
@@ -9,6 +9,16 @@ import CardLayout from '../../../../components/card-layout/CardLayout';
 import ChartModal from './ChartModal';
 import FundamentalChart, { ChartType } from './FundamentalAllChart';
 import { useChartsLayoutStyles } from './ChartsLayout.styles';
+import { FilterPeriod } from '../../utils/period-mapping';
+
+interface ChartsLayoutProps {
+  selectedPeriod: FilterPeriod;
+}
+
+// Lazy load RevenueBySegmentModal to avoid blocking dynamic imports
+const RevenueBySegmentModal = lazy(
+  () => import('../revenue-by-segment/RevenueBySegmentModal')
+);
 
 const chartConfig: Array<{
   type: ChartType;
@@ -26,9 +36,10 @@ const chartConfig: Array<{
   { type: 'share', label: COMPONENT_LABELS.SHARES_OUTSTANDING },
   { type: 'ratio', label: COMPONENT_LABELS.RATIOS },
   { type: 'dividend', label: COMPONENT_LABELS.DIVIDEND },
+  { type: 'revenueBySegment', label: COMPONENT_LABELS.REVENUE_BY_SEGMENT },
 ];
 
-const ChartsLayout = () => {
+const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
   const styles = useChartsLayoutStyles();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedChart, setSelectedChart] = useState<ChartType | null>(null);
@@ -61,6 +72,7 @@ const ChartsLayout = () => {
     return (
       <FundamentalChart
         chartType={selectedChartConfig.type}
+        selectedPeriod={selectedPeriod}
         year={selectedYear}
       />
     );
@@ -82,21 +94,50 @@ const ChartsLayout = () => {
                 color={themeColors.white}
               />
             </IconButton>
-            <FundamentalChart chartType={config.type} />
+            <FundamentalChart
+              chartType={config.type}
+              selectedPeriod={selectedPeriod}
+            />
           </CardLayout>
         ))}
       </Box>
-      {selectedChartConfig && (
-        <ChartModal
-          open={modalOpen}
-          onClose={handleCloseModal}
-          title={selectedChartConfig.label}
-          selectedYear={selectedYear}
-          onYearChange={handleYearChange}
-        >
-          {renderChartWithYear()}
-        </ChartModal>
-      )}
+      {selectedChartConfig &&
+        (selectedChart === 'revenueBySegment' ? (
+          <Suspense
+            fallback={
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  minHeight: '200px',
+                }}
+              >
+                <CircularProgress size={24} />
+              </Box>
+            }
+          >
+            <RevenueBySegmentModal
+              open={modalOpen}
+              onClose={handleCloseModal}
+              title={selectedChartConfig.label}
+              selectedYear={selectedYear}
+              onYearChange={handleYearChange}
+            >
+              {renderChartWithYear()}
+            </RevenueBySegmentModal>
+          </Suspense>
+        ) : (
+          <ChartModal
+            open={modalOpen}
+            onClose={handleCloseModal}
+            title={selectedChartConfig.label}
+            selectedYear={selectedYear}
+            onYearChange={handleYearChange}
+          >
+            {renderChartWithYear()}
+          </ChartModal>
+        ))}
     </>
   );
 };

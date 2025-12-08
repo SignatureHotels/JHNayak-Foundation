@@ -6,6 +6,7 @@ export interface FundamentalMetric {
 export interface FundamentalCardData {
   title: string;
   metrics: FundamentalMetric[];
+  isLoading?: boolean;
 }
 
 export interface FundamentalCardsData {
@@ -66,6 +67,21 @@ export interface StackedBarChartData {
   chartData: StackedBarChartDataPoint[];
   years?: {
     [year: number]: StackedBarChartDataPoint[];
+  };
+}
+
+export interface RevenueBySegmentDataPoint {
+  month: string;
+  automotive: number;
+  dataCenter: number;
+  gaming: number;
+  professionalVisualization: number;
+}
+
+export interface RevenueBySegmentData {
+  chartData: RevenueBySegmentDataPoint[];
+  years?: {
+    [year: number]: RevenueBySegmentDataPoint[];
   };
 }
 

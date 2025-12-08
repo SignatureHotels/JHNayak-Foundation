@@ -1,17 +1,23 @@
+import { useState } from 'react';
 import { Box } from '@mui/material';
 import FilterSection from './FilterSection';
 import ChartsLayout from './ChartsLayout';
 import { useFundamentalChartsStyles } from './FundamentalCharts.styles';
+import { FilterPeriod } from '../../utils/period-mapping';
 
 const FundamentalCharts = () => {
   const styles = useFundamentalChartsStyles();
+  const [selectedPeriod, setSelectedPeriod] = useState<FilterPeriod>('Annually');
 
   return (
     <Box sx={styles.container}>
       <Box sx={styles.filterSectionWrapper}>
-        <FilterSection />
+        <FilterSection
+          selectedPeriod={selectedPeriod}
+          onFilterChange={setSelectedPeriod}
+        />
       </Box>
-      <ChartsLayout />
+      <ChartsLayout selectedPeriod={selectedPeriod} />
     </Box>
   );
 };

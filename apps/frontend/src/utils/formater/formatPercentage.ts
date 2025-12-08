@@ -20,8 +20,9 @@ export const formatPercentage = (
     return '0.00%';
   }
 
-  const formatted = numValue.toFixed(decimals);
-  const sign = includeSign && numValue > 0 ? '+' : '';
+  const absValue = Math.abs(numValue);
+  const formatted = absValue.toFixed(decimals);
+  const sign = numValue < 0 ? '-' : includeSign && numValue > 0 ? '+' : '';
 
   return `${sign}${formatted}%`;
 };
