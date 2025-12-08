@@ -208,32 +208,27 @@ const FundamentalChart = ({
   data,
   year,
 }: FundamentalChartProps) => {
-  // Get stockId for API calls (hooks must be called unconditionally)
+  // Get stockId for API calls
   const { stockId } = useStockFromTicker();
 
-  // Fetch API data for valuation chart (always call hook, even if not used)
+  // Fetch API data only for the currently displayed chart
   const { data: valuationApiData, isLoading: isLoadingValuation } =
-    useStocksValuationTrendAnalysis(stockId);
+    useStocksValuationTrendAnalysis(stockId, chartType === 'valuation');
 
-  // Fetch API data for price chart (always call hook, even if not used)
   const { data: priceApiData, isLoading: isLoadingPrice } =
-    useStocksPriceTrendAnalysis(stockId);
+    useStocksPriceTrendAnalysis(stockId, chartType === 'price');
 
-  // Fetch API data for net income chart (always call hook, even if not used)
   const { data: netIncomeApiData, isLoading: isLoadingNetIncome } =
-    useStocksNetIncomeTrendAnalysis(stockId);
+    useStocksNetIncomeTrendAnalysis(stockId, chartType === 'income');
 
-  // Fetch API data for EPS chart (always call hook, even if not used)
   const { data: epsApiData, isLoading: isLoadingEps } =
-    useStocksEpsTrendAnalysis(stockId);
+    useStocksEpsTrendAnalysis(stockId, chartType === 'eps');
 
-  // Fetch API data for revenue chart (always call hook, even if not used)
   const { data: revenueApiData, isLoading: isLoadingRevenue } =
-    useStocksRevenueTrendAnalysis(stockId);
+    useStocksRevenueTrendAnalysis(stockId, chartType === 'revenue');
 
-  // Fetch API data for EBITDA chart (always call hook, even if not used)
   const { data: ebitdaApiData, isLoading: isLoadingEbitda } =
-    useStocksEbitdaTrendAnalysis(stockId);
+    useStocksEbitdaTrendAnalysis(stockId, chartType === 'ebidta');
 
   // Transform valuation API data to chart format
   const valuationChartData = useMemo(() => {

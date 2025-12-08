@@ -37,7 +37,7 @@ const BaseChart = ({
       lastDataPoint: chartData?.[chartData?.length - 1],
     });
   }
-
+  
   // Parse fontSize from theme (ag-Charts expects number, not string)
   const chartFontSize = parseInt(
     theme.typography.body2.fontSize?.toString() || '14',
