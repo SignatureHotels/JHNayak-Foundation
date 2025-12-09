@@ -65,5 +65,7 @@ export const VIEW_NAMES = {
     VW_STOCKS_UPCOMING_EVENTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_upcoming_events`,
     VW_STOCKS_DRIVER_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_driver_analysis`,
     VW_STOCKS_INSIGHTS_AI_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_insights_ai_summary`,
+    VW_STOCKS_DETAILS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_details`,
+    VW_STOCKS_EVENTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_events`,
   },
 };

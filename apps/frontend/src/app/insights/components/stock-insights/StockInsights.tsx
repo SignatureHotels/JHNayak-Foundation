@@ -20,7 +20,7 @@ const StockInsights = ({ stockId, ticker, stockData }: StockInsightsProps) => {
     <Box sx={styles.container}>
       <StockInsightsHeaderCard stockId={stockId} ticker={ticker} stockData={stockData} />
 
-      <InsightsChart stockId={stockId} />
+      <InsightsChart stockId={stockId} ticker={ticker} />
 
       <VolatilityOverviewChart stockId={stockId} />
 

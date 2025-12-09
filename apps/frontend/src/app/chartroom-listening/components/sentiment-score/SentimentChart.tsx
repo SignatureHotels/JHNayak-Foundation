@@ -12,9 +12,12 @@ import { useSentimentChartStyles } from './SentimentScore.styles';
 import { useStocksSentimentAnalysis } from '../../../../api-hooks/chatroom-listening/useStocksSentimentAnalysis';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { getTimeRange } from '../../utils/dateFilters';
+import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
+import { RealTimePriceRecord } from '../../../insights/api/insights';
 
 interface SentimentChartProps {
   stockId: number;
+  ticker?: string;
   timeFilter: string;
   reactionFilter: string;
   legendPosition?: 'bottom' | 'top-right' | 'none';
@@ -22,6 +25,7 @@ interface SentimentChartProps {
 
 const SentimentChart = ({
   stockId,
+  ticker,
   timeFilter,
   reactionFilter,
   legendPosition = 'bottom',
@@ -52,15 +56,44 @@ const SentimentChart = ({
     [startDate, endDate]
   );
 
+  const isToday = timeFilter === 'today';
+
+  // Realtime price for today (use insights realtime proxy)
+  const {
+    data: realtimeBySymbol,
+    isLoading: isRealtimeLoading,
+    isError: isRealtimeError,
+  } = useRealtimePrices(
+    ticker ? [ticker] : [],
+    Boolean(ticker) && isToday
+  );
+
   // Fetch sentiment and price data with filters applied at API level
   const { data: sentimentData = [], isLoading: isLoadingSentiment } =
     useStocksSentimentAnalysis(stockId, sentimentFilters);
   const { data: priceData = [], isLoading: isLoadingPrice } =
-    useStocksPriceDataHistory(stockId, priceFilters);
+    useStocksPriceDataHistory(stockId, priceFilters, !isToday);
+
+  // Choose price source: realtime for today, history otherwise
+  const priceDataToUse: StocksPriceDataHistory[] = useMemo(() => {
+    if (isToday && ticker && realtimeBySymbol?.[ticker]) {
+      const rt: RealTimePriceRecord[] = realtimeBySymbol[ticker] || [];
+      return rt.map((r) => ({
+        stock_id: stockId,
+        price_usd: r.close,
+        captured_at: r.date,
+      })) as StocksPriceDataHistory[];
+    }
+    return priceData;
+  }, [isToday, ticker, realtimeBySymbol, priceData, stockId]);
 
   // Merge API data - filter by date range as safety measure (API should filter, but ensure client-side too)
   const chartData = useMemo(() => {
-    if (!stockId || isLoadingSentiment || isLoadingPrice) {
+    if (
+      !stockId ||
+      isLoadingSentiment ||
+      (isToday ? isRealtimeLoading : isLoadingPrice)
+    ) {
       return [];
     }
 
@@ -89,7 +122,7 @@ const SentimentChart = ({
     );
 
     // Filter price data by date range and validate
-    const validPrice = priceData.filter((item: StocksPriceDataHistory) => {
+    const validPrice = priceDataToUse.filter((item: StocksPriceDataHistory) => {
       if (
         !item.captured_at ||
         item.price_usd === null ||
@@ -205,11 +238,12 @@ const SentimentChart = ({
   }, [
     stockId,
     sentimentData,
-    priceData,
+    priceDataToUse,
     startDate,
     endDate,
     isLoadingSentiment,
     isLoadingPrice,
+    isRealtimeLoading,
   ]);
 
   // Calculate Y-axis ranges

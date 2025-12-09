@@ -60,7 +60,7 @@ export const useStockInsightsLeftCardStyles = () => {
       justifyContent: 'flex-start',
     },
     headerLeft: {
-      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexRowGap(1.5), // Add gap between company name and overlay label
       ...commonStyles.flexAlignCenter,
       flexWrap: 'wrap' as const,
     },
@@ -76,7 +76,7 @@ export const useStockInsightsLeftCardStyles = () => {
     },
     priceSection: {
       ...commonStyles.flexRowGap(1.5),
-      alignItems: 'baseline',
+      alignItems: 'flex-start', // Changed from 'baseline' to align to top
       ...commonStyles.mb(0.5),
     },
     mainPrice: {
@@ -90,12 +90,14 @@ export const useStockInsightsLeftCardStyles = () => {
       ...commonStyles.flexAlignStart,
       justifyContent: 'flex-start',
       lineHeight: 1.4,
+      marginTop: theme.spacing(2), // Move up significantly more (12px)
     },
     priceChange: {
       color: themeColors.green,
       // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1.2,
       whiteSpace: 'nowrap' as const,
+      
     },
     alertSection: {
       ...commonStyles.flexRowGap(0.2),

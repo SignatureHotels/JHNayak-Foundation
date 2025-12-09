@@ -1,6 +1,18 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { InsightsService } from './insights.service';
-import { StocksIndicators, InstrumentPrices, ForexRates, BenchmarkHistory, InstrumentCorrelationMatrixLatest, StockVsBenchmarkVolatility, StocksUpcomingEvents, StocksDriverAnalysis, StocksInsightsAiSummary } from '@ef-workspace/shared-utility';
+import {
+  StocksIndicators,
+  InstrumentPrices,
+  ForexRates,
+  BenchmarkHistory,
+  InstrumentCorrelationMatrixLatest,
+  StockVsBenchmarkVolatility,
+  StocksUpcomingEvents,
+  StocksDriverAnalysis,
+  StocksInsightsAiSummary,
+  StocksDetails,
+  StocksEvents,
+} from '@ef-workspace/shared-utility';
 
 @Controller('insights')
 export class InsightsController {
@@ -63,6 +75,34 @@ export class InsightsController {
     @Param('stockId', ParseIntPipe) stockId: number
   ): Promise<StocksInsightsAiSummary | null> {
     return this.insightsService.getStocksInsightsAiSummary(stockId);
+  }
+
+  @Get('stocks-details/:ticker')
+  async getStocksDetails(
+    @Param('ticker') ticker: string
+  ): Promise<StocksDetails | null> {
+    return this.insightsService.getStocksDetails(ticker);
+  }
+
+  @Get('stocks-events/:stockId')
+  async getStocksEvents(
+    @Param('stockId', ParseIntPipe) stockId: number
+  ): Promise<StocksEvents[]> {
+    return this.insightsService.getStocksEvents(stockId);
+  }
+
+  @Get('stock-chart-metadata/:ticker')
+  async getStockChartMetadata(
+    @Param('ticker') ticker: string
+  ) {
+    return this.insightsService.getStockChartMetadata(ticker);
+  }
+
+  @Get('realtime-price')
+  async getRealTimePrice(
+    @Query('symbols') symbols: string
+  ) {
+    return this.insightsService.getRealTimePrices(symbols);
   }
 }
 

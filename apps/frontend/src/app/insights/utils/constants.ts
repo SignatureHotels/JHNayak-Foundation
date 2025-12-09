@@ -141,6 +141,7 @@ export const ChartLabels = {
   RSI_TITLE: 'RSI',
   FOREX: 'Forex',
   HSI: 'HSI',
+  BENCHMARK: 'Benchmark',
   PEER: 'Peer',
   MARKET_INDEX: 'Market Index',
   VOLATILITY_OVERVIEW: 'Volatility Overview',

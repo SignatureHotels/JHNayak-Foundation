@@ -1,5 +1,17 @@
 import { AxiosInstance } from 'axios';
-import { StocksIndicators, InstrumentPrices, ForexRates, BenchmarkHistory, InstrumentCorrelationMatrixLatest, StockVsBenchmarkVolatility, StocksUpcomingEvents, StocksDriverAnalysis, StocksInsightsAiSummary } from '@ef-workspace/shared-utility';
+import {
+  StocksIndicators,
+  InstrumentPrices,
+  ForexRates,
+  BenchmarkHistory,
+  InstrumentCorrelationMatrixLatest,
+  StockVsBenchmarkVolatility,
+  StocksUpcomingEvents,
+  StocksDriverAnalysis,
+  StocksInsightsAiSummary,
+  StocksDetails,
+  StocksEvents,
+} from '@ef-workspace/shared-utility';
 
 export const getStocksIndicators = async (
   apiClient: AxiosInstance,
@@ -85,6 +97,71 @@ export const getStocksInsightsAiSummary = async (
 ): Promise<StocksInsightsAiSummary | null> => {
   const response = await apiClient.get<StocksInsightsAiSummary | null>(
     `/insights/stocks-insights-ai-summary/${stockId}`
+  );
+  return response.data;
+};
+
+export const getStocksDetails = async (
+  apiClient: AxiosInstance,
+  ticker: string
+): Promise<StocksDetails | null> => {
+  const response = await apiClient.get<StocksDetails | null>(
+    `/insights/stocks-details/${encodeURIComponent(ticker)}`
+  );
+  return response.data;
+};
+
+export const getStocksEvents = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<StocksEvents[]> => {
+  const response = await apiClient.get<StocksEvents[]>(
+    `/insights/stocks-events/${stockId}`
+  );
+  return response.data;
+};
+
+// Chart metadata (peer, benchmark, forex) per ticker
+export interface StockChartMetadata {
+  stock_ticker: string;
+  peer_ticker: string;
+  benchmark_ticker: string;
+  forex_pairs: string[];
+  local_currency: string;
+  target_currency: string;
+}
+
+export const getStockChartMetadata = async (
+  apiClient: AxiosInstance,
+  ticker: string
+): Promise<StockChartMetadata | null> => {
+  const response = await apiClient.get<StockChartMetadata | null>(
+    `/insights/stock-chart-metadata/${encodeURIComponent(ticker)}`
+  );
+  return response.data;
+};
+
+// Realtime prices (1-minute) from backend proxy; accepts multiple symbols
+export type RealTimePriceRecord = {
+  date: string;
+  open: number;
+  low: number;
+  high: number;
+  close: number;
+  volume: number;
+};
+
+export const getRealTimePrices = async (
+  apiClient: AxiosInstance,
+  symbols: string[]
+): Promise<Record<string, RealTimePriceRecord[]>> => {
+  const response = await apiClient.get<Record<string, RealTimePriceRecord[]>>(
+    `/insights/realtime-price`,
+    {
+      params: {
+        symbols: symbols.join(','),
+      },
+    }
   );
   return response.data;
 };

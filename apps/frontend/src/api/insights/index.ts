@@ -1,5 +1,19 @@
 import { AxiosInstance } from 'axios';
-import { getStocksIndicators, getInstrumentPrices, getForexRates, getBenchmarkHistory, getInstrumentCorrelationMatrixLatest, getStockVsBenchmarkVolatility, getStocksUpcomingEvents, getStocksDriverAnalysis, getStocksInsightsAiSummary } from './insights';
+import {
+  getStocksIndicators,
+  getInstrumentPrices,
+  getForexRates,
+  getBenchmarkHistory,
+  getInstrumentCorrelationMatrixLatest,
+  getStockVsBenchmarkVolatility,
+  getStocksUpcomingEvents,
+  getStocksDriverAnalysis,
+  getStocksInsightsAiSummary,
+  getStocksDetails,
+  getStocksEvents,
+  getStockChartMetadata,
+  getRealTimePrices,
+} from './insights';
 import { INSIGHTS_QUERY_KEYS } from './query-constants';
 
 export const insightsQueries = {
@@ -47,6 +61,26 @@ export const insightsQueries = {
     queryKey: INSIGHTS_QUERY_KEYS.STOCKS_INSIGHTS_AI_SUMMARY(stockId),
     queryFn: (apiClient: AxiosInstance) =>
       getStocksInsightsAiSummary(apiClient, stockId),
+  }),
+  stocksDetails: (ticker: string) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCKS_DETAILS(ticker),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksDetails(apiClient, ticker),
+  }),
+  stocksEvents: (stockId: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCKS_EVENTS(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksEvents(apiClient, stockId),
+  }),
+  stockChartMetadata: (ticker: string) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCK_CHART_METADATA(ticker),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStockChartMetadata(apiClient, ticker),
+  }),
+  realtimePrices: (symbols: string[]) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.REALTIME_PRICES(symbols),
+    queryFn: (apiClient: AxiosInstance) =>
+      getRealTimePrices(apiClient, symbols),
   }),
 };
 

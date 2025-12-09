@@ -42,5 +42,25 @@ export const INSIGHTS_QUERY_KEYS = {
     'stocks-insights-ai-summary',
     stockId,
   ],
+  STOCKS_DETAILS: (ticker: string) => [
+    'insights',
+    'stocks-details',
+    ticker,
+  ],
+  STOCKS_EVENTS: (stockId: number) => [
+    'insights',
+    'stocks-events',
+    stockId,
+  ],
+  STOCK_CHART_METADATA: (ticker: string) => [
+    'insights',
+    'stock-chart-metadata',
+    ticker,
+  ],
+  REALTIME_PRICES: (symbols: string[]) => [
+    'insights',
+    'realtime-prices',
+    ...symbols,
+  ],
 };
 

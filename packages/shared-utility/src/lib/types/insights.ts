@@ -267,3 +267,87 @@ export type StocksInsightsAiSummary = FromSchema<
   typeof StocksInsightsAiSummarySchema
 >;
 
+export const StocksDetailsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    stock_id: {
+      type: 'integer',
+    },
+    ticker: {
+      type: 'string',
+    },
+    company_name: {
+      type: 'string',
+    },
+    local_currency: {
+      type: 'string',
+    },
+    last_price_local_curr: {
+      type: 'number',
+    },
+    last_price_usd: {
+      type: 'number',
+    },
+    day_price_change_local_curr: {
+      type: 'number',
+    },
+    day_price_change_usd: {
+      type: 'number',
+    },
+    day_price_change_pct: {
+      type: 'number',
+    },
+    volume: {
+      type: 'integer',
+    },
+    volume_30d: {
+      type: ['integer', 'null'],
+    },
+    sentiment_score: {
+      type: ['number', 'null'],
+    },
+    sentiment_label: {
+      type: ['string', 'null'],
+    },
+    stock_flags: {
+      type: ['string', 'null'],
+    },
+  },
+} as const;
+
+export type StocksDetails = FromSchema<typeof StocksDetailsSchema>;
+
+export const StocksEventsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    event_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    ticker: {
+      type: 'string',
+    },
+    event_time: {
+      type: 'string',
+    },
+    event_type: {
+      type: 'string',
+    },
+    event_description: {
+      type: 'string',
+    },
+    event_source: {
+      type: 'string',
+    },
+    created_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type StocksEvents = FromSchema<typeof StocksEventsSchema>;
+
