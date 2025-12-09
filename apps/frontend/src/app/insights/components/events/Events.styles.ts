@@ -35,6 +35,10 @@ export const useEventsStyles = () => {
     eventsList: {
       ...commonStyles.flexColumnGap(2),
     },
+    statusText: {
+      color: alpha(themeColors.white, 0.7),
+      textAlign: 'left' as const,
+    },
   };
 };
 
