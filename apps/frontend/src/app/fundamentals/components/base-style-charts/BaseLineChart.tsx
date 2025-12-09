@@ -13,12 +13,16 @@ export interface BaseChartProps {
   title: string;
   data: PriceChartData;
   color?: string;
+  yAxisDecimals?: number; // Number of decimal places for Y-axis labels (default: 0)
+  showHeaderValues?: boolean; // Show price and percentage change in header (default: false)
 }
 
 const BaseChart = ({
   title,
   data,
   color = themeColors.green,
+  yAxisDecimals = 0,
+  showHeaderValues = false,
 }: BaseChartProps) => {
   const theme = useTheme();
   const styles = useBaseChartStyles();
@@ -56,22 +60,24 @@ const BaseChart = ({
           <Typography variant="h5" sx={styles.title}>
             {title}
           </Typography>
-          <Box sx={styles.priceInfo}>
-            <Typography variant="h5" sx={styles.priceValue}>
-              {formatCurrencyCompact(currentPrice, 1, true, true)}
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={
-                priceChange >= 0
-                  ? styles.priceChange
-                  : styles.priceChangeNegative
-              }
-            >
-              {formatPercentageChange(priceChange, 1)}
-              {priceChange >= 0 ? '↑' : '↓'}
-            </Typography>
-          </Box>
+          {showHeaderValues && (
+            <Box sx={styles.priceInfo}>
+              <Typography variant="h5" sx={styles.priceValue}>
+                {formatCurrencyCompact(currentPrice, 1, true, true)}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={
+                  priceChange >= 0
+                    ? styles.priceChange
+                    : styles.priceChangeNegative
+                }
+              >
+                {formatPercentageChange(priceChange, 1)}
+                {priceChange >= 0 ? '↑' : '↓'}
+              </Typography>
+            </Box>
+          )}
         </Box>
         <Box sx={styles.chartContainer}>
           <Typography
@@ -122,9 +128,8 @@ const BaseChart = ({
   // Create Y-axis formatter that uses the determined unit
   const formatYAxisLabel = (value: number): string => {
     const scaledValue = value / divisor;
-    // Format with appropriate decimals based on unit
-    const decimals = unit === 'T' || unit === 'B' ? 1 : unit === 'M' ? 1 : 0;
-    const formatted = scaledValue.toFixed(decimals);
+    // Format with specified decimal places (default: 0 for whole numbers)
+    const formatted = scaledValue.toFixed(yAxisDecimals);
     return unit ? `$${formatted}${unit}` : `$${formatted}`;
   };
 
@@ -231,7 +236,7 @@ const BaseChart = ({
     ],
     padding: {
       top: 8,
-      right: 16,
+      right: 8,
       bottom: 5,
       left: 5,
     },
@@ -247,20 +252,24 @@ const BaseChart = ({
         <Typography variant="h5" sx={styles.title}>
           {title}
         </Typography>
-        <Box sx={styles.priceInfo}>
-          <Typography variant="h5" sx={styles.priceValue}>
-            {formatCurrencyCompact(currentPrice, 1, true, true)}
-          </Typography>
-          <Typography
-            variant="body2"
-            sx={
-              priceChange >= 0 ? styles.priceChange : styles.priceChangeNegative
-            }
-          >
-            {formatPercentageChange(priceChange, 1)}
-            {priceChange >= 0 ? '↑' : '↓'}
-          </Typography>
-        </Box>
+        {showHeaderValues && (
+          <Box sx={styles.priceInfo}>
+            <Typography variant="h5" sx={styles.priceValue}>
+              {formatCurrencyCompact(currentPrice, 1, true, true)}
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={
+                priceChange >= 0
+                  ? styles.priceChange
+                  : styles.priceChangeNegative
+              }
+            >
+              {formatPercentageChange(priceChange, 1)}
+              {priceChange >= 0 ? '↑' : '↓'}
+            </Typography>
+          </Box>
+        )}
       </Box>
       <Box sx={styles.chartContainer}>
         <AgCharts options={chartOptions} />

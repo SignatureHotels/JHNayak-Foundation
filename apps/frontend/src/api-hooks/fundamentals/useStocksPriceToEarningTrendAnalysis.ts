@@ -2,14 +2,21 @@ import { StocksPriceToEarningTrendAnalysis } from '@ef-workspace/shared-utility'
 import { fundamentalsQueries } from '../../api/fundamentals';
 import { useApiQuery } from '../../hooks/useApiQuery';
 
-export const useStocksPriceToEarningTrendAnalysis = (stockId: number) => {
-  const query = fundamentalsQueries.priceToEarningTrendAnalysis(stockId);
+export const useStocksPriceToEarningTrendAnalysis = (
+  stockId: number,
+  metricType?: string,
+  enabled = true
+) => {
+  const query = fundamentalsQueries.priceToEarningTrendAnalysis(
+    stockId,
+    metricType
+  );
   return useApiQuery<StocksPriceToEarningTrendAnalysis[]>(
     query.queryKey,
     query.queryFn,
-    false,
+    true,
     {
-      enabled: !!stockId,
+      enabled: !!stockId && enabled,
     }
   );
 };

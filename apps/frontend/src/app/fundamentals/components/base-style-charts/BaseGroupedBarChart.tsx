@@ -10,17 +10,19 @@ export interface BaseGroupedBarChartProps {
   title: string;
   data: GroupedBarChartData;
   color?: string;
+  showHeaderValues?: boolean; // Show value and percentage change in header (default: false)
 }
 
 const BaseGroupedBarChart = ({
   title,
   data,
   color = themeColors.lightBlue,
+  showHeaderValues = false,
 }: BaseGroupedBarChartProps) => {
   const theme = useTheme();
   const styles = useBaseGroupedBarChartStyles();
   const { currentValue, valueChange, chartData } = data;
-  
+
   // Parse fontSize from theme (ag-Charts expects number, not string)
   const chartFontSize = parseInt(
     theme.typography.body2.fontSize?.toString() || '14',
@@ -29,13 +31,81 @@ const BaseGroupedBarChart = ({
 
   const maxBars = Math.max(...chartData.map((d) => d.values.length));
 
+  // Calculate dynamic Y-axis range based on all values (including negative)
+  const allValues = chartData
+    .flatMap((d) => d.values)
+    .filter(
+      (v) => typeof v === 'number' && !isNaN(v) && v !== null && v !== undefined
+    );
+
+  let yAxisMin = -10;
+  let yAxisMax = 10;
+
+  if (allValues.length > 0) {
+    const minValue = Math.min(...allValues);
+    const maxValue = Math.max(...allValues);
+
+    // Add 10% padding above and below the data range
+    const range = maxValue - minValue;
+    const padding =
+      range > 0
+        ? range * 0.1
+        : Math.max(Math.abs(minValue), Math.abs(maxValue)) * 0.1 || 10;
+
+    // Allow negative values - don't force minimum to 0
+    yAxisMin = minValue - padding;
+    yAxisMax = maxValue + padding;
+  }
+
+  // Determine compact unit (K/M/B/T) and format with 2 decimals
+  const determineUnit = (value: number): { divisor: number; unit: string } => {
+    const absValue = Math.abs(value);
+    if (absValue >= 1_000_000_000_000)
+      return { divisor: 1_000_000_000_000, unit: 'T' };
+    if (absValue >= 1_000_000_000) return { divisor: 1_000_000_000, unit: 'B' };
+    if (absValue >= 1_000_000) return { divisor: 1_000_000, unit: 'M' };
+    if (absValue >= 1_000) return { divisor: 1_000, unit: 'K' };
+    return { divisor: 1, unit: '' };
+  };
+
+  const { divisor, unit } = determineUnit(
+    Math.max(Math.abs(yAxisMin), Math.abs(yAxisMax))
+  );
+
+  const formatWithUnit = (value: number, decimals = 3): string => {
+    const scaled = value / divisor;
+    const formatted = scaled.toFixed(decimals);
+    return unit ? `${formatted}${unit}` : formatted;
+  };
+
+  // Use locale string to force fixed decimals in tooltip
+  const formatWithUnitFixed = (value: number, decimals = 4): string => {
+    const scaled = value / divisor;
+    const formatted = scaled.toLocaleString('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    return unit ? `${formatted}${unit}` : formatted;
+  };
+
+  // Y-axis: show 2 decimals with compact unit
+  const formatYAxisLabel = (value: number): string => formatWithUnit(value, 2);
+
   // Transform data for grouped bars
   const transformedData = chartData.map((d) => {
     const obj: Record<string, string | number> = { quarter: d.quarter };
     d.values.forEach((val, idx) => {
       obj[`value${idx}`] = val;
+      obj[`label${idx}`] = d.labels?.[idx] ?? '';
     });
     return obj;
+  });
+
+  // Resolve yName for each series (use first non-empty label if available)
+  const seriesNames = Array.from({ length: maxBars }).map((_, idx) => {
+    const labelFromData =
+      chartData.find((d) => d.labels?.[idx])?.labels?.[idx] ?? '';
+    return labelFromData || `Series ${idx + 1}`;
   });
 
   // Create multiple series for grouped bars
@@ -43,20 +113,26 @@ const BaseGroupedBarChart = ({
     type: 'bar' as const,
     xKey: 'quarter',
     yKey: `value${idx}`,
+    yName: seriesNames[idx],
     fill: color,
     stroke: color,
     cornerRadius: 0,
     label: {
+      enabled: false, // disable on-bar labels to avoid overlap
+    },
+    tooltip: {
       enabled: true,
-      formatter: (params: { datum: Record<string, string | number> }) => {
-        const quarter = params.datum.quarter as string;
-        const dataPoint = chartData.find((d) => d.quarter === quarter);
-        const label = dataPoint?.labels?.[idx];
+      renderer: (params: { datum: Record<string, unknown> }) => {
         const value = params.datum[`value${idx}`] as number;
-        return label || `${value}`;
+        const label = params.datum[`label${idx}`] as string;
+        return {
+          title: params.datum.quarter as string,
+          content: `${label ? `${label}: ` : ''}${formatWithUnitFixed(
+            value,
+            4
+          )}`,
+        };
       },
-      color: alpha(themeColors.white, 0.9),
-      fontSize: chartFontSize,
     },
   }));
 
@@ -100,12 +176,12 @@ const BaseGroupedBarChart = ({
           color: alpha(themeColors.white, 0.7),
           fontSize: chartFontSize,
           formatter: (params: { value: number }) => {
-            return `$${params.value}B`;
+            return formatYAxisLabel(params.value);
           },
         },
-        min: 0,
-        max: 80,
-        nice: false,
+        min: yAxisMin,
+        max: yAxisMax,
+        nice: true, // Let AG Charts calculate nice round numbers
         gridLine: {
           style: [
             {
@@ -117,7 +193,7 @@ const BaseGroupedBarChart = ({
       },
     ],
     padding: {
-      top: 5,
+      top: 8,
       right: 8,
       bottom: 5,
       left: 5,
@@ -134,20 +210,24 @@ const BaseGroupedBarChart = ({
         <Typography variant="h5" sx={styles.title}>
           {title}
         </Typography>
-        <Box sx={styles.valueInfo}>
-          <Typography variant="h5" sx={styles.valueText}>
-            {formatCurrency(currentValue, 2)}
-          </Typography>
-          <Typography
-            variant="body2"
-            sx={
-              valueChange >= 0 ? styles.valueChange : styles.valueChangeNegative
-            }
-          >
-            {formatPercentageChange(valueChange, 1)}
-            {valueChange >= 0 ? '↑' : '↓'}
-          </Typography>
-        </Box>
+        {showHeaderValues && (
+          <Box sx={styles.valueInfo}>
+            <Typography variant="h5" sx={styles.valueText}>
+              {formatCurrency(currentValue, 2)}
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={
+                valueChange >= 0
+                  ? styles.valueChange
+                  : styles.valueChangeNegative
+              }
+            >
+              {formatPercentageChange(valueChange, 1)}
+              {valueChange >= 0 ? '↑' : '↓'}
+            </Typography>
+          </Box>
+        )}
       </Box>
       <Box sx={styles.chartContainer}>
         <AgCharts options={chartOptions} />

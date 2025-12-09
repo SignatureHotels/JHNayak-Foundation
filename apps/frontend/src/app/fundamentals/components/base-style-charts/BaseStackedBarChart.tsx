@@ -2,7 +2,10 @@ import { Box, Typography, alpha, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { themeColors } from '../../../../theme/palette';
-import { StackedBarChartData } from '../../utils/types';
+import {
+  StackedBarChartData,
+  StackedBarChartDataPoint,
+} from '../../utils/types';
 import { useBaseStackedBarChartStyles } from './BaseStackedBarChart.styles';
 
 export interface BaseStackedBarChartProps {
@@ -21,7 +24,48 @@ const BaseStackedBarChart = ({
   const theme = useTheme();
   const styles = useBaseStackedBarChartStyles();
   const { chartData } = data;
-  
+
+  // Dynamic Y range
+  const allValues = chartData
+    .flatMap((d) => [d.cash, d.debt])
+    .filter((v) => typeof v === 'number' && !isNaN(v));
+
+  let yMin = 0;
+  let yMax = 10;
+
+  if (allValues.length > 0) {
+    const minVal = Math.min(...allValues);
+    const maxVal = Math.max(...allValues);
+    const range = maxVal - minVal;
+    const padding =
+      range > 0
+        ? range * 0.1
+        : Math.max(Math.abs(minVal), Math.abs(maxVal)) * 0.1 || 10;
+    yMin = minVal - padding;
+    yMax = maxVal + padding;
+  }
+
+  // Unit formatter (K/M/B/T)
+  const determineUnit = (value: number): { divisor: number; unit: string } => {
+    const absValue = Math.abs(value);
+    if (absValue >= 1_000_000_000_000)
+      return { divisor: 1_000_000_000_000, unit: 'T' };
+    if (absValue >= 1_000_000_000) return { divisor: 1_000_000_000, unit: 'B' };
+    if (absValue >= 1_000_000) return { divisor: 1_000_000, unit: 'M' };
+    if (absValue >= 1_000) return { divisor: 1_000, unit: 'K' };
+    return { divisor: 1, unit: '' };
+  };
+
+  const { divisor, unit } = determineUnit(
+    Math.max(Math.abs(yMin), Math.abs(yMax))
+  );
+
+  const formatWithUnit = (value: number, decimals = 2): string => {
+    const scaled = value / divisor;
+    const formatted = scaled.toFixed(decimals);
+    return unit ? `${formatted}${unit}` : formatted;
+  };
+
   // Parse fontSize from theme (ag-Charts expects number, not string)
   const chartFontSize = parseInt(
     theme.typography.body2.fontSize?.toString() || '14',
@@ -40,6 +84,12 @@ const BaseStackedBarChart = ({
         fill: cashColor,
         stroke: cashColor,
         cornerRadius: 0,
+        tooltip: {
+          renderer: (params: { datum: StackedBarChartDataPoint }) => ({
+            title: params.datum.month,
+            content: `Total Cash: ${formatWithUnit(params.datum.cash, 2)}`,
+          }),
+        },
       },
       {
         type: 'bar',
@@ -50,6 +100,12 @@ const BaseStackedBarChart = ({
         fill: debtColor,
         stroke: debtColor,
         cornerRadius: 0,
+        tooltip: {
+          renderer: (params: { datum: StackedBarChartDataPoint }) => ({
+            title: params.datum.month,
+            content: `Debt: ${formatWithUnit(params.datum.debt, 2)}`,
+          }),
+        },
       },
     ],
     background: {
@@ -89,11 +145,11 @@ const BaseStackedBarChart = ({
           color: alpha(themeColors.white, 0.7),
           fontSize: chartFontSize,
           formatter: (params: { value: number }) => {
-            return `$${params.value}`;
+            return `$${formatWithUnit(params.value, 2)}`;
           },
         },
-        min: 0,
-        max: 1000,
+        min: yMin,
+        max: yMax,
         nice: true,
         gridLine: {
           style: [
@@ -106,9 +162,9 @@ const BaseStackedBarChart = ({
       },
     ],
     padding: {
-      top: 5,
+      top: 8,
       right: 8,
-      bottom: 5,
+      bottom: 8,
       left: 5,
     },
     animation: {

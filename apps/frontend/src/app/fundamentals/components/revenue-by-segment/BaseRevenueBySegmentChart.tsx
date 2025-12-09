@@ -135,7 +135,7 @@ const BaseRevenueBySegmentChart = ({
       },
     ],
     padding: {
-      top: 5,
+      top: 8,
       right: 8,
       bottom: 5,
       left: 5,

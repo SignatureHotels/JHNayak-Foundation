@@ -7,7 +7,7 @@ export const useStocksFundamentalsMarginGrowth = (stockId: number) => {
   return useApiQuery<StocksFundamentalsMarginGrowth[]>(
     query.queryKey,
     query.queryFn,
-    false,
+    true,
     {
       enabled: !!stockId,
     }

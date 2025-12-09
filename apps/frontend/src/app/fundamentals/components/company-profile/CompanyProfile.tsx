@@ -13,7 +13,11 @@ import {
 const CompanyProfile = () => {
   const styles = useCompanyProfileStyles();
   const { stockId } = useStockFromTicker();
-  const { data: companyProfile, isLoading } = useCompanyProfile(stockId);
+  const {
+    data: companyProfile,
+    isLoading,
+    ref: profileRef,
+  } = useCompanyProfile(stockId);
 
   // Helper to get financial rating from score
   const getFinancialRating = (score: string | null | undefined): string => {
@@ -23,31 +27,35 @@ const CompanyProfile = () => {
 
   if (isLoading) {
     return (
-      <CardLayout variant="black" sx={styles.container}>
-        <Box sx={styles.content}>
-          <Typography variant="h5" sx={styles.title}>
-            {COMPONENT_LABELS.COMPANY_PROFILE}
-          </Typography>
-          <Box sx={{ display: 'flex', justifyContent: 'center', padding: 4 }}>
-            <CircularProgress size={24} />
+      <Box ref={profileRef}>
+        <CardLayout variant="black" sx={styles.container}>
+          <Box sx={styles.content}>
+            <Typography variant="h5" sx={styles.title}>
+              {COMPONENT_LABELS.COMPANY_PROFILE}
+            </Typography>
+            <Box sx={{ display: 'flex', justifyContent: 'center', padding: 4 }}>
+              <CircularProgress size={24} />
+            </Box>
           </Box>
-        </Box>
-      </CardLayout>
+        </CardLayout>
+      </Box>
     );
   }
 
   if (!companyProfile) {
     return (
-      <CardLayout variant="black" sx={styles.container}>
-        <Box sx={styles.content}>
-          <Typography variant="h5" sx={styles.title}>
-            {COMPONENT_LABELS.COMPANY_PROFILE}
-          </Typography>
-          <Typography variant="body2" sx={styles.description}>
-            {DEFAULT_VALUES.NOT_AVAILABLE}
-          </Typography>
-        </Box>
-      </CardLayout>
+      <Box ref={profileRef}>
+        <CardLayout variant="black" sx={styles.container}>
+          <Box sx={styles.content}>
+            <Typography variant="h5" sx={styles.title}>
+              {COMPONENT_LABELS.COMPANY_PROFILE}
+            </Typography>
+            <Typography variant="body2" sx={styles.description}>
+              {DEFAULT_VALUES.NOT_AVAILABLE}
+            </Typography>
+          </Box>
+        </CardLayout>
+      </Box>
     );
   }
 
@@ -55,85 +63,87 @@ const CompanyProfile = () => {
   const financialRating = getFinancialRating(companyProfile.financial_score);
 
   return (
-    <CardLayout variant="black" sx={styles.container}>
-      <Box sx={styles.content}>
-        <Typography variant="h5" sx={styles.title}>
-          {COMPONENT_LABELS.COMPANY_PROFILE}
-        </Typography>
-        <Box sx={styles.detailsContainer}>
-          <Box sx={styles.detailRow}>
-            <Typography variant="body2" sx={styles.detailLabel}>
-              {COMPONENT_LABELS.CHAIRMAN}:
-            </Typography>
-            <Typography variant="body2" sx={styles.detailValue}>
-              {companyProfile.ceo || DEFAULT_VALUES.NOT_AVAILABLE}
-            </Typography>
-          </Box>
-          <Box sx={styles.detailRow}>
-            <Typography variant="body2" sx={styles.detailLabel}>
-              {COMPONENT_LABELS.WEBSITE}:
-            </Typography>
-            <Typography
-              variant="body2"
-              component="a"
-              href={companyProfile.website || DEFAULT_VALUES.NO_WEBSITE}
-              target="_blank"
-              rel="noopener noreferrer"
-              sx={styles.websiteLink}
-            >
-              {companyProfile.website || DEFAULT_VALUES.NOT_AVAILABLE}
-            </Typography>
-          </Box>
-          <Box sx={styles.detailRow}>
-            <Typography variant="body2" sx={styles.detailLabel}>
-              {COMPONENT_LABELS.SECTOR}:
-            </Typography>
-            <Typography variant="body2" sx={styles.detailValue}>
-              {companyProfile.sector || DEFAULT_VALUES.NOT_AVAILABLE}
-            </Typography>
-          </Box>
-          <Box sx={styles.detailRow}>
-            <Typography variant="body2" sx={styles.detailLabel}>
-              {COMPONENT_LABELS.INDUSTRY}:
-            </Typography>
-            <Typography variant="body2" sx={styles.detailValue}>
-              {companyProfile.industry || DEFAULT_VALUES.NOT_AVAILABLE}
-            </Typography>
-          </Box>
-          <Box sx={styles.detailRow}>
-            <Typography variant="body2" sx={styles.detailLabel}>
-              {COMPONENT_LABELS.FULL_TIME_EMPLOYEES}:
-            </Typography>
-            <Typography variant="body2" sx={styles.detailValue}>
-              {formatNumber(companyProfile.full_time_employees ?? 0)}
-            </Typography>
-          </Box>
-          <Box sx={styles.detailRow}>
-            <Typography variant="body2" sx={styles.detailLabel}>
-              {COMPONENT_LABELS.BETA}:
-            </Typography>
-            <Typography variant="body2" sx={styles.detailValue}>
-              {DEFAULT_VALUES.NOT_AVAILABLE}
-            </Typography>
-          </Box>
-          <Box sx={styles.detailRow}>
-            <Typography variant="body2" sx={styles.detailLabel}>
-              {COMPONENT_LABELS.PIOTROSKI_SCORE}:
-            </Typography>
-            <Typography variant="body2" sx={styles.piotroskiScore}>
-              {companyProfile.data_points !== null &&
-              companyProfile.data_points !== undefined
-                ? `${companyProfile.data_points}`
-                : DEFAULT_VALUES.NOT_AVAILABLE}{' '}
-              | ({financialRating})
-            </Typography>
+    <Box ref={profileRef}>
+      <CardLayout variant="black" sx={styles.container}>
+        <Box sx={styles.content}>
+          <Typography variant="h5" sx={styles.title}>
+            {COMPONENT_LABELS.COMPANY_PROFILE}
+          </Typography>
+          <Box sx={styles.detailsContainer}>
+            <Box sx={styles.detailRow}>
+              <Typography variant="body2" sx={styles.detailLabel}>
+                {COMPONENT_LABELS.CHAIRMAN}:
+              </Typography>
+              <Typography variant="body2" sx={styles.detailValue}>
+                {companyProfile.ceo || DEFAULT_VALUES.NOT_AVAILABLE}
+              </Typography>
+            </Box>
+            <Box sx={styles.detailRow}>
+              <Typography variant="body2" sx={styles.detailLabel}>
+                {COMPONENT_LABELS.WEBSITE}:
+              </Typography>
+              <Typography
+                variant="body2"
+                component="a"
+                href={companyProfile.website || DEFAULT_VALUES.NO_WEBSITE}
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={styles.websiteLink}
+              >
+                {companyProfile.website || DEFAULT_VALUES.NOT_AVAILABLE}
+              </Typography>
+            </Box>
+            <Box sx={styles.detailRow}>
+              <Typography variant="body2" sx={styles.detailLabel}>
+                {COMPONENT_LABELS.SECTOR}:
+              </Typography>
+              <Typography variant="body2" sx={styles.detailValue}>
+                {companyProfile.sector || DEFAULT_VALUES.NOT_AVAILABLE}
+              </Typography>
+            </Box>
+            <Box sx={styles.detailRow}>
+              <Typography variant="body2" sx={styles.detailLabel}>
+                {COMPONENT_LABELS.INDUSTRY}:
+              </Typography>
+              <Typography variant="body2" sx={styles.detailValue}>
+                {companyProfile.industry || DEFAULT_VALUES.NOT_AVAILABLE}
+              </Typography>
+            </Box>
+            <Box sx={styles.detailRow}>
+              <Typography variant="body2" sx={styles.detailLabel}>
+                {COMPONENT_LABELS.FULL_TIME_EMPLOYEES}:
+              </Typography>
+              <Typography variant="body2" sx={styles.detailValue}>
+                {formatNumber(companyProfile.full_time_employees ?? 0)}
+              </Typography>
+            </Box>
+            <Box sx={styles.detailRow}>
+              <Typography variant="body2" sx={styles.detailLabel}>
+                {COMPONENT_LABELS.BETA}:
+              </Typography>
+              <Typography variant="body2" sx={styles.detailValue}>
+                {DEFAULT_VALUES.NOT_AVAILABLE}
+              </Typography>
+            </Box>
+            <Box sx={styles.detailRow}>
+              <Typography variant="body2" sx={styles.detailLabel}>
+                {COMPONENT_LABELS.PIOTROSKI_SCORE}:
+              </Typography>
+              <Typography variant="body2" sx={styles.piotroskiScore}>
+                {companyProfile.data_points !== null &&
+                companyProfile.data_points !== undefined
+                  ? `${companyProfile.data_points}`
+                  : DEFAULT_VALUES.NOT_AVAILABLE}{' '}
+                | ({financialRating})
+              </Typography>
+            </Box>
           </Box>
         </Box>
         <Typography variant="body2" sx={styles.description}>
           {companyProfile.description || DEFAULT_VALUES.NO_DESCRIPTION}
         </Typography>
-      </Box>
-    </CardLayout>
+      </CardLayout>
+    </Box>
   );
 };
 

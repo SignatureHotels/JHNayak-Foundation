@@ -20,6 +20,15 @@ interface ChartModalProps {
   children: ReactNode;
   selectedYear: number;
   onYearChange: (year: number) => void;
+  ratioMetrics?: string[];
+  selectedRatioMetric?: string;
+  onRatioMetricChange?: (metric: string) => void;
+  freeCashFlowMetrics?: string[];
+  selectedFreeCashFlowMetric?: string;
+  onFreeCashFlowMetricChange?: (metric: string) => void;
+  priceToEarningMetrics?: string[];
+  selectedPriceToEarningMetric?: string;
+  onPriceToEarningMetricChange?: (metric: string) => void;
 }
 
 const ChartModal = ({
@@ -29,9 +38,29 @@ const ChartModal = ({
   children,
   selectedYear,
   onYearChange,
+  ratioMetrics,
+  selectedRatioMetric,
+  onRatioMetricChange,
+  freeCashFlowMetrics,
+  selectedFreeCashFlowMetric,
+  onFreeCashFlowMetricChange,
+  priceToEarningMetrics,
+  selectedPriceToEarningMetric,
+  onPriceToEarningMetricChange,
 }: ChartModalProps) => {
   const styles = useChartModalStyles();
   const years = [1, 2, 3, 4, 5];
+
+  const hasRatioFilter =
+    ratioMetrics && ratioMetrics.length > 0 && onRatioMetricChange;
+  const hasFcfFilter =
+    freeCashFlowMetrics &&
+    freeCashFlowMetrics.length > 0 &&
+    onFreeCashFlowMetricChange;
+  const hasPeFilter =
+    priceToEarningMetrics &&
+    priceToEarningMetrics.length > 0 &&
+    onPriceToEarningMetricChange;
 
   return (
     <Dialog
@@ -47,20 +76,79 @@ const ChartModal = ({
       }}
     >
       <DialogContent sx={styles.content}>
-        <Box sx={styles.header}>
-          <FormControl size="small">
-            <Select
-              value={selectedYear}
-              onChange={(e) => onYearChange(Number(e.target.value))}
-              sx={styles.yearSelect}
-            >
-              {years.map((year) => (
-                <MenuItem key={year} value={year}>
-                  {year} Year{year > 1 ? 's' : ''}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+        <Box
+          sx={styles.header(
+            !!hasRatioFilter || !!hasFcfFilter || !!hasPeFilter
+          )}
+        >
+          {hasRatioFilter ? (
+            <Box sx={styles.ratioFilterContainer}>
+              {(ratioMetrics || []).map((metric) => {
+                const active = metric === selectedRatioMetric;
+                return (
+                  <Box
+                    key={metric}
+                    onClick={() =>
+                      onRatioMetricChange && onRatioMetricChange(metric)
+                    }
+                    sx={styles.ratioFilterButton(active)}
+                  >
+                    {metric}
+                  </Box>
+                );
+              })}
+            </Box>
+          ) : hasFcfFilter ? (
+            <Box sx={styles.ratioFilterContainer}>
+              {(freeCashFlowMetrics || []).map((metric) => {
+                const active = metric === selectedFreeCashFlowMetric;
+                return (
+                  <Box
+                    key={metric}
+                    onClick={() =>
+                      onFreeCashFlowMetricChange &&
+                      onFreeCashFlowMetricChange(metric)
+                    }
+                    sx={styles.ratioFilterButton(active)}
+                  >
+                    {metric}
+                  </Box>
+                );
+              })}
+            </Box>
+          ) : hasPeFilter ? (
+            <Box sx={styles.ratioFilterContainer}>
+              {(priceToEarningMetrics || []).map((metric) => {
+                const active = metric === selectedPriceToEarningMetric;
+                return (
+                  <Box
+                    key={metric}
+                    onClick={() =>
+                      onPriceToEarningMetricChange &&
+                      onPriceToEarningMetricChange(metric)
+                    }
+                    sx={styles.ratioFilterButton(active)}
+                  >
+                    {metric}
+                  </Box>
+                );
+              })}
+            </Box>
+          ) : (
+            <FormControl size="small">
+              <Select
+                value={selectedYear}
+                onChange={(e) => onYearChange(Number(e.target.value))}
+                sx={styles.yearSelect}
+              >
+                {years.map((year) => (
+                  <MenuItem key={year} value={year}>
+                    {year} Year{year > 1 ? 's' : ''}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          )}
           <IconButton onClick={onClose} sx={styles.closeButton} size="small">
             <Icon
               path={COMPONENT_ICONS.CLOSE}

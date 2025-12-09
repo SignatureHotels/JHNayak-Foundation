@@ -33,6 +33,7 @@ export const useRevenueBySegmentModalStyles = () => {
       overflow: 'hidden',
       display: 'flex',
       flexDirection: 'column',
+      backgroundColor: themeColors.black,
     },
     header: {
       ...commonStyles.flexRowGap(2),

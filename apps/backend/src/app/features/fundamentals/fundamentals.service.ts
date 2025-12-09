@@ -22,6 +22,7 @@ import {
   StocksEpsTrendAnalysis,
   StocksCashDebtTrendAnalysis,
   StocksReturnOfCapitalTrendAnalysis,
+  StocksPriceDataLatest,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -319,6 +320,19 @@ export class FundamentalsService {
     )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return returnOfCapitalTrendData.rows;
+  }
+
+  async getStocksPriceDataLatest(
+    stockId: number
+  ): Promise<StocksPriceDataLatest | null> {
+    this.checkStockId(stockId);
+
+    const priceDataLatest = await this.queryEngine
+      .executeSql<StocksPriceDataLatest>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_LATEST
+    )} WHERE stock_id = ${stockId} LIMIT 1`;
+
+    return priceDataLatest.rows[0] || null;
   }
 }
 

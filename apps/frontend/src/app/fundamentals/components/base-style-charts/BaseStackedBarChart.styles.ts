@@ -42,10 +42,12 @@ export const useBaseStackedBarChartStyles = () => {
     legend: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
-      justifyContent: 'flex-end',
-      ...commonStyles.paddingTop(1),
+      justifyContent: 'center',
+      ...commonStyles.paddingTop(0),
+      marginBottom: theme.spacing(2),
       // fontSize handled by Typography variant="body2"
       color: themeColors.white,
+      
     },
     legendItem: {
       ...commonStyles.flexRowGap(0.5),

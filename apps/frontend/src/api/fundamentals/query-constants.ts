@@ -109,5 +109,10 @@ export const FUNDAMENTALS_QUERY_KEYS = {
     'return-of-capital-trend-analysis',
     stockId,
   ],
+  STOCKS_PRICE_DATA_LATEST: (stockId: number) => [
+    'fundamentals',
+    'price-data-latest',
+    stockId,
+  ],
 };
 

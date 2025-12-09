@@ -37,6 +37,28 @@ const chartConfig: Array<{
   { type: 'ratio', label: COMPONENT_LABELS.RATIOS },
   { type: 'dividend', label: COMPONENT_LABELS.DIVIDEND },
   { type: 'revenueBySegment', label: COMPONENT_LABELS.REVENUE_BY_SEGMENT },
+  { type: 'priceToEarning', label: 'Price To Earning' },
+];
+
+const ratioMetricOptions = [
+  'Return on Capital Employed',
+  'Gross Margin',
+  'Operating Margin',
+  'Profit Margin',
+];
+
+const freeCashFlowMetricOptions = [
+  'Free Cash Flow',
+  'FCF Per Share',
+  'FCF & SBC',
+  'SBC Adj. FCF',
+  'SBC Adj. FCF Per Share',
+];
+
+const priceToEarningMetricOptions = [
+  'Price to Earning',
+  'Free Cash Flow Yield',
+  'Price to Sales',
 ];
 
 const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
@@ -44,11 +66,27 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedChart, setSelectedChart] = useState<ChartType | null>(null);
   const [selectedYear, setSelectedYear] = useState<number>(1);
+  const [selectedRatioMetric, setSelectedRatioMetric] = useState<string>(
+    ratioMetricOptions[0]
+  );
+  const [selectedFreeCashFlowMetric, setSelectedFreeCashFlowMetric] =
+    useState<string>(freeCashFlowMetricOptions[0]);
+  const [selectedPriceToEarningMetric, setSelectedPriceToEarningMetric] =
+    useState<string>(priceToEarningMetricOptions[0]);
 
   const handleExpand = (chartType: ChartType) => {
     setSelectedChart(chartType);
     setModalOpen(true);
     setSelectedYear(1); // Reset to 1 year when opening modal
+    if (chartType === 'ratio') {
+      setSelectedRatioMetric(ratioMetricOptions[0]);
+    }
+    if (chartType === 'freeCashFlow') {
+      setSelectedFreeCashFlowMetric(freeCashFlowMetricOptions[0]);
+    }
+    if (chartType === 'priceToEarning') {
+      setSelectedPriceToEarningMetric(priceToEarningMetricOptions[0]);
+    }
   };
 
   const handleCloseModal = () => {
@@ -74,6 +112,9 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
         chartType={selectedChartConfig.type}
         selectedPeriod={selectedPeriod}
         year={selectedYear}
+        ratioMetric={selectedRatioMetric}
+        freeCashFlowMetric={selectedFreeCashFlowMetric}
+        priceToEarningMetric={selectedPriceToEarningMetric}
       />
     );
   };
@@ -134,6 +175,47 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
             title={selectedChartConfig.label}
             selectedYear={selectedYear}
             onYearChange={handleYearChange}
+            ratioMetrics={
+              selectedChart === 'ratio' ? ratioMetricOptions : undefined
+            }
+            selectedRatioMetric={
+              selectedChart === 'ratio' ? selectedRatioMetric : undefined
+            }
+            onRatioMetricChange={
+              selectedChart === 'ratio'
+                ? (metric) => setSelectedRatioMetric(metric)
+                : undefined
+            }
+            freeCashFlowMetrics={
+              selectedChart === 'freeCashFlow'
+                ? freeCashFlowMetricOptions
+                : undefined
+            }
+            selectedFreeCashFlowMetric={
+              selectedChart === 'freeCashFlow'
+                ? selectedFreeCashFlowMetric
+                : undefined
+            }
+            onFreeCashFlowMetricChange={
+              selectedChart === 'freeCashFlow'
+                ? (metric) => setSelectedFreeCashFlowMetric(metric)
+                : undefined
+            }
+            priceToEarningMetrics={
+              selectedChart === 'priceToEarning'
+                ? priceToEarningMetricOptions
+                : undefined
+            }
+            selectedPriceToEarningMetric={
+              selectedChart === 'priceToEarning'
+                ? selectedPriceToEarningMetric
+                : undefined
+            }
+            onPriceToEarningMetricChange={
+              selectedChart === 'priceToEarning'
+                ? (metric) => setSelectedPriceToEarningMetric(metric)
+                : undefined
+            }
           >
             {renderChartWithYear()}
           </ChartModal>
