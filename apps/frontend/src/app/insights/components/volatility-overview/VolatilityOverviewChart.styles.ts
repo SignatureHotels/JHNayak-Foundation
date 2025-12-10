@@ -4,6 +4,7 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_COLORS, ChartConfig } from '../../utils/constants';
 
 export const useVolatilityOverviewChartStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -19,6 +20,12 @@ export const useVolatilityOverviewChartStyles = () => {
       height: `${ChartConfig.VOLATILITY_CHART.HEIGHT}px`,
       ...commonStyles.flexColumnGap(0),
       width: '100%',
+      boxSizing: 'border-box' as const,
+      [theme.breakpoints.down('md')]: {
+        ...commonStyles.padding(1.5),
+        height: 'auto',
+        minHeight: `${ChartConfig.VOLATILITY_CHART.HEIGHT * 0.8}px`,
+      },
     },
     headerContainer: {
       width: '100%',
@@ -48,15 +55,28 @@ export const useVolatilityChartHeaderStyles = () => {
 
   return {
     chartHeader: {
-      ...commonStyles.flexRowGap(0),
+      display: 'flex',
+      flexDirection: 'row' as const,
+      gap: theme.spacing(0),
       justifyContent: 'flex-end',
-      ...commonStyles.flexAlignCenter,
+      alignItems: 'center',
       ...commonStyles.mb(2),
+      [theme.breakpoints.down('md')]: {
+        flexDirection: 'column' as const,
+        alignItems: 'flex-start',
+        justifyContent: 'flex-start',
+      },
     },
     checkboxesContainer: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexAlignCenter,
+      display: 'flex',
+      flexDirection: 'row' as const,
+      gap: theme.spacing(2),
+      alignItems: 'center',
       flexWrap: 'wrap' as const,
+      [theme.breakpoints.down('md')]: {
+        gap: theme.spacing(1.5),
+        width: '100%',
+      },
     },
     rsiTitle: {
       color: themeColors.red,

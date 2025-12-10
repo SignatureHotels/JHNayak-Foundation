@@ -17,6 +17,16 @@ export const useAIChartBotStyles = () => {
       padding: 0,
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      boxSizing: 'border-box' as const,
+      [theme.breakpoints.down('lg')]: {
+        height: 'auto',
+        minHeight: theme.spacing(45),
+        maxHeight: theme.spacing(60),
+      },
+      [theme.breakpoints.down('md')]: {
+        minHeight: theme.spacing(40),
+        maxHeight: theme.spacing(55),
+      },
     },
     messagesContainer: {
       ...commonStyles.flexColumnGap(2),

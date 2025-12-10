@@ -49,9 +49,6 @@ export const transformSharesOutstandingChartData = (
   selectedPeriod: FilterPeriod
 ): GroupedBarChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformSharesOutstandingChartData: No API data provided');
-    }
     return null;
   }
 
@@ -60,16 +57,6 @@ export const transformSharesOutstandingChartData = (
   );
 
   if (filteredData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn(
-        'transformSharesOutstandingChartData: No data matches period filter',
-        {
-          selectedPeriod,
-          totalApiData: apiData.length,
-          periodTypes: [...new Set(apiData.map((d) => d.period_type))],
-        }
-      );
-    }
     return null;
   }
 

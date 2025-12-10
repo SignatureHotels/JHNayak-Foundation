@@ -18,13 +18,13 @@ const ShareReport: React.FC<ShareReportProps> = ({ open, onClose }) => {
   const handleCopyLink = () => {
     const reportLink = window.location.href;
     navigator.clipboard.writeText(reportLink).then(() => {
-      console.log('Link copied to clipboard');
+      // Link copied to clipboard
       onClose();
     });
   };
 
   const handleEmailShare = () => {
-    console.log('Email share clicked');
+    // TODO: Implement email share functionality
     onClose();
   };
 

@@ -4,6 +4,7 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_COLORS } from '../../utils/constants';
 
 export const useVolatilityBenchmarkStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -14,6 +15,11 @@ export const useVolatilityBenchmarkStyles = () => {
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      boxSizing: 'border-box' as const,
+      width: '100%',
+      [theme.breakpoints.down('md')]: {
+        ...commonStyles.padding(1.5),
+      },
     },
     description: {
       color: alpha(themeColors.white, 0.7),

@@ -15,6 +15,9 @@ export const useCompanyProfileStyles = () => {
     content: {
       ...commonStyles.flexColumnGap(2),
       ...commonStyles.padding(2),
+      [theme.breakpoints.down('md')]: {
+        padding: theme.spacing(1.5),
+      },
     },
     title: {
       color: themeColors.white,
@@ -37,6 +40,9 @@ export const useCompanyProfileStyles = () => {
       textAlign: 'left',
       flexShrink: 0,
       minWidth: theme.spacing(17.5), // 140px / 8 = 17.5
+      [theme.breakpoints.down('md')]: {
+        minWidth: theme.spacing(12.5), // 100px / 8 = 12.5
+      },
     },
     detailValue: {
       color: themeColors.white,

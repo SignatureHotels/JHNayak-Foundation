@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useFundamentalHeaderStyles } from './FundamentalHeader.styles';
@@ -41,10 +40,10 @@ const FundamentalHeader = () => {
 
   return (
     <CardLayout variant="black" marginBottom={3} sx={styles.container}>
-      <SectionHeader
-        leftComponent={leftComponent}
-        rightComponent={rightComponent}
-      />
+      <Box sx={styles.headerContent}>
+        {leftComponent}
+        {rightComponent}
+      </Box>
     </CardLayout>
   );
 };

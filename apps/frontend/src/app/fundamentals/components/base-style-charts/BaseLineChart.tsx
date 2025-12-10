@@ -28,18 +28,6 @@ const BaseChart = ({
   const styles = useBaseChartStyles();
   const { currentPrice, priceChange, chartData } = data;
 
-  // Debug: Log chart data
-  if (process.env.NODE_ENV === 'development') {
-    console.log('BaseLineChart received data:', {
-      currentPrice,
-      priceChange,
-      chartDataLength: chartData?.length || 0,
-      chartData: chartData,
-      firstDataPoint: chartData?.[0],
-      lastDataPoint: chartData?.[chartData?.length - 1],
-    });
-  }
-
   // Parse fontSize from theme (ag-Charts expects number, not string)
   const chartFontSize = parseInt(
     theme.typography.body2.fontSize?.toString() || '14',
@@ -48,12 +36,6 @@ const BaseChart = ({
 
   // Validate chartData before processing
   if (!chartData || chartData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('BaseLineChart: No chart data provided', {
-        data,
-        chartData,
-      });
-    }
     return (
       <Box sx={styles.container}>
         <Box sx={styles.header}>
@@ -102,9 +84,26 @@ const BaseChart = ({
 
   // Add 10% padding above and below the data range
   const range = maxPrice - minPrice;
-  const padding = range > 0 ? range * 0.1 : maxPrice * 0.1;
-  const yAxisMin = Math.max(0, minPrice - padding);
-  const yAxisMax = maxPrice + padding;
+  const padding = range > 0 ? range * 0.1 : Math.max(Math.abs(minPrice), Math.abs(maxPrice)) * 0.1;
+  
+  // Calculate Y-axis min and max, handling negative values properly
+  let yAxisMin = minPrice - padding;
+  let yAxisMax = maxPrice + padding;
+  
+  // If all values are positive, ensure min is at least 0
+  // Otherwise, allow negative values (for losses, negative metrics, etc.)
+  if (minPrice >= 0 && maxPrice >= 0) {
+    yAxisMin = Math.max(0, minPrice - padding);
+  }
+  
+  // Ensure min < max (AG Charts requirement)
+  if (yAxisMin >= yAxisMax) {
+    // If invalid, adjust to ensure valid range
+    const center = (minPrice + maxPrice) / 2;
+    const safeRange = Math.max(Math.abs(minPrice), Math.abs(maxPrice), 1) * 0.2;
+    yAxisMin = center - safeRange;
+    yAxisMax = center + safeRange;
+  }
 
   // Determine the best unit for Y-axis labels based on data range
   // Use the maximum value to determine the unit scale
@@ -152,18 +151,6 @@ const BaseChart = ({
           { x: transformedChartData[0].x, y: transformedChartData[0].y },
         ]
       : transformedChartData;
-
-  // Debug: Log transformed data
-  if (process.env.NODE_ENV === 'development') {
-    console.log('📊 AG Charts Data:', {
-      originalDataLength: transformedChartData.length,
-      finalDataLength: finalChartData.length,
-      transformedData: transformedChartData,
-      finalData: finalChartData,
-      firstPoint: finalChartData[0],
-      isSinglePoint: transformedChartData.length === 1,
-    });
-  }
 
   const chartOptions: AgCartesianChartOptions = {
     data: finalChartData,

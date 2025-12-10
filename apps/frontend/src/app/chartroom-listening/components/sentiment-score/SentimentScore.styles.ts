@@ -11,6 +11,9 @@ export const useSentimentScoreStyles = () => {
       width: '100%',
       maxWidth: theme.spacing(110), // 880px / 8 = 110
       ...commonStyles.flexColumnGap(0),
+      [theme.breakpoints.down('lg')]: {
+        maxWidth: '100%',
+      },
     },
     cardLayout: {
       width: '100%',
@@ -29,6 +32,9 @@ export const useSentimentScoreStyles = () => {
       minHeight: 0,
       padding: theme.spacing(2, 3),
       ...commonStyles.backgroundColor(themeColors.black),
+      [theme.breakpoints.down('md')]: {
+        padding: theme.spacing(1.5, 2),
+      },
     },
   };
 };

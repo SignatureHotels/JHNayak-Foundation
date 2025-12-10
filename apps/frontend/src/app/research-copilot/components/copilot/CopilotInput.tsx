@@ -10,8 +10,7 @@ const CopilotInput = () => {
 
   const handleSend = () => {
     if (inputValue.trim()) {
-      // Handle send action
-      console.log('Sending:', inputValue);
+      // TODO: Implement send action
       setInputValue('');
     }
   };

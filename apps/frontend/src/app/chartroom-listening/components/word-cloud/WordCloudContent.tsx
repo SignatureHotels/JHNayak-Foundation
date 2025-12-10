@@ -12,7 +12,12 @@ const WordCloudContent = ({ words }: WordCloudContentProps) => {
   return (
     <Box sx={styles.wordCloudContainer}>
       {words.map((word) => (
-        <Typography key={word.id} sx={styles.getWord(word.size, word.color)}>
+        <Typography
+          key={word.id}
+          component="span"
+          variant="body2"
+          sx={styles.getWord(word.size, word.color, word.fontSize)}
+        >
           {word.text}
         </Typography>
       ))}

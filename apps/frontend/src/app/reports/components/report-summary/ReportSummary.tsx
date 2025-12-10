@@ -12,7 +12,7 @@ const ReportSummary = () => {
   const [zoomLevel, setZoomLevel] = useState(100);
 
   const handleMenuClick = () => {
-    console.log('Menu clicked');
+    // TODO: Implement menu functionality
   };
 
   const handlePreviousPage = () => {
@@ -29,20 +29,18 @@ const ReportSummary = () => {
 
   const handleZoomChange = (zoom: number) => {
     setZoomLevel(zoom);
-    console.log('Zoom changed to:', zoom);
   };
 
   const handleFitToScreen = () => {
-    console.log('Fit to screen');
+    // TODO: Implement fit to screen functionality
   };
 
   const handleRotate = () => {
-    console.log('Rotate');
+    // TODO: Implement rotate functionality
   };
 
   const handleDownload = () => {
-    console.log('Downloading report...');
-    // You can implement actual download logic here
+    // TODO: Implement download functionality
   };
 
   const handlePrint = () => {
@@ -50,7 +48,7 @@ const ReportSummary = () => {
   };
 
   const handleMoreOptions = () => {
-    console.log('More options');
+    // TODO: Implement more options functionality
   };
 
   return (

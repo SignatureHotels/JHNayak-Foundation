@@ -36,9 +36,6 @@ export const transformRevenueBySegmentChartData = (
   selectedPeriod: FilterPeriod
 ): RevenueBySegmentData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformRevenueBySegmentChartData: No API data provided');
-    }
     return null;
   }
 
@@ -47,16 +44,6 @@ export const transformRevenueBySegmentChartData = (
   );
 
   if (filtered.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn(
-        'transformRevenueBySegmentChartData: No data matches period filter',
-        {
-          selectedPeriod,
-          totalApiData: apiData.length,
-          periodTypes: [...new Set(apiData.map((d) => d.period_type))],
-        }
-      );
-    }
     return null;
   }
 

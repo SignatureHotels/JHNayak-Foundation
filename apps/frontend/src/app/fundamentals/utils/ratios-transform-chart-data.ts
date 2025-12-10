@@ -39,9 +39,6 @@ export const transformRatiosChartData = (
   selectedMetric?: string
 ): GroupedBarChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformRatiosChartData: No API data provided');
-    }
     return null;
   }
 
@@ -50,16 +47,6 @@ export const transformRatiosChartData = (
   );
 
   if (filtered.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn(
-        'transformRatiosChartData: No data matches period filter',
-        {
-          selectedPeriod,
-          totalApiData: apiData.length,
-          periodTypes: [...new Set(apiData.map((d) => d.period_type))],
-        }
-      );
-    }
     return null;
   }
 

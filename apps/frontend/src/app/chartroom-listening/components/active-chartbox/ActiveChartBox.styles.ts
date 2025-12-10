@@ -17,6 +17,22 @@ export const useActiveChartBoxStyles = () => {
       padding: 0,
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      boxSizing: 'border-box' as const,
+      [theme.breakpoints.down('xl')]: {
+        width: theme.spacing(38),
+        height: 'auto',
+        minHeight: theme.spacing(45),
+      },
+      [theme.breakpoints.down('lg')]: {
+        width: '100%',
+        height: 'auto',
+        minHeight: theme.spacing(40),
+        maxHeight: theme.spacing(60),
+      },
+      [theme.breakpoints.down('md')]: {
+        minHeight: theme.spacing(35),
+        maxHeight: theme.spacing(50),
+      },
     },
     contentContainer: {
       ...commonStyles.flexColumnGap(0),

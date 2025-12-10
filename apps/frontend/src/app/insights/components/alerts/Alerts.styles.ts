@@ -20,6 +20,7 @@ export const useAlertsStyles = () => {
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      boxSizing: 'border-box' as const,
       // Hide scrollbar for Chrome, Safari and Opera
       '&::-webkit-scrollbar': {
         display: 'none',
@@ -27,6 +28,11 @@ export const useAlertsStyles = () => {
       // Hide scrollbar for IE, Edge and Firefox
       scrollbarWidth: 'none' as const, // Firefox
       msOverflowStyle: 'none' as const, // IE and Edge
+      [theme.breakpoints.down('md')]: {
+        ...commonStyles.padding(1.5),
+        maxHeight: 'none',
+        height: 'auto',
+      },
     },
     divider: {
       height: theme.spacing(0.125),

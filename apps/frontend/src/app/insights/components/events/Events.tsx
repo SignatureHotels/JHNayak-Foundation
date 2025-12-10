@@ -13,17 +13,23 @@ interface EventsProps {
 
 const Events = ({ stockId }: EventsProps) => {
   const styles = useEventsStyles();
-  // Assuming portfolioId is 1 for now (same pattern as alerts reuse)
-  const { data: news = [], isLoading } = usePortfolioNews(1);
+  // Using portfolio news (portfolioId = 1) and filtering by stockId
+  // Note: This only shows news for stocks in portfolio 1. For all events for a stock,
+  // consider using useStocksEvents(stockId) instead.
+  // Fetch only when component scrolls into view to reduce initial load
+  const { data: news = [], isLoading, ref } = usePortfolioNews(1, true);
 
   const filteredNews: EventData[] = news
-    .filter((item) => !stockId || item.stock_id === stockId)
     .filter((item) => {
-      // Optional filter to include items that look like events/news
-      const text =
-        (item.headline || '') + ' ' + (item.description || '');
-      const lower = text.toLowerCase();
-      return lower.includes('news') || lower.includes('event') || true;
+      // Filter by stockId - only show items matching this stock
+      if (!stockId) return false;
+      return item.stock_id === stockId;
+    })
+    .sort((a, b) => {
+      // Sort by published_date descending (newest first)
+      const dateA = a.published_date ? new Date(a.published_date).getTime() : 0;
+      const dateB = b.published_date ? new Date(b.published_date).getTime() : 0;
+      return dateB - dateA;
     })
     .map((item) => {
       const dt = item.published_date ? new Date(item.published_date) : null;
@@ -45,20 +51,25 @@ const Events = ({ stockId }: EventsProps) => {
     });
 
   return (
-    <CardLayout variant="black" sx={styles.container}>
-      <SectionHeader title={`${COMPONENT_LABELS.EVENTS} & News`} innerHeader />
-      <Box sx={styles.divider} />
-      <Box sx={styles.eventsList}>
-        {isLoading && <Box sx={styles.statusText}>Loading...</Box>}
-        {!isLoading && filteredNews.length === 0 && (
-          <Box sx={styles.statusText}>No events or news available</Box>
-        )}
-        {!isLoading &&
-          filteredNews.map((event) => (
-            <EventCard key={event.id} event={event} />
-          ))}
-      </Box>
-    </CardLayout>
+    <Box ref={ref}>
+      <CardLayout variant="black" sx={styles.container}>
+        <SectionHeader
+          title={`${COMPONENT_LABELS.EVENTS} & News`}
+          innerHeader
+        />
+        <Box sx={styles.divider} />
+        <Box sx={styles.eventsList}>
+          {isLoading && <Box sx={styles.statusText}>Loading...</Box>}
+          {!isLoading && filteredNews.length === 0 && (
+            <Box sx={styles.statusText}>No events or news available</Box>
+          )}
+          {!isLoading &&
+            filteredNews.map((event) => (
+              <EventCard key={event.id} event={event} />
+            ))}
+        </Box>
+      </CardLayout>
+    </Box>
   );
 };
 

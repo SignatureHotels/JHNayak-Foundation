@@ -4,6 +4,7 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useInsightsChartStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
@@ -15,6 +16,12 @@ export const useInsightsChartStyles = () => {
       height: `${ChartConfig.RSI_CHART.HEIGHT}px`,
       ...commonStyles.flexColumnGap(0),
       width: '100%',
+      boxSizing: 'border-box' as const,
+      [theme.breakpoints.down('md')]: {
+        ...commonStyles.padding(1.5),
+        height: 'auto',
+        minHeight: `${ChartConfig.RSI_CHART.HEIGHT * 0.8}px`,
+      },
     },
     headerContainer: {
       width: '100%',
@@ -44,11 +51,18 @@ export const useChartHeaderStyles = () => {
 
   return {
     headerContainer: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexJustifyBetween,
-      ...commonStyles.flexAlignCenter,
+      display: 'flex',
+      flexDirection: 'row' as const,
+      gap: theme.spacing(2),
+      justifyContent: 'space-between',
+      alignItems: 'center',
       width: '100%',
-      flexWrap: 'nowrap' as const,
+      flexWrap: 'wrap' as const,
+      [theme.breakpoints.down('md')]: {
+        flexDirection: 'column' as const,
+        alignItems: 'flex-start',
+        gap: theme.spacing(1.5),
+      },
     },
     titleContainer: {
       ...commonStyles.flexRowGap(1),
@@ -70,10 +84,17 @@ export const useChartHeaderStyles = () => {
       lineHeight: 1.5,
     },
     checkboxesContainer: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
+      display: 'flex',
+      flexDirection: 'row' as const,
+      gap: theme.spacing(1),
+      alignItems: 'center',
       marginLeft: 'auto',
-      flexWrap: 'nowrap' as const,
+      flexWrap: 'wrap' as const,
+      [theme.breakpoints.down('md')]: {
+        marginLeft: 0,
+        width: '100%',
+        justifyContent: 'flex-start',
+      },
     },
     checkbox: {
       color: themeColors.white,

@@ -16,6 +16,9 @@ export const useCompetitiveAnalysisStyles = () => {
       ...commonStyles.flexColumnGap(2),
       padding: theme.spacing(2),
       position: 'relative',
+      [theme.breakpoints.down('md')]: {
+        padding: theme.spacing(1.5),
+      },
     },
     header: {
       ...commonStyles.flexRowGap(0),

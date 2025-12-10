@@ -9,11 +9,19 @@ export const useFundamentalCardsStyles = () => {
   return {
     cardsRow: {
       width: '100%',
-      ...commonStyles.flexRowGap(2),
+      display: 'grid',
+      gridTemplateColumns: 'repeat(4, 1fr)',
+      gap: theme.spacing(2),
       boxSizing: 'border-box',
+      [theme.breakpoints.down('lg')]: {
+        gridTemplateColumns: 'repeat(2, 1fr)',
+      },
+      [theme.breakpoints.down('md')]: {
+        gridTemplateColumns: '1fr',
+      },
     },
     card: {
-      flex: 1,
+      width: '100%',
       minWidth: 0,
       ...commonStyles.flexColumnGap(0),
     },
