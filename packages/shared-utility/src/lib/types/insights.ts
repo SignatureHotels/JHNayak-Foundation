@@ -351,3 +351,55 @@ export const StocksEventsSchema = {
 
 export type StocksEvents = FromSchema<typeof StocksEventsSchema>;
 
+export const StocksPriceVolatilitySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    stock_id: {
+      type: 'integer',
+    },
+    calc_date: {
+      type: 'string',
+    },
+    period: {
+      type: 'string',
+    },
+    volatility: {
+      type: ['number', 'null'],
+    },
+    local_currency: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type StocksPriceVolatility = FromSchema<
+  typeof StocksPriceVolatilitySchema
+>;
+
+export const InstrumentPriceVolatilitySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    instrument_id: {
+      type: 'integer',
+    },
+    calc_date: {
+      type: 'string',
+    },
+    period: {
+      type: 'string',
+    },
+    volatility: {
+      type: ['number', 'null'],
+    },
+    currency: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type InstrumentPriceVolatility = FromSchema<
+  typeof InstrumentPriceVolatilitySchema
+>;
+

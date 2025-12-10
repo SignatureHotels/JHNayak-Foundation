@@ -19,6 +19,7 @@ export { transformRatiosChartData } from './ratios-transform-chart-data';
 export { transformFreeCashFlowChartData } from './free-cash-flow-transform-chart-data';
 export { transformPriceToEarningChartData } from './price-to-earning-transform-chart-data';
 export { transformRevenueBySegmentChartData } from './revenue-by-segment-transform-chart-data';
+export { transformDividendChartData } from './dividend-transform-chart-data';
 
 /**
  * Filters StackedBarChartData by year range (e.g., last 1-5 years)

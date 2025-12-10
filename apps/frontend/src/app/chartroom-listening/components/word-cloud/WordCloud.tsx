@@ -49,6 +49,17 @@ const WordCloud = () => {
     // Step 1: Filter and map metrics, calculate weights
     const metricsWithWeights = wordCloudMetrics
       .filter((metric) => metric.keyword && metric.keyword.trim().length > 0)
+      .filter((metric) => {
+        const ts =
+          (metric as { analyzed_at?: string | null }).analyzed_at ||
+          metric.recorded_at;
+        if (!ts) return false;
+        const analyzedDate = new Date(ts);
+        if (isNaN(analyzedDate.getTime())) return false;
+        const twoDaysAgo = new Date();
+        twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+        return analyzedDate >= twoDaysAgo;
+      })
       .map((metric) => {
         const keyword = metric.keyword || '';
         const positivePercent = metric.positive_reaction_percent ?? 0;

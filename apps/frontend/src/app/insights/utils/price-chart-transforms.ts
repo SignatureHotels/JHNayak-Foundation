@@ -12,7 +12,10 @@ export interface PriceChartPoint {
   forexChange?: number;
 }
 
+type HistoricalSeries = Array<{ date: string; close?: number | string | null }>;
+
 const parseDate = (value: string): Date => new Date(value.replace(' ', 'T') + 'Z');
+const parseEodDate = (value: string): Date => new Date(`${value}T00:00:00Z`);
 
 const buildSeriesMap = (
   bySymbol: Record<string, RealTimePriceRecord[]>,
@@ -67,6 +70,92 @@ export const transformRealtimeToChart = (
 
     const point: PriceChartPoint = {
       time: t,
+      stock,
+      peer,
+      benchmark,
+      forex,
+      stockChange:
+        stock !== undefined && prev.stock !== undefined ? stock - prev.stock : undefined,
+      peerChange: peer !== undefined && prev.peer !== undefined ? peer - prev.peer : undefined,
+      benchmarkChange:
+        benchmark !== undefined && prev.benchmark !== undefined
+          ? benchmark - prev.benchmark
+          : undefined,
+      forexChange:
+        forex !== undefined && prev.forex !== undefined ? forex - prev.forex : undefined,
+    };
+
+    prev = { stock, peer, benchmark, forex };
+    return point;
+  });
+};
+
+export const transformHistoricalEodToChart = (
+  bySymbol: Record<string, HistoricalSeries | undefined>,
+  meta: StockChartMetadata,
+  startDate?: Date
+): PriceChartPoint[] => {
+  const seriesMap: {
+    stock?: HistoricalSeries;
+    peer?: HistoricalSeries;
+    benchmark?: HistoricalSeries;
+    forex?: HistoricalSeries;
+  } = {
+    stock: bySymbol[meta.stock_ticker],
+    peer: bySymbol[meta.peer_ticker],
+    benchmark: bySymbol[meta.benchmark_ticker],
+    forex: meta.forex_pairs?.[0] ? bySymbol[meta.forex_pairs[0]] : undefined,
+  };
+
+  const allDates = new Set<number>();
+  Object.values(seriesMap).forEach((records) => {
+    (records as HistoricalSeries | undefined)?.forEach((r) => {
+      const d = r.date ? parseEodDate(r.date) : null;
+      if (d && (!startDate || d >= startDate)) {
+        allDates.add(d.getTime());
+      }
+    });
+  });
+
+  const dateList = Array.from(allDates)
+    .map((t) => new Date(t))
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  const toMap = (records?: HistoricalSeries) => {
+    const map = new Map<number, number>();
+    records?.forEach((r) => {
+      if (!r.date || r.close == null) return;
+      const d = parseEodDate(r.date);
+      if (Number.isNaN(d.getTime())) return;
+      if (startDate && d < startDate) return;
+      const val =
+        typeof r.close === 'number'
+          ? r.close
+          : typeof r.close === 'string'
+          ? parseFloat(r.close)
+          : NaN;
+      if (!Number.isNaN(val)) map.set(d.getTime(), val);
+    });
+    return map;
+  };
+
+  const stockMap = toMap(bySymbol[meta.stock_ticker]);
+  const peerMap = toMap(bySymbol[meta.peer_ticker]);
+  const benchmarkMap = toMap(bySymbol[meta.benchmark_ticker]);
+  const forexMap =
+    meta.forex_pairs?.[0] ? toMap(bySymbol[meta.forex_pairs[0]]) : undefined;
+
+  let prev: Partial<PriceChartPoint> = {};
+
+  return dateList.map((d) => {
+    const t = d.getTime();
+    const stock = stockMap.get(t);
+    const peer = peerMap.get(t);
+    const benchmark = benchmarkMap.get(t);
+    const forex = forexMap?.get(t);
+
+    const point: PriceChartPoint = {
+      time: d,
       stock,
       peer,
       benchmark,

@@ -13,6 +13,9 @@ import {
   getStocksEvents,
   getStockChartMetadata,
   getRealTimePrices,
+  getHistoricalPriceEod,
+  getStocksPriceVolatility,
+  getInstrumentPriceVolatility,
 } from './insights';
 import { INSIGHTS_QUERY_KEYS } from './query-constants';
 
@@ -81,6 +84,24 @@ export const insightsQueries = {
     queryKey: INSIGHTS_QUERY_KEYS.REALTIME_PRICES(symbols),
     queryFn: (apiClient: AxiosInstance) =>
       getRealTimePrices(apiClient, symbols),
+  }),
+  historicalPriceEod: (symbols: string[], days?: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.HISTORICAL_PRICE_EOD(symbols, days),
+    queryFn: (apiClient: AxiosInstance) =>
+      getHistoricalPriceEod(apiClient, symbols, days),
+  }),
+  stocksPriceVolatility: (stockId: number, period?: string) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCKS_PRICE_VOLATILITY(stockId, period),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksPriceVolatility(apiClient, stockId, period),
+  }),
+  instrumentPriceVolatility: (instrumentId: number, period?: string) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.INSTRUMENT_PRICE_VOLATILITY(
+      instrumentId,
+      period
+    ),
+    queryFn: (apiClient: AxiosInstance) =>
+      getInstrumentPriceVolatility(apiClient, instrumentId, period),
   }),
 };
 

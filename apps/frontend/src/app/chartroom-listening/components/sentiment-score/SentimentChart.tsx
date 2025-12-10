@@ -2,18 +2,15 @@ import { useMemo } from 'react';
 import { Box, Typography, alpha } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
-import {
-  StocksSentimentAnalysis,
-  StocksPriceDataHistory,
-} from '@ef-workspace/shared-utility';
+import { StocksSentimentAnalysis } from '@ef-workspace/shared-utility';
 import { themeColors } from '../../../../theme/palette';
 import { formatCurrency } from '../../../../utils';
 import { useSentimentChartStyles } from './SentimentScore.styles';
 import { useStocksSentimentAnalysis } from '../../../../api-hooks/chatroom-listening/useStocksSentimentAnalysis';
-import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { getTimeRange } from '../../utils/dateFilters';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
-import { RealTimePriceRecord } from '../../../insights/api/insights';
+import { RealTimePriceRecord } from '../../../../api/insights/insights';
+import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 
 interface SentimentChartProps {
   stockId: number;
@@ -31,6 +28,10 @@ const SentimentChart = ({
   legendPosition = 'bottom',
 }: SentimentChartProps) => {
   const styles = useSentimentChartStyles();
+  type PriceRow = {
+    captured_at?: string | null;
+    price_usd?: number | string | null;
+  };
 
   // Calculate time range based on filter - recalculate when filter changes
   // This captures the exact moment and calculates backwards from NOW
@@ -48,51 +49,57 @@ const SentimentChart = ({
     [startDate, endDate, reactionFilter]
   );
 
-  const priceFilters = useMemo(
-    () => ({
-      startDate,
-      endDate,
-    }),
-    [startDate, endDate]
-  );
-
   const isToday = timeFilter === 'today';
+  const eodDaysLookup: Record<string, number> = {
+    'last-week': 7,
+    'last-month': 30,
+    'last-3-months': 90,
+    'last-6-months': 180,
+  };
 
   // Realtime price for today (use insights realtime proxy)
-  const {
-    data: realtimeBySymbol,
-    isLoading: isRealtimeLoading,
-    isError: isRealtimeError,
-  } = useRealtimePrices(
-    ticker ? [ticker] : [],
-    Boolean(ticker) && isToday
-  );
+  const { data: realtimeBySymbol, isLoading: isRealtimeLoading } =
+    useRealtimePrices(ticker ? [ticker] : [], Boolean(ticker) && isToday);
 
-  // Fetch sentiment and price data with filters applied at API level
+  // Historical EOD for non-today ranges
+  const { data: eodBySymbol = {}, isLoading: isEodLoading } =
+    useHistoricalPriceEod(
+      ticker ? [ticker] : [],
+      isToday ? undefined : eodDaysLookup[timeFilter],
+      Boolean(ticker) && !isToday
+    );
+
+  // Fetch sentiment data with filters applied at API level
   const { data: sentimentData = [], isLoading: isLoadingSentiment } =
     useStocksSentimentAnalysis(stockId, sentimentFilters);
-  const { data: priceData = [], isLoading: isLoadingPrice } =
-    useStocksPriceDataHistory(stockId, priceFilters, !isToday);
 
   // Choose price source: realtime for today, history otherwise
-  const priceDataToUse: StocksPriceDataHistory[] = useMemo(() => {
+  const priceDataToUse = useMemo(() => {
     if (isToday && ticker && realtimeBySymbol?.[ticker]) {
       const rt: RealTimePriceRecord[] = realtimeBySymbol[ticker] || [];
       return rt.map((r) => ({
         stock_id: stockId,
         price_usd: r.close,
         captured_at: r.date,
-      })) as StocksPriceDataHistory[];
+      }));
     }
-    return priceData;
-  }, [isToday, ticker, realtimeBySymbol, priceData, stockId]);
+    const eod = eodBySymbol[ticker || ''];
+    if (Array.isArray(eod) && eod.length > 0) {
+      return eod.map((row) => ({
+        stock_id: stockId,
+        price_usd: row.close,
+        captured_at: `${row.date}T00:00:00Z`,
+      }));
+    }
+    return [];
+  }, [isToday, ticker, realtimeBySymbol, eodBySymbol, stockId]);
 
   // Merge API data - filter by date range as safety measure (API should filter, but ensure client-side too)
   const chartData = useMemo(() => {
     if (
       !stockId ||
       isLoadingSentiment ||
-      (isToday ? isRealtimeLoading : isLoadingPrice)
+      (isToday ? isRealtimeLoading : isEodLoading)
     ) {
       return [];
     }
@@ -122,7 +129,7 @@ const SentimentChart = ({
     );
 
     // Filter price data by date range and validate
-    const validPrice = priceDataToUse.filter((item: StocksPriceDataHistory) => {
+    const validPrice = priceDataToUse.filter((item: PriceRow) => {
       if (
         !item.captured_at ||
         item.price_usd === null ||
@@ -146,7 +153,7 @@ const SentimentChart = ({
       string,
       {
         sentiment?: StocksSentimentAnalysis;
-        price?: StocksPriceDataHistory;
+        price?: PriceRow;
         timestamp: string;
       }
     >();
@@ -170,7 +177,7 @@ const SentimentChart = ({
 
     // Add all price data points with their actual timestamps (captured_at)
     // If timestamp matches exactly with sentiment, merge; otherwise create new entry
-    validPrice.forEach((item: StocksPriceDataHistory) => {
+    validPrice.forEach((item: PriceRow) => {
       if (!item.captured_at) return;
       const timestamp = item.captured_at;
       const existing = dataMap.get(timestamp);
@@ -242,8 +249,9 @@ const SentimentChart = ({
     startDate,
     endDate,
     isLoadingSentiment,
-    isLoadingPrice,
+    isEodLoading,
     isRealtimeLoading,
+    isToday,
   ]);
 
   // Calculate Y-axis ranges
@@ -551,7 +559,7 @@ const SentimentChart = ({
     },
   };
 
-  if (isLoadingSentiment || isLoadingPrice) {
+  if (isLoadingSentiment || (isToday ? isRealtimeLoading : isEodLoading)) {
     return (
       <Box sx={styles.container}>
         <Box sx={styles.chartContainer}>

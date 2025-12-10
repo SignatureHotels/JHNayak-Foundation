@@ -8,18 +8,15 @@ import { ChartHeader, ChartLegend } from './';
 import { useInsightsChartStyles } from './InsightsChart.styles';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
-import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
+import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import {
   calculatePriceRange,
   PriceChartPoint,
   transformRealtimeToChart,
+  transformHistoricalEodToChart,
 } from '../../utils/price-chart-transforms';
 import { subDays, startOfDay } from 'date-fns';
-import {
-  buildHistoricalPricePoints,
-  downsamplePoints,
-  Timeframe,
-} from '../../utils/historical-price-transform';
+import { downsamplePoints, Timeframe } from '../../utils/historical-price-transform';
 
 interface InsightsChartProps {
   stockId: number;
@@ -81,18 +78,35 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     }
   }, [timeframe]);
 
+  // EOD historical data (multi-symbol) for non-today ranges
+  const historicalSymbols = useMemo(
+    () =>
+      metadata
+        ? [
+            metadata.stock_ticker,
+            metadata.peer_ticker,
+            metadata.benchmark_ticker,
+            metadata.forex_pairs?.[0],
+          ].filter(Boolean) as string[]
+        : [],
+    [metadata]
+  );
+
+  const daysLookup: Record<Exclude<typeof timeframe, 'today'>, number> = {
+    '6m': 180,
+    '1y': 365,
+    '5y': 1825,
+    '10y': 3650,
+  };
+
   const {
-    data: historyData = [],
-    isLoading: historyLoading,
-    isError: historyError,
-  } = useStocksPriceDataHistory(
-    stockId,
-    startDate
-      ? {
-          startDate: startDate.toISOString(),
-        }
-      : undefined,
-    timeframe !== 'today'
+    data: historicalBySymbol = {},
+    isLoading: historicalLoading,
+    isError: historicalError,
+  } = useHistoricalPriceEod(
+    historicalSymbols,
+    timeframe === 'today' ? undefined : daysLookup[timeframe] || undefined,
+    timeframe !== 'today' && historicalSymbols.length > 0
   );
 
   // Transform raw data into chart points
@@ -104,13 +118,25 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       return transformRealtimeToChart(realtimeBySymbol, metadata, 390);
     }
 
-    // Historical path
-    const histPoints = buildHistoricalPricePoints(historyData, startDate);
+    // Historical path via EOD data
+    const histPoints = transformHistoricalEodToChart(
+      historicalBySymbol,
+      metadata,
+      startDate
+    );
     return downsamplePoints(histPoints, timeframe);
-  }, [metadata, realtimeBySymbol, isToday, historyData, startDate, timeframe]);
+  }, [
+    metadata,
+    realtimeBySymbol,
+    isToday,
+    historicalBySymbol,
+    startDate,
+    timeframe,
+  ]);
 
-  const isLoading = metaLoading || (isToday ? priceLoading : historyLoading);
-  const hasError = metaError || (isToday ? priceError : historyError);
+  const isLoading =
+    metaLoading || (isToday ? priceLoading : historicalLoading);
+  const hasError = metaError || (isToday ? priceError : historicalError);
   const hasData = chartPoints.length > 0;
 
   const forexLabel = metadata?.forex_pairs?.[0]

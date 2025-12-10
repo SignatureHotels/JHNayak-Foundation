@@ -38,7 +38,7 @@ const VolatilityChartHeader: React.FC<VolatilityChartHeaderProps> = ({
               sx={styles.checkbox}
             />
           }
-          label={ChartLabels.VOLATILITY_30_DAYS}
+          label="30 Days"
           sx={styles.checkboxLabel}
         />
         <FormControlLabel
@@ -49,7 +49,7 @@ const VolatilityChartHeader: React.FC<VolatilityChartHeaderProps> = ({
               sx={styles.checkbox}
             />
           }
-          label={ChartLabels.VOLATILITY_60_DAYS}
+          label="60 Days"
           sx={styles.checkboxLabel}
         />
         <FormControlLabel
@@ -60,7 +60,7 @@ const VolatilityChartHeader: React.FC<VolatilityChartHeaderProps> = ({
               sx={styles.checkbox}
             />
           }
-          label={ChartLabels.VOLATILITY_90_DAYS}
+          label="90 Days"
           sx={styles.checkboxLabel}
         />
       </Box>

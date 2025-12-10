@@ -11,6 +11,7 @@ import {
   StocksInsightsAiSummary,
   StocksDetails,
   StocksEvents,
+  StocksPriceVolatility,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -333,6 +334,94 @@ export class InsightsService {
       bySymbol[item.symbol] = item.data;
     });
     return bySymbol;
+  }
+
+  /**
+   * Proxy to FMP historical EOD (full) endpoint for one or more symbols.
+   * Optionally filters by the last N days (days param).
+   */
+  async getHistoricalPriceEod(symbolsParam: string, days?: number) {
+    if (!symbolsParam || symbolsParam.trim() === '') {
+      throw new BadRequestException('symbols query param is required');
+    }
+
+    const apiKey =
+      process.env.FMP_API_KEY || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
+    const symbols = symbolsParam
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const cutoff =
+      days && days > 0
+        ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+        : null;
+
+    const requests = symbols.map(async (symbol) => {
+      const url =
+        'https://financialmodelingprep.com/stable/historical-price-eod/full';
+      const response = await axios.get(url, {
+        params: {
+          symbol,
+          apikey: apiKey,
+        },
+      });
+
+      const data = Array.isArray(response.data) ? response.data : [];
+      const filtered = cutoff
+        ? data.filter((row: { date?: string }) => {
+            const date = row?.date ? new Date(row.date) : null;
+            return date && !Number.isNaN(date.getTime()) && date >= cutoff;
+          })
+        : data;
+
+      return {
+        symbol,
+        data: filtered,
+      };
+    });
+
+    const results = await Promise.all(requests);
+    const bySymbol: Record<string, unknown> = {};
+    results.forEach((item) => {
+      bySymbol[item.symbol] = item.data;
+    });
+    return bySymbol;
+  }
+
+  async getStocksPriceVolatility(
+    stockId: number,
+    period?: string
+  ): Promise<StocksPriceVolatility[]> {
+    this.checkStockId(stockId);
+
+    const whereClause = period
+      ? sql`WHERE stock_id = ${stockId} AND period = ${period}`
+      : sql`WHERE stock_id = ${stockId}`;
+
+    const stocksPriceVolatilityData = await this.queryEngine
+      .executeSql<StocksPriceVolatility>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_STOCKS_PRICE_VOLATILITY
+    )} ${whereClause} ORDER BY calc_date DESC, period`;
+    return stocksPriceVolatilityData.rows;
+  }
+
+  async getInstrumentPriceVolatility(
+    instrumentId: number,
+    period?: string
+  ) {
+    this.checkInstrumentId(instrumentId);
+
+    const whereClause = period
+      ? sql`WHERE instrument_id = ${instrumentId} AND period = ${period}`
+      : sql`WHERE instrument_id = ${instrumentId}`;
+
+    const result = await this.queryEngine
+      .executeSql`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_INSTRUMENT_PRICE_VOLATILITY
+    )} ${whereClause} ORDER BY calc_date DESC, period`;
+
+    return result.rows;
   }
 }
 
