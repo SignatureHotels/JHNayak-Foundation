@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { Box, Typography, alpha } from '@mui/material';
-import { AgCharts } from 'ag-charts-react';
-import { AgCartesianChartOptions } from 'ag-charts-community';
+import ReactECharts from 'echarts-for-react';
+import type { EChartsOption } from 'echarts';
 import { StocksSentimentAnalysis } from '@ef-workspace/shared-utility';
 import { themeColors } from '../../../../theme/palette';
 import { formatCurrency } from '../../../../utils';
@@ -11,6 +11,9 @@ import { getTimeRange } from '../../utils/dateFilters';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { RealTimePriceRecord } from '../../../../api/insights/insights';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import ChartLoadingSkeleton from './ChartLoadingSkeleton';
+import ChartLegend from './ChartLegend';
+import BarModal from './BarModal';
 
 interface SentimentChartProps {
   stockId: number;
@@ -28,6 +31,22 @@ const SentimentChart = ({
   legendPosition = 'bottom',
 }: SentimentChartProps) => {
   const styles = useSentimentChartStyles();
+
+  // Track animation state
+  const [isAnimating, setIsAnimating] = useState(true);
+
+  // Reset animation when filters change
+  useEffect(() => {
+    setIsAnimating(true);
+
+    // Reset animation state after a delay
+    const timer = setTimeout(() => {
+      setIsAnimating(false);
+    }, 3000); // Slightly longer than animation duration
+
+    return () => clearTimeout(timer);
+  }, [timeFilter, reactionFilter, stockId]);
+
   type PriceRow = {
     captured_at?: string | null;
     price_usd?: number | string | null;
@@ -410,7 +429,15 @@ const SentimentChart = ({
     epsType: d.epsType || null,
   }));
 
+  // Filter data points that have sentiment score (bars only appear where sentiment exists)
+  const sentimentDataPoints = useMemo(() => {
+    return transformedData.filter(
+      (d) => d.sentimentScore !== null && d.sentimentScore !== undefined
+    );
+  }, [transformedData]);
+
   // Downsample bar anchors so we render about one bar per visible grid tick
+  // Only include points where sentiment score exists
   const barAnchors = useMemo(() => {
     const maxBarsByRange: Record<string, number> = {
       today: 14,
@@ -420,12 +447,12 @@ const SentimentChart = ({
       'last-6-months': 24,
     };
     const maxBars = maxBarsByRange[timeFilter] ?? 16;
-    if (transformedData.length <= maxBars) return transformedData;
-    const step = Math.max(1, Math.ceil(transformedData.length / maxBars));
-    return transformedData.filter(
-      (_, idx) => idx % step === 0 || idx === transformedData.length - 1
+    if (sentimentDataPoints.length <= maxBars) return sentimentDataPoints;
+    const step = Math.max(1, Math.ceil(sentimentDataPoints.length / maxBars));
+    return sentimentDataPoints.filter(
+      (_, idx) => idx % step === 0 || idx === sentimentDataPoints.length - 1
     );
-  }, [transformedData, timeFilter]);
+  }, [sentimentDataPoints, timeFilter]);
 
   // Trim first/last bar for specific filters
   const visibleBarAnchors = useMemo(() => {
@@ -441,178 +468,279 @@ const SentimentChart = ({
     return barAnchors.slice(1, -1);
   }, [barAnchors, timeFilter]);
 
-  // Vertical offset for overlay bars by filter
-  const barTranslateY = useMemo(() => {
-    const map: Record<string, number> = {
-      today: 110,
-      'last-week': 79,
-      'last-month': 95,
-      'last-3-months': 94,
-      'last-6-months': 110,
-    };
-    return map[timeFilter] ?? 70;
-  }, [timeFilter]);
+  // Prepare data for ECharts - format as [x, y] pairs for each series
+  // Store additional data in the array for tooltip access
+  const echartsSentimentData = useMemo(() => {
+    return transformedData
+      .map((d) =>
+        d.sentimentScore !== null ? [d.time, d.sentimentScore] : null
+      )
+      .filter((d): d is [string, number] => d !== null);
+  }, [transformedData]);
 
-  // Column gap per filter (manual spacing)
-  const barGap = useMemo(() => {
-    const map: Record<string, number> = {
-      today: -4,
-      'last-week': 1,
-      'last-month': -4,
-      'last-3-months': 2,
-      'last-6-months': 2,
-    };
-    return map[timeFilter] ?? 2;
-  }, [timeFilter]);
+  // Store price data with additional info for tooltip
+  const echartsPriceData = useMemo(() => {
+    return transformedData
+      .map((d) => {
+        if (d.stockPrice === null) return null;
+        // Store as [x, y, changePercent, epsType] - ECharts will use [x, y] for rendering
+        return [
+          d.time,
+          d.stockPrice,
+          d.priceChangePercent ?? null,
+          d.epsType ?? null,
+        ] as [string, number, number | null, 'high' | 'low' | null];
+      })
+      .filter(
+        (d): d is [string, number, number | null, 'high' | 'low' | null] =>
+          d !== null
+      );
+  }, [transformedData]);
 
-  const chartOptions: AgCartesianChartOptions = {
-    data: transformedData,
-    series: [
-      {
-        type: 'line',
-        xKey: 'time',
-        yKey: 'sentimentScore',
-        yName: 'Sentiment Score',
-        stroke: themeColors.green,
-        strokeWidth: 2,
-        lineDash: [5, 5], // Dashed green line for sentiment
-        marker: {
-          enabled: false, // No markers, just the dashed line
-        },
-        // Connect data points even if some are missing
-        connectMissingData: true,
+  // Create a set of timestamps where both sentiment and price exist
+  const matchingTimestamps = useMemo(() => {
+    return new Set(
+      transformedData
+        .filter(
+          (d) =>
+            d.sentimentScore !== null &&
+            d.sentimentScore !== undefined &&
+            d.stockPrice !== null &&
+            d.stockPrice !== undefined
+        )
+        .map((d) => d.time)
+    );
+  }, [transformedData]);
+
+  // ECharts option configuration
+  const chartOptions: EChartsOption = useMemo(() => {
+    return {
+      backgroundColor: 'transparent',
+      animation: true,
+      animationDuration: 2500,
+      animationEasing: 'cubicOut',
+      grid: {
+        left: '3%',
+        right: '1%',
+        top: '8%',
+        bottom: '5%',
+        containLabel: true,
       },
-      {
-        type: 'line',
-        xKey: 'time',
-        yKey: 'stockPrice',
-        yName: 'Stock Price',
-        stroke: themeColors.white,
-        strokeWidth: 2,
-        // No lineDash = solid line for price
-        marker: {
-          enabled: false,
-        },
-        // Connect data points even if some are missing
-        connectMissingData: true,
-        tooltip: {
-          renderer: (params: {
-            datum: {
-              stockPrice: number | null;
-              priceChangePercent: number | null;
-              epsType: 'high' | 'low' | null;
-            };
-          }) => {
-            const data = params.datum;
-            const price = data.stockPrice;
-            const changePercent = data.priceChangePercent;
-            const epsType = data.epsType;
-
-            if (price === null || price === undefined) {
-              return 'Stock Price: N/A';
-            }
-
-            const priceFormatted = formatCurrency(price, 2);
-            let content = `Stock Price ${priceFormatted}`;
-
-            // Add EPS information if available
-            if (epsType) {
-              const epsLabel = epsType === 'high' ? 'High EPS' : 'Low EPS';
-              content = `${epsLabel}<br/>${content}`;
-            }
-
-            // Add percentage change if available
-            if (changePercent !== null && changePercent !== undefined) {
-              const changeType = changePercent >= 0 ? 'Increase' : 'Decrease';
-              content += `<br/>${changeType} of ${Math.abs(
-                changePercent
-              ).toFixed(2)}% in stock`;
-            }
-
-            return content;
-          },
-        },
-      },
-    ],
-    background: {
-      fill: 'transparent',
-    },
-    theme: 'ag-material-dark',
-    legend: {
-      enabled: false, // Custom legend below
-    },
-    axes: [
-      {
+      xAxis: {
         type: 'category',
-        position: 'bottom',
-        title: {
-          enabled: false,
-        },
-        label: {
+        data: transformedData.map((d) => d.time),
+        axisLabel: {
           color: alpha(themeColors.white, 0.7),
           fontSize: 12,
         },
-        gridLine: {
-          style: [
-            {
-              stroke: alpha(themeColors.white, 0.1),
-              lineDash: [4, 4],
-            },
-          ],
-        },
-      },
-      {
-        type: 'number',
-        position: 'left',
-        title: {
-          enabled: false,
-        },
-        label: {
-          color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
-        },
-        keys: ['sentimentScore'],
-        min: sentimentRange.min,
-        max: sentimentRange.max,
-        nice: false,
-        gridLine: {
-          style: [
-            {
-              stroke: alpha(themeColors.white, 0.1),
-              lineDash: [4, 4],
-            },
-          ],
-        },
-      },
-      {
-        type: 'number',
-        position: 'right',
-        title: {
-          enabled: false,
-        },
-        label: {
-          color: alpha(themeColors.white, 0.7),
-          fontSize: 12,
-          formatter: (params: { value: number }) => {
-            return formatCurrency(params.value, 0);
+        axisLine: {
+          lineStyle: {
+            color: alpha(themeColors.white, 0.1),
           },
         },
-        keys: ['stockPrice'],
-        min: priceRange.min,
-        max: priceRange.max,
-        nice: false,
-        gridLine: {
-          enabled: false,
+        splitLine: {
+          show: true,
+          lineStyle: {
+            color: alpha(themeColors.white, 0.1),
+            type: 'dashed',
+            dashOffset: 4,
+          },
         },
       },
-    ],
-    padding: {
-      top: 5,
-      right: 5,
-      bottom: 5,
-      left: 5,
-    },
-  };
+      yAxis: [
+        {
+          type: 'value',
+          name: 'Sentiment Score',
+          position: 'left',
+          min: sentimentRange.min,
+          max: sentimentRange.max,
+          axisLabel: {
+            color: alpha(themeColors.white, 0.7),
+            fontSize: 12,
+          },
+          axisLine: {
+            lineStyle: {
+              color: alpha(themeColors.white, 0.1),
+            },
+          },
+          splitLine: {
+            show: true,
+            lineStyle: {
+              color: alpha(themeColors.white, 0.1),
+              type: 'dashed',
+              dashOffset: 4,
+            },
+          },
+        },
+        {
+          type: 'value',
+          name: 'Stock Price',
+          position: 'right',
+          min: priceRange.min,
+          max: priceRange.max,
+          axisLabel: {
+            color: alpha(themeColors.white, 0.7),
+            fontSize: 12,
+            formatter: (value: number) => formatCurrency(value, 0),
+          },
+          axisLine: {
+            lineStyle: {
+              color: alpha(themeColors.white, 0.1),
+            },
+          },
+          splitLine: {
+            show: false,
+          },
+        },
+      ],
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: themeColors.black,
+        borderColor: alpha(themeColors.white, 0.1),
+        borderWidth: 1,
+        textStyle: {
+          color: themeColors.white,
+        },
+        axisPointer: {
+          type: 'line',
+          lineStyle: {
+            type: 'solid',
+            color: themeColors.white,
+            width: 1,
+          },
+        },
+        formatter: (params: unknown) => {
+          if (!Array.isArray(params)) return '';
+          const sentimentParam = params.find(
+            (p: { seriesName?: string }) => p.seriesName === 'Sentiment Score'
+          ) as { value?: [string, number] } | undefined;
+          const priceParam = params.find(
+            (p: { seriesName?: string }) => p.seriesName === 'Stock Price'
+          ) as
+            | {
+                value?: [string, number, number | null, 'high' | 'low' | null];
+              }
+            | undefined;
+
+          let content = '';
+          if (sentimentParam?.value) {
+            const value = sentimentParam.value[1];
+            if (value !== null && value !== undefined) {
+              content += `Sentiment Score: ${value.toFixed(2)}<br/>`;
+            }
+          }
+          if (priceParam?.value) {
+            const price = priceParam.value[1];
+            const changePercent = priceParam.value[2];
+            const epsType = priceParam.value[3];
+
+            if (price !== null && price !== undefined) {
+              const priceFormatted = formatCurrency(price, 2);
+              content += `Stock Price: ${priceFormatted}`;
+
+              if (epsType) {
+                const epsLabel = epsType === 'high' ? 'High EPS' : 'Low EPS';
+                content = `${epsLabel}<br/>${content}`;
+              }
+
+              if (changePercent !== null && changePercent !== undefined) {
+                const changeType = changePercent >= 0 ? 'Increase' : 'Decrease';
+                content += `<br/>${changeType} of ${Math.abs(
+                  changePercent
+                ).toFixed(2)}% in stock`;
+              }
+            }
+          }
+          return content || 'No data';
+        },
+      },
+      series: [
+        {
+          name: 'Sentiment Score',
+          type: 'line',
+          data: echartsSentimentData.map((point) => {
+            const [time] = point;
+            const isMatching = matchingTimestamps.has(time);
+            return {
+              value: point,
+              symbol: isMatching ? 'circle' : 'none',
+              symbolSize: isMatching ? 14 : 0,
+              itemStyle: isMatching
+                ? {
+                    color: themeColors.lightBlue,
+                    borderColor: themeColors.white,
+                    borderWidth: 2,
+                  }
+                : undefined,
+            };
+          }),
+          yAxisIndex: 0,
+          lineStyle: {
+            color: themeColors.lightBlue,
+            width: 2,
+          },
+          smooth: true,
+          animation: true,
+          animationDuration: 2500,
+          animationEasing: 'cubicOut',
+          // Progressive rendering for smooth line drawing
+          progressive: 400,
+          progressiveThreshold: 3000,
+        },
+        {
+          name: 'Stock Price',
+          type: 'line',
+          data: echartsPriceData.map((point) => {
+            const [time] = point;
+            const isMatching = matchingTimestamps.has(time);
+            return {
+              value: point,
+              symbol: isMatching ? 'circle' : 'none',
+              symbolSize: isMatching ? 14 : 0,
+              itemStyle: isMatching
+                ? {
+                    color: themeColors.warning,
+                    borderColor: themeColors.white,
+                    borderWidth: 2,
+                  }
+                : undefined,
+            };
+          }),
+          yAxisIndex: 1,
+          lineStyle: {
+            color: themeColors.white,
+            width: 2,
+          },
+          smooth: true,
+          animation: true,
+          animationDuration: 2500,
+          animationEasing: 'cubicOut',
+          animationDelay: 300,
+          // Progressive rendering for smooth line drawing
+          progressive: 400,
+          progressiveThreshold: 3000,
+        },
+      ],
+    };
+  }, [
+    transformedData,
+    echartsSentimentData,
+    echartsPriceData,
+    matchingTimestamps,
+    sentimentRange,
+    priceRange,
+  ]);
+
+  const chartRef = useRef<ReactECharts>(null);
+  const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
+
+  // Add loading overlay for smoother animation experience
+  if (
+    isAnimating &&
+    (isLoadingSentiment || (isToday ? isRealtimeLoading : isEodLoading))
+  ) {
+    return <ChartLoadingSkeleton isAnimating={isAnimating} />;
+  }
 
   if (isLoadingSentiment || (isToday ? isRealtimeLoading : isEodLoading)) {
     return (
@@ -640,36 +768,91 @@ const SentimentChart = ({
 
   return (
     <Box sx={styles.container}>
-      <Box sx={{ ...styles.chartContainer, position: 'relative' }}>
-        <style>{styles.tooltipCss}</style>
-        <AgCharts options={chartOptions} />
-        {transformedData.length > 0 && (
-          <Box
-            sx={styles.overlayBarsContainer(
-              visibleBarAnchors.length,
-              barGap,
-              barTranslateY
-            )}
-          >
-            {visibleBarAnchors.map((_, idx) => (
-              <Box key={idx} sx={styles.overlayBar} />
-            ))}
-          </Box>
-        )}
+      <Box sx={styles.getChartContainerAnimated(isAnimating)}>
+        <style>{`
+          ${styles.chartStyles}
+        `}</style>
+
+        <ReactECharts
+          ref={chartRef}
+          option={chartOptions}
+          style={{ width: '100%', height: '100%', minHeight: '400px' }}
+          opts={{ renderer: 'svg', locale: 'en' }}
+          notMerge={true}
+          lazyUpdate={false}
+        />
       </Box>
-      {legendPosition === 'bottom' && (
-        <Box sx={styles.legend}>
-          <Box sx={styles.legendItem}>
-            <Box sx={styles.getLegendLine(themeColors.green, true)} />
-            <Box sx={styles.legendText}>Sentiment Score</Box>
-          </Box>
-          <Box sx={styles.legendItem}>
-            <Box sx={styles.getLegendLine(themeColors.white, false)} />
-            <Box sx={styles.legendText}>Stock Price</Box>
-          </Box>
+
+      {/* Bars positioned below the chart, only where sentiment data exists */}
+      {visibleBarAnchors.length > 0 && transformedData.length > 0 && (
+        <Box sx={styles.baseBarsContainer}>
+          {visibleBarAnchors.map((dataPoint, idx) => {
+            // Find the index in the x-axis category array (which is all transformedData)
+            const xAxisIndex = transformedData.findIndex(
+              (d) => d.time === dataPoint.time
+            );
+
+            if (xAxisIndex < 0) return null;
+
+            // ECharts category axis distributes categories evenly
+            // Grid has 3% left and 1% right padding, so data spans 96% width
+            // Categories are positioned at: gridLeft + (index / (total - 1)) * gridWidth
+            // As percentage: 3% + (index / (total - 1)) * 96%
+            const totalCategories = transformedData.length;
+            const leftPercent =
+              totalCategories > 1
+                ? 3 + (xAxisIndex / (totalCategories - 1)) * 96
+                : 50; // Center if only one category
+
+            return (
+              <Box
+                key={`${dataPoint.time}-${idx}`}
+                sx={{
+                  position: 'absolute' as const,
+                  left: `${leftPercent}%`,
+                  transform: 'translateX(-50%)',
+                }}
+              >
+                <Box
+                  sx={{
+                    ...styles.baseBar,
+                    opacity: isAnimating
+                      ? 0
+                      : selectedBarIndex === idx
+                      ? 0.6
+                      : 0.4,
+                    animation: isAnimating
+                      ? `barAppear 0.5s ease-out forwards`
+                      : 'none',
+                    animationDelay: isAnimating ? `${2 + idx * 0.05}s` : '0s',
+                  }}
+                  onClick={() => setSelectedBarIndex(idx)}
+                />
+              </Box>
+            );
+          })}
         </Box>
       )}
-      {legendPosition === 'none' && null}
+
+      <ChartLegend isAnimating={isAnimating} legendPosition={legendPosition} />
+
+      {/* Bar Modal */}
+      {selectedBarIndex !== null && visibleBarAnchors[selectedBarIndex] && (
+        <BarModal
+          open={selectedBarIndex !== null}
+          onClose={() => setSelectedBarIndex(null)}
+          onLike={() => {
+            const dataPoint = visibleBarAnchors[selectedBarIndex];
+            console.log('Like clicked for:', dataPoint.time);
+            // Add your like logic here
+          }}
+          onDislike={() => {
+            const dataPoint = visibleBarAnchors[selectedBarIndex];
+            console.log('Dislike clicked for:', dataPoint.time);
+            // Add your dislike logic here
+          }}
+        />
+      )}
     </Box>
   );
 };
