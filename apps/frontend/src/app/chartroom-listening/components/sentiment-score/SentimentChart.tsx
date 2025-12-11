@@ -410,6 +410,61 @@ const SentimentChart = ({
     epsType: d.epsType || null,
   }));
 
+  // Downsample bar anchors so we render about one bar per visible grid tick
+  const barAnchors = useMemo(() => {
+    const maxBarsByRange: Record<string, number> = {
+      today: 14,
+      'last-week': 14,
+      'last-month': 18,
+      'last-3-months': 22,
+      'last-6-months': 24,
+    };
+    const maxBars = maxBarsByRange[timeFilter] ?? 16;
+    if (transformedData.length <= maxBars) return transformedData;
+    const step = Math.max(1, Math.ceil(transformedData.length / maxBars));
+    return transformedData.filter(
+      (_, idx) => idx % step === 0 || idx === transformedData.length - 1
+    );
+  }, [transformedData, timeFilter]);
+
+  // Trim first/last bar for specific filters
+  const visibleBarAnchors = useMemo(() => {
+    const trimFilters = new Set([
+      'today',
+      'last-3-months',
+      'last-6-months',
+      'last-month',
+    ]);
+    if (barAnchors.length <= 2 || !trimFilters.has(timeFilter)) {
+      return barAnchors;
+    }
+    return barAnchors.slice(1, -1);
+  }, [barAnchors, timeFilter]);
+
+  // Vertical offset for overlay bars by filter
+  const barTranslateY = useMemo(() => {
+    const map: Record<string, number> = {
+      today: 110,
+      'last-week': 79,
+      'last-month': 95,
+      'last-3-months': 94,
+      'last-6-months': 110,
+    };
+    return map[timeFilter] ?? 70;
+  }, [timeFilter]);
+
+  // Column gap per filter (manual spacing)
+  const barGap = useMemo(() => {
+    const map: Record<string, number> = {
+      today: -4,
+      'last-week': 1,
+      'last-month': -4,
+      'last-3-months': 2,
+      'last-6-months': 2,
+    };
+    return map[timeFilter] ?? 2;
+  }, [timeFilter]);
+
   const chartOptions: AgCartesianChartOptions = {
     data: transformedData,
     series: [
@@ -585,19 +640,22 @@ const SentimentChart = ({
 
   return (
     <Box sx={styles.container}>
-      <Box sx={styles.chartContainer}>
-        <style>
-          {`
-            .ag-charts-tooltip {
-              background-color: ${themeColors.black} !important;
-              border: 1px solid ${alpha(themeColors.white, 0.1)} !important;
-              border-radius: ${styles.tooltipBorderRadius} !important;
-              color: ${themeColors.white} !important;
-              padding: ${styles.tooltipPadding} !important;
-            }
-          `}
-        </style>
+      <Box sx={{ ...styles.chartContainer, position: 'relative' }}>
+        <style>{styles.tooltipCss}</style>
         <AgCharts options={chartOptions} />
+        {transformedData.length > 0 && (
+          <Box
+            sx={styles.overlayBarsContainer(
+              visibleBarAnchors.length,
+              barGap,
+              barTranslateY
+            )}
+          >
+            {visibleBarAnchors.map((_, idx) => (
+              <Box key={idx} sx={styles.overlayBar} />
+            ))}
+          </Box>
+        )}
       </Box>
       {legendPosition === 'bottom' && (
         <Box sx={styles.legend}>

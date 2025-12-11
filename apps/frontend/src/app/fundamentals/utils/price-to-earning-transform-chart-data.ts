@@ -1,4 +1,7 @@
-import { StocksPriceToEarningTrendAnalysis } from '@ef-workspace/shared-utility';
+import {
+  StocksPriceToEarningMetricType,
+  StocksPriceToEarningTrendAnalysis,
+} from '@ef-workspace/shared-utility';
 import { PriceChartData, PriceChartDataPoint } from './types';
 import { FilterPeriod, matchesPeriodFilter } from './period-mapping';
 
@@ -34,7 +37,7 @@ const withinLastFiveYears = (label: string) => {
 export const transformPriceToEarningChartData = (
   apiData: StocksPriceToEarningTrendAnalysis[] | undefined,
   selectedPeriod: FilterPeriod,
-  selectedMetric?: string
+  selectedMetric?: StocksPriceToEarningMetricType
 ): PriceChartData | null => {
   if (!apiData || apiData.length === 0) {
     return null;
@@ -48,12 +51,16 @@ export const transformPriceToEarningChartData = (
     return null;
   }
 
+  const normalizeMetricType = (value: string) =>
+    value.toLowerCase().replace(/[^a-z0-9]/g, '');
+
   const metricFiltered = selectedMetric
-    ? filtered.filter(
-        (item) =>
-          (item.metric_type || '').toLowerCase() ===
-          selectedMetric.toLowerCase()
-      )
+    ? filtered.filter((item) => {
+        const metricType = item.metric_type || '';
+        return (
+          normalizeMetricType(metricType) === normalizeMetricType(selectedMetric)
+        );
+      })
     : filtered;
 
   const points: PriceChartDataPoint[] = metricFiltered

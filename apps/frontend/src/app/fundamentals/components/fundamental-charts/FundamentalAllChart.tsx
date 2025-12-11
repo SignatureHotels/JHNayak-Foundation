@@ -50,6 +50,10 @@ import { useStocksFreeCashFlowTrendAnalysis } from '../../../../api-hooks/fundam
 import { useStocksPriceToEarningTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksPriceToEarningTrendAnalysis';
 import { useStocksRevenueBySegmentTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksRevenueBySegmentTrendAnalysis';
 import { useStocksDividendTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksDividendTrendAnalysis';
+import {
+  StocksFreeCashFlowMetricType,
+  StocksPriceToEarningMetricType,
+} from '@ef-workspace/shared-utility';
 
 // Import all mock data
 // import { priceChartData } from '../../mock-data/price-chart-data'; // Commented out to use real API data
@@ -257,8 +261,8 @@ interface FundamentalChartProps {
     | RevenueBySegmentData;
   year?: number;
   ratioMetric?: string;
-  freeCashFlowMetric?: string;
-  priceToEarningMetric?: string;
+  freeCashFlowMetric?: StocksFreeCashFlowMetricType;
+  priceToEarningMetric?: StocksPriceToEarningMetricType;
 }
 
 const FundamentalChart = ({

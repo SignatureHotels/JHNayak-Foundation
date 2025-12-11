@@ -540,6 +540,18 @@ export type StocksRevenueBySegmentTrendAnalysis = FromSchema<
   typeof StocksRevenueBySegmentTrendAnalysisSchema
 >;
 
+export type StocksPriceToEarningMetricType =
+  | 'Price to Earning'
+  | 'Free Cash Flow Yield'
+  | 'Price to Sales';
+
+export type StocksFreeCashFlowMetricType =
+  | 'Free Cash Flow'
+  | 'FCF Per Share'
+  | 'FCF + SBC'
+  | 'SBC Adjusted FCF'
+  | 'SBC Adj FCF Per Share';
+
 export const StocksFreeCashFlowTrendAnalysisSchema = {
   type: 'object',
   additionalProperties: false,

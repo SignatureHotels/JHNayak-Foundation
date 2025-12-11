@@ -11,7 +11,7 @@ export const useActiveChartBoxStyles = () => {
     container: {
       ...commonStyles.flexColumnGap(0),
       width: theme.spacing(42.375), // 339px / 8 = 42.375
-      height: theme.spacing(50.125), // 401px / 8 = 50.125
+      height: theme.spacing(60.125), // 401px / 8 = 50.125
       ...commonStyles.backgroundColor(themeColors.black),
       minHeight: 0,
       padding: 0,
@@ -33,6 +33,55 @@ export const useActiveChartBoxStyles = () => {
         minHeight: theme.spacing(35),
         maxHeight: theme.spacing(50),
       },
+    },
+    dateDialogPaper: {
+      backgroundColor: 'transparent',
+      boxShadow: 'none',
+    },
+    dateDialogCard: {
+      minWidth: 360,
+      border: `1px solid ${themeColors.grey2}`,
+      boxShadow: '0 6px 24px rgba(0,0,0,0.45)',
+    },
+    dateDialogTitle: {
+      color: themeColors.white,
+      paddingBottom: theme.spacing(1),
+    },
+    dateDialogContent: {
+      display: 'flex',
+      gap: theme.spacing(2),
+      marginTop: theme.spacing(2),
+      paddingBottom: theme.spacing(1),
+      paddingTop: theme.spacing(1),
+    },
+    dateDialogActions: {
+      paddingLeft: theme.spacing(3),
+      paddingRight: theme.spacing(3),
+      paddingBottom: theme.spacing(2),
+    },
+    dateTextField: {
+      overflow: 'visible',
+      '& .MuiOutlinedInput-root': {
+        color: themeColors.white,
+      },
+      '& .MuiInputLabel-root': {
+        color: COMPONENT_COLORS.TEXT_WHITE_70,
+        backgroundColor: themeColors.black,
+        padding: '0 4px',
+      },
+      '& .MuiInputLabel-root.Mui-focused': {
+        color: themeColors.white,
+        backgroundColor: themeColors.black,
+        padding: '0 4px',
+      },
+      '& .MuiInputLabel-root.MuiInputLabel-shrink': {
+        transform: 'translate(14px, -4px) scale(0.75)',
+        backgroundColor: themeColors.black,
+        padding: '0 4px',
+      },
+    },
+    dateTextFieldInput: {
+      color: themeColors.white,
     },
     contentContainer: {
       ...commonStyles.flexColumnGap(0),
@@ -85,6 +134,21 @@ export const useActiveChartBoxHeaderStyles = () => {
     headerRight: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
+    },
+    dropdownButton: {
+      color: themeColors.white,
+      textTransform: 'none' as const,
+      padding: theme.spacing(0.5, 1),
+      minWidth: theme.spacing(10),
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      borderRadius: theme.spacing(1),
+      '&:hover': {
+        borderColor: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+    },
+    menuItem: {
+      minWidth: theme.spacing(16),
     },
     commentsCount: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,

@@ -100,6 +100,42 @@ export const useSentimentChartStyles = () => {
       color: themeColors.white,
       // fontSize and fontWeight handled by Typography variant="body2"
     },
+    tooltipCss: `
+      .ag-charts-tooltip {
+        background-color: ${themeColors.black} !important;
+        border: 1px solid ${alpha(themeColors.white, 0.1)} !important;
+        border-radius: ${theme.spacing(1.5)} !important;
+        color: ${themeColors.white} !important;
+        padding: ${`${theme.spacing(1)} ${theme.spacing(1.5)}`} !important;
+      }
+    `,
+    overlayBarsContainer: (
+      columnCount: number,
+      columnGap: number,
+      translateY: number
+    ) => ({
+      pointerEvents: 'none' as const,
+      position: 'absolute' as const,
+      left: 0,
+      right: 0,
+      bottom: '0px',
+      height: '18px',
+      display: 'grid',
+      gridTemplateColumns: `repeat(${columnCount}, 1fr)`,
+      alignItems: 'center',
+      padding: '0 -6px',
+      columnGap: `${columnGap}px`,
+      transform: `translateY(${translateY}px)`,
+    }),
+    overlayBar: {
+      justifySelf: 'center' as const,
+      width: '16px',
+      height: '12px',
+      backgroundColor: themeColors.warning,
+      opacity: 0.4,
+      borderRadius: '2px',
+      boxShadow: `0 0 0 1px ${alpha(themeColors.warning, 0.2)}`,
+    },
     tooltipBorderRadius: theme.spacing(1.5), // 12px
     tooltipPadding: `${theme.spacing(1)} ${theme.spacing(1.5)}`, // 8px 12px
     annotationsContainer: {

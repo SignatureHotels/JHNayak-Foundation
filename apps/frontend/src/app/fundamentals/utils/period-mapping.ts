@@ -11,10 +11,12 @@ export type FilterPeriod = 'Quarterly' | 'Quarterly (TTM)' | 'Annually';
  * - "Quarterly" → period_type: "Quarterly" (pre-aggregated quarterly data)
  * - "Annually" → period_type: "Annual" (pre-aggregated annual data)
  */
+const normalize = (value: string) => value.trim().toLowerCase();
+
 export const PERIOD_TYPE_MAP: Record<FilterPeriod, string[]> = {
-  'Quarterly (TTM)': ['TTM', 'ttm'],
-  'Quarterly': ['Quarterly'], // Pre-aggregated quarterly data from database
-  'Annually': ['Annual'], // Pre-aggregated annual data from database
+  'Quarterly (TTM)': ['ttm', 'quarterly_ttm'],
+  'Quarterly': ['quarterly'],
+  'Annually': ['annual', 'annually'],
 };
 
 /**
@@ -28,14 +30,13 @@ export const matchesPeriodFilter = (
   if (!periodType) return false;
 
   const allowedTypes = PERIOD_TYPE_MAP[selectedPeriod];
-  
-  // For TTM, match both "TTM" and "ttm" period types
+  const normalizedType = normalize(periodType);
+
   if (selectedPeriod === 'Quarterly (TTM)') {
-    return (periodType === 'TTM' || periodType === 'ttm') && periodLabel === 'TTM';
+    return allowedTypes.includes(normalizedType);
   }
 
-  // For Quarterly and Annually, use pre-aggregated data directly
-  return allowedTypes.includes(periodType);
+  return allowedTypes.includes(normalizedType);
 };
 
 /**

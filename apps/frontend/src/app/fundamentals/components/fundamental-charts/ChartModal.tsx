@@ -23,10 +23,10 @@ interface ChartModalProps {
   ratioMetrics?: string[];
   selectedRatioMetric?: string;
   onRatioMetricChange?: (metric: string) => void;
-  freeCashFlowMetrics?: string[];
+  freeCashFlowMetrics?: Array<{ label: string; value: string }>;
   selectedFreeCashFlowMetric?: string;
   onFreeCashFlowMetricChange?: (metric: string) => void;
-  priceToEarningMetrics?: string[];
+  priceToEarningMetrics?: Array<{ label: string; value: string }>;
   selectedPriceToEarningMetric?: string;
   onPriceToEarningMetricChange?: (metric: string) => void;
 }
@@ -101,17 +101,17 @@ const ChartModal = ({
           ) : hasFcfFilter ? (
             <Box sx={styles.ratioFilterContainer}>
               {(freeCashFlowMetrics || []).map((metric) => {
-                const active = metric === selectedFreeCashFlowMetric;
+                const active = metric.value === selectedFreeCashFlowMetric;
                 return (
                   <Box
-                    key={metric}
+                    key={metric.value}
                     onClick={() =>
                       onFreeCashFlowMetricChange &&
-                      onFreeCashFlowMetricChange(metric)
+                      onFreeCashFlowMetricChange(metric.value)
                     }
                     sx={styles.ratioFilterButton(active)}
                   >
-                    {metric}
+                    {metric.label}
                   </Box>
                 );
               })}
@@ -119,17 +119,17 @@ const ChartModal = ({
           ) : hasPeFilter ? (
             <Box sx={styles.ratioFilterContainer}>
               {(priceToEarningMetrics || []).map((metric) => {
-                const active = metric === selectedPriceToEarningMetric;
+                const active = metric.value === selectedPriceToEarningMetric;
                 return (
                   <Box
-                    key={metric}
+                    key={metric.value}
                     onClick={() =>
                       onPriceToEarningMetricChange &&
-                      onPriceToEarningMetricChange(metric)
+                      onPriceToEarningMetricChange(metric.value)
                     }
                     sx={styles.ratioFilterButton(active)}
                   >
-                    {metric}
+                    {metric.label}
                   </Box>
                 );
               })}
