@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Box, useTheme } from '@mui/material';
+import { Box, Typography, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { ChartConfig } from '../../utils/constants';
@@ -19,7 +19,6 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
   const styles = useCasualityChartStyles();
   const showPrice = true;
   const showEvents = true;
-  const showReserve = false;
 
   const startDateIso = useMemo(
     () => subDays(startOfDay(new Date()), 30).toISOString(),
@@ -108,6 +107,8 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
       marker: {
         enabled: false,
       },
+      // Smooth curve for nicer flow
+      interpolation: { type: 'smooth' },
     });
   }
 
@@ -125,32 +126,9 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
         stroke: '#0b0c10',
         fill: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
       },
+      // Disable tooltip; we render custom cards instead
       tooltip: {
-        // Anchor callout to the marker (gives the vertical stem)
-        position: { type: 'node' } as { type: 'node' },
-        renderer: ({
-          datum,
-        }: {
-          datum: {
-            time?: Date;
-            price?: number;
-            label?: string;
-            description?: string;
-          };
-        }) => {
-          const dateText =
-            datum.time instanceof Date ? format(datum.time, 'MMM dd') : '';
-          const priceText =
-            datum.price !== undefined && datum.price !== null
-              ? `${datum.price}`
-              : '';
-          return {
-            title: datum.label || '',
-            content: [`Date: ${dateText}`, `Price: ${priceText}`]
-              .filter(Boolean)
-              .join('\n'),
-          };
-        },
+        enabled: false,
       },
       data: eventMarkers.map((ev) => {
         // align marker to nearest price in window (fallback to last)
@@ -169,20 +147,6 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
       }),
     } as unknown as ChartSeries[number];
     series.push(scatterSeries);
-  }
-
-  if (showReserve) {
-    series.push({
-      type: 'line',
-      xKey: 'time',
-      yKey: 'price',
-      yName: 'Causality 3',
-      stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_3_COLOR,
-      strokeWidth: 2,
-      marker: {
-        enabled: false,
-      },
-    });
   }
 
   const annotations = useMemo(() => {
@@ -263,6 +227,11 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
             },
           ],
         },
+        crosshair: {
+          enabled: true,
+          snap: true,
+          stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_1_COLOR,
+        },
       },
       {
         type: 'number',
@@ -285,6 +254,11 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
               lineDash: [4, 4],
             },
           ],
+        },
+        crosshair: {
+          enabled: true,
+          snap: true,
+          stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_1_COLOR,
         },
       },
     ],
@@ -320,7 +294,62 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
             No data available
           </Box>
         ) : (
-          <AgCharts options={chartOptions} />
+          <>
+            <AgCharts options={chartOptions} />
+            {/* Event overlay cards */}
+            {eventMarkers.length > 0 && pricePoints.length > 0 && (
+              <Box sx={styles.overlay}>
+                {eventMarkers
+                  .filter((ev) => {
+                    const minTime = pricePoints[0].time.getTime();
+                    const maxTime =
+                      pricePoints[pricePoints.length - 1].time.getTime();
+                    const evTime = ev.time.getTime();
+                    // Only show events within the visible chart range
+                    return evTime >= minTime && evTime <= maxTime;
+                  })
+                  .map((ev, idx) => {
+                    const minTime = pricePoints[0].time.getTime();
+                    const maxTime =
+                      pricePoints[pricePoints.length - 1].time.getTime();
+                    const evTime = ev.time.getTime();
+                    const pct =
+                      maxTime === minTime
+                        ? 0.5
+                        : (evTime - minTime) / (maxTime - minTime);
+                    const clampedPct = Math.min(0.9, Math.max(0.1, pct));
+                    // align to nearest price for price display
+                    const nearest =
+                      pricePoints.find(
+                        (p) =>
+                          Math.abs(p.time.getTime() - ev.time.getTime()) <
+                          24 * 60 * 60 * 1000
+                      ) || pricePoints[pricePoints.length - 1];
+                    return (
+                      <Box
+                        key={`${ev.time.toISOString()}-${idx}`}
+                        sx={{
+                          ...styles.eventCard,
+                          left: `${clampedPct * 100}%`,
+                        }}
+                      >
+                        <Typography sx={styles.eventTitle}>
+                          {format(ev.time, 'MMM dd, yyyy')}
+                        </Typography>
+                        <Typography sx={styles.eventBody}>
+                          {ev.label}
+                        </Typography>
+                        {nearest?.price != null && (
+                          <Typography sx={styles.eventPrice}>
+                            Close Price: {nearest.price.toFixed(2)}
+                          </Typography>
+                        )}
+                      </Box>
+                    );
+                  })}
+              </Box>
+            )}
+          </>
         )}
       </Box>
     </Box>

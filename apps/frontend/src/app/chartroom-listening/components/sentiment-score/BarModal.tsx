@@ -9,9 +9,10 @@ interface BarModalProps {
   onClose: () => void;
   onLike: () => void;
   onDislike: () => void;
+  timestamp?: string;
 }
 
-const BarModal = ({ open, onClose, onLike, onDislike }: BarModalProps) => {
+const BarModal = ({ open, onClose, onLike, onDislike, timestamp }: BarModalProps) => {
   const styles = useSentimentChartStyles();
   const theme = useTheme();
 

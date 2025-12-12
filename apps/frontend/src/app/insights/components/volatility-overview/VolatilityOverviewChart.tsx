@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Box, useTheme } from '@mui/material';
-import { AgCharts } from 'ag-charts-react';
-import { AgCartesianChartOptions } from 'ag-charts-community';
+import ReactECharts from 'echarts-for-react';
+import type { EChartsOption } from 'echarts';
+import { format } from 'date-fns';
 import { ChartConfig, ChartLabels } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { formatPercentage } from '../../../../utils';
@@ -28,7 +29,7 @@ const VolatilityOverviewChart = ({
   const styles = useVolatilityOverviewChartStyles();
   const [activePeriod, setActivePeriod] = useState<
     '30D' | '60D' | '90D' | null
-  >(null);
+  >('30D');
 
   const show30Days = activePeriod === '30D';
   const show60Days = activePeriod === '60D';
@@ -160,62 +161,6 @@ const VolatilityOverviewChart = ({
     );
   }, [priceHistory, priceHistoryFromEod, instrumentVolForChart, activePeriod]);
 
-  // Build series array based on visibility toggles
-  const series: AgCartesianChartOptions['series'] = [];
-
-  // Price line (left axis)
-  series.push({
-    type: 'line',
-    xKey: 'time',
-    yKey: 'price',
-    yName: 'Price',
-    stroke: ChartConfig.VOLATILITY_CHART.PRICE_COLOR,
-    strokeWidth: 2,
-    marker: { enabled: false },
-  });
-
-  if (show30Days) {
-    series.push({
-      type: 'line',
-      xKey: 'time',
-      yKey: 'volatility30Days',
-      yName: '30 Days Volatility',
-      stroke: ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR,
-      strokeWidth: 2,
-      marker: {
-        enabled: false,
-      },
-    });
-  }
-
-  if (show60Days) {
-    series.push({
-      type: 'line',
-      xKey: 'time',
-      yKey: 'volatility60Days',
-      yName: '60 Days Volatility',
-      stroke: ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR,
-      strokeWidth: 2,
-      marker: {
-        enabled: false,
-      },
-    });
-  }
-
-  if (show90Days) {
-    series.push({
-      type: 'line',
-      xKey: 'time',
-      yKey: 'volatility90Days',
-      yName: '90 Days Volatility',
-      stroke: ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR,
-      strokeWidth: 2,
-      marker: {
-        enabled: false,
-      },
-    });
-  }
-
   // Compute axis ranges
   const priceValues = chartData
     .map((p) => p.price)
@@ -252,106 +197,235 @@ const VolatilityOverviewChart = ({
   const hasError = isErrorInstVol || (symbol ? isErrorEod : isErrorPrice);
   const hasData = chartData.length > 0;
 
-  const chartOptions: AgCartesianChartOptions = {
-    data: chartData,
-    series,
-    background: {
-      fill: 'transparent',
-    },
-    theme: 'ag-material-dark',
-    legend: {
-      enabled: false, // Custom legend below
-    },
-    axes: [
+  // Build ECharts options
+  const chartOptions = useMemo(() => {
+    const xData = chartData.map((p) =>
+      p.time ? format(new Date(p.time), 'MMM dd') : ''
+    );
+
+    type VolKey = 'volatility30Days' | 'volatility60Days' | 'volatility90Days';
+
+    const priceSeries = chartData.map((p) => [
+      p.time ? format(new Date(p.time), 'MMM dd') : '',
+      p.price ?? null,
+    ]);
+
+    const getVolValue = (
+      p: (typeof chartData)[number],
+      k: VolKey
+    ): number | null => {
+      const v = (p as unknown as Record<VolKey, number | null | undefined>)[k];
+      return v ?? null;
+    };
+
+    const lightBlue = ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR;
+    const buildArea = () => ({
+      color: {
+        type: 'linear' as const,
+        x: 0,
+        y: 0,
+        x2: 0,
+        y2: 1,
+        colorStops: [
+          { offset: 0, color: `${lightBlue}66` }, // 40% opacity
+          { offset: 1, color: `${lightBlue}00` }, // 0% opacity
+        ],
+      },
+    });
+
+    const series: EChartsOption['series'] = [
       {
-        type: 'time',
-        position: 'bottom',
-        title: {
-          enabled: false,
+        name: 'Price',
+        type: 'line',
+        data: priceSeries,
+        smooth: true,
+        yAxisIndex: 0,
+        showSymbol: false,
+        symbol: 'circle',
+        symbolSize: 0,
+        lineStyle: {
+          color: ChartConfig.VOLATILITY_CHART.PRICE_COLOR,
+          width: 2,
         },
-        label: {
-          color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
-          fontSize:
-            typeof theme.typography.body2.fontSize === 'number'
-              ? theme.typography.body2.fontSize
-              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
-          format: '%b %d',
+        itemStyle: {
+          color: ChartConfig.VOLATILITY_CHART.PRICE_COLOR,
+          borderColor: '#fff',
+          borderWidth: 1,
         },
-        gridLine: {
-          style: [
-            {
-              stroke: ChartConfig.VOLATILITY_CHART.GRID_LINE_COLOR,
-              lineDash: [4, 4],
-            },
-          ],
+        emphasis: {
+          focus: 'series',
+          scale: true,
         },
       },
-      {
-        type: 'number',
-        position: 'left',
-        title: {
-          enabled: false,
+    ];
+
+    // Single volatility series (no duplicate instrument series)
+    if (show30Days || show60Days || show90Days) {
+      type VolKey =
+        | 'volatility30Days'
+        | 'volatility60Days'
+        | 'volatility90Days';
+      const key: VolKey = show30Days
+        ? 'volatility30Days'
+        : show60Days
+        ? 'volatility60Days'
+        : 'volatility90Days';
+
+      series.push({
+        name: 'Volatility',
+        type: 'line',
+        data: chartData.map((p) => [
+          p.time ? format(new Date(p.time), 'MMM dd') : '',
+          getVolValue(p, key),
+        ]),
+        smooth: true,
+        yAxisIndex: 1,
+        showSymbol: false,
+        symbol: 'circle',
+        symbolSize: 0,
+        lineStyle: {
+          color: lightBlue,
+          width: 2,
         },
-        label: {
-          color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
-          fontSize:
-            typeof theme.typography.body2.fontSize === 'number'
-              ? theme.typography.body2.fontSize
-              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
-          formatter: (params: { value: number }) =>
-            typeof params.value === 'number'
-              ? params.value.toFixed(1)
-              : `${params.value}`,
+        itemStyle: {
+          color: lightBlue,
+          borderColor: '#fff',
+          borderWidth: 1,
         },
-        keys: ['price'],
-        min: leftMin,
-        max: leftMax,
-        nice: true,
-        gridLine: {
-          style: [
-            {
-              stroke: ChartConfig.VOLATILITY_CHART.GRID_LINE_COLOR,
-              lineDash: [4, 4],
-            },
-          ],
+        areaStyle: buildArea(),
+        emphasis: {
+          focus: 'series',
+          scale: true,
         },
+      });
+    }
+
+    const option: EChartsOption = {
+      backgroundColor: 'transparent',
+      animation: true,
+      animationDuration: 1200,
+      animationEasing: 'cubicOut',
+      grid: {
+        left: '3%',
+        right: '4%',
+        top: '10%',
+        bottom: '8%',
+        containLabel: true,
       },
-      {
-        type: 'number',
-        position: 'right',
-        title: {
-          enabled: false,
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(0,0,0,0.8)',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        textStyle: {
+          color: '#fff',
         },
-        label: {
-          color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
-          fontSize:
-            typeof theme.typography.body2.fontSize === 'number'
-              ? theme.typography.body2.fontSize
-              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
-          formatter: (params: { value: number }) => {
-            return formatPercentage(params.value);
+        axisPointer: {
+          type: 'line',
+          snap: true,
+          lineStyle: {
+            color: '#ffffff',
+            type: 'solid',
+            width: 1,
+          },
+          label: {
+            backgroundColor: '#000',
           },
         },
-        keys: ['volatility30Days', 'volatility60Days', 'volatility90Days'],
-        min: activeVolKeys.length ? volMin - volPad : undefined,
-        max: activeVolKeys.length ? volMax + volPad : undefined,
-        nice: true,
-        gridLine: {
-          enabled: false,
+        formatter: (params: unknown) => {
+          if (!Array.isArray(params)) return '';
+          const typed = params as Array<{
+            axisValueLabel?: string;
+            seriesName?: string;
+            value?: [string, number | null | undefined];
+          }>;
+          const date = typed[0]?.axisValueLabel || '';
+          const lines = typed
+            .map((p) => {
+              const val = p.value?.[1];
+              if (val === null || val === undefined) return null;
+              if (p.seriesName === 'Price') {
+                return `${p.seriesName}: ${Number(val).toFixed(2)}`;
+              }
+              return `${p.seriesName}: ${formatPercentage(Number(val))}`;
+            })
+            .filter(Boolean)
+            .join('<br/>');
+          return `${date}<br/>${lines}`;
         },
       },
-    ],
-    padding: {
-      top: 10,
-      right: 5,
-      bottom: 5,
-      left: 5,
-    },
-    animation: {
-      duration: 1000,
-      enabled: true,
-    },
-  };
+      xAxis: {
+        type: 'category',
+        data: xData,
+        axisLabel: {
+          color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
+          fontSize:
+            typeof theme.typography.body2.fontSize === 'number'
+              ? theme.typography.body2.fontSize
+              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
+        },
+        axisLine: {
+          lineStyle: {
+            color: ChartConfig.VOLATILITY_CHART.GRID_LINE_COLOR,
+          },
+        },
+        splitLine: {
+          show: true,
+          lineStyle: {
+            color: ChartConfig.VOLATILITY_CHART.GRID_LINE_COLOR,
+            type: 'dashed',
+          },
+        },
+      },
+      yAxis: [
+        {
+          type: 'value',
+          position: 'left',
+          min: leftMin,
+          max: leftMax,
+          axisLabel: {
+            color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
+            formatter: (value: number) =>
+              typeof value === 'number' ? value.toFixed(1) : `${value}`,
+          },
+          splitLine: {
+            lineStyle: {
+              color: ChartConfig.VOLATILITY_CHART.GRID_LINE_COLOR,
+              type: 'dashed',
+            },
+          },
+        },
+        {
+          type: 'value',
+          position: 'right',
+          min: activeVolKeys.length ? volMin - volPad : undefined,
+          max: activeVolKeys.length ? volMax + volPad : undefined,
+          axisLabel: {
+            color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
+            formatter: (value: number) => formatPercentage(value),
+          },
+          splitLine: {
+            show: false,
+          },
+        },
+      ],
+      series,
+    };
+
+    return option;
+  }, [
+    chartData,
+    activeVolKeys.length,
+    leftMin,
+    leftMax,
+    volMin,
+    volMax,
+    volPad,
+    show30Days,
+    show60Days,
+    show90Days,
+    theme.typography.body2.fontSize,
+  ]);
 
   return (
     <Box sx={styles.container}>
@@ -404,7 +478,12 @@ const VolatilityOverviewChart = ({
             </Box>
           )}
           {!isLoading && !hasError && hasData && (
-            <AgCharts options={chartOptions} />
+            <ReactECharts
+              option={chartOptions}
+              style={{ width: '100%', height: '100%' }}
+              notMerge
+              lazyUpdate={false}
+            />
           )}
         </Box>
         <VolatilityChartLegend

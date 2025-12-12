@@ -18,7 +18,17 @@ import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePo
 import { useChatroomStocksNewsChat } from '../../../../api-hooks/chatroom-listening/useChatroomStocksNewsChat';
 import { ChatroomStocksNewsChat } from '@ef-workspace/shared-utility';
 
-const ActiveChartBox = () => {
+interface ActiveChartBoxProps {
+  barFilterDate?: Date | null;
+  barFilterType?: 'likes' | 'dislikes' | null;
+  onClearBarFilter?: () => void;
+}
+
+const ActiveChartBox = ({
+  barFilterDate,
+  barFilterType,
+  onClearBarFilter,
+}: ActiveChartBoxProps = {}) => {
   const styles = useActiveChartBoxStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
@@ -57,35 +67,68 @@ const ActiveChartBox = () => {
   const { data: chatMessages = [], isLoading } =
     useChatroomStocksNewsChat(stockId);
 
-  const handleFilterSelect = useCallback((value: string) => {
-    switch (value) {
-      case 'Date':
-        setFilter('date');
-        setDateModalOpen(true);
-        break;
-      case 'Sentiment Negative':
-        setFilter('sentiment-negative');
-        break;
-      case 'Sentiment Positive':
-        setFilter('sentiment-positive');
-        break;
-      case 'Likes':
-        setFilter('likes');
-        break;
-      case 'Dislikes':
-        setFilter('dislikes');
-        break;
-      case 'Reshares':
-        setFilter('reshares');
-        break;
-      default:
-        setFilter(null);
-    }
-  }, []);
+  const handleFilterSelect = useCallback(
+    (value: string) => {
+      // Clear bar filter when manual filter is selected
+      if (onClearBarFilter) {
+        onClearBarFilter();
+      }
+
+      switch (value) {
+        case 'Date':
+          setFilter('date');
+          setDateModalOpen(true);
+          break;
+        case 'Sentiment Negative':
+          setFilter('sentiment-negative');
+          break;
+        case 'Sentiment Positive':
+          setFilter('sentiment-positive');
+          break;
+        case 'Likes':
+          setFilter('likes');
+          break;
+        case 'Dislikes':
+          setFilter('dislikes');
+          break;
+        case 'Reshares':
+          setFilter('reshares');
+          break;
+        default:
+          setFilter(null);
+      }
+    },
+    [onClearBarFilter]
+  );
 
   const displayedMessages = useMemo<ChatroomStocksNewsChat[]>(() => {
     let items = [...chatMessages];
 
+    // Priority 1: Bar filter (from SentimentChart bar clicks)
+    if (barFilterDate && barFilterType) {
+      // Normalize bar filter date to start of day for comparison
+      const filterDate = new Date(barFilterDate);
+      filterDate.setHours(0, 0, 0, 0);
+
+      // Filter messages by date (same day)
+      items = items.filter((m) => {
+        if (!m.message_time) return false;
+        const messageDate = new Date(m.message_time);
+        messageDate.setHours(0, 0, 0, 0);
+        return messageDate.getTime() === filterDate.getTime();
+      });
+
+      // Sort by likes or dislikes based on filter type
+      if (barFilterType === 'likes') {
+        items.sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0));
+      } else if (barFilterType === 'dislikes') {
+        items.sort((a, b) => (b.dislikes_count || 0) - (a.dislikes_count || 0));
+      }
+
+      return items;
+    }
+
+    // Priority 2: Manual filter (dropdown selection)
     if (filter === 'date' && dateRange.start && dateRange.end) {
       const start = dateRange.start.getTime();
       const end = dateRange.end.getTime();
@@ -123,7 +166,7 @@ const ActiveChartBox = () => {
     }
 
     return items;
-  }, [chatMessages, filter, dateRange]);
+  }, [chatMessages, barFilterDate, barFilterType, filter, dateRange]);
 
   const handleDateApply = () => {
     if (!dateRange.start || !dateRange.end) return;
@@ -143,6 +186,8 @@ const ActiveChartBox = () => {
         totalComments={chatMessages.length}
         displayedCount={displayedMessages.length}
         onSelectFilter={handleFilterSelect}
+        isBarFilterActive={!!(barFilterDate && barFilterType)}
+        onClearBarFilter={onClearBarFilter}
       />
 
       <Box sx={styles.contentContainer}>

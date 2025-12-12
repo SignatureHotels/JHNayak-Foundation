@@ -8,7 +8,15 @@ import ChartModal from './ChartModal';
 import { useSentimentScoreStyles } from './SentimentScore.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 
-const SentimentScore = () => {
+interface SentimentScoreProps {
+  onBarLikeClick?: (timestamp: string) => void;
+  onBarDislikeClick?: (timestamp: string) => void;
+}
+
+const SentimentScore = ({
+  onBarLikeClick,
+  onBarDislikeClick,
+}: SentimentScoreProps) => {
   const styles = useSentimentScoreStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
@@ -46,6 +54,8 @@ const SentimentScore = () => {
             ticker={ticker}
             timeFilter={timeFilter}
             reactionFilter={reactionFilter}
+            onBarLikeClick={onBarLikeClick}
+            onBarDislikeClick={onBarDislikeClick}
           />
         </Box>
       </CardLayout>
@@ -53,6 +63,7 @@ const SentimentScore = () => {
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         stockId={stockId}
+        ticker={ticker}
         timeFilter={timeFilter}
         reactionFilter={reactionFilter}
         onTimeChange={setTimeFilter}

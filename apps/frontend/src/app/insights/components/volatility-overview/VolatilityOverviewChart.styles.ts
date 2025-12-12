@@ -1,4 +1,4 @@
-import { useTheme } from '@mui/material';
+import { alpha, useTheme } from '@mui/material';
 import { themeColors } from '../../../../theme/palette';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_COLORS, ChartConfig } from '../../utils/constants';
@@ -41,6 +41,8 @@ export const useVolatilityOverviewChartStyles = () => {
       ...commonStyles.paddingY(1),
       ...commonStyles.paddingX(0),
       position: 'relative' as const,
+      // Allow absolute positioned tooltip container from ECharts to overlay
+      overflow: 'visible',
       '& > div': {
         width: '100%',
         height: '100%',
@@ -57,8 +59,8 @@ export const useVolatilityChartHeaderStyles = () => {
     chartHeader: {
       display: 'flex',
       flexDirection: 'row' as const,
-      gap: theme.spacing(0),
-      justifyContent: 'flex-end',
+      gap: theme.spacing(2),
+      justifyContent: 'space-between',
       alignItems: 'center',
       ...commonStyles.mb(2),
       [theme.breakpoints.down('md')]: {
@@ -67,41 +69,46 @@ export const useVolatilityChartHeaderStyles = () => {
         justifyContent: 'flex-start',
       },
     },
-    checkboxesContainer: {
-      display: 'flex',
-      flexDirection: 'row' as const,
-      gap: theme.spacing(2),
-      alignItems: 'center',
-      flexWrap: 'wrap' as const,
-      [theme.breakpoints.down('md')]: {
-        gap: theme.spacing(1.5),
-        width: '100%',
-      },
-    },
     rsiTitle: {
       color: themeColors.red,
       // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
-      ...commonStyles.mr(35),
     },
-    checkbox: {
+    buttonGroup: {
+      display: 'flex',
+      flexDirection: 'row' as const,
+      gap: theme.spacing(1),
+      flexWrap: 'wrap' as const,
+      [theme.breakpoints.down('md')]: {
+        width: '100%',
+        justifyContent: 'flex-start',
+      },
+    },
+    button: {
+      textTransform: 'none' as const,
+      borderRadius: 999,
+      padding: theme.spacing(0.75, 2.5),
+      minWidth: theme.spacing(14),
+      borderColor: 'transparent',
       color: themeColors.white,
-      '&.Mui-checked': {
-        color: themeColors.white,
-      },
-      '& .MuiSvgIcon-root': {
-        color: themeColors.white,
-        backgroundColor: themeColors.grey1,
-        ...commonStyles.borderRadius(0.5),
-      },
-      '&.Mui-checked .MuiSvgIcon-root': {
-        backgroundColor: themeColors.white,
-        color: themeColors.black,
+      backgroundColor: themeColors.grey1,
+      boxShadow: 'none',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.grey1, 0.8),
+        boxShadow: 'none',
       },
     },
-    checkboxLabel: {
-      '& .MuiFormControlLabel-label': {
-        color: themeColors.white,
-        // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
+    buttonActive: {
+      textTransform: 'none' as const,
+      borderRadius: 999,
+      padding: theme.spacing(0.75, 2.5),
+      minWidth: theme.spacing(14),
+      borderColor: 'transparent',
+      color: themeColors.white,
+      backgroundColor: '#00bcd4',
+      boxShadow: 'none',
+      '&:hover': {
+        backgroundColor: alpha('#00bcd4', 0.9),
+        boxShadow: 'none',
       },
     },
   };
@@ -151,5 +158,11 @@ export const useVolatilityChartLegendStyles = () => {
       height: theme.spacing(0.25),
       backgroundColor: ChartConfig.VOLATILITY_CHART.PRICE_COLOR,
     },
+    legendLineVolatility: {
+      width: theme.spacing(2.5),
+      height: theme.spacing(0.25),
+      backgroundColor: ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR,
+    },
   };
 };
+

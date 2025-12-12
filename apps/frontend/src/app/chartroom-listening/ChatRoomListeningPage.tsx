@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState, useCallback } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
@@ -22,6 +22,33 @@ const AIChartBot = lazy(() => import('./components/ai-chatbot/AIChatBot'));
 const ChartRoomListeningPage = () => {
   const styles = useChartRoomListeningStyles();
 
+  // State for bar filter (from SentimentChart bar clicks)
+  const [barFilterState, setBarFilterState] = useState<{
+    date: Date | null;
+    filterType: 'likes' | 'dislikes' | null;
+  }>({ date: null, filterType: null });
+
+  // Handle bar like click
+  const handleBarLikeClick = useCallback((timestamp: string) => {
+    const date = new Date(timestamp);
+    if (!isNaN(date.getTime())) {
+      setBarFilterState({ date, filterType: 'likes' });
+    }
+  }, []);
+
+  // Handle bar dislike click
+  const handleBarDislikeClick = useCallback((timestamp: string) => {
+    const date = new Date(timestamp);
+    if (!isNaN(date.getTime())) {
+      setBarFilterState({ date, filterType: 'dislikes' });
+    }
+  }, []);
+
+  // Clear bar filter
+  const handleClearBarFilter = useCallback(() => {
+    setBarFilterState({ date: null, filterType: null });
+  }, []);
+
   return (
     <Box sx={styles.pageContainer}>
       <CommonContainer>
@@ -36,7 +63,10 @@ const ChartRoomListeningPage = () => {
                 <Box sx={styles.topRow}>
                   <Box sx={styles.leftColumn}>
                     <Suspense fallback={<LoadingFallbackComponents />}>
-                      <SentimentScore />
+                      <SentimentScore
+                        onBarLikeClick={handleBarLikeClick}
+                        onBarDislikeClick={handleBarDislikeClick}
+                      />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>
                       <WordCloud />
@@ -44,7 +74,11 @@ const ChartRoomListeningPage = () => {
                   </Box>
                   <Box sx={styles.rightColumn}>
                     <Suspense fallback={<LoadingFallbackComponents />}>
-                      <ActiveChartBox />
+                      <ActiveChartBox
+                        barFilterDate={barFilterState.date}
+                        barFilterType={barFilterState.filterType}
+                        onClearBarFilter={handleClearBarFilter}
+                      />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>
                       <Alerts />

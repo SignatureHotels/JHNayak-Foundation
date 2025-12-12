@@ -9,12 +9,16 @@ interface ActiveChartBoxHeaderProps {
   totalComments: number;
   displayedCount?: number;
   onSelectFilter?: (value: string) => void;
+  isBarFilterActive?: boolean;
+  onClearBarFilter?: () => void;
 }
 
 const ActiveChartBoxHeader = ({
   totalComments,
   displayedCount,
   onSelectFilter,
+  isBarFilterActive = false,
+  onClearBarFilter,
 }: ActiveChartBoxHeaderProps) => {
   const styles = useActiveChartBoxHeaderStyles();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -49,6 +53,24 @@ const ActiveChartBoxHeader = ({
         </Typography>
       </Box>
       <Box sx={styles.headerRight}>
+        {isBarFilterActive && onClearBarFilter && (
+          <Button
+            onClick={onClearBarFilter}
+            size="small"
+            sx={{
+              color: themeColors.white,
+              minWidth: 'auto',
+              padding: '4px 8px',
+              marginRight: 1,
+              fontSize: '0.75rem',
+              '&:hover': {
+                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              },
+            }}
+          >
+            Clear Filter
+          </Button>
+        )}
         <Button
           sx={styles.dropdownButton}
           aria-haspopup="true"

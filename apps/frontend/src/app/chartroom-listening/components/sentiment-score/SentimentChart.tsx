@@ -21,6 +21,8 @@ interface SentimentChartProps {
   timeFilter: string;
   reactionFilter: string;
   legendPosition?: 'bottom' | 'top-right' | 'none';
+  onBarLikeClick?: (timestamp: string) => void;
+  onBarDislikeClick?: (timestamp: string) => void;
 }
 
 const SentimentChart = ({
@@ -29,6 +31,8 @@ const SentimentChart = ({
   timeFilter,
   reactionFilter,
   legendPosition = 'bottom',
+  onBarLikeClick,
+  onBarDislikeClick,
 }: SentimentChartProps) => {
   const styles = useSentimentChartStyles();
 
@@ -512,6 +516,19 @@ const SentimentChart = ({
     );
   }, [transformedData]);
 
+  // Prepare bar data for ECharts - bars from -1 baseline to sentiment value
+  // Use visibleBarAnchors (already downsampled and trimmed)
+  const echartsBarData = useMemo(() => {
+    return visibleBarAnchors
+      .map((d) => {
+        if (d.sentimentScore === null || d.sentimentScore === undefined) {
+          return null;
+        }
+        return [d.time, d.sentimentScore] as [string, number];
+      })
+      .filter((d): d is [string, number] => d !== null);
+  }, [visibleBarAnchors]);
+
   // ECharts option configuration
   const chartOptions: EChartsOption = useMemo(() => {
     return {
@@ -720,12 +737,54 @@ const SentimentChart = ({
           progressive: 400,
           progressiveThreshold: 3000,
         },
+        // Bar series: bars from -1 baseline to sentiment value
+        {
+          name: 'Sentiment Bars',
+          type: 'bar',
+          data: echartsBarData,
+          yAxisIndex: 0, // Use sentiment axis (left Y-axis)
+          barWidth: '30%', // Bar width (30% of category width)
+          barGap: '70%', // Gap between bars
+          barCategoryGap: '20%', // Gap between categories
+          barMinHeight: 0.01, // Minimum bar height for very small values
+          // Base: bars start from -1 (sentimentRange.min)
+          base: sentimentRange.min, // Usually -1, but use calculated min
+          itemStyle: {
+            color: '#FFD700', // Yellow color (gold)
+            borderRadius: [2, 2, 0, 0], // Rounded top corners only
+            opacity: 0.4,
+          },
+          emphasis: {
+            itemStyle: {
+              opacity: 0.7,
+              borderColor: themeColors.white,
+              borderWidth: 1,
+            },
+          },
+          z: 1, // Behind lines
+          animation: true,
+          animationDuration: 2500,
+          animationEasing: 'cubicOut',
+          animationDelay: 600,
+          tooltip: {
+            formatter: (params: unknown) => {
+              if (Array.isArray(params)) {
+                const param = params[0] as { value?: [string, number] };
+                if (param?.value) {
+                  return `Sentiment: ${param.value[1].toFixed(2)}`;
+                }
+              }
+              return '';
+            },
+          },
+        },
       ],
     };
   }, [
     transformedData,
     echartsSentimentData,
     echartsPriceData,
+    echartsBarData,
     matchingTimestamps,
     sentimentRange,
     priceRange,
@@ -733,6 +792,7 @@ const SentimentChart = ({
 
   const chartRef = useRef<ReactECharts>(null);
   const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
+  const [selectedBarTime, setSelectedBarTime] = useState<string | null>(null);
 
   // Add loading overlay for smoother animation experience
   if (
@@ -780,79 +840,59 @@ const SentimentChart = ({
           opts={{ renderer: 'svg', locale: 'en' }}
           notMerge={true}
           lazyUpdate={false}
+          onEvents={{
+            click: (params: {
+              seriesName?: string;
+              dataIndex?: number;
+              name?: string;
+            }) => {
+              // Handle bar clicks
+              if (params.seriesName === 'Sentiment Bars' && params.name) {
+                setSelectedBarTime(params.name);
+                // Find the index in visibleBarAnchors
+                const idx = visibleBarAnchors.findIndex(
+                  (d) => d.time === params.name
+                );
+                if (idx >= 0) {
+                  setSelectedBarIndex(idx);
+                }
+              }
+            },
+          }}
         />
       </Box>
-
-      {/* Bars positioned below the chart, only where sentiment data exists */}
-      {visibleBarAnchors.length > 0 && transformedData.length > 0 && (
-        <Box sx={styles.baseBarsContainer}>
-          {visibleBarAnchors.map((dataPoint, idx) => {
-            // Find the index in the x-axis category array (which is all transformedData)
-            const xAxisIndex = transformedData.findIndex(
-              (d) => d.time === dataPoint.time
-            );
-
-            if (xAxisIndex < 0) return null;
-
-            // ECharts category axis distributes categories evenly
-            // Grid has 3% left and 1% right padding, so data spans 96% width
-            // Categories are positioned at: gridLeft + (index / (total - 1)) * gridWidth
-            // As percentage: 3% + (index / (total - 1)) * 96%
-            const totalCategories = transformedData.length;
-            const leftPercent =
-              totalCategories > 1
-                ? 3 + (xAxisIndex / (totalCategories - 1)) * 96
-                : 50; // Center if only one category
-
-            return (
-              <Box
-                key={`${dataPoint.time}-${idx}`}
-                sx={{
-                  position: 'absolute' as const,
-                  left: `${leftPercent}%`,
-                  transform: 'translateX(-50%)',
-                }}
-              >
-                <Box
-                  sx={{
-                    ...styles.baseBar,
-                    opacity: isAnimating
-                      ? 0
-                      : selectedBarIndex === idx
-                      ? 0.6
-                      : 0.4,
-                    animation: isAnimating
-                      ? `barAppear 0.5s ease-out forwards`
-                      : 'none',
-                    animationDelay: isAnimating ? `${2 + idx * 0.05}s` : '0s',
-                  }}
-                  onClick={() => setSelectedBarIndex(idx)}
-                />
-              </Box>
-            );
-          })}
-        </Box>
-      )}
 
       <ChartLegend isAnimating={isAnimating} legendPosition={legendPosition} />
 
       {/* Bar Modal */}
-      {selectedBarIndex !== null && visibleBarAnchors[selectedBarIndex] && (
-        <BarModal
-          open={selectedBarIndex !== null}
-          onClose={() => setSelectedBarIndex(null)}
-          onLike={() => {
-            const dataPoint = visibleBarAnchors[selectedBarIndex];
-            console.log('Like clicked for:', dataPoint.time);
-            // Add your like logic here
-          }}
-          onDislike={() => {
-            const dataPoint = visibleBarAnchors[selectedBarIndex];
-            console.log('Dislike clicked for:', dataPoint.time);
-            // Add your dislike logic here
-          }}
-        />
-      )}
+      {selectedBarIndex !== null &&
+        selectedBarTime &&
+        visibleBarAnchors[selectedBarIndex] && (
+          <BarModal
+            open={selectedBarIndex !== null}
+            onClose={() => {
+              setSelectedBarIndex(null);
+              setSelectedBarTime(null);
+            }}
+            onLike={() => {
+              const dataPoint = visibleBarAnchors[selectedBarIndex];
+              if (dataPoint.timestamp && onBarLikeClick) {
+                onBarLikeClick(dataPoint.timestamp);
+              }
+              setSelectedBarIndex(null);
+              setSelectedBarTime(null);
+            }}
+            onDislike={() => {
+              const dataPoint = visibleBarAnchors[selectedBarIndex];
+              if (dataPoint.timestamp && onBarDislikeClick) {
+                onBarDislikeClick(dataPoint.timestamp);
+              }
+              setSelectedBarIndex(null);
+              setSelectedBarTime(null);
+            }}
+            timestamp={selectedBarTime}
+          />
+        )}
     </Box>
   );
 };
