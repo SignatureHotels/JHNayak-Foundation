@@ -30,8 +30,10 @@ import { sql } from 'drizzle-orm';
 @Injectable()
 export class PortfolioService {
   private readonly logger = new Logger(PortfolioService.name);
+  private readonly cache = new Map<string, { data: any; expiry: number }>();
+  private readonly CACHE_TTL = 300000; // 5 minutes in milliseconds
 
-  constructor(private readonly queryEngine: QueryEngine) {}
+  constructor(private readonly queryEngine: QueryEngine) { }
 
   private checkPortfolioId(portfolioId: number) {
     if (!portfolioId) {
@@ -46,8 +48,8 @@ export class PortfolioService {
 
     const portfolionews = await this.queryEngine
       .executeSql<PortfolioStocksMarketNews>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
+      )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolionews.rows;
   }
@@ -59,9 +61,9 @@ export class PortfolioService {
 
     const sectorWisePortfolioStocksAllocation = await this.queryEngine
       .executeSql<PortfolioSectorWiseStocksAllocation>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-        .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+          .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
+      )} WHERE portfolio_id = ${portfolioId}`;
 
     return sectorWisePortfolioStocksAllocation.rows;
   }
@@ -73,8 +75,8 @@ export class PortfolioService {
 
     const portfolioAlerts = await this.queryEngine
       .executeSql<PortfolioStocksMarketAlerts>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+      )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioAlerts.rows;
   }
@@ -86,23 +88,40 @@ export class PortfolioService {
 
     const portfolioUpcomingEarnings = await this.queryEngine
       .executeSql<PortfolioStocksUpcomingEarnings>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-        .VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+          .VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS
+      )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioUpcomingEarnings.rows;
   }
 
   async getPortfolioBenchmarkDrawdownValueTrend(
-    portfolioId: number
+    portfolioId: number,
+    days: number = 90
   ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
     this.checkPortfolioId(portfolioId);
 
+    const cacheKey = `drawdown_trend_${portfolioId}_${days}`;
+    const cached = this.cache.get(cacheKey);
+
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - days);
+    const cutoffDateStr = cutoffDate.toISOString().split('T')[0];
+
     const portfolioBenchmarkDrawdown = await this.queryEngine
       .executeSql<PortfolioBenchmarkDrawdownValueTrend>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-        .VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+          .VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
+      )} WHERE portfolio_id = ${portfolioId} AND valuation_date >= ${cutoffDateStr}`;
+
+    this.cache.set(cacheKey, {
+      data: portfolioBenchmarkDrawdown.rows,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
 
     return portfolioBenchmarkDrawdown.rows;
   }
@@ -114,8 +133,8 @@ export class PortfolioService {
 
     const portfolioStocksDetails = await this.queryEngine
       .executeSql<PortfolioStocksDetails>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
+      )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioStocksDetails.rows;
   }
@@ -127,8 +146,8 @@ export class PortfolioService {
 
     const portfolioSummary = await this.queryEngine
       .executeSql<PortfolioSummary>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_SUMMARY
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_SUMMARY
+      )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioSummary.rows;
   }
@@ -140,8 +159,8 @@ export class PortfolioService {
 
     const portfolioStocksEvents = await this.queryEngine
       .executeSql<PortfolioStocksEvents>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
+      )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioStocksEvents.rows;
   }
@@ -153,8 +172,8 @@ export class PortfolioService {
 
     const portfolioAiAnalysis = await this.queryEngine
       .executeSql<PortfolioAiAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
+      )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioAiAnalysis.rows;
   }
@@ -168,8 +187,8 @@ export class PortfolioService {
 
     const stocksMetricsDetails = await this.queryEngine
       .executeSql<StockMetricsDetails>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
-    )} WHERE stock_id = ${stockId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
+      )} WHERE stock_id = ${stockId}`;
 
     return stocksMetricsDetails.rows;
   }
@@ -183,8 +202,8 @@ export class PortfolioService {
 
     const industryAverageMetrics = await this.queryEngine
       .executeSql<IndustryAverageMetricValues>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
-    )} WHERE sector = ${sector}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
+      )} WHERE sector = ${sector}`;
 
     return industryAverageMetrics.rows;
   }

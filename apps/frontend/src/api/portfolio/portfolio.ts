@@ -67,10 +67,12 @@ export const getPortfolioUpcomingEarnings = async (
 
 export const getPortfolioBenchmarkDrawdownValueTrend = async (
   apiClient: AxiosInstance,
-  portfolioId: number
+  portfolioId: number,
+  days: number = 90
 ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> => {
   const response = await apiClient.get<PortfolioBenchmarkDrawdownValueTrend[]>(
-    `/portfolio/benchmark-drawdown-trend/${portfolioId}`
+    `/portfolio/benchmark-drawdown-trend/${portfolioId}`,
+    { params: { days } }
   );
   return response.data;
 };
