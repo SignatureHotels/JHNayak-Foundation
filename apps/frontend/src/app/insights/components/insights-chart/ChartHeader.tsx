@@ -1,12 +1,5 @@
 import React from 'react';
-import {
-  Box,
-  Typography,
-  Checkbox,
-  FormControlLabel,
-  Select,
-  MenuItem,
-} from '@mui/material';
+import { Box, Typography, Button, Select, MenuItem } from '@mui/material';
 import { ChartLabels } from '../../utils/constants';
 import { useChartHeaderStyles } from './InsightsChart.styles';
 
@@ -70,83 +63,67 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
         <MenuItem value="5y">5 Years</MenuItem>
         <MenuItem value="10y">10 Years</MenuItem>
       </Select>
-      <Box sx={styles.checkboxesContainer}>
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={showForex}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                onForexChange(checked);
-                if (checked) {
-                  onHSIChange(false);
-                  onPeerChange(false);
-                  onMarketIndexChange(false);
-                }
-              }}
-              sx={styles.checkbox}
-            />
-          }
-          label={forexLabel || ChartLabels.FOREX}
-          sx={styles.checkboxLabel}
-        />
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={showHSI}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                onHSIChange(checked);
-                if (checked) {
-                  onForexChange(false);
-                  onPeerChange(false);
-                  onMarketIndexChange(false);
-                }
-              }}
-              sx={styles.checkbox}
-            />
-          }
-          label={benchmarkLabel || ChartLabels.BENCHMARK}
-          sx={styles.checkboxLabel}
-        />
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={showPeer}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                onPeerChange(checked);
-                if (checked) {
-                  onForexChange(false);
-                  onHSIChange(false);
-                  onMarketIndexChange(false);
-                }
-              }}
-              sx={styles.checkbox}
-            />
-          }
-          label={peerLabel || ChartLabels.PEER}
-          sx={styles.checkboxLabel}
-        />
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={showMarketIndex}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                onMarketIndexChange(checked);
-                if (checked) {
-                  onForexChange(false);
-                  onHSIChange(false);
-                  onPeerChange(false);
-                }
-              }}
-              sx={styles.checkbox}
-            />
-          }
-          label={marketLabel || ChartLabels.MARKET_INDEX}
-          sx={styles.checkboxLabel}
-        />
+      <Box sx={styles.buttonsContainer}>
+        <Button
+          variant={showForex ? 'contained' : 'outlined'}
+          onClick={() => {
+            const checked = !showForex;
+            onForexChange(checked);
+            if (checked) {
+              onHSIChange(false);
+              onPeerChange(false);
+              onMarketIndexChange(false);
+            }
+          }}
+          sx={styles.filterButton(showForex)}
+        >
+          {forexLabel || ChartLabels.FOREX}
+        </Button>
+        <Button
+          variant={showHSI ? 'contained' : 'outlined'}
+          onClick={() => {
+            const checked = !showHSI;
+            onHSIChange(checked);
+            if (checked) {
+              onForexChange(false);
+              onPeerChange(false);
+              onMarketIndexChange(false);
+            }
+          }}
+          sx={styles.filterButton(showHSI)}
+        >
+          {benchmarkLabel || ChartLabels.BENCHMARK}
+        </Button>
+        <Button
+          variant={showPeer ? 'contained' : 'outlined'}
+          onClick={() => {
+            const checked = !showPeer;
+            onPeerChange(checked);
+            if (checked) {
+              onForexChange(false);
+              onHSIChange(false);
+              onMarketIndexChange(false);
+            }
+          }}
+          sx={styles.filterButton(showPeer)}
+        >
+          {peerLabel || ChartLabels.PEER}
+        </Button>
+        <Button
+          variant={showMarketIndex ? 'contained' : 'outlined'}
+          onClick={() => {
+            const checked = !showMarketIndex;
+            onMarketIndexChange(checked);
+            if (checked) {
+              onForexChange(false);
+              onHSIChange(false);
+              onPeerChange(false);
+            }
+          }}
+          sx={styles.filterButton(showMarketIndex)}
+        >
+          {marketLabel || ChartLabels.MARKET_INDEX}
+        </Button>
       </Box>
     </Box>
   );

@@ -1,4 +1,4 @@
-import { useTheme } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { COMPONENT_COLORS, ChartConfig } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
@@ -20,7 +20,7 @@ export const useInsightsChartStyles = () => {
       [theme.breakpoints.down('md')]: {
         ...commonStyles.padding(1.5),
         height: 'auto',
-        minHeight: `${ChartConfig.RSI_CHART.HEIGHT * 0.8}px`,
+        minHeight: `${ChartConfig.RSI_CHART.HEIGHT * 0.85}px`,
       },
     },
     headerContainer: {
@@ -30,7 +30,7 @@ export const useInsightsChartStyles = () => {
     chartContainer: {
       width: '100%',
       flex: 1,
-      minHeight: 0,
+      minHeight: 450, // Increased minimum height for better chart visibility
       ...commonStyles.flexRowGap(0),
       alignItems: 'stretch',
       justifyContent: 'stretch',
@@ -40,6 +40,7 @@ export const useInsightsChartStyles = () => {
       '& > div': {
         width: '100%',
         height: '100%',
+        minHeight: '450px', // Ensure ECharts container has minimum height
       },
     },
   };
@@ -83,7 +84,7 @@ export const useChartHeaderStyles = () => {
       // fontSize, fontWeight, and fontFamily handled by Typography variant="h6"
       lineHeight: 1.5,
     },
-    checkboxesContainer: {
+    buttonsContainer: {
       display: 'flex',
       flexDirection: 'row' as const,
       gap: theme.spacing(1),
@@ -96,28 +97,47 @@ export const useChartHeaderStyles = () => {
         justifyContent: 'flex-start',
       },
     },
-    checkbox: {
-      color: themeColors.white,
-      '&.Mui-checked': {
-        color: themeColors.white,
+    filterButton: (isActive: boolean) => ({
+      minWidth: 'auto',
+      padding: theme.spacing(0.75, 1.5),
+      fontSize: '12px',
+      fontWeight: 500,
+      textTransform: 'none' as const,
+      borderRadius: theme.spacing(1),
+      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+      border: `1px solid ${alpha(themeColors.white, 0.3)}`,
+      ...(isActive
+        ? {
+            backgroundColor: themeColors.white,
+            color: themeColors.black,
+            borderColor: themeColors.white,
+            boxShadow: `0 2px 8px ${alpha(themeColors.white, 0.3)}`,
+            '&:hover': {
+              backgroundColor: alpha(themeColors.white, 0.9),
+              transform: 'translateY(-1px)',
+              boxShadow: `0 4px 12px ${alpha(themeColors.white, 0.4)}`,
+            },
+          }
+        : {
+            backgroundColor: 'transparent',
+            color: themeColors.white,
+            '&:hover': {
+              backgroundColor: alpha(themeColors.white, 0.1),
+              borderColor: alpha(themeColors.white, 0.5),
+              transform: 'translateY(-1px)',
+            },
+          }),
+      '&:active': {
+        transform: 'translateY(0px)',
       },
-      '& .MuiSvgIcon-root': {
-        color: themeColors.white,
-        backgroundColor: themeColors.grey1,
-        ...commonStyles.borderRadius(0.5),
-        fontSize: '18px',
-      },
-      '&.Mui-checked .MuiSvgIcon-root': {
-        backgroundColor: themeColors.white,
-        color: themeColors.black,
-      },
-    },
-    checkboxLabel: {
-      '& .MuiFormControlLabel-label': {
-        color: themeColors.white,
-        fontSize: '12px',
-      },
-    },
+    }),
+  } as {
+    headerContainer: Record<string, unknown>;
+    titleContainer: Record<string, unknown>;
+    timeframeSelect: Record<string, unknown>;
+    titleText: Record<string, unknown>;
+    buttonsContainer: Record<string, unknown>;
+    filterButton: (isActive: boolean) => Record<string, unknown>;
   };
 };
 

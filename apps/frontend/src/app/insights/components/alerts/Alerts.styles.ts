@@ -15,7 +15,7 @@ export const useAlertsStyles = () => {
       width: '100%',
       // Calculate height for: SectionHeader (48px) + Divider (33px) + 3 Alert Cards (~240px) + 2 Dividers (66px) + Container Padding (32px) = ~419px
       // Using theme.spacing(52.5) = 420px to accommodate 3 alert cards
-      maxHeight: theme.spacing(62.5), // 420px - fits exactly 3 alert cards
+      maxHeight: theme.spacing(92), // 420px - fits exactly 3 alert cards
       overflowY: 'auto',
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
@@ -53,6 +53,7 @@ export const useAlertCardStyles = () => {
     alertItem: {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.paddingY(1.5),
+      
     },
     alertHeader: {
       ...commonStyles.flexRowGap(0),

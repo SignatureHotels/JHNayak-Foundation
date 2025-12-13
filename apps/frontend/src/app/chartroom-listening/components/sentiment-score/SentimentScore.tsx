@@ -11,11 +11,15 @@ import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePo
 interface SentimentScoreProps {
   onBarLikeClick?: (timestamp: string) => void;
   onBarDislikeClick?: (timestamp: string) => void;
+  barFilterDate?: Date | null;
+  barFilterType?: 'likes' | 'dislikes' | null;
 }
 
 const SentimentScore = ({
   onBarLikeClick,
   onBarDislikeClick,
+  barFilterDate,
+  barFilterType,
 }: SentimentScoreProps) => {
   const styles = useSentimentScoreStyles();
   const [searchParams] = useSearchParams();
@@ -56,6 +60,8 @@ const SentimentScore = ({
             reactionFilter={reactionFilter}
             onBarLikeClick={onBarLikeClick}
             onBarDislikeClick={onBarDislikeClick}
+            barFilterDate={barFilterDate}
+            barFilterType={barFilterType}
           />
         </Box>
       </CardLayout>

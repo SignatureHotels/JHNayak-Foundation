@@ -7,6 +7,7 @@ import { themeColors } from '../../../../theme/palette';
 import { formatCurrency } from '../../../../utils';
 import { useSentimentChartStyles } from './SentimentScore.styles';
 import { useStocksSentimentAnalysis } from '../../../../api-hooks/chatroom-listening/useStocksSentimentAnalysis';
+import { useChatroomStocksNewsChat } from '../../../../api-hooks/chatroom-listening/useChatroomStocksNewsChat';
 import { getTimeRange } from '../../utils/dateFilters';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { RealTimePriceRecord } from '../../../../api/insights/insights';
@@ -14,6 +15,8 @@ import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistori
 import ChartLoadingSkeleton from './ChartLoadingSkeleton';
 import ChartLegend from './ChartLegend';
 import BarModal from './BarModal';
+import CommentsBarOverlay from './CommentsBarOverlay';
+import { useCommentsLineData } from '../../utils/useCommentsLineData';
 
 interface SentimentChartProps {
   stockId: number;
@@ -23,6 +26,8 @@ interface SentimentChartProps {
   legendPosition?: 'bottom' | 'top-right' | 'none';
   onBarLikeClick?: (timestamp: string) => void;
   onBarDislikeClick?: (timestamp: string) => void;
+  barFilterDate?: Date | null;
+  barFilterType?: 'likes' | 'dislikes' | null;
 }
 
 const SentimentChart = ({
@@ -33,6 +38,8 @@ const SentimentChart = ({
   legendPosition = 'bottom',
   onBarLikeClick,
   onBarDislikeClick,
+  barFilterDate,
+  barFilterType,
 }: SentimentChartProps) => {
   const styles = useSentimentChartStyles();
 
@@ -96,23 +103,41 @@ const SentimentChart = ({
   const { data: sentimentData = [], isLoading: isLoadingSentiment } =
     useStocksSentimentAnalysis(stockId, sentimentFilters);
 
+  // Fetch comments data for comments line
+  const { data: chatMessages = [], isLoading: isLoadingComments } =
+    useChatroomStocksNewsChat(stockId);
+
   // Choose price source: realtime for today, history otherwise
   const priceDataToUse = useMemo(() => {
-    if (isToday && ticker && realtimeBySymbol?.[ticker]) {
-      const rt: RealTimePriceRecord[] = realtimeBySymbol[ticker] || [];
-      return rt.map((r) => ({
-        stock_id: stockId,
-        price_usd: r.close,
-        captured_at: r.date,
-      }));
-    }
-    const eod = eodBySymbol[ticker || ''];
-    if (Array.isArray(eod) && eod.length > 0) {
-      return eod.map((row) => ({
-        stock_id: stockId,
-        price_usd: row.close,
-        captured_at: `${row.date}T00:00:00Z`,
-      }));
+    if (isToday && ticker) {
+      // Check if realtime data exists for this ticker
+      const rt: RealTimePriceRecord[] = realtimeBySymbol?.[ticker] || [];
+      if (Array.isArray(rt) && rt.length > 0) {
+        return rt.map((r) => ({
+          stock_id: stockId,
+          price_usd: r.close,
+          captured_at: r.date || new Date().toISOString(), // Fallback to current time if date is missing
+        }));
+      }
+      // If no realtime data, try to use EOD as fallback for today
+      const eod = eodBySymbol[ticker || ''];
+      if (Array.isArray(eod) && eod.length > 0) {
+        return eod.map((row) => ({
+          stock_id: stockId,
+          price_usd: row.close,
+          captured_at: `${row.date}T00:00:00Z`,
+        }));
+      }
+    } else {
+      // For non-today filters, use EOD data
+      const eod = eodBySymbol[ticker || ''];
+      if (Array.isArray(eod) && eod.length > 0) {
+        return eod.map((row) => ({
+          stock_id: stockId,
+          price_usd: row.close,
+          captured_at: `${row.date}T00:00:00Z`,
+        }));
+      }
     }
     return [];
   }, [isToday, ticker, realtimeBySymbol, eodBySymbol, stockId]);
@@ -152,6 +177,7 @@ const SentimentChart = ({
     );
 
     // Filter price data by date range and validate
+    // For "today" filter, be more lenient with realtime data - accept any data from today
     const validPrice = priceDataToUse.filter((item: PriceRow) => {
       if (
         !item.captured_at ||
@@ -161,11 +187,20 @@ const SentimentChart = ({
         return false;
       }
 
-      // Ensure data is within the selected date range
       const capturedDate = new Date(item.captured_at);
       if (isNaN(capturedDate.getTime())) return false;
 
-      // Check if date is within range (inclusive)
+      // For "today" filter with realtime data, check if it's from today (more lenient)
+      if (isToday) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const itemDate = new Date(capturedDate);
+        itemDate.setHours(0, 0, 0, 0);
+        // Accept if it's from today (ignoring exact time matching)
+        return itemDate.getTime() === today.getTime();
+      }
+
+      // For other filters, use strict date range matching
       return capturedDate >= startDateObj && capturedDate <= endDateObj;
     });
 
@@ -440,37 +475,8 @@ const SentimentChart = ({
     );
   }, [transformedData]);
 
-  // Downsample bar anchors so we render about one bar per visible grid tick
-  // Only include points where sentiment score exists
-  const barAnchors = useMemo(() => {
-    const maxBarsByRange: Record<string, number> = {
-      today: 14,
-      'last-week': 14,
-      'last-month': 18,
-      'last-3-months': 22,
-      'last-6-months': 24,
-    };
-    const maxBars = maxBarsByRange[timeFilter] ?? 16;
-    if (sentimentDataPoints.length <= maxBars) return sentimentDataPoints;
-    const step = Math.max(1, Math.ceil(sentimentDataPoints.length / maxBars));
-    return sentimentDataPoints.filter(
-      (_, idx) => idx % step === 0 || idx === sentimentDataPoints.length - 1
-    );
-  }, [sentimentDataPoints, timeFilter]);
-
-  // Trim first/last bar for specific filters
-  const visibleBarAnchors = useMemo(() => {
-    const trimFilters = new Set([
-      'today',
-      'last-3-months',
-      'last-6-months',
-      'last-month',
-    ]);
-    if (barAnchors.length <= 2 || !trimFilters.has(timeFilter)) {
-      return barAnchors;
-    }
-    return barAnchors.slice(1, -1);
-  }, [barAnchors, timeFilter]);
+  // Note: We now use ALL sentiment data points for bars (not downsampled)
+  // This ensures bars align with every sentiment score recorded point
 
   // Prepare data for ECharts - format as [x, y] pairs for each series
   // Store additional data in the array for tooltip access
@@ -516,18 +522,58 @@ const SentimentChart = ({
     );
   }, [transformedData]);
 
-  // Prepare bar data for ECharts - bars from -1 baseline to sentiment value
-  // Use visibleBarAnchors (already downsampled and trimmed)
+  // Use custom hook for comments line data processing
+  const { echartsCommentsData, commentsRange } = useCommentsLineData(
+    chatMessages,
+    transformedData,
+    startDate,
+    endDate
+  );
+
+  // Prepare bar data for ECharts - bars positioned at baseline with fixed height
+  // Only show bars where sentiment score changes (increases or decreases)
+  // Bars have equal fixed height, not extending to sentiment score value
   const echartsBarData = useMemo(() => {
-    return visibleBarAnchors
-      .map((d) => {
-        if (d.sentimentScore === null || d.sentimentScore === undefined) {
-          return null;
+    if (sentimentDataPoints.length === 0) return [];
+
+    const bars: Array<[string, number, number]> = [];
+    const fixedBarHeight = 0.15; // Fixed height for all bars (15% of sentiment range)
+
+    // Check each point to see if sentiment changed from previous point
+    for (let i = 0; i < sentimentDataPoints.length; i++) {
+      const current = sentimentDataPoints[i];
+      if (
+        current.sentimentScore === null ||
+        current.sentimentScore === undefined
+      ) {
+        continue;
+      }
+
+      // First point always shows a bar, or if sentiment changed from previous point
+      let shouldShowBar = false;
+      if (i === 0) {
+        shouldShowBar = true;
+      } else {
+        const previous = sentimentDataPoints[i - 1];
+        if (
+          previous.sentimentScore !== null &&
+          previous.sentimentScore !== undefined &&
+          previous.sentimentScore !== current.sentimentScore
+        ) {
+          shouldShowBar = true;
         }
-        return [d.time, d.sentimentScore] as [string, number];
-      })
-      .filter((d): d is [string, number] => d !== null);
-  }, [visibleBarAnchors]);
+      }
+
+      if (shouldShowBar) {
+        // Bar positioned from baseline (-1) with fixed height
+        const base = -1;
+        const top = base + fixedBarHeight; // Fixed height above baseline
+        bars.push([current.time, base, top]);
+      }
+    }
+
+    return bars;
+  }, [sentimentDataPoints]);
 
   // ECharts option configuration
   const chartOptions: EChartsOption = useMemo(() => {
@@ -609,6 +655,27 @@ const SentimentChart = ({
             show: false,
           },
         },
+        {
+          type: 'value',
+          name: 'Comments',
+          position: 'right',
+          offset: 60, // Offset to avoid overlap with price axis
+          min: commentsRange.min,
+          max: commentsRange.max,
+          axisLabel: {
+            color: alpha(themeColors.white, 0.7),
+            fontSize: 12,
+            formatter: (value: number) => Math.round(value).toString(),
+          },
+          axisLine: {
+            lineStyle: {
+              color: alpha(themeColors.white, 0.1),
+            },
+          },
+          splitLine: {
+            show: false,
+          },
+        },
       ],
       tooltip: {
         trigger: 'axis',
@@ -638,6 +705,9 @@ const SentimentChart = ({
                 value?: [string, number, number | null, 'high' | 'low' | null];
               }
             | undefined;
+          const commentsParam = params.find(
+            (p: { seriesName?: string }) => p.seriesName === 'Comments'
+          ) as { value?: [string, number] } | undefined;
 
           let content = '';
           if (sentimentParam?.value) {
@@ -666,6 +736,52 @@ const SentimentChart = ({
                   changePercent
                 ).toFixed(2)}% in stock`;
               }
+            }
+          }
+          if (commentsParam?.value) {
+            const time = commentsParam.value[0];
+            const totalCount = commentsParam.value[1];
+
+            // Calculate filtered count if bar filter is active
+            let displayCount = totalCount;
+            if (barFilterDate && barFilterType && time) {
+              // Check if this time point matches the bar filter date
+              const tooltipDate = transformedData.find((d) => d.time === time);
+              if (tooltipDate) {
+                const tooltipTimestamp = new Date(tooltipDate.timestamp);
+                const filterDate = new Date(barFilterDate);
+
+                // Normalize both dates to start of day for comparison
+                tooltipTimestamp.setHours(0, 0, 0, 0);
+                filterDate.setHours(0, 0, 0, 0);
+
+                // If dates match, calculate filtered count
+                if (tooltipTimestamp.getTime() === filterDate.getTime()) {
+                  const filteredMessages = chatMessages.filter((m) => {
+                    if (!m.message_time) return false;
+                    const messageDate = new Date(m.message_time);
+                    messageDate.setHours(0, 0, 0, 0);
+                    return messageDate.getTime() === filterDate.getTime();
+                  });
+
+                  // Count based on filter type
+                  if (barFilterType === 'likes') {
+                    displayCount = filteredMessages.filter(
+                      (m) => (m.likes_count || 0) > 0
+                    ).length;
+                  } else if (barFilterType === 'dislikes') {
+                    displayCount = filteredMessages.filter(
+                      (m) => (m.dislikes_count || 0) > 0
+                    ).length;
+                  } else {
+                    displayCount = filteredMessages.length;
+                  }
+                }
+              }
+            }
+
+            if (displayCount !== null && displayCount !== undefined) {
+              content += `<br/>Comments: ${displayCount}`;
             }
           }
           return content || 'No data';
@@ -737,41 +853,36 @@ const SentimentChart = ({
           progressive: 400,
           progressiveThreshold: 3000,
         },
-        // Bar series: bars from -1 baseline to sentiment value
+        // Note: Bars are rendered using CommentsBarOverlay component
+        // ECharts doesn't support per-bar base values, so we use a custom overlay
+        // Comments line series
         {
-          name: 'Sentiment Bars',
-          type: 'bar',
-          data: echartsBarData,
-          yAxisIndex: 0, // Use sentiment axis (left Y-axis)
-          barWidth: '30%', // Bar width (30% of category width)
-          barGap: '70%', // Gap between bars
-          barCategoryGap: '20%', // Gap between categories
-          barMinHeight: 0.01, // Minimum bar height for very small values
-          // Base: bars start from -1 (sentimentRange.min)
-          base: sentimentRange.min, // Usually -1, but use calculated min
-          itemStyle: {
-            color: '#FFD700', // Yellow color (gold)
-            borderRadius: [2, 2, 0, 0], // Rounded top corners only
-            opacity: 0.4,
+          name: 'Comments',
+          type: 'line',
+          data: echartsCommentsData,
+          symbol: 'none', // Remove all dots from comments line
+          yAxisIndex: 2, // Use comments axis (third Y-axis)
+          lineStyle: {
+            color: themeColors.green,
+            width: 2,
+            opacity: 0, // Make comments line transparent
           },
-          emphasis: {
-            itemStyle: {
-              opacity: 0.7,
-              borderColor: themeColors.white,
-              borderWidth: 1,
-            },
-          },
-          z: 1, // Behind lines
+          smooth: true,
           animation: true,
           animationDuration: 2500,
           animationEasing: 'cubicOut',
           animationDelay: 600,
+          // Progressive rendering for smooth line drawing
+          progressive: 400,
+          progressiveThreshold: 3000,
           tooltip: {
             formatter: (params: unknown) => {
               if (Array.isArray(params)) {
-                const param = params[0] as { value?: [string, number] };
+                const param = params.find(
+                  (p: { seriesName?: string }) => p.seriesName === 'Comments'
+                ) as { value?: [string, number] } | undefined;
                 if (param?.value) {
-                  return `Sentiment: ${param.value[1].toFixed(2)}`;
+                  return `Comments: ${param.value[1]}`;
                 }
               }
               return '';
@@ -784,10 +895,14 @@ const SentimentChart = ({
     transformedData,
     echartsSentimentData,
     echartsPriceData,
-    echartsBarData,
+    echartsCommentsData,
     matchingTimestamps,
     sentimentRange,
     priceRange,
+    commentsRange,
+    barFilterDate,
+    barFilterType,
+    chatMessages,
   ]);
 
   const chartRef = useRef<ReactECharts>(null);
@@ -797,12 +912,18 @@ const SentimentChart = ({
   // Add loading overlay for smoother animation experience
   if (
     isAnimating &&
-    (isLoadingSentiment || (isToday ? isRealtimeLoading : isEodLoading))
+    (isLoadingSentiment ||
+      isLoadingComments ||
+      (isToday ? isRealtimeLoading : isEodLoading))
   ) {
     return <ChartLoadingSkeleton isAnimating={isAnimating} />;
   }
 
-  if (isLoadingSentiment || (isToday ? isRealtimeLoading : isEodLoading)) {
+  if (
+    isLoadingSentiment ||
+    isLoadingComments ||
+    (isToday ? isRealtimeLoading : isEodLoading)
+  ) {
     return (
       <Box sx={styles.container}>
         <Box sx={styles.chartContainer}>
@@ -833,33 +954,39 @@ const SentimentChart = ({
           ${styles.chartStyles}
         `}</style>
 
-        <ReactECharts
-          ref={chartRef}
-          option={chartOptions}
-          style={{ width: '100%', height: '100%', minHeight: '400px' }}
-          opts={{ renderer: 'svg', locale: 'en' }}
-          notMerge={true}
-          lazyUpdate={false}
-          onEvents={{
-            click: (params: {
-              seriesName?: string;
-              dataIndex?: number;
-              name?: string;
-            }) => {
-              // Handle bar clicks
-              if (params.seriesName === 'Sentiment Bars' && params.name) {
-                setSelectedBarTime(params.name);
-                // Find the index in visibleBarAnchors
-                const idx = visibleBarAnchors.findIndex(
-                  (d) => d.time === params.name
-                );
-                if (idx >= 0) {
-                  setSelectedBarIndex(idx);
-                }
+        <Box sx={{ position: 'relative', width: '100%', height: '100%' }}>
+          <ReactECharts
+            ref={chartRef}
+            option={chartOptions}
+            style={{ width: '100%', height: '100%', minHeight: '400px' }}
+            opts={{ renderer: 'svg', locale: 'en' }}
+            notMerge={true}
+            lazyUpdate={false}
+            onEvents={{
+              click: (params: {
+                seriesName?: string;
+                dataIndex?: number;
+                name?: string;
+              }) => {
+                // Handle bar clicks will be handled by overlay
+              },
+            }}
+          />
+          {/* Custom bar overlay for baseline */}
+          <CommentsBarOverlay
+            barData={echartsBarData}
+            timeLabels={transformedData.map((d) => d.time)}
+            chartRef={chartRef}
+            onBarClick={(time: string) => {
+              setSelectedBarTime(time);
+              // Find the bar in all sentiment data points (not downsampled)
+              const idx = sentimentDataPoints.findIndex((d) => d.time === time);
+              if (idx >= 0) {
+                setSelectedBarIndex(idx);
               }
-            },
-          }}
-        />
+            }}
+          />
+        </Box>
       </Box>
 
       <ChartLegend isAnimating={isAnimating} legendPosition={legendPosition} />
@@ -867,7 +994,7 @@ const SentimentChart = ({
       {/* Bar Modal */}
       {selectedBarIndex !== null &&
         selectedBarTime &&
-        visibleBarAnchors[selectedBarIndex] && (
+        sentimentDataPoints[selectedBarIndex] && (
           <BarModal
             open={selectedBarIndex !== null}
             onClose={() => {
@@ -875,7 +1002,7 @@ const SentimentChart = ({
               setSelectedBarTime(null);
             }}
             onLike={() => {
-              const dataPoint = visibleBarAnchors[selectedBarIndex];
+              const dataPoint = sentimentDataPoints[selectedBarIndex];
               if (dataPoint.timestamp && onBarLikeClick) {
                 onBarLikeClick(dataPoint.timestamp);
               }
@@ -883,7 +1010,7 @@ const SentimentChart = ({
               setSelectedBarTime(null);
             }}
             onDislike={() => {
-              const dataPoint = visibleBarAnchors[selectedBarIndex];
+              const dataPoint = sentimentDataPoints[selectedBarIndex];
               if (dataPoint.timestamp && onBarDislikeClick) {
                 onBarDislikeClick(dataPoint.timestamp);
               }

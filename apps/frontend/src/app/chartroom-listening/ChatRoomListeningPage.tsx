@@ -66,6 +66,8 @@ const ChartRoomListeningPage = () => {
                       <SentimentScore
                         onBarLikeClick={handleBarLikeClick}
                         onBarDislikeClick={handleBarDislikeClick}
+                        barFilterDate={barFilterState.date}
+                        barFilterType={barFilterState.filterType}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>

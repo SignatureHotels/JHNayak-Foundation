@@ -89,8 +89,8 @@ export const useVolatilityChartHeaderStyles = () => {
       padding: theme.spacing(0.75, 2.5),
       minWidth: theme.spacing(14),
       borderColor: 'transparent',
-      color: themeColors.white,
-      backgroundColor: themeColors.grey1,
+        color: themeColors.white,
+        backgroundColor: themeColors.grey1,
       boxShadow: 'none',
       '&:hover': {
         backgroundColor: alpha(themeColors.grey1, 0.8),
@@ -103,7 +103,7 @@ export const useVolatilityChartHeaderStyles = () => {
       padding: theme.spacing(0.75, 2.5),
       minWidth: theme.spacing(14),
       borderColor: 'transparent',
-      color: themeColors.white,
+        color: themeColors.white,
       backgroundColor: '#00bcd4',
       boxShadow: 'none',
       '&:hover': {

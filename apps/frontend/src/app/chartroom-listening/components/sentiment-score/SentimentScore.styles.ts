@@ -255,6 +255,36 @@ export const useSentimentChartStyles = () => {
   };
 };
 
+export const useCommentsBarOverlayStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    overlay: {
+      position: 'absolute' as const,
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      pointerEvents: 'none' as const,
+      zIndex: 1,
+    },
+    bar: {
+      position: 'absolute' as const,
+      backgroundColor: '#FFD700', // Yellow color (gold)
+      opacity: 0.4,
+      borderRadius: '2px 2px 0 0', // Rounded top corners only
+      pointerEvents: 'auto' as const,
+      cursor: 'pointer',
+      transition: 'opacity 0.2s ease-out',
+      '&:hover': {
+        opacity: 0.7,
+        border: `1px solid ${themeColors.white}`,
+      },
+    },
+  };
+};
+
 export const useChartModalStyles = () => {
   const theme = useTheme();
   const commonStyles = useCommonStyles();
