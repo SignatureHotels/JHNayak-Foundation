@@ -10,6 +10,11 @@ interface ChartLegendProps {
   showHSI: boolean;
   showPeer: boolean;
   showMarketIndex: boolean;
+  priceLabel?: string;
+  forexLabel?: string;
+  benchmarkLabel?: string;
+  peerLabel?: string;
+  marketLabel?: string;
 }
 
 const ChartLegend: React.FC<ChartLegendProps> = ({
@@ -17,16 +22,27 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
   showHSI,
   showPeer,
   showMarketIndex,
+  priceLabel,
+  forexLabel,
+  benchmarkLabel,
+  peerLabel,
+  marketLabel,
 }) => {
   const styles = useChartLegendStyles();
 
   return (
     <Box sx={styles.legendContainer}>
+      <Box sx={styles.legendItem}>
+        <Box sx={styles.legendLinePrice} />
+        <Typography variant="body2" sx={styles.legendLabel}>
+          {priceLabel || ChartLabels.PRICE}
+        </Typography>
+      </Box>
       {showForex && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLineForex} />
           <Typography variant="body2" sx={styles.legendLabel}>
-            {ChartLabels.FOREX}
+            {forexLabel || ChartLabels.FOREX}
           </Typography>
         </Box>
       )}
@@ -34,7 +50,7 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLineHSI} />
           <Typography variant="body2" sx={styles.legendLabel}>
-            {ChartLabels.HSI}
+            {benchmarkLabel || ChartLabels.BENCHMARK}
           </Typography>
         </Box>
       )}
@@ -42,7 +58,7 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLinePeer} />
           <Typography variant="body2" sx={styles.legendLabel}>
-            {ChartLabels.PEER}
+            {peerLabel || ChartLabels.PEER}
           </Typography>
         </Box>
       )}
@@ -50,7 +66,7 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLineMarketIndex} />
           <Typography variant="body2" sx={styles.legendLabel}>
-            {ChartLabels.MARKET_INDEX}
+            {marketLabel || ChartLabels.MARKET_INDEX}
           </Typography>
         </Box>
       )}

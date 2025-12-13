@@ -1,58 +1,62 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
-import { AlertData } from '../../utils/types';
+import { PortfolioStocksMarketAlerts } from '@ef-workspace/shared-utility';
 import { themeColors } from '../../../../theme/palette';
 import { formatShortDate } from '../../../../utils';
 import { useAlertCardStyles } from './Alerts.styles';
 
 interface AlertCardProps {
-  alert: AlertData;
+  alert: PortfolioStocksMarketAlerts;
 }
 
-// Get priority color
-const getPriorityColor = (priority: AlertData['priority']) => {
-  switch (priority) {
-    case 'High':
-      return themeColors.red;
-    case 'Medium':
-      return themeColors.warning;
-    case 'Low':
-      return themeColors.green;
-    default:
-      return themeColors.white;
+// Map severity to priority and get color
+const getPriorityFromSeverity = (severity?: string | null): {
+  priority: 'High' | 'Medium' | 'Low';
+  color: string;
+} => {
+  if (!severity) {
+    return { priority: 'Low', color: themeColors.white };
+  }
+
+  const severityLower = severity.toLowerCase();
+  if (severityLower.includes('high') || severityLower.includes('critical')) {
+    return { priority: 'High', color: themeColors.red };
+  } else if (severityLower.includes('medium') || severityLower.includes('moderate')) {
+    return { priority: 'Medium', color: themeColors.warning };
+  } else {
+    return { priority: 'Low', color: themeColors.green };
   }
 };
 
 const AlertCard: React.FC<AlertCardProps> = ({ alert }) => {
   const styles = useAlertCardStyles();
+  const { priority, color } = getPriorityFromSeverity(alert.severity);
+  const dateString = alert.alert_date || alert.created_at || '';
 
   return (
     <Box sx={styles.alertItem}>
       {/* Priority and Source Row */}
       <Box sx={styles.alertHeader}>
         <Box sx={styles.priorityContainer}>
-          <Box sx={styles.getPriorityDot(getPriorityColor(alert.priority))} />
-          <Typography
-            variant="body2"
-            sx={styles.getPriorityText(getPriorityColor(alert.priority))}
-          >
-            {alert.priority}
+          <Box sx={styles.getPriorityDot(color)} />
+          <Typography variant="body2" sx={styles.getPriorityText(color)}>
+            {priority}
           </Typography>
         </Box>
         <Typography variant="body2" sx={styles.source}>
-          {alert.source}
+          {alert.source || ''}
         </Typography>
       </Box>
 
-      {/* Headline */}
+      {/* Description (headline) */}
       <Typography variant="body2" sx={styles.headline}>
-        {alert.headline}
+        {alert.description || ''}
       </Typography>
 
       {/* Date */}
       <Box sx={styles.alertFooter}>
         <Typography variant="body2" sx={styles.date}>
-          {formatShortDate(alert.date)}
+          {formatShortDate(dateString)}
         </Typography>
       </Box>
     </Box>

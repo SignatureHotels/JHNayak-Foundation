@@ -4,44 +4,39 @@ import {
 } from '../../utils/constants';
 import { formatCurrency } from '../../../../utils';
 import { useStockInsightsRightCardStyles } from './StockInsights.styles';
-import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 
 interface StockInsightsRightCardProps {
   stockId: number;
   ticker?: string;
-  stockData?: PortfolioStocksDetails | null;
+  stockData?: any;
 }
 
-const StockInsightsRightCard = ({ stockId, ticker, stockData }: StockInsightsRightCardProps) => {
+const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps) => {
   const styles = useStockInsightsRightCardStyles();
 
-  // TODO: Replace mock data with API call using stockId
-  // For now, use stockData if available, otherwise use mock values
-  const lastPrice = stockData?.last_price_usd || 160;
-  const hkdPrice = stockData?.last_price_usd ? (stockData.last_price_usd * 0.8) : 129; // Mock conversion
-  const usdPrice1 = lastPrice;
-  const usdPrice2 = stockData?.last_price_usd ? (stockData.last_price_usd * 0.68) : 109; // Mock conversion
+  // Fetch stock details using ticker
+  const { data: stocksDetails, isLoading } = useStocksDetails(ticker || '', !!ticker);
+
+  // Use API data
+  const lastPriceLocal = stocksDetails?.last_price_local_curr || 0;
+  const lastPriceUsd = stocksDetails?.last_price_usd || 0;
+  const localCurrency = stocksDetails?.local_currency || 'HKD';
 
   return (
     <Box sx={styles.rightCard}>
       <Box sx={styles.currencySection}>
         <Box sx={styles.currencyRow}>
           <Typography variant="body2" sx={styles.currencyLabel}>
-            {COMPONENT_LABELS.CURRENCY_HKD}
+            {localCurrency}
           </Typography>
-          <Typography variant="body2" sx={styles.currencyValueRed}>{formatCurrency(hkdPrice)}</Typography>
+          <Typography variant="body2" sx={styles.currencyValueRed}>{formatCurrency(lastPriceLocal)}</Typography>
         </Box>
         <Box sx={styles.currencyRow}>
           <Typography variant="body2" sx={styles.currencyLabel}>
             {COMPONENT_LABELS.CURRENCY_USD}
           </Typography>
-          <Typography variant="body2" sx={styles.currencyValue}>{formatCurrency(usdPrice1)}</Typography>
-        </Box>
-        <Box sx={styles.currencyRow}>
-          <Typography variant="body2" sx={styles.currencyLabel}>
-            {COMPONENT_LABELS.CURRENCY_USD}
-          </Typography>
-          <Typography variant="body2" sx={styles.currencyValue}>{formatCurrency(usdPrice2)}</Typography>
+          <Typography variant="body2" sx={styles.currencyValue}>{formatCurrency(lastPriceUsd)}</Typography>
         </Box>
       </Box>
     </Box>

@@ -1,0 +1,338 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  StocksIndicators,
+  InstrumentPrices,
+  ForexRates,
+  BenchmarkHistory,
+  InstrumentCorrelationMatrixLatest,
+  StockVsBenchmarkVolatility,
+  StocksUpcomingEvents,
+  StocksDriverAnalysis,
+  StocksInsightsAiSummary,
+  StocksDetails,
+  StocksEvents,
+} from '@ef-workspace/shared-utility';
+import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
+import { QueryEngine } from '../../common/query-engine';
+import { sql } from 'drizzle-orm';
+import axios from 'axios';
+
+@Injectable()
+export class InsightsService {
+  constructor(private readonly queryEngine: QueryEngine) {}
+
+  /**
+   * Static mapping for chart metadata. This keeps the mapping in one place while
+   * the backend integration with a persistent store is pending. Keys are
+   * upper-cased tickers to keep lookups case-insensitive.
+   */
+  private readonly chartMetadataByTicker: Record<
+    string,
+    {
+      stock_ticker: string;
+      peer_ticker: string;
+      benchmark_ticker: string;
+      forex_pairs: string[];
+      local_currency: string;
+      target_currency: string;
+    }
+  > = {
+    '0853.HK': {
+      stock_ticker: '0853.HK',
+      peer_ticker: 'MDT',
+      benchmark_ticker: '^HSI',
+      forex_pairs: ['HKDUSD', 'USDHKD'],
+      local_currency: 'HKD',
+      target_currency: 'USD',
+    },
+    '6887.HK': {
+      stock_ticker: '6887.HK',
+      peer_ticker: '1093.HK',
+      benchmark_ticker: '^HSI',
+      forex_pairs: ['HKDUSD', 'USDHKD'],
+      local_currency: 'HKD',
+      target_currency: 'USD',
+    },
+    '9618.HK': {
+      stock_ticker: '9618.HK',
+      peer_ticker: '3690.HK',
+      benchmark_ticker: '^HSI',
+      forex_pairs: ['HKDUSD', 'USDHKD'],
+      local_currency: 'HKD',
+      target_currency: 'USD',
+    },
+    '008930.KS': {
+      stock_ticker: '008930.KS',
+      peer_ticker: '000100.KS',
+      benchmark_ticker: '^KS11',
+      forex_pairs: ['KRWUSD', 'USDKRW'],
+      local_currency: 'KRW',
+      target_currency: 'USD',
+    },
+    '068270.KS': {
+      stock_ticker: '068270.KS',
+      peer_ticker: '207940.KS',
+      benchmark_ticker: '^KS11',
+      forex_pairs: ['KRWUSD', 'USDKRW'],
+      local_currency: 'KRW',
+      target_currency: 'USD',
+    },
+    '032350.KS': {
+      stock_ticker: '032350.KS',
+      peer_ticker: '114090.KS',
+      benchmark_ticker: '^KS11',
+      forex_pairs: ['KRWUSD', 'USDKRW'],
+      local_currency: 'KRW',
+      target_currency: 'USD',
+    },
+    '5216.T': {
+      stock_ticker: '5216.T',
+      peer_ticker: '5214.T',
+      benchmark_ticker: '^N225',
+      forex_pairs: ['JPYUSD', 'USDJPY'],
+      local_currency: 'JPY',
+      target_currency: 'USD',
+    },
+    '6098.T': {
+      stock_ticker: '6098.T',
+      peer_ticker: '2181.T',
+      benchmark_ticker: '^N225',
+      forex_pairs: ['JPYUSD', 'USDJPY'],
+      local_currency: 'JPY',
+      target_currency: 'USD',
+    },
+    'CS.ST': {
+      stock_ticker: 'CS.ST',
+      peer_ticker: 'COIN',
+      benchmark_ticker: '^SSMI',
+      forex_pairs: ['SEKUSD', 'USDSEK'],
+      local_currency: 'SEK',
+      target_currency: 'USD',
+    },
+    'NB2.DE': {
+      stock_ticker: 'NB2.DE',
+      peer_ticker: 'EQIX',
+      benchmark_ticker: '^GDAXI',
+      forex_pairs: ['EURUSD', 'USDEUR'],
+      local_currency: 'EUR',
+      target_currency: 'USD',
+    },
+  };
+
+  private checkStockId(stockId: number) {
+    if (!stockId) {
+      throw new BadRequestException('Stock ID is required');
+    }
+  }
+
+  private checkInstrumentId(instrumentId: number) {
+    if (!instrumentId) {
+      throw new BadRequestException('Instrument ID is required');
+    }
+  }
+
+  private checkBenchmarkId(benchmarkId: number) {
+    if (!benchmarkId) {
+      throw new BadRequestException('Benchmark ID is required');
+    }
+  }
+
+  async getStocksIndicators(
+    stockId: number
+  ): Promise<StocksIndicators[]> {
+    this.checkStockId(stockId);
+
+    const indicatorsData = await this.queryEngine
+      .executeSql<StocksIndicators>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INDICATORS
+    )} WHERE stock_id = ${stockId} ORDER BY indicator_name, recorded_at DESC`;
+
+    return indicatorsData.rows;
+  }
+
+  async getInstrumentPrices(
+    instrumentId: number
+  ): Promise<InstrumentPrices[]> {
+    this.checkInstrumentId(instrumentId);
+
+    const instrumentPricesData = await this.queryEngine
+      .executeSql<InstrumentPrices>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_PRICES
+    )} WHERE instrument_id = ${instrumentId} ORDER BY price_date DESC`;
+
+    return instrumentPricesData.rows;
+  }
+
+  async getForexRates(): Promise<ForexRates[]> {
+    const forexRatesData = await this.queryEngine
+      .executeSql<ForexRates>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_FOREX_RATES
+    )} ORDER BY rate_date DESC, source_currency, target_currency`;
+
+    return forexRatesData.rows;
+  }
+
+  async getBenchmarkHistory(
+    benchmarkId: number
+  ): Promise<BenchmarkHistory[]> {
+    this.checkBenchmarkId(benchmarkId);
+
+    const benchmarkHistoryData = await this.queryEngine
+      .executeSql<BenchmarkHistory>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_BENCHMARK_HISTORY
+    )} WHERE benchmark_id = ${benchmarkId} ORDER BY valuation_date DESC`;
+
+    return benchmarkHistoryData.rows;
+  }
+
+  async getInstrumentCorrelationMatrixLatest(): Promise<InstrumentCorrelationMatrixLatest[]> {
+    const correlationMatrixData = await this.queryEngine
+      .executeSql<InstrumentCorrelationMatrixLatest>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_CORRELATION_MATRIX_LATEST
+    )} ORDER BY entity_a, entity_b, calculated_at DESC`;
+
+    return correlationMatrixData.rows;
+  }
+
+  async getStockVsBenchmarkVolatility(
+    stockId: number
+  ): Promise<StockVsBenchmarkVolatility[]> {
+    this.checkStockId(stockId);
+
+    const stockVsBenchmarkVolatilityData = await this.queryEngine
+      .executeSql<StockVsBenchmarkVolatility>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_VS_BENCHMARK_VOLATILITY
+    )} WHERE stock_id = ${stockId} ORDER BY period, benchmark_symbol`;
+
+    return stockVsBenchmarkVolatilityData.rows;
+  }
+
+  async getStocksUpcomingEvents(
+    stockId: number
+  ): Promise<StocksUpcomingEvents[]> {
+    this.checkStockId(stockId);
+
+    const stocksUpcomingEventsData = await this.queryEngine
+      .executeSql<StocksUpcomingEvents>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_UPCOMING_EVENTS
+    )} WHERE stock_id = ${stockId} ORDER BY expected_event_time ASC, event_type`;
+
+    return stocksUpcomingEventsData.rows;
+  }
+
+  async getStocksDriverAnalysis(
+    stockId: number
+  ): Promise<StocksDriverAnalysis[]> {
+    this.checkStockId(stockId);
+
+    const stocksDriverAnalysisData = await this.queryEngine
+      .executeSql<StocksDriverAnalysis>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DRIVER_ANALYSIS
+    )} WHERE stock_id = ${stockId} ORDER BY impact_score DESC, analyzed_date DESC, driver_name`;
+
+    return stocksDriverAnalysisData.rows;
+  }
+
+  async getStocksInsightsAiSummary(
+    stockId: number
+  ): Promise<StocksInsightsAiSummary | null> {
+    this.checkStockId(stockId);
+
+    const stocksInsightsAiSummaryData = await this.queryEngine
+      .executeSql<StocksInsightsAiSummary>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INSIGHTS_AI_SUMMARY
+    )} WHERE stock_id = ${stockId} ORDER BY generated_at DESC LIMIT 1`;
+
+    return stocksInsightsAiSummaryData.rows[0] || null;
+  }
+
+  async getStocksDetails(
+    ticker: string
+  ): Promise<StocksDetails | null> {
+    if (!ticker || ticker.trim() === '') {
+      throw new BadRequestException('Ticker is required');
+    }
+
+    const stocksDetailsData = await this.queryEngine
+      .executeSql<StocksDetails>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} WHERE ticker = ${ticker} LIMIT 1`;
+
+    return stocksDetailsData.rows[0] || null;
+  }
+
+  async getStocksEvents(
+    stockId: number
+  ): Promise<StocksEvents[]> {
+    this.checkStockId(stockId);
+
+    const stocksEventsData = await this.queryEngine
+      .executeSql<StocksEvents>`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EVENTS
+    )} WHERE stock_id = ${stockId} ORDER BY event_time DESC, created_at DESC`;
+
+    return stocksEventsData.rows;
+  }
+
+  /**
+   * Returns chart metadata (peer, benchmark, forex) for a ticker.
+   */
+  getStockChartMetadata(
+    ticker: string
+  ): {
+    stock_ticker: string;
+    peer_ticker: string;
+    benchmark_ticker: string;
+    forex_pairs: string[];
+    local_currency: string;
+    target_currency: string;
+  } | null {
+    if (!ticker || ticker.trim() === '') {
+      throw new BadRequestException('Ticker is required');
+    }
+    const metadata =
+      this.chartMetadataByTicker[ticker.toUpperCase()] || null;
+    return metadata;
+  }
+
+  /**
+   * Proxy to Financial Modeling Prep 1-minute intraday endpoint.
+   * Supports comma-separated symbols for batching.
+   */
+  async getRealTimePrices(symbolsParam: string) {
+    if (!symbolsParam || symbolsParam.trim() === '') {
+      throw new BadRequestException('symbols query param is required');
+    }
+
+    const apiKey =
+      process.env.FMP_API_KEY || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
+    const symbols = symbolsParam
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    // Fetch each symbol in parallel; if rate limits are a concern we can batch later.
+    const requests = symbols.map(async (symbol) => {
+      const url =
+        'https://financialmodelingprep.com/stable/historical-chart/1min';
+      const response = await axios.get(url, {
+        params: {
+          symbol,
+          apikey: apiKey,
+        },
+      });
+      return {
+        symbol,
+        data: response.data,
+      };
+    });
+
+    const results = await Promise.all(requests);
+    const bySymbol: Record<string, unknown> = {};
+    results.forEach((item) => {
+      bySymbol[item.symbol] = item.data;
+    });
+    return bySymbol;
+  }
+}
+

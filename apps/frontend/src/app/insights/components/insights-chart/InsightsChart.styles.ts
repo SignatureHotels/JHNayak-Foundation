@@ -48,11 +48,21 @@ export const useChartHeaderStyles = () => {
       ...commonStyles.flexJustifyBetween,
       ...commonStyles.flexAlignCenter,
       width: '100%',
-      flexWrap: 'wrap' as const,
+      flexWrap: 'nowrap' as const,
     },
     titleContainer: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
+    },
+    timeframeSelect: {
+      marginLeft: commonStyles.spacing ? commonStyles.spacing(1) : undefined,
+      minWidth: '120px',
+      '.MuiOutlinedInput-input': {
+        padding: '6px 8px',
+      },
+      '.MuiSelect-select': {
+        color: themeColors.white,
+      },
     },
     titleText: {
       color: themeColors.lightBlue,
@@ -60,9 +70,10 @@ export const useChartHeaderStyles = () => {
       lineHeight: 1.5,
     },
     checkboxesContainer: {
-      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
-      flexWrap: 'wrap' as const,
+      marginLeft: 'auto',
+      flexWrap: 'nowrap' as const,
     },
     checkbox: {
       color: themeColors.white,
@@ -73,6 +84,7 @@ export const useChartHeaderStyles = () => {
         color: themeColors.white,
         backgroundColor: themeColors.grey1,
         ...commonStyles.borderRadius(0.5),
+        fontSize: '18px',
       },
       '&.Mui-checked .MuiSvgIcon-root': {
         backgroundColor: themeColors.white,
@@ -82,7 +94,7 @@ export const useChartHeaderStyles = () => {
     checkboxLabel: {
       '& .MuiFormControlLabel-label': {
         color: themeColors.white,
-        // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
+        fontSize: '12px',
       },
     },
   };
@@ -128,6 +140,11 @@ export const useChartLegendStyles = () => {
       backgroundColor: ChartConfig.RSI_CHART.PEER_COLOR,
     },
     legendLineMarketIndex: {
+      width: theme.spacing(2.5),
+      height: theme.spacing(0.25),
+      backgroundColor: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
+    },
+    legendLinePrice: {
       width: theme.spacing(2.5),
       height: theme.spacing(0.25),
       backgroundColor: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,

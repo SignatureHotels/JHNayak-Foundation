@@ -4,7 +4,8 @@ import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const useStocksPriceDataHistory = (
   stockId: number,
-  filters?: { startDate?: string; endDate?: string }
+  filters?: { startDate?: string; endDate?: string },
+  enabled = true
 ) => {
   const query = chatroomListeningQueries.priceDataHistory(stockId, filters);
   return useApiQuery<StocksPriceDataHistory[]>(
@@ -12,7 +13,7 @@ export const useStocksPriceDataHistory = (
     query.queryFn,
     false,
     {
-      enabled: !!stockId,
+      enabled: !!stockId && enabled,
     }
   );
 };

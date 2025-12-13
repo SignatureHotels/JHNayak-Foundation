@@ -43,6 +43,7 @@ const SentimentScore = () => {
         <Box sx={styles.chartContainer}>
           <SentimentChart
             stockId={stockId}
+            ticker={ticker}
             timeFilter={timeFilter}
             reactionFilter={reactionFilter}
           />
