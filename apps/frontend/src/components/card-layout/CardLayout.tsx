@@ -1,6 +1,7 @@
 import { Box, useTheme, SxProps, Theme } from '@mui/material';
 import {} from '@mui/system/style';
 import { useCardLayoutStyles } from './CardLayout.styles';
+import { FadeWrapper } from '../fade-wrapper';
 
 export interface CardLayoutProps {
   children: React.ReactNode;
@@ -40,7 +41,7 @@ const CardLayout: React.FC<CardLayoutProps> = ({
 
   return (
     <Box onClick={onClick} sx={sxStyles}>
-      {children}
+      <FadeWrapper>{children}</FadeWrapper>
     </Box>
   );
 };
