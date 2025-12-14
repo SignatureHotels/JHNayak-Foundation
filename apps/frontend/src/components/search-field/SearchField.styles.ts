@@ -7,11 +7,15 @@ export const useSearchFieldStyles = () => {
   const commonStyles = useCommonStyles();
   return {
     root: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
       padding: `${theme.spacing(0.5)} ${theme.spacing(1)} !important`,
       height: theme.spacing(4.5), // 36px
       minHeight: theme.spacing(4.5), // 36px
+    },
+    contentContainer: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      width: '100%',
+      height: '100%',
     },
     leftIcon: {
       color: themeColors.textSecondary,
@@ -21,9 +25,13 @@ export const useSearchFieldStyles = () => {
       height: 'auto',
     },
     inputField: {
+      flex: 1,
+      minWidth: 0, // important for flex children in some browsers
       '& .MuiOutlinedInput-root': {
         backgroundColor: 'transparent',
         border: 'none',
+        height: '100%',
+        padding: 0,
         '& fieldset': {
           border: 'none',
         },
@@ -32,6 +40,11 @@ export const useSearchFieldStyles = () => {
         },
         '&.Mui-focused fieldset': {
           border: 'none',
+        },
+        '& .MuiOutlinedInput-input': {
+          padding: 0,
+          height: '100%',
+          boxSizing: 'border-box',
         },
       },
     },

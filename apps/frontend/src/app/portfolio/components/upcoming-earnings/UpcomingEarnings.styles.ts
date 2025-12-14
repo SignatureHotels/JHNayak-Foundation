@@ -15,6 +15,7 @@ export const useUpcomingEarningsStyles = () => {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
       flexShrink: 0,
+      ...commonStyles.paddingBottom(2),
     },
     iconColor: themeColors.white,
     earningsList: {

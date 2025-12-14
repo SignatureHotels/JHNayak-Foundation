@@ -53,20 +53,22 @@ const Events = ({ stockId }: EventsProps) => {
   return (
     <Box ref={ref}>
       <CardLayout variant="black" sx={styles.container}>
-        <SectionHeader
-          title={`${COMPONENT_LABELS.EVENTS} & News`}
-          innerHeader
-        />
-        <Box sx={styles.divider} />
-        <Box sx={styles.eventsList}>
-          {isLoading && <Box sx={styles.statusText}>Loading...</Box>}
-          {!isLoading && filteredNews.length === 0 && (
-            <Box sx={styles.statusText}>No events or news available</Box>
-          )}
-          {!isLoading &&
-            filteredNews.map((event) => (
-              <EventCard key={event.id} event={event} />
-            ))}
+        <Box sx={styles.contentWrapper}>
+          <SectionHeader
+            title={`${COMPONENT_LABELS.EVENTS} & News`}
+            innerHeader
+          />
+          <Box sx={styles.divider} />
+          <Box sx={styles.eventsList}>
+            {isLoading && <Box sx={styles.statusText}>Loading...</Box>}
+            {!isLoading && filteredNews.length === 0 && (
+              <Box sx={styles.statusText}>No events or news available</Box>
+            )}
+            {!isLoading &&
+              filteredNews.map((event) => (
+                <EventCard key={event.id} event={event} />
+              ))}
+          </Box>
         </Box>
       </CardLayout>
     </Box>

@@ -17,14 +17,13 @@ export const useVolatilityOverviewChartStyles = () => {
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
-      height: `${ChartConfig.VOLATILITY_CHART.HEIGHT}px`,
+      height: 'auto', // Allow card to grow with content
       ...commonStyles.flexColumnGap(0),
       width: '100%',
       boxSizing: 'border-box' as const,
       [theme.breakpoints.down('md')]: {
         ...commonStyles.padding(1.5),
         height: 'auto',
-        minHeight: `${ChartConfig.VOLATILITY_CHART.HEIGHT * 0.8}px`,
       },
     },
     headerContainer: {
@@ -33,7 +32,7 @@ export const useVolatilityOverviewChartStyles = () => {
     },
     chartContainer: {
       width: '100%',
-      flex: 1,
+      height: theme.spacing(44), // Fixed height ~352px for the chart area
       minHeight: 0,
       ...commonStyles.flexRowGap(0),
       alignItems: 'stretch',
@@ -89,8 +88,8 @@ export const useVolatilityChartHeaderStyles = () => {
       padding: theme.spacing(0.75, 2.5),
       minWidth: theme.spacing(14),
       borderColor: 'transparent',
-        color: themeColors.white,
-        backgroundColor: themeColors.grey1,
+      color: themeColors.white,
+      backgroundColor: themeColors.grey1,
       boxShadow: 'none',
       '&:hover': {
         backgroundColor: alpha(themeColors.grey1, 0.8),
@@ -103,7 +102,7 @@ export const useVolatilityChartHeaderStyles = () => {
       padding: theme.spacing(0.75, 2.5),
       minWidth: theme.spacing(14),
       borderColor: 'transparent',
-        color: themeColors.white,
+      color: themeColors.white,
       backgroundColor: '#00bcd4',
       boxShadow: 'none',
       '&:hover': {

@@ -176,8 +176,16 @@ const SentimentChart = ({
       }
     );
 
-    // Filter price data by date range and validate
-    // For "today" filter, be more lenient with realtime data - accept any data from today
+    // For "today" filter, be more lenient with realtime data - accept any data from today or fallback to latest available
+    // First, identify the unique dates present in the data to see if we need a fallback
+    const availablePriceDates = priceDataToUse
+      .map(p => p.captured_at ? new Date(p.captured_at).toDateString() : null)
+      .filter((d): d is string => d !== null);
+
+
+    // If we have data but none of it is strictly "today", we might be in a weekend fallback scenario
+    // In that case, we should accept the data that IS available
+
     const validPrice = priceDataToUse.filter((item: PriceRow) => {
       if (
         !item.captured_at ||
@@ -190,14 +198,28 @@ const SentimentChart = ({
       const capturedDate = new Date(item.captured_at);
       if (isNaN(capturedDate.getTime())) return false;
 
-      // For "today" filter with realtime data, check if it's from today (more lenient)
+      // For "today" (now "1 Day") filter with realtime data
       if (isToday) {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const itemDate = new Date(capturedDate);
-        itemDate.setHours(0, 0, 0, 0);
-        // Accept if it's from today (ignoring exact time matching)
-        return itemDate.getTime() === today.getTime();
+        // If we found available dates, use the latest one to ensure we only show 1 day of data
+        if (availablePriceDates.length > 0) {
+          // Parse dates to compare timestamps properly
+          const timestamps = priceDataToUse
+            .map(p => p.captured_at ? new Date(p.captured_at).getTime() : 0)
+            .filter(t => t > 0);
+
+          if (timestamps.length > 0) {
+            const maxTimestamp = Math.max(...timestamps);
+            const latestDate = new Date(maxTimestamp);
+            latestDate.setHours(0, 0, 0, 0);
+
+            // Filter item
+            const itemDate = new Date(capturedDate);
+            itemDate.setHours(0, 0, 0, 0);
+
+            return itemDate.getTime() === latestDate.getTime();
+          }
+        }
+        return true;
       }
 
       // For other filters, use strict date range matching
@@ -363,7 +385,7 @@ const SentimentChart = ({
 
     switch (filter) {
       case 'today': {
-        // Show time only (HH:MM)
+        // Show time only (HH:MM) - strictly time, date is in tooltip
         const hours = date.getHours().toString().padStart(2, '0');
         const minutes = date.getMinutes().toString().padStart(2, '0');
         return `${hours}:${minutes}`;
@@ -702,14 +724,37 @@ const SentimentChart = ({
             (p: { seriesName?: string }) => p.seriesName === 'Stock Price'
           ) as
             | {
-                value?: [string, number, number | null, 'high' | 'low' | null];
-              }
+              value?: [string, number, number | null, 'high' | 'low' | null];
+            }
             | undefined;
           const commentsParam = params.find(
             (p: { seriesName?: string }) => p.seriesName === 'Comments'
           ) as { value?: [string, number] } | undefined;
 
           let content = '';
+
+          // Add date header to tooltip
+          if (params.length > 0 && params[0].axisValue) {
+            const axisTime = params[0].axisValue;
+            const dataPoint = transformedData.find((d) => d.time === axisTime);
+            if (dataPoint) {
+              const dateStr = dataPoint.time.includes(' ') || !isToday
+                ? '' // Already has date in axis label (for historical) or we just want time for today? 
+                : new Date(dataPoint.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+              // If it's today (1 Day view) showing time only, add the date header
+              // Or even better, just always show the full formatted date/time header
+              const fullDateLabel = new Date(dataPoint.timestamp).toLocaleString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+              });
+              content += `<strong>${fullDateLabel}</strong><br/>`;
+            }
+          }
+
           if (sentimentParam?.value) {
             const value = sentimentParam.value[1];
             if (value !== null && value !== undefined) {
@@ -800,10 +845,10 @@ const SentimentChart = ({
               symbolSize: isMatching ? 14 : 0,
               itemStyle: isMatching
                 ? {
-                    color: themeColors.lightBlue,
-                    borderColor: themeColors.white,
-                    borderWidth: 2,
-                  }
+                  color: themeColors.lightBlue,
+                  borderColor: themeColors.white,
+                  borderWidth: 2,
+                }
                 : undefined,
             };
           }),
@@ -832,10 +877,10 @@ const SentimentChart = ({
               symbolSize: isMatching ? 14 : 0,
               itemStyle: isMatching
                 ? {
-                    color: themeColors.warning,
-                    borderColor: themeColors.white,
-                    borderWidth: 2,
-                  }
+                  color: themeColors.warning,
+                  borderColor: themeColors.white,
+                  borderWidth: 2,
+                }
                 : undefined,
             };
           }),

@@ -57,7 +57,7 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
         }
         sx={styles.timeframeSelect}
       >
-        <MenuItem value="today">Today</MenuItem>
+        <MenuItem value="today">1 Day</MenuItem>
         <MenuItem value="6m">6 Months</MenuItem>
         <MenuItem value="1y">1 Year</MenuItem>
         <MenuItem value="5y">5 Years</MenuItem>

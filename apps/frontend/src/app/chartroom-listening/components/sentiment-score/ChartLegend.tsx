@@ -36,10 +36,7 @@ const ChartLegend = ({
           <Box sx={styles.getLegendLine(themeColors.white, false)} />
           <Box sx={styles.legendText}>Stock Price</Box>
         </Box>
-        <Box sx={styles.legendItem}>
-          <Box sx={styles.getLegendLine(themeColors.green, false)} />
-          <Box sx={styles.legendText}>Comments</Box>
-        </Box>
+
       </Box>
     );
   }

@@ -268,8 +268,8 @@ const VolatilityOverviewChart = ({
       const key: VolKey = show30Days
         ? 'volatility30Days'
         : show60Days
-        ? 'volatility60Days'
-        : 'volatility90Days';
+          ? 'volatility60Days'
+          : 'volatility90Days';
 
       series.push({
         name: 'Volatility',
@@ -383,6 +383,7 @@ const VolatilityOverviewChart = ({
           position: 'left',
           min: leftMin,
           max: leftMax,
+          splitNumber: 4, // Reduce grid density
           axisLabel: {
             color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
             formatter: (value: number) =>
@@ -400,6 +401,7 @@ const VolatilityOverviewChart = ({
           position: 'right',
           min: activeVolKeys.length ? volMin - volPad : undefined,
           max: activeVolKeys.length ? volMax + volPad : undefined,
+          splitNumber: 4, // Align with left axis
           axisLabel: {
             color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
             formatter: (value: number) => formatPercentage(value),
