@@ -41,7 +41,7 @@ const CardLayout: React.FC<CardLayoutProps> = ({
 
   return (
     <Box onClick={onClick} sx={sxStyles}>
-      <FadeWrapper>{children}</FadeWrapper>
+      <FadeWrapper height={height}>{children}</FadeWrapper>
     </Box>
   );
 };
