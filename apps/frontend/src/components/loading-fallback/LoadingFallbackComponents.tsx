@@ -5,6 +5,7 @@ import {
   useTheme,
 } from '@mui/material';
 import { useLoadingFallbackComponentsStyles } from './LoadingFallbackComponents.styles';
+import { FadeWrapper } from '../fade-wrapper';
 
 interface LoadingFallbackComponentsProps {
   minHeight?: string | number;
@@ -20,9 +21,11 @@ const LoadingFallbackComponents = ({
   const defaultMinHeight = minHeight ?? theme.spacing(25); // 200px
 
   return (
-    <Box sx={styles.container(defaultMinHeight)}>
-      <CircularProgress size={size} />
-    </Box>
+    <FadeWrapper>
+      <Box sx={styles.container(defaultMinHeight)}>
+        <CircularProgress size={size} />
+      </Box>
+    </FadeWrapper>
   );
 };
 
