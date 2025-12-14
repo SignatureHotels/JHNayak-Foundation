@@ -21,7 +21,7 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
   const showEvents = true;
 
   const startDateIso = useMemo(
-    () => subDays(startOfDay(new Date()), 30).toISOString(),
+    () => subDays(startOfDay(new Date()), 90).toISOString(),
     []
   );
 
@@ -43,7 +43,7 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
     data: eodBySymbol = {},
     isLoading: eodLoading,
     isError: eodError,
-  } = useHistoricalPriceEod(symbol ? [symbol] : [], 30, Boolean(symbol));
+  } = useHistoricalPriceEod(symbol ? [symbol] : [], 90, Boolean(symbol));
 
   const priceHistoryFromEod = useMemo(() => {
     if (!symbol) return [];
