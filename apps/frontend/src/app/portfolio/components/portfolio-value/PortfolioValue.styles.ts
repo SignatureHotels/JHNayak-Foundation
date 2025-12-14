@@ -1,5 +1,4 @@
 import { useTheme } from '@mui/material';
-import { useTheme } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 

@@ -1,4 +1,9 @@
-import { Box, CircularProgress, CircularProgressProps, useTheme } from '@mui/material';
+import {
+  Box,
+  CircularProgress,
+  CircularProgressProps,
+  useTheme,
+} from '@mui/material';
 import { useLoadingFallbackComponentsStyles } from './LoadingFallbackComponents.styles';
 
 interface LoadingFallbackComponentsProps {
@@ -8,7 +13,7 @@ interface LoadingFallbackComponentsProps {
 
 const LoadingFallbackComponents = ({
   minHeight,
-  size = 'medium',
+  size = '40px',
 }: LoadingFallbackComponentsProps = {}) => {
   const theme = useTheme();
   const styles = useLoadingFallbackComponentsStyles();
