@@ -9,6 +9,8 @@ export const useCasualityChartStyles = () => {
       height: '100%',
       ...commonStyles.flexColumnGap(0),
       boxSizing: 'border-box' as const,
+      overflow: 'hidden', // Prevent cards from spilling out
+      position: 'relative' as const,
     },
     chartWrapper: {
       width: '100%',
@@ -29,10 +31,17 @@ export const useCasualityChartStyles = () => {
       position: 'absolute' as const,
       inset: 0,
       pointerEvents: 'none' as const,
+      display: 'flex',
+      flexDirection: 'row',
+      justifyContent: 'flex-end', // Align cards to the right (latest events)
+      alignItems: 'flex-start', // Align to top
+      gap: 10,
+      padding: '10px 20px 10px 10px',
+      overflowX: 'auto', // Allow scrolling if too many cards
     },
     eventCard: {
-      position: 'absolute' as const,
-      top: '8%',
+      position: 'relative' as const,
+      // Removed absolute positioning props to let Flexbox handle layout
       minWidth: 170,
       maxWidth: 190,
       backgroundColor: '#0b101a',
@@ -43,7 +52,6 @@ export const useCasualityChartStyles = () => {
       pointerEvents: 'auto' as const,
       color: '#fff',
       zIndex: 2,
-      transform: 'translateX(-50%)',
     },
     eventTitle: {
       fontWeight: 600,
@@ -63,5 +71,11 @@ export const useCasualityChartStyles = () => {
       overflow: 'hidden',
     },
   };
+};
+
+export const tooltipCss = {
+  container: `max-width: 300px; white-space: normal; background-color: #000; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; padding: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.3);`,
+  title: `font-weight: bold; margin-bottom: 8px; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; font-size: 12px;`,
+  item: `margin-bottom: 6px; color: #ddd; font-size: 11px; line-height: 1.4; word-wrap: break-word;`,
 };
 

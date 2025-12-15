@@ -21,6 +21,8 @@ interface VolatilityOverviewChartProps {
   ticker?: string;
 }
 
+const CHART_STYLE = { width: '100%', height: '100%' };
+
 const VolatilityOverviewChart = ({
   stockId,
   ticker,
@@ -482,9 +484,9 @@ const VolatilityOverviewChart = ({
           {!isLoading && !hasError && hasData && (
             <ReactECharts
               option={chartOptions}
-              style={{ width: '100%', height: '100%' }}
+              style={CHART_STYLE}
               notMerge
-              lazyUpdate={false}
+              lazyUpdate={true}
             />
           )}
         </Box>

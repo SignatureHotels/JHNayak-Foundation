@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
@@ -17,6 +17,7 @@ interface CasualityChartProps {
 const CasualityChart = ({ stockId }: CasualityChartProps) => {
   const theme = useTheme();
   const styles = useCasualityChartStyles();
+  const [selectedEventTime, setSelectedEventTime] = useState<number | null>(null);
   const showPrice = true;
   const showEvents = true;
 
@@ -80,16 +81,48 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
 
   const eventMarkers = useMemo(() => {
     const startTs = new Date(startDateIso).getTime();
-    return events
+
+    // 1. Filter and sort raw events
+    const rawEvents = events
       .filter((e) => e.event_time)
       .map((e) => ({
         time: new Date(e.event_time as string),
-        // show description as the primary text; fall back to a simple label
         label: e.event_description || 'Event',
         description: e.event_description || '',
       }))
       .filter((e) => e.time.getTime() >= startTs)
       .sort((a, b) => a.time.getTime() - b.time.getTime());
+
+    // 2. Group events by timestamp (or very close timestamp)
+    const grouped: {
+      time: Date;
+      label: string;
+      description: string;
+      count: number;
+      events: typeof rawEvents;
+    }[] = [];
+
+    rawEvents.forEach((ev) => {
+      const lastGroup = grouped[grouped.length - 1];
+      // Check if same time (within 1 min to be safe, but exact string match from API implies exact match)
+      if (lastGroup && Math.abs(lastGroup.time.getTime() - ev.time.getTime()) < 60 * 1000) {
+        lastGroup.events.push(ev);
+        lastGroup.count += 1;
+        // Update label to indicate multiple events
+        lastGroup.label = `${lastGroup.count} Events`;
+        lastGroup.description = 'Multiple events at this time';
+      } else {
+        grouped.push({
+          time: ev.time,
+          label: ev.label,
+          description: ev.description,
+          count: 1,
+          events: [ev],
+        });
+      }
+    });
+
+    return grouped;
   }, [events, startDateIso]);
 
   // Build series array based on visibility toggles
@@ -112,6 +145,8 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
     });
   }
 
+
+
   if (showEvents) {
     const scatterSeries = {
       type: 'scatter',
@@ -119,84 +154,64 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
       yKey: 'price',
       yName: 'Events',
       stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
-      marker: {
-        enabled: true,
-        size: 8,
-        strokeWidth: 2,
-        stroke: '#0b0c10',
-        fill: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
-      },
-      // Disable tooltip; we render custom cards instead
+      // Flattened marker properties to fix warnings
+      size: 18,
+      strokeWidth: 2,
+      fill: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
       tooltip: {
-        enabled: false,
+        enabled: true,
+        showArrow: true,
+        renderer: (params: any) => {
+          const group = params.datum;
+          if (!group) return '';
+
+          const dateStr = group.time
+            ? format(group.time as Date, 'MMM dd, yyyy')
+            : '';
+
+          let html = `<div style="max-width: 300px; white-space: normal;">`;
+          html += `<div style="font-weight: bold; margin-bottom: 5px; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 3px; font-size: 12px;">${dateStr}</div>`;
+
+          if (group.events && group.events.length > 0) {
+            group.events.forEach((e: any) => {
+              html += `<div style="margin-bottom: 4px; color: #ddd; font-size: 11px; line-height: 1.4; word-wrap: break-word;">• ${e.label}</div>`;
+            });
+          } else {
+            html += `<div style="color: #ddd; font-size: 11px;">${group.label || 'Event'
+              }</div>`;
+          }
+          html += `</div>`;
+
+          return html;
+        },
       },
-      data: eventMarkers.map((ev) => {
+
+      data: eventMarkers.map((group) => {
         // align marker to nearest price in window (fallback to last)
         const nearest =
           pricePoints.find(
             (p) =>
-              Math.abs(p.time.getTime() - ev.time.getTime()) <
+              Math.abs(p.time.getTime() - group.time.getTime()) <
               24 * 60 * 60 * 1000
           ) || pricePoints[pricePoints.length - 1];
         return {
-          time: ev.time,
+          time: group.time,
           price: nearest ? nearest.price : undefined,
-          label: ev.label,
-          description: ev.description,
+          label: group.label,
+          description: group.description,
+          count: group.count,
+          events: group.events,
         };
       }),
     } as unknown as ChartSeries[number];
     series.push(scatterSeries);
   }
 
-  const annotations = useMemo(() => {
-    if (!pricePoints.length) return [];
 
-    const minPrice = Math.min(...pricePoints.map((p) => p.price ?? 0));
-
-    return eventMarkers.map((ev) => {
-      const nearest =
-        pricePoints.find(
-          (p) =>
-            Math.abs(p.time.getTime() - ev.time.getTime()) < 24 * 60 * 60 * 1000
-        ) || pricePoints[pricePoints.length - 1];
-
-      const yValue = nearest?.price ?? minPrice;
-
-      return {
-        type: 'line',
-        start: { x: ev.time, y: minPrice },
-        end: { x: ev.time, y: yValue },
-        stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
-        strokeWidth: 2,
-        label: {
-          text: `${ev.label || ''}\n${ev.description || ''}`.trim(),
-          background: {
-            fill: '#0f172a',
-            stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
-            strokeWidth: 1,
-            cornerRadius: 8,
-            padding: 10,
-          },
-          color: 'white',
-          fontSize: 12,
-          position: 'top',
-          connectorLine: {
-            enabled: true,
-            stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
-            strokeWidth: 2,
-          },
-        },
-      };
-    });
-  }, [eventMarkers, pricePoints]) as unknown as NonNullable<
-    AgCartesianChartOptions['annotations']
-  >;
 
   const chartOptions: AgCartesianChartOptions = {
     data: pricePoints,
     series,
-    annotations,
     background: {
       fill: 'transparent',
     },
@@ -227,11 +242,6 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
             },
           ],
         },
-        crosshair: {
-          enabled: true,
-          snap: true,
-          stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_1_COLOR,
-        },
       },
       {
         type: 'number',
@@ -255,11 +265,6 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
             },
           ],
         },
-        crosshair: {
-          enabled: true,
-          snap: true,
-          stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_1_COLOR,
-        },
       },
     ],
     padding: {
@@ -267,10 +272,6 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
       right: 5,
       bottom: 5,
       left: 5,
-    },
-    animation: {
-      duration: 1000,
-      enabled: true,
     },
   };
 
@@ -296,59 +297,7 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
         ) : (
           <>
             <AgCharts options={chartOptions} />
-            {/* Event overlay cards */}
-            {eventMarkers.length > 0 && pricePoints.length > 0 && (
-              <Box sx={styles.overlay}>
-                {eventMarkers
-                  .filter((ev) => {
-                    const minTime = pricePoints[0].time.getTime();
-                    const maxTime =
-                      pricePoints[pricePoints.length - 1].time.getTime();
-                    const evTime = ev.time.getTime();
-                    // Only show events within the visible chart range
-                    return evTime >= minTime && evTime <= maxTime;
-                  })
-                  .map((ev, idx) => {
-                    const minTime = pricePoints[0].time.getTime();
-                    const maxTime =
-                      pricePoints[pricePoints.length - 1].time.getTime();
-                    const evTime = ev.time.getTime();
-                    const pct =
-                      maxTime === minTime
-                        ? 0.5
-                        : (evTime - minTime) / (maxTime - minTime);
-                    const clampedPct = Math.min(0.9, Math.max(0.1, pct));
-                    // align to nearest price for price display
-                    const nearest =
-                      pricePoints.find(
-                        (p) =>
-                          Math.abs(p.time.getTime() - ev.time.getTime()) <
-                          24 * 60 * 60 * 1000
-                      ) || pricePoints[pricePoints.length - 1];
-                    return (
-                      <Box
-                        key={`${ev.time.toISOString()}-${idx}`}
-                        sx={{
-                          ...styles.eventCard,
-                          left: `${clampedPct * 100}%`,
-                        }}
-                      >
-                        <Typography sx={styles.eventTitle}>
-                          {format(ev.time, 'MMM dd, yyyy')}
-                        </Typography>
-                        <Typography sx={styles.eventBody}>
-                          {ev.label}
-                        </Typography>
-                        {nearest?.price != null && (
-                          <Typography sx={styles.eventPrice}>
-                            Close Price: {nearest.price.toFixed(2)}
-                          </Typography>
-                        )}
-                      </Box>
-                    );
-                  })}
-              </Box>
-            )}
+
           </>
         )}
       </Box>

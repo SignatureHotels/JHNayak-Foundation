@@ -1,3 +1,4 @@
+import React from 'react';
 import { Box } from '@mui/material';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
@@ -17,6 +18,24 @@ const CasualityAnalysis = ({ stockId }: CasualityAnalysisProps) => {
   const { data: upcomingEvents = [] } = useStocksUpcomingEvents(stockId, !!stockId);
   const { data: driverAnalysis = [] } = useStocksDriverAnalysis(stockId, !!stockId);
 
+  const mappedUpcomingEvents = React.useMemo(() => {
+    return upcomingEvents.map((event) => ({
+      id: String(event.event_id),
+      title: event.event_description || '',
+      date: event.expected_event_time || '',
+      time: '', // API doesn't provide specific time for upcoming events usually
+    }));
+  }, [upcomingEvents]);
+
+  const mappedDriverAnalysis = React.useMemo(() => {
+    return driverAnalysis.map((item) => ({
+      id: String(item.driver_id),
+      title: item.analysis_text || '',
+      date: item.analyzed_date || '',
+      time: item.analysis_period || '',
+    }));
+  }, [driverAnalysis]);
+
   return (
     <CardLayout variant="black" sx={styles.mainContainer}>
       <SectionHeader title={COMPONENT_LABELS.CASUALITY_ANALYSIS} innerHeader />
@@ -27,10 +46,10 @@ const CasualityAnalysis = ({ stockId }: CasualityAnalysisProps) => {
         </CardLayout>
 
         {/* Right Section - Two stacked boxes */}
-        <Box sx={styles.rightSection}>
-          <UpcomingEventsCard events={upcomingEvents} />
-          <DriverAnalysisCard items={driverAnalysis} />
-        </Box>
+        {/* <Box sx={styles.rightSection}>
+          <UpcomingEventsCard events={mappedUpcomingEvents} />
+          <DriverAnalysisCard items={mappedDriverAnalysis} />
+        </Box> */}
       </Box>
     </CardLayout>
   );

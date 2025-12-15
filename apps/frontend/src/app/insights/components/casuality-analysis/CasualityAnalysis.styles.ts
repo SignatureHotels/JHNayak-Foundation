@@ -11,7 +11,7 @@ export const useCasualityAnalysisStyles = () => {
     mainContainer: {
       ...commonStyles.flexColumnGap(2),
       width: '100%',
-      height: theme.spacing(52.25),
+      height: theme.spacing(65),
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),

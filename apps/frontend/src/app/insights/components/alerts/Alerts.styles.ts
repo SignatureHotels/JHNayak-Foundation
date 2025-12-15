@@ -26,7 +26,7 @@ export const useAlertsStyles = () => {
       display: 'flex',
       flexDirection: 'column',
       height: '100%',
-      maxHeight: theme.spacing(92), // 420px - fits exactly 3 alert cards
+      maxHeight: theme.spacing(102), // 420px - fits exactly 3 alert cards
       overflow: 'hidden',
       [theme.breakpoints.down('md')]: {
         maxHeight: 'none',

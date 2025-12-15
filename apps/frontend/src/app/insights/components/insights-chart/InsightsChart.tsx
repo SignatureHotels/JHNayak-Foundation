@@ -27,6 +27,9 @@ interface InsightsChartProps {
   ticker?: string;
 }
 
+const CHART_STYLE = { height: 450 };
+const CHART_OPTS = { renderer: 'svg' as const, locale: 'en' };
+
 const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   const theme = useTheme();
   const styles = useInsightsChartStyles();
@@ -190,9 +193,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       name: metadata?.stock_ticker ?? 'Price',
       type: 'line',
       data: isHistorical
-        ? chartPoints
-          .filter((p) => typeof p.stock === 'number')
-          .map((p, i) => [i, p.stock])
+        ? chartPoints.map((p, i) => [i, typeof p.stock === 'number' ? p.stock : null])
         : chartPoints
           .filter((p) => typeof p.stock === 'number')
           .map((p) => [p.time.getTime(), p.stock]),
@@ -206,6 +207,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         width: 2,
         color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
       },
+      connectNulls: true, // Connect lines over gaps if desired
     },
   ];
 
@@ -214,9 +216,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       name: `FX (${metadata?.forex_pairs?.[0]})`,
       type: 'line',
       data: isHistorical
-        ? chartPoints
-          .filter((p) => typeof p.forex === 'number')
-          .map((p, i) => [i, p.forex])
+        ? chartPoints.map((p, i) => [i, typeof p.forex === 'number' ? p.forex : null])
         : chartPoints
           .filter((p) => typeof p.forex === 'number')
           .map((p) => [p.time.getTime(), p.forex]),
@@ -230,6 +230,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         width: 2,
         color: ChartConfig.RSI_CHART.FOREX_COLOR,
       },
+      connectNulls: true,
     });
   }
 
@@ -238,9 +239,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       name: `Benchmark (${metadata?.benchmark_ticker})`,
       type: 'line',
       data: isHistorical
-        ? chartPoints
-          .filter((p) => typeof p.benchmark === 'number')
-          .map((p, i) => [i, p.benchmark])
+        ? chartPoints.map((p, i) => [i, typeof p.benchmark === 'number' ? p.benchmark : null])
         : chartPoints
           .filter((p) => typeof p.benchmark === 'number')
           .map((p) => [p.time.getTime(), p.benchmark]),
@@ -254,6 +253,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         width: 2,
         color: ChartConfig.RSI_CHART.HSI_COLOR,
       },
+      connectNulls: true,
     });
   }
 
@@ -262,9 +262,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       name: `Peer (${metadata?.peer_ticker})`,
       type: 'line',
       data: isHistorical
-        ? chartPoints
-          .filter((p) => typeof p.peer === 'number')
-          .map((p, i) => [i, p.peer])
+        ? chartPoints.map((p, i) => [i, typeof p.peer === 'number' ? p.peer : null])
         : chartPoints
           .filter((p) => typeof p.peer === 'number')
           .map((p) => [p.time.getTime(), p.peer]),
@@ -278,6 +276,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         width: 2,
         color: ChartConfig.RSI_CHART.PEER_COLOR,
       },
+      connectNulls: true,
     });
   }
 
@@ -333,12 +332,12 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
           },
         },
       },
-      ...(activeOverlay && rightAxisRange
+      ...(activeOverlay
         ? [
           {
             type: 'value',
-            min: rightAxisRange.min,
-            max: rightAxisRange.max,
+            min: rightAxisRange?.min,
+            max: rightAxisRange?.max,
             axisLabel: {
               formatter: (value: number) => value.toFixed(2),
             },
@@ -385,10 +384,21 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         const dateLabel = categories[index];
         let html = `<strong>${dateLabel}</strong><br/>`;
         params.forEach((p) => {
+          const val = p.value[1];
+          if (val == null) return;
           if (p.seriesName === 'Volume') {
-            html += `${p.seriesName}: ${p.value[1].toFixed(1)}M<br/>`;
+            const rawVolume = val * 1000000;
+            let volStr = '';
+            if (rawVolume >= 1000000) {
+              volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
+            } else if (rawVolume >= 1000) {
+              volStr = `${(rawVolume / 1000).toFixed(2)}K`;
+            } else {
+              volStr = rawVolume.toFixed(0);
+            }
+            html += `${p.seriesName}: ${volStr}<br/>`;
           } else {
-            html += `${p.seriesName}: ${p.value[1].toFixed(2)}<br/>`;
+            html += `${p.seriesName}: ${val.toFixed(2)}<br/>`;
           }
         });
         return html;
@@ -398,7 +408,22 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         const dateLabel = format(date, 'MMM dd, HH:mm');
         let html = `<strong>${dateLabel}</strong><br/>`;
         params.forEach((p) => {
-          html += `${p.seriesName}: ${p.value[1].toFixed(2)}<br/>`;
+          const val = p.value[1];
+          if (val == null) return;
+          if (p.seriesName === 'Volume') {
+            const rawVolume = val * 1000000;
+            let volStr = '';
+            if (rawVolume >= 1000000) {
+              volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
+            } else if (rawVolume >= 1000) {
+              volStr = `${(rawVolume / 1000).toFixed(2)}K`;
+            } else {
+              volStr = rawVolume.toFixed(0);
+            }
+            html += `${p.seriesName}: ${volStr}<br/>`;
+          } else {
+            html += `${p.seriesName}: ${val.toFixed(2)}<br/>`;
+          }
         });
         return html;
       },
@@ -485,10 +510,10 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         {!isLoading && !hasError && chartPoints.length > 0 && (
           <ReactECharts
             option={chartOptions}
-            style={{ height: 450 }}
-            opts={{ renderer: 'svg', locale: 'en' }}
+            style={CHART_STYLE}
+            opts={CHART_OPTS}
             notMerge={true}
-            lazyUpdate={false}
+            lazyUpdate={true}
           />
         )}
       </Box>

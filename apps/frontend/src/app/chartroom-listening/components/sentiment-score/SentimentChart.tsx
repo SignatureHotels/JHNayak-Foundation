@@ -392,12 +392,10 @@ const SentimentChart = ({
       }
 
       case 'last-week': {
-        // Show date with time (MMM d HH:MM)
+        // Show date only (MMM d)
         const month = date.toLocaleString('en-US', { month: 'short' });
         const day = date.getDate();
-        const weekHours = date.getHours().toString().padStart(2, '0');
-        const weekMinutes = date.getMinutes().toString().padStart(2, '0');
-        return `${month} ${day} ${weekHours}:${weekMinutes}`;
+        return `${month} ${day}`;
       }
 
       case 'last-month': {
@@ -680,6 +678,7 @@ const SentimentChart = ({
         {
           type: 'value',
           name: 'Comments',
+          show: false,
           position: 'right',
           offset: 60, // Offset to avoid overlap with price axis
           min: commentsRange.min,

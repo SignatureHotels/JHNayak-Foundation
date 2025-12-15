@@ -7,9 +7,10 @@ import { useAIChartBotInputStyles } from './AIChatBot.styles';
 
 interface AIChartBotInputProps {
   onSend: (message: string) => void;
+  disabled?: boolean;
 }
 
-const AIChartBotInput = ({ onSend }: AIChartBotInputProps) => {
+const AIChartBotInput = ({ onSend, disabled }: AIChartBotInputProps) => {
   const styles = useAIChartBotInputStyles();
   const [inputValue, setInputValue] = useState('');
 
@@ -37,6 +38,7 @@ const AIChartBotInput = ({ onSend }: AIChartBotInputProps) => {
           setInputValue(e.target.value)
         }
         onKeyDown={handleKeyDown}
+        disabled={disabled}
         sx={styles.inputField}
         slotProps={{
           input: {
@@ -44,7 +46,7 @@ const AIChartBotInput = ({ onSend }: AIChartBotInputProps) => {
               <IconButton
                 sx={styles.sendButton}
                 onClick={handleSend}
-                disabled={!inputValue.trim()}
+                disabled={!inputValue.trim() || disabled}
               >
                 <Icon
                   path={COMPONENT_ICONS.SEND}

@@ -47,6 +47,11 @@ const getValueAt = (records: RealTimePriceRecord[] | undefined, date: Date) => {
   return match?.close;
 };
 
+const getRecordAt = (records: RealTimePriceRecord[] | undefined, date: Date) => {
+  if (!records) return undefined;
+  return records.find((r) => parseDate(r.date).getTime() === date.getTime());
+};
+
 export const transformRealtimeToChart = (
   bySymbol: Record<string, RealTimePriceRecord[]>,
   meta: StockChartMetadata,
@@ -64,7 +69,9 @@ export const transformRealtimeToChart = (
   let prev: Partial<PriceChartPoint> = {};
 
   return limitedTimestamps.map((t) => {
-    const stock = getValueAt(seriesMap.stock, t);
+    const stockRecord = getRecordAt(seriesMap.stock, t);
+    const stock = stockRecord?.close;
+
     const peer = getValueAt(seriesMap.peer, t);
     const benchmark = getValueAt(seriesMap.benchmark, t);
     const forex = getValueAt(seriesMap.forex, t);
@@ -75,6 +82,7 @@ export const transformRealtimeToChart = (
       peer,
       benchmark,
       forex,
+      volume: stockRecord?.volume,
       stockChange:
         stock !== undefined && prev.stock !== undefined ? stock - prev.stock : undefined,
       peerChange: peer !== undefined && prev.peer !== undefined ? peer - prev.peer : undefined,
@@ -111,7 +119,7 @@ export const transformHistoricalEodToChart = (
   // Cap at today to ensure we only show data from NOW backwards
   const today = new Date();
   today.setHours(23, 59, 59, 999); // End of today
-  
+
   const allDates = new Set<number>();
   Object.values(seriesMap).forEach((records) => {
     (records as HistoricalSeries | undefined)?.forEach((r) => {
@@ -130,7 +138,7 @@ export const transformHistoricalEodToChart = (
     const map = new Map<number, { close: number; volume: number }>();
     const today = new Date();
     today.setHours(23, 59, 59, 999); // End of today
-    
+
     records?.forEach((r) => {
       if (!r.date || r.close == null) return;
       const d = parseEodDate(r.date);
@@ -141,15 +149,15 @@ export const transformHistoricalEodToChart = (
         typeof r.close === 'number'
           ? r.close
           : typeof r.close === 'string'
-          ? parseFloat(r.close)
-          : NaN;
+            ? parseFloat(r.close)
+            : NaN;
       const volumeVal =
         r.volume != null
           ? typeof r.volume === 'number'
             ? r.volume
             : typeof r.volume === 'string'
-            ? parseFloat(r.volume)
-            : NaN
+              ? parseFloat(r.volume)
+              : NaN
           : NaN;
       if (!Number.isNaN(closeVal)) map.set(d.getTime(), { close: closeVal, volume: Number.isNaN(volumeVal) ? 0 : volumeVal });
     });

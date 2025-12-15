@@ -34,85 +34,69 @@ export const buildHistoricalPricePoints = (
 };
 
 /**
- * Aggregate points to monthly closing prices (last price of each month)
+ * Downsample points by bucketing them into a target number of points.
+ * - Takes the LAST point of the bucket for Prices (Close price).
+ * - SUMS the Volume of the bucket.
+ * - Recalculates Change fields relative to the previous bucket.
  */
-const aggregateToMonthly = (
+const downsampleWithBuckets = (
   points: PriceChartPoint[],
-  startDate?: Date
+  maxPoints: number
 ): PriceChartPoint[] => {
-  if (points.length === 0) return [];
+  if (points.length <= maxPoints) return points;
 
-  // Sort points by time to ensure we process them chronologically
-  const sortedPoints = [...points].sort((a, b) => a.time.getTime() - b.time.getTime());
+  const bucketSize = points.length / maxPoints;
+  const result: PriceChartPoint[] = [];
 
-  const monthlyMap = new Map<string, PriceChartPoint>();
+  for (let i = 0; i < maxPoints; i++) {
+    const startIndex = Math.floor(i * bucketSize);
+    const endIndex = Math.min(Math.floor((i + 1) * bucketSize), points.length);
 
-  sortedPoints.forEach((point) => {
-    const monthKey = `${point.time.getFullYear()}-${point.time.getMonth()}`;
-    const existing = monthlyMap.get(monthKey);
+    if (startIndex >= endIndex) continue;
 
-    // Keep the last (most recent) point of each month
-    if (!existing || point.time.getTime() > existing.time.getTime()) {
-      monthlyMap.set(monthKey, point);
-    }
-  });
+    const chunk = points.slice(startIndex, endIndex);
+    const lastPoint = chunk[chunk.length - 1]; // Use close price of the bucket
 
-  // Get the most recent point from the original sorted array
-  const mostRecentPoint = sortedPoints[sortedPoints.length - 1];
+    // Sum volume within the bucket
+    const totalVolume = chunk.reduce((sum, p) => sum + (p.volume || 0), 0);
 
-  // Build monthly points array
-  const monthlyPoints = Array.from(monthlyMap.values()).sort(
-    (a, b) => a.time.getTime() - b.time.getTime()
-  );
+    result.push({
+      ...lastPoint,
+      volume: totalVolume,
+    });
+  }
 
-  // Ensure the most recent point is included (replace if same month, add if different month)
-  if (mostRecentPoint && monthlyPoints.length > 0) {
-    const mostRecentMonthKey = `${mostRecentPoint.time.getFullYear()}-${mostRecentPoint.time.getMonth()}`;
-    const lastPoint = monthlyPoints[monthlyPoints.length - 1];
-    const lastMonthKey = `${lastPoint.time.getFullYear()}-${lastPoint.time.getMonth()}`;
+  // Recalculate change fields relative to the new downsampled series
+  for (let i = 0; i < result.length; i++) {
+    const prev = i > 0 ? result[i - 1] : null;
+    const curr = result[i];
 
-    if (lastMonthKey === mostRecentMonthKey) {
-      // Replace if same month but more recent
-      if (mostRecentPoint.time.getTime() > lastPoint.time.getTime()) {
-        monthlyPoints[monthlyPoints.length - 1] = mostRecentPoint;
-      }
+    if (curr.stock !== undefined && prev?.stock !== undefined) {
+      curr.stockChange = curr.stock - prev.stock;
     } else {
-      // Add if different month
-      monthlyPoints.push(mostRecentPoint);
+      curr.stockChange = undefined;
+    }
+
+    if (curr.peer !== undefined && prev?.peer !== undefined) {
+      curr.peerChange = curr.peer - prev.peer;
+    } else {
+      curr.peerChange = undefined;
+    }
+
+    if (curr.benchmark !== undefined && prev?.benchmark !== undefined) {
+      curr.benchmarkChange = curr.benchmark - prev.benchmark;
+    } else {
+      curr.benchmarkChange = undefined;
+    }
+
+    if (curr.forex !== undefined && prev?.forex !== undefined) {
+      curr.forexChange = curr.forex - prev.forex;
+    } else {
+      curr.forexChange = undefined;
     }
   }
 
-  // Data filling removed to show actual gaps
-  return monthlyPoints.sort((a, b) => a.time.getTime() - b.time.getTime());
-}
-
-
-
-/**
- * Aggregate points to yearly closing prices (last price of each year)
- */
-const aggregateToYearly = (points: PriceChartPoint[]): PriceChartPoint[] => {
-  if (points.length === 0) return [];
-
-  const yearlyMap = new Map<number, PriceChartPoint>();
-
-  points.forEach((point) => {
-    const year = point.time.getFullYear();
-    const existing = yearlyMap.get(year);
-
-    // Keep the last (most recent) point of each year
-    if (!existing || point.time.getTime() > existing.time.getTime()) {
-      yearlyMap.set(year, point);
-    }
-  });
-
-  const yearlyPoints = Array.from(yearlyMap.values()).sort(
-    (a, b) => a.time.getTime() - b.time.getTime()
-  );
-
-  // Data filling removed to show actual gaps
-
-  return yearlyPoints.sort((a, b) => a.time.getTime() - b.time.getTime());
+  return result;
 };
 
 export const downsamplePoints = (
@@ -122,25 +106,6 @@ export const downsamplePoints = (
 ): PriceChartPoint[] => {
   if (timeframe === 'today') return points;
 
-  // For 6m and 1y, use monthly closing prices with forward-filling
-  if (timeframe === '6m' || timeframe === '1y') {
-    return aggregateToMonthly(points, startDate);
-  }
-
-  // For 5y and 10y, use yearly closing prices
-  if (timeframe === '5y' || timeframe === '10y') {
-    return aggregateToYearly(points);
-  }
-
-  // Fallback to simple downsampling for other cases
   const maxPoints = MAX_POINTS[timeframe] ?? 200;
-  if (points.length <= maxPoints) return points;
-  const step = Math.ceil(points.length / maxPoints);
-  const down: PriceChartPoint[] = [];
-  for (let i = 0; i < points.length; i += step) {
-    down.push(points[i]);
-  }
-  return down;
+  return downsampleWithBuckets(points, maxPoints);
 };
-
-

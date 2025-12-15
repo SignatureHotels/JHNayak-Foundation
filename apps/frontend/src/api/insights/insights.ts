@@ -219,3 +219,36 @@ export const getInstrumentPriceVolatility = async (
   );
   return response.data;
 };
+
+// AI Chatbot Sentiment API
+export interface ChatSentimentRequest {
+  question: string;
+  stock_id: number;
+  user_mode: 'business' | 'retail';
+}
+
+export interface ChatSentimentResponse {
+  response: string;
+}
+
+export const postChatSentiment = async (
+  request: ChatSentimentRequest
+): Promise<ChatSentimentResponse> => {
+  const response = await fetch(
+    'https://drippily-methoxy-yamileth.ngrok-free.dev/api/v1/chat/sentiment',
+    {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Chat API error: ${response.statusText}`);
+  }
+
+  return response.json();
+};
