@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Box } from '@mui/material';
-import { filterCategories } from '../../mock-data/filters';
 import {
   chatRoomOptions,
   dedicatedSearchTags,
 } from '../../mock-data/chat-room';
+import { useStocksChatroomFilters } from '../../../../api-hooks/chatroom-listening/useStocksChatroomFilters';
+import { transformFiltersFromApi } from '../../utils/transformFilters';
 import FilterHeader from './FilterHeader';
 import ActiveFilters from './ActiveFilters';
 import FilterCategory from './FilterCategory';
@@ -14,8 +15,19 @@ import { useChartRoomFiltersStyles } from './ChatRoomFilters.styles';
 
 const ChartRoomFilters = () => {
   const styles = useChartRoomFiltersStyles();
+  const {
+    data: apiFilters = [],
+    isLoading,
+    isError,
+  } = useStocksChatroomFilters();
+
+  // Transform API data to FilterCategory format
+  const filterCategories = useMemo(() => {
+    return transformFiltersFromApi(apiFilters);
+  }, [apiFilters]);
+
   const [selectedFilters, setSelectedFilters] = useState<Set<string>>(
-    new Set(['china', 'social-media', 'douyin'])
+    new Set()
   );
   const [selectedChatRooms, setSelectedChatRooms] = useState<Set<string>>(
     new Set()
@@ -90,27 +102,39 @@ const ChartRoomFilters = () => {
         />
 
         <Box sx={styles.categoriesContainer}>
-          {filterCategories.map((category) => (
-            <FilterCategory
-              key={category.id}
-              category={category}
-              selectedFilters={selectedFilters}
-              onToggle={handleFilterToggle}
-            />
-          ))}
+          {isLoading ? (
+            <Box sx={{ color: 'text.secondary', textAlign: 'center', py: 2 }}>
+              Loading filters...
+            </Box>
+          ) : isError ? (
+            <Box sx={{ color: 'error.main', textAlign: 'center', py: 2 }}>
+              Failed to load filters
+            </Box>
+          ) : (
+            <>
+              {filterCategories.map((category) => (
+                <FilterCategory
+                  key={category.id}
+                  category={category}
+                  selectedFilters={selectedFilters}
+                  onToggle={handleFilterToggle}
+                />
+              ))}
 
-          <ChatRoomSection
-            options={chatRoomOptions}
-            selectedChatRooms={selectedChatRooms}
-            onToggle={handleChatRoomToggle}
-          />
+              <ChatRoomSection
+                options={chatRoomOptions}
+                selectedChatRooms={selectedChatRooms}
+                onToggle={handleChatRoomToggle}
+              />
 
-          <DedicatedSearchSection
-            searchValue={searchValue}
-            onSearchChange={setSearchValue}
-            searchTags={searchTags}
-            onRemoveTag={handleRemoveTag}
-          />
+              <DedicatedSearchSection
+                searchValue={searchValue}
+                onSearchChange={setSearchValue}
+                searchTags={searchTags}
+                onRemoveTag={handleRemoveTag}
+              />
+            </>
+          )}
         </Box>
       </Box>
     </Box>

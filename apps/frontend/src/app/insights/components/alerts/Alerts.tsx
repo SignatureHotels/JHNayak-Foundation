@@ -26,23 +26,25 @@ const Alerts = ({ stockId }: AlertsProps) => {
 
   return (
     <CardLayout variant="black" sx={styles.container}>
-      <SectionHeader title={COMPONENT_LABELS.ALERTS} innerHeader />
-      <Box sx={styles.divider} />
-      <Box sx={styles.alertsList}>
-        {sortedAlerts.length === 0 ? (
-          <Box sx={{ padding: 2 }}>
-            <Box sx={{ color: 'text.secondary', textAlign: 'center' }}>
-              No alerts available
+      <Box sx={styles.contentWrapper}>
+        <SectionHeader title={COMPONENT_LABELS.ALERTS} innerHeader />
+        <Box sx={styles.divider} />
+        <Box sx={styles.alertsList}>
+          {sortedAlerts.length === 0 ? (
+            <Box sx={{ padding: 2 }}>
+              <Box sx={{ color: 'text.secondary', textAlign: 'center' }}>
+                No alerts available
+              </Box>
             </Box>
-          </Box>
-        ) : (
-          sortedAlerts.map((alert, index) => (
-            <Box key={alert.alert_id || index}>
-              <AlertCard alert={alert} />
-              {index < sortedAlerts.length - 1 && <Box sx={styles.divider} />}
-            </Box>
-          ))
-        )}
+          ) : (
+            sortedAlerts.map((alert, index) => (
+              <Box key={alert.alert_id || index}>
+                <AlertCard alert={alert} />
+                {index < sortedAlerts.length - 1 && <Box sx={styles.divider} />}
+              </Box>
+            ))
+          )}
+        </Box>
       </Box>
     </CardLayout>
   );

@@ -16,6 +16,20 @@ export const useChartRoomFiltersStyles = () => {
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.padding(2),
       overflow: 'hidden' as const,
+      flexShrink: 0,
+      [theme.breakpoints.down('xl')]: {
+        width: theme.spacing(26),
+        ...commonStyles.padding(1.5),
+      },
+      [theme.breakpoints.down('lg')]: {
+        width: '100%',
+        height: 'auto',
+        maxHeight: theme.spacing(60),
+      },
+      [theme.breakpoints.down('md')]: {
+        ...commonStyles.padding(1.5),
+        maxHeight: theme.spacing(50),
+      },
     },
     scrollableContent: {
       ...commonStyles.flexColumnGap(2),

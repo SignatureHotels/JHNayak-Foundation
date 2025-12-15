@@ -33,6 +33,7 @@ import { transformRatiosChartData } from '../../utils/ratios-transform-chart-dat
 import { transformFreeCashFlowChartData } from '../../utils/free-cash-flow-transform-chart-data';
 import { transformPriceToEarningChartData } from '../../utils/price-to-earning-transform-chart-data';
 import { transformRevenueBySegmentChartData } from '../../utils/revenue-by-segment-transform-chart-data';
+import { transformDividendChartData } from '../../utils/dividend-transform-chart-data';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useStocksValuationTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksValuationTrendAnalysis';
 import { useStocksPriceTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksPriceTrendAnalysis';
@@ -48,6 +49,11 @@ import { useStocksRatiosTrendAnalysis } from '../../../../api-hooks/fundamentals
 import { useStocksFreeCashFlowTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksFreeCashFlowTrendAnalysis';
 import { useStocksPriceToEarningTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksPriceToEarningTrendAnalysis';
 import { useStocksRevenueBySegmentTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksRevenueBySegmentTrendAnalysis';
+import { useStocksDividendTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksDividendTrendAnalysis';
+import {
+  StocksFreeCashFlowMetricType,
+  StocksPriceToEarningMetricType,
+} from '@ef-workspace/shared-utility';
 
 // Import all mock data
 // import { priceChartData } from '../../mock-data/price-chart-data'; // Commented out to use real API data
@@ -56,11 +62,11 @@ import { useStocksRevenueBySegmentTrendAnalysis } from '../../../../api-hooks/fu
 // import { epsChartData } from '../../mock-data/eps-chart-data'; // Commented out to use real API data
 // import { revenueChartData } from '../../mock-data/revenue-chart-data'; // Commented out to use real API data
 // import { ebidtaChartData } from '../../mock-data/ebidta-chart-data'; // Commented out to use real API data
-import { cashDebtChartData } from '../../mock-data/cash-debt-chart-data';
-import { revenueBySegmentChartData } from '../../mock-data/revenue-by-segment-chart-data';
+// import { cashDebtChartData } from '../../mock-data/cash-debt-chart-data'; // Commented out to use real API data
+// import { revenueBySegmentChartData } from '../../mock-data/revenue-by-segment-chart-data'; // Commented out to use real API data
 // import { returnCapitalChartData } from '../../mock-data/return-capital-chart-data'; // Commented out to use real API data
 // import { sharesOutstandingChartData } from '../../mock-data/shares-outstanding-chart-data'; // Commented out to use real API data
-import { dividendChartData } from '../../mock-data/dividend-chart-data';
+// import { dividendChartData } from '../../mock-data/dividend-chart-data'; // Commented out to use real API data
 
 export type ChartType =
   | 'price'
@@ -176,14 +182,20 @@ const chartConfigs: Record<ChartType, ChartConfig> = {
   cashDepth: {
     label: COMPONENT_LABELS.CASH_AND_DEBT,
     baseType: 'stackedBar',
-    defaultData: cashDebtChartData,
+    // defaultData: cashDebtChartData, // Commented out to use real API data
+    defaultData: {
+      chartData: [],
+    },
     cashColor: themeColors.green,
     debtColor: themeColors.white,
   },
   revenueBySegment: {
     label: COMPONENT_LABELS.REVENUE_BY_SEGMENT,
     baseType: 'revenueBySegment',
-    defaultData: revenueBySegmentChartData,
+    // defaultData: revenueBySegmentChartData, // Commented out to use real API data
+    defaultData: {
+      chartData: [],
+    },
   },
   returnCapital: {
     label: COMPONENT_LABELS.RETURN_OF_CAPITAL,
@@ -230,7 +242,11 @@ const chartConfigs: Record<ChartType, ChartConfig> = {
   dividend: {
     label: COMPONENT_LABELS.DIVIDEND,
     baseType: 'line',
-    defaultData: dividendChartData,
+    defaultData: {
+      currentPrice: 0,
+      priceChange: 0,
+      chartData: [],
+    },
   },
 };
 
@@ -245,8 +261,8 @@ interface FundamentalChartProps {
     | RevenueBySegmentData;
   year?: number;
   ratioMetric?: string;
-  freeCashFlowMetric?: string;
-  priceToEarningMetric?: string;
+  freeCashFlowMetric?: StocksFreeCashFlowMetricType;
+  priceToEarningMetric?: StocksPriceToEarningMetricType;
 }
 
 const FundamentalChart = ({
@@ -357,6 +373,12 @@ const FundamentalChart = ({
       stockId,
       chartType === 'revenueBySegment'
     );
+
+  const {
+    data: dividendApiData,
+    isLoading: isLoadingDividend,
+    ref: dividendRef,
+  } = useStocksDividendTrendAnalysis(stockId, chartType === 'dividend');
 
   // Transform valuation API data to chart format
   const valuationChartData = useMemo(() => {
@@ -493,6 +515,13 @@ const FundamentalChart = ({
     return null;
   }, [chartType, revenueBySegmentApiData, selectedPeriod]);
 
+  const dividendChartData = useMemo(() => {
+    if (chartType === 'dividend' && dividendApiData) {
+      return transformDividendChartData(dividendApiData, selectedPeriod);
+    }
+    return null;
+  }, [chartType, dividendApiData, selectedPeriod]);
+
   // Merge refs from the active chart (used for in-view lazy loading)
   const mergedRef = useCallback(
     (node: Element | null) => {
@@ -518,6 +547,7 @@ const FundamentalChart = ({
         refs.push(priceToEarningRef);
       if (chartType === 'revenueBySegment' && revenueBySegmentRef)
         refs.push(revenueBySegmentRef);
+      if (chartType === 'dividend' && dividendRef) refs.push(dividendRef);
 
       refs.forEach((refFn) => {
         if (typeof refFn === 'function') {
@@ -541,6 +571,7 @@ const FundamentalChart = ({
       freeCashFlowRef,
       priceToEarningRef,
       revenueBySegmentRef,
+      dividendRef,
     ]
   );
 
@@ -625,6 +656,12 @@ const FundamentalChart = ({
       : isLoadingPriceToEarning
       ? config.defaultData
       : config.defaultData;
+  } else if (chartType === 'dividend') {
+    rawData = dividendChartData
+      ? (dividendChartData as PriceChartData)
+      : isLoadingDividend
+      ? config.defaultData
+      : config.defaultData;
   } else if (!rawData) {
     rawData = config.defaultData;
   }
@@ -637,7 +674,10 @@ const FundamentalChart = ({
       : (chartType === 'valuation' && valuationChartData && year) ||
         (chartType === 'price' && priceChartData && year) ||
         (chartType === 'income' && netIncomeChartData && year) ||
-        (chartType === 'eps' && epsChartData && year)
+        (chartType === 'eps' && epsChartData && year) ||
+        (chartType === 'dividend' && dividendChartData && year) ||
+        (chartType === 'freeCashFlow' && freeCashFlowChartData && year) ||
+        (chartType === 'priceToEarning' && priceToEarningChartData && year)
       ? filterChartDataByYearRange(rawData as PriceChartData, year)
       : (chartType === 'revenue' && revenueChartData && year) ||
         (chartType === 'ebidta' && ebitdaChartData && year)
@@ -655,10 +695,6 @@ const FundamentalChart = ({
         )
       : chartType === 'ratio' && ratiosChartData
       ? rawData
-      : chartType === 'priceToEarning' && priceToEarningChartData
-      ? rawData
-      : chartType === 'freeCashFlow' && freeCashFlowChartData
-      ? rawData
       : (chartType === 'valuation' && valuationChartData) ||
         (chartType === 'price' && priceChartData) ||
         (chartType === 'income' && netIncomeChartData) ||
@@ -670,7 +706,8 @@ const FundamentalChart = ({
         (chartType === 'cashDepth' && cashDebtChartData) ||
         (chartType === 'ratio' && ratiosChartData) ||
         (chartType === 'priceToEarning' && priceToEarningChartData) ||
-        (chartType === 'freeCashFlow' && freeCashFlowChartData)
+        (chartType === 'freeCashFlow' && freeCashFlowChartData) ||
+        (chartType === 'dividend' && dividendChartData)
       ? rawData
       : year && 'years' in rawData && rawData.years?.[year]
       ? { ...rawData, chartData: rawData.years[year] }

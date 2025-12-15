@@ -1,11 +1,10 @@
+import React from 'react';
 import { Box } from '@mui/material';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
-import {
-  upcomingEventsData,
-  driverAnalysisData,
-} from '../../mock-data/casuality-analysis';
+import { useStocksUpcomingEvents } from '../../../../api-hooks/insights/useStocksUpcomingEvents';
+import { useStocksDriverAnalysis } from '../../../../api-hooks/insights/useStocksDriverAnalysis';
 import { UpcomingEventsCard, DriverAnalysisCard, CasualityChart } from './';
 import { useCasualityAnalysisStyles } from './CasualityAnalysis.styles';
 
@@ -16,9 +15,26 @@ interface CasualityAnalysisProps {
 const CasualityAnalysis = ({ stockId }: CasualityAnalysisProps) => {
   const styles = useCasualityAnalysisStyles();
 
-  // TODO: Replace mock data with API calls using stockId
-  // const { data: upcomingEvents = [] } = useStockUpcomingEvents(stockId);
-  // const { data: driverAnalysis = [] } = useStockDriverAnalysis(stockId);
+  const { data: upcomingEvents = [] } = useStocksUpcomingEvents(stockId, !!stockId);
+  const { data: driverAnalysis = [] } = useStocksDriverAnalysis(stockId, !!stockId);
+
+  const mappedUpcomingEvents = React.useMemo(() => {
+    return upcomingEvents.map((event) => ({
+      id: String(event.event_id),
+      title: event.event_description || '',
+      date: event.expected_event_time || '',
+      time: '', // API doesn't provide specific time for upcoming events usually
+    }));
+  }, [upcomingEvents]);
+
+  const mappedDriverAnalysis = React.useMemo(() => {
+    return driverAnalysis.map((item) => ({
+      id: String(item.driver_id),
+      title: item.analysis_text || '',
+      date: item.analyzed_date || '',
+      time: item.analysis_period || '',
+    }));
+  }, [driverAnalysis]);
 
   return (
     <CardLayout variant="black" sx={styles.mainContainer}>
@@ -30,10 +46,10 @@ const CasualityAnalysis = ({ stockId }: CasualityAnalysisProps) => {
         </CardLayout>
 
         {/* Right Section - Two stacked boxes */}
-        <Box sx={styles.rightSection}>
-          <UpcomingEventsCard events={upcomingEventsData} />
-          <DriverAnalysisCard items={driverAnalysisData} />
-        </Box>
+        {/* <Box sx={styles.rightSection}>
+          <UpcomingEventsCard events={mappedUpcomingEvents} />
+          <DriverAnalysisCard items={mappedDriverAnalysis} />
+        </Box> */}
       </Box>
     </CardLayout>
   );

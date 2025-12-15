@@ -33,19 +33,79 @@ export const buildHistoricalPricePoints = (
     .sort((a, b) => a.time.getTime() - b.time.getTime());
 };
 
-export const downsamplePoints = (
+/**
+ * Downsample points by bucketing them into a target number of points.
+ * - Takes the LAST point of the bucket for Prices (Close price).
+ * - SUMS the Volume of the bucket.
+ * - Recalculates Change fields relative to the previous bucket.
+ */
+const downsampleWithBuckets = (
   points: PriceChartPoint[],
-  timeframe: Timeframe
+  maxPoints: number
 ): PriceChartPoint[] => {
-  if (timeframe === 'today') return points;
-  const maxPoints = MAX_POINTS[timeframe] ?? 200;
   if (points.length <= maxPoints) return points;
-  const step = Math.ceil(points.length / maxPoints);
-  const down: PriceChartPoint[] = [];
-  for (let i = 0; i < points.length; i += step) {
-    down.push(points[i]);
+
+  const bucketSize = points.length / maxPoints;
+  const result: PriceChartPoint[] = [];
+
+  for (let i = 0; i < maxPoints; i++) {
+    const startIndex = Math.floor(i * bucketSize);
+    const endIndex = Math.min(Math.floor((i + 1) * bucketSize), points.length);
+
+    if (startIndex >= endIndex) continue;
+
+    const chunk = points.slice(startIndex, endIndex);
+    const lastPoint = chunk[chunk.length - 1]; // Use close price of the bucket
+
+    // Sum volume within the bucket
+    const totalVolume = chunk.reduce((sum, p) => sum + (p.volume || 0), 0);
+
+    result.push({
+      ...lastPoint,
+      volume: totalVolume,
+    });
   }
-  return down;
+
+  // Recalculate change fields relative to the new downsampled series
+  for (let i = 0; i < result.length; i++) {
+    const prev = i > 0 ? result[i - 1] : null;
+    const curr = result[i];
+
+    if (curr.stock !== undefined && prev?.stock !== undefined) {
+      curr.stockChange = curr.stock - prev.stock;
+    } else {
+      curr.stockChange = undefined;
+    }
+
+    if (curr.peer !== undefined && prev?.peer !== undefined) {
+      curr.peerChange = curr.peer - prev.peer;
+    } else {
+      curr.peerChange = undefined;
+    }
+
+    if (curr.benchmark !== undefined && prev?.benchmark !== undefined) {
+      curr.benchmarkChange = curr.benchmark - prev.benchmark;
+    } else {
+      curr.benchmarkChange = undefined;
+    }
+
+    if (curr.forex !== undefined && prev?.forex !== undefined) {
+      curr.forexChange = curr.forex - prev.forex;
+    } else {
+      curr.forexChange = undefined;
+    }
+  }
+
+  return result;
 };
 
+export const downsamplePoints = (
+  points: PriceChartPoint[],
+  timeframe: Timeframe,
+  startDate?: Date
+): PriceChartPoint[] => {
+  if (timeframe === 'today') return points;
 
+  const maxPoints = MAX_POINTS[timeframe] ?? 200;
+  return downsampleWithBuckets(points, maxPoints);
+};

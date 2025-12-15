@@ -62,5 +62,26 @@ export const INSIGHTS_QUERY_KEYS = {
     'realtime-prices',
     ...symbols,
   ],
+  HISTORICAL_PRICE_EOD: (symbols: string[], days?: number) => [
+    'insights',
+    'historical-price-eod',
+    ...symbols,
+    days || 'all',
+  ],
+  STOCKS_PRICE_VOLATILITY: (stockId: number, period?: string) => [
+    'insights',
+    'stocks-price-volatility',
+    stockId,
+    period || 'all',
+  ],
+  INSTRUMENT_PRICE_VOLATILITY: (
+    instrumentId: number,
+    period?: string
+  ) => [
+    'insights',
+    'instrument-price-volatility',
+    instrumentId,
+    period || 'all',
+  ],
 };
 

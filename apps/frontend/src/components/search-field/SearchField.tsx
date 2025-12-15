@@ -1,5 +1,5 @@
 import React from 'react';
-import { TextField, IconButton, SxProps, Theme } from '@mui/material';
+import { TextField, IconButton, SxProps, Theme, Box } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiArrowRight, mdiMagnify } from '@mdi/js';
 import { useSearchFieldStyles } from './SearchField.styles';
@@ -55,11 +55,11 @@ const SearchField: React.FC<SearchFieldProps> = ({
 
   const inputStyles = placeholderColor
     ? {
-        ...styles.inputProps,
-        '&::placeholder': {
-          color: placeholderColor,
-        },
-      }
+      ...styles.inputProps,
+      '&::placeholder': {
+        color: placeholderColor,
+      },
+    }
     : styles.inputProps;
 
   return (
@@ -67,31 +67,33 @@ const SearchField: React.FC<SearchFieldProps> = ({
       variant="grey"
       sx={sx ? ([styles.root, sx] as SxProps<Theme>) : styles.root}
     >
-      <IconButton size="small" sx={styles.leftIcon}>
-        <Icon path={leftIcon} size={1} color={getLeftIconColor()} />
-      </IconButton>
-      <TextField
-        fullWidth={fullWidth}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-        disabled={disabled}
-        sx={styles.inputField}
-        slotProps={{
-          input: {
-            sx: inputStyles,
-          },
-        }}
-      />
-      <IconButton
-        size="small"
-        sx={styles.rightIcon}
-        disabled={isRightIconDisabled}
-        onClick={onRightIconClick}
-      >
-        <Icon path={rightIcon} size={1} color={getRightIconColor()} />
-      </IconButton>
+      <Box sx={styles.contentContainer}>
+        <IconButton size="small" sx={styles.leftIcon}>
+          <Icon path={leftIcon} size={1} color={getLeftIconColor()} />
+        </IconButton>
+        <TextField
+          fullWidth={fullWidth}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          disabled={disabled}
+          sx={styles.inputField}
+          slotProps={{
+            input: {
+              sx: inputStyles,
+            },
+          }}
+        />
+        <IconButton
+          size="small"
+          sx={styles.rightIcon}
+          disabled={isRightIconDisabled}
+          onClick={onRightIconClick}
+        >
+          <Icon path={rightIcon} size={1} color={getRightIconColor()} />
+        </IconButton>
+      </Box>
     </CardLayout>
   );
 };

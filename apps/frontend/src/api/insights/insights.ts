@@ -11,6 +11,8 @@ import {
   StocksInsightsAiSummary,
   StocksDetails,
   StocksEvents,
+  StocksPriceVolatility,
+  InstrumentPriceVolatility,
 } from '@ef-workspace/shared-utility';
 
 export const getStocksIndicators = async (
@@ -151,6 +153,13 @@ export type RealTimePriceRecord = {
   volume: number;
 };
 
+export type HistoricalEodRecord = {
+  date: string;
+  close: number;
+  change?: number;
+  changePercent?: number;
+};
+
 export const getRealTimePrices = async (
   apiClient: AxiosInstance,
   symbols: string[]
@@ -166,3 +175,80 @@ export const getRealTimePrices = async (
   return response.data;
 };
 
+export const getHistoricalPriceEod = async (
+  apiClient: AxiosInstance,
+  symbols: string[],
+  days?: number
+): Promise<Record<string, HistoricalEodRecord[]>> => {
+  const response = await apiClient.get<Record<string, HistoricalEodRecord[]>>(
+    `/insights/historical-price-eod`,
+    {
+      params: {
+        symbols: symbols.join(','),
+        days,
+      },
+    }
+  );
+  return response.data;
+};
+
+export const getStocksPriceVolatility = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  period?: string
+): Promise<StocksPriceVolatility[]> => {
+  const response = await apiClient.get<StocksPriceVolatility[]>(
+    `/insights/stocks-price-volatility/${stockId}`,
+    {
+      params: period ? { period } : undefined,
+    }
+  );
+  return response.data;
+};
+
+export const getInstrumentPriceVolatility = async (
+  apiClient: AxiosInstance,
+  instrumentId: number,
+  period?: string
+): Promise<InstrumentPriceVolatility[]> => {
+  const response = await apiClient.get<InstrumentPriceVolatility[]>(
+    `/insights/instrument-price-volatility/${instrumentId}`,
+    {
+      params: period ? { period } : undefined,
+    }
+  );
+  return response.data;
+};
+
+// AI Chatbot Sentiment API
+export interface ChatSentimentRequest {
+  question: string;
+  stock_id: number;
+  user_mode: 'business' | 'retail';
+}
+
+export interface ChatSentimentResponse {
+  response: string;
+}
+
+export const postChatSentiment = async (
+  request: ChatSentimentRequest
+): Promise<ChatSentimentResponse> => {
+  const response = await fetch(
+    'https://drippily-methoxy-yamileth.ngrok-free.dev/api/v1/chat/sentiment',
+    {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Chat API error: ${response.statusText}`);
+  }
+
+  return response.json();
+};

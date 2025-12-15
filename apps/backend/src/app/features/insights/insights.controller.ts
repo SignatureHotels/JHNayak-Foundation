@@ -12,6 +12,7 @@ import {
   StocksInsightsAiSummary,
   StocksDetails,
   StocksEvents,
+  StocksPriceVolatility,
 } from '@ef-workspace/shared-utility';
 
 @Controller('insights')
@@ -103,6 +104,34 @@ export class InsightsController {
     @Query('symbols') symbols: string
   ) {
     return this.insightsService.getRealTimePrices(symbols);
+  }
+
+  @Get('historical-price-eod')
+  async getHistoricalPriceEod(
+    @Query('symbols') symbols: string,
+    @Query('days') days?: string
+  ) {
+    const daysNumber = days ? parseInt(days, 10) : undefined;
+    return this.insightsService.getHistoricalPriceEod(symbols, daysNumber);
+  }
+
+  @Get('stocks-price-volatility/:stockId')
+  async getStocksPriceVolatility(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Query('period') period?: string
+  ): Promise<StocksPriceVolatility[]> {
+    return this.insightsService.getStocksPriceVolatility(stockId, period);
+  }
+
+  @Get('instrument-price-volatility/:instrumentId')
+  async getInstrumentPriceVolatility(
+    @Param('instrumentId', ParseIntPipe) instrumentId: number,
+    @Query('period') period?: string
+  ) {
+    return this.insightsService.getInstrumentPriceVolatility(
+      instrumentId,
+      period
+    );
   }
 }
 

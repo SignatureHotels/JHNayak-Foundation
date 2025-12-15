@@ -1,10 +1,13 @@
-import { StocksPriceToEarningTrendAnalysis } from '@ef-workspace/shared-utility';
+import {
+  StocksPriceToEarningMetricType,
+  StocksPriceToEarningTrendAnalysis,
+} from '@ef-workspace/shared-utility';
 import { fundamentalsQueries } from '../../api/fundamentals';
 import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const useStocksPriceToEarningTrendAnalysis = (
   stockId: number,
-  metricType?: string,
+  metricType?: StocksPriceToEarningMetricType,
   enabled = true
 ) => {
   const query = fundamentalsQueries.priceToEarningTrendAnalysis(

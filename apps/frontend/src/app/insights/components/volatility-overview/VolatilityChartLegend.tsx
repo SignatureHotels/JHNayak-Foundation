@@ -20,27 +20,11 @@ const VolatilityChartLegend: React.FC<VolatilityChartLegendProps> = ({
 
   return (
     <Box sx={styles.legendContainer}>
-      {show30Days && (
+      {(show30Days || show60Days || show90Days) && (
         <Box sx={styles.legendItem}>
-          <Box sx={styles.legendLine30Days} />
+          <Box sx={styles.legendLineVolatility} />
           <Typography variant="body2" sx={styles.legendLabel}>
-            {ChartLabels.VOLATILITY_30_DAYS}
-          </Typography>
-        </Box>
-      )}
-      {show60Days && (
-        <Box sx={styles.legendItem}>
-          <Box sx={styles.legendLine60Days} />
-          <Typography variant="body2" sx={styles.legendLabel}>
-            {ChartLabels.VOLATILITY_60_DAYS}
-          </Typography>
-        </Box>
-      )}
-      {show90Days && (
-        <Box sx={styles.legendItem}>
-          <Box sx={styles.legendLine90Days} />
-          <Typography variant="body2" sx={styles.legendLabel}>
-            {ChartLabels.VOLATILITY_90_DAYS}
+            Volatility
           </Typography>
         </Box>
       )}
@@ -57,4 +41,3 @@ const VolatilityChartLegend: React.FC<VolatilityChartLegendProps> = ({
 };
 
 export default VolatilityChartLegend;
-

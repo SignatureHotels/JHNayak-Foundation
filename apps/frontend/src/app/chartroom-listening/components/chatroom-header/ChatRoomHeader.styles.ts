@@ -27,6 +27,12 @@ export const useSectionHeaderStyles = () => {
       maxWidth: theme.spacing(50), // 400px / 8 = 50
       flexShrink: 0,
       justifyContent: 'flex-end',
+      [theme.breakpoints.down('md')]: {
+        minWidth: 'auto',
+        maxWidth: '100%',
+        width: '100%',
+        marginTop: theme.spacing(1),
+      },
     },
   };
 };

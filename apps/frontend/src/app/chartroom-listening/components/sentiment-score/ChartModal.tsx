@@ -11,6 +11,7 @@ interface ChartModalProps {
   open: boolean;
   onClose: () => void;
   stockId: number;
+  ticker?: string;
   timeFilter: string;
   reactionFilter: string;
   onTimeChange: (timeFilter: string) => void;
@@ -21,6 +22,7 @@ const ChartModal = ({
   open,
   onClose,
   stockId,
+  ticker,
   timeFilter,
   reactionFilter,
   onTimeChange,
@@ -63,6 +65,7 @@ const ChartModal = ({
           <Box sx={styles.chartContainer}>
             <SentimentChart
               stockId={stockId}
+              ticker={ticker}
               timeFilter={timeFilter}
               reactionFilter={reactionFilter}
               legendPosition="none"

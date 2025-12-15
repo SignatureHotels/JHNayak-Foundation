@@ -10,6 +10,9 @@ import { useStockInsightsLeftCardStyles } from './StockInsights.styles';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import { useStockAlerts } from '../../../../api-hooks/insights/useStockAlerts';
 import { useMemo } from 'react';
+import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
+import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
+import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 
 interface StockInsightsLeftCardProps {
   stockId: number;
@@ -29,6 +32,23 @@ const StockInsightsLeftCard = ({
   // Fetch alerts to get the most recent alert_type
   const { data: alerts = [] } = useStockAlerts(stockId, !!stockId);
 
+  // Chart metadata (symbols, currency)
+  const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
+  const stockSymbol = chartMeta?.stock_ticker;
+
+  // Realtime (intraday) prices for live header
+  const { data: realtimeBySymbol } = useRealtimePrices(
+    stockSymbol ? [stockSymbol] : [],
+    !!stockSymbol
+  );
+
+  // Latest EOD (fallback) for price/change%
+  const { data: eodBySymbol = {} } = useHistoricalPriceEod(
+    stockSymbol ? [stockSymbol] : [],
+    7, // fetch recent days for fallback
+    !!stockSymbol
+  );
+
   // Get the most recent alert (already sorted by date in useStockAlerts)
   const mostRecentAlert = useMemo(() => {
     if (!alerts || alerts.length === 0) return null;
@@ -44,10 +64,59 @@ const StockInsightsLeftCard = ({
   // Use API data or fallback to defaults
   const companyName =
     stocksDetails?.company_name || 'Microport Scientific Corporation';
-  const lastPrice = stocksDetails?.last_price_local_curr || 0;
-  const dayChange = stocksDetails?.day_price_change_pct || 0;
-  const dayChangeValue = stocksDetails?.day_price_change_local_curr || 0;
-  const localCurrency = stocksDetails?.local_currency || 'HKD';
+
+  const mostRecentRealtime = useMemo(() => {
+    if (!stockSymbol) return undefined;
+    const arr = realtimeBySymbol?.[stockSymbol];
+    return arr && arr.length > 0 ? arr[arr.length - 1] : undefined;
+  }, [realtimeBySymbol, stockSymbol]);
+
+  const prevRealtime = useMemo(() => {
+    if (!stockSymbol) return undefined;
+    const arr = realtimeBySymbol?.[stockSymbol];
+    return arr && arr.length > 1 ? arr[arr.length - 2] : undefined;
+  }, [realtimeBySymbol, stockSymbol]);
+
+  const latestEod = useMemo(() => {
+    if (!stockSymbol) return undefined;
+    const arr = eodBySymbol[stockSymbol];
+    if (!Array.isArray(arr) || arr.length === 0) return undefined;
+    const sorted = [...arr].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
+    return sorted[0];
+  }, [eodBySymbol, stockSymbol]);
+
+  const livePrice = mostRecentRealtime?.close;
+  const liveChangeValue =
+    mostRecentRealtime && prevRealtime
+      ? mostRecentRealtime.close - prevRealtime.close
+      : undefined;
+  const liveChangePct =
+    mostRecentRealtime && prevRealtime && prevRealtime.close
+      ? ((mostRecentRealtime.close - prevRealtime.close) / prevRealtime.close) *
+        100
+      : undefined;
+
+  const eodPrice = latestEod?.close ?? undefined;
+  const eodChangeValue =
+    typeof latestEod?.change === 'number' ? latestEod.change : undefined;
+  const eodChangePct =
+    typeof latestEod?.changePercent === 'number'
+      ? latestEod.changePercent
+      : undefined;
+
+  const fallbackPrice = stocksDetails?.last_price_local_curr || 0;
+  const fallbackChangePct = stocksDetails?.day_price_change_pct || 0;
+  const fallbackChangeValue = stocksDetails?.day_price_change_local_curr || 0;
+
+  const displayPrice = livePrice ?? eodPrice ?? fallbackPrice;
+  const displayChangeValue =
+    liveChangeValue ?? eodChangeValue ?? fallbackChangeValue;
+  const displayChangePct = liveChangePct ?? eodChangePct ?? fallbackChangePct;
+
+  const localCurrency =
+    stocksDetails?.local_currency || chartMeta?.local_currency || 'HKD';
 
   // Get alert type and date from most recent alert
   const alertType =
@@ -68,15 +137,15 @@ const StockInsightsLeftCard = ({
 
       <Box sx={styles.priceSection}>
         <Typography variant="h1" sx={styles.mainPrice}>
-          {localCurrency} {formatAmount(lastPrice, 0)}
+          {localCurrency} {formatAmount(displayPrice, 0)}
         </Typography>
         <Box sx={styles.priceChanges}>
           <Typography variant="body2" sx={styles.priceChange}>
-            {dayChangeValue >= 0 ? '+' : ''}
-            {formatNumber(dayChangeValue, 2)}
+            {displayChangeValue >= 0 ? '+' : ''}
+            {formatNumber(displayChangeValue, 2)}
           </Typography>
           <Typography variant="body2" sx={styles.priceChange}>
-            {formatPercentageChange(dayChange)}
+            {formatPercentageChange(displayChangePct)}
           </Typography>
         </Box>
       </Box>

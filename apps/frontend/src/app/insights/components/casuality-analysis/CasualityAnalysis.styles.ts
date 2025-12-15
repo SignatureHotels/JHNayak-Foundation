@@ -11,12 +11,18 @@ export const useCasualityAnalysisStyles = () => {
     mainContainer: {
       ...commonStyles.flexColumnGap(2),
       width: '100%',
-      height: theme.spacing(52.25),
+      height: theme.spacing(65),
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       ...commonStyles.mt(2),
+      // Fix for FadeWrapper's inner Box blocking flex layout
+      '& > div': {
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      },
     },
     contentWrapper: {
       ...commonStyles.flexRowGap(2),
@@ -31,6 +37,12 @@ export const useCasualityAnalysisStyles = () => {
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       ...commonStyles.flexColumnGap(0),
+      // Fix for FadeWrapper's inner Box blocking flex layout
+      '& > div': {
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      },
     },
     rightSection: {
       ...commonStyles.flexColumnGap(2),
@@ -55,6 +67,12 @@ export const useDriverAnalysisCardStyles = () => {
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      // Fix for FadeWrapper's inner Box blocking flex layout
+      '& > div': {
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      },
     },
     listContainer: {
       ...commonStyles.flexColumnGap(1.5),
@@ -75,6 +93,12 @@ export const useUpcomingEventsCardStyles = () => {
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      // Fix for FadeWrapper's inner Box blocking flex layout
+      '& > div': {
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      },
     },
     listContainer: {
       ...commonStyles.flexColumnGap(1.5),

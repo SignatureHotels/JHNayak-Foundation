@@ -6,13 +6,17 @@ export interface PriceChartPoint {
   peer?: number;
   benchmark?: number;
   forex?: number;
+  volume?: number;
   stockChange?: number;
   peerChange?: number;
   benchmarkChange?: number;
   forexChange?: number;
 }
 
+type HistoricalSeries = Array<{ date: string; close?: number | string | null; volume?: number | string | null }>;
+
 const parseDate = (value: string): Date => new Date(value.replace(' ', 'T') + 'Z');
+const parseEodDate = (value: string): Date => new Date(`${value}T00:00:00Z`);
 
 const buildSeriesMap = (
   bySymbol: Record<string, RealTimePriceRecord[]>,
@@ -43,6 +47,11 @@ const getValueAt = (records: RealTimePriceRecord[] | undefined, date: Date) => {
   return match?.close;
 };
 
+const getRecordAt = (records: RealTimePriceRecord[] | undefined, date: Date) => {
+  if (!records) return undefined;
+  return records.find((r) => parseDate(r.date).getTime() === date.getTime());
+};
+
 export const transformRealtimeToChart = (
   bySymbol: Record<string, RealTimePriceRecord[]>,
   meta: StockChartMetadata,
@@ -60,7 +69,9 @@ export const transformRealtimeToChart = (
   let prev: Partial<PriceChartPoint> = {};
 
   return limitedTimestamps.map((t) => {
-    const stock = getValueAt(seriesMap.stock, t);
+    const stockRecord = getRecordAt(seriesMap.stock, t);
+    const stock = stockRecord?.close;
+
     const peer = getValueAt(seriesMap.peer, t);
     const benchmark = getValueAt(seriesMap.benchmark, t);
     const forex = getValueAt(seriesMap.forex, t);
@@ -71,6 +82,7 @@ export const transformRealtimeToChart = (
       peer,
       benchmark,
       forex,
+      volume: stockRecord?.volume,
       stockChange:
         stock !== undefined && prev.stock !== undefined ? stock - prev.stock : undefined,
       peerChange: peer !== undefined && prev.peer !== undefined ? peer - prev.peer : undefined,
@@ -83,6 +95,109 @@ export const transformRealtimeToChart = (
     };
 
     prev = { stock, peer, benchmark, forex };
+    return point;
+  });
+};
+
+export const transformHistoricalEodToChart = (
+  bySymbol: Record<string, HistoricalSeries | undefined>,
+  meta: StockChartMetadata,
+  startDate?: Date
+): PriceChartPoint[] => {
+  const seriesMap: {
+    stock?: HistoricalSeries;
+    peer?: HistoricalSeries;
+    benchmark?: HistoricalSeries;
+    forex?: HistoricalSeries;
+  } = {
+    stock: bySymbol[meta.stock_ticker],
+    peer: bySymbol[meta.peer_ticker],
+    benchmark: bySymbol[meta.benchmark_ticker],
+    forex: meta.forex_pairs?.[0] ? bySymbol[meta.forex_pairs[0]] : undefined,
+  };
+
+  // Cap at today to ensure we only show data from NOW backwards
+  const today = new Date();
+  today.setHours(23, 59, 59, 999); // End of today
+
+  const allDates = new Set<number>();
+  Object.values(seriesMap).forEach((records) => {
+    (records as HistoricalSeries | undefined)?.forEach((r) => {
+      const d = r.date ? parseEodDate(r.date) : null;
+      if (d && (!startDate || d >= startDate) && d <= today) {
+        allDates.add(d.getTime());
+      }
+    });
+  });
+
+  const dateList = Array.from(allDates)
+    .map((t) => new Date(t))
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  const toMap = (records?: HistoricalSeries) => {
+    const map = new Map<number, { close: number; volume: number }>();
+    const today = new Date();
+    today.setHours(23, 59, 59, 999); // End of today
+
+    records?.forEach((r) => {
+      if (!r.date || r.close == null) return;
+      const d = parseEodDate(r.date);
+      if (Number.isNaN(d.getTime())) return;
+      if (startDate && d < startDate) return;
+      if (d > today) return; // Don't include future dates
+      const closeVal =
+        typeof r.close === 'number'
+          ? r.close
+          : typeof r.close === 'string'
+            ? parseFloat(r.close)
+            : NaN;
+      const volumeVal =
+        r.volume != null
+          ? typeof r.volume === 'number'
+            ? r.volume
+            : typeof r.volume === 'string'
+              ? parseFloat(r.volume)
+              : NaN
+          : NaN;
+      if (!Number.isNaN(closeVal)) map.set(d.getTime(), { close: closeVal, volume: Number.isNaN(volumeVal) ? 0 : volumeVal });
+    });
+    return map;
+  };
+
+  const stockMap = toMap(bySymbol[meta.stock_ticker]);
+  const peerMap = toMap(bySymbol[meta.peer_ticker]);
+  const benchmarkMap = toMap(bySymbol[meta.benchmark_ticker]);
+  const forexMap =
+    meta.forex_pairs?.[0] ? toMap(bySymbol[meta.forex_pairs[0]]) : undefined;
+
+  let prev: Partial<PriceChartPoint> = {};
+
+  return dateList.map((d) => {
+    const t = d.getTime();
+    const stockData = stockMap.get(t);
+    const peerData = peerMap.get(t);
+    const benchmarkData = benchmarkMap.get(t);
+    const forexData = forexMap?.get(t);
+
+    const point: PriceChartPoint = {
+      time: d,
+      stock: stockData?.close,
+      peer: peerData?.close,
+      benchmark: benchmarkData?.close,
+      forex: forexData?.close,
+      volume: stockData?.volume || 0,
+      stockChange:
+        stockData?.close !== undefined && prev.stock !== undefined ? stockData.close - prev.stock : undefined,
+      peerChange: peerData?.close !== undefined && prev.peer !== undefined ? peerData.close - prev.peer : undefined,
+      benchmarkChange:
+        benchmarkData?.close !== undefined && prev.benchmark !== undefined
+          ? benchmarkData.close - prev.benchmark
+          : undefined,
+      forexChange:
+        forexData?.close !== undefined && prev.forex !== undefined ? forexData.close - prev.forex : undefined,
+    };
+
+    prev = { stock: stockData?.close, peer: peerData?.close, benchmark: benchmarkData?.close, forex: forexData?.close };
     return point;
   });
 };

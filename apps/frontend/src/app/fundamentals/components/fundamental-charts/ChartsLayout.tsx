@@ -10,6 +10,10 @@ import ChartModal from './ChartModal';
 import FundamentalChart, { ChartType } from './FundamentalAllChart';
 import { useChartsLayoutStyles } from './ChartsLayout.styles';
 import { FilterPeriod } from '../../utils/period-mapping';
+import {
+  StocksFreeCashFlowMetricType,
+  StocksPriceToEarningMetricType,
+} from '@ef-workspace/shared-utility';
 
 interface ChartsLayoutProps {
   selectedPeriod: FilterPeriod;
@@ -47,18 +51,23 @@ const ratioMetricOptions = [
   'Profit Margin',
 ];
 
-const freeCashFlowMetricOptions = [
-  'Free Cash Flow',
-  'FCF Per Share',
-  'FCF & SBC',
-  'SBC Adj. FCF',
-  'SBC Adj. FCF Per Share',
+type FreeCashFlowMetricOption = {
+  label: string;
+  value: StocksFreeCashFlowMetricType;
+};
+
+const freeCashFlowMetricOptions: FreeCashFlowMetricOption[] = [
+  { label: 'Free Cash Flow', value: 'Free Cash Flow' },
+  { label: 'FCF Per Share', value: 'FCF Per Share' },
+  { label: 'FCF & SBC', value: 'FCF + SBC' },
+  { label: 'SBC Adj. FCF', value: 'SBC Adjusted FCF' },
+  { label: 'SBC Adj. FCF Per Share', value: 'SBC Adj FCF Per Share' },
 ];
 
 const priceToEarningMetricOptions = [
-  'Price to Earning',
-  'Free Cash Flow Yield',
-  'Price to Sales',
+  { label: 'Price to Earning', value: 'Price to Earning' },
+  { label: 'Free Cash Flow Yield', value: 'Free Cash Flow Yield' },
+  { label: 'Price to Sales', value: 'Price to Sales' },
 ];
 
 const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
@@ -70,9 +79,9 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
     ratioMetricOptions[0]
   );
   const [selectedFreeCashFlowMetric, setSelectedFreeCashFlowMetric] =
-    useState<string>(freeCashFlowMetricOptions[0]);
+    useState<StocksFreeCashFlowMetricType>(freeCashFlowMetricOptions[0].value);
   const [selectedPriceToEarningMetric, setSelectedPriceToEarningMetric] =
-    useState<string>(priceToEarningMetricOptions[0]);
+    useState<StocksPriceToEarningMetricType>(priceToEarningMetricOptions[0].value);
 
   const handleExpand = (chartType: ChartType) => {
     setSelectedChart(chartType);
@@ -82,10 +91,10 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
       setSelectedRatioMetric(ratioMetricOptions[0]);
     }
     if (chartType === 'freeCashFlow') {
-      setSelectedFreeCashFlowMetric(freeCashFlowMetricOptions[0]);
+      setSelectedFreeCashFlowMetric(freeCashFlowMetricOptions[0].value);
     }
     if (chartType === 'priceToEarning') {
-      setSelectedPriceToEarningMetric(priceToEarningMetricOptions[0]);
+      setSelectedPriceToEarningMetric(priceToEarningMetricOptions[0].value);
     }
   };
 

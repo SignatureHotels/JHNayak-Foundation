@@ -1,9 +1,10 @@
 export interface WordCloudWord {
   id: string;
   text: string;
-  size: 'large' | 'medium' | 'small';
+  size: 'large' | 'medium' | 'small'; // For compatibility, but we'll use fontSize directly
+  fontSize?: number; // Optional: direct font size in pixels for unique sizing
   weight: number; // For sorting/ordering
-  color: 'white' | 'red';
+  color: 'white' | 'green' | 'red' | 'lightBlue' | 'warning' | 'textSecondary';
 }
 
 export const wordCloudData: WordCloudWord[] = [

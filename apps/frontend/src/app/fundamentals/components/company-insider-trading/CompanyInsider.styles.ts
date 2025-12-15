@@ -15,6 +15,9 @@ export const useCompanyInsiderStyles = () => {
     content: {
       ...commonStyles.flexColumnGap(2),
       padding: theme.spacing(2),
+      [theme.breakpoints.down('md')]: {
+        padding: theme.spacing(1.5),
+      },
     },
     title: {
       color: themeColors.white,
@@ -24,6 +27,11 @@ export const useCompanyInsiderStyles = () => {
     table: {
       width: '100%',
       borderCollapse: 'collapse',
+      overflowX: 'auto' as const,
+      display: 'block',
+      [theme.breakpoints.up('md')]: {
+        display: 'table',
+      },
     },
     tableHeader: {
       color: alpha(themeColors.white, 0.7),

@@ -5,6 +5,7 @@ import {
   Put,
   Body,
   ParseIntPipe,
+  Query,
 } from '@nestjs/common';
 import { PortfolioService } from './portfolio.service';
 import {
@@ -27,7 +28,7 @@ import type {
 
 @Controller('portfolio')
 export class PortfolioController {
-  constructor(private readonly portfolioService: PortfolioService) {}
+  constructor(private readonly portfolioService: PortfolioService) { }
 
   @Get('news/:portfolioId')
   async getPortfolioNews(
@@ -61,10 +62,12 @@ export class PortfolioController {
 
   @Get('benchmark-drawdown-trend/:portfolioId')
   async getPortfolioBenchmarkDrawdownValueTrend(
-    @Param('portfolioId') portfolioId: number
+    @Param('portfolioId') portfolioId: number,
+    @Query('days') days?: number
   ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
     return this.portfolioService.getPortfolioBenchmarkDrawdownValueTrend(
-      portfolioId
+      portfolioId,
+      days
     );
   }
 

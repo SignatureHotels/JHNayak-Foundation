@@ -17,19 +17,44 @@ export const useAIChartBotStyles = () => {
       padding: 0,
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      boxSizing: 'border-box' as const,
+      overflow: 'hidden',
+      // Fix for FadeWrapper's inner Box blocking flex layout
+      '& > div': {
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      },
+      [theme.breakpoints.down('lg')]: {
+        height: theme.spacing(45), // Fixed height
+        minHeight: theme.spacing(40),
+        maxHeight: theme.spacing(60),
+      },
+      [theme.breakpoints.down('md')]: {
+        height: theme.spacing(40), // Fixed height
+      },
     },
     messagesContainer: {
       ...commonStyles.flexColumnGap(2),
       flex: 1,
       minHeight: 0,
       overflowY: 'auto' as const,
+      overflowX: 'hidden' as const, // Hide horizontal scrollbar
       padding: theme.spacing(2, 3),
-      // Hide scrollbar
+      // Custom scrollbar styling
       '&::-webkit-scrollbar': {
-        display: 'none',
+        width: '6px',
       },
-      scrollbarWidth: 'none' as const,
-      msOverflowStyle: 'none' as const,
+      '&::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        borderRadius: '3px',
+      },
+      '&::-webkit-scrollbar-thumb:hover': {
+        backgroundColor: 'rgba(255, 255, 255, 0.3)',
+      },
     },
   };
 };

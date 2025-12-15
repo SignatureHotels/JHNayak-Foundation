@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Checkbox, FormControlLabel, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { ChartLabels, VOLATILITY_RSI_TITLE } from '../../utils/constants';
 import { useVolatilityChartHeaderStyles } from './VolatilityOverviewChart.styles';
 
@@ -26,43 +26,37 @@ const VolatilityChartHeader: React.FC<VolatilityChartHeaderProps> = ({
 
   return (
     <Box sx={styles.chartHeader}>
-      <Box sx={styles.checkboxesContainer}>
-        <Typography variant="body2" sx={styles.rsiTitle}>
-          {rsiTitle}
-        </Typography>
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={show30Days}
-              onChange={(e) => on30DaysChange(e.target.checked)}
-              sx={styles.checkbox}
-            />
-          }
-          label={ChartLabels.VOLATILITY_30_DAYS}
-          sx={styles.checkboxLabel}
-        />
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={show60Days}
-              onChange={(e) => on60DaysChange(e.target.checked)}
-              sx={styles.checkbox}
-            />
-          }
-          label={ChartLabels.VOLATILITY_60_DAYS}
-          sx={styles.checkboxLabel}
-        />
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={show90Days}
-              onChange={(e) => on90DaysChange(e.target.checked)}
-              sx={styles.checkbox}
-            />
-          }
-          label={ChartLabels.VOLATILITY_90_DAYS}
-          sx={styles.checkboxLabel}
-        />
+      <Typography variant="body2" sx={styles.rsiTitle}>
+        {rsiTitle}
+      </Typography>
+      <Box sx={styles.buttonGroup}>
+        <Button
+          sx={show30Days ? styles.buttonActive : styles.button}
+          onClick={() => on30DaysChange(!show30Days)}
+          variant="contained"
+          size="small"
+          disableElevation
+        >
+          30 Days
+        </Button>
+        <Button
+          sx={show60Days ? styles.buttonActive : styles.button}
+          onClick={() => on60DaysChange(!show60Days)}
+          variant="contained"
+          size="small"
+          disableElevation
+        >
+          60 Days
+        </Button>
+        <Button
+          sx={show90Days ? styles.buttonActive : styles.button}
+          onClick={() => on90DaysChange(!show90Days)}
+          variant="contained"
+          size="small"
+          disableElevation
+        >
+          90 Days
+        </Button>
       </Box>
     </Box>
   );

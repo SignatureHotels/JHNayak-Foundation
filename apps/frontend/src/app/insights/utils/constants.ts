@@ -79,7 +79,7 @@ export const FontWeights = {
 
 export const ChartConfig = {
   RSI_CHART: {
-    HEIGHT: 322,
+    HEIGHT: 550,
     // Left Y-axis range (RSI values)
     LEFT_Y_AXIS_MIN: 4,
     LEFT_Y_AXIS_MAX: 8,
@@ -100,7 +100,7 @@ export const ChartConfig = {
     AXIS_LABEL_COLOR: alpha(themeColors.white, 0.7),
   },
   VOLATILITY_CHART: {
-    HEIGHT: 322,
+    HEIGHT: 450,
     // Left Y-axis range (same as RSI)
     LEFT_Y_AXIS_MIN: 4,
     LEFT_Y_AXIS_MAX: 8,

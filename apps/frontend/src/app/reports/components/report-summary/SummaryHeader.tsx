@@ -81,9 +81,8 @@ const SummaryHeader = ({
   const handleDownload = () => {
     if (onDownload) {
       onDownload();
-    } else {
-      console.log('Downloading report...');
     }
+    // TODO: Implement default download functionality if onDownload is not provided
   };
 
   const handlePrint = () => {

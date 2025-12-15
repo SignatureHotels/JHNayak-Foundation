@@ -11,24 +11,101 @@ export const useActiveChartBoxStyles = () => {
     container: {
       ...commonStyles.flexColumnGap(0),
       width: theme.spacing(42.375), // 339px / 8 = 42.375
-      height: theme.spacing(50.125), // 401px / 8 = 50.125
+      height: theme.spacing(60.125), // 401px / 8 = 50.125
       ...commonStyles.backgroundColor(themeColors.black),
       minHeight: 0,
       padding: 0,
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      boxSizing: 'border-box' as const,
+      overflow: 'hidden',
+      // Fix for FadeWrapper's inner Box blocking flex layout
+      '& > div': {
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      },
+      [theme.breakpoints.down('xl')]: {
+        width: theme.spacing(38),
+        height: theme.spacing(60.125),
+      },
+      [theme.breakpoints.down('lg')]: {
+        width: '100%',
+        height: theme.spacing(50),
+      },
+      [theme.breakpoints.down('md')]: {
+        height: theme.spacing(45),
+      },
+    },
+    dateDialogPaper: {
+      backgroundColor: 'transparent',
+      boxShadow: 'none',
+    },
+    dateDialogCard: {
+      minWidth: 360,
+      border: `1px solid ${themeColors.grey2}`,
+      boxShadow: '0 6px 24px rgba(0,0,0,0.45)',
+    },
+    dateDialogTitle: {
+      color: themeColors.white,
+      paddingBottom: theme.spacing(1),
+    },
+    dateDialogContent: {
+      display: 'flex',
+      gap: theme.spacing(2),
+      marginTop: theme.spacing(2),
+      paddingBottom: theme.spacing(1),
+      paddingTop: theme.spacing(1),
+    },
+    dateDialogActions: {
+      paddingLeft: theme.spacing(3),
+      paddingRight: theme.spacing(3),
+      paddingBottom: theme.spacing(2),
+    },
+    dateTextField: {
+      overflow: 'visible',
+      '& .MuiOutlinedInput-root': {
+        color: themeColors.white,
+      },
+      '& .MuiInputLabel-root': {
+        color: COMPONENT_COLORS.TEXT_WHITE_70,
+        backgroundColor: themeColors.black,
+        padding: '0 4px',
+      },
+      '& .MuiInputLabel-root.Mui-focused': {
+        color: themeColors.white,
+        backgroundColor: themeColors.black,
+        padding: '0 4px',
+      },
+      '& .MuiInputLabel-root.MuiInputLabel-shrink': {
+        transform: 'translate(14px, -4px) scale(0.75)',
+        backgroundColor: themeColors.black,
+        padding: '0 4px',
+      },
+    },
+    dateTextFieldInput: {
+      color: themeColors.white,
     },
     contentContainer: {
       ...commonStyles.flexColumnGap(0),
       flex: 1,
       minHeight: 0,
       overflowY: 'auto' as const,
-      // Hide scrollbar
+      overflowX: 'hidden' as const, // Hide horizontal scrollbar
+      // Custom scrollbar
       '&::-webkit-scrollbar': {
-        display: 'none',
+        width: '6px',
       },
-      scrollbarWidth: 'none' as const,
-      msOverflowStyle: 'none' as const,
+      '&::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        borderRadius: '3px',
+      },
+      '&::-webkit-scrollbar-thumb:hover': {
+        backgroundColor: 'rgba(255, 255, 255, 0.3)',
+      },
     },
     loadingContainer: {
       padding: theme.spacing(2),
@@ -69,6 +146,21 @@ export const useActiveChartBoxHeaderStyles = () => {
     headerRight: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
+    },
+    dropdownButton: {
+      color: themeColors.white,
+      textTransform: 'none' as const,
+      padding: theme.spacing(0.5, 1),
+      minWidth: theme.spacing(10),
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      borderRadius: theme.spacing(1),
+      '&:hover': {
+        borderColor: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+    },
+    menuItem: {
+      minWidth: theme.spacing(16),
     },
     commentsCount: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,

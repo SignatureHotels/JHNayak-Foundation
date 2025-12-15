@@ -15,6 +15,11 @@ export const useCorrelationHeatmapStyles = () => {
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      boxSizing: 'border-box' as const,
+      width: '100%',
+      [theme.breakpoints.down('md')]: {
+        ...commonStyles.padding(1.5),
+      },
     },
     heatmapContainer: {
       ...commonStyles.flexColumnGap(0.5),
@@ -31,6 +36,10 @@ export const useHeatmapRowStyles = () => {
       display: 'grid',
       gridTemplateColumns: `${theme.spacing(10)} repeat(4, 1fr)`,
       gap: theme.spacing(0.5),
+      [theme.breakpoints.down('md')]: {
+        gridTemplateColumns: `${theme.spacing(8)} repeat(4, 1fr)`,
+        gap: theme.spacing(0.25),
+      },
     },
     rowLabel: {
       color: themeColors.white,
@@ -74,6 +83,10 @@ export const useColumnLabelsStyles = () => {
       gridTemplateColumns: `${theme.spacing(10)} repeat(4, 1fr)`,
       gap: theme.spacing(0.5),
       ...commonStyles.mt(1),
+      [theme.breakpoints.down('md')]: {
+        gridTemplateColumns: `${theme.spacing(8)} repeat(4, 1fr)`,
+        gap: theme.spacing(0.25),
+      },
     },
     emptyCell: {
       // Empty cell for alignment

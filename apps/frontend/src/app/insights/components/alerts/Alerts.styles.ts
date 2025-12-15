@@ -13,13 +13,37 @@ export const useAlertsStyles = () => {
       flex: 1,
       minHeight: 0,
       width: '100%',
-      // Calculate height for: SectionHeader (48px) + Divider (33px) + 3 Alert Cards (~240px) + 2 Dividers (66px) + Container Padding (32px) = ~419px
-      // Using theme.spacing(52.5) = 420px to accommodate 3 alert cards
-      maxHeight: theme.spacing(62.5), // 420px - fits exactly 3 alert cards
-      overflowY: 'auto',
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      boxSizing: 'border-box' as const,
+      [theme.breakpoints.down('md')]: {
+        ...commonStyles.padding(1.5),
+        height: 'auto',
+      },
+    },
+    contentWrapper: {
+      display: 'flex',
+      flexDirection: 'column',
+      height: '100%',
+      maxHeight: theme.spacing(102), // 420px - fits exactly 3 alert cards
+      overflow: 'hidden',
+      [theme.breakpoints.down('md')]: {
+        maxHeight: 'none',
+        height: 'auto',
+      },
+    },
+    divider: {
+      height: theme.spacing(0.125),
+      ...commonStyles.backgroundColor(COMPONENT_COLORS.BORDER_DEFAULT),
+      ...commonStyles.my(2),
+      flexShrink: 0, // Prevent divider from shrinking
+    },
+    alertsList: {
+      ...commonStyles.flexColumnGap(0),
+      flex: 1, // Take remaining space
+      minHeight: 0, // Enable scrolling in flex child
+      overflowY: 'auto',
       // Hide scrollbar for Chrome, Safari and Opera
       '&::-webkit-scrollbar': {
         display: 'none',
@@ -27,14 +51,6 @@ export const useAlertsStyles = () => {
       // Hide scrollbar for IE, Edge and Firefox
       scrollbarWidth: 'none' as const, // Firefox
       msOverflowStyle: 'none' as const, // IE and Edge
-    },
-    divider: {
-      height: theme.spacing(0.125),
-      ...commonStyles.backgroundColor(COMPONENT_COLORS.BORDER_DEFAULT),
-      ...commonStyles.my(2),
-    },
-    alertsList: {
-      ...commonStyles.flexColumnGap(0),
     },
   };
 };
@@ -47,6 +63,7 @@ export const useAlertCardStyles = () => {
     alertItem: {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.paddingY(1.5),
+
     },
     alertHeader: {
       ...commonStyles.flexRowGap(0),

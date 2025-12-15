@@ -18,7 +18,7 @@ const ReportHeader = () => {
 
   const handleSearch = () => {
     // Handle search logic
-    console.log('Searching for:', searchValue);
+    // TODO: Implement search functionality
   };
 
   const leftComponent = (

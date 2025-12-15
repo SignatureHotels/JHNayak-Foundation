@@ -16,12 +16,12 @@ const Download: React.FC<DownloadReportProps> = ({ open, onClose }) => {
   const styles = useDownloadStyles();
 
   const handlePdfDownload = () => {
-    console.log('PDF download clicked');
+    // TODO: Implement PDF download functionality
     onClose();
   };
 
   const handleExcelDownload = () => {
-    console.log('Excel download clicked');
+    // TODO: Implement Excel download functionality
     onClose();
   };
 

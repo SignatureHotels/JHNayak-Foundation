@@ -25,9 +25,9 @@ const SectionHeader = ({ stockId }: InsightsHeaderProps) => {
       <Typography variant="h4" sx={styles.title}>
         {COMPONENT_LABELS.INSIGHTS}
       </Typography>
-      <Typography variant="body2" sx={styles.stockId}>
+      {/* <Typography variant="body2" sx={styles.stockId}>
         (Stock ID: {stockId})
-      </Typography>
+      </Typography> */}
     </Box>
   );
 

@@ -10,6 +10,9 @@ export const usePortfolioAnalysisStyles = () => {
       ...commonStyles.mt(3),
       display: 'flex',
       flexDirection: 'column',
+      height: 'fit-content',
+      minHeight: 'fit-content',
+      ...commonStyles.paddingBottom(8), // Ensure extra space at bottom
     },
     updatedText: {
       ...commonStyles.flexRowGap(0.1),
@@ -41,7 +44,7 @@ export const usePortfolioAnalysisCardStyles = () => {
       ...commonStyles.borderRadius(),
       display: 'flex',
       flexDirection: 'column',
-      minHeight: 'fit-content', // Allow card to grow with content
+      height: '100%', // Ensure card fills the grid item height
     },
     headerContainer: {
       ...commonStyles.flexRowGap(1),
@@ -64,10 +67,29 @@ export const usePortfolioAnalysisCardStyles = () => {
       display: 'flex',
       flexDirection: 'column',
       width: '100%',
+      flex: 1, // Allow content container to fill remaining space
+      minHeight: 0, // Crucial for flex scrolling
     },
     pointsList: {
       ...commonStyles.flexColumnGap(2),
       width: '100%',
+      maxHeight: theme.spacing(60), // Limit height (~480px)
+      overflowY: 'auto', // Enable scrolling
+      paddingRight: theme.spacing(1), // Space for scrollbar
+      // Custom Scrollbar
+      '&::-webkit-scrollbar': {
+        width: '6px',
+      },
+      '&::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        backgroundColor: themeColors.grey3,
+        borderRadius: '3px',
+      },
+      '&::-webkit-scrollbar-thumb:hover': {
+        backgroundColor: themeColors.grey2,
+      },
     },
     pointItem: {
       ...commonStyles.paddingBottom(2),

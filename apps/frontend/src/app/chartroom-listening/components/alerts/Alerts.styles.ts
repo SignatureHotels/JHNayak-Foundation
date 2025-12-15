@@ -17,18 +17,46 @@ export const useAlertsStyles = () => {
       padding: 0,
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      boxSizing: 'border-box' as const,
+      overflow: 'hidden',
+      // Fix for FadeWrapper's inner Box blocking flex layout
+      '& > div': {
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      },
+      [theme.breakpoints.down('xl')]: {
+        width: theme.spacing(38),
+        height: theme.spacing(50.125),
+      },
+      [theme.breakpoints.down('lg')]: {
+        width: '100%',
+        height: theme.spacing(45),
+      },
+      [theme.breakpoints.down('md')]: {
+        height: theme.spacing(40),
+      },
     },
     alertsContainer: {
       ...commonStyles.flexColumnGap(0),
       flex: 1,
       minHeight: 0,
       overflowY: 'auto' as const,
-      // Hide scrollbar
+      overflowX: 'hidden' as const, // Hide horizontal scrollbar
+      // Custom scrollbar styling
       '&::-webkit-scrollbar': {
-        display: 'none',
+        width: '6px',
       },
-      scrollbarWidth: 'none' as const,
-      msOverflowStyle: 'none' as const,
+      '&::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        borderRadius: '3px',
+      },
+      '&::-webkit-scrollbar-thumb:hover': {
+        backgroundColor: 'rgba(255, 255, 255, 0.3)',
+      },
     },
     loadingContainer: {
       ...commonStyles.flexAlignCenter,

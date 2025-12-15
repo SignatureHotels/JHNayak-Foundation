@@ -11,6 +11,9 @@ export const useSentimentScoreStyles = () => {
       width: '100%',
       maxWidth: theme.spacing(110), // 880px / 8 = 110
       ...commonStyles.flexColumnGap(0),
+      [theme.breakpoints.down('lg')]: {
+        maxWidth: '100%',
+      },
     },
     cardLayout: {
       width: '100%',
@@ -29,6 +32,9 @@ export const useSentimentScoreStyles = () => {
       minHeight: 0,
       padding: theme.spacing(2, 3),
       ...commonStyles.backgroundColor(themeColors.black),
+      [theme.breakpoints.down('md')]: {
+        padding: theme.spacing(1.5, 2),
+      },
     },
   };
 };
@@ -93,6 +99,44 @@ export const useSentimentChartStyles = () => {
     loadingText: {
       color: themeColors.white,
       // fontSize and fontWeight handled by Typography variant="body2"
+    },
+    baseBarsContainer: {
+      width: '100%',
+      height: '18px',
+      position: 'relative' as const,
+      marginTop: theme.spacing(0.5),
+      boxSizing: 'border-box' as const,
+    },
+    baseBar: {
+      justifySelf: 'center' as const,
+      width: '20px',
+      height: '12px',
+      backgroundColor: themeColors.warning,
+      opacity: 0.4,
+      borderRadius: '2px',
+      boxShadow: `0 0 0 1px ${alpha(themeColors.warning, 0.2)}`,
+      cursor: 'pointer',
+      transition: 'opacity 0.2s ease-out, transform 0.2s ease-out',
+      '&:hover': {
+        opacity: 0.7,
+        transform: 'scale(1.1)',
+      },
+      '&:active': {
+        transform: 'scale(0.95)',
+      },
+    },
+    tooltipButton: {
+      minWidth: 'auto',
+      padding: theme.spacing(0.5, 1),
+      fontSize: '12px',
+      color: themeColors.white,
+      '&:hover': {
+        ...commonStyles.backgroundColor(themeColors.grey1),
+        color: themeColors.white,
+      },
+      '& .MuiButton-text': {
+        color: themeColors.white,
+      },
     },
     tooltipBorderRadius: theme.spacing(1.5), // 12px
     tooltipPadding: `${theme.spacing(1)} ${theme.spacing(1.5)}`, // 8px 12px
@@ -179,6 +223,64 @@ export const useSentimentChartStyles = () => {
     eventDescription: {
       // fontSize and fontWeight handled by Typography variant="body2"
       opacity: 0.9,
+    },
+    getChartContainerAnimated: (isAnimating: boolean) => ({
+      width: '100%',
+      flex: 1,
+      minHeight: 0,
+      ...commonStyles.flexAlignCenter,
+      justifyContent: 'stretch',
+      padding: theme.spacing(1, 0),
+      position: 'relative' as const,
+      opacity: isAnimating ? 0.7 : 1,
+      transition: 'opacity 0.3s ease-out',
+      '& > div': {
+        width: '100%',
+        height: '100%',
+      },
+    }),
+    chartStyles: `
+      /* Keyframes for bar animations */
+      @keyframes barAppear {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 0.4;
+          transform: translateY(0);
+        }
+      }
+    `,
+  };
+};
+
+export const useCommentsBarOverlayStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    overlay: {
+      position: 'absolute' as const,
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      pointerEvents: 'none' as const,
+      zIndex: 1,
+    },
+    bar: {
+      position: 'absolute' as const,
+      backgroundColor: '#FFD700', // Yellow color (gold)
+      opacity: 0.4,
+      borderRadius: '2px 2px 0 0', // Rounded top corners only
+      pointerEvents: 'auto' as const,
+      cursor: 'pointer',
+      transition: 'opacity 0.2s ease-out',
+      '&:hover': {
+        opacity: 0.7,
+        border: `1px solid ${themeColors.white}`,
+      },
     },
   };
 };

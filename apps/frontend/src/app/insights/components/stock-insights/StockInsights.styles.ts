@@ -22,10 +22,28 @@ export const useStockInsightsStyles = () => {
       ...commonStyles.padding(3),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       boxSizing: 'border-box' as const,
+      [theme.breakpoints.down('lg')]: {
+        gap: theme.spacing(2),
+        ...commonStyles.padding(2),
+        minHeight: 'auto',
+      },
+      [theme.breakpoints.down('md')]: {
+        gap: theme.spacing(1.5),
+        ...commonStyles.padding(1.5),
+      },
     },
     bottomChartsContainer: {
-      ...commonStyles.flexRowGap(2),
+      display: 'flex',
+      flexDirection: 'row' as const,
+      gap: theme.spacing(2),
       width: '100%',
+      [theme.breakpoints.down('lg')]: {
+        flexDirection: 'column' as const,
+        gap: theme.spacing(2),
+      },
+      [theme.breakpoints.down('md')]: {
+        gap: theme.spacing(1.5),
+      },
     },
   };
 };
@@ -36,13 +54,22 @@ export const useStockInsightsHeaderCardStyles = () => {
 
   return {
     headerCard: {
-      ...commonStyles.flexRowGap(2),
+      display: 'flex',
+      flexDirection: 'row' as const,
+      gap: theme.spacing(2),
       width: '100%',
-      height: theme.spacing(16.75), // 134px
+      minHeight: theme.spacing(16.75), // 134px
+      height: 'auto',
       ...commonStyles.borderRadius(1.5),
       ...commonStyles.padding(2),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       boxSizing: 'border-box' as const,
+      [theme.breakpoints.down('md')]: {
+        flexDirection: 'column' as const,
+        gap: theme.spacing(1.5),
+        ...commonStyles.padding(1.5),
+        minHeight: 'auto',
+      },
     },
   };
 };

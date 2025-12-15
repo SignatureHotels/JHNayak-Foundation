@@ -15,12 +15,20 @@ export const useEarningsOutlookStyles = () => {
     content: {
       ...commonStyles.flexColumnGap(2),
       padding: theme.spacing(2),
+      [theme.breakpoints.down('md')]: {
+        padding: theme.spacing(1.5),
+      },
     },
     header: {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexJustifyBetween,
       ...commonStyles.flexAlignCenter,
       width: '100%',
+      [theme.breakpoints.down('md')]: {
+        flexDirection: 'column' as const,
+        alignItems: 'flex-start',
+        gap: theme.spacing(1.5),
+      },
     },
     title: {
       color: themeColors.white,
@@ -46,6 +54,11 @@ export const useEarningsOutlookStyles = () => {
     table: {
       width: '100%',
       borderCollapse: 'collapse',
+      overflowX: 'auto' as const,
+      display: 'block',
+      [theme.breakpoints.up('md')]: {
+        display: 'table',
+      },
     },
     tableHeader: {
       color: alpha(themeColors.white, 0.7),

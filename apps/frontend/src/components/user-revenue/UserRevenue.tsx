@@ -1,12 +1,14 @@
 import { Box, Typography, useTheme, alpha } from '@mui/material';
-import { userRevenueMetrics, MetricData } from './data';
 import { themeColors } from '../../theme/palette';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
+import { usePortfolioSummary } from '../../api-hooks/portfolio/usePortfolioSummary';
+import { useMemo } from 'react';
 
 interface MetricProps {
   label: string;
   value: string;
   change?: string;
+  isPositive?: boolean;
 }
 
 const useUserRevenueStyles = () => {
@@ -24,21 +26,18 @@ const useUserRevenueStyles = () => {
     },
     metricLabel: {
       color: alpha(themeColors.white, 0.6),
-      // fontSize, fontWeight, and fontFamily handled by Typography variant="caption"
       lineHeight: 1.2,
     },
     metricValue: {
       color: themeColors.white,
-      // fontSize, fontWeight, and fontFamily handled by Typography variant="body1"
       lineHeight: 1.2,
     },
-    metricChange: {
+    metricChange: (isPositive: boolean) => ({
       ...commonStyles.flexRowGap(0.5),
       ...commonStyles.flexAlignCenter,
-      color: themeColors.green,
-      // fontSize, fontWeight, and fontFamily handled by Typography variant="caption"
+      color: isPositive ? themeColors.green : themeColors.red,
       lineHeight: 1.2,
-    },
+    }),
     metricRow: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
@@ -46,7 +45,7 @@ const useUserRevenueStyles = () => {
   };
 };
 
-const Metric = ({ label, value, change }: MetricProps) => {
+const Metric = ({ label, value, change, isPositive }: MetricProps) => {
   const styles = useUserRevenueStyles();
 
   return (
@@ -59,7 +58,7 @@ const Metric = ({ label, value, change }: MetricProps) => {
           {value}
         </Typography>
         {change && (
-          <Typography variant="caption" sx={styles.metricChange}>
+          <Typography variant="caption" sx={styles.metricChange(isPositive ?? true)}>
             {change}
           </Typography>
         )}
@@ -70,15 +69,91 @@ const Metric = ({ label, value, change }: MetricProps) => {
 
 const UserRevenue = () => {
   const styles = useUserRevenueStyles();
+  const { data: portfolioSummary, isLoading } = usePortfolioSummary(1);
+
+  const metrics = useMemo(() => {
+    if (!portfolioSummary || portfolioSummary.length === 0) {
+      return [
+        { label: 'Total Value', value: '$0', change: undefined },
+        { label: 'Daily P/L', value: '$0', change: '0%', isPositive: true },
+        { label: 'Your Revenue', value: '$0', change: '0%', isPositive: true },
+        { label: 'Sentiment', value: '0', change: undefined },
+      ];
+    }
+
+    const summary = portfolioSummary[0];
+
+    // Format currency values
+    const formatCurrency = (value?: number | null) => {
+      if (!value) return '$0';
+      const absValue = Math.abs(value);
+      if (absValue >= 1e9) {
+        return `$${(value / 1e9).toFixed(2)}B`;
+      } else if (absValue >= 1e6) {
+        return `$${(value / 1e6).toFixed(1)}M`;
+      } else if (absValue >= 1e3) {
+        return `$${(value / 1e3).toFixed(0)}K`;
+      }
+      return `$${value.toFixed(0)}`;
+    };
+
+    // Format percentage
+    const formatPercentage = (value?: number | null) => {
+      if (!value) return '0%';
+      const sign = value >= 0 ? '' : '';
+      return `${Math.abs(value).toFixed(0)}%${value >= 0 ? '↑' : '↓'}`;
+    };
+
+    const dailyPL = summary.daily_profit_loss_usd ?? 0;
+    const totalReturnPct = summary.total_return_pct ?? 0;
+    const isPLPositive = dailyPL >= 0;
+    const isRevenuePositive = totalReturnPct >= 0;
+
+    return [
+      {
+        label: 'Total Value',
+        value: formatCurrency(summary.total_value_usd),
+        change: undefined,
+      },
+      {
+        label: 'Daily P/L',
+        value: formatCurrency(dailyPL),
+        change: formatPercentage(totalReturnPct),
+        isPositive: isPLPositive,
+      },
+      {
+        label: 'Your Revenue',
+        value: formatCurrency(summary.total_value_usd),
+        change: formatPercentage(totalReturnPct),
+        isPositive: isRevenuePositive,
+      },
+      {
+        label: 'Sentiment',
+        value: Number(summary.sentiment_index ?? 0).toFixed(2),
+        change: undefined,
+      },
+    ];
+  }, [portfolioSummary]);
+
+  if (isLoading) {
+    return (
+      <Box sx={styles.container}>
+        <Typography variant="body2" sx={{ color: alpha(themeColors.white, 0.5) }}>
+          Loading...
+        </Typography>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={styles.container}>
-      {userRevenueMetrics.map((metric: MetricData) => (
+      {metrics.map((metric) => (
         <Metric
           key={metric.label}
           label={metric.label}
           value={metric.value}
           change={metric.change}
+          isPositive={metric.isPositive}
         />
       ))}
     </Box>
