@@ -3,23 +3,47 @@ import { Box, Typography, Avatar } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
-import { ChatroomStocksNewsChat } from '@ef-workspace/shared-utility';
+import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
 import { useActiveChartBoxCardStyles } from './ActiveChartBox.styles';
 
 interface ActiveChartBoxCardProps {
-  message: ChatroomStocksNewsChat;
+  message: ChatroomStocksChatSentiments;
   isLast: boolean;
 }
 
-// Parse message_text JSON to extract English text
-const parseMessageText = (messageText: string): string => {
+// Parse message_text to extract English text only
+// message_text can be either a JSON string or already parsed object
+const parseMessageText = (messageText: string | object | null | undefined): string => {
+  if (!messageText) return '';
+
   try {
-    const parsed = JSON.parse(messageText);
-    // Return English text if available, otherwise return content
-    return parsed.text_en || parsed.content || messageText;
+    // If it's already an object (parsed from DB), use it directly
+    let parsed: { text_en?: string; lang?: string; content?: string };
+
+    if (typeof messageText === 'object') {
+      parsed = messageText as { text_en?: string; lang?: string; content?: string };
+    } else if (typeof messageText === 'string') {
+      parsed = JSON.parse(messageText);
+    } else {
+      return String(messageText);
+    }
+
+    // Priority 1: Look for explicit English field
+    if (parsed.text_en) return parsed.text_en;
+    // Priority 2: Check if content is in English by checking lang field
+    if (parsed.lang === 'en' && parsed.content) return parsed.content;
+    // Priority 3: If lang is not 'en' (e.g., 'zh' for Chinese), return empty string
+    if (parsed.lang && parsed.lang !== 'en') {
+      // Don't show Chinese or other non-English text
+      return '';
+    }
+    // Priority 4: If no lang field but content exists, assume it might be English
+    if (parsed.content) return parsed.content;
+    // Fallback - convert to string safely
+    return typeof messageText === 'string' ? messageText : '';
   } catch {
-    // If not JSON, return as is
-    return messageText;
+    // If parsing fails and it's a string, return it
+    return typeof messageText === 'string' ? messageText : '';
   }
 };
 
@@ -55,14 +79,14 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
     return parseMessageText(message.message_text);
   }, [message.message_text]);
 
-  // Format timestamp
+  // Format timestamp - use analyzed_at field
   const formattedTime = useMemo(() => {
-    if (!message.message_time) return '';
-    return formatMessageTime(message.message_time);
-  }, [message.message_time]);
+    if (!message.analyzed_at) return '';
+    return formatMessageTime(message.analyzed_at);
+  }, [message.analyzed_at]);
 
-  // Get username or fallback
-  const username = message.username || 'Anonymous';
+  // Get username from message_author field
+  const username = message.message_author || 'Anonymous';
 
   return (
     <>
@@ -85,9 +109,9 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
           <Typography variant="body2" sx={styles.headline}>
             {englishText}
           </Typography>
-          {message.source && (
+          {message.source_name && (
             <Typography variant="body2" sx={styles.source}>
-              {message.source}
+              {message.source_name}
             </Typography>
           )}
         </Box>
@@ -101,7 +125,7 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
               color={themeColors.green}
             />
             <Typography variant="body2" sx={styles.upvoteCount}>
-              {message.likes_count ?? 0}
+              {message.count_likes ?? 0}
             </Typography>
           </Box>
           <Box sx={styles.voteContainer}>
@@ -111,7 +135,7 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
               color={themeColors.white}
             />
             <Typography variant="body2" sx={styles.downvoteCount}>
-              {message.dislikes_count ?? 0}
+              {message.count_dislikes ?? 0}
             </Typography>
           </Box>
         </Box>

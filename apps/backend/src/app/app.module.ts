@@ -5,9 +5,10 @@ import { PortfolioModule } from './features/portfolio/portfolio.module';
 import { ChatroomListeningModule } from './features/chatroom-listening/chatroom-listening.module';
 import { FundamentalsModule } from './features/fundamentals/fundamentals.module';
 import { InsightsModule } from './features/insights/insights.module';
+import { ResearchCopilotModule } from './features/research-copilot/research-copilot.module';
 @Module({
-  imports: [PortfolioModule, ChatroomListeningModule, FundamentalsModule, InsightsModule],
+  imports: [PortfolioModule, ChatroomListeningModule, FundamentalsModule, InsightsModule, ResearchCopilotModule],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }

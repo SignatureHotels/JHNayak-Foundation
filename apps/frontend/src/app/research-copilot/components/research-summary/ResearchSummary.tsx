@@ -12,21 +12,28 @@ import { useResearchSummaryStyles } from './ResearchSummary.styles';
 // Lazy load GrowthChart (at the bottom of the component)
 const GrowthChart = lazy(() => import('./GrowthChart'));
 
-const ResearchSummary = () => {
+interface ResearchSummaryProps {
+  onExpand?: () => void;
+  isExpanded?: boolean;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+}
+
+const ResearchSummary = ({ onExpand, isExpanded, onZoomIn, onZoomOut }: ResearchSummaryProps) => {
   const styles = useResearchSummaryStyles();
   const { executiveSummary, aiSuggestion } = researchSummaryData;
 
   return (
     <Box sx={styles.root}>
       <Box sx={styles.iconGroup}>
-        <IconButton size="small" sx={styles.iconButton}>
+        <IconButton size="small" sx={styles.iconButton} onClick={onZoomIn}>
           <Icon
             path={COMPONENT_ICONS.ZOOM_IN}
             size={16}
             color={styles.iconColor}
           />
         </IconButton>
-        <IconButton size="small" sx={styles.iconButton}>
+        <IconButton size="small" sx={styles.iconButton} onClick={onZoomOut}>
           <Icon
             path={COMPONENT_ICONS.ZOOM_OUT}
             size={16}
@@ -40,9 +47,13 @@ const ResearchSummary = () => {
             color={styles.iconColor}
           />
         </IconButton>
-        <IconButton size="small" sx={styles.iconButton}>
+        <IconButton
+          size="small"
+          sx={styles.iconButton}
+          onClick={onExpand}
+        >
           <Icon
-            path={COMPONENT_ICONS.FULLSCREEN}
+            path={isExpanded ? COMPONENT_ICONS.FULLSCREEN_EXIT : COMPONENT_ICONS.FULLSCREEN}
             size={16}
             color={styles.iconColor}
           />

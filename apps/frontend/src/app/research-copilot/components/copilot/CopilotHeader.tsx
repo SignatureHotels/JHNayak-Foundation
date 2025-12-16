@@ -16,7 +16,15 @@ import { useCopilotHeaderStyles } from './Copilot.styles';
 const ShareReport = lazy(() => import('../share-report/ShareReport'));
 const Download = lazy(() => import('../download/Download'));
 
-const CopilotHeader = () => {
+interface CopilotHeaderProps {
+  onExpand?: () => void;
+  isExpanded?: boolean;
+  onDownload?: () => void;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+}
+
+const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut }: CopilotHeaderProps) => {
   const styles = useCopilotHeaderStyles();
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
@@ -33,7 +41,7 @@ const CopilotHeader = () => {
       <Button
         variant="contained"
         sx={styles.downloadButton}
-        onClick={() => setDownloadModalOpen(true)}
+        onClick={onDownload || (() => setDownloadModalOpen(true))}
       >
         Download Report
       </Button>
@@ -53,10 +61,10 @@ const CopilotHeader = () => {
             Enter Your Prompt
           </Typography>
           <Stack direction="row" sx={styles.iconButtonsStack}>
-            <IconButton size="small" sx={styles.iconButton}>
+            <IconButton size="small" sx={styles.iconButton} onClick={onZoomIn}>
               <Icon path={ICONS.zoomIn} size={1} color={styles.iconColor} />
             </IconButton>
-            <IconButton size="small" sx={styles.iconButton}>
+            <IconButton size="small" sx={styles.iconButton} onClick={onZoomOut}>
               <Icon path={ICONS.zoomOut} size={1} color={styles.iconColor} />
             </IconButton>
             <IconButton size="small" sx={styles.iconButton}>
@@ -66,9 +74,13 @@ const CopilotHeader = () => {
                 color={styles.iconColor}
               />
             </IconButton>
-            <IconButton size="small" sx={styles.iconButton}>
+            <IconButton
+              size="small"
+              sx={styles.iconButton}
+              onClick={onExpand}
+            >
               <Icon
-                path={ICONS.fullscreen}
+                path={isExpanded ? ICONS.fullscreenExit : ICONS.fullscreen}
                 size={1}
                 color={styles.iconColor}
               />

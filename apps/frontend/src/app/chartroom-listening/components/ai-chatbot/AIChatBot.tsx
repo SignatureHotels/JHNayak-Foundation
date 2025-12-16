@@ -7,9 +7,10 @@ import AIChartBotMessage from './AIChatBotMessage';
 import AIChartBotInput from './AIChatBotInput';
 import { useAIChartBotStyles } from './AIChatBot.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
-import { postChatSentiment } from '../../../../api/insights/insights';
+import { postChatSentiment } from '../../../../api/chatroom-listening/chatroom-listening';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
 import { themeColors } from '../../../../theme/palette';
+import apiClient from '../../../../utils/api-client';
 
 const AIChartBot = () => {
   const styles = useAIChartBotStyles();
@@ -58,7 +59,7 @@ const AIChartBot = () => {
 
     try {
       // Call AI API
-      const response = await postChatSentiment({
+      const response = await postChatSentiment(apiClient, {
         question: message,
         stock_id: stockId,
         user_mode: 'business',
@@ -67,7 +68,7 @@ const AIChartBot = () => {
       // Add AI response to chat
       const aiMessage: ChatMessage = {
         id: `ai-${Date.now()}`,
-        text: response.response,
+        text: response.answer,
         sender: 'ai',
         timestamp: new Date().toLocaleTimeString('en-US', {
           hour: '2-digit',
@@ -77,8 +78,12 @@ const AIChartBot = () => {
       };
 
       setMessages((prev) => [...prev, aiMessage]);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to get AI response:', error);
+      if (error.response) {
+        console.error('Error Response Data:', JSON.stringify(error.response.data, null, 2));
+        console.error('Error Status:', error.response.status);
+      }
 
       // Add error message
       const errorMessage: ChatMessage = {

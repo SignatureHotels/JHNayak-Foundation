@@ -8,13 +8,14 @@ import {
   ChatroomStocksAlerts,
   ChatroomAiChatInteractions,
   ChatroomStocksNewsChat,
+  ChatroomStocksChatSentiments,
 } from '@ef-workspace/shared-utility';
 
 @Controller('chatroom-listening')
 export class ChatroomListeningController {
   constructor(
     private readonly chatroomListeningService: ChatroomListeningService
-  ) {}
+  ) { }
 
   @Get('filters')
   async getStocksChatroomFilters(): Promise<StocksChatroomFilters[]> {
@@ -76,5 +77,13 @@ export class ChatroomListeningController {
   ): Promise<ChatroomStocksNewsChat[]> {
     return this.chatroomListeningService.getChatroomStocksNewsChat(stockId);
   }
-}
 
+  @Get('chat-sentiments/:stockId')
+  async getChatroomStocksChatSentiments(
+    @Param('stockId') stockId: number
+  ): Promise<ChatroomStocksChatSentiments[]> {
+    return this.chatroomListeningService.getChatroomStocksChatSentiments(
+      stockId
+    );
+  }
+}

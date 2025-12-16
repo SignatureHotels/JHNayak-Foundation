@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useCallback } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
@@ -21,6 +21,22 @@ const AIChartBot = lazy(() => import('./components/ai-chatbot/AIChatBot'));
 
 const ChartRoomListeningPage = () => {
   const styles = useChartRoomListeningStyles();
+
+  // Scroll to top on mount
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  // State for Chart Room Filters
+  const [activeFilters, setActiveFilters] = useState<{
+    countries: string[];
+    platforms: string[];
+    chatRooms: string[];
+  }>({
+    countries: [],
+    platforms: [],
+    chatRooms: [],
+  });
 
   // State for bar filter (from SentimentChart bar clicks)
   const [barFilterState, setBarFilterState] = useState<{
@@ -56,7 +72,7 @@ const ChartRoomListeningPage = () => {
           <SectionHeader />
           <Box sx={styles.mainContent}>
             <Suspense fallback={<LoadingFallbackComponents />}>
-              <ChartRoomFilters />
+              <ChartRoomFilters onFiltersChange={setActiveFilters} />
             </Suspense>
             <Box sx={styles.rightContent}>
               <Box sx={styles.bottomRightContent}>
@@ -66,8 +82,10 @@ const ChartRoomListeningPage = () => {
                       <SentimentScore
                         onBarLikeClick={handleBarLikeClick}
                         onBarDislikeClick={handleBarDislikeClick}
+
                         barFilterDate={barFilterState.date}
                         barFilterType={barFilterState.filterType}
+                        activeFilters={activeFilters}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>
@@ -80,6 +98,7 @@ const ChartRoomListeningPage = () => {
                         barFilterDate={barFilterState.date}
                         barFilterType={barFilterState.filterType}
                         onClearBarFilter={handleClearBarFilter}
+                        activeFilters={activeFilters}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>

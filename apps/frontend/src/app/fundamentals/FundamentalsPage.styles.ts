@@ -13,20 +13,20 @@ export const useFundamentalsPageStyles = () => {
       minHeight: '100vh',
       paddingTop: theme.spacing(1),
       paddingBottom: theme.spacing(1),
-      paddingLeft: theme.spacing(2),
-      paddingRight: theme.spacing(2),
+      paddingLeft: theme.spacing(0.5),
+      paddingRight: theme.spacing(0.5),
       overflowX: 'hidden' as const,
       [theme.breakpoints.up('md')]: {
-        paddingLeft: theme.spacing(3),
-        paddingRight: theme.spacing(3),
+        paddingLeft: theme.spacing(1.5),
+        paddingRight: theme.spacing(1.5),
       },
       [theme.breakpoints.up('lg')]: {
-        paddingLeft: theme.spacing(4),
-        paddingRight: theme.spacing(4),
+        paddingLeft: theme.spacing(2),
+        paddingRight: theme.spacing(2),
       },
       [theme.breakpoints.up('xl')]: {
-        paddingLeft: theme.spacing(5),
-        paddingRight: theme.spacing(5),
+        paddingLeft: theme.spacing(2),
+        paddingRight: theme.spacing(2),
       },
     },
     contentContainer: {

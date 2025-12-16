@@ -23,8 +23,8 @@ export const useChartRoomListeningStyles = () => {
       minHeight: 0,
       maxWidth: '100%',
       ...commonStyles.paddingTop(2),
-      paddingLeft: theme.spacing(2),
-      paddingRight: theme.spacing(2),
+      paddingLeft: theme.spacing(0.5),
+      paddingRight: theme.spacing(0.5),
       [theme.breakpoints.down('lg')]: {
         paddingLeft: theme.spacing(1.5),
         paddingRight: theme.spacing(1.5),

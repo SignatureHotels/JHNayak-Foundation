@@ -4,13 +4,18 @@ import Icon from '@mdi/react';
 import { mdiPlus, mdiArrowUp } from '@mdi/js';
 import { useCopilotInputStyles } from './Copilot.styles';
 
-const CopilotInput = () => {
+interface CopilotInputProps {
+  onSend?: (text: string) => void;
+  isLoading?: boolean;
+}
+
+const CopilotInput = ({ onSend, isLoading }: CopilotInputProps) => {
   const styles = useCopilotInputStyles();
   const [inputValue, setInputValue] = useState('');
 
   const handleSend = () => {
-    if (inputValue.trim()) {
-      // TODO: Implement send action
+    if (inputValue.trim() && onSend) {
+      onSend(inputValue);
       setInputValue('');
     }
   };
@@ -42,7 +47,7 @@ const CopilotInput = () => {
         <IconButton
           sx={styles.sendButton}
           onClick={handleSend}
-          disabled={!inputValue.trim()}
+          disabled={!inputValue.trim() || isLoading}
         >
           <Icon path={mdiArrowUp} size={0.9} color={styles.iconColor} />
         </IconButton>

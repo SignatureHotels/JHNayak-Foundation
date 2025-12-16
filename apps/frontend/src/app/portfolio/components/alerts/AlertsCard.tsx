@@ -17,7 +17,7 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
     <Box sx={styles.root}>
       <Stack direction="row" sx={styles.headerStack}>
         <Typography variant="body2" color="textSecondary">
-          {alert.source || ''}
+          {alert.stock_symbol || ''}
         </Typography>
         <Typography variant="body2" color="textSecondary">
           {formatShortDate(dateString)}

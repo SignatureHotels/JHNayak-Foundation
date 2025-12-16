@@ -1,0 +1,76 @@
+import { Injectable } from '@nestjs/common';
+import { QueryEngine } from '../../common/query-engine';
+import {
+    CompanyExecutiveSummary,
+    PromptSuggestion,
+    CompanyGrowthHistory,
+    UserPrompt,
+    ResearchReport,
+    ReportSharing,
+} from '@ef-workspace/shared-utility';
+import { sql } from 'drizzle-orm';
+
+@Injectable()
+export class ResearchCopilotService {
+    constructor(private readonly queryEngine: QueryEngine) { }
+
+    async getCompanyExecutiveSummary(
+        stockId: number
+    ): Promise<CompanyExecutiveSummary[]> {
+        const result = await this.queryEngine
+            .executeSql<CompanyExecutiveSummary>`SELECT * FROM ${sql.raw(
+                'semantic_db.vw_company_executive_summary'
+            )} WHERE stock_id = ${stockId}`;
+
+        return result.rows;
+    }
+
+    async getPromptSuggestions(
+        stockId: number
+    ): Promise<PromptSuggestion[]> {
+        const result = await this.queryEngine
+            .executeSql<PromptSuggestion>`SELECT * FROM ${sql.raw(
+                'semantic_db.vw_research_copilot_prompt_suggestions'
+            )} WHERE stock_id = ${stockId}`;
+
+        return result.rows;
+    }
+
+    async getCompanyGrowthHistory(
+        stockId: number
+    ): Promise<CompanyGrowthHistory[]> {
+        const result = await this.queryEngine
+            .executeSql<CompanyGrowthHistory>`SELECT * FROM ${sql.raw(
+                'semantic_db.vw_company_growth_history'
+            )} WHERE stock_id = ${stockId}`;
+
+        return result.rows;
+    }
+
+    async getUserPrompts(stockId: number): Promise<UserPrompt[]> {
+        const result = await this.queryEngine
+            .executeSql<UserPrompt>`SELECT * FROM ${sql.raw(
+                'semantic_db.vw_research_copilot_user_prompts'
+            )} WHERE stock_id = ${stockId}`;
+
+        return result.rows;
+    }
+
+    async getResearchReports(promptId: number): Promise<ResearchReport[]> {
+        const result = await this.queryEngine
+            .executeSql<ResearchReport>`SELECT * FROM ${sql.raw(
+                'semantic_db.vw_research_copilot_reports'
+            )} WHERE prompt_id = ${promptId}`;
+
+        return result.rows;
+    }
+
+    async getReportSharing(reportId: number): Promise<ReportSharing[]> {
+        const result = await this.queryEngine
+            .executeSql<ReportSharing>`SELECT * FROM ${sql.raw(
+                'semantic_db.vw_research_copilot_report_sharing'
+            )} WHERE report_id = ${reportId}`;
+
+        return result.rows;
+    }
+}

@@ -7,7 +7,7 @@ import { themeColors } from '../../../../theme/palette';
 import { formatCurrency } from '../../../../utils';
 import { useSentimentChartStyles } from './SentimentScore.styles';
 import { useStocksSentimentAnalysis } from '../../../../api-hooks/chatroom-listening/useStocksSentimentAnalysis';
-import { useChatroomStocksNewsChat } from '../../../../api-hooks/chatroom-listening/useChatroomStocksNewsChat';
+import { useChatroomStocksChatSentiments } from '../../../../api-hooks/chatroom-listening/useChatroomStocksChatSentiments';
 import { getTimeRange } from '../../utils/dateFilters';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { RealTimePriceRecord } from '../../../../api/insights/insights';
@@ -28,6 +28,11 @@ interface SentimentChartProps {
   onBarDislikeClick?: (timestamp: string) => void;
   barFilterDate?: Date | null;
   barFilterType?: 'likes' | 'dislikes' | null;
+  activeFilters?: {
+    countries: string[];
+    platforms: string[];
+    chatRooms: string[];
+  };
 }
 
 const SentimentChart = ({
@@ -40,6 +45,7 @@ const SentimentChart = ({
   onBarDislikeClick,
   barFilterDate,
   barFilterType,
+  activeFilters,
 }: SentimentChartProps) => {
   const styles = useSentimentChartStyles();
 
@@ -103,9 +109,37 @@ const SentimentChart = ({
   const { data: sentimentData = [], isLoading: isLoadingSentiment } =
     useStocksSentimentAnalysis(stockId, sentimentFilters);
 
-  // Fetch comments data for comments line
   const { data: chatMessages = [], isLoading: isLoadingComments } =
-    useChatroomStocksNewsChat(stockId);
+    useChatroomStocksChatSentiments(stockId);
+
+  // Filter chatMessages based on activeFilters
+  const filteredChatMessages = useMemo(() => {
+    let filtered = [...chatMessages];
+    if (activeFilters) {
+      if (activeFilters.countries.length > 0) {
+        filtered = filtered.filter((m) =>
+          activeFilters.countries.includes(m.country || '')
+        );
+      }
+      if (activeFilters.platforms.length > 0) {
+        filtered = filtered.filter((m) =>
+          activeFilters.platforms.includes(m.platform || '')
+        );
+      }
+      if (activeFilters.chatRooms.length > 0) {
+        // Filter by source_url or source_name depending on what matches the label
+        // Assuming label matches source_url as per screenshot
+        filtered = filtered.filter((m) =>
+          activeFilters.chatRooms.some(
+            (room) =>
+              (m.source_url && m.source_url.includes(room)) ||
+              (m.source_name && m.source_name.includes(room))
+          )
+        );
+      }
+    }
+    return filtered;
+  }, [chatMessages, activeFilters]);
 
   // Choose price source: realtime for today, history otherwise
   const priceDataToUse = useMemo(() => {
@@ -544,7 +578,7 @@ const SentimentChart = ({
 
   // Use custom hook for comments line data processing
   const { echartsCommentsData, commentsRange } = useCommentsLineData(
-    chatMessages,
+    filteredChatMessages,
     transformedData,
     startDate,
     endDate
@@ -557,7 +591,9 @@ const SentimentChart = ({
     if (sentimentDataPoints.length === 0) return [];
 
     const bars: Array<[string, number, number]> = [];
-    const fixedBarHeight = 0.15; // Fixed height for all bars (15% of sentiment range)
+    // Dynamic height based on range (15% of total range)
+    const rangeHeight = sentimentRange.max - sentimentRange.min;
+    const fixedBarHeight = rangeHeight * 0.15;
 
     // Check each point to see if sentiment changed from previous point
     for (let i = 0; i < sentimentDataPoints.length; i++) {
@@ -585,15 +621,15 @@ const SentimentChart = ({
       }
 
       if (shouldShowBar) {
-        // Bar positioned from baseline (-1) with fixed height
-        const base = -1;
+        // Bar positioned from baseline (sentimentRange.min) with dynamic height
+        const base = sentimentRange.min;
         const top = base + fixedBarHeight; // Fixed height above baseline
         bars.push([current.time, base, top]);
       }
     }
 
     return bars;
-  }, [sentimentDataPoints]);
+  }, [sentimentDataPoints, sentimentRange]);
 
   // ECharts option configuration
   const chartOptions: EChartsOption = useMemo(() => {
@@ -802,8 +838,8 @@ const SentimentChart = ({
                 // If dates match, calculate filtered count
                 if (tooltipTimestamp.getTime() === filterDate.getTime()) {
                   const filteredMessages = chatMessages.filter((m) => {
-                    if (!m.message_time) return false;
-                    const messageDate = new Date(m.message_time);
+                    if (!m.analyzed_at) return false;
+                    const messageDate = new Date(m.analyzed_at);
                     messageDate.setHours(0, 0, 0, 0);
                     return messageDate.getTime() === filterDate.getTime();
                   });
@@ -811,11 +847,11 @@ const SentimentChart = ({
                   // Count based on filter type
                   if (barFilterType === 'likes') {
                     displayCount = filteredMessages.filter(
-                      (m) => (m.likes_count || 0) > 0
+                      (m) => (m.count_likes || 0) > 0
                     ).length;
                   } else if (barFilterType === 'dislikes') {
                     displayCount = filteredMessages.filter(
-                      (m) => (m.dislikes_count || 0) > 0
+                      (m) => (m.count_dislikes || 0) > 0
                     ).length;
                   } else {
                     displayCount = filteredMessages.length;

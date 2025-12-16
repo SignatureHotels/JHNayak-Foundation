@@ -8,11 +8,18 @@ import ChartModal from './ChartModal';
 import { useSentimentScoreStyles } from './SentimentScore.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 
+interface ChatRoomFilterState {
+  countries: string[];
+  platforms: string[];
+  chatRooms: string[];
+}
+
 interface SentimentScoreProps {
   onBarLikeClick?: (timestamp: string) => void;
   onBarDislikeClick?: (timestamp: string) => void;
   barFilterDate?: Date | null;
   barFilterType?: 'likes' | 'dislikes' | null;
+  activeFilters?: ChatRoomFilterState;
 }
 
 const SentimentScore = ({
@@ -20,6 +27,7 @@ const SentimentScore = ({
   onBarDislikeClick,
   barFilterDate,
   barFilterType,
+  activeFilters,
 }: SentimentScoreProps) => {
   const styles = useSentimentScoreStyles();
   const [searchParams] = useSearchParams();
@@ -62,6 +70,7 @@ const SentimentScore = ({
             onBarDislikeClick={onBarDislikeClick}
             barFilterDate={barFilterDate}
             barFilterType={barFilterType}
+            activeFilters={activeFilters}
           />
         </Box>
       </CardLayout>
@@ -74,6 +83,7 @@ const SentimentScore = ({
         reactionFilter={reactionFilter}
         onTimeChange={setTimeFilter}
         onReactionChange={setReactionFilter}
+        activeFilters={activeFilters}
       />
     </Box>
   );

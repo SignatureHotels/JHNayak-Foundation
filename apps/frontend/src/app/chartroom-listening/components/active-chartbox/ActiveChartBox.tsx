@@ -15,19 +15,25 @@ import ActiveChartBoxHeader from './ActiveChartBoxHeader';
 import ActiveChartBoxCard from './ActiveChartBoxCard';
 import { useActiveChartBoxStyles } from './ActiveChartBox.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
-import { useChatroomStocksNewsChat } from '../../../../api-hooks/chatroom-listening/useChatroomStocksNewsChat';
-import { ChatroomStocksNewsChat } from '@ef-workspace/shared-utility';
+import { useChatroomStocksChatSentiments } from '../../../../api-hooks/chatroom-listening/useChatroomStocksChatSentiments';
+import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
 
 interface ActiveChartBoxProps {
   barFilterDate?: Date | null;
   barFilterType?: 'likes' | 'dislikes' | null;
   onClearBarFilter?: () => void;
+  activeFilters?: {
+    countries: string[];
+    platforms: string[];
+    chatRooms: string[];
+  };
 }
 
 const ActiveChartBox = ({
   barFilterDate,
   barFilterType,
   onClearBarFilter,
+  activeFilters,
 }: ActiveChartBoxProps = {}) => {
   const styles = useActiveChartBoxStyles();
   const [searchParams] = useSearchParams();
@@ -63,9 +69,9 @@ const ActiveChartBox = ({
     return stock?.stock_id ?? 1; // Default to 1 if stock not found
   }, [ticker, portfolioStocks]);
 
-  // Fetch chat messages from API
+  // Fetch chat sentiments from API
   const { data: chatMessages = [], isLoading } =
-    useChatroomStocksNewsChat(stockId);
+    useChatroomStocksChatSentiments(stockId);
 
   const handleFilterSelect = useCallback(
     (value: string) => {
@@ -101,7 +107,7 @@ const ActiveChartBox = ({
     [onClearBarFilter]
   );
 
-  const displayedMessages = useMemo<ChatroomStocksNewsChat[]>(() => {
+  const displayedMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
     let items = [...chatMessages];
 
     // Priority 1: Bar filter (from SentimentChart bar clicks)
@@ -110,19 +116,19 @@ const ActiveChartBox = ({
       const filterDate = new Date(barFilterDate);
       filterDate.setHours(0, 0, 0, 0);
 
-      // Filter messages by date (same day)
+      // Filter messages by date (same day) - use analyzed_at field
       items = items.filter((m) => {
-        if (!m.message_time) return false;
-        const messageDate = new Date(m.message_time);
+        if (!m.analyzed_at) return false;
+        const messageDate = new Date(m.analyzed_at);
         messageDate.setHours(0, 0, 0, 0);
         return messageDate.getTime() === filterDate.getTime();
       });
 
-      // Sort by likes or dislikes based on filter type
+      // Sort by likes or dislikes based on filter type - use count_likes/count_dislikes
       if (barFilterType === 'likes') {
-        items.sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0));
+        items.sort((a, b) => (b.count_likes || 0) - (a.count_likes || 0));
       } else if (barFilterType === 'dislikes') {
-        items.sort((a, b) => (b.dislikes_count || 0) - (a.dislikes_count || 0));
+        items.sort((a, b) => (b.count_dislikes || 0) - (a.count_dislikes || 0));
       }
 
       return items;
@@ -133,40 +139,72 @@ const ActiveChartBox = ({
       const start = dateRange.start.getTime();
       const end = dateRange.end.getTime();
       items = items.filter((m) => {
-        const ts = new Date(m.message_time || '').getTime();
+        const ts = new Date(m.analyzed_at || '').getTime();
         return !isNaN(ts) && ts >= start && ts <= end;
       });
     }
 
     if (filter === 'sentiment-negative') {
-      // No sentiment field available; keep all items (placeholder)
+      // Filter by llm_sentiment_label for negative sentiments
+      items = items.filter((m) => {
+        const label = (m.llm_sentiment_label || '').toLowerCase();
+        return label.includes('negative');
+      });
     }
 
     if (filter === 'sentiment-positive') {
-      // No sentiment field available; keep all items (placeholder)
+      // Filter by llm_sentiment_label for positive sentiments
+      items = items.filter((m) => {
+        const label = (m.llm_sentiment_label || '').toLowerCase();
+        return label.includes('positive');
+      });
     }
 
     if (filter === 'likes') {
       items = items
-        .filter((m) => (m.likes_count || 0) > 0)
-        .sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0));
+        .filter((m) => (m.count_likes || 0) > 0)
+        .sort((a, b) => (b.count_likes || 0) - (a.count_likes || 0));
     }
 
     if (filter === 'dislikes') {
       items = items
-        .filter((m) => (m.dislikes_count || 0) > 0)
-        .sort((a, b) => (b.dislikes_count || 0) - (a.dislikes_count || 0));
+        .filter((m) => (m.count_dislikes || 0) > 0)
+        .sort((a, b) => (b.count_dislikes || 0) - (a.count_dislikes || 0));
     }
 
     if (filter === 'reshares') {
-      // Reshares not provided by API; filter would be empty; keeping as sort fallback
+      // Use count_shares field
       items = items
-        .filter((m) => (m.likes_count || 0) > 0)
-        .sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0));
+        .filter((m) => (m.count_shares || 0) > 0)
+        .sort((a, b) => (b.count_shares || 0) - (a.count_shares || 0));
+    }
+
+    // Priority 3: Global filters (country, platform, chatroom)
+    if (activeFilters) {
+      if (activeFilters.countries.length > 0) {
+        items = items.filter((m) =>
+          activeFilters.countries.includes(m.country || '')
+        );
+      }
+      if (activeFilters.platforms.length > 0) {
+        items = items.filter((m) =>
+          activeFilters.platforms.includes(m.platform || '')
+        );
+      }
+      if (activeFilters.chatRooms.length > 0) {
+        // Filter by source_url or source_name
+        items = items.filter((m) =>
+          activeFilters.chatRooms.some(
+            (room) =>
+              (m.source_url && m.source_url.includes(room)) ||
+              (m.source_name && m.source_name.includes(room))
+          )
+        );
+      }
     }
 
     return items;
-  }, [chatMessages, barFilterDate, barFilterType, filter, dateRange]);
+  }, [chatMessages, barFilterDate, barFilterType, filter, dateRange, activeFilters]);
 
   const handleDateApply = () => {
     if (!dateRange.start || !dateRange.end) return;
