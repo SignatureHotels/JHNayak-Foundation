@@ -11,9 +11,8 @@ export const useAIChartBotStyles = () => {
     container: {
       ...commonStyles.flexColumnGap(0),
       width: '100%',
-      height: theme.spacing(50), // 400px / 8 = 50
+      height: theme.spacing(70), // Fixed height (approx 560px) to force inner scrolling
       ...commonStyles.backgroundColor(themeColors.black),
-      minHeight: 0,
       padding: 0,
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
@@ -26,18 +25,17 @@ export const useAIChartBotStyles = () => {
         flexDirection: 'column',
       },
       [theme.breakpoints.down('lg')]: {
-        height: theme.spacing(45), // Fixed height
-        minHeight: theme.spacing(40),
-        maxHeight: theme.spacing(60),
+        height: theme.spacing(60),
       },
       [theme.breakpoints.down('md')]: {
-        height: theme.spacing(40), // Fixed height
+        height: 'auto', // Allow native behavior on mobile if needed, or fix it too
+        minHeight: theme.spacing(50),
       },
     },
     messagesContainer: {
       ...commonStyles.flexColumnGap(2),
       flex: 1,
-      minHeight: 0,
+      minHeight: 0, // CRITICAL FIX: Allows flex child to shrink and scroll
       overflowY: 'auto' as const,
       overflowX: 'hidden' as const, // Hide horizontal scrollbar
       padding: theme.spacing(2, 3),
@@ -143,8 +141,10 @@ export const useAIChartBotMessageStyles = () => {
       padding: theme.spacing(1.5, 2),
       ...commonStyles.borderRadius(1.5),
       ...commonStyles.backgroundColor(
-        sender === 'user' ? themeColors.grey1 : themeColors.grey2
+        sender === 'user' ? themeColors.grey1 : themeColors.black
       ),
+      border:
+        sender === 'ai' ? `1px solid ${alpha(themeColors.white, 0.1)}` : 'none',
       ...commonStyles.flexColumnGap(0.5),
     }),
     getMessageText: (sender: 'user' | 'ai') => ({
@@ -152,6 +152,7 @@ export const useAIChartBotMessageStyles = () => {
       // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
       wordWrap: 'break-word' as const,
+      whiteSpace: 'pre-line' as const, // Preserve newlines
     }),
     getTimestamp: (sender: 'user' | 'ai') => ({
       color: COMPONENT_COLORS.TEXT_WHITE_70,
@@ -159,5 +160,43 @@ export const useAIChartBotMessageStyles = () => {
       alignSelf: 'flex-end' as const,
       ...commonStyles.mt(0.5),
     }),
+    // New styles for formatted AI response
+    pointContainer: {
+      display: 'flex',
+      flexDirection: 'column' as const,
+      gap: theme.spacing(0.5),
+      marginBottom: theme.spacing(1.5),
+    },
+    pointHeader: {
+      display: 'flex',
+      flexDirection: 'row' as const,
+      gap: theme.spacing(1),
+      alignItems: 'flex-start',
+    },
+    pointNumber: {
+      fontWeight: 'bold',
+      color: themeColors.white, // Changed to white as requested
+      minWidth: '20px',
+    },
+    pointContent: {
+      flex: 1,
+      color: themeColors.white,
+    },
+    explanationText: {
+      color: alpha(themeColors.white, 0.8),
+      fontSize: '0.9em', // slightly smaller
+      marginLeft: theme.spacing(3.5), // Indent below content (number width + gap)
+      marginTop: theme.spacing(0.5),
+    },
+    summaryContainer: {
+      marginTop: theme.spacing(2),
+      paddingTop: theme.spacing(1.5),
+      borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      fontStyle: 'italic',
+    },
+    boldText: {
+      fontWeight: 'bold',
+      color: themeColors.white,
+    }
   };
 };

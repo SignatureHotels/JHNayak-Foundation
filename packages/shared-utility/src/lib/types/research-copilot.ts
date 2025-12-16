@@ -93,3 +93,24 @@ export const ReportSharingSchema = {
 } as const;
 
 export type ReportSharing = FromSchema<typeof ReportSharingSchema>;
+
+// Chat Types
+export interface ChatRequestPayload {
+    question: string;
+    stock_id?: number;
+    user_mode: 'business' | 'technical';
+}
+
+export interface ChatResponse {
+    answer: string;
+    sources?: string[];
+    stock_id?: number;
+}
+
+export interface ChatMessage {
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+    timestamp: string;
+    sources?: string[];
+}

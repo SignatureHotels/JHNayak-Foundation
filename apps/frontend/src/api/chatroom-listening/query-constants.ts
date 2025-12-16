@@ -8,20 +8,20 @@ export const CHATROOM_LISTENING_QUERY_KEYS = {
       sentimentLabel?: string;
     }
   ) => [
-    'chatroom-listening',
-    'sentiment-analysis',
-    stockId,
-    filters,
-  ],
+      'chatroom-listening',
+      'sentiment-analysis',
+      stockId,
+      filters,
+    ],
   STOCKS_PRICE_DATA_HISTORY: (
     stockId: number,
     filters?: { startDate?: string; endDate?: string }
   ) => [
-    'chatroom-listening',
-    'price-data-history',
-    stockId,
-    filters,
-  ],
+      'chatroom-listening',
+      'price-data-history',
+      stockId,
+      filters,
+    ],
   STOCKS_WORD_CLOUD_METRICS: (stockId: number) => [
     'chatroom-listening',
     'word-cloud-metrics',
@@ -42,5 +42,9 @@ export const CHATROOM_LISTENING_QUERY_KEYS = {
     'stocks-news-chat',
     stockId,
   ],
+  CHATROOM_STOCKS_CHAT_SENTIMENTS: (stockId: number) => [
+    'chatroom-listening',
+    'chat-sentiments',
+    stockId,
+  ],
 };
-

@@ -276,3 +276,37 @@ export type ChatroomStocksNewsChat = FromSchema<
   typeof ChatroomStocksNewsChatSchema
 >;
 
+export const ChatroomStocksChatSentimentsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    message_id: { type: 'integer' },
+    stock_id: { type: 'integer' },
+    analysis_id: { type: 'integer' },
+    source_name: { type: 'string' },
+    source_url: { type: 'string' },
+    source_message_id: { type: 'integer' },
+    message_author: { type: 'string' },
+    message_text: { type: 'object' }, // JSONB from database with lang, content, text_en fields
+    llm_sentiment_score: { type: 'number', nullable: true },
+    llm_sentiment_label: { type: 'string', nullable: true },
+    sentiment_description: { type: 'string', nullable: true },
+    keywords: { type: 'object' }, // JSONB from database
+    is_bullish: { type: 'boolean', nullable: true },
+    is_bearish: { type: 'boolean', nullable: true },
+    is_sarcasm: { type: 'boolean', nullable: true },
+    confidence_score: { type: 'number', nullable: true },
+    llm_explanation: { type: 'string', nullable: true },
+    count_likes: { type: 'integer', nullable: true },
+    count_dislikes: { type: 'integer', nullable: true },
+    count_shares: { type: 'integer', nullable: true },
+    count_replies: { type: 'integer', nullable: true },
+    analyzed_at: { type: 'string' },
+    platform: { type: 'string', nullable: true },
+    country: { type: 'string', nullable: true },
+  },
+} as const;
+
+export type ChatroomStocksChatSentiments = FromSchema<
+  typeof ChatroomStocksChatSentimentsSchema
+>;

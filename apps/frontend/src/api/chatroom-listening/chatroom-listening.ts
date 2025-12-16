@@ -7,6 +7,7 @@ import {
   ChatroomStocksAlerts,
   ChatroomAiChatInteractions,
   ChatroomStocksNewsChat,
+  ChatroomStocksChatSentiments,
 } from '@ef-workspace/shared-utility';
 
 export const getStocksChatroomFilters = async (
@@ -39,9 +40,8 @@ export const getStocksSentimentAnalysis = async (
   }
 
   const queryString = params.toString();
-  const url = `/chatroom-listening/sentiment-analysis/${stockId}${
-    queryString ? `?${queryString}` : ''
-  }`;
+  const url = `/chatroom-listening/sentiment-analysis/${stockId}${queryString ? `?${queryString}` : ''
+    }`;
 
   const response = await apiClient.get<StocksSentimentAnalysis[]>(url);
   return response.data;
@@ -64,9 +64,8 @@ export const getStocksPriceDataHistory = async (
   }
 
   const queryString = params.toString();
-  const url = `/chatroom-listening/price-data-history/${stockId}${
-    queryString ? `?${queryString}` : ''
-  }`;
+  const url = `/chatroom-listening/price-data-history/${stockId}${queryString ? ` ?${queryString}` : ''
+    }`;
 
   const response = await apiClient.get<StocksPriceDataHistory[]>(url);
   return response.data;
@@ -112,3 +111,31 @@ export const getChatroomStocksNewsChat = async (
   return response.data;
 };
 
+export const getChatroomStocksChatSentiments = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<ChatroomStocksChatSentiments[]> => {
+  const response = await apiClient.get<ChatroomStocksChatSentiments[]>(
+    `/chatroom-listening/chat-sentiments/${stockId}`
+  );
+  return response.data;
+};
+
+// AI Chatbot Sentiment API
+// Using shared types to ensure consistency with Research Copilot
+import { ChatRequestPayload, ChatResponse } from '@ef-workspace/shared-utility';
+
+// Base URL for Chat API (proxied via Vite)
+const CHAT_API_BASE_URL = '/external-api';
+
+export const postChatSentiment = async (
+  apiClient: AxiosInstance,
+  request: ChatRequestPayload
+): Promise<ChatResponse> => {
+  const response = await apiClient.post<ChatResponse>(
+    `${CHAT_API_BASE_URL}/chat/stock/${request.stock_id}`,
+    request,
+    { baseURL: '/' } // Override base URL to use proxy
+  );
+  return response.data;
+};

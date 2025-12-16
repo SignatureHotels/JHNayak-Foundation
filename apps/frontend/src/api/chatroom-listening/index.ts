@@ -7,6 +7,7 @@ import {
   getChatroomStocksAlerts,
   getChatroomAiChatInteractions,
   getChatroomStocksNewsChat,
+  getChatroomStocksChatSentiments,
 } from './chatroom-listening';
 import { CHATROOM_LISTENING_QUERY_KEYS } from './query-constants';
 
@@ -62,5 +63,10 @@ export const chatroomListeningQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getChatroomStocksNewsChat(apiClient, stockId),
   }),
+  stocksChatSentiments: (stockId: number) => ({
+    queryKey:
+      CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_CHAT_SENTIMENTS(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getChatroomStocksChatSentiments(apiClient, stockId),
+  }),
 };
-

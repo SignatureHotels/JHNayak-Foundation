@@ -7,6 +7,7 @@ import {
   ChatroomStocksAlerts,
   ChatroomAiChatInteractions,
   ChatroomStocksNewsChat,
+  ChatroomStocksChatSentiments,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -14,13 +15,13 @@ import { sql } from 'drizzle-orm';
 
 @Injectable()
 export class ChatroomListeningService {
-  constructor(private readonly queryEngine: QueryEngine) {}
+  constructor(private readonly queryEngine: QueryEngine) { }
 
   async getStocksChatroomFilters(): Promise<StocksChatroomFilters[]> {
     const filters = await this.queryEngine
       .executeSql<StocksChatroomFilters>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_CHATROOM_FILTERS
-    )}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_CHATROOM_FILTERS
+      )}`;
 
     return filters.rows;
   }
@@ -167,6 +168,23 @@ export class ChatroomListeningService {
       ORDER BY message_time DESC`;
 
     return newsChat.rows;
+  }
+
+  async getChatroomStocksChatSentiments(
+    stockId: number
+  ): Promise<ChatroomStocksChatSentiments[]> {
+    if (!stockId) {
+      throw new BadRequestException('Stock ID is required');
+    }
+
+    const chatSentiments = await this.queryEngine
+      .executeSql<ChatroomStocksChatSentiments>`SELECT * FROM ${sql.raw(
+        'semantic_db.vw_chatroom_stocks_chat_sentiments'
+      )} 
+      WHERE stock_id = ${stockId} 
+      ORDER BY analyzed_at DESC`;
+
+    return chatSentiments.rows;
   }
 }
 

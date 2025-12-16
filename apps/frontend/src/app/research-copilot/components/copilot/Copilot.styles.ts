@@ -2,12 +2,15 @@ import { useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
-export const useCopilotStyles = () => {
+export const useCopilotStyles = (flexHeight = false) => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
   return {
     container: {
       ...commonStyles.flexColumnGap(2),
-      height: '100%',
+      width: '100%',
+      height: flexHeight ? '100%' : theme.spacing(95), // Fixed height to force inner scrolling
+      minHeight: 0,
     },
   };
 };
@@ -72,14 +75,16 @@ export const useCopilotChatAreaStyles = () => {
     root: {
       flex: 1,
       height: '100%',
-      minHeight: theme.spacing(66.25), // 530px
+      minHeight: 0, // Important for flex child scrolling
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.borderRadius(1),
       paddingTop: 0,
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingBottom(2),
-      overflowY: 'scroll',
+      overflowY: 'auto', // Changed to auto
       overflowX: 'hidden',
+      display: 'flex',
+      flexDirection: 'column',
       // White scrollbar styling - always visible
       '&::-webkit-scrollbar': {
         width: theme.spacing(1), // 8px
@@ -104,43 +109,73 @@ export const useCopilotChatAreaStyles = () => {
       scrollbarWidth: 'thin' as const,
       scrollbarColor: `${themeColors.white} ${themeColors.grey1}`,
     },
-    promptBox: {
+    messageContainer: (role: 'user' | 'assistant') => ({
+      ...commonStyles.flexColumnGap(1),
+      alignItems: role === 'user' ? ('flex-end' as const) : ('flex-start' as const),
+      width: '100%',
+      marginBottom: theme.spacing(2),
+    }),
+    promptBox: (role: 'user' | 'assistant') => ({
       ...commonStyles.padding(2),
-      ...commonStyles.mb(1),
-      border: `1px solid ${alpha(themeColors.white, 1)}`,
-      ...commonStyles.borderRadius(1),
-      minHeight: theme.spacing(12.5), // 100px
-    },
+      border: `1px solid ${alpha(themeColors.white, role === 'assistant' ? 0.1 : 0.2)}`,
+      ...commonStyles.borderRadius(1.5),
+      maxWidth: '85%',
+      // Black background for both as requested (or different shades)
+      ...commonStyles.backgroundColor(
+        role === 'user' ? themeColors.grey1 : themeColors.black
+      ),
+    }),
     promptText: {
       // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
       color: themeColors.white,
+      whiteSpace: 'pre-line' as const,
     },
-    actionsStack: {
+    actionsStack: (role: 'user' | 'assistant') => ({
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
-    },
-    editButton: {
-      '&:hover': {
-        ...commonStyles.backgroundColor(themeColors.grey1),
-      },
-    },
-    editIconColor: themeColors.textSecondary,
+      alignSelf: role === 'user' ? ('flex-end' as const) : ('flex-start' as const),
+    }),
     timeAgoText: {
       color: themeColors.textSecondary,
       // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
     },
-    editButtonBox: {
-      color: themeColors.black,
-      cursor: 'pointer',
-      ...commonStyles.backgroundColor(themeColors.white),
-      ...commonStyles.paddingX(1),
-      ...commonStyles.paddingY(0.25),
-      ...commonStyles.borderRadius(0.5),
-      border: 'none',
-      // fontSize, fontFamily, and fontWeight handled by Typography (for button text)
-      '&:hover': {
-        ...commonStyles.backgroundColor(themeColors.grey2),
-      },
+    // New styles for formatted AI response
+    pointContainer: {
+      display: 'flex',
+      flexDirection: 'column' as const,
+      gap: theme.spacing(0.5),
+      marginBottom: theme.spacing(1.5),
+    },
+    pointHeader: {
+      display: 'flex',
+      flexDirection: 'row' as const,
+      gap: theme.spacing(1),
+      alignItems: 'flex-start',
+    },
+    pointNumber: {
+      fontWeight: 'bold',
+      color: themeColors.white, // White numbers
+      minWidth: '20px',
+    },
+    pointContent: {
+      flex: 1,
+      color: themeColors.white,
+    },
+    explanationText: {
+      color: alpha(themeColors.white, 0.8),
+      fontSize: '0.9em', // slightly smaller
+      marginLeft: theme.spacing(3.5), // Indent below content (number width + gap)
+      marginTop: theme.spacing(0.5),
+    },
+    summaryContainer: {
+      marginTop: theme.spacing(2),
+      paddingTop: theme.spacing(1.5),
+      borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      fontStyle: 'italic',
+    },
+    boldText: {
+      fontWeight: 'bold',
+      color: themeColors.white,
     },
   };
 };

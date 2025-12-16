@@ -2,6 +2,8 @@ import { useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { themeColors } from '../../theme/palette';
 
+export type LayoutMode = 'split' | 'summary-expanded' | 'copilot-expanded';
+
 export const useResearchCopilotPageStyles = () => {
   const theme = useTheme();
   const commonStyles = useCommonStyles();
@@ -20,30 +22,30 @@ export const useResearchCopilotPageStyles = () => {
       display: 'flex',
       alignItems: 'stretch',
     },
-    leftContainer: {
-      width: `calc((100% - ${gap}) / 2)`,
+    leftContainer: (mode: LayoutMode) => ({
+      width: mode === 'split' ? `calc((100% - ${gap}) / 2)` : '100%',
+      display: mode === 'copilot-expanded' ? 'none' : 'flex',
       ...commonStyles.backgroundColor(themeColors.grey1),
       ...commonStyles.borderRadius(2),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.flexColumnGap(0),
-      display: 'flex',
-      flexDirection: 'column',
+      flexDirection: 'column' as const,
       minHeight: '100%',
       ...commonStyles.padding(2),
       boxSizing: 'border-box' as const,
-    },
-    rightContainer: {
-      width: `calc((100% - ${gap}) / 2)`,
+    }),
+    rightContainer: (mode: LayoutMode) => ({
+      width: mode === 'split' ? `calc((100% - ${gap}) / 2)` : '100%',
+      display: mode === 'summary-expanded' ? 'none' : 'flex',
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.borderRadius(2),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.flexColumnGap(0),
-      display: 'flex',
-      flexDirection: 'column',
+      flexDirection: 'column' as const,
       minHeight: '100%',
       ...commonStyles.padding(2),
       boxSizing: 'border-box' as const,
-    },
+    }),
   };
 };
 

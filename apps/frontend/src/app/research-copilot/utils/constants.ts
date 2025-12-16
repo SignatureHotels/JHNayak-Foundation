@@ -12,6 +12,7 @@ import {
   mdiFileDocument,
   mdiMicrosoftExcel,
   mdiContentCopy,
+  mdiFullscreenExit,
 } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
 
@@ -27,6 +28,7 @@ export const ICONS = {
   zoomOut: mdiMagnifyMinus,
   fitToScreen: mdiFitToScreen,
   fullscreen: mdiArrowTopLeftBottomRight,
+  fullscreenExit: mdiFullscreenExit,
   edit: mdiPencil,
   close: mdiClose,
   share: mdiShareVariant,
@@ -43,6 +45,7 @@ export const COMPONENT_ICONS = {
   ZOOM_OUT: mdiMagnifyMinus,
   COPY: mdiContentCopy,
   FULLSCREEN: mdiArrowTopLeftBottomRight,
+  FULLSCREEN_EXIT: mdiFullscreenExit,
   PENCIL: mdiPencil,
 };
 

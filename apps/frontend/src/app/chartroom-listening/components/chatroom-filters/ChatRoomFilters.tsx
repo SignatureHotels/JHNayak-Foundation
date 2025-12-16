@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Box } from '@mui/material';
 import {
   chatRoomOptions,
@@ -13,7 +13,18 @@ import ChatRoomSection from './ChatRoomSection';
 import DedicatedSearchSection from './DedicatedSearchSection';
 import { useChartRoomFiltersStyles } from './ChatRoomFilters.styles';
 
-const ChartRoomFilters = () => {
+// Define Filter State Interface
+export interface ChatRoomFilterState {
+  countries: string[];
+  platforms: string[];
+  chatRooms: string[];
+}
+
+interface ChartRoomFiltersProps {
+  onFiltersChange?: (filters: ChatRoomFilterState) => void;
+}
+
+const ChartRoomFilters = ({ onFiltersChange }: ChartRoomFiltersProps) => {
   const styles = useChartRoomFiltersStyles();
   const {
     data: apiFilters = [],
@@ -34,6 +45,45 @@ const ChartRoomFilters = () => {
   );
   const [searchValue, setSearchValue] = useState('');
   const [searchTags, setSearchTags] = useState<string[]>(dedicatedSearchTags);
+  /* eslint-disable react-hooks/exhaustive-deps */
+  useEffect(() => {
+    if (!onFiltersChange) return;
+
+    const activeCountries: string[] = [];
+    const activePlatforms: string[] = [];
+    const activeChatRooms: string[] = [];
+
+    // Map selected IDs to values for Countries and Platforms
+    filterCategories.forEach((category) => {
+      category.options.forEach((option) => {
+        if (selectedFilters.has(option.id)) {
+          if (category.id === 'country') {
+            activeCountries.push(option.label);
+          } else if (category.id === 'platform') {
+            activePlatforms.push(option.label);
+          }
+        }
+      });
+    });
+
+    // Map selected IDs to values for Chat Rooms
+    // If 'all' is selected or no specific rooms selected, we might want to handle that logic
+    // But here we just pass what is selected
+    // Note: 'All' button logic usually clears specific selections or is a toggle.
+    // Looking at mock data usage, let's just map selected ChatRoom IDs to their labels
+    chatRoomOptions.forEach((option) => {
+      if (selectedChatRooms.has(option.id)) {
+        activeChatRooms.push(option.label);
+      }
+    });
+
+    onFiltersChange({
+      countries: activeCountries,
+      platforms: activePlatforms,
+      chatRooms: activeChatRooms,
+    });
+  }, [selectedFilters, selectedChatRooms, filterCategories, onFiltersChange]);
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   const handleFilterToggle = (optionId: string) => {
     setSelectedFilters((prev) => {

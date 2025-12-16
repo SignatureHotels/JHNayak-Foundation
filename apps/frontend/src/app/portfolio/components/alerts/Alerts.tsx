@@ -14,14 +14,45 @@ const Alerts = () => {
   const { data: portfolioAlerts, isLoading, error } = usePortfolioAlerts(1);
 
   // Sort by date (newest first) using API data directly
+  // Helper helper to determine severity weight
+  const getSeverityWeight = (severity?: string) => {
+    switch (severity?.toUpperCase()) {
+      case 'HIGH':
+        return 3;
+      case 'MEDIUM':
+        return 2;
+      case 'LOW':
+        return 1;
+      default:
+        return 0;
+    }
+  };
+
+  // Sort by date (Day precision) DESC, then by severity DESC
   const sortedAlerts = useMemo<PortfolioStocksMarketAlerts[]>(() => {
     if (!portfolioAlerts || !Array.isArray(portfolioAlerts)) {
       return [];
     }
     return [...portfolioAlerts].sort((a, b) => {
-      const dateA = a.alert_date || a.created_at || '';
-      const dateB = b.alert_date || b.created_at || '';
-      return new Date(dateB).getTime() - new Date(dateA).getTime();
+      const dateStrA = a.alert_date || a.created_at || '';
+      const dateStrB = b.alert_date || b.created_at || '';
+
+      const dateA = new Date(dateStrA);
+      const dateB = new Date(dateStrB);
+
+      // Normalize to midnight to compare just the day
+      const dayA = new Date(dateA).setHours(0, 0, 0, 0);
+      const dayB = new Date(dateB).setHours(0, 0, 0, 0);
+
+      if (dayA !== dayB) {
+        return dayB - dayA; // Newer days first
+      }
+
+      // If same day, sort by severity (High first)
+      const weightA = getSeverityWeight(a.severity);
+      const weightB = getSeverityWeight(b.severity);
+
+      return weightB - weightA;
     });
   }, [portfolioAlerts]);
 

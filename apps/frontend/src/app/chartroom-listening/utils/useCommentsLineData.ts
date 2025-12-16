@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ChatroomStocksNewsChat } from '@ef-workspace/shared-utility';
+import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
 
 interface TransformedDataPoint {
   time: string;
@@ -21,7 +21,7 @@ interface CommentsLineData {
  * - Prepares data for ECharts comments line
  */
 export const useCommentsLineData = (
-  chatMessages: ChatroomStocksNewsChat[],
+  chatMessages: ChatroomStocksChatSentiments[],
   transformedData: TransformedDataPoint[],
   startDate: string,
   endDate: string
@@ -32,17 +32,17 @@ export const useCommentsLineData = (
     const startDateObj = new Date(startDate);
     const endDateObj = new Date(endDate);
 
-    // Filter comments by date range
+    // Filter comments by date range - use analyzed_at field
     const filteredComments = chatMessages.filter((msg) => {
-      if (!msg.message_time) return false;
-      const msgDate = new Date(msg.message_time);
+      if (!msg.analyzed_at) return false;
+      const msgDate = new Date(msg.analyzed_at);
       return msgDate >= startDateObj && msgDate <= endDateObj;
     });
 
     // Group comments by matching time labels from transformedData
     filteredComments.forEach((msg) => {
-      if (!msg.message_time) return;
-      const msgDate = new Date(msg.message_time);
+      if (!msg.analyzed_at) return;
+      const msgDate = new Date(msg.analyzed_at);
 
       // Find the closest time label in transformedData
       let closestTime = '';
@@ -64,6 +64,7 @@ export const useCommentsLineData = (
 
     return commentsMap;
   }, [chatMessages, transformedData, startDate, endDate]);
+
 
   // Prepare comments data for chart - map to chart time labels
   const echartsCommentsData = useMemo(() => {
