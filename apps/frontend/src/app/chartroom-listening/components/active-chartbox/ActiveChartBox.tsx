@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import {
   Box,
   Dialog,
@@ -9,12 +9,10 @@ import {
 } from '@mui/material';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { useSearchParams } from 'react-router';
 import { CardLayout } from '../../../../components/card-layout';
 import ActiveChartBoxHeader from './ActiveChartBoxHeader';
 import ActiveChartBoxCard from './ActiveChartBoxCard';
 import { useActiveChartBoxStyles } from './ActiveChartBox.styles';
-import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useChatroomStocksChatSentiments } from '../../../../api-hooks/chatroom-listening/useChatroomStocksChatSentiments';
 import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
 
@@ -27,6 +25,7 @@ interface ActiveChartBoxProps {
     platforms: string[];
     chatRooms: string[];
   };
+  stockId: number;
 }
 
 const ActiveChartBox = ({
@@ -34,10 +33,9 @@ const ActiveChartBox = ({
   barFilterType,
   onClearBarFilter,
   activeFilters,
-}: ActiveChartBoxProps = {}) => {
+  stockId,
+}: ActiveChartBoxProps) => {
   const styles = useActiveChartBoxStyles();
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
 
   type FilterType =
     | 'date'
@@ -54,20 +52,6 @@ const ActiveChartBox = ({
     end?: Date | null;
   }>({});
   const [isDateModalOpen, setDateModalOpen] = useState(false);
-
-  // Fetch portfolio stocks to get stockId from ticker
-  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
-
-  // Find stockId from ticker, default to 1 for testing
-  const stockId = useMemo<number>(() => {
-    if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
-      return 1; // Default stockId for testing
-    }
-    const stock = portfolioStocks.find(
-      (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
-    );
-    return stock?.stock_id ?? 1; // Default to 1 if stock not found
-  }, [ticker, portfolioStocks]);
 
   // Fetch chat sentiments from API
   const { data: chatMessages = [], isLoading } =
@@ -110,7 +94,31 @@ const ActiveChartBox = ({
   const displayedMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
     let items = [...chatMessages];
 
-    // Priority 1: Bar filter (from SentimentChart bar clicks)
+    // Priority 1: Apply Global filters (country, platform, chatroom) FIRST
+    if (activeFilters) {
+      if (activeFilters.countries.length > 0) {
+        items = items.filter((m) =>
+          activeFilters.countries.includes(m.country || '')
+        );
+      }
+      if (activeFilters.platforms.length > 0) {
+        items = items.filter((m) =>
+          activeFilters.platforms.includes(m.platform || '')
+        );
+      }
+      if (activeFilters.chatRooms.length > 0) {
+        // Filter by source_url or source_name
+        items = items.filter((m) =>
+          activeFilters.chatRooms.some(
+            (room) =>
+              (m.source_url && m.source_url.includes(room)) ||
+              (m.source_name && m.source_name.includes(room))
+          )
+        );
+      }
+    }
+
+    // Priority 2: Bar filter (from SentimentChart bar clicks)
     if (barFilterDate && barFilterType) {
       // Normalize bar filter date to start of day for comparison
       const filterDate = new Date(barFilterDate);
@@ -134,7 +142,7 @@ const ActiveChartBox = ({
       return items;
     }
 
-    // Priority 2: Manual filter (dropdown selection)
+    // Priority 3: Manual filter (dropdown selection)
     if (filter === 'date' && dateRange.start && dateRange.end) {
       const start = dateRange.start.getTime();
       const end = dateRange.end.getTime();
@@ -177,30 +185,6 @@ const ActiveChartBox = ({
       items = items
         .filter((m) => (m.count_shares || 0) > 0)
         .sort((a, b) => (b.count_shares || 0) - (a.count_shares || 0));
-    }
-
-    // Priority 3: Global filters (country, platform, chatroom)
-    if (activeFilters) {
-      if (activeFilters.countries.length > 0) {
-        items = items.filter((m) =>
-          activeFilters.countries.includes(m.country || '')
-        );
-      }
-      if (activeFilters.platforms.length > 0) {
-        items = items.filter((m) =>
-          activeFilters.platforms.includes(m.platform || '')
-        );
-      }
-      if (activeFilters.chatRooms.length > 0) {
-        // Filter by source_url or source_name
-        items = items.filter((m) =>
-          activeFilters.chatRooms.some(
-            (room) =>
-              (m.source_url && m.source_url.includes(room)) ||
-              (m.source_name && m.source_name.includes(room))
-          )
-        );
-      }
     }
 
     return items;

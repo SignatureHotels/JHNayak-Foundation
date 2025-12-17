@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
-import { ChartLabels } from '../../utils/constants';
+import { ChartLabels, ChartConfig } from '../../utils/constants';
 import { useVolatilityChartLegendStyles } from './VolatilityOverviewChart.styles';
 
 interface VolatilityChartLegendProps {
@@ -18,11 +18,24 @@ const VolatilityChartLegend: React.FC<VolatilityChartLegendProps> = ({
 }) => {
   const styles = useVolatilityChartLegendStyles();
 
+  // Determine active color for legend
+  let activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR; // Default
+  if (show60Days) {
+    activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR;
+  } else if (show90Days) {
+    activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR;
+  }
+
   return (
     <Box sx={styles.legendContainer}>
       {(show30Days || show60Days || show90Days) && (
         <Box sx={styles.legendItem}>
-          <Box sx={styles.legendLineVolatility} />
+          <Box
+            sx={{
+              ...styles.legendLineVolatility,
+              backgroundColor: activeColor,
+            }}
+          />
           <Typography variant="body2" sx={styles.legendLabel}>
             Volatility
           </Typography>

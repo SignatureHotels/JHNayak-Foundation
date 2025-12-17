@@ -43,28 +43,19 @@ const BarModal = ({ open, onClose, onLike, onDislike, timestamp }: BarModalProps
     >
       <CardLayout
         variant="black"
-        sx={{
-          padding: theme.spacing(1.5),
-          display: 'flex',
-          flexDirection: 'row',
-          gap: theme.spacing(1),
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        sx={styles.barModalContent}
       >
         <Button
           onClick={handleLike}
-          sx={{ ...styles.tooltipButton, color: themeColors.white }}
+          sx={styles.barModalButton}
           variant="text"
-          size="medium"
         >
           Likes
         </Button>
         <Button
           onClick={handleDislike}
-          sx={{ ...styles.tooltipButton, color: themeColors.white }}
+          sx={styles.barModalButton}
           variant="text"
-          size="medium"
         >
           Dislikes
         </Button>

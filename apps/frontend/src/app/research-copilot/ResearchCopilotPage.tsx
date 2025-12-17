@@ -101,6 +101,7 @@ const ResearchCopilotPage = () => {
           <Box sx={{ ...styles.leftContainer(layoutMode), fontSize: `${zoomLevel}%` }}>
             <Suspense fallback={<LoadingFallbackComponents />}>
               <ResearchSummary
+                stockId={stockId}
                 onExpand={() => handleExpand('summary')}
                 isExpanded={layoutMode === 'summary-expanded'}
                 onZoomIn={handleZoomIn}

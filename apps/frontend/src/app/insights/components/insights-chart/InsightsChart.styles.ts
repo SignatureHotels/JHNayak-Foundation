@@ -16,6 +16,7 @@ export const useInsightsChartStyles = () => {
       height: `${ChartConfig.RSI_CHART.HEIGHT}px`,
       ...commonStyles.flexColumnGap(0),
       width: '100%',
+      // Ensure box-sizing handles padding correctly so 100% width fits
       boxSizing: 'border-box' as const,
       [theme.breakpoints.down('md')]: {
         ...commonStyles.padding(1.5),
@@ -70,7 +71,7 @@ export const useChartHeaderStyles = () => {
       ...commonStyles.flexAlignCenter,
     },
     timeframeSelect: {
-      marginLeft: commonStyles.spacing ? commonStyles.spacing(1) : undefined,
+      marginLeft: theme.spacing(1),
       minWidth: '120px',
       '.MuiOutlinedInput-input': {
         padding: '6px 8px',
@@ -108,25 +109,25 @@ export const useChartHeaderStyles = () => {
       border: `1px solid ${alpha(themeColors.white, 0.3)}`,
       ...(isActive
         ? {
-            backgroundColor: themeColors.white,
-            color: themeColors.black,
-            borderColor: themeColors.white,
-            boxShadow: `0 2px 8px ${alpha(themeColors.white, 0.3)}`,
-            '&:hover': {
-              backgroundColor: alpha(themeColors.white, 0.9),
-              transform: 'translateY(-1px)',
-              boxShadow: `0 4px 12px ${alpha(themeColors.white, 0.4)}`,
-            },
-          }
+          backgroundColor: themeColors.white,
+          color: themeColors.black,
+          borderColor: themeColors.white,
+          boxShadow: `0 2px 8px ${alpha(themeColors.white, 0.3)}`,
+          '&:hover': {
+            backgroundColor: alpha(themeColors.white, 0.9),
+            transform: 'translateY(-1px)',
+            boxShadow: `0 4px 12px ${alpha(themeColors.white, 0.4)}`,
+          },
+        }
         : {
-            backgroundColor: 'transparent',
-            color: themeColors.white,
-            '&:hover': {
-              backgroundColor: alpha(themeColors.white, 0.1),
-              borderColor: alpha(themeColors.white, 0.5),
-              transform: 'translateY(-1px)',
-            },
-          }),
+          backgroundColor: 'transparent',
+          color: themeColors.white,
+          '&:hover': {
+            backgroundColor: alpha(themeColors.white, 0.1),
+            borderColor: alpha(themeColors.white, 0.5),
+            transform: 'translateY(-1px)',
+          },
+        }),
       '&:active': {
         transform: 'translateY(0px)',
       },
@@ -188,7 +189,7 @@ export const useChartLegendStyles = () => {
     legendLinePrice: {
       width: theme.spacing(2.5),
       height: theme.spacing(0.25),
-      backgroundColor: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
+      backgroundColor: COMPONENT_COLORS.PRICE_WHITE,
     },
   };
 };

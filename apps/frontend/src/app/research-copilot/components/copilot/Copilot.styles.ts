@@ -9,7 +9,7 @@ export const useCopilotStyles = (flexHeight = false) => {
     container: {
       ...commonStyles.flexColumnGap(2),
       width: '100%',
-      height: flexHeight ? '100%' : theme.spacing(95), // Fixed height to force inner scrolling
+      height: flexHeight ? '100%' : theme.spacing(109), // Fixed height to force inner scrolling
       minHeight: 0,
     },
   };

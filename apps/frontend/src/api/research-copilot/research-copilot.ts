@@ -10,10 +10,7 @@ import {
     ChatResponse,
 } from '@ef-workspace/shared-utility';
 
-// Base URL for Chat API (from user requirements)
-// TODO: Move to environment variable
-// Base URL for Chat API (proxied via Vite)
-const CHAT_API_BASE_URL = '/external-api';
+
 
 export const getCompanyExecutiveSummary = async (
     apiClient: AxiosInstance,
@@ -79,11 +76,9 @@ export const postGlobalChat = async (
     apiClient: AxiosInstance,
     payload: ChatRequestPayload
 ): Promise<ChatResponse> => {
-    // Note: Using absolute URL for external chat service
     const response = await apiClient.post<ChatResponse>(
-        `${CHAT_API_BASE_URL}/chat/global`,
-        payload,
-        { baseURL: '/' } // Override base URL to use proxy
+        `/ai-integration/chat/global`,
+        payload
     );
     return response.data;
 };
@@ -93,11 +88,9 @@ export const postStockChat = async (
     stockId: number,
     payload: ChatRequestPayload
 ): Promise<ChatResponse> => {
-    // Note: Using absolute URL for external chat service
     const response = await apiClient.post<ChatResponse>(
-        `${CHAT_API_BASE_URL}/chat/stock/${stockId}`,
-        payload,
-        { baseURL: '/' } // Override base URL to use proxy
+        `/ai-integration/chat/stock/${stockId}`,
+        payload
     );
     return response.data;
 };

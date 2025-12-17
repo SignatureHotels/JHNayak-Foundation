@@ -5,7 +5,7 @@ import type { EChartsOption } from 'echarts';
 import { format } from 'date-fns';
 import { ChartConfig, ChartLabels } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
-import { formatPercentage } from '../../../../utils';
+import { formatPercentage, formatPercentageFromDecimal } from '../../../../utils';
 import { SectionHeader } from '../../../../components/section-header';
 import { VolatilityChartHeader, VolatilityChartLegend } from './';
 import { useVolatilityOverviewChartStyles } from './VolatilityOverviewChart.styles';
@@ -14,7 +14,7 @@ import { subDays, startOfDay } from 'date-fns';
 import { buildVolatilityChartPoints } from '../../utils/volatility-chart-transforms';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-import { useInstrumentPriceVolatility } from '../../../../api-hooks/insights/useInstrumentPriceVolatility';
+import { useStocksPriceVolatility } from '../../../../api-hooks/insights/useStocksPriceVolatility';
 
 interface VolatilityOverviewChartProps {
   stockId: number;
@@ -44,19 +44,19 @@ const VolatilityOverviewChart = ({
 
   // Instrument price volatility (use instrumentId = stockId unless specified)
   const {
-    data: instrumentVol = [],
+    data: stocksVol = [],
     isLoading: isLoadingInstVol,
     isError: isErrorInstVol,
-  } = useInstrumentPriceVolatility(stockId, activePeriod || undefined, true);
+  } = useStocksPriceVolatility(stockId, undefined, true);
 
-  const filteredInstrumentVol = useMemo(() => {
-    if (!instrumentVol?.length) return [];
-    if (!localCurrency) return instrumentVol;
-    return instrumentVol.filter(
+  const filteredStocksVol = useMemo(() => {
+    if (!stocksVol?.length) return [];
+    if (!localCurrency) return stocksVol;
+    return stocksVol.filter(
       (v) =>
-        !v.currency || v.currency.toLowerCase() === localCurrency.toLowerCase()
+        !v.local_currency || v.local_currency.toLowerCase() === localCurrency.toLowerCase()
     );
-  }, [instrumentVol, localCurrency]);
+  }, [stocksVol, localCurrency]);
 
   // Derive startDate for price history based on selected period (default 180 days)
   const historyStartDate = useMemo(() => {
@@ -127,7 +127,7 @@ const VolatilityOverviewChart = ({
     local_currency?: string;
   }[] = useMemo(() => {
     const windowStart = historyStartDate;
-    return filteredInstrumentVol
+    return filteredStocksVol
       .filter((v) => {
         if (!v.calc_date) return false;
         const d = new Date(v.calc_date);
@@ -149,7 +149,7 @@ const VolatilityOverviewChart = ({
           local_currency: undefined,
         };
       });
-  }, [filteredInstrumentVol, historyStartDate]);
+  }, [filteredStocksVol, historyStartDate]);
 
   // Build chart points combining price history and selected instrument vol period
   const chartData = useMemo(() => {
@@ -220,7 +220,14 @@ const VolatilityOverviewChart = ({
       return v ?? null;
     };
 
-    const lightBlue = ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR;
+    // Determine color based on active period
+    let activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR; // Default
+    if (show60Days) {
+      activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR;
+    } else if (show90Days) {
+      activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR;
+    }
+
     const buildArea = () => ({
       color: {
         type: 'linear' as const,
@@ -229,8 +236,8 @@ const VolatilityOverviewChart = ({
         x2: 0,
         y2: 1,
         colorStops: [
-          { offset: 0, color: `${lightBlue}66` }, // 40% opacity
-          { offset: 1, color: `${lightBlue}00` }, // 0% opacity
+          { offset: 0, color: `${activeColor}66` }, // 40% opacity
+          { offset: 1, color: `${activeColor}00` }, // 0% opacity
         ],
       },
     });
@@ -286,11 +293,11 @@ const VolatilityOverviewChart = ({
         symbol: 'circle',
         symbolSize: 0,
         lineStyle: {
-          color: lightBlue,
+          color: activeColor,
           width: 2,
         },
         itemStyle: {
-          color: lightBlue,
+          color: activeColor,
           borderColor: '#fff',
           borderWidth: 1,
         },
@@ -349,7 +356,8 @@ const VolatilityOverviewChart = ({
               if (p.seriesName === 'Price') {
                 return `${p.seriesName}: ${Number(val).toFixed(2)}`;
               }
-              return `${p.seriesName}: ${formatPercentage(Number(val))}`;
+              // Volatility is a ratio (0.35), so use formatPercentageFromDecimal (x100 -> 35%)
+              return `${p.seriesName}: ${formatPercentageFromDecimal(Number(val))}`;
             })
             .filter(Boolean)
             .join('<br/>');
@@ -406,7 +414,8 @@ const VolatilityOverviewChart = ({
           splitNumber: 4, // Align with left axis
           axisLabel: {
             color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
-            formatter: (value: number) => formatPercentage(value),
+            // Volatility is raw ratio (0.35), format as % (35%)
+            formatter: (value: number) => formatPercentageFromDecimal(value, 0),
           },
           splitLine: {
             show: false,

@@ -1,9 +1,11 @@
-import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect, useMemo } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import SectionHeader from './components/chatroom-header/ChatRoomHeader';
 import { useChartRoomListeningStyles } from './ChatRoomListeningPage.styles';
+import { useSearchParams } from 'react-router';
+import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 
 // Lazy load components
 const ChartRoomFilters = lazy(
@@ -39,10 +41,28 @@ const ChartRoomListeningPage = () => {
   });
 
   // State for bar filter (from SentimentChart bar clicks)
+  // State for bar filter (from SentimentChart bar clicks)
   const [barFilterState, setBarFilterState] = useState<{
     date: Date | null;
     filterType: 'likes' | 'dislikes' | null;
   }>({ date: null, filterType: null });
+
+  const [searchParams] = useSearchParams();
+  const ticker = searchParams.get('ticker') || '';
+
+  // Fetch portfolio stocks to get stockId from ticker
+  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
+
+  // Find stockId from ticker, default to 1 for testing
+  const stockId = useMemo<number>(() => {
+    if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
+      return 1; // Default stockId for testing
+    }
+    const stock = portfolioStocks.find(
+      (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
+    );
+    return stock?.stock_id ?? 1; // Default to 1 if stock not found
+  }, [ticker, portfolioStocks]);
 
   // Handle bar like click
   const handleBarLikeClick = useCallback((timestamp: string) => {
@@ -72,7 +92,10 @@ const ChartRoomListeningPage = () => {
           <SectionHeader />
           <Box sx={styles.mainContent}>
             <Suspense fallback={<LoadingFallbackComponents />}>
-              <ChartRoomFilters onFiltersChange={setActiveFilters} />
+              <ChartRoomFilters
+                onFiltersChange={setActiveFilters}
+                stockId={stockId}
+              />
             </Suspense>
             <Box sx={styles.rightContent}>
               <Box sx={styles.bottomRightContent}>
@@ -82,10 +105,10 @@ const ChartRoomListeningPage = () => {
                       <SentimentScore
                         onBarLikeClick={handleBarLikeClick}
                         onBarDislikeClick={handleBarDislikeClick}
-
                         barFilterDate={barFilterState.date}
                         barFilterType={barFilterState.filterType}
                         activeFilters={activeFilters}
+                        stockId={stockId}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>
@@ -99,6 +122,7 @@ const ChartRoomListeningPage = () => {
                         barFilterType={barFilterState.filterType}
                         onClearBarFilter={handleClearBarFilter}
                         activeFilters={activeFilters}
+                        stockId={stockId}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>

@@ -46,7 +46,7 @@ export const transformBenchmarkDataTo90Days = (
 
   const mostRecentDate = new Date(firstItem.valuation_date);
   mostRecentDate.setHours(0, 0, 0, 0);
-  
+
   // Calculate 90 days before the most recent date
   const ninetyDaysAgo = new Date(mostRecentDate);
   ninetyDaysAgo.setDate(mostRecentDate.getDate() - 90);
@@ -106,18 +106,18 @@ export const transformBenchmarkDataTo90Days = (
     if (!itemsForDate || itemsForDate.length === 0) {
       return;
     }
-    
+
     // Get portfolio value from API data directly (should be same for all benchmarks on same date)
     // Use the first item's portfolio value as it should be consistent
     const portfolioValueRaw = itemsForDate[0]?.portfolio_value_usd;
     const portfolioValue = portfolioValueRaw !== undefined && portfolioValueRaw !== null
       ? Number(portfolioValueRaw)
       : undefined;
-    
+
     if (portfolioValue === undefined || portfolioValue === null || isNaN(portfolioValue)) {
       return; // Skip invalid data points
     }
-    
+
     // Find benchmark value for the selected benchmark using API data directly
     const benchmarkItem = itemsForDate.find(
       (item) => item.benchmark_name === benchmarkToUse
@@ -126,7 +126,7 @@ export const transformBenchmarkDataTo90Days = (
     const benchmarkValue = benchmarkValueRaw !== undefined && benchmarkValueRaw !== null
       ? Number(benchmarkValueRaw)
       : undefined;
-    
+
     // Get drawdown value from API data directly
     const drawdownValueRaw = benchmarkItem?.drawdown_value_usd;
     const drawdownValue = drawdownValueRaw !== undefined && drawdownValueRaw !== null
@@ -145,7 +145,7 @@ export const transformBenchmarkDataTo90Days = (
     if (eventsData && eventsData.length > 0) {
       const eventDate = new Date(dateKey);
       eventDate.setHours(0, 0, 0, 0);
-      
+
       hasEvent = eventsData.some((eventItem: PortfolioStocksEvents) => {
         if (!eventItem.event_time) return false;
         const eventTime = new Date(eventItem.event_time);
@@ -157,8 +157,8 @@ export const transformBenchmarkDataTo90Days = (
     chartData.push({
       x: formattedDate,
       y: portfolioValue,
-      benchmark: benchmarkValue !== undefined && benchmarkValue !== null && !isNaN(benchmarkValue) 
-        ? benchmarkValue 
+      benchmark: benchmarkValue !== undefined && benchmarkValue !== null && !isNaN(benchmarkValue)
+        ? benchmarkValue
         : undefined,
       drawdown: drawdownValue !== undefined && drawdownValue !== null && !isNaN(drawdownValue)
         ? drawdownValue

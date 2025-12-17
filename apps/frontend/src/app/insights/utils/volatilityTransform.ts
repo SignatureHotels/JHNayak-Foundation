@@ -12,7 +12,7 @@ const formatLastUpdated = (date: Date): string => {
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffMins = Math.floor(diffMs / (1000 * 60));
-  
+
   if (diffMins < 1) {
     return 'Last updated just now';
   } else if (diffMins === 1) {
@@ -73,7 +73,7 @@ const generateDescription = (
 
   // Determine period label for description
   const periodLabel = period === '30D' ? '30-day' : period === '60D' ? '60-day' : period === '90D' ? '90-day' : period === '1D' ? '1-day' : `${period} period`;
-  
+
   return `${stockName}'s ${periodLabel} volatility is ${multiplierText}x higher than ${benchmarkName}, ${riskText}. Investors should monitor regulatory and FX events closely as key drivers.`;
 };
 
@@ -177,7 +177,7 @@ export const transformVolatilityData = (
     // Clean benchmark symbol (remove ^ prefix if present)
     const cleanName = benchmarkSymbol.replace(/^\^/, '');
     const benchmarkVolatility = data.benchmark_volatility;
-    
+
     // Ensure benchmark_volatility is valid
     if (
       benchmarkVolatility !== null &&
@@ -190,8 +190,8 @@ export const transformVolatilityData = (
         maxVolatility,
         multiplier:
           data.relative_ratio !== null &&
-          data.relative_ratio !== undefined &&
-          !isNaN(data.relative_ratio)
+            data.relative_ratio !== undefined &&
+            !isNaN(data.relative_ratio)
             ? data.relative_ratio
             : undefined,
       });

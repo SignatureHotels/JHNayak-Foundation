@@ -125,17 +125,13 @@ export const getChatroomStocksChatSentiments = async (
 // Using shared types to ensure consistency with Research Copilot
 import { ChatRequestPayload, ChatResponse } from '@ef-workspace/shared-utility';
 
-// Base URL for Chat API (proxied via Vite)
-const CHAT_API_BASE_URL = '/external-api';
-
 export const postChatSentiment = async (
   apiClient: AxiosInstance,
   request: ChatRequestPayload
 ): Promise<ChatResponse> => {
   const response = await apiClient.post<ChatResponse>(
-    `${CHAT_API_BASE_URL}/chat/stock/${request.stock_id}`,
-    request,
-    { baseURL: '/' } // Override base URL to use proxy
+    `/ai-integration/chat/sentiment`,
+    request
   );
   return response.data;
 };

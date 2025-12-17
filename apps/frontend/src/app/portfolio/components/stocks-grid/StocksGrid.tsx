@@ -65,104 +65,104 @@ const getColumnDefs = (
     ICellRendererParams<PortfolioStocksDetails>
   >
 ): ColDef<PortfolioStocksDetails>[] => [
-  {
-    field: 'ticker',
-    headerName: 'Ticker',
-    flex: 1,
-    minWidth: 40,
-    cellStyle: styles.tickerCell,
-    headerStyle: styles.tickerHeader,
-  },
-  {
-    field: 'company_name',
-    headerName: 'Company',
-    flex: 2,
-    minWidth: 200,
-    cellStyle: styles.companyCell,
-    headerStyle: styles.companyHeader,
-    cellRenderer: CompanyCellRendererComponent,
-  },
-  {
-    field: 'quantity',
-    headerName: 'Qty',
-    flex: 1,
-    minWidth: 40,
-    hide: false,
-    cellStyle: styles.numericCell,
-    headerStyle: styles.numericHeader,
-    cellRenderer: EditableQuantityCell,
-    editable: false, // We handle editing through the custom cell renderer
-  },
-  {
-    field: 'last_price_usd',
-    headerName: 'Last',
-    flex: 1,
-    minWidth: 60,
-    cellStyle: styles.numericCell,
-    headerStyle: styles.numericHeader,
-    valueFormatter: (params) => {
-      if (params.value == null) return '$0.00';
-      return formatCurrency(params.value, 2);
+    {
+      field: 'ticker',
+      headerName: 'Ticker',
+      flex: 1,
+      minWidth: 40,
+      cellStyle: styles.tickerCell,
+      headerStyle: styles.tickerHeader,
     },
-  },
-  {
-    field: 'value_usd',
-    headerName: 'Value',
-    flex: 1,
-    minWidth: 100,
-    cellStyle: styles.numericCell,
-    headerStyle: styles.numericHeader,
-    valueFormatter: (params) => {
-      if (params.value == null) return '$0.00';
-      return formatCurrency(params.value, 2);
+    {
+      field: 'company_name',
+      headerName: 'Company',
+      flex: 2,
+      minWidth: 200,
+      cellStyle: styles.companyCell,
+      headerStyle: styles.companyHeader,
+      cellRenderer: CompanyCellRendererComponent,
     },
-  },
-  {
-    field: 'day_price_change_pct',
-    headerName: 'Day',
-    flex: 1,
-    minWidth: 90,
-    cellStyle: styles.centeredCell,
-    headerStyle: styles.centeredHeader,
-    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-      <CellRenderer {...params} cellType="price" />
-    ),
-  },
-  {
-    field: 'volume_30d',
-    headerName: 'Vol 30D',
-    flex: 1,
-    minWidth: 60,
-    cellStyle: styles.centeredCell,
-    headerStyle: styles.centeredHeader,
-    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-      <CellRenderer {...params} cellType="volume" />
-    ),
-  },
-  {
-    field: 'sentiment_score',
-    headerName: 'Sentiment',
-    flex: 1,
-    minWidth: 60,
-    hide: false,
-    cellStyle: styles.centeredCell,
-    headerStyle: styles.centeredHeader,
-    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-      <CellRenderer {...params} cellType="sentiment" />
-    ),
-  },
-  {
-    field: 'stock_flags',
-    headerName: 'Flag',
-    flex: 1,
-    cellStyle: styles.flagCell,
-    headerStyle: styles.flagHeader,
-    cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-      <CellRenderer {...params} cellType="flag" />
-    ),
-    minWidth: 210,
-  },
-];
+    {
+      field: 'quantity',
+      headerName: 'Qty',
+      flex: 1,
+      minWidth: 40,
+      hide: false,
+      cellStyle: styles.numericCell,
+      headerStyle: styles.numericHeader,
+      cellRenderer: EditableQuantityCell,
+      editable: false, // We handle editing through the custom cell renderer
+    },
+    {
+      field: 'last_price_usd',
+      headerName: 'Last',
+      flex: 1,
+      minWidth: 60,
+      cellStyle: styles.numericCell,
+      headerStyle: styles.numericHeader,
+      valueFormatter: (params) => {
+        if (params.value == null) return '$0.00';
+        return formatCurrency(params.value, 2);
+      },
+    },
+    {
+      field: 'value_usd',
+      headerName: 'Value',
+      flex: 1,
+      minWidth: 100,
+      cellStyle: styles.numericCell,
+      headerStyle: styles.numericHeader,
+      valueFormatter: (params) => {
+        if (params.value == null) return '$0.00';
+        return formatCurrency(params.value, 2);
+      },
+    },
+    {
+      field: 'day_price_change_pct',
+      headerName: 'Day',
+      flex: 1,
+      minWidth: 90,
+      cellStyle: styles.centeredCell,
+      headerStyle: styles.centeredHeader,
+      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
+        <CellRenderer {...params} cellType="price" />
+      ),
+    },
+    {
+      field: 'volume_30d',
+      headerName: 'Vol 30D',
+      flex: 1,
+      minWidth: 60,
+      cellStyle: styles.centeredCell,
+      headerStyle: styles.centeredHeader,
+      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
+        <CellRenderer {...params} cellType="volume" />
+      ),
+    },
+    {
+      field: 'sentiment_score',
+      headerName: 'Sentiment',
+      flex: 1,
+      minWidth: 60,
+      hide: false,
+      cellStyle: styles.centeredCell,
+      headerStyle: styles.centeredHeader,
+      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
+        <CellRenderer {...params} cellType="sentiment" />
+      ),
+    },
+    {
+      field: 'stock_flags',
+      headerName: 'Flag',
+      flex: 1,
+      cellStyle: styles.flagCell,
+      headerStyle: styles.flagHeader,
+      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
+        <CellRenderer {...params} cellType="flag" />
+      ),
+      minWidth: 210,
+    },
+  ];
 
 const StocksGrid = ({ data: propData }: StocksGridProps) => {
   const styles = useStocksGridStyles();
@@ -214,7 +214,7 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
 
     if (propData) {
       data = propData; // Use prop data if provided
-    } else if (apiData && apiData.length > 0) {
+    } else if (apiData && Array.isArray(apiData) && apiData.length > 0) {
       // Deduplicate by ticker - use a Map to keep only the first occurrence
       const uniqueStocksMap = new Map<string, PortfolioStocksDetails>();
       apiData.forEach((item) => {

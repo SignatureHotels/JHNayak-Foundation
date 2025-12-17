@@ -4,7 +4,8 @@ import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const useStocksPriceVolatility = (
   stockId: number,
-  period?: '30D' | '60D' | '90D' | null
+  period?: '30D' | '60D' | '90D' | null,
+  isEnabled = true
 ) => {
   const query = insightsQueries.stocksPriceVolatility(stockId, period || undefined);
   return useApiQuery<StocksPriceVolatility[]>(
@@ -12,7 +13,7 @@ export const useStocksPriceVolatility = (
     query.queryFn,
     false,
     {
-      enabled: !!stockId && !!period,
+      enabled: !!stockId && isEnabled,
     }
   );
 };

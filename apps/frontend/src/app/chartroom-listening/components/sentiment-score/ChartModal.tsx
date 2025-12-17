@@ -7,6 +7,12 @@ import FilterSection from '../filter-section/FilterSection';
 import SentimentChart from './SentimentChart';
 import { useChartModalStyles } from './SentimentScore.styles';
 
+interface ChatRoomFilterState {
+  countries: string[];
+  platforms: string[];
+  chatRooms: string[];
+}
+
 interface ChartModalProps {
   open: boolean;
   onClose: () => void;
@@ -16,6 +22,7 @@ interface ChartModalProps {
   reactionFilter: string;
   onTimeChange: (timeFilter: string) => void;
   onReactionChange: (reactionFilter: string) => void;
+  activeFilters?: ChatRoomFilterState;
 }
 
 const ChartModal = ({
@@ -27,6 +34,7 @@ const ChartModal = ({
   reactionFilter,
   onTimeChange,
   onReactionChange,
+  activeFilters,
 }: ChartModalProps) => {
   const styles = useChartModalStyles();
 
@@ -69,6 +77,7 @@ const ChartModal = ({
               timeFilter={timeFilter}
               reactionFilter={reactionFilter}
               legendPosition="none"
+              activeFilters={activeFilters}
             />
           </Box>
         </CardLayout>

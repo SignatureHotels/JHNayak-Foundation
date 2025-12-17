@@ -8,20 +8,52 @@ import {
   COMPONENT_LABELS,
 } from '../../utils/constants';
 import { useResearchSummaryStyles } from './ResearchSummary.styles';
+import { useCompanyExecutiveSummary } from '../../../../api-hooks/research-copilot/useCompanyExecutiveSummary';
+import { usePromptSuggestions } from '../../../../api-hooks/research-copilot/usePromptSuggestions';
+import { formatCurrency } from '../../../../utils';
 
 // Lazy load GrowthChart (at the bottom of the component)
 const GrowthChart = lazy(() => import('./GrowthChart'));
 
 interface ResearchSummaryProps {
+  stockId: number;
   onExpand?: () => void;
   isExpanded?: boolean;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
 }
 
-const ResearchSummary = ({ onExpand, isExpanded, onZoomIn, onZoomOut }: ResearchSummaryProps) => {
+const ResearchSummary = ({ stockId, onExpand, isExpanded, onZoomIn, onZoomOut }: ResearchSummaryProps) => {
   const styles = useResearchSummaryStyles();
-  const { executiveSummary, aiSuggestion } = researchSummaryData;
+
+  // Fetch real data
+  const { data: summaryData, isLoading: isLoadingSummary, isError: isErrorSummary } = useCompanyExecutiveSummary(stockId);
+  const { data: suggestions, isLoading: isLoadingSuggestions } = usePromptSuggestions(stockId);
+
+  console.log('[ResearchSummary] stockId:', stockId);
+  console.log('[ResearchSummary] summaryData:', summaryData);
+  console.log('[ResearchSummary] isLoadingSummary:', isLoadingSummary);
+  console.log('[ResearchSummary] isErrorSummary:', isErrorSummary);
+  console.log('[ResearchSummary] suggestions:', suggestions);
+
+  const executiveSummary = summaryData?.[0]; // Assuming we take the latest/first summary
+  const aiSuggestion = suggestions?.[0];
+
+  // Dummy fallback if data is missing, or handle empty state gracefully
+  const displaySummary = executiveSummary ? {
+    id: executiveSummary.summary_id,
+    description: executiveSummary.narrative,
+    metrics: [
+      { label: 'Total revenue', value: formatCurrency(executiveSummary.total_revenue || 0) },
+      { label: 'Gross profit', value: formatCurrency(executiveSummary.gross_profit || 0) },
+      { label: 'Operating income', value: formatCurrency(executiveSummary.operating_income || 0) },
+      { label: 'Net income (profit after tax)', value: formatCurrency(executiveSummary.net_income || 0) },
+    ]
+  } : researchSummaryData.executiveSummary; // Fallback to dummy for now if API fails/empty
+
+  const displaySuggestion = aiSuggestion ? {
+    text: aiSuggestion.suggested_prompt
+  } : researchSummaryData.aiSuggestion;
 
   return (
     <Box sx={styles.root}>
@@ -62,7 +94,7 @@ const ResearchSummary = ({ onExpand, isExpanded, onZoomIn, onZoomOut }: Research
 
       <Box sx={styles.header}>
         <Typography variant="h5" sx={styles.headerTitle}>
-          {executiveSummary.id}. {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
+          {displaySummary.id}. {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
         </Typography>
         <IconButton size="small" sx={styles.pencilIconButton}>
           <Icon
@@ -79,7 +111,7 @@ const ResearchSummary = ({ onExpand, isExpanded, onZoomIn, onZoomOut }: Research
             {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
           </Typography>
           <Box component="ul" sx={styles.list}>
-            {executiveSummary.metrics.map((metric, index) => (
+            {displaySummary.metrics.map((metric, index) => (
               <li key={index}>
                 <Typography variant="body2" sx={styles.listItemText}>
                   {metric.label}: {metric.value}
@@ -88,23 +120,23 @@ const ResearchSummary = ({ onExpand, isExpanded, onZoomIn, onZoomOut }: Research
             ))}
           </Box>
           <Typography variant="body2" sx={styles.paragraph}>
-            {executiveSummary.description}
+            {displaySummary.description}
           </Typography>
         </Box>
 
-        <Box sx={styles.aiSuggestionBox}>
+        {/* <Box sx={styles.aiSuggestionBox}>
           <Typography variant="subtitle2" sx={styles.aiSuggestionLabel}>
             {COMPONENT_LABELS.AI_SUGGESTION}
           </Typography>
           <Typography variant="body2" sx={styles.aiSuggestionText}>
-            {aiSuggestion.text}
+            {displaySuggestion.text}
           </Typography>
-        </Box>
+        </Box> */}
 
         <Suspense
           fallback={<LoadingFallbackComponents minHeight="200px" />}
         >
-          <GrowthChart />
+          <GrowthChart stockId={stockId} />
         </Suspense>
       </Box>
     </Box>
