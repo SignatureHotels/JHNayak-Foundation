@@ -4,6 +4,7 @@ import { researchSummaryData } from '../../dummy-data/research-data';
 import { COMPONENT_LABELS, CHART_CONFIG } from '../../utils/constants';
 import { formatNumber } from '../../../../utils';
 import { useGrowthChartStyles } from './ResearchSummary.styles';
+import { useCompanyGrowthHistory } from '../../../../api-hooks/research-copilot/useCompanyGrowthHistory';
 
 interface BarData {
   year: string;
@@ -11,22 +12,32 @@ interface BarData {
 }
 
 interface GrowthChartProps {
+  stockId: number;
   title?: string;
 }
 
 const GrowthChart: React.FC<GrowthChartProps> = ({
+  stockId,
   title = COMPONENT_LABELS.GROWTH_PER_YEAR,
 }) => {
   const styles = useGrowthChartStyles();
-  const { growthData } = researchSummaryData;
   const maxValue = CHART_CONFIG.BARCHART.MAX_VALUE;
   const yAxisLabels = CHART_CONFIG.BARCHART.Y_AXIS_LABELS;
 
+  const { data: growthHistory } = useCompanyGrowthHistory(stockId);
+
   // Transform data to match BarData interface
-  const barData: BarData[] = growthData.map((item) => ({
-    year: item.year,
-    value: item.value,
-  }));
+  const barData: BarData[] = growthHistory?.length
+    ? growthHistory.map((item) => ({
+      year: item.fiscal_year || '',
+      value: item.growth_value || 0, // Assuming this is the main metric (revenue/profit)
+    }))
+      // Sort by year just in case
+      .sort((a, b) => (a.year || '').localeCompare(b.year || ''))
+    : researchSummaryData.growthData.map((item) => ({
+      year: item.year,
+      value: item.value,
+    }));
 
   return (
     <Box sx={styles.container}>

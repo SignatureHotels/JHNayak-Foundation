@@ -23,6 +23,7 @@ export const COMPONENT_COLORS = {
   PRICE_GREEN: themeColors.green,
   CORRELATION_CARD: themeColors.gainFill,
   PRICE_RED: themeColors.red,
+  PRICE_WHITE: themeColors.white,
   BORDER_DEFAULT: alpha(themeColors.white, 0.1),
   BG_BLACK: themeColors.black,
   BG_GREY1: themeColors.grey1,
@@ -111,7 +112,7 @@ export const ChartConfig = {
     THRESHOLD_PERCENT: 40.0,
     THRESHOLD_LEFT_AXIS: 5.2, // Maps 40% to ~5.2 on left axis
     // Colors
-    VOLATILITY_30_COLOR: themeColors.red, // Pink/Red
+    VOLATILITY_30_COLOR: themeColors.warning, // Orange/Yellow
     VOLATILITY_60_COLOR: themeColors.warning, // Orange
     VOLATILITY_90_COLOR: '#9C27B0', // Purple (chart-specific, not in theme)
     PRICE_COLOR: themeColors.white, // White

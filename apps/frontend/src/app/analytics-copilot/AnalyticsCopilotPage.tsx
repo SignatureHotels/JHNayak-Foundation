@@ -53,7 +53,7 @@ const AnalyticsCopilotPage = () => {
               <Box sx={styles.leftContainer}>
                 <Box sx={styles.componentWrapper}>
                   <Suspense fallback={<LoadingFallbackComponents />}>
-                    <ResearchSummary />
+                    <ResearchSummary stockId={stockId} />
                   </Suspense>
                 </Box>
               </Box>

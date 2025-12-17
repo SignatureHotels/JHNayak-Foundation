@@ -25,8 +25,8 @@ export const buildVolatilityChartPoints = (
         typeof local === 'number'
           ? local
           : typeof local === 'string'
-          ? parseFloat(local) || 0
-          : 0;
+            ? parseFloat(local) || 0
+            : 0;
       priceByDate.set(day, price);
     }
   });
@@ -38,7 +38,7 @@ export const buildVolatilityChartPoints = (
 
   volatilityData.forEach((v) => {
     if (!v.calc_date) return;
-    const period = v.period as '30D' | '60D' | '90D';
+    const period = (v.period || '').trim().toUpperCase() as '30D' | '60D' | '90D';
     if (includePeriods.length && !includePeriods.includes(period)) return;
     const time = startOfDay(new Date(v.calc_date));
     const key = time.getTime();
@@ -47,8 +47,8 @@ export const buildVolatilityChartPoints = (
       typeof v.volatility === 'number'
         ? v.volatility
         : v.volatility != null
-        ? parseFloat(String(v.volatility)) || undefined
-        : undefined;
+          ? parseFloat(String(v.volatility)) || undefined
+          : undefined;
     if (value !== undefined) {
       if (period === '30D') existing.vol30 = value;
       else if (period === '60D') existing.vol60 = value;

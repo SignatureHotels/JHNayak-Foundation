@@ -213,8 +213,8 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   // Fix Price Color to use a specific distinct color (e.g. White or Theme Primary)
   // Assuming 'Price' should probably be Primary/White and not share Purple with Market Index if Market Index is Purple.
   // Code above uses MARKET_INDEX_COLOR for Price. Let's fix that too.
-  (series[0] as any).lineStyle!.color = COMPONENT_COLORS.PRICE_RED; // Or a standard primary color
-  (series[0] as any).itemStyle = { color: COMPONENT_COLORS.PRICE_RED };
+  (series[0] as any).lineStyle!.color = COMPONENT_COLORS.PRICE_WHITE; // Or a standard primary color
+  (series[0] as any).itemStyle = { color: COMPONENT_COLORS.PRICE_WHITE };
 
 
   if (showForex) {

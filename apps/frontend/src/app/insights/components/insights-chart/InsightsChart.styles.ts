@@ -189,7 +189,7 @@ export const useChartLegendStyles = () => {
     legendLinePrice: {
       width: theme.spacing(2.5),
       height: theme.spacing(0.25),
-      backgroundColor: COMPONENT_COLORS.PRICE_RED,
+      backgroundColor: COMPONENT_COLORS.PRICE_WHITE,
     },
   };
 };
