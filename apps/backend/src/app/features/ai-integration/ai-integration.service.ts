@@ -21,15 +21,26 @@ export class AiIntegrationService {
         }
     }
 
+    private getHeaders() {
+        return {
+            'Content-Type': 'application/json',
+            'ngrok-skip-browser-warning': 'true',
+        };
+    }
+
     async postGlobalChat(payload: ChatRequestPayload): Promise<ChatResponse> {
         const url = `${this.baseUrl}/chat/global`;
+        this.logger.log(`Calling Endpoint: ${url} with payload: ${JSON.stringify(payload)}`);
         try {
             const { data } = await firstValueFrom(
-                this.httpService.post<ChatResponse>(url, payload)
+                this.httpService.post<ChatResponse>(url, payload, { headers: this.getHeaders() })
             );
             return data;
         } catch (error: any) {
             this.logger.error(`Error in postGlobalChat: ${error.message}`, error.stack);
+            if (error.response) {
+                this.logger.error(`External API Response: ${JSON.stringify(error.response.data)}`);
+            }
             throw error;
         }
     }
@@ -41,7 +52,7 @@ export class AiIntegrationService {
         const url = `${this.baseUrl}/chat/stock/${stockId}`;
         try {
             const { data } = await firstValueFrom(
-                this.httpService.post<ChatResponse>(url, payload)
+                this.httpService.post<ChatResponse>(url, payload, { headers: this.getHeaders() })
             );
             return data;
         } catch (error: any) {
@@ -59,7 +70,7 @@ export class AiIntegrationService {
         const url = `${this.baseUrl}/chat/sentiment`;
         try {
             const { data } = await firstValueFrom(
-                this.httpService.post<ChatResponse>(url, payload)
+                this.httpService.post<ChatResponse>(url, payload, { headers: this.getHeaders() })
             );
             return data;
         } catch (error: any) {
