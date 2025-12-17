@@ -179,7 +179,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     const scaledValues = values.map(v => v / 1000000);
     const min = 0;
     // Scale max up significantly so bars only take up bottom portion of chart
-    const max = Math.max(...scaledValues) * 4;
+    const max = Math.max(...scaledValues) * 6;
     return { min, max };
   }, [chartPoints]);
 
@@ -322,7 +322,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
           .map((p, i) => [i, (p.volume || 0) / 1000000])
         : chartPoints
           .map((p) => [p.time.getTime(), (p.volume || 0) / 1000000]),
-      yAxisIndex: activeOverlay ? 2 : 1,
+      yAxisIndex: 2,
       itemStyle: {
         color: alpha(themeColors.white, 0.2),
       },
@@ -331,39 +331,51 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   }
 
   /* ===================== OPTIONS ===================== */
+  const isYearly = timeframe === '5y' || timeframe === '10y';
+  const categories = isHistorical
+    ? chartPoints.map((p) => format(p.time, isYearly ? 'yyyy' : 'MMM dd'))
+    : [];
+
   const chartOptions: EChartsOption = useMemo(
     () => ({
       backgroundColor: 'transparent',
       animation: true as const,
       animationDuration: 1000,
       animationEasing: 'cubicOut' as const,
-      grid: {
-        left: '0%',
-        right: '0%',
-        top: '10%',
-        bottom: '5%',
-        containLabel: true,
-      },
-      xAxis: {
-        type: 'time' as const,
-        boundaryGap: ['0%', '0%'] as [string, string],
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: {
-          color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
-          formatter: (value: number) => {
-            const date = new Date(value);
-            return isToday ? format(date, 'HH:mm') : format(date, 'MMM dd');
+      grid: { left: '5%', right: '5%', top: '8%', bottom: '5%' },
+      xAxis: isHistorical
+        ? {
+          type: 'category' as const,
+          data: categories,
+          axisLabel: {
+            color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
+            padding: [10, 0, 0, 0],
+          },
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { show: false },
+        }
+        : {
+          type: 'time' as const,
+          boundaryGap: ['0%', '0%'] as [string, string],
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: {
+            color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
+            formatter: (value: number) => {
+              const date = new Date(value);
+              return format(date, 'HH:mm');
+            },
+            padding: [10, 0, 0, 0],
+          },
+          splitLine: {
+            show: false,
+            lineStyle: {
+              color: ChartConfig.RSI_CHART.GRID_LINE_COLOR,
+              type: 'dashed' as const,
+            },
           },
         },
-        splitLine: {
-          show: true,
-          lineStyle: {
-            color: ChartConfig.RSI_CHART.GRID_LINE_COLOR,
-            type: 'dashed' as const,
-          },
-        },
-      },
       yAxis: [
         {
           type: 'value' as const,
@@ -376,8 +388,8 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
           splitLine: {
             show: true,
             lineStyle: {
-              color: ChartConfig.RSI_CHART.GRID_LINE_COLOR,
-              type: 'dashed' as const,
+              color: alpha(themeColors.white, 0.1),
+              type: 'dotted' as const,
             },
           },
         },
@@ -414,40 +426,76 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       ],
       tooltip: {
         trigger: 'axis',
+        backgroundColor: themeColors.black,
+        borderColor: alpha(themeColors.white, 0.1),
+        borderWidth: 1,
+        textStyle: {
+          color: themeColors.white,
+        },
         axisPointer: {
           type: 'line',
+          lineStyle: {
+            type: 'solid',
+            color: alpha(themeColors.white, 0.4),
+            width: 1,
+          },
         },
-        formatter: (params: any) => {
-          if (!params || !params.length) return '';
-          const pList = params as any[];
-          const date = new Date(pList[0].axisValue);
-          const dateLabel = format(date, 'MMM dd, HH:mm');
-          let html = '<strong>' + dateLabel + '</strong><br/>';
-          pList.forEach((p) => {
-            const val = p.value[1];
-            if (val == null) return;
-            if (p.seriesName === 'Volume') {
-              const rawVolume = val * 1000000;
-              let volStr = '';
-              if (rawVolume >= 1000000) {
-                volStr = (rawVolume / 1000000).toFixed(2) + ' M';
-              } else if (rawVolume >= 1000) {
-                volStr = (rawVolume / 1000).toFixed(2) + ' K';
+        formatter: isHistorical
+          ? (params: any) => {
+            if (!Array.isArray(params)) return '';
+            const index = params[0].dataIndex;
+            const dateLabel = categories[index];
+            let html = `<strong>${dateLabel}</strong><br/>`;
+            params.forEach((p) => {
+              const val = p.value[1];
+              if (val == null) return;
+              if (p.seriesName === 'Volume') {
+                const rawVolume = val * 1000000;
+                let volStr = '';
+                if (rawVolume >= 1000000) {
+                  volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
+                } else if (rawVolume >= 1000) {
+                  volStr = `${(rawVolume / 1000).toFixed(2)}K`;
+                } else {
+                  volStr = rawVolume.toFixed(0);
+                }
+                html += `${p.seriesName}: ${volStr}<br/>`;
               } else {
-                volStr = rawVolume.toFixed(0);
+                html += `${p.seriesName}: ${Number(val).toFixed(2)}<br/>`;
               }
-              html += p.seriesName + ': ' + volStr + ' <br />';
-            } else {
-              // Smart formatter for tooltip
-              let displayVal = val.toFixed(2);
-              if (Math.abs(val) < 1 && val !== 0) {
-                displayVal = val.toPrecision(5);
+            });
+            return html;
+          }
+          : (params: any) => {
+            if (!params || !Array.isArray(params) || !params.length) return '';
+            const date = new Date(params[0].axisValue);
+            const dateLabel = format(date, 'MMM dd, HH:mm');
+            let html = `<strong>${dateLabel}</strong><br/>`;
+            params.forEach((p) => {
+              const val = p.value[1];
+              if (val == null) return;
+              if (p.seriesName === 'Volume') {
+                const rawVolume = val * 1000000;
+                let volStr = '';
+                if (rawVolume >= 1000000) {
+                  volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
+                } else if (rawVolume >= 1000) {
+                  volStr = `${(rawVolume / 1000).toFixed(2)}K`;
+                } else {
+                  volStr = rawVolume.toFixed(0);
+                }
+                html += `${p.seriesName}: ${volStr}<br/>`;
+              } else {
+                // Smart formatter for tooltip
+                let displayVal = Number(val).toFixed(2);
+                if (Math.abs(val) < 1 && val !== 0) {
+                  displayVal = Number(val).toPrecision(5);
+                }
+                html += `${p.seriesName}: ${displayVal}<br/>`;
               }
-              html += p.seriesName + ': ' + displayVal + ' <br />';
-            }
-          });
-          return html;
-        },
+            });
+            return html;
+          },
       },
       series,
     }),
@@ -460,6 +508,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       rightAxisRange,
       activeOverlay,
       volumeRange,
+      categories,
     ]
   );
 

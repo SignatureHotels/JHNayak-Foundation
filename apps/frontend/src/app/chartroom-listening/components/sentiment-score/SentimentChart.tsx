@@ -75,16 +75,6 @@ const SentimentChart = ({
     return getTimeRange(timeFilter);
   }, [timeFilter]);
 
-  // Prepare filters for API calls
-  const sentimentFilters = useMemo(
-    () => ({
-      startDate,
-      endDate,
-      sentimentLabel: reactionFilter !== 'all' ? reactionFilter : undefined,
-    }),
-    [startDate, endDate, reactionFilter]
-  );
-
   const isToday = timeFilter === 'today';
   const eodDaysLookup: Record<string, number> = {
     'last-week': 7,
@@ -105,8 +95,18 @@ const SentimentChart = ({
       Boolean(ticker) && !isToday
     );
 
-  // Fetch sentiment data with filters applied at API level
-  const { data: sentimentData = [], isLoading: isLoadingSentiment } =
+  // Prepare filters for API calls
+  const sentimentFilters = useMemo(
+    () => ({
+      startDate,
+      endDate,
+      sentimentLabel: reactionFilter !== 'all' ? reactionFilter : undefined,
+    }),
+    [startDate, endDate, reactionFilter]
+  );
+
+  // Fetch sentiment data with filters applied at API level (Global View)
+  const { data: globalSentimentData = [], isLoading: isLoadingGlobalSentiment } =
     useStocksSentimentAnalysis(stockId, sentimentFilters);
 
   const { data: chatMessages = [], isLoading: isLoadingComments } =
@@ -127,8 +127,7 @@ const SentimentChart = ({
         );
       }
       if (activeFilters.chatRooms.length > 0) {
-        // Filter by source_url or source_name depending on what matches the label
-        // Assuming label matches source_url as per screenshot
+        // Filter by source_url or source_name
         filtered = filtered.filter((m) =>
           activeFilters.chatRooms.some(
             (room) =>
@@ -140,6 +139,16 @@ const SentimentChart = ({
     }
     return filtered;
   }, [chatMessages, activeFilters]);
+
+  // Determine if we should use derived data (filtered) or global API data
+  const hasActiveFilters = useMemo(() => {
+    if (!activeFilters) return false;
+    return (
+      activeFilters.countries.length > 0 ||
+      activeFilters.platforms.length > 0 ||
+      activeFilters.chatRooms.length > 0
+    );
+  }, [activeFilters]);
 
   // Choose price source: realtime for today, history otherwise
   const priceDataToUse = useMemo(() => {
@@ -178,9 +187,10 @@ const SentimentChart = ({
 
   // Merge API data - filter by date range as safety measure (API should filter, but ensure client-side too)
   const chartData = useMemo(() => {
+    // Verify we have required data
     if (
       !stockId ||
-      isLoadingSentiment ||
+      (!hasActiveFilters && isLoadingGlobalSentiment) ||
       (isToday ? isRealtimeLoading : isEodLoading)
     ) {
       return [];
@@ -190,8 +200,36 @@ const SentimentChart = ({
     const startDateObj = new Date(startDate);
     const endDateObj = new Date(endDate);
 
+    let finalSentimentData: StocksSentimentAnalysis[] = [];
+
+    if (hasActiveFilters) {
+      // USE DERIVED DATA: When filters are active
+      finalSentimentData = filteredChatMessages
+        .filter((msg) => {
+          if (!msg.analyzed_at || msg.llm_sentiment_score === null || msg.llm_sentiment_score === undefined) {
+            return false;
+          }
+          // Filter by reaction filter if set
+          if (reactionFilter !== 'all' && msg.llm_sentiment_label?.toLowerCase() !== reactionFilter) {
+            return false;
+          }
+          return true;
+        })
+        .map((msg) => ({
+          stock_id: msg.stock_id,
+          analyzed_at: msg.analyzed_at!,
+          sentiment_score: msg.llm_sentiment_score!,
+          sentiment_label: msg.llm_sentiment_label || 'neutral',
+          analysis_description: msg.llm_explanation || '',
+          analyzed_by: 'LLM',
+        }));
+    } else {
+      // USE GLOBAL API DATA: When no filters are active (Smoother/Default view)
+      finalSentimentData = globalSentimentData;
+    }
+
     // Filter sentiment data by date range and validate
-    const validSentiment = sentimentData.filter(
+    const validSentiment = finalSentimentData.filter(
       (item: StocksSentimentAnalysis) => {
         if (
           !item.analyzed_at ||
@@ -358,14 +396,14 @@ const SentimentChart = ({
       .sort((a, b) => a.time.getTime() - b.time.getTime());
   }, [
     stockId,
-    sentimentData,
     priceDataToUse,
     startDate,
     endDate,
-    isLoadingSentiment,
     isEodLoading,
     isRealtimeLoading,
     isToday,
+    filteredChatMessages,
+    reactionFilter,
   ]);
 
   // Calculate Y-axis ranges
@@ -992,15 +1030,13 @@ const SentimentChart = ({
   // Add loading overlay for smoother animation experience
   if (
     isAnimating &&
-    (isLoadingSentiment ||
-      isLoadingComments ||
+    (isLoadingComments ||
       (isToday ? isRealtimeLoading : isEodLoading))
   ) {
     return <ChartLoadingSkeleton isAnimating={isAnimating} />;
   }
 
   if (
-    isLoadingSentiment ||
     isLoadingComments ||
     (isToday ? isRealtimeLoading : isEodLoading)
   ) {

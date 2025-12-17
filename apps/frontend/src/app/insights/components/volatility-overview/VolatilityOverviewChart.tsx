@@ -47,7 +47,7 @@ const VolatilityOverviewChart = ({
     data: instrumentVol = [],
     isLoading: isLoadingInstVol,
     isError: isErrorInstVol,
-  } = useInstrumentPriceVolatility(stockId, activePeriod || undefined, true);
+  } = useInstrumentPriceVolatility(stockId, undefined, true);
 
   const filteredInstrumentVol = useMemo(() => {
     if (!instrumentVol?.length) return [];
@@ -220,7 +220,7 @@ const VolatilityOverviewChart = ({
       return v ?? null;
     };
 
-    const lightBlue = ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR;
+    const lightBlue = ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR; // Use Yellow to match Legend
     const buildArea = () => ({
       color: {
         type: 'linear' as const,

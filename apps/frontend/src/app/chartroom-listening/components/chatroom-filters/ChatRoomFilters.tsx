@@ -1,11 +1,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Box } from '@mui/material';
 import {
-  chatRoomOptions,
   dedicatedSearchTags,
 } from '../../mock-data/chat-room';
-import { useStocksChatroomFilters } from '../../../../api-hooks/chatroom-listening/useStocksChatroomFilters';
-import { transformFiltersFromApi } from '../../utils/transformFilters';
+import { useChatroomStocksChatSentiments } from '../../../../api-hooks/chatroom-listening/useChatroomStocksChatSentiments';
 import FilterHeader from './FilterHeader';
 import ActiveFilters from './ActiveFilters';
 import FilterCategory from './FilterCategory';
@@ -22,20 +20,51 @@ export interface ChatRoomFilterState {
 
 interface ChartRoomFiltersProps {
   onFiltersChange?: (filters: ChatRoomFilterState) => void;
+  stockId: number;
 }
 
-const ChartRoomFilters = ({ onFiltersChange }: ChartRoomFiltersProps) => {
+const ChartRoomFilters = ({ onFiltersChange, stockId }: ChartRoomFiltersProps) => {
   const styles = useChartRoomFiltersStyles();
   const {
-    data: apiFilters = [],
+    data: chatMessages = [],
     isLoading,
     isError,
-  } = useStocksChatroomFilters();
+  } = useChatroomStocksChatSentiments(stockId);
 
   // Transform API data to FilterCategory format
-  const filterCategories = useMemo(() => {
-    return transformFiltersFromApi(apiFilters);
-  }, [apiFilters]);
+  const { filterCategories, chatRoomOptions } = useMemo(() => {
+    // 1. Extract unique Countries
+    const uniqueCountries = Array.from(
+      new Set(chatMessages.map((m) => m.country).filter((c): c is string => !!c))
+    ).sort();
+
+    // 2. Extract unique Platforms
+    const uniquePlatforms = Array.from(
+      new Set(chatMessages.map((m) => m.platform).filter((p): p is string => !!p))
+    ).sort();
+
+    // 3. Extract unique Chat Rooms (Source Names)
+    const uniqueSources = Array.from(
+      new Set(chatMessages.map((m) => m.source_name).filter((s): s is string => !!s))
+    ).sort();
+
+    const categories = [
+      {
+        id: 'country',
+        label: 'Country',
+        options: uniqueCountries.map((c) => ({ id: c, label: c })),
+      },
+      {
+        id: 'platform',
+        label: 'Platform Category',
+        options: uniquePlatforms.map((p) => ({ id: p, label: p })),
+      },
+    ];
+
+    const rooms = uniqueSources.map((s) => ({ id: s, label: s }));
+
+    return { filterCategories: categories, chatRoomOptions: rooms };
+  }, [chatMessages]);
 
   const [selectedFilters, setSelectedFilters] = useState<Set<string>>(
     new Set()
@@ -67,10 +96,6 @@ const ChartRoomFilters = ({ onFiltersChange }: ChartRoomFiltersProps) => {
     });
 
     // Map selected IDs to values for Chat Rooms
-    // If 'all' is selected or no specific rooms selected, we might want to handle that logic
-    // But here we just pass what is selected
-    // Note: 'All' button logic usually clears specific selections or is a toggle.
-    // Looking at mock data usage, let's just map selected ChatRoom IDs to their labels
     chatRoomOptions.forEach((option) => {
       if (selectedChatRooms.has(option.id)) {
         activeChatRooms.push(option.label);
@@ -82,7 +107,7 @@ const ChartRoomFilters = ({ onFiltersChange }: ChartRoomFiltersProps) => {
       platforms: activePlatforms,
       chatRooms: activeChatRooms,
     });
-  }, [selectedFilters, selectedChatRooms, filterCategories, onFiltersChange]);
+  }, [selectedFilters, selectedChatRooms, filterCategories, chatRoomOptions, onFiltersChange]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   const handleFilterToggle = (optionId: string) => {

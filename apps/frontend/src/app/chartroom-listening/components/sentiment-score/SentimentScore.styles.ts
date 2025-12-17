@@ -252,6 +252,34 @@ export const useSentimentChartStyles = () => {
         }
       }
     `,
+    barModalContent: {
+      padding: theme.spacing(2),
+      display: 'flex',
+      flexDirection: 'row',
+      gap: theme.spacing(2),
+      alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: '300px',
+    },
+    barModalButton: {
+      minWidth: '100px',
+      padding: theme.spacing(1, 2),
+      fontSize: '14px',
+      fontWeight: 600,
+      color: themeColors.white,
+      border: `1px solid ${alpha(themeColors.white, 0.2)} `,
+      borderRadius: theme.spacing(1),
+      transition: 'all 0.2s ease-in-out',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.1),
+        borderColor: themeColors.white,
+        transform: 'translateY(-1px)',
+        boxShadow: `0 4px 12px ${alpha(themeColors.black, 0.5)} `,
+      },
+      '&:active': {
+        transform: 'translateY(0)',
+      },
+    },
   };
 };
 
@@ -279,7 +307,7 @@ export const useCommentsBarOverlayStyles = () => {
       transition: 'opacity 0.2s ease-out',
       '&:hover': {
         opacity: 0.7,
-        border: `1px solid ${themeColors.white}`,
+        border: `1px solid ${themeColors.white} `,
       },
     },
   };
@@ -324,7 +352,7 @@ export const useChartModalStyles = () => {
       margin: 0,
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.borderRadius(1.5),
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)} `,
       overflow: 'hidden',
       // Transparent scrollbar for paper
       '& ::-webkit-scrollbar': {
@@ -374,7 +402,7 @@ export const useChartModalStyles = () => {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.borderRadius(1.5),
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      border: `1px solid ${alpha(themeColors.white, 0.1)} `,
       overflow: 'hidden' as const,
       padding: 0,
       display: 'flex',
@@ -403,7 +431,7 @@ export const useChartModalStyles = () => {
       justifyContent: 'flex-end',
       ...commonStyles.flexAlignCenter,
       padding: theme.spacing(2, 3),
-      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)} `,
       flexShrink: 0,
     },
     closeButton: {

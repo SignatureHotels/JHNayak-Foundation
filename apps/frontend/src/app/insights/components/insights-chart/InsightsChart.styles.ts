@@ -16,6 +16,7 @@ export const useInsightsChartStyles = () => {
       height: `${ChartConfig.RSI_CHART.HEIGHT}px`,
       ...commonStyles.flexColumnGap(0),
       width: '100%',
+      // Ensure box-sizing handles padding correctly so 100% width fits
       boxSizing: 'border-box' as const,
       [theme.breakpoints.down('md')]: {
         ...commonStyles.padding(1.5),

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { Box } from '@mui/material';
 import { useSearchParams } from 'react-router';
 import { CardLayout } from '../../../../components/card-layout';
@@ -6,7 +6,6 @@ import SentimentChart from './SentimentChart';
 import FilterSection from '../filter-section/FilterSection';
 import ChartModal from './ChartModal';
 import { useSentimentScoreStyles } from './SentimentScore.styles';
-import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 
 interface ChatRoomFilterState {
   countries: string[];
@@ -20,6 +19,7 @@ interface SentimentScoreProps {
   barFilterDate?: Date | null;
   barFilterType?: 'likes' | 'dislikes' | null;
   activeFilters?: ChatRoomFilterState;
+  stockId: number;
 }
 
 const SentimentScore = ({
@@ -28,6 +28,7 @@ const SentimentScore = ({
   barFilterDate,
   barFilterType,
   activeFilters,
+  stockId,
 }: SentimentScoreProps) => {
   const styles = useSentimentScoreStyles();
   const [searchParams] = useSearchParams();
@@ -35,20 +36,6 @@ const SentimentScore = ({
   const [timeFilter, setTimeFilter] = useState<string>('last-week');
   const [reactionFilter, setReactionFilter] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-
-  // Fetch portfolio stocks to get stockId from ticker
-  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
-
-  // Find stockId from ticker, default to 1 for testing
-  const stockId = useMemo<number>(() => {
-    if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
-      return 1; // Default stockId for testing
-    }
-    const stock = portfolioStocks.find(
-      (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
-    );
-    return stock?.stock_id ?? 1; // Default to 1 if stock not found
-  }, [ticker, portfolioStocks]);
 
   return (
     <Box sx={styles.container}>
