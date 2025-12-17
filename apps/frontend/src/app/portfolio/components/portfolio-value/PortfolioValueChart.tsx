@@ -48,7 +48,7 @@ const PortfolioValueChart = ({
 
   // Transform API data to chart format (chart-specific formatting, using API types directly)
   const chartData = useMemo<PortfolioChartDataPoint[]>(() => {
-    if (!apiData || apiData.length === 0) {
+    if (!apiData || !Array.isArray(apiData) || apiData.length === 0) {
       return [];
     }
     return transformTo90DaysChartData(apiData, eventsData);
@@ -62,10 +62,10 @@ const PortfolioValueChart = ({
       .filter((v) => v !== undefined && v !== null && !isNaN(v)) as number[];
     const benchmarkValues = showBenchmark
       ? (chartData
-          .map((d) => d.benchmark)
-          .filter(
-            (v) => v !== undefined && v !== null && !isNaN(v)
-          ) as number[])
+        .map((d) => d.benchmark)
+        .filter(
+          (v) => v !== undefined && v !== null && !isNaN(v)
+        ) as number[])
       : [];
     const allValues = [...portfolioValues, ...benchmarkValues];
 

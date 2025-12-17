@@ -29,7 +29,7 @@ const NavigationTab = () => {
 
   // Get ticker for stock_id: 1 (default stock)
   const defaultStockTicker = useMemo(() => {
-    if (!portfolioStocks || portfolioStocks.length === 0) {
+    if (!portfolioStocks || !Array.isArray(portfolioStocks) || portfolioStocks.length === 0) {
       return null;
     }
     // Find stock with stock_id: 1, or fallback to first stock sorted by stock_id

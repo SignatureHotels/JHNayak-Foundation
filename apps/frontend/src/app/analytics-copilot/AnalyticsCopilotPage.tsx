@@ -7,6 +7,7 @@ import { useAnalyticsCopilotPageStyles } from './AnalyticsCopilotPage.styles';
 import { useSearchParams } from 'react-router';
 import { useMemo } from 'react';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useResearchCopilotChat } from '../../api-hooks/research-copilot/useResearchCopilotChat';
 
 // Lazy load main components
 const ResearchSummary = lazy(
@@ -36,6 +37,12 @@ const AnalyticsCopilotPage = () => {
     return stock?.stock_id ?? 1; // Default to 1 if stock not found
   }, [ticker, portfolioStocks]);
 
+  // Use the chat hook to get messages and handlers
+  const { messages, sendMessage, isLoading } = useResearchCopilotChat(
+    'stock',
+    stockId
+  );
+
   return (
     <Box sx={styles.pageContainer}>
       <CommonContainer>
@@ -53,7 +60,13 @@ const AnalyticsCopilotPage = () => {
               <Box sx={styles.rightContainer}>
                 <Box sx={styles.componentWrapper}>
                   <Suspense fallback={<LoadingFallbackComponents />}>
-                    <Copilot mode="stock" stockId={stockId} />
+                    <Copilot
+                      mode="stock"
+                      stockId={stockId}
+                      messages={messages}
+                      sendMessage={sendMessage}
+                      isLoading={isLoading}
+                    />
                   </Suspense>
                 </Box>
               </Box>

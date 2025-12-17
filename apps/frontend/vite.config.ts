@@ -8,14 +8,7 @@ export default defineConfig(() => ({
   server: {
     port: 3000,
     host: 'localhost',
-    proxy: {
-      '/external-api': {
-        target: 'https://drippily-methoxy-yamileth.ngrok-free.dev/api/v1',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/external-api/, ''),
-        secure: false,
-      },
-    },
+    proxy: {},
   },
   preview: {
     port: 3000,

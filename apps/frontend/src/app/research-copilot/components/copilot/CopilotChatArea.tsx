@@ -9,7 +9,7 @@ interface CopilotChatAreaProps {
   isLoading?: boolean;
 }
 
-const CopilotChatArea = ({ messages, isLoading }: CopilotChatAreaProps) => {
+const CopilotChatArea = ({ messages = [], isLoading }: CopilotChatAreaProps) => {
   const styles = useCopilotChatAreaStyles();
   const bottomRef = useRef<HTMLDivElement>(null);
 
