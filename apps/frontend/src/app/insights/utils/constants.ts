@@ -90,10 +90,10 @@ export const ChartConfig = {
     THRESHOLD_PERCENT: 40.0,
     THRESHOLD_LEFT_AXIS: 5.2, // Maps 40% to ~5.2 on left axis
     // Colors
-    FOREX_COLOR: themeColors.lightBlue, // Blue
-    HSI_COLOR: themeColors.white, // White
-    PEER_COLOR: themeColors.warning, // Orange
-    MARKET_INDEX_COLOR: '#9C27B0', // Purple (chart-specific, not in theme)
+    FOREX_COLOR: '#00E5FF', // Cyan Accent
+    HSI_COLOR: '#FFD600', // Yellow Accent (Benchmark)
+    PEER_COLOR: '#00E676', // Green Accent
+    MARKET_INDEX_COLOR: '#AA00FF', // Purple Accent
     THRESHOLD_LINE_COLOR: themeColors.warning, // Orange
     SHADED_AREA_COLOR: alpha(themeColors.lightBlue, 0.2), // Light blue with opacity
     GRID_LINE_COLOR: alpha(themeColors.white, 0.08),

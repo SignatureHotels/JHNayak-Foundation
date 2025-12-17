@@ -94,6 +94,12 @@ const downsampleWithBuckets = (
     } else {
       curr.forexChange = undefined;
     }
+
+    if (curr.marketIndex !== undefined && prev?.marketIndex !== undefined) {
+      curr.marketIndexChange = curr.marketIndex - prev.marketIndex;
+    } else {
+      curr.marketIndexChange = undefined;
+    }
   }
 
   return result;

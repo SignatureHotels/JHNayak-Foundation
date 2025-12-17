@@ -6,11 +6,13 @@ export interface PriceChartPoint {
   peer?: number;
   benchmark?: number;
   forex?: number;
+  marketIndex?: number;
   volume?: number;
   stockChange?: number;
   peerChange?: number;
   benchmarkChange?: number;
   forexChange?: number;
+  marketIndexChange?: number;
 }
 
 type HistoricalSeries = Array<{ date: string; close?: number | string | null; volume?: number | string | null }>;
@@ -55,9 +57,13 @@ const getRecordAt = (records: RealTimePriceRecord[] | undefined, date: Date) => 
 export const transformRealtimeToChart = (
   bySymbol: Record<string, RealTimePriceRecord[]>,
   meta: StockChartMetadata,
-  limitMinutes = 120
+  limitMinutes = 120,
+  marketIndexTicker?: string
 ): PriceChartPoint[] => {
-  const seriesMap = buildSeriesMap(bySymbol, meta);
+  const seriesMap = {
+    ...buildSeriesMap(bySymbol, meta),
+    marketIndex: marketIndexTicker ? bySymbol[marketIndexTicker] : undefined,
+  };
   const timestamps = collectTimestamps(seriesMap);
 
   // Keep only the latest N minutes
@@ -75,6 +81,7 @@ export const transformRealtimeToChart = (
     const peer = getValueAt(seriesMap.peer, t);
     const benchmark = getValueAt(seriesMap.benchmark, t);
     const forex = getValueAt(seriesMap.forex, t);
+    const marketIndex = getValueAt(seriesMap.marketIndex, t);
 
     const point: PriceChartPoint = {
       time: t,
@@ -82,6 +89,7 @@ export const transformRealtimeToChart = (
       peer,
       benchmark,
       forex,
+      marketIndex,
       volume: stockRecord?.volume,
       stockChange:
         stock !== undefined && prev.stock !== undefined ? stock - prev.stock : undefined,
@@ -92,9 +100,11 @@ export const transformRealtimeToChart = (
           : undefined,
       forexChange:
         forex !== undefined && prev.forex !== undefined ? forex - prev.forex : undefined,
+      marketIndexChange:
+        marketIndex !== undefined && prev.marketIndex !== undefined ? marketIndex - prev.marketIndex : undefined,
     };
 
-    prev = { stock, peer, benchmark, forex };
+    prev = { stock, peer, benchmark, forex, marketIndex };
     return point;
   });
 };
@@ -102,18 +112,21 @@ export const transformRealtimeToChart = (
 export const transformHistoricalEodToChart = (
   bySymbol: Record<string, HistoricalSeries | undefined>,
   meta: StockChartMetadata,
-  startDate?: Date
+  startDate?: Date,
+  marketIndexTicker?: string
 ): PriceChartPoint[] => {
   const seriesMap: {
     stock?: HistoricalSeries;
     peer?: HistoricalSeries;
     benchmark?: HistoricalSeries;
     forex?: HistoricalSeries;
+    marketIndex?: HistoricalSeries;
   } = {
     stock: bySymbol[meta.stock_ticker],
     peer: bySymbol[meta.peer_ticker],
     benchmark: bySymbol[meta.benchmark_ticker],
     forex: meta.forex_pairs?.[0] ? bySymbol[meta.forex_pairs[0]] : undefined,
+    marketIndex: marketIndexTicker ? bySymbol[marketIndexTicker] : undefined,
   };
 
   // Cap at today to ensure we only show data from NOW backwards
@@ -169,6 +182,7 @@ export const transformHistoricalEodToChart = (
   const benchmarkMap = toMap(bySymbol[meta.benchmark_ticker]);
   const forexMap =
     meta.forex_pairs?.[0] ? toMap(bySymbol[meta.forex_pairs[0]]) : undefined;
+  const marketIndexMap = marketIndexTicker ? toMap(bySymbol[marketIndexTicker]) : undefined;
 
   let prev: Partial<PriceChartPoint> = {};
 
@@ -178,6 +192,7 @@ export const transformHistoricalEodToChart = (
     const peerData = peerMap.get(t);
     const benchmarkData = benchmarkMap.get(t);
     const forexData = forexMap?.get(t);
+    const marketIndexData = marketIndexMap?.get(t);
 
     const point: PriceChartPoint = {
       time: d,
@@ -185,6 +200,7 @@ export const transformHistoricalEodToChart = (
       peer: peerData?.close,
       benchmark: benchmarkData?.close,
       forex: forexData?.close,
+      marketIndex: marketIndexData?.close,
       volume: stockData?.volume || 0,
       stockChange:
         stockData?.close !== undefined && prev.stock !== undefined ? stockData.close - prev.stock : undefined,
@@ -195,9 +211,11 @@ export const transformHistoricalEodToChart = (
           : undefined,
       forexChange:
         forexData?.close !== undefined && prev.forex !== undefined ? forexData.close - prev.forex : undefined,
+      marketIndexChange:
+        marketIndexData?.close !== undefined && prev.marketIndex !== undefined ? marketIndexData.close - prev.marketIndex : undefined,
     };
 
-    prev = { stock: stockData?.close, peer: peerData?.close, benchmark: benchmarkData?.close, forex: forexData?.close };
+    prev = { stock: stockData?.close, peer: peerData?.close, benchmark: benchmarkData?.close, forex: forexData?.close, marketIndex: marketIndexData?.close };
     return point;
   });
 };
