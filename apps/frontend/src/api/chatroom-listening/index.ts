@@ -63,10 +63,15 @@ export const chatroomListeningQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getChatroomStocksNewsChat(apiClient, stockId),
   }),
-  stocksChatSentiments: (stockId: number) => ({
-    queryKey:
-      CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_CHAT_SENTIMENTS(stockId),
+  stocksChatSentiments: (
+    stockId: number,
+    filters?: { startDate?: string; endDate?: string }
+  ) => ({
+    queryKey: CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_CHAT_SENTIMENTS(
+      stockId,
+      filters
+    ),
     queryFn: (apiClient: AxiosInstance) =>
-      getChatroomStocksChatSentiments(apiClient, stockId),
+      getChatroomStocksChatSentiments(apiClient, stockId, filters),
   }),
 };

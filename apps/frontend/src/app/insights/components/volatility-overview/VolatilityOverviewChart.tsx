@@ -4,8 +4,9 @@ import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { format } from 'date-fns';
 import { ChartConfig, ChartLabels } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
-import { formatPercentage, formatPercentageFromDecimal } from '../../../../utils';
+import { formatPercentageFromDecimal } from '../../../../utils';
 import { SectionHeader } from '../../../../components/section-header';
 import { VolatilityChartHeader, VolatilityChartLegend } from './';
 import { useVolatilityOverviewChartStyles } from './VolatilityOverviewChart.styles';
@@ -13,7 +14,7 @@ import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listen
 import { subDays, startOfDay } from 'date-fns';
 import { buildVolatilityChartPoints } from '../../utils/volatility-chart-transforms';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
-import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+
 import { useStocksPriceVolatility } from '../../../../api-hooks/insights/useStocksPriceVolatility';
 
 interface VolatilityOverviewChartProps {
@@ -39,7 +40,7 @@ const VolatilityOverviewChart = ({
 
   // Metadata for symbol (optional ticker-based)
   const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
-  const symbol = chartMeta?.stock_ticker;
+
   const localCurrency = chartMeta?.local_currency;
 
   // Instrument price volatility (use instrumentId = stockId unless specified)
@@ -74,50 +75,27 @@ const VolatilityOverviewChart = ({
     return Number.isNaN(candidate.getTime()) ? today : candidate;
   }, [activePeriod]);
 
-  // Fetch price history aligned to volatility window
-  const startDateParam = useMemo(() => {
-    return Number.isNaN(historyStartDate.getTime())
-      ? undefined
-      : historyStartDate.toISOString();
-  }, [historyStartDate]);
 
+
+  // Calculate date range for API filter
+  const dateFilters = useMemo(() => {
+    let days = 30;
+    if (activePeriod === '60D') days = 60;
+    if (activePeriod === '90D') days = 90;
+    // Add 15 days buffer for chart start smoothness
+    const start = subDays(new Date(), days + 15);
+    return {
+      startDate: format(start, 'yyyy-MM-dd'),
+      endDate: format(new Date(), 'yyyy-MM-dd'),
+    };
+  }, [activePeriod]);
+
+  // Stocks Price Data History (using stockId)
   const {
     data: priceHistory = [],
     isLoading: isLoadingPrice,
     isError: isErrorPrice,
-  } = useStocksPriceDataHistory(
-    stockId,
-    startDateParam ? { startDate: startDateParam } : undefined,
-    !!stockId
-  );
-
-  // Historical EOD via symbol when available (fallback to priceHistory)
-  const eodDays = useMemo(() => {
-    const diff =
-      (startOfDay(new Date()).getTime() - historyStartDate.getTime()) /
-      (24 * 60 * 60 * 1000);
-    return Math.max(1, Math.ceil(diff));
-  }, [historyStartDate]);
-
-  const {
-    data: eodBySymbol = {},
-    isLoading: isLoadingEod,
-    isError: isErrorEod,
-  } = useHistoricalPriceEod(
-    symbol ? [symbol] : [],
-    symbol ? eodDays : undefined,
-    Boolean(symbol)
-  );
-
-  const priceHistoryFromEod = useMemo(() => {
-    if (!symbol) return [];
-    const rows = eodBySymbol[symbol];
-    if (!Array.isArray(rows)) return [];
-    return rows.map((r) => ({
-      captured_at: `${r.date}T00:00:00Z`,
-      price_local_curr: r.close,
-    }));
-  }, [eodBySymbol, symbol]);
+  } = useStocksPriceDataHistory(stockId, undefined, !!stockId);
 
   const instrumentVolForChart: {
     calc_date?: string;
@@ -126,6 +104,10 @@ const VolatilityOverviewChart = ({
     stock_id?: number;
     local_currency?: string;
   }[] = useMemo(() => {
+    // We do NOT filter volatility here by date strictly, 
+    // we let buildVolatilityChartPoints handle merging.
+    // But for efficiency we can keep it. 
+    // IMPORTANT: The chart should show data from historyStartDate.
     const windowStart = historyStartDate;
     return filteredStocksVol
       .filter((v) => {
@@ -152,16 +134,34 @@ const VolatilityOverviewChart = ({
   }, [filteredStocksVol, historyStartDate]);
 
   // Build chart points combining price history and selected instrument vol period
+  // Build chart points combining price history and selected instrument vol period
   const chartData = useMemo(() => {
     const periods = activePeriod ? [activePeriod] : [];
-    const sourceHistory =
-      priceHistoryFromEod.length > 0 ? priceHistoryFromEod : priceHistory;
-    return buildVolatilityChartPoints(
+
+    console.log('[VolatilityOverviewChart] Building points', {
+      source: 'useStocksPriceDataHistory',
+      historyLen: priceHistory.length,
+      volLen: instrumentVolForChart.length,
+      firstPrice: priceHistory[0],
+      lastPrice: priceHistory[priceHistory.length - 1]
+    });
+
+    const points = buildVolatilityChartPoints(
       instrumentVolForChart,
-      sourceHistory,
+      priceHistory,
       periods
     );
-  }, [priceHistory, priceHistoryFromEod, instrumentVolForChart, activePeriod]);
+
+    // Filter points to match the active period explicitly
+    // This ensures X-axis is "30 days" even if we fetched extra for buffer
+    return points.filter((p) => p.time.getTime() >= historyStartDate.getTime());
+  }, [
+    priceHistory,
+    instrumentVolForChart,
+    activePeriod,
+    historyStartDate,
+  ]);
+
 
   // Compute axis ranges
   const priceValues = chartData
@@ -195,31 +195,14 @@ const VolatilityOverviewChart = ({
   const volPad = (volMax - volMin || Math.abs(volMax) || 1) * 0.05;
 
   const isLoading =
-    isLoadingInstVol || (symbol ? isLoadingEod : isLoadingPrice);
-  const hasError = isErrorInstVol || (symbol ? isErrorEod : isErrorPrice);
+    isLoadingInstVol || isLoadingPrice;
+  const hasError = isErrorInstVol || isErrorPrice;
   const hasData = chartData.length > 0;
 
   // Build ECharts options
+  // Build ECharts options
+  // Build ECharts options
   const chartOptions = useMemo(() => {
-    const xData = chartData.map((p) =>
-      p.time ? format(new Date(p.time), 'MMM dd') : ''
-    );
-
-    type VolKey = 'volatility30Days' | 'volatility60Days' | 'volatility90Days';
-
-    const priceSeries = chartData.map((p) => [
-      p.time ? format(new Date(p.time), 'MMM dd') : '',
-      p.price ?? null,
-    ]);
-
-    const getVolValue = (
-      p: (typeof chartData)[number],
-      k: VolKey
-    ): number | null => {
-      const v = (p as unknown as Record<VolKey, number | null | undefined>)[k];
-      return v ?? null;
-    };
-
     // Determine color based on active period
     let activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR; // Default
     if (show60Days) {
@@ -228,92 +211,12 @@ const VolatilityOverviewChart = ({
       activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR;
     }
 
-    const buildArea = () => ({
-      color: {
-        type: 'linear' as const,
-        x: 0,
-        y: 0,
-        x2: 0,
-        y2: 1,
-        colorStops: [
-          { offset: 0, color: `${activeColor}66` }, // 40% opacity
-          { offset: 1, color: `${activeColor}00` }, // 0% opacity
-        ],
-      },
-    });
-
-    const series: EChartsOption['series'] = [
-      {
-        name: 'Price',
-        type: 'line',
-        data: priceSeries,
-        smooth: true,
-        yAxisIndex: 0,
-        showSymbol: false,
-        symbol: 'circle',
-        symbolSize: 0,
-        lineStyle: {
-          color: ChartConfig.VOLATILITY_CHART.PRICE_COLOR,
-          width: 2,
-        },
-        itemStyle: {
-          color: ChartConfig.VOLATILITY_CHART.PRICE_COLOR,
-          borderColor: '#fff',
-          borderWidth: 1,
-        },
-        emphasis: {
-          focus: 'series',
-          scale: true,
-        },
-      },
-    ];
-
-    // Single volatility series (no duplicate instrument series)
-    if (show30Days || show60Days || show90Days) {
-      type VolKey =
-        | 'volatility30Days'
-        | 'volatility60Days'
-        | 'volatility90Days';
-      const key: VolKey = show30Days
-        ? 'volatility30Days'
-        : show60Days
-          ? 'volatility60Days'
-          : 'volatility90Days';
-
-      series.push({
-        name: 'Volatility',
-        type: 'line',
-        data: chartData.map((p) => [
-          p.time ? format(new Date(p.time), 'MMM dd') : '',
-          getVolValue(p, key),
-        ]),
-        smooth: true,
-        yAxisIndex: 1,
-        showSymbol: false,
-        symbol: 'circle',
-        symbolSize: 0,
-        lineStyle: {
-          color: activeColor,
-          width: 2,
-        },
-        itemStyle: {
-          color: activeColor,
-          borderColor: '#fff',
-          borderWidth: 1,
-        },
-        areaStyle: buildArea(),
-        emphasis: {
-          focus: 'series',
-          scale: true,
-        },
-      });
-    }
-
     const option: EChartsOption = {
       backgroundColor: 'transparent',
       animation: true,
       animationDuration: 1200,
       animationEasing: 'cubicOut',
+
       grid: {
         left: '3%',
         right: '4%',
@@ -321,6 +224,7 @@ const VolatilityOverviewChart = ({
         bottom: '8%',
         containLabel: true,
       },
+
       tooltip: {
         trigger: 'axis',
         backgroundColor: 'rgba(0,0,0,0.8)',
@@ -342,21 +246,21 @@ const VolatilityOverviewChart = ({
           },
         },
         formatter: (params: unknown) => {
-          if (!Array.isArray(params)) return '';
+          if (!Array.isArray(params) || !params.length) return '';
           const typed = params as Array<{
-            axisValueLabel?: string;
+            axisValue?: number;
             seriesName?: string;
-            value?: [string, number | null | undefined];
+            value?: [number, number | null | undefined];
           }>;
-          const date = typed[0]?.axisValueLabel || '';
+          const dateVal = typed[0]?.value?.[0];
+          const date = dateVal ? format(new Date(dateVal), 'MMM dd') : '';
           const lines = typed
             .map((p) => {
               const val = p.value?.[1];
               if (val === null || val === undefined) return null;
               if (p.seriesName === 'Price') {
-                return `${p.seriesName}: ${Number(val).toFixed(2)}`;
+                return `Price: ${Number(val).toFixed(2)}`;
               }
-              // Volatility is a ratio (0.35), so use formatPercentageFromDecimal (x100 -> 35%)
               return `${p.seriesName}: ${formatPercentageFromDecimal(Number(val))}`;
             })
             .filter(Boolean)
@@ -364,20 +268,15 @@ const VolatilityOverviewChart = ({
           return `${date}<br/>${lines}`;
         },
       },
+
       xAxis: {
-        type: 'category',
-        data: xData,
+        type: 'time',                 // 🔥 KEY FIX
+        boundaryGap: ['0%', '0%'],
+        min: historyStartDate.getTime(),
         axisLabel: {
           color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
-          fontSize:
-            typeof theme.typography.body2.fontSize === 'number'
-              ? theme.typography.body2.fontSize
-              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
-        },
-        axisLine: {
-          lineStyle: {
-            color: ChartConfig.VOLATILITY_CHART.GRID_LINE_COLOR,
-          },
+          hideOverlap: true,
+          formatter: (value: number) => format(new Date(value), 'MMM dd'),
         },
         splitLine: {
           show: true,
@@ -387,17 +286,17 @@ const VolatilityOverviewChart = ({
           },
         },
       },
+
       yAxis: [
         {
           type: 'value',
           position: 'left',
           min: leftMin,
           max: leftMax,
-          splitNumber: 4, // Reduce grid density
+          splitNumber: 4,
           axisLabel: {
             color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
-            formatter: (value: number) =>
-              typeof value === 'number' ? value.toFixed(1) : `${value}`,
+            formatter: (v: number) => v.toFixed(1),
           },
           splitLine: {
             lineStyle: {
@@ -411,18 +310,80 @@ const VolatilityOverviewChart = ({
           position: 'right',
           min: activeVolKeys.length ? volMin - volPad : undefined,
           max: activeVolKeys.length ? volMax + volPad : undefined,
-          splitNumber: 4, // Align with left axis
+          splitNumber: 4,
           axisLabel: {
             color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
-            // Volatility is raw ratio (0.35), format as % (35%)
-            formatter: (value: number) => formatPercentageFromDecimal(value, 0),
+            formatter: (v: number) => formatPercentageFromDecimal(v, 0),
           },
           splitLine: {
             show: false,
           },
         },
       ],
-      series,
+
+      series: [
+        {
+          name: 'Price',
+          type: 'line',
+          smooth: true,
+          showSymbol: false,
+          connectNulls: true,          // 🔥 Important
+          yAxisIndex: 0,
+          lineStyle: {
+            color: themeColors.white,
+            width: 2,
+          },
+          data: chartData.map((p) => [
+            p.time.getTime(),          // 🔥 timestamp, NOT string
+            p.price ?? null,
+          ]),
+          z: 10,
+        },
+
+        ...(show30Days || show60Days || show90Days
+          ? [
+            {
+              name: 'Volatility',
+              type: 'line',
+              smooth: true,
+              showSymbol: false,
+              connectNulls: true,
+              yAxisIndex: 1,
+              lineStyle: {
+                color: show30Days
+                  ? ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR
+                  : show60Days
+                    ? ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR
+                    : ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR,
+                width: 2,
+              },
+              areaStyle: {
+                opacity: 0.2,
+                color: {
+                  type: 'linear' as const,
+                  x: 0,
+                  y: 0,
+                  x2: 0,
+                  y2: 1,
+                  colorStops: [
+                    { offset: 0, color: `${activeColor}66` },
+                    { offset: 1, color: `${activeColor}00` },
+                  ],
+                },
+              },
+              data: chartData.map((p) => [
+                p.time.getTime(),
+                show30Days
+                  ? p.volatility30Days
+                  : show60Days
+                    ? p.volatility60Days
+                    : p.volatility90Days,
+              ]),
+              z: 1,
+            } as EChartsOption['series'],
+          ]
+          : []),
+      ] as EChartsOption['series'],
     };
 
     return option;

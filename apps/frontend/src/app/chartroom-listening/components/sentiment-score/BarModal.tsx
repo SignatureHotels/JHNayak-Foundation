@@ -43,22 +43,23 @@ const BarModal = ({ open, onClose, onLike, onDislike, timestamp }: BarModalProps
     >
       <CardLayout
         variant="black"
-        sx={styles.barModalContent}
       >
-        <Button
-          onClick={handleLike}
-          sx={styles.barModalButton}
-          variant="text"
-        >
-          Likes
-        </Button>
-        <Button
-          onClick={handleDislike}
-          sx={styles.barModalButton}
-          variant="text"
-        >
-          Dislikes
-        </Button>
+        <Box sx={styles.barModalContent}>
+          <Button
+            onClick={handleLike}
+            sx={styles.barModalButton}
+            variant="text"
+          >
+            Likes
+          </Button>
+          <Button
+            onClick={handleDislike}
+            sx={styles.barModalButton}
+            variant="text"
+          >
+            Dislikes
+          </Button>
+        </Box>
       </CardLayout>
     </Dialog>
   );

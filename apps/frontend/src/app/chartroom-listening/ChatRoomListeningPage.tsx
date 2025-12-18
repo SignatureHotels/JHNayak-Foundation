@@ -34,10 +34,14 @@ const ChartRoomListeningPage = () => {
     countries: string[];
     platforms: string[];
     chatRooms: string[];
+    searchQuery?: string;
+    searchTags?: string[];
   }>({
     countries: [],
     platforms: [],
     chatRooms: [],
+    searchQuery: '',
+    searchTags: [],
   });
 
   // State for bar filter (from SentimentChart bar clicks)
@@ -85,6 +89,21 @@ const ChartRoomListeningPage = () => {
     setBarFilterState({ date: null, filterType: null });
   }, []);
 
+  // State for data lookback window (default 90 days)
+  const [lookbackDate, setLookbackDate] = useState<Date>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 90);
+    return d;
+  });
+
+  const handleLoadMore = useCallback(() => {
+    setLookbackDate((prev) => {
+      const newDate = new Date(prev);
+      newDate.setDate(newDate.getDate() - 90);
+      return newDate;
+    });
+  }, []);
+
   return (
     <Box sx={styles.pageContainer}>
       <CommonContainer>
@@ -95,6 +114,7 @@ const ChartRoomListeningPage = () => {
               <ChartRoomFilters
                 onFiltersChange={setActiveFilters}
                 stockId={stockId}
+                startDate={lookbackDate.toISOString()}
               />
             </Suspense>
             <Box sx={styles.rightContent}>
@@ -123,6 +143,8 @@ const ChartRoomListeningPage = () => {
                         onClearBarFilter={handleClearBarFilter}
                         activeFilters={activeFilters}
                         stockId={stockId}
+                        startDate={lookbackDate.toISOString()}
+                        onLoadMore={handleLoadMore}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>

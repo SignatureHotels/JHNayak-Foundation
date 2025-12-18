@@ -1,4 +1,4 @@
-import { Box, Typography, Chip, TextField, IconButton } from '@mui/material';
+import { Box, Typography, Chip, TextField, IconButton, Autocomplete } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_LABELS, COMPONENT_ICONS } from '../../utils/constants';
 import { useDedicatedSearchSectionStyles } from './ChatRoomFilters.styles';
@@ -8,6 +8,9 @@ interface DedicatedSearchSectionProps {
   onSearchChange: (value: string) => void;
   searchTags: string[];
   onRemoveTag: (tag: string) => void;
+  onSearchSubmit: () => void;
+  options?: { id: string; label: string; type: string }[];
+  onOptionSelect?: (option: { id: string; label: string; type: string }) => void;
 }
 
 const DedicatedSearchSection = ({
@@ -15,17 +18,17 @@ const DedicatedSearchSection = ({
   onSearchChange,
   searchTags,
   onRemoveTag,
+  onSearchSubmit,
+  options = [],
+  onOptionSelect,
 }: DedicatedSearchSectionProps) => {
   const styles = useDedicatedSearchSectionStyles();
 
-  const handleSearchSubmit = () => {
-    // Handle search submit if needed
-    // TODO: Implement search submit functionality
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Enter') {
-      handleSearchSubmit();
+      // Prevent default to avoid form submission if wrapped
+      e.preventDefault();
+      onSearchSubmit();
     }
   };
 
@@ -39,24 +42,42 @@ const DedicatedSearchSection = ({
           <Box sx={styles.searchIcon}>
             <Icon path={COMPONENT_ICONS.MAGNIFY} size={1} />
           </Box>
-          <TextField
-            placeholder={COMPONENT_LABELS.SEARCH}
-            value={searchValue}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-              onSearchChange(e.target.value)
+          <Autocomplete
+            freeSolo
+            options={options}
+            getOptionLabel={(option) =>
+              typeof option === 'string' ? option : option.label
             }
-            onKeyDown={handleKeyDown}
-            variant="standard"
-            fullWidth
-            sx={styles.searchInput}
-            slotProps={{
-              input: {
-                disableUnderline: true,
-              },
+            value={searchValue}
+            inputValue={searchValue}
+            onInputChange={(_, newInputValue) => {
+              onSearchChange(newInputValue);
             }}
+            onChange={(_, newValue) => {
+              if (typeof newValue === 'object' && newValue !== null) {
+                if (onOptionSelect) onOptionSelect(newValue);
+              }
+            }}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                placeholder={COMPONENT_LABELS.SEARCH}
+                onKeyDown={handleKeyDown}
+                variant="standard"
+                fullWidth
+                sx={styles.searchInput}
+                slotProps={{
+                  input: {
+                    ...params.InputProps,
+                    disableUnderline: true,
+                  },
+                }}
+              />
+            )}
+            sx={{ width: '100%', '& .MuiAutocomplete-inputRoot': { padding: 0 } }}
           />
           <IconButton
-            onClick={handleSearchSubmit}
+            onClick={onSearchSubmit}
             sx={styles.searchButton}
             size="small"
           >

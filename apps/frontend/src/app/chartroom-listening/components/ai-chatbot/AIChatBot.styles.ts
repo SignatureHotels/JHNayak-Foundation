@@ -72,7 +72,71 @@ export const useAIChartBotHeaderStyles = () => {
       color: themeColors.white,
       // fontSize and fontWeight handled by Typography variant="h6"
       lineHeight: 1.5,
+      flex: 1,
     },
+    fullscreenButton: {
+      color: themeColors.white,
+      padding: theme.spacing(0.5),
+      '&:hover': {
+        ...commonStyles.backgroundColor(themeColors.grey1),
+      },
+    }
+  };
+};
+
+export const useAIChartBotModalStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+
+  return {
+    dialog: {
+      '& .MuiBackdrop-root': {
+        backgroundColor: alpha(themeColors.black, 0.8),
+        backdropFilter: 'blur(4px)',
+      },
+    },
+    dialogPaper: {
+      backgroundColor: 'transparent',
+      boxShadow: 'none',
+      backgroundImage: 'none',
+      height: '80vh',
+      maxHeight: '800px',
+    },
+    container: {
+      ...commonStyles.flexColumnGap(0),
+      width: '100%',
+      height: '100%',
+      ...commonStyles.backgroundColor(themeColors.black),
+      padding: 0,
+      ...commonStyles.borderRadius(1.5),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      overflow: 'hidden',
+      '& > div': {
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+      },
+    },
+    header: {
+      position: 'relative' as const,
+      display: 'flex',
+      alignItems: 'center',
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      '& > div': {
+        borderBottom: 'none', // Remove border from inner header
+        flex: 1,
+      }
+    },
+    closeButton: {
+      position: 'absolute' as const,
+      right: theme.spacing(2),
+      top: '50%',
+      transform: 'translateY(-50%)',
+      color: themeColors.white,
+      '&:hover': {
+        ...commonStyles.backgroundColor(themeColors.grey1),
+      },
+    }
   };
 };
 

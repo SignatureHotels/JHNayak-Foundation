@@ -24,8 +24,12 @@ interface ActiveChartBoxProps {
     countries: string[];
     platforms: string[];
     chatRooms: string[];
+    searchQuery?: string;
+    searchTags?: string[];
   };
   stockId: number;
+  startDate?: string;
+  onLoadMore?: () => void;
 }
 
 const ActiveChartBox = ({
@@ -34,6 +38,8 @@ const ActiveChartBox = ({
   onClearBarFilter,
   activeFilters,
   stockId,
+  startDate,
+  onLoadMore,
 }: ActiveChartBoxProps) => {
   const styles = useActiveChartBoxStyles();
 
@@ -55,7 +61,7 @@ const ActiveChartBox = ({
 
   // Fetch chat sentiments from API
   const { data: chatMessages = [], isLoading } =
-    useChatroomStocksChatSentiments(stockId);
+    useChatroomStocksChatSentiments(stockId, { startDate });
 
   const handleFilterSelect = useCallback(
     (value: string) => {
@@ -118,7 +124,64 @@ const ActiveChartBox = ({
       }
     }
 
-    // Priority 2: Bar filter (from SentimentChart bar clicks)
+    // Priority 2: Dedicated Search Filter
+    if (activeFilters) {
+      const { searchQuery, searchTags } = activeFilters;
+
+      // Filter by Search Query
+      if (searchQuery) {
+        const lowerQuery = searchQuery.toLowerCase();
+        items = items.filter((m) => {
+          // Parse message text to check content
+          let content = '';
+          try {
+            if (m.message_text) {
+              if (typeof m.message_text === 'object') {
+                const parsed = m.message_text as { text_en?: string; lang?: string; content?: string };
+                content = parsed.text_en || parsed.content || '';
+              } else if (typeof m.message_text === 'string') {
+                const parsed = JSON.parse(m.message_text);
+                content = parsed.text_en || parsed.content || m.message_text;
+              }
+            }
+          } catch {
+            content = typeof m.message_text === 'string' ? m.message_text : '';
+          }
+
+          return content.toLowerCase().includes(lowerQuery) ||
+            (m.message_author || '').toLowerCase().includes(lowerQuery);
+        });
+      }
+
+      // Filter by Search Tags (Treat as additional OR keywords or required if selected)
+      // Assumption: If tags are present, message must match at least one tag? 
+      // Or tags are just "quick searches"?
+      // Let's treat valid tags as required filters for now to narrow down results.
+      if (searchTags && searchTags.length > 0) {
+        items = items.filter(m => {
+          // Simplified check: Does messge contain any of the tags?
+          let content = '';
+          try {
+            // ... (same parsing logic, or we can pre-parse items map)
+            if (m.message_text) {
+              if (typeof m.message_text === 'object') {
+                const parsed = m.message_text as { text_en?: string; lang?: string; content?: string };
+                content = parsed.text_en || parsed.content || '';
+              } else if (typeof m.message_text === 'string') {
+                const parsed = JSON.parse(m.message_text);
+                content = parsed.text_en || parsed.content || m.message_text;
+              }
+            }
+          } catch {
+            content = typeof m.message_text === 'string' ? m.message_text : '';
+          }
+          const lowerContent = content.toLowerCase();
+          return searchTags.some(tag => lowerContent.includes(tag.toLowerCase()));
+        });
+      }
+    }
+
+    // Priority 3: Bar filter (from SentimentChart bar clicks)
     if (barFilterDate && barFilterType) {
       // Normalize bar filter date to start of day for comparison
       const filterDate = new Date(barFilterDate);

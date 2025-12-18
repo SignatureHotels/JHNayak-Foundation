@@ -1,14 +1,13 @@
-import { useMemo, useState } from 'react';
-import { Box, Typography, useTheme } from '@mui/material';
-import { AgCharts } from 'ag-charts-react';
-import { AgCartesianChartOptions } from 'ag-charts-community';
+import { useMemo } from 'react';
+import { Box, useTheme, alpha } from '@mui/material';
+import ReactECharts from 'echarts-for-react';
+import type { EChartsOption } from 'echarts';
 import { ChartConfig } from '../../utils/constants';
+import { themeColors } from '../../../../theme/palette';
 import { useCasualityChartStyles } from './CasualityChart.styles';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
 import { subDays, startOfDay, format } from 'date-fns';
-import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
-import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 
 interface CasualityChartProps {
   stockId: number;
@@ -17,9 +16,6 @@ interface CasualityChartProps {
 const CasualityChart = ({ stockId }: CasualityChartProps) => {
   const theme = useTheme();
   const styles = useCasualityChartStyles();
-  const [selectedEventTime, setSelectedEventTime] = useState<number | null>(null);
-  const showPrice = true;
-  const showEvents = true;
 
   const startDateIso = useMemo(
     () => subDays(startOfDay(new Date()), 90).toISOString(),
@@ -36,26 +32,6 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
     !!stockId
   );
 
-  // Ticker metadata -> symbol for EOD path
-  const { data: chartMeta } = useStockChartMetadata(String(stockId), !!stockId);
-  const symbol = chartMeta?.stock_ticker;
-
-  const {
-    data: eodBySymbol = {},
-    isLoading: eodLoading,
-    isError: eodError,
-  } = useHistoricalPriceEod(symbol ? [symbol] : [], 90, Boolean(symbol));
-
-  const priceHistoryFromEod = useMemo(() => {
-    if (!symbol) return [];
-    const rows = eodBySymbol[symbol];
-    if (!Array.isArray(rows)) return [];
-    return rows.map((r) => ({
-      captured_at: `${r.date}T00:00:00Z`,
-      price_local_curr: r.close,
-    }));
-  }, [eodBySymbol, symbol]);
-
   const {
     data: events = [],
     isLoading: eventsLoading,
@@ -63,21 +39,22 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
   } = useStocksEvents(stockId, !!stockId);
 
   const pricePoints = useMemo(() => {
-    const source =
-      symbol && priceHistoryFromEod.length > 0
-        ? priceHistoryFromEod
-        : priceHistory;
-    return source
-      .filter((p) => p.captured_at && p.price_local_curr != null)
-      .map((p) => ({
-        time: new Date(p.captured_at as string),
-        price:
-          typeof p.price_local_curr === 'number'
-            ? p.price_local_curr
-            : parseFloat(String(p.price_local_curr)) || 0,
-      }))
+    const startObj = new Date(startDateIso);
+    return priceHistory
+      .filter((p) => p.price_local_curr != null)
+      .map((p) => {
+        const dateStr = p.price_date ?? p.captured_at;
+        return {
+          time: new Date(dateStr as string),
+          price:
+            typeof p.price_local_curr === 'number'
+              ? p.price_local_curr
+              : parseFloat(String(p.price_local_curr)) || 0,
+        };
+      })
+      .filter((p) => !Number.isNaN(p.time.getTime()) && p.time >= startObj)
       .sort((a, b) => a.time.getTime() - b.time.getTime());
-  }, [priceHistory, priceHistoryFromEod, symbol]);
+  }, [priceHistory, startDateIso]);
 
   const eventMarkers = useMemo(() => {
     const startTs = new Date(startDateIso).getTime();
@@ -125,166 +102,153 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
     return grouped;
   }, [events, startDateIso]);
 
-  // Build series array based on visibility toggles
-  type ChartSeries = NonNullable<AgCartesianChartOptions['series']>;
-  const series: ChartSeries = [];
+  const chartOptions: EChartsOption = useMemo(() => {
+    if (pricePoints.length === 0) return {};
+    const minPrice = Math.min(...pricePoints.map((p) => p.price));
+    const maxPrice = Math.max(...pricePoints.map((p) => p.price));
+    const buffer = (maxPrice - minPrice) * 0.05 || 1;
+    const startTime = new Date(startDateIso).getTime();
 
-  if (showPrice) {
-    series.push({
-      type: 'line',
-      xKey: 'time',
-      yKey: 'price',
-      yName: 'Price',
-      stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_1_COLOR,
-      strokeWidth: 2,
-      marker: {
-        enabled: false,
+    return {
+      backgroundColor: 'transparent',
+      animation: true,
+      grid: {
+        top: 20,
+        right: 20,
+        bottom: 30,
+        left: 50,
+        containLabel: true,
       },
-      // Smooth curve for nicer flow
-      interpolation: { type: 'smooth' },
-    });
-  }
-
-
-
-  if (showEvents) {
-    const scatterSeries = {
-      type: 'scatter',
-      xKey: 'time',
-      yKey: 'price',
-      yName: 'Events',
-      stroke: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
-      // Flattened marker properties to fix warnings
-      size: 18,
-      strokeWidth: 2,
-      fill: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
       tooltip: {
-        enabled: true,
-        showArrow: true,
-        renderer: (params: any) => {
-          const group = params.datum;
-          if (!group) return '';
+        trigger: 'axis',
+        axisPointer: {
+          type: 'line',
+          lineStyle: {
+            color: themeColors.white,
+            width: 1,
+            type: 'solid',
+            opacity: 0.3,
+          },
+        },
+        backgroundColor: themeColors.black,
+        borderColor: alpha(themeColors.white, 0.1),
+        textStyle: { color: themeColors.white },
+        confine: false,
+        appendToBody: true,
+        extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; backdrop-filter: blur(4px); max-width: 320px; white-space: normal; z-index: 9999;',
+        formatter: (params: any) => {
+          if (!Array.isArray(params)) return '';
+          const date = new Date(params[0].axisValue);
+          const dateStr = format(date, 'MMM dd, yyyy');
+          let html = `<div style="font-weight:bold;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.2);padding-bottom:3px;">${dateStr}</div>`;
 
-          const dateStr = group.time
-            ? format(group.time as Date, 'MMM dd, yyyy')
-            : '';
+          params.forEach((p) => {
+            if (p.seriesName === 'Price') {
+              const val = p.value[1];
+              html += `<div>Price: ${Number(val).toFixed(2)}</div>`;
+            } else if (p.seriesName === 'Events') {
+              const data = p.data as any;
+              // Add a distinct header for events
+              html += `<div style="margin-top:5px;border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;font-style:italic;color:${ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR}">Events:</div>`;
 
-          let html = `<div style="max-width: 300px; white-space: normal;">`;
-          html += `<div style="font-weight: bold; margin-bottom: 5px; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 3px; font-size: 12px;">${dateStr}</div>`;
-
-          if (group.events && group.events.length > 0) {
-            group.events.forEach((e: any) => {
-              html += `<div style="margin-bottom: 4px; color: #ddd; font-size: 11px; line-height: 1.4; word-wrap: break-word;">• ${e.label}</div>`;
-            });
-          } else {
-            html += `<div style="color: #ddd; font-size: 11px;">${group.label || 'Event'
-              }</div>`;
-          }
-          html += `</div>`;
-
+              if (data.events && data.events.length > 0) {
+                data.events.forEach((e: any) => {
+                  html += `<div style="margin-top:2px;color:#ddd;font-size:11px;">• ${e.label}</div>`;
+                });
+              } else {
+                html += `<div style="margin-top:2px;color:#ddd;font-size:11px;">• ${data.label}</div>`;
+              }
+            }
+          });
           return html;
         },
       },
-
-      data: eventMarkers.map((group) => {
-        // align marker to nearest price in window (fallback to last)
-        const nearest =
-          pricePoints.find(
-            (p) =>
-              Math.abs(p.time.getTime() - group.time.getTime()) <
-              24 * 60 * 60 * 1000
-          ) || pricePoints[pricePoints.length - 1];
-        return {
-          time: group.time,
-          price: nearest ? nearest.price : undefined,
-          label: group.label,
-          description: group.description,
-          count: group.count,
-          events: group.events,
-        };
-      }),
-    } as unknown as ChartSeries[number];
-    series.push(scatterSeries);
-  }
-
-
-
-  const chartOptions: AgCartesianChartOptions = {
-    data: pricePoints,
-    series,
-    background: {
-      fill: 'transparent',
-    },
-    theme: 'ag-material-dark',
-    legend: {
-      enabled: false, // Custom legend below
-    },
-    axes: [
-      {
+      xAxis: {
         type: 'time',
-        position: 'bottom',
-        title: {
-          enabled: false,
-        },
-        label: {
+        boundaryGap: ['0%', '0%'],
+        min: startTime,
+        axisLabel: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
-          fontSize:
-            typeof theme.typography.body2.fontSize === 'number'
-              ? theme.typography.body2.fontSize
-              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
-          format: '%b %d',
+          formatter: (value: number) => format(new Date(value), 'MMM dd'),
+          hideOverlap: true,
         },
-        gridLine: {
-          style: [
-            {
-              stroke: ChartConfig.CASUALITY_CHART.GRID_LINE_COLOR,
-              lineDash: [4, 4],
-            },
-          ],
+        splitLine: {
+          show: true,
+          lineStyle: {
+            color: ChartConfig.CASUALITY_CHART.GRID_LINE_COLOR,
+            type: 'dashed',
+          },
         },
       },
-      {
-        type: 'number',
-        position: 'left',
-        title: {
-          enabled: false,
+      yAxis: {
+        type: 'value',
+        min: Math.floor(minPrice - buffer),
+        max: Math.ceil(maxPrice + buffer),
+        splitLine: {
+          show: true,
+          lineStyle: {
+            color: ChartConfig.CASUALITY_CHART.GRID_LINE_COLOR,
+            type: 'dashed',
+          },
         },
-        label: {
+        axisLabel: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
-          fontSize:
-            typeof theme.typography.body2.fontSize === 'number'
-              ? theme.typography.body2.fontSize
-              : parseInt(theme.typography.body2.fontSize || '14', 10) || 14,
-        },
-        nice: true,
-        gridLine: {
-          style: [
-            {
-              stroke: ChartConfig.CASUALITY_CHART.GRID_LINE_COLOR,
-              lineDash: [4, 4],
-            },
-          ],
         },
       },
-    ],
-    padding: {
-      top: 10,
-      right: 5,
-      bottom: 5,
-      left: 5,
-    },
-  };
+      series: [
+        {
+          name: 'Price',
+          type: 'line',
+          showSymbol: false,
+          smooth: true,
+          lineStyle: {
+            color: ChartConfig.CASUALITY_CHART.CAUSALITY_1_COLOR,
+            width: 2,
+          },
+          data: pricePoints.map((p) => [p.time.getTime(), p.price]),
+          z: 1,
+        },
+        {
+          name: 'Events',
+          type: 'scatter',
+          symbolSize: 12,
+          itemStyle: {
+            color: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
+            opacity: 0.9,
+          },
+          data: eventMarkers.map((group) => {
+            // Align marker explicitly to nearest price's TIME to ensure it sits ON the line vertex
+            const nearest = pricePoints.find(
+              (p) => Math.abs(p.time.getTime() - group.time.getTime()) < 24 * 60 * 60 * 1000
+            ) || pricePoints[pricePoints.length - 1];
+
+            const xVal = nearest ? nearest.time.getTime() : group.time.getTime();
+            const yVal = nearest ? nearest.price : 0;
+
+            return {
+              value: [xVal, yVal],
+              label: group.label,
+              description: group.description,
+              count: group.count,
+              events: group.events,
+            };
+          }),
+          z: 10,
+        },
+      ] as EChartsOption['series'],
+    };
+  }, [pricePoints, eventMarkers]);
 
   return (
     <Box sx={styles.chartContainer}>
       <Box sx={styles.chartWrapper}>
-        {priceLoading || eventsLoading || eodLoading ? (
+        {priceLoading || eventsLoading ? (
           <Box
             sx={{ color: 'text.secondary', textAlign: 'center', width: '100%' }}
           >
             Loading chart...
           </Box>
-        ) : priceError || eventsError || eodError ? (
+        ) : priceError || eventsError ? (
           <Box sx={{ color: 'error.main', textAlign: 'center', width: '100%' }}>
             Unable to load data
           </Box>
@@ -295,10 +259,12 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
             No data available
           </Box>
         ) : (
-          <>
-            <AgCharts options={chartOptions} />
-
-          </>
+          <ReactECharts
+            option={chartOptions}
+            style={{ height: '100%', width: '100%' }}
+            notMerge
+            lazyUpdate
+          />
         )}
       </Box>
     </Box>

@@ -113,11 +113,25 @@ export const getChatroomStocksNewsChat = async (
 
 export const getChatroomStocksChatSentiments = async (
   apiClient: AxiosInstance,
-  stockId: number
+  stockId: number,
+  filters?: {
+    startDate?: string;
+    endDate?: string;
+  }
 ): Promise<ChatroomStocksChatSentiments[]> => {
-  const response = await apiClient.get<ChatroomStocksChatSentiments[]>(
-    `/chatroom-listening/chat-sentiments/${stockId}`
-  );
+  const params = new URLSearchParams();
+  if (filters?.startDate) {
+    params.append('startDate', filters.startDate);
+  }
+  if (filters?.endDate) {
+    params.append('endDate', filters.endDate);
+  }
+
+  const queryString = params.toString();
+  const url = `/chatroom-listening/chat-sentiments/${stockId}${queryString ? `?${queryString}` : ''
+    }`;
+
+  const response = await apiClient.get<ChatroomStocksChatSentiments[]>(url);
   return response.data;
 };
 
