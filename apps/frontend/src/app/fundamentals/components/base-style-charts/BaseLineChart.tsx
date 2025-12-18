@@ -85,17 +85,17 @@ const BaseChart = ({
   // Add 10% padding above and below the data range
   const range = maxPrice - minPrice;
   const padding = range > 0 ? range * 0.1 : Math.max(Math.abs(minPrice), Math.abs(maxPrice)) * 0.1;
-  
+
   // Calculate Y-axis min and max, handling negative values properly
   let yAxisMin = minPrice - padding;
   let yAxisMax = maxPrice + padding;
-  
+
   // If all values are positive, ensure min is at least 0
   // Otherwise, allow negative values (for losses, negative metrics, etc.)
   if (minPrice >= 0 && maxPrice >= 0) {
     yAxisMin = Math.max(0, minPrice - padding);
   }
-  
+
   // Ensure min < max (AG Charts requirement)
   if (yAxisMin >= yAxisMax) {
     // If invalid, adjust to ensure valid range
@@ -147,9 +147,9 @@ const BaseChart = ({
   const finalChartData =
     transformedChartData.length === 1
       ? [
-          { x: transformedChartData[0].x, y: transformedChartData[0].y },
-          { x: transformedChartData[0].x, y: transformedChartData[0].y },
-        ]
+        { x: transformedChartData[0].x, y: transformedChartData[0].y },
+        { x: transformedChartData[0].x, y: transformedChartData[0].y },
+      ]
       : transformedChartData;
 
   const chartOptions: AgCartesianChartOptions = {
@@ -223,9 +223,9 @@ const BaseChart = ({
     ],
     padding: {
       top: 8,
-      right: 8,
+      right: 20,
       bottom: 5,
-      left: 5,
+      left: 2,
     },
     animation: {
       duration: 1000,

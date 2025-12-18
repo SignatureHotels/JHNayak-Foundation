@@ -548,9 +548,9 @@ export type StocksPriceToEarningMetricType =
 export type StocksFreeCashFlowMetricType =
   | 'Free Cash Flow'
   | 'FCF Per Share'
-  | 'FCF + SBC'
-  | 'SBC Adjusted FCF'
-  | 'SBC Adj FCF Per Share';
+  | 'FCF & SBC'
+  | 'SBC Adj. FCF'
+  | 'SBC Adj. FCF Per Share';
 
 export const StocksFreeCashFlowTrendAnalysisSchema = {
   type: 'object',

@@ -14,7 +14,7 @@ export type FilterPeriod = 'Quarterly' | 'Quarterly (TTM)' | 'Annually';
 const normalize = (value: string) => value.trim().toLowerCase();
 
 export const PERIOD_TYPE_MAP: Record<FilterPeriod, string[]> = {
-  'Quarterly (TTM)': ['ttm', 'quarterly_ttm'],
+  'Quarterly (TTM)': ['ttm', 'quarterly_ttm', 'quarterly - ttm'],
   'Quarterly': ['quarterly'],
   'Annually': ['annual', 'annually'],
 };
@@ -64,13 +64,13 @@ export const getQuarterLabel = (dateStr: string): string => {
   const date = new Date(dateStr);
   const year = date.getFullYear();
   const month = date.getMonth() + 1;
-  
+
   let quarter: string;
   if (month <= 3) quarter = 'Q1';
   else if (month <= 6) quarter = 'Q2';
   else if (month <= 9) quarter = 'Q3';
   else quarter = 'Q4';
-  
+
   return `${quarter} ${year}`;
 };
 
