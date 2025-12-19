@@ -55,18 +55,6 @@ import {
   StocksPriceToEarningMetricType,
 } from '@ef-workspace/shared-utility';
 
-// Import all mock data
-// import { priceChartData } from '../../mock-data/price-chart-data'; // Commented out to use real API data
-// import { valuationChartData } from '../../mock-data/valuation-chart-data'; // Commented out to use real API data
-// import { incomeChartData } from '../../mock-data/income-chart-data'; // Commented out to use real API data
-// import { epsChartData } from '../../mock-data/eps-chart-data'; // Commented out to use real API data
-// import { revenueChartData } from '../../mock-data/revenue-chart-data'; // Commented out to use real API data
-// import { ebidtaChartData } from '../../mock-data/ebidta-chart-data'; // Commented out to use real API data
-// import { cashDebtChartData } from '../../mock-data/cash-debt-chart-data'; // Commented out to use real API data
-// import { revenueBySegmentChartData } from '../../mock-data/revenue-by-segment-chart-data'; // Commented out to use real API data
-// import { returnCapitalChartData } from '../../mock-data/return-capital-chart-data'; // Commented out to use real API data
-// import { sharesOutstandingChartData } from '../../mock-data/shares-outstanding-chart-data'; // Commented out to use real API data
-// import { dividendChartData } from '../../mock-data/dividend-chart-data'; // Commented out to use real API data
 
 export type ChartType =
   | 'price'
@@ -723,8 +711,13 @@ const FundamentalChart = ({
             data={finalChartData as PriceChartData}
             color={config.color}
             yAxisDecimals={
-              chartType === 'eps' || chartType === 'freeCashFlow' ? 1 : 0
+              chartType === 'eps' || chartType === 'freeCashFlow'
+                ? 1
+                : chartType === 'priceToEarning' || chartType === 'dividend' || chartType === 'valuation'
+                  ? 2
+                  : 0
             }
+
             showHeaderValues={chartType === 'price'}
           />
         );

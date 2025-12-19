@@ -50,22 +50,24 @@ interface CellRendererProps
   cellType: CellRendererType;
 }
 
-const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
+const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) => {
   const theme = useTheme();
 
   // Calculate all necessary values upfront to avoid conditional hook calls
   const isSelected =
     cellType === 'checkbox' ? node?.isSelected() || false : false;
   // Convert priceValue to number, handling string values from API
-  const priceValue = cellType === 'price' 
+  const priceValue = cellType === 'price'
     ? (typeof value === 'string' ? parseFloat(value) : (value as number) ?? 0)
     : 0;
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
   const sentimentValue = cellType === 'sentiment' ? (value as number) ?? 0 : 0;
-  // For volume, convert number to display level
+  // For volume, convert number to display level, or use string value directly if provided (e.g. from flag_description)
   const volumeValue =
     cellType === 'volume'
-      ? getVolumeLevel(value as number | null | undefined)
+      ? typeof value === 'string'
+        ? value
+        : getVolumeLevel(value as number | null | undefined)
       : 'Low';
 
   // Call hooks at the top level
@@ -79,8 +81,8 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
     iconColor: string;
     textColor: 'greenText' | 'redText';
   };
-  const sentimentStyles = useCellRendererStyles('sentiment', { 
-    sentimentValue: cellType === 'sentiment' ? sentimentValue : 0 
+  const sentimentStyles = useCellRendererStyles('sentiment', {
+    sentimentValue: cellType === 'sentiment' ? sentimentValue : 0
   }) as {
     root: Record<string, unknown>;
     sentimentBadge: Record<string, unknown>;
@@ -120,8 +122,8 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
     // day_price_change_pct is already in percentage format from database (e.g., 3.94 = 3.94%)
     // Just add % sign - no conversion needed
     // Ensure priceValue is a valid number
-    const numValue = typeof priceValue === 'number' && !isNaN(priceValue) 
-      ? priceValue 
+    const numValue = typeof priceValue === 'number' && !isNaN(priceValue)
+      ? priceValue
       : 0;
     // Format to 2 decimal places to match database precision, add + sign for positive values
     const formattedValue = `${numValue >= 0 ? '+' : ''}${numValue.toFixed(2)}%`;
@@ -148,8 +150,8 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
     return (
       <Box sx={sentimentStyles.root}>
         <Box sx={sentimentStyles.sentimentBadge}>
-          <Typography 
-            variant="body2" 
+          <Typography
+            variant="body2"
             component="span"
             sx={getSentimentTypographyStyles()}
           >
@@ -220,8 +222,8 @@ const CellRenderer = ({ cellType, value, node, api }: CellRendererProps) => {
               size={1}
               color={themeColors.flagFill}
             />
-            <Typography 
-              variant="body2" 
+            <Typography
+              variant="body2"
               component="span"
               sx={getFlagTypographyStyles(
                 flagStyles.textOverflow as Record<string, unknown>

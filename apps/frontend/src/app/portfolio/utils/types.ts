@@ -48,9 +48,14 @@ export interface SectorAllocationData {
 export interface PortfolioChartDataPoint {
   x: string;
   y: number;
-  benchmark?: number;
+  benchmarks?: Record<string, number>;
   drawdown?: number;
   event?: boolean;
+  eventsList?: Array<{
+    ticker: string;
+    event_type: string;
+    event_description: string;
+  }>;
 }
 
 export type Period = '1D' | '1W' | '1M' | '3M' | '1Y' | 'ALL';

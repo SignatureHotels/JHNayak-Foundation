@@ -16,7 +16,7 @@ const FilterSection = ({
 
   const filterOptions: FilterPeriod[] = [
     'Quarterly',
-    'Quarterly (TTM)',
+    //'Quarterly (TTM)',
     'Annually',
   ];
 

@@ -88,7 +88,7 @@ export const transformFreeCashFlowChartData = (
   // 3. Deduplicate: Group by period_label and take the latest by captured_date
   const groups = new Map<string, StocksFreeCashFlowTrendAnalysis[]>();
   metricFiltered.forEach((item) => {
-    const key = item.period_label || '';
+    const key = (item.period_label || '').trim();
     if (!groups.has(key)) {
       groups.set(key, []);
     }

@@ -29,7 +29,8 @@ const chartConfig: Array<{
   label: string;
 }> = [
     { type: 'price', label: COMPONENT_LABELS.PRICE },
-    { type: 'valuation', label: COMPONENT_LABELS.VALUATION },
+    // { type: 'valuation', label: COMPONENT_LABELS.VALUATION },
+    { type: 'priceToEarning', label: 'Price To Earning' },
     { type: 'revenue', label: COMPONENT_LABELS.REVENUE },
     { type: 'ebidta', label: COMPONENT_LABELS.EBIDTA },
     { type: 'income', label: COMPONENT_LABELS.NET_INCOME },
@@ -41,7 +42,7 @@ const chartConfig: Array<{
     { type: 'ratio', label: COMPONENT_LABELS.RATIOS },
     { type: 'dividend', label: COMPONENT_LABELS.DIVIDEND },
     { type: 'revenueBySegment', label: COMPONENT_LABELS.REVENUE_BY_SEGMENT },
-    { type: 'priceToEarning', label: 'Price To Earning' },
+    // { type: 'priceToEarning', label: 'Price To Earning' },
   ];
 
 const ratioMetricOptions = [
