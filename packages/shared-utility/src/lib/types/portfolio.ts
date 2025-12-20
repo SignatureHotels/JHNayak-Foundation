@@ -262,7 +262,13 @@ export const PortfolioStocksDetailsSchema = {
     sentiment_label: {
       type: 'string',
     },
-    stock_flags: {
+    flag_type: {
+      type: 'string',
+    },
+    flag_description: {
+      type: 'string',
+    },
+    price_date: {
       type: 'string',
     },
   },

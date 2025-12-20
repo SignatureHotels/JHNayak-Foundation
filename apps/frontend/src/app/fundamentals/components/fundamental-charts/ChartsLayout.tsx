@@ -28,21 +28,22 @@ const chartConfig: Array<{
   type: ChartType;
   label: string;
 }> = [
-  { type: 'price', label: COMPONENT_LABELS.PRICE },
-  { type: 'valuation', label: COMPONENT_LABELS.VALUATION },
-  { type: 'revenue', label: COMPONENT_LABELS.REVENUE },
-  { type: 'ebidta', label: COMPONENT_LABELS.EBIDTA },
-  { type: 'income', label: COMPONENT_LABELS.NET_INCOME },
-  { type: 'freeCashFlow', label: COMPONENT_LABELS.FREE_CASH_FLOW },
-  { type: 'eps', label: COMPONENT_LABELS.EPS },
-  { type: 'cashDepth', label: COMPONENT_LABELS.CASH_AND_DEBT },
-  { type: 'returnCapital', label: COMPONENT_LABELS.RETURN_OF_CAPITAL },
-  { type: 'share', label: COMPONENT_LABELS.SHARES_OUTSTANDING },
-  { type: 'ratio', label: COMPONENT_LABELS.RATIOS },
-  { type: 'dividend', label: COMPONENT_LABELS.DIVIDEND },
-  { type: 'revenueBySegment', label: COMPONENT_LABELS.REVENUE_BY_SEGMENT },
-  { type: 'priceToEarning', label: 'Price To Earning' },
-];
+    { type: 'price', label: COMPONENT_LABELS.PRICE },
+    // { type: 'valuation', label: COMPONENT_LABELS.VALUATION },
+    { type: 'priceToEarning', label: 'Price To Earning' },
+    { type: 'revenue', label: COMPONENT_LABELS.REVENUE },
+    { type: 'ebidta', label: COMPONENT_LABELS.EBIDTA },
+    { type: 'income', label: COMPONENT_LABELS.NET_INCOME },
+    { type: 'freeCashFlow', label: COMPONENT_LABELS.FREE_CASH_FLOW },
+    { type: 'eps', label: COMPONENT_LABELS.EPS },
+    { type: 'cashDepth', label: COMPONENT_LABELS.CASH_AND_DEBT },
+    { type: 'returnCapital', label: COMPONENT_LABELS.RETURN_OF_CAPITAL },
+    { type: 'share', label: COMPONENT_LABELS.SHARES_OUTSTANDING },
+    { type: 'ratio', label: COMPONENT_LABELS.RATIOS },
+    { type: 'dividend', label: COMPONENT_LABELS.DIVIDEND },
+    { type: 'revenueBySegment', label: COMPONENT_LABELS.REVENUE_BY_SEGMENT },
+    // { type: 'priceToEarning', label: 'Price To Earning' },
+  ];
 
 const ratioMetricOptions = [
   'Return on Capital Employed',
@@ -59,9 +60,9 @@ type FreeCashFlowMetricOption = {
 const freeCashFlowMetricOptions: FreeCashFlowMetricOption[] = [
   { label: 'Free Cash Flow', value: 'Free Cash Flow' },
   { label: 'FCF Per Share', value: 'FCF Per Share' },
-  { label: 'FCF & SBC', value: 'FCF + SBC' },
-  { label: 'SBC Adj. FCF', value: 'SBC Adjusted FCF' },
-  { label: 'SBC Adj. FCF Per Share', value: 'SBC Adj FCF Per Share' },
+  { label: 'FCF & SBC', value: 'FCF & SBC' },
+  { label: 'SBC Adj. FCF', value: 'SBC Adj. FCF' },
+  { label: 'SBC Adj. FCF Per Share', value: 'SBC Adj. FCF Per Share' },
 ];
 
 const priceToEarningMetricOptions = [

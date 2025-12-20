@@ -59,7 +59,7 @@ const SentimentChart = ({
     // Reset animation state after a delay
     const timer = setTimeout(() => {
       setIsAnimating(false);
-    }, 3000); // Slightly longer than animation duration
+    }, 1200); // Slightly longer than animation duration
 
     return () => clearTimeout(timer);
   }, [timeFilter, reactionFilter, stockId]);
@@ -674,7 +674,7 @@ const SentimentChart = ({
     return {
       backgroundColor: 'transparent',
       animation: true,
-      animationDuration: 2500,
+      animationDuration: 1000,
       animationEasing: 'cubicOut',
       grid: {
         left: '3%',

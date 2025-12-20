@@ -80,10 +80,14 @@ export class ChatroomListeningController {
 
   @Get('chat-sentiments/:stockId')
   async getChatroomStocksChatSentiments(
-    @Param('stockId') stockId: number
+    @Param('stockId') stockId: number,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string
   ): Promise<ChatroomStocksChatSentiments[]> {
     return this.chatroomListeningService.getChatroomStocksChatSentiments(
-      stockId
+      stockId,
+      startDate,
+      endDate
     );
   }
 }

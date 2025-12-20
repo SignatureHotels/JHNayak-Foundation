@@ -135,6 +135,15 @@ const getColumnDefs = (
       minWidth: 60,
       cellStyle: styles.centeredCell,
       headerStyle: styles.centeredHeader,
+      valueGetter: (params) => {
+        if (
+          params.data?.flag_type === 'Volume Spike' &&
+          params.data?.flag_description
+        ) {
+          return params.data.flag_description;
+        }
+        return params.data?.volume_30d;
+      },
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
         <CellRenderer {...params} cellType="volume" />
       ),
@@ -152,7 +161,7 @@ const getColumnDefs = (
       ),
     },
     {
-      field: 'stock_flags',
+      field: 'flag_type',
       headerName: 'Flag',
       flex: 1,
       cellStyle: styles.flagCell,
@@ -425,7 +434,7 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
                 dailyChange: stock.day_price_change_pct || 0,
                 volume_30d: 'Low' as const, // Volume level not needed for comparison
                 sentiment: stock.sentiment_score || 0,
-                flag: stock.stock_flags || '',
+                flag: stock.flag_type || '',
               })
             )}
           />

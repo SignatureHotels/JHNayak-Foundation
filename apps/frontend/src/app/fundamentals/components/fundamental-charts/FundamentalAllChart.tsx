@@ -55,18 +55,6 @@ import {
   StocksPriceToEarningMetricType,
 } from '@ef-workspace/shared-utility';
 
-// Import all mock data
-// import { priceChartData } from '../../mock-data/price-chart-data'; // Commented out to use real API data
-// import { valuationChartData } from '../../mock-data/valuation-chart-data'; // Commented out to use real API data
-// import { incomeChartData } from '../../mock-data/income-chart-data'; // Commented out to use real API data
-// import { epsChartData } from '../../mock-data/eps-chart-data'; // Commented out to use real API data
-// import { revenueChartData } from '../../mock-data/revenue-chart-data'; // Commented out to use real API data
-// import { ebidtaChartData } from '../../mock-data/ebidta-chart-data'; // Commented out to use real API data
-// import { cashDebtChartData } from '../../mock-data/cash-debt-chart-data'; // Commented out to use real API data
-// import { revenueBySegmentChartData } from '../../mock-data/revenue-by-segment-chart-data'; // Commented out to use real API data
-// import { returnCapitalChartData } from '../../mock-data/return-capital-chart-data'; // Commented out to use real API data
-// import { sharesOutstandingChartData } from '../../mock-data/shares-outstanding-chart-data'; // Commented out to use real API data
-// import { dividendChartData } from '../../mock-data/dividend-chart-data'; // Commented out to use real API data
 
 export type ChartType =
   | 'price'
@@ -95,11 +83,11 @@ interface ChartConfig {
   label: string;
   baseType: ChartBaseType;
   defaultData:
-    | PriceChartData
-    | BarChartData
-    | GroupedBarChartData
-    | StackedBarChartData
-    | RevenueBySegmentData;
+  | PriceChartData
+  | BarChartData
+  | GroupedBarChartData
+  | StackedBarChartData
+  | RevenueBySegmentData;
   color?: string;
   cashColor?: string;
   debtColor?: string;
@@ -254,11 +242,11 @@ interface FundamentalChartProps {
   chartType: ChartType;
   selectedPeriod: FilterPeriod;
   data?:
-    | PriceChartData
-    | BarChartData
-    | GroupedBarChartData
-    | StackedBarChartData
-    | RevenueBySegmentData;
+  | PriceChartData
+  | BarChartData
+  | GroupedBarChartData
+  | StackedBarChartData
+  | RevenueBySegmentData;
   year?: number;
   ratioMetric?: string;
   freeCashFlowMetric?: StocksFreeCashFlowMetricType;
@@ -401,7 +389,7 @@ const FundamentalChart = ({
         return {
           ...transformedData,
           currentPrice:
-            priceDataLatest.price_usd || transformedData.currentPrice,
+            priceDataLatest.closing_price_local_curr || transformedData.currentPrice,
           priceChange:
             priceDataLatest.day_price_change_pct || transformedData.priceChange,
         };
@@ -588,80 +576,80 @@ const FundamentalChart = ({
     rawData = valuationChartData
       ? (valuationChartData as PriceChartData)
       : isLoadingValuation
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'price') {
     rawData = priceChartData
       ? (priceChartData as PriceChartData)
       : isLoadingPrice || isLoadingPriceLatest
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'income') {
     rawData = netIncomeChartData
       ? (netIncomeChartData as PriceChartData)
       : isLoadingNetIncome
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'eps') {
     rawData = epsChartData
       ? (epsChartData as PriceChartData)
       : isLoadingEps
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'revenue') {
     rawData = revenueChartData
       ? (revenueChartData as BarChartData)
       : isLoadingRevenue
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'ebidta') {
     rawData = ebitdaChartData
       ? (ebitdaChartData as BarChartData)
       : isLoadingEbitda
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'returnCapital') {
     rawData = returnOfCapitalChartData
       ? (returnOfCapitalChartData as GroupedBarChartData)
       : isLoadingReturnOfCapital
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'share') {
     rawData = sharesOutstandingChartData
       ? (sharesOutstandingChartData as GroupedBarChartData)
       : isLoadingSharesOutstanding
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'cashDepth') {
     rawData = cashDebtChartData
       ? (cashDebtChartData as StackedBarChartData)
       : isLoadingCashDebt
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'ratio') {
     rawData = ratiosChartData
       ? (ratiosChartData as GroupedBarChartData)
       : isLoadingRatios
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'freeCashFlow') {
     rawData = freeCashFlowChartData
       ? (freeCashFlowChartData as PriceChartData)
       : isLoadingFreeCashFlow
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'priceToEarning') {
     rawData = priceToEarningChartData
       ? (priceToEarningChartData as PriceChartData)
       : isLoadingPriceToEarning
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (chartType === 'dividend') {
     rawData = dividendChartData
       ? (dividendChartData as PriceChartData)
       : isLoadingDividend
-      ? config.defaultData
-      : config.defaultData;
+        ? config.defaultData
+        : config.defaultData;
   } else if (!rawData) {
     rawData = config.defaultData;
   }
@@ -678,40 +666,40 @@ const FundamentalChart = ({
         (chartType === 'dividend' && dividendChartData && year) ||
         (chartType === 'freeCashFlow' && freeCashFlowChartData && year) ||
         (chartType === 'priceToEarning' && priceToEarningChartData && year)
-      ? filterChartDataByYearRange(rawData as PriceChartData, year)
-      : (chartType === 'revenue' && revenueChartData && year) ||
-        (chartType === 'ebidta' && ebitdaChartData && year)
-      ? filterBarChartDataByYearRange(rawData as BarChartData, year)
-      : (chartType === 'returnCapital' && returnOfCapitalChartData && year) ||
-        (chartType === 'share' && sharesOutstandingChartData && year)
-      ? filterGroupedBarChartDataByYearRange(
-          rawData as GroupedBarChartData,
-          year
-        )
-      : chartType === 'cashDepth' && cashDebtChartData && year
-      ? filterStackedBarChartDataByYearRange(
-          rawData as StackedBarChartData,
-          year
-        )
-      : chartType === 'ratio' && ratiosChartData
-      ? rawData
-      : (chartType === 'valuation' && valuationChartData) ||
-        (chartType === 'price' && priceChartData) ||
-        (chartType === 'income' && netIncomeChartData) ||
-        (chartType === 'eps' && epsChartData) ||
-        (chartType === 'revenue' && revenueChartData) ||
-        (chartType === 'ebidta' && ebitdaChartData) ||
-        (chartType === 'returnCapital' && returnOfCapitalChartData) ||
-        (chartType === 'share' && sharesOutstandingChartData) ||
-        (chartType === 'cashDepth' && cashDebtChartData) ||
-        (chartType === 'ratio' && ratiosChartData) ||
-        (chartType === 'priceToEarning' && priceToEarningChartData) ||
-        (chartType === 'freeCashFlow' && freeCashFlowChartData) ||
-        (chartType === 'dividend' && dividendChartData)
-      ? rawData
-      : year && 'years' in rawData && rawData.years?.[year]
-      ? { ...rawData, chartData: rawData.years[year] }
-      : rawData;
+        ? filterChartDataByYearRange(rawData as PriceChartData, year)
+        : (chartType === 'revenue' && revenueChartData && year) ||
+          (chartType === 'ebidta' && ebitdaChartData && year)
+          ? filterBarChartDataByYearRange(rawData as BarChartData, year)
+          : (chartType === 'returnCapital' && returnOfCapitalChartData && year) ||
+            (chartType === 'share' && sharesOutstandingChartData && year)
+            ? filterGroupedBarChartDataByYearRange(
+              rawData as GroupedBarChartData,
+              year
+            )
+            : chartType === 'cashDepth' && cashDebtChartData && year
+              ? filterStackedBarChartDataByYearRange(
+                rawData as StackedBarChartData,
+                year
+              )
+              : chartType === 'ratio' && ratiosChartData
+                ? rawData
+                : (chartType === 'valuation' && valuationChartData) ||
+                  (chartType === 'price' && priceChartData) ||
+                  (chartType === 'income' && netIncomeChartData) ||
+                  (chartType === 'eps' && epsChartData) ||
+                  (chartType === 'revenue' && revenueChartData) ||
+                  (chartType === 'ebidta' && ebitdaChartData) ||
+                  (chartType === 'returnCapital' && returnOfCapitalChartData) ||
+                  (chartType === 'share' && sharesOutstandingChartData) ||
+                  (chartType === 'cashDepth' && cashDebtChartData) ||
+                  (chartType === 'ratio' && ratiosChartData) ||
+                  (chartType === 'priceToEarning' && priceToEarningChartData) ||
+                  (chartType === 'freeCashFlow' && freeCashFlowChartData) ||
+                  (chartType === 'dividend' && dividendChartData)
+                  ? rawData
+                  : year && 'years' in rawData && rawData.years?.[year]
+                    ? { ...rawData, chartData: rawData.years[year] }
+                    : rawData;
 
   // Render the appropriate base chart component
   const chartNode = (() => {
@@ -722,7 +710,14 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as PriceChartData}
             color={config.color}
-            yAxisDecimals={chartType === 'eps' ? 2 : 0}
+            yAxisDecimals={
+              chartType === 'eps' || chartType === 'freeCashFlow'
+                ? 1
+                : chartType === 'priceToEarning' || chartType === 'dividend' || chartType === 'valuation'
+                  ? 2
+                  : 0
+            }
+
             showHeaderValues={chartType === 'price'}
           />
         );

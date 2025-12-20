@@ -71,11 +71,7 @@ const StockInsightsLeftCard = ({
     return arr && arr.length > 0 ? arr[arr.length - 1] : undefined;
   }, [realtimeBySymbol, stockSymbol]);
 
-  const prevRealtime = useMemo(() => {
-    if (!stockSymbol) return undefined;
-    const arr = realtimeBySymbol?.[stockSymbol];
-    return arr && arr.length > 1 ? arr[arr.length - 2] : undefined;
-  }, [realtimeBySymbol, stockSymbol]);
+
 
   const latestEod = useMemo(() => {
     if (!stockSymbol) return undefined;
@@ -88,16 +84,6 @@ const StockInsightsLeftCard = ({
   }, [eodBySymbol, stockSymbol]);
 
   const livePrice = mostRecentRealtime?.close;
-  const liveChangeValue =
-    mostRecentRealtime && prevRealtime
-      ? mostRecentRealtime.close - prevRealtime.close
-      : undefined;
-  const liveChangePct =
-    mostRecentRealtime && prevRealtime && prevRealtime.close
-      ? ((mostRecentRealtime.close - prevRealtime.close) / prevRealtime.close) *
-        100
-      : undefined;
-
   const eodPrice = latestEod?.close ?? undefined;
   const eodChangeValue =
     typeof latestEod?.change === 'number' ? latestEod.change : undefined;
@@ -110,10 +96,13 @@ const StockInsightsLeftCard = ({
   const fallbackChangePct = stocksDetails?.day_price_change_pct || 0;
   const fallbackChangeValue = stocksDetails?.day_price_change_local_curr || 0;
 
+  // We rely on the EOD/History endpoint (which provides today's snapshot) or fallback
+  // Do NOT calculate change from minute-by-minute realtime data as that is just the tick difference, not daily change.
   const displayPrice = livePrice ?? eodPrice ?? fallbackPrice;
-  const displayChangeValue =
-    liveChangeValue ?? eodChangeValue ?? fallbackChangeValue;
-  const displayChangePct = liveChangePct ?? eodChangePct ?? fallbackChangePct;
+
+  // Use "change" from EOD hook (which includes today's data) or fallback
+  const displayChangeValue = eodChangeValue ?? fallbackChangeValue;
+  const displayChangePct = eodChangePct ?? fallbackChangePct;
 
   const localCurrency =
     stocksDetails?.local_currency || chartMeta?.local_currency || 'HKD';

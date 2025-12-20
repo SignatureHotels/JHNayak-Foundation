@@ -137,14 +137,14 @@ export const transformNetIncomeChartData = (
     const priceChange =
       chartData.length > 1
         ? (() => {
-            const previousPrice =
-              typeof chartData[chartData.length - 2].price === 'number'
-                ? chartData[chartData.length - 2].price
-                : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
-            return previousPrice !== 0
-              ? ((currentPrice - previousPrice) / previousPrice) * 100
-              : 0;
-          })()
+          const previousPrice =
+            typeof chartData[chartData.length - 2].price === 'number'
+              ? chartData[chartData.length - 2].price
+              : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
+          return previousPrice !== 0
+            ? ((currentPrice - previousPrice) / previousPrice) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentPrice, priceChange, chartData };
@@ -206,14 +206,14 @@ export const transformNetIncomeChartData = (
     const priceChange =
       chartData.length > 1
         ? (() => {
-            const previousPrice =
-              typeof chartData[chartData.length - 2].price === 'number'
-                ? chartData[chartData.length - 2].price
-                : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
-            return previousPrice !== 0
-              ? ((currentPrice - previousPrice) / previousPrice) * 100
-              : 0;
-          })()
+          const previousPrice =
+            typeof chartData[chartData.length - 2].price === 'number'
+              ? chartData[chartData.length - 2].price
+              : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
+          return previousPrice !== 0
+            ? ((currentPrice - previousPrice) / previousPrice) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentPrice, priceChange, chartData };

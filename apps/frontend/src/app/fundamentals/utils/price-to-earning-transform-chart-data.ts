@@ -54,26 +54,62 @@ export const transformPriceToEarningChartData = (
   const normalizeMetricType = (value: string) =>
     value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-  const metricFiltered = selectedMetric
-    ? filtered.filter((item) => {
-        const metricType = item.metric_type || '';
-        return (
-          normalizeMetricType(metricType) === normalizeMetricType(selectedMetric)
-        );
-      })
-    : filtered;
+  // Default to 'Price to Earning' if no metric is selected to ensure clean initial view
+  const targetMetric = selectedMetric || 'Price to Earning';
 
-  const points: PriceChartDataPoint[] = metricFiltered
-    .map((item) => {
-      const value = sanitizeNumber(item.price);
+  const metricFiltered = filtered.filter((item) => {
+    const metricType = item.metric_type || '';
+    return (
+      normalizeMetricType(metricType) === normalizeMetricType(targetMetric)
+    );
+  });
+
+  // Deduplicate: Group by period_label and take the latest by captured_date
+  const groups = new Map<string, StocksPriceToEarningTrendAnalysis[]>();
+  metricFiltered.forEach((item) => {
+    const key = (item.period_label || '').trim();
+    if (!groups.has(key)) {
+      groups.set(key, []);
+    }
+    groups.get(key)?.push(item);
+  });
+
+  const parseLabel = (label: string): { year: number; quarter: number } => {
+    const trimmed = label.trim();
+    const q = trimmed.match(/(\d{4})-Q(\d+)/);
+    // Legacy format support if needed, though mostly standard now
+    const qLegacy = trimmed.match(/Q(\d+)\s+(\d{4})/);
+    const y = trimmed.match(/^(\d{4})$/);
+
+    if (q) return { year: parseInt(q[1], 10), quarter: parseInt(q[2], 10) };
+    if (qLegacy) return { year: parseInt(qLegacy[2], 10), quarter: parseInt(qLegacy[1], 10) };
+    if (y) return { year: parseInt(y[1], 10), quarter: 0 };
+    return { year: 0, quarter: 0 };
+  };
+
+  const points: PriceChartDataPoint[] = Array.from(groups.entries())
+    .map(([periodLabel, items]) => {
+      // Sort by captured_date descending to get latest
+      const latest = items.sort(
+        (a, b) =>
+          new Date(b.captured_date || '').getTime() -
+          new Date(a.captured_date || '').getTime()
+      )[0];
+
+      const value = sanitizeNumber(latest.price);
       if (value === null) return null;
+
       return {
-        month: item.period_label || '',
+        month: periodLabel,
         price: value,
       };
     })
     .filter((p): p is PriceChartDataPoint => !!p && withinLastFiveYears(p.month))
-    .sort((a, b) => sortPeriodLabel(a.month, b.month));
+    .sort((a, b) => {
+      const pa = parseLabel(a.month);
+      const pb = parseLabel(b.month);
+      return pa.year !== pb.year ? pa.year - pb.year : pa.quarter - pb.quarter;
+    });
 
   if (points.length === 0) return null;
 
@@ -81,9 +117,9 @@ export const transformPriceToEarningChartData = (
   const priceChange =
     points.length > 1
       ? (() => {
-          const prev = points[points.length - 2].price;
-          return prev !== 0 ? ((currentPrice - prev) / prev) * 100 : 0;
-        })()
+        const prev = points[points.length - 2].price;
+        return prev !== 0 ? ((currentPrice - prev) / prev) * 100 : 0;
+      })()
       : 0;
 
   return {

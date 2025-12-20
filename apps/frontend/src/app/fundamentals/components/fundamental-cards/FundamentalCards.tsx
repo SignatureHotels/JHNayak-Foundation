@@ -10,7 +10,7 @@ import { useStocksFundamentalsBalance } from '../../../../api-hooks/fundamentals
 import {
   formatNumber,
   formatCurrencyCompact,
-  formatPercentageFromDecimal,
+  formatPercentage,
 } from '../../../../utils';
 import { FundamentalCardData } from '../../utils/types';
 
@@ -20,9 +20,9 @@ import { FundamentalCardData } from '../../utils/types';
 const getMetricValue = (
   data:
     | Array<{
-        metric_type?: string;
-        metric_value?: number;
-      }>
+      metric_type?: string;
+      metric_value?: number;
+    }>
     | undefined,
   metricType: string
 ): number | null => {
@@ -97,52 +97,40 @@ const FundamentalCards = () => {
   const cashflowMetrics = useMemo(() => {
     if (!cashflowData || cashflowData.length === 0) {
       return [
-        { label: 'Free Cash Flow Yield', value: '$0 B' },
-        { label: 'FCF Per Share/Price', value: '($0/$0)' },
-        { label: 'SBC Adj. Free Cash Flow Yield', value: '0%' },
-        { label: 'Adj. FCF Per Share/Price', value: '($0/$0)' },
-        { label: 'SBC Impact', value: '0%' },
+        { label: 'Free Cash Flow Yield', value: '0.00%' },
+        { label: 'FCF Per Share/Price', value: '0.00%' },
+        { label: 'SBC Adj. Free Cash Flow Yield', value: '0.00%' },
+        { label: 'Adj. FCF Per Share/Price', value: '0.00%' },
+        { label: 'SBC Impact', value: '0.00%' },
       ];
     }
 
-    const freeCashFlow = getMetricValue(cashflowData, 'Free Cash Flow');
-
-    // Format Free Cash Flow Yield (using Free Cash Flow value)
-    const freeCashFlowYield = formatCurrencyCompact(
-      freeCashFlow ?? 0,
-      1,
-      true,
-      true
-    );
-
-    // For metrics that require additional calculations (FCF Per Share/Price, SBC Adj., etc.)
-    // We don't have the necessary data (shares, price, SBC data), so we show 0 or placeholder
-    // These would typically require additional API calls or calculations
-    const fcfPerSharePrice = '($0/$0)';
-    const sbcAdjFreeCashFlowYield = '0%';
-    const adjFcfPerSharePrice = '($0/$0)';
-    const sbcImpact = '0%';
+    const freeCashFlowYield = getMetricValue(cashflowData, 'Free Cash Flow Yield');
+    const fcfPerSharePrice = getMetricValue(cashflowData, 'FCF Per Share / Price');
+    const sbcAdjFreeCashFlowYield = getMetricValue(cashflowData, 'SBC Adj. Free Cash Flow Yield');
+    const adjFcfPerSharePrice = getMetricValue(cashflowData, 'Adj. FCF Per Share / Price');
+    const sbcImpact = getMetricValue(cashflowData, 'SBC Impact');
 
     return [
       {
         label: 'Free Cash Flow Yield',
-        value: freeCashFlowYield,
+        value: formatPercentage(freeCashFlowYield, 2),
       },
       {
         label: 'FCF Per Share/Price',
-        value: fcfPerSharePrice,
+        value: formatPercentage(fcfPerSharePrice, 2),
       },
       {
         label: 'SBC Adj. Free Cash Flow Yield',
-        value: sbcAdjFreeCashFlowYield,
+        value: formatPercentage(sbcAdjFreeCashFlowYield, 2),
       },
       {
         label: 'Adj. FCF Per Share/Price',
-        value: adjFcfPerSharePrice,
+        value: formatPercentage(adjFcfPerSharePrice, 2),
       },
       {
         label: 'SBC Impact',
-        value: sbcImpact,
+        value: formatPercentage(sbcImpact, 2),
       },
     ];
   }, [cashflowData]);
@@ -151,46 +139,34 @@ const FundamentalCards = () => {
   const marginGrowthMetrics = useMemo(() => {
     if (!marginGrowthData || marginGrowthData.length === 0) {
       return [
-        { label: 'Profit Margin', value: '$0 B' },
-        { label: 'Operating Margin', value: '$0 B' },
-        { label: 'Quarterly Earning (YoY)', value: '$0 B' },
-        { label: 'Quarterly Revenue (YoY)', value: '0%' },
+        { label: 'Profit Margin', value: '0.00%' },
+        { label: 'Operating Margin', value: '0.00%' },
+        { label: 'Quarterly Earning (YoY)', value: '0.00%' },
+        { label: 'Quarterly Revenue (YoY)', value: '0.00%' },
       ];
     }
 
     const profitMargin = getMetricValue(marginGrowthData, 'Profit Margin');
-    const operatingMargin = getMetricValue(
-      marginGrowthData,
-      'Operating Margin'
-    );
-    const earningsQuarterlyGrowth = getMetricValue(
-      marginGrowthData,
-      'Earnings Quarterly Growth'
-    );
-    // Quarterly Revenue (YoY) comes from "Revenue Growth" metric_type in the database
+    const operatingMargin = getMetricValue(marginGrowthData, 'Operating Margin');
+    const earningsQuarterlyGrowth = getMetricValue(marginGrowthData, 'Earnings Quarterly Growth');
     const revenueGrowth = getMetricValue(marginGrowthData, 'Revenue Growth');
 
     return [
       {
         label: 'Profit Margin',
-        value: formatCurrencyCompact(profitMargin ?? 0, 1, true, true),
+        value: formatPercentage(profitMargin, 2),
       },
       {
         label: 'Operating Margin',
-        value: formatCurrencyCompact(operatingMargin ?? 0, 1, true, true),
+        value: formatPercentage(operatingMargin, 2),
       },
       {
         label: 'Quarterly Earning (YoY)',
-        value: formatCurrencyCompact(
-          earningsQuarterlyGrowth ?? 0,
-          1,
-          true,
-          true
-        ),
+        value: formatPercentage(earningsQuarterlyGrowth, 2),
       },
       {
         label: 'Quarterly Revenue (YoY)',
-        value: formatPercentageFromDecimal(revenueGrowth, 2),
+        value: formatPercentage(revenueGrowth, 2),
       },
     ];
   }, [marginGrowthData]);

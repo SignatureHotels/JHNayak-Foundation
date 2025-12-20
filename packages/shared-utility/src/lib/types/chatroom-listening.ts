@@ -120,7 +120,11 @@ export const StocksPriceDataHistorySchema = {
     captured_at: {
       type: 'string',
     },
+    price_date: {
+      type: 'string',
+    },
   },
+
 } as const;
 
 export type StocksPriceDataHistory = FromSchema<

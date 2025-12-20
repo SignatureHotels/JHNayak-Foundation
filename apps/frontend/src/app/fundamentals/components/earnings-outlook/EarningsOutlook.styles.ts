@@ -60,20 +60,19 @@ export const useEarningsOutlookStyles = () => {
         display: 'table',
       },
     },
-    tableHeader: {
-      color: alpha(themeColors.white, 0.7),
-      // fontSize and fontWeight handled by Typography variant="body2"
-      textAlign: 'left',
-      padding: theme.spacing(1, 1.5),
-      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
-    },
     tableHeaderFirst: {
       color: alpha(themeColors.white, 0.7),
-      // fontSize and fontWeight handled by Typography variant="body2"
       textAlign: 'left',
       padding: theme.spacing(1, 1.5),
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      width: '40%',
+      width: '25%',
+    },
+    tableHeader: {
+      color: alpha(themeColors.white, 0.7),
+      textAlign: 'left',
+      padding: theme.spacing(1, 1.5),
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      width: '25%',
     },
     tableCell: {
       color: themeColors.white,

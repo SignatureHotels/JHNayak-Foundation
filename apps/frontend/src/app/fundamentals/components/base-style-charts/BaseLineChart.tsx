@@ -15,6 +15,7 @@ export interface BaseChartProps {
   color?: string;
   yAxisDecimals?: number; // Number of decimal places for Y-axis labels (default: 0)
   showHeaderValues?: boolean; // Show price and percentage change in header (default: false)
+  chartType?: 'area' | 'line';
 }
 
 const BaseChart = ({
@@ -23,6 +24,8 @@ const BaseChart = ({
   color = themeColors.green,
   yAxisDecimals = 0,
   showHeaderValues = false,
+  xAxisLabelRotation = 0,
+  chartType = 'area',
 }: BaseChartProps) => {
   const theme = useTheme();
   const styles = useBaseChartStyles();
@@ -85,17 +88,17 @@ const BaseChart = ({
   // Add 10% padding above and below the data range
   const range = maxPrice - minPrice;
   const padding = range > 0 ? range * 0.1 : Math.max(Math.abs(minPrice), Math.abs(maxPrice)) * 0.1;
-  
+
   // Calculate Y-axis min and max, handling negative values properly
   let yAxisMin = minPrice - padding;
   let yAxisMax = maxPrice + padding;
-  
+
   // If all values are positive, ensure min is at least 0
   // Otherwise, allow negative values (for losses, negative metrics, etc.)
   if (minPrice >= 0 && maxPrice >= 0) {
     yAxisMin = Math.max(0, minPrice - padding);
   }
-  
+
   // Ensure min < max (AG Charts requirement)
   if (yAxisMin >= yAxisMax) {
     // If invalid, adjust to ensure valid range
@@ -147,16 +150,19 @@ const BaseChart = ({
   const finalChartData =
     transformedChartData.length === 1
       ? [
-          { x: transformedChartData[0].x, y: transformedChartData[0].y },
-          { x: transformedChartData[0].x, y: transformedChartData[0].y },
-        ]
+        { x: transformedChartData[0].x, y: transformedChartData[0].y },
+        { x: transformedChartData[0].x, y: transformedChartData[0].y },
+      ]
       : transformedChartData;
+
+  // Get the last label to apply custom formatting
+  const lastLabel = finalChartData.length > 0 ? finalChartData[finalChartData.length - 1].x : null;
 
   const chartOptions: AgCartesianChartOptions = {
     data: finalChartData,
     series: [
       {
-        type: 'area',
+        type: chartType,
         xKey: 'x',
         yKey: 'y',
         fill: color,
@@ -185,6 +191,15 @@ const BaseChart = ({
         label: {
           color: alpha(themeColors.white, 0.7),
           fontSize: chartFontSize,
+          rotation: xAxisLabelRotation,
+          formatter: (params: { value: string }) => {
+            // Hack: Add trailing spaces to the last label to visually shift it to the left
+            // This prevents it from being cut off by the chart container right edge
+            if (lastLabel && params.value === lastLabel) {
+              return `${params.value}      `;
+            }
+            return params.value;
+          },
         },
         gridLine: {
           style: [
@@ -223,9 +238,9 @@ const BaseChart = ({
     ],
     padding: {
       top: 8,
-      right: 8,
+      right: 35, // Increased padding to prevent last x-axis label from being cut off
       bottom: 5,
-      left: 5,
+      left: 2,
     },
     animation: {
       duration: 1000,

@@ -171,17 +171,37 @@ export class ChatroomListeningService {
   }
 
   async getChatroomStocksChatSentiments(
-    stockId: number
+    stockId: number,
+    startDate?: string,
+    endDate?: string
   ): Promise<ChatroomStocksChatSentiments[]> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
+    // Build WHERE conditions dynamically
+    const conditions: string[] = [`stock_id = ${stockId}`];
+
+    if (startDate) {
+      conditions.push(`analyzed_at >= TIMESTAMP '${startDate}'`);
+    }
+
+    if (endDate) {
+      conditions.push(`analyzed_at <= TIMESTAMP '${endDate}'`);
+    }
+
+    // Default to last 90 days if no date filters are provided
+    if (!startDate && !endDate) {
+      conditions.push(`analyzed_at >= CURRENT_DATE - INTERVAL '90 days'`);
+    }
+
+    const whereClause = conditions.join(' AND ');
+
     const chatSentiments = await this.queryEngine
       .executeSql<ChatroomStocksChatSentiments>`SELECT * FROM ${sql.raw(
         'semantic_db.vw_chatroom_stocks_chat_sentiments'
       )} 
-      WHERE stock_id = ${stockId} 
+      WHERE ${sql.raw(whereClause)} 
       ORDER BY analyzed_at DESC`;
 
     return chatSentiments.rows;

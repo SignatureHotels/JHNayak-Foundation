@@ -1,8 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Box } from '@mui/material';
-import {
-  dedicatedSearchTags,
-} from '../../mock-data/chat-room';
+
 import { useChatroomStocksChatSentiments } from '../../../../api-hooks/chatroom-listening/useChatroomStocksChatSentiments';
 import FilterHeader from './FilterHeader';
 import ActiveFilters from './ActiveFilters';
@@ -16,20 +14,27 @@ export interface ChatRoomFilterState {
   countries: string[];
   platforms: string[];
   chatRooms: string[];
+  searchQuery?: string;
+  searchTags?: string[];
 }
 
 interface ChartRoomFiltersProps {
   onFiltersChange?: (filters: ChatRoomFilterState) => void;
   stockId: number;
+  startDate?: string;
 }
 
-const ChartRoomFilters = ({ onFiltersChange, stockId }: ChartRoomFiltersProps) => {
+const ChartRoomFilters = ({
+  onFiltersChange,
+  stockId,
+  startDate,
+}: ChartRoomFiltersProps) => {
   const styles = useChartRoomFiltersStyles();
   const {
     data: chatMessages = [],
     isLoading,
     isError,
-  } = useChatroomStocksChatSentiments(stockId);
+  } = useChatroomStocksChatSentiments(stockId, { startDate });
 
   // Transform API data to FilterCategory format
   const { filterCategories, chatRoomOptions } = useMemo(() => {
@@ -73,7 +78,9 @@ const ChartRoomFilters = ({ onFiltersChange, stockId }: ChartRoomFiltersProps) =
     new Set()
   );
   const [searchValue, setSearchValue] = useState('');
-  const [searchTags, setSearchTags] = useState<string[]>(dedicatedSearchTags);
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [searchTags, setSearchTags] = useState<string[]>([]);
+
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
     if (!onFiltersChange) return;
@@ -106,8 +113,10 @@ const ChartRoomFilters = ({ onFiltersChange, stockId }: ChartRoomFiltersProps) =
       countries: activeCountries,
       platforms: activePlatforms,
       chatRooms: activeChatRooms,
+      searchQuery: appliedSearch,
+      searchTags: searchTags,
     });
-  }, [selectedFilters, selectedChatRooms, filterCategories, chatRoomOptions, onFiltersChange]);
+  }, [selectedFilters, selectedChatRooms, appliedSearch, searchTags, filterCategories, chatRoomOptions, onFiltersChange]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   const handleFilterToggle = (optionId: string) => {
@@ -132,6 +141,41 @@ const ChartRoomFilters = ({ onFiltersChange, stockId }: ChartRoomFiltersProps) =
       }
       return newSet;
     });
+  };
+
+  const handleSearchSubmit = () => {
+    const term = searchValue.trim();
+    if (!term) return;
+
+    let matchFound = false;
+    const lowerTerm = term.toLowerCase();
+
+    // 1. Check Filter Categories (Country, Platform)
+    filterCategories.forEach((category) => {
+      category.options.forEach((option) => {
+        if (option.label.toLowerCase() === lowerTerm) {
+          handleFilterToggle(option.id);
+          matchFound = true;
+        }
+      });
+    });
+
+    // 2. Check Chat Rooms
+    if (!matchFound) {
+      chatRoomOptions.forEach((option) => {
+        if (option.label.toLowerCase() === lowerTerm) {
+          handleChatRoomToggle(option.id);
+          matchFound = true;
+        }
+      });
+    }
+
+    if (matchFound) {
+      setSearchValue(''); // Clear input on successful filter match
+      setAppliedSearch(''); // Ensure no text search is applied if filter was matched
+    } else {
+      setAppliedSearch(term);
+    }
   };
 
   const handleRemoveFilter = (optionId: string) => {
@@ -165,6 +209,37 @@ const ChartRoomFilters = ({ onFiltersChange, stockId }: ChartRoomFiltersProps) =
   };
 
   const activeFilterLabels = getActiveFilterLabels();
+
+  // Aggregate options for Autocomplete
+  const searchOptions = useMemo(() => {
+    const options: { id: string; label: string; type: string }[] = [];
+
+    filterCategories.forEach(category => {
+      category.options.forEach(option => {
+        options.push({ ...option, type: category.label });
+      });
+    });
+
+    chatRoomOptions.forEach(option => {
+      options.push({ ...option, type: 'Chat Room' });
+    });
+
+    return options;
+  }, [filterCategories, chatRoomOptions]);
+
+  const handleSearchOptionSelect = (option: { id: string; label: string; type: string }) => {
+    // If it's a Country or Platform
+    if (option.type === 'Country' || option.type === 'Platform Category') {
+      handleFilterToggle(option.id);
+    }
+    // If it's a Chat Room
+    else if (option.type === 'Chat Room') {
+      handleChatRoomToggle(option.id);
+    }
+
+    setSearchValue('');
+    setAppliedSearch('');
+  };
 
   return (
     <Box sx={styles.container}>
@@ -207,6 +282,9 @@ const ChartRoomFilters = ({ onFiltersChange, stockId }: ChartRoomFiltersProps) =
                 onSearchChange={setSearchValue}
                 searchTags={searchTags}
                 onRemoveTag={handleRemoveTag}
+                onSearchSubmit={handleSearchSubmit}
+                options={searchOptions}
+                onOptionSelect={handleSearchOptionSelect}
               />
             </>
           )}

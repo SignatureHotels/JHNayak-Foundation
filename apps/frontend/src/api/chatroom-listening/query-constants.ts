@@ -42,9 +42,13 @@ export const CHATROOM_LISTENING_QUERY_KEYS = {
     'stocks-news-chat',
     stockId,
   ],
-  CHATROOM_STOCKS_CHAT_SENTIMENTS: (stockId: number) => [
-    'chatroom-listening',
-    'chat-sentiments',
-    stockId,
-  ],
+  CHATROOM_STOCKS_CHAT_SENTIMENTS: (
+    stockId: number,
+    filters?: { startDate?: string; endDate?: string }
+  ) => [
+      'chatroom-listening',
+      'chat-sentiments',
+      stockId,
+      filters,
+    ],
 };

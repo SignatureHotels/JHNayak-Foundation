@@ -101,6 +101,9 @@ export const transformBenchmarkDataTo90Days = (
   const chartData: Array<PortfolioChartDataPoint & { dateTimestamp: number }> = [];
   const sortedDates = Array.from(dataByDate.keys()).sort();
 
+  let basePortfolioValue: number | undefined;
+  let baseBenchmarkValue: number | undefined;
+
   sortedDates.forEach((dateKey) => {
     const itemsForDate = dataByDate.get(dateKey);
     if (!itemsForDate || itemsForDate.length === 0) {
@@ -118,17 +121,27 @@ export const transformBenchmarkDataTo90Days = (
       return; // Skip invalid data points
     }
 
-    // Find benchmark value for the selected benchmark using API data directly
-    const benchmarkItem = itemsForDate.find(
-      (item) => item.benchmark_name === benchmarkToUse
+    // Collect all benchmarks for this date
+    const benchmarks: Record<string, number> = {};
+    itemsForDate.forEach((item) => {
+      if (
+        item.benchmark_name &&
+        item.benchmark_value_usd !== undefined &&
+        item.benchmark_value_usd !== null
+      ) {
+        benchmarks[item.benchmark_name] = Number(item.benchmark_value_usd);
+      }
+    });
+
+    // Determine drawdown (prioritize S&P 500 or fallback to first)
+    // Drawdown seems to vary by benchmark row, so picking a consistent one is important
+    const sp500Item = itemsForDate.find(
+      (item) => item.benchmark_name && (item.benchmark_name.toLowerCase().includes('s&p') || item.benchmark_name.toLowerCase().includes('sp'))
     );
-    const benchmarkValueRaw = benchmarkItem?.benchmark_value_usd;
-    const benchmarkValue = benchmarkValueRaw !== undefined && benchmarkValueRaw !== null
-      ? Number(benchmarkValueRaw)
-      : undefined;
+    const drawdownItem = sp500Item || itemsForDate[0];
 
     // Get drawdown value from API data directly
-    const drawdownValueRaw = benchmarkItem?.drawdown_value_usd;
+    const drawdownValueRaw = drawdownItem?.drawdown_value_usd;
     const drawdownValue = drawdownValueRaw !== undefined && drawdownValueRaw !== null
       ? Number(drawdownValueRaw)
       : undefined;
@@ -141,29 +154,39 @@ export const transformBenchmarkDataTo90Days = (
     const formattedDate = formatDate(date, 'MMM d');
 
     // Check if there's an event on this date using API data directly
-    let hasEvent = false;
+    const eventsForDate: Array<{ ticker: string; event_type: string; event_description: string }> = [];
     if (eventsData && eventsData.length > 0) {
       const eventDate = new Date(dateKey);
       eventDate.setHours(0, 0, 0, 0);
 
-      hasEvent = eventsData.some((eventItem: PortfolioStocksEvents) => {
-        if (!eventItem.event_time) return false;
-        const eventTime = new Date(eventItem.event_time);
-        eventTime.setHours(0, 0, 0, 0);
-        return eventTime.getTime() === eventDate.getTime();
+      eventsData.forEach((eventItem: PortfolioStocksEvents) => {
+        if (!eventItem.event_time) return;
+        const itemEventTime = new Date(eventItem.event_time);
+        itemEventTime.setHours(0, 0, 0, 0);
+
+        if (itemEventTime.getTime() === eventDate.getTime() && eventItem.events) {
+          eventItem.events.forEach((evt: any) => {
+            eventsForDate.push({
+              ticker: evt.ticker,
+              event_type: evt.event_type,
+              event_description: evt.event_description
+            });
+          });
+        }
       });
     }
+
+    const hasEvent = eventsForDate.length > 0;
 
     chartData.push({
       x: formattedDate,
       y: portfolioValue,
-      benchmark: benchmarkValue !== undefined && benchmarkValue !== null && !isNaN(benchmarkValue)
-        ? benchmarkValue
-        : undefined,
+      benchmarks,
       drawdown: drawdownValue !== undefined && drawdownValue !== null && !isNaN(drawdownValue)
         ? drawdownValue
         : undefined,
       event: hasEvent,
+      eventsList: eventsForDate,
       dateTimestamp: date.getTime(), // Store timestamp for sorting
     });
   });

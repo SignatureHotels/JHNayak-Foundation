@@ -60,7 +60,7 @@ export const transformDividendChartData = (
     // Group by period_label and take latest by captured_date
     const quarterGroups = new Map<string, StocksDividendTrendAnalysis[]>();
     dividendPerShareData.forEach((item) => {
-      const key = item.period_label || '';
+      const key = (item.period_label || '').trim();
       if (!quarterGroups.has(key)) {
         quarterGroups.set(key, []);
       }
@@ -68,9 +68,10 @@ export const transformDividendChartData = (
     });
 
     const parseQuarter = (label: string): { year: number; quarter: number } => {
+      const trimmed = label.trim();
       // Handle both "2025-Q2" and "Q2 2025" formats
-      const match1 = label.match(/(\d{4})-Q(\d+)/); // "2025-Q2" format
-      const match2 = label.match(/Q(\d+)\s+(\d{4})/); // "Q2 2025" format
+      const match1 = trimmed.match(/(\d{4})-Q(\d+)/); // "2025-Q2" format
+      const match2 = trimmed.match(/Q(\d+)\s+(\d{4})/); // "Q2 2025" format
       if (match1) {
         return { year: parseInt(match1[1], 10), quarter: parseInt(match1[2], 10) };
       } else if (match2) {
@@ -90,8 +91,8 @@ export const transformDividendChartData = (
           typeof latest.dividend_value === 'number'
             ? latest.dividend_value
             : parseFloat(String(latest.dividend_value || 0)) || 0;
-        // Format period_label from "2025-Q2" to "Q2 2025" for better display
-        const formattedLabel = periodLabel.replace(/(\d{4})-Q(\d+)/, 'Q$2 $1');
+        // Keep period_label format as "2025-Q2" as requested
+        const formattedLabel = periodLabel;
         return { month: formattedLabel, price: dividendValue };
       })
       .sort((a, b) => {
@@ -105,8 +106,9 @@ export const transformDividendChartData = (
         const currentYear = new Date().getFullYear();
         const cutoffYear = currentYear - 5;
         // Handle both "2025-Q2" and "Q2 2025" formats
-        const match1 = point.month.match(/(\d{4})-Q\d+/);
-        const match2 = point.month.match(/Q\d+\s+(\d{4})/);
+        const trimmed = point.month.trim();
+        const match1 = trimmed.match(/(\d{4})-Q\d+/);
+        const match2 = trimmed.match(/Q\d+\s+(\d{4})/);
         const year = match1 ? parseInt(match1[1], 10) : (match2 ? parseInt(match2[1], 10) : null);
         return year !== null && year >= cutoffYear;
       });
@@ -121,14 +123,14 @@ export const transformDividendChartData = (
     const priceChange =
       chartData.length > 1
         ? (() => {
-            const previousPrice =
-              typeof chartData[chartData.length - 2].price === 'number'
-                ? chartData[chartData.length - 2].price
-                : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
-            return previousPrice !== 0
-              ? ((currentPrice - previousPrice) / previousPrice) * 100
-              : 0;
-          })()
+          const previousPrice =
+            typeof chartData[chartData.length - 2].price === 'number'
+              ? chartData[chartData.length - 2].price
+              : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
+          return previousPrice !== 0
+            ? ((currentPrice - previousPrice) / previousPrice) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentPrice, priceChange, chartData };
@@ -139,7 +141,7 @@ export const transformDividendChartData = (
     // Group by period_label and take latest by captured_date
     const yearGroups = new Map<string, StocksDividendTrendAnalysis[]>();
     dividendPerShareData.forEach((item) => {
-      const key = item.period_label || '';
+      const key = (item.period_label || '').trim();
       if (!yearGroups.has(key)) {
         yearGroups.set(key, []);
       }
@@ -163,7 +165,7 @@ export const transformDividendChartData = (
       .filter((point) => {
         const currentYear = new Date().getFullYear();
         const cutoffYear = currentYear - 5;
-        const year = parseInt(point.month);
+        const year = parseInt(point.month.trim());
         return !isNaN(year) && year >= cutoffYear;
       });
 
@@ -177,14 +179,14 @@ export const transformDividendChartData = (
     const priceChange =
       chartData.length > 1
         ? (() => {
-            const previousPrice =
-              typeof chartData[chartData.length - 2].price === 'number'
-                ? chartData[chartData.length - 2].price
-                : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
-            return previousPrice !== 0
-              ? ((currentPrice - previousPrice) / previousPrice) * 100
-              : 0;
-          })()
+          const previousPrice =
+            typeof chartData[chartData.length - 2].price === 'number'
+              ? chartData[chartData.length - 2].price
+              : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
+          return previousPrice !== 0
+            ? ((currentPrice - previousPrice) / previousPrice) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentPrice, priceChange, chartData };

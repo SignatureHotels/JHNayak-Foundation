@@ -20,7 +20,7 @@ import axios from 'axios';
 
 @Injectable()
 export class InsightsService {
-  constructor(private readonly queryEngine: QueryEngine) {}
+  constructor(private readonly queryEngine: QueryEngine) { }
 
   /**
    * Static mapping for chart metadata. This keeps the mapping in one place while
@@ -38,87 +38,87 @@ export class InsightsService {
       target_currency: string;
     }
   > = {
-    '0853.HK': {
-      stock_ticker: '0853.HK',
-      peer_ticker: 'MDT',
-      benchmark_ticker: '^HSI',
-      forex_pairs: ['HKDUSD', 'USDHKD'],
-      local_currency: 'HKD',
-      target_currency: 'USD',
-    },
-    '6887.HK': {
-      stock_ticker: '6887.HK',
-      peer_ticker: '1093.HK',
-      benchmark_ticker: '^HSI',
-      forex_pairs: ['HKDUSD', 'USDHKD'],
-      local_currency: 'HKD',
-      target_currency: 'USD',
-    },
-    '9618.HK': {
-      stock_ticker: '9618.HK',
-      peer_ticker: '3690.HK',
-      benchmark_ticker: '^HSI',
-      forex_pairs: ['HKDUSD', 'USDHKD'],
-      local_currency: 'HKD',
-      target_currency: 'USD',
-    },
-    '008930.KS': {
-      stock_ticker: '008930.KS',
-      peer_ticker: '000100.KS',
-      benchmark_ticker: '^KS11',
-      forex_pairs: ['KRWUSD', 'USDKRW'],
-      local_currency: 'KRW',
-      target_currency: 'USD',
-    },
-    '068270.KS': {
-      stock_ticker: '068270.KS',
-      peer_ticker: '207940.KS',
-      benchmark_ticker: '^KS11',
-      forex_pairs: ['KRWUSD', 'USDKRW'],
-      local_currency: 'KRW',
-      target_currency: 'USD',
-    },
-    '032350.KS': {
-      stock_ticker: '032350.KS',
-      peer_ticker: '114090.KS',
-      benchmark_ticker: '^KS11',
-      forex_pairs: ['KRWUSD', 'USDKRW'],
-      local_currency: 'KRW',
-      target_currency: 'USD',
-    },
-    '5216.T': {
-      stock_ticker: '5216.T',
-      peer_ticker: '5214.T',
-      benchmark_ticker: '^N225',
-      forex_pairs: ['JPYUSD', 'USDJPY'],
-      local_currency: 'JPY',
-      target_currency: 'USD',
-    },
-    '6098.T': {
-      stock_ticker: '6098.T',
-      peer_ticker: '2181.T',
-      benchmark_ticker: '^N225',
-      forex_pairs: ['JPYUSD', 'USDJPY'],
-      local_currency: 'JPY',
-      target_currency: 'USD',
-    },
-    'CS.ST': {
-      stock_ticker: 'CS.ST',
-      peer_ticker: 'COIN',
-      benchmark_ticker: '^SSMI',
-      forex_pairs: ['SEKUSD', 'USDSEK'],
-      local_currency: 'SEK',
-      target_currency: 'USD',
-    },
-    'NB2.DE': {
-      stock_ticker: 'NB2.DE',
-      peer_ticker: 'EQIX',
-      benchmark_ticker: '^GDAXI',
-      forex_pairs: ['EURUSD', 'USDEUR'],
-      local_currency: 'EUR',
-      target_currency: 'USD',
-    },
-  };
+      '0853.HK': {
+        stock_ticker: '0853.HK',
+        peer_ticker: 'MDT',
+        benchmark_ticker: '^HSI',
+        forex_pairs: ['HKDUSD', 'USDHKD'],
+        local_currency: 'HKD',
+        target_currency: 'USD',
+      },
+      '6887.HK': {
+        stock_ticker: '6887.HK',
+        peer_ticker: '1093.HK',
+        benchmark_ticker: '^HSI',
+        forex_pairs: ['HKDUSD', 'USDHKD'],
+        local_currency: 'HKD',
+        target_currency: 'USD',
+      },
+      '9618.HK': {
+        stock_ticker: '9618.HK',
+        peer_ticker: '3690.HK',
+        benchmark_ticker: '^HSI',
+        forex_pairs: ['HKDUSD', 'USDHKD'],
+        local_currency: 'HKD',
+        target_currency: 'USD',
+      },
+      '008930.KS': {
+        stock_ticker: '008930.KS',
+        peer_ticker: '000100.KS',
+        benchmark_ticker: '^KS11',
+        forex_pairs: ['KRWUSD', 'USDKRW'],
+        local_currency: 'KRW',
+        target_currency: 'USD',
+      },
+      '068270.KS': {
+        stock_ticker: '068270.KS',
+        peer_ticker: '207940.KS',
+        benchmark_ticker: '^KS11',
+        forex_pairs: ['KRWUSD', 'USDKRW'],
+        local_currency: 'KRW',
+        target_currency: 'USD',
+      },
+      '032350.KS': {
+        stock_ticker: '032350.KS',
+        peer_ticker: '114090.KS',
+        benchmark_ticker: '^KS11',
+        forex_pairs: ['KRWUSD', 'USDKRW'],
+        local_currency: 'KRW',
+        target_currency: 'USD',
+      },
+      '5216.T': {
+        stock_ticker: '5216.T',
+        peer_ticker: '5214.T',
+        benchmark_ticker: '^N225',
+        forex_pairs: ['JPYUSD', 'USDJPY'],
+        local_currency: 'JPY',
+        target_currency: 'USD',
+      },
+      '6098.T': {
+        stock_ticker: '6098.T',
+        peer_ticker: '2181.T',
+        benchmark_ticker: '^N225',
+        forex_pairs: ['JPYUSD', 'USDJPY'],
+        local_currency: 'JPY',
+        target_currency: 'USD',
+      },
+      'CS.ST': {
+        stock_ticker: 'CS.ST',
+        peer_ticker: 'COIN',
+        benchmark_ticker: '^SSMI',
+        forex_pairs: ['SEKUSD', 'USDSEK'],
+        local_currency: 'SEK',
+        target_currency: 'USD',
+      },
+      'NB2.DE': {
+        stock_ticker: 'NB2.DE',
+        peer_ticker: 'EQIX',
+        benchmark_ticker: '^GDAXI',
+        forex_pairs: ['EURUSD', 'USDEUR'],
+        local_currency: 'EUR',
+        target_currency: 'USD',
+      },
+    };
 
   private checkStockId(stockId: number) {
     if (!stockId) {
@@ -145,8 +145,8 @@ export class InsightsService {
 
     const indicatorsData = await this.queryEngine
       .executeSql<StocksIndicators>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INDICATORS
-    )} WHERE stock_id = ${stockId} ORDER BY indicator_name, recorded_at DESC`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INDICATORS
+      )} WHERE stock_id = ${stockId} ORDER BY indicator_name, recorded_at DESC`;
 
     return indicatorsData.rows;
   }
@@ -158,8 +158,8 @@ export class InsightsService {
 
     const instrumentPricesData = await this.queryEngine
       .executeSql<InstrumentPrices>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_PRICES
-    )} WHERE instrument_id = ${instrumentId} ORDER BY price_date DESC`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_PRICES
+      )} WHERE instrument_id = ${instrumentId} ORDER BY price_date DESC`;
 
     return instrumentPricesData.rows;
   }
@@ -167,8 +167,8 @@ export class InsightsService {
   async getForexRates(): Promise<ForexRates[]> {
     const forexRatesData = await this.queryEngine
       .executeSql<ForexRates>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_FOREX_RATES
-    )} ORDER BY rate_date DESC, source_currency, target_currency`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_FOREX_RATES
+      )} ORDER BY rate_date DESC, source_currency, target_currency`;
 
     return forexRatesData.rows;
   }
@@ -180,8 +180,8 @@ export class InsightsService {
 
     const benchmarkHistoryData = await this.queryEngine
       .executeSql<BenchmarkHistory>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_BENCHMARK_HISTORY
-    )} WHERE benchmark_id = ${benchmarkId} ORDER BY valuation_date DESC`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_BENCHMARK_HISTORY
+      )} WHERE benchmark_id = ${benchmarkId} ORDER BY valuation_date DESC`;
 
     return benchmarkHistoryData.rows;
   }
@@ -189,8 +189,8 @@ export class InsightsService {
   async getInstrumentCorrelationMatrixLatest(): Promise<InstrumentCorrelationMatrixLatest[]> {
     const correlationMatrixData = await this.queryEngine
       .executeSql<InstrumentCorrelationMatrixLatest>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_CORRELATION_MATRIX_LATEST
-    )} ORDER BY entity_a, entity_b, calculated_at DESC`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_CORRELATION_MATRIX_LATEST
+      )} ORDER BY entity_a, entity_b, calculated_at DESC`;
 
     return correlationMatrixData.rows;
   }
@@ -202,8 +202,8 @@ export class InsightsService {
 
     const stockVsBenchmarkVolatilityData = await this.queryEngine
       .executeSql<StockVsBenchmarkVolatility>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_VS_BENCHMARK_VOLATILITY
-    )} WHERE stock_id = ${stockId} ORDER BY period, benchmark_symbol`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_VS_BENCHMARK_VOLATILITY
+      )} WHERE stock_id = ${stockId} ORDER BY period, benchmark_symbol`;
 
     return stockVsBenchmarkVolatilityData.rows;
   }
@@ -215,8 +215,8 @@ export class InsightsService {
 
     const stocksUpcomingEventsData = await this.queryEngine
       .executeSql<StocksUpcomingEvents>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_UPCOMING_EVENTS
-    )} WHERE stock_id = ${stockId} ORDER BY expected_event_time ASC, event_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_UPCOMING_EVENTS
+      )} WHERE stock_id = ${stockId} ORDER BY expected_event_time ASC, event_type`;
 
     return stocksUpcomingEventsData.rows;
   }
@@ -228,8 +228,8 @@ export class InsightsService {
 
     const stocksDriverAnalysisData = await this.queryEngine
       .executeSql<StocksDriverAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DRIVER_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY impact_score DESC, analyzed_date DESC, driver_name`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DRIVER_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY impact_score DESC, analyzed_date DESC, driver_name`;
 
     return stocksDriverAnalysisData.rows;
   }
@@ -241,8 +241,8 @@ export class InsightsService {
 
     const stocksInsightsAiSummaryData = await this.queryEngine
       .executeSql<StocksInsightsAiSummary>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INSIGHTS_AI_SUMMARY
-    )} WHERE stock_id = ${stockId} ORDER BY generated_at DESC LIMIT 1`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INSIGHTS_AI_SUMMARY
+      )} WHERE stock_id = ${stockId} ORDER BY generated_at DESC LIMIT 1`;
 
     return stocksInsightsAiSummaryData.rows[0] || null;
   }
@@ -256,8 +256,8 @@ export class InsightsService {
 
     const stocksDetailsData = await this.queryEngine
       .executeSql<StocksDetails>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-    )} WHERE ticker = ${ticker} LIMIT 1`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} WHERE ticker = ${ticker} LIMIT 1`;
 
     return stocksDetailsData.rows[0] || null;
   }
@@ -269,8 +269,8 @@ export class InsightsService {
 
     const stocksEventsData = await this.queryEngine
       .executeSql<StocksEvents>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EVENTS
-    )} WHERE stock_id = ${stockId} ORDER BY event_time DESC, created_at DESC`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EVENTS
+      )} WHERE stock_id = ${stockId} ORDER BY event_time DESC, created_at DESC`;
 
     return stocksEventsData.rows;
   }
@@ -370,9 +370,9 @@ export class InsightsService {
       const data = Array.isArray(response.data) ? response.data : [];
       const filtered = cutoff
         ? data.filter((row: { date?: string }) => {
-            const date = row?.date ? new Date(row.date) : null;
-            return date && !Number.isNaN(date.getTime()) && date >= cutoff;
-          })
+          const date = row?.date ? new Date(row.date) : null;
+          return date && !Number.isNaN(date.getTime()) && date >= cutoff;
+        })
         : data;
 
       return {
@@ -401,8 +401,8 @@ export class InsightsService {
 
     const stocksPriceVolatilityData = await this.queryEngine
       .executeSql<StocksPriceVolatility>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_STOCKS_PRICE_VOLATILITY
-    )} ${whereClause} ORDER BY calc_date DESC, period`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_STOCKS_PRICE_VOLATILITY
+      )} ${whereClause} ORDER BY calc_date DESC, period`;
     return stocksPriceVolatilityData.rows;
   }
 
@@ -418,8 +418,8 @@ export class InsightsService {
 
     const result = await this.queryEngine
       .executeSql`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_INSTRUMENT_PRICE_VOLATILITY
-    )} ${whereClause} ORDER BY calc_date DESC, period`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_INSTRUMENT_PRICE_VOLATILITY
+      )} ${whereClause} ORDER BY calc_date DESC, period`;
 
     return result.rows;
   }

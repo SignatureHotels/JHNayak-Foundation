@@ -1,18 +1,98 @@
-import { useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { useState, useMemo } from 'react';
+import { Box, Typography, Skeleton } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { earningsOutlookData } from '../../mock-data/earnings-outlook-data';
-import { EarningsOutlookData } from '../../utils/types';
-import { formatCurrency } from '../../../../utils';
+import { formatCurrency, formatCurrencyCompact } from '../../../../utils';
 import { useEarningsOutlookStyles } from './EarningsOutlook.styles';
+import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
+import { useStocksEarningsOutlook } from '../../../../api-hooks/fundamentals/useStocksEarningsOutlook';
+import { StocksEarningsOutlook } from '@ef-workspace/shared-utility';
 
-type ViewType = 'peRatio' | 'sales';
+type ViewType = 'EPS' | 'Revenue';
 
 const EarningsOutlook = () => {
   const styles = useEarningsOutlookStyles();
-  const [viewType, setViewType] = useState<ViewType>('peRatio');
-  const data: EarningsOutlookData = earningsOutlookData;
-  const currentData = data[viewType];
+  const [viewType, setViewType] = useState<ViewType>('EPS');
+  const { stockId } = useStockFromTicker();
+  const { data: apiData, isLoading } = useStocksEarningsOutlook(stockId);
+
+  const processedData = useMemo(() => {
+    if (!apiData) return null;
+
+    // Normalize metric type for comparison
+    const normalize = (s: string) => s.toLowerCase().trim();
+    const targetMetric = normalize(viewType);
+
+    const filteredMetric = apiData.filter(
+      (d) => d.metric_type && normalize(d.metric_type) === targetMetric
+    );
+
+    const getSortableDate = (p: string) => {
+      // YYYY-MM-DD
+      if (/^\d{4}-\d{2}-\d{2}$/.test(p)) return p;
+      // YYYY-Qn
+      const match = p.match(/^(\d{4})-Q(\d)$/);
+      if (match) {
+        const year = parseInt(match[1]);
+        const q = parseInt(match[2]);
+        const month = q * 3;
+        // Last day of month
+        const lastDay = new Date(year, month, 0).getDate();
+        return `${year}-${month.toString().padStart(2, '0')}-${lastDay}`;
+      }
+      return p; // Fallback, though sorting might be off
+    };
+
+    const today = new Date().toISOString().slice(0, 10);
+
+    // Filter for future/current periods only
+    const futureEstimates = filteredMetric.filter(d => {
+      if (!d.period) return false;
+      const sortable = getSortableDate(d.period);
+      return sortable >= today;
+    });
+
+    // Split into annual and quarterly
+    const quarters = futureEstimates
+      .filter((d) => d.period && d.period.includes('Q'))
+      .sort((a, b) => getSortableDate(a.period || '').localeCompare(getSortableDate(b.period || '')));
+
+    const annuals = futureEstimates
+      .filter((d) => d.period && !d.period.includes('Q'))
+      .sort((a, b) => getSortableDate(a.period || '').localeCompare(getSortableDate(b.period || '')));
+
+    const currentQtr = quarters.length > 0 ? quarters[0] : null;
+    const currentYear = annuals.length > 0 ? annuals[0] : null;
+    const nextYear = annuals.length > 1 ? annuals[1] : null;
+
+    return { currentQtr, currentYear, nextYear };
+  }, [apiData, viewType]);
+
+  const renderValue = (
+    data: StocksEarningsOutlook | null | undefined,
+    field: keyof StocksEarningsOutlook,
+    isCurrency = true
+  ) => {
+    if (isLoading) return <Skeleton variant="text" width={40} />;
+    if (!data || data[field] === undefined || data[field] === null) return '-';
+
+    const val = data[field];
+    if (field === 'num_estimates') return val;
+
+    // Format using compact notation (1.2 B) and remove $ sign to match user request
+    const decimals = 2; // Always 2 decimals for both EPS and Revenue
+    return formatCurrencyCompact(val, decimals, true, true).replace('$', '');
+  };
+
+  const getPeriodLabel = (data: StocksEarningsOutlook | null | undefined, fallback: string) => {
+    if (isLoading) return <Skeleton variant="text" width={60} />;
+    if (!data) return fallback;
+    // If it's a date YYYY-MM-DD, maybe format it? 
+    // Screenshot shows "Current Year", "Next Year" as headers, but specific text "Current Qtr. (Dec 2023)".
+    // The DB period is "2023-12-31".
+    // Let's return the period from DB for now or the fallback logic?
+    // Actually, let's try to format if it looks like a date.
+    return data.period || fallback;
+  };
 
   return (
     <CardLayout variant="black" sx={styles.container}>
@@ -23,16 +103,16 @@ const EarningsOutlook = () => {
           </Typography>
           <Box sx={styles.toggleContainer}>
             <Box
-              sx={styles.toggleButton(viewType === 'peRatio')}
-              onClick={() => setViewType('peRatio')}
+              sx={styles.toggleButton(viewType === 'EPS')}
+              onClick={() => setViewType('EPS')}
             >
-              P/E Ratio
+              EPS
             </Box>
             <Box
-              sx={styles.toggleButton(viewType === 'sales')}
-              onClick={() => setViewType('sales')}
+              sx={styles.toggleButton(viewType === 'Revenue')}
+              onClick={() => setViewType('Revenue')}
             >
-              Sales
+              Revenue
             </Box>
           </Box>
         </Box>
@@ -41,13 +121,22 @@ const EarningsOutlook = () => {
             <Box component="tr">
               <Box component="th" sx={styles.tableHeaderFirst}></Box>
               <Box component="th" sx={styles.tableHeader}>
-                {currentData.currentQtr.period}
+                Current Qtr. <br />
+                <Typography variant="caption" color="text.secondary">
+                  ({getPeriodLabel(processedData?.currentQtr, '-')})
+                </Typography>
               </Box>
               <Box component="th" sx={styles.tableHeader}>
-                {currentData.currentYear.period}
+                Current Year <br />
+                <Typography variant="caption" color="text.secondary">
+                  ({getPeriodLabel(processedData?.currentYear, '-')})
+                </Typography>
               </Box>
               <Box component="th" sx={styles.tableHeader}>
-                {currentData.nextYear.period}
+                Next Year <br />
+                <Typography variant="caption" color="text.secondary">
+                  ({getPeriodLabel(processedData?.nextYear, '-')})
+                </Typography>
               </Box>
             </Box>
           </Box>
@@ -57,13 +146,13 @@ const EarningsOutlook = () => {
                 No. of Estimates
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {currentData.currentQtr.numberOfEstimates}
+                {renderValue(processedData?.currentQtr, 'num_estimates', false)}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {currentData.currentYear.numberOfEstimates}
+                {renderValue(processedData?.currentYear, 'num_estimates', false)}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {currentData.nextYear.numberOfEstimates}
+                {renderValue(processedData?.nextYear, 'num_estimates', false)}
               </Box>
             </Box>
             <Box component="tr">
@@ -71,13 +160,13 @@ const EarningsOutlook = () => {
                 Avg. Estimate
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentQtr.avgEstimate, 2)}
+                {renderValue(processedData?.currentQtr, 'avg_estimate')}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentYear.avgEstimate, 2)}
+                {renderValue(processedData?.currentYear, 'avg_estimate')}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.nextYear.avgEstimate, 2)}
+                {renderValue(processedData?.nextYear, 'avg_estimate')}
               </Box>
             </Box>
             <Box component="tr">
@@ -85,13 +174,13 @@ const EarningsOutlook = () => {
                 Low Estimate
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentQtr.lowEstimate, 2)}
+                {renderValue(processedData?.currentQtr, 'low_estimate')}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentYear.lowEstimate, 2)}
+                {renderValue(processedData?.currentYear, 'low_estimate')}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.nextYear.lowEstimate, 2)}
+                {renderValue(processedData?.nextYear, 'low_estimate')}
               </Box>
             </Box>
             <Box component="tr">
@@ -99,13 +188,13 @@ const EarningsOutlook = () => {
                 High Estimate
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentQtr.highEstimate, 2)}
+                {renderValue(processedData?.currentQtr, 'high_estimate')}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.currentYear.highEstimate, 2)}
+                {renderValue(processedData?.currentYear, 'high_estimate')}
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {formatCurrency(currentData.nextYear.highEstimate, 2)}
+                {renderValue(processedData?.nextYear, 'high_estimate')}
               </Box>
             </Box>
           </Box>
