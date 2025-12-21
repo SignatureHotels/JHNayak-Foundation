@@ -12,6 +12,7 @@ import {
   getStocksMetricsDetails,
   getIndustryAverageMetricValues,
   updatePortfolioStockQuantity,
+  getStockFlags,
 } from './portfolio';
 import { PORTFOLIO_QUERY_KEYS } from './query-constants';
 import { UpdatePortfolioStockQuantityRequest } from '@ef-workspace/shared-utility';
@@ -87,5 +88,9 @@ export const portfolioQueries = {
     ),
     queryFn: (apiClient: AxiosInstance) =>
       updatePortfolioStockQuantity(apiClient, portfolioId, stockId, updateRequest),
+  }),
+  stockFlags: (stockId: number) => ({
+    queryKey: PORTFOLIO_QUERY_KEYS.STOCKS_FLAGS(stockId),
+    queryFn: (apiClient: AxiosInstance) => getStockFlags(apiClient, stockId),
   }),
 };

@@ -50,8 +50,51 @@ interface CellRendererProps
   cellType: CellRendererType;
 }
 
+import { useMemo } from 'react';
+import { useStockFlags } from '../../../../api-hooks/portfolio/useStockFlags';
+
+// ... imports remain the same
+
 const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) => {
   const theme = useTheme();
+
+  // Fetch latest stock flags
+  const stockId = data?.stock_id;
+  const { data: flags } = useStockFlags(stockId ?? 0);
+
+  const latestFlag = useMemo(() => {
+    if (!flags || flags.length === 0) return null;
+    return [...flags].sort((a, b) =>
+      new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+    )[0];
+  }, [flags]);
+
+  // Override value if we have a fresher flag
+  let displayValueForProcessing = value;
+
+  // Logic for Flag cell
+  if (cellType === 'flag' && latestFlag?.flag_type) {
+    displayValueForProcessing = latestFlag.flag_type;
+  }
+
+  // Logic for Volume cell
+  if (cellType === 'volume' && latestFlag) {
+    if (latestFlag.flag_type === 'Volume Spike' && latestFlag.flag_description) {
+      displayValueForProcessing = latestFlag.flag_description;
+    } else if (latestFlag.flag_type !== 'Volume Spike' && typeof value === 'string') {
+      // If the latest flag is NOT Volume Spike, but the old value WAS a string (meaning it was previously a volume spike description),
+      // we should arguably revert to the numeric volume_30d if available.
+      // But `value` prop is already processed by ValueGetter in the parent. 
+      // Accessing `data.volume_30d` is safer if we want to fallback to raw volume.
+      // However, if the latest flag is NOT Volume Spike, maybe we shouldn't show the description?
+      // User logic: "take data from stockFlags for the 30VOL and flag"
+      // I will assume if there IS a latest flag, we prioritize it.
+      // If latest flag is NOT 'Volume Spike', we fall back to `data.volume_30d`.
+      if (data?.volume_30d) {
+        displayValueForProcessing = data.volume_30d;
+      }
+    }
+  }
 
   // Calculate all necessary values upfront to avoid conditional hook calls
   const isSelected =
@@ -62,12 +105,14 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
     : 0;
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
   const sentimentValue = cellType === 'sentiment' ? (value as number) ?? 0 : 0;
+
   // For volume, convert number to display level, or use string value directly if provided (e.g. from flag_description)
+  // We use our overridden `displayValueForProcessing` here
   const volumeValue =
     cellType === 'volume'
-      ? typeof value === 'string'
-        ? value
-        : getVolumeLevel(value as number | null | undefined)
+      ? typeof displayValueForProcessing === 'string'
+        ? displayValueForProcessing
+        : getVolumeLevel(displayValueForProcessing as number | null | undefined)
       : 'Low';
 
   // Call hooks at the top level
@@ -163,7 +208,15 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
   }
 
   if (cellType === 'flag') {
-    const flagValue = value as Flags;
+    // Current displayed flag
+    const flagValue = displayValueForProcessing as Flags;
+
+    // Get all unique flags for tooltip
+    // Filter out duplicates and ensure we have valid flags
+    const uniqueFlags = Array.from(new Set(flags?.map(f => f.flag_type).filter(Boolean) || []));
+
+    // Determine the tooltip content: either unique flags list or fallback to just current flag
+    const tooltipContent = uniqueFlags.length > 0 ? uniqueFlags.join(', ') : (flagValue || '');
 
     if (!flagValue) {
       return <Box sx={flagStyles.root} />;
@@ -172,7 +225,7 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
     return (
       <Box sx={flagStyles.root}>
         <Tooltip
-          title={flagValue}
+          title={tooltipContent}
           arrow
           placement="top"
           PopperProps={{
@@ -218,7 +271,7 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
         >
           <Box sx={flagStyles.flagChip}>
             <Icon
-              path={FlagIconMap[flagValue]}
+              path={FlagIconMap[flagValue] || ''}
               size={1}
               color={themeColors.flagFill}
             />

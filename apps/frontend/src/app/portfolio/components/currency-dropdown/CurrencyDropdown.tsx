@@ -13,7 +13,7 @@ const defaultCurrencies = ['USD'];
 
 const CurrencyDropdown = ({
   currencies = defaultCurrencies,
-  defaultCurrency = 'Currency',
+  defaultCurrency = 'USD',
 }: CurrencyDropdownProps) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [selectedCurrency, setSelectedCurrency] =

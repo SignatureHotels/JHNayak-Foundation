@@ -4,13 +4,14 @@ import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
 interface TransformedDataPoint {
   time: string;
   timestamp: string;
+  timeValue: number; // Added for numeric time axis support
   sentimentScore: number | null;
 }
 
 interface CommentsLineData {
-  commentsByTime: Map<string, number>;
-  echartsCommentsData: [string, number][];
-  sentimentChangeTimestamps: Set<string>;
+  commentsByTime: Map<number, number>; // Key is now timeValue (number)
+  echartsCommentsData: [number, number][]; // [timestamp, count]
+  sentimentChangeTimestamps: Set<number>; // Set of timeValue
   commentsRange: { min: number; max: number };
 }
 
@@ -28,7 +29,7 @@ export const useCommentsLineData = (
 ): CommentsLineData => {
   // Aggregate comments by time period (matching chart's time buckets)
   const commentsByTime = useMemo(() => {
-    const commentsMap = new Map<string, number>();
+    const commentsMap = new Map<number, number>();
     const startDateObj = new Date(startDate);
     const endDateObj = new Date(endDate);
 
@@ -39,26 +40,26 @@ export const useCommentsLineData = (
       return msgDate >= startDateObj && msgDate <= endDateObj;
     });
 
-    // Group comments by matching time labels from transformedData
+    // Group comments by matching time buckets from transformedData
     filteredComments.forEach((msg) => {
       if (!msg.analyzed_at) return;
       const msgDate = new Date(msg.analyzed_at);
 
-      // Find the closest time label in transformedData
-      let closestTime = '';
+      // Find the closest time point in transformedData
+      // Since transformedData is sorted, we could optimize, but linear scan is safe for <1000 points
+      let closestTimeValue = 0;
       let minDiff = Infinity;
 
       transformedData.forEach((d) => {
-        const dataTime = new Date(d.timestamp);
-        const diff = Math.abs(dataTime.getTime() - msgDate.getTime());
+        const diff = Math.abs(d.timeValue - msgDate.getTime());
         if (diff < minDiff) {
           minDiff = diff;
-          closestTime = d.time;
+          closestTimeValue = d.timeValue;
         }
       });
 
-      if (closestTime) {
-        commentsMap.set(closestTime, (commentsMap.get(closestTime) || 0) + 1);
+      if (closestTimeValue !== 0) {
+        commentsMap.set(closestTimeValue, (commentsMap.get(closestTimeValue) || 0) + 1);
       }
     });
 
@@ -66,17 +67,17 @@ export const useCommentsLineData = (
   }, [chatMessages, transformedData, startDate, endDate]);
 
 
-  // Prepare comments data for chart - map to chart time labels
+  // Prepare comments data for chart - map to chart time points
   const echartsCommentsData = useMemo(() => {
     return transformedData.map((d) => {
-      const count = commentsByTime.get(d.time) || 0;
-      return [d.time, count] as [string, number];
+      const count = commentsByTime.get(d.timeValue) || 0;
+      return [d.timeValue, count] as [number, number];
     });
   }, [transformedData, commentsByTime]);
 
   // Detect sentiment changes - timestamps where sentiment significantly changes
   const sentimentChangeTimestamps = useMemo(() => {
-    const changes = new Set<string>();
+    const changes = new Set<number>();
     const threshold = 0.2; // Minimum change to be considered significant
 
     for (let i = 1; i < transformedData.length; i++) {
@@ -91,7 +92,7 @@ export const useCommentsLineData = (
       ) {
         const diff = Math.abs(curr.sentimentScore - prev.sentimentScore);
         if (diff >= threshold) {
-          changes.add(curr.time);
+          changes.add(curr.timeValue);
         }
       }
     }
@@ -120,4 +121,5 @@ export const useCommentsLineData = (
     commentsRange,
   };
 };
+
 

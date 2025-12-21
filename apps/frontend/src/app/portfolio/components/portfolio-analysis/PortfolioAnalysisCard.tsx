@@ -26,8 +26,10 @@ const PortfolioAnalysisCard = ({
   const points = useMemo(() => {
     return analysisData
       .map((item) => {
-        const categoryName =
-          item.analysis_category?.replace(`${categoryType}:`, '').trim() || '';
+        let categoryName = item.analysis_category || '';
+        // Strip common prefixes case-insensitively
+        categoryName = categoryName.replace(/^(QUALITY|RISK)[:\s-]*|quality|risk/gi, '').trim();
+
         const text = item.analysis_text || '';
 
         if (!text.trim()) {
@@ -35,18 +37,19 @@ const PortfolioAnalysisCard = ({
         }
 
         // Check if text already contains the heading
-        const headingPattern = `**Portfolio ${
-          categoryType === 'QUALITY' ? 'Quality' : 'Risk'
-        }:`;
+        const headingBase = categoryType === 'QUALITY' ? 'Portfolio Quality' : 'Portfolio Risk';
+        const headingPattern = `**${headingBase}`;
+
         if (text.includes(headingPattern)) {
           // Text already has the heading, use it as is
           return text;
         }
 
         // Format as: **Portfolio Quality/Risk: CategoryName**\nText
-        const heading = `**Portfolio ${
-          categoryType === 'QUALITY' ? 'Quality' : 'Risk'
-        }: ${categoryName}**`;
+        const heading = categoryName
+          ? `**${headingBase}: ${categoryName}**`
+          : `**${headingBase}**`;
+
         return `${heading}\n${text}`;
       })
       .filter((point): point is string => point !== null);

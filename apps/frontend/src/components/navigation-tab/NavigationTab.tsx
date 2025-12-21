@@ -1,10 +1,14 @@
-import { lazy, Suspense, useMemo } from 'react';
-import { Box, Button, useTheme } from '@mui/material';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { Box, Button, useTheme, ClickAwayListener } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
+import { mdiArrowRight, mdiMagnify } from '@mdi/js';
 import CommonContainer from '../common-container/CommonContainer';
 import { useNavigationTabStyles } from './NavigationTab.styles';
 import { LoadingFallbackComponents } from '../loading-fallback';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { SearchField } from '../search-field';
+import { themeColors } from '../../theme/palette';
+import GlobalSearchOverlay from '../global-search-overlay/GlobalSearchOverlay';
 
 // Lazy load conditionally rendered components
 const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
@@ -21,6 +25,8 @@ const NavigationTab = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const styles = useNavigationTabStyles();
+  const [searchValue, setSearchValue] = useState('');
+  const [isSearchActive, setIsSearchActive] = useState(false);
 
   const isResearchCopilot = location.pathname === '/research-copilot';
 
@@ -60,52 +66,87 @@ const NavigationTab = () => {
     }
   };
 
+  const leftComponent = (
+    <Box sx={styles.leftSection}>
+      {routes.map((route) => {
+        // For Stock Analysis, check if we're on any stock-analysis route
+        const isActive =
+          route.path === '/stock-analysis/insights'
+            ? location.pathname.startsWith('/stock-analysis')
+            : location.pathname === route.path;
+
+        // Special handling for Stock Analysis button
+        const handleClick =
+          route.path === '/stock-analysis/insights'
+            ? handleStockAnalysisClick
+            : () => navigate(route.path);
+
+        return (
+          <Button
+            key={route.path}
+            onClick={handleClick}
+            sx={{
+              ...styles.tabButton,
+              ...(isActive ? styles.activeTabButton : styles.inactiveTabButton),
+            }}
+          >
+            {route.label}
+          </Button>
+        );
+      })}
+    </Box>
+  );
+
+  const isStockAnalysisPage = location.pathname.startsWith('/stock-analysis');
+  const isEarningsPage = location.pathname === '/earnings';
+
+  const rightComponent = (
+    <Box sx={styles.rightSection}>
+      {isResearchCopilot && (
+        <Suspense
+          fallback={
+            <LoadingFallbackComponents
+              minHeight={theme.spacing(6)}
+              size="small"
+            />
+          }
+        >
+          <UserRevenue />
+        </Suspense>
+      )}
+
+      {!isStockAnalysisPage && !isEarningsPage && (
+        <ClickAwayListener onClickAway={() => setIsSearchActive(false)}>
+          <Box sx={styles.searchWrapper}>
+            <SearchField
+              placeholder="Search Stock"
+              value={searchValue}
+              onChange={setSearchValue}
+              onFocus={() => setIsSearchActive(true)}
+              leftIcon={mdiMagnify}
+              rightIcon={mdiArrowRight}
+              leftIconColor={themeColors.white}
+              rightIconColor={themeColors.lightBlue}
+              sx={styles.searchField}
+            />
+            {isSearchActive && (
+              <GlobalSearchOverlay
+                onClose={() => setIsSearchActive(false)}
+                searchQuery={searchValue}
+              />
+            )}
+          </Box>
+        </ClickAwayListener>
+      )}
+    </Box>
+  );
+
   return (
     <Box sx={styles.root}>
       <CommonContainer>
         <Box sx={styles.flexContainer}>
-          <Box sx={styles.container}>
-            {routes.map((route) => {
-              // For Stock Analysis, check if we're on any stock-analysis route
-              const isActive =
-                route.path === '/stock-analysis/insights'
-                  ? location.pathname.startsWith('/stock-analysis')
-                  : location.pathname === route.path;
-
-              // Special handling for Stock Analysis button
-              const handleClick =
-                route.path === '/stock-analysis/insights'
-                  ? handleStockAnalysisClick
-                  : () => navigate(route.path);
-
-              return (
-                <Button
-                  key={route.path}
-                  onClick={handleClick}
-                  sx={{
-                    ...styles.tabButton,
-                    ...(isActive
-                      ? styles.activeTabButton
-                      : styles.inactiveTabButton),
-                  }}
-                >
-                  {route.label}
-                </Button>
-              );
-            })}
-          </Box>
-          {isResearchCopilot && (
-            <Suspense
-              fallback={
-                <LoadingFallbackComponents
-                  minHeight={theme.spacing(6)}
-                  size="small"
-                />
-              }
-            >
-              <UserRevenue />
-            </Suspense>
-          )}
+          {leftComponent}
+          {rightComponent}
         </Box>
       </CommonContainer>
     </Box>

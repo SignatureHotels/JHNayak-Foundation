@@ -16,15 +16,36 @@ const ValuationPage = lazy(() => import('../app/valuation/ValuationPage'));
 const ReportsPage = lazy(() => import('../app/reports'));
 const FundamentalsPage = lazy(() => import('../app/fundamentals'));
 const NotFoundPage = lazy(() => import('../app/not-found/NotFoundPage'));
+const Login = lazy(() => import('../components/login/Login'));
+const ProfileSettings = lazy(() => import('../components/profile-settings/ProfileSettings'));
 
 export const AppRouter = () => {
   return (
     <Routes>
+      <Route
+        path="/login"
+        element={
+          <Suspense fallback={<LoadingFallbackPage />}>
+            <Login />
+          </Suspense>
+        }
+      />
       {/* Root redirect to portfolio */}
       <Route index element={<Navigate to="/portfolio" replace />} />
 
       {/* All app routes with AppLayout (Navbar + NavigationTabs) */}
       <Route path="/" element={<AppLayout />}>
+        {/* ... existing routes ... */}
+
+        <Route
+          path="/settings"
+          element={
+            <Suspense fallback={<LoadingFallbackPage />}>
+              <ProfileSettings />
+            </Suspense>
+          }
+        />
+
         <Route
           path="/portfolio"
           element={

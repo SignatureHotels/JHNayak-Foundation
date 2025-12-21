@@ -12,7 +12,19 @@ const NewPortfolioModal = lazy(
   () => import('../newportfolio-modal/NewPortfolioModal')
 );
 
-const SectionHeaderComponent = () => {
+interface SectionHeaderComponentProps {
+  countries?: string[];
+  selectedCountry?: string;
+  onSelectCountry?: (country: string) => void;
+  lastUpdated?: string;
+}
+
+const SectionHeaderComponent = ({
+  countries,
+  selectedCountry,
+  onSelectCountry,
+  lastUpdated,
+}: SectionHeaderComponentProps) => {
   const [modalOpen, setModalOpen] = useState(false);
   const styles = useSectionHeaderComponentStyles();
 
@@ -27,7 +39,7 @@ const SectionHeaderComponent = () => {
   return (
     <>
       <Stack direction="row" sx={styles.headerStack}>
-        <LastTimeIndicator />
+        <LastTimeIndicator lastUpdated={lastUpdated} />
         <Button
           startIcon={<Icon path={ComponentIcons.PLUS} size={1} />}
           sx={styles.newPortfolioButton}
@@ -35,7 +47,11 @@ const SectionHeaderComponent = () => {
         >
           New Portfolio
         </Button>
-        <CountryDropdown />
+        <CountryDropdown
+          countries={countries}
+          value={selectedCountry}
+          onChange={onSelectCountry}
+        />
         <CurrencyDropdown />
       </Stack>
       {modalOpen && (

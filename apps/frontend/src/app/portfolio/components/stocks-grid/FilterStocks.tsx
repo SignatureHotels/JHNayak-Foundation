@@ -13,9 +13,10 @@ import { CardLayout } from '../../../../components/card-layout';
 
 interface FilterStocksProps {
   onFilterChange?: (filters: FilterOptions) => void;
+  availableSectors?: string[];
 }
 
-const FilterStocks = ({ onFilterChange }: FilterStocksProps) => {
+const FilterStocks = ({ onFilterChange, availableSectors }: FilterStocksProps) => {
   const styles = useFilterStocksStyles();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -24,6 +25,11 @@ const FilterStocks = ({ onFilterChange }: FilterStocksProps) => {
     sentiments: [],
     marketCaps: [],
   });
+
+  // Use available sectors if provided, otherwise fall back to constant
+  const sectorsToDisplay = availableSectors && availableSectors.length > 0
+    ? availableSectors
+    : FILTER_SECTORS;
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -122,7 +128,7 @@ const FilterStocks = ({ onFilterChange }: FilterStocksProps) => {
                 Sector
               </Typography>
               <Box sx={styles.optionsGrid}>
-                {FILTER_SECTORS.map((sector) => (
+                {sectorsToDisplay.map((sector) => (
                   <Box key={sector} sx={styles.optionItem}>
                     <Checkbox
                       checked={selectedFilters.sectors.includes(sector)}

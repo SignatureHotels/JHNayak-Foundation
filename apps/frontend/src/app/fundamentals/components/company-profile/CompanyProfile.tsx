@@ -60,7 +60,9 @@ const CompanyProfile = () => {
   }
 
   // Use API data directly - no mapping needed
-  const financialRating = getFinancialRating(companyProfile.financial_score);
+  const financialRating = getFinancialRating(
+    companyProfile.financial_score?.toString()
+  );
 
   return (
     <Box ref={profileRef}>
@@ -122,7 +124,9 @@ const CompanyProfile = () => {
                 {COMPONENT_LABELS.BETA}:
               </Typography>
               <Typography variant="body2" sx={styles.detailValue}>
-                {DEFAULT_VALUES.NOT_AVAILABLE}
+                {companyProfile.beta !== null && companyProfile.beta !== undefined
+                  ? Number(companyProfile.beta).toFixed(2)
+                  : DEFAULT_VALUES.NOT_AVAILABLE}
               </Typography>
             </Box>
             <Box sx={styles.detailRow}>
@@ -130,11 +134,10 @@ const CompanyProfile = () => {
                 {COMPONENT_LABELS.PIOTROSKI_SCORE}:
               </Typography>
               <Typography variant="body2" sx={styles.piotroskiScore}>
-                {companyProfile.data_points !== null &&
-                companyProfile.data_points !== undefined
-                  ? `${companyProfile.data_points}`
-                  : DEFAULT_VALUES.NOT_AVAILABLE}{' '}
-                | ({financialRating})
+                {companyProfile.financial_score !== null &&
+                  companyProfile.financial_score !== undefined
+                  ? `${companyProfile.financial_score}/10`
+                  : DEFAULT_VALUES.NOT_AVAILABLE}
               </Typography>
             </Box>
           </Box>

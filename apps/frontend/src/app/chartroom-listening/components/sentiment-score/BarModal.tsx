@@ -9,22 +9,18 @@ interface BarModalProps {
   onClose: () => void;
   onLike: () => void;
   onDislike: () => void;
+  onAll: () => void;
   timestamp?: string;
 }
 
-const BarModal = ({ open, onClose, onLike, onDislike, timestamp }: BarModalProps) => {
+const BarModal = ({ open, onClose, onLike, onDislike, onAll, timestamp }: BarModalProps) => {
   const styles = useSentimentChartStyles();
   const theme = useTheme();
 
-  const handleLike = () => {
-    onLike();
-    onClose();
-  };
-
-  const handleDislike = () => {
-    onDislike();
-    onClose();
-  };
+  // Simple wrappers to close on click
+  const handleLike = () => { onLike(); onClose(); };
+  const handleDislike = () => { onDislike(); onClose(); };
+  const handleAll = () => { onAll(); onClose(); };
 
   return (
     <Dialog
@@ -58,6 +54,13 @@ const BarModal = ({ open, onClose, onLike, onDislike, timestamp }: BarModalProps
             variant="text"
           >
             Dislikes
+          </Button>
+          <Button
+            onClick={handleAll}
+            sx={styles.barModalButton}
+            variant="text"
+          >
+            All
           </Button>
         </Box>
       </CardLayout>

@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query } from '@nestjs/common';
 import { ChatroomListeningService } from './chatroom-listening.service';
 import {
   StocksChatroomFilters,
@@ -16,6 +16,28 @@ export class ChatroomListeningController {
   constructor(
     private readonly chatroomListeningService: ChatroomListeningService
   ) { }
+
+  @Post('external/filtered-sentiment')
+  async getFilteredSentiment(
+    @Body() body: {
+      stock_id: number;
+      dates: string[];
+      filters?: any;
+      include_messages?: boolean;
+    }
+  ): Promise<any> {
+    return this.chatroomListeningService.getFilteredSentiment(
+      body.stock_id,
+      body.dates,
+      body.filters,
+      body.include_messages
+    );
+  }
+
+  @Get('external/metadata/:stockId')
+  async getStockMetadata(@Param('stockId') stockId: number): Promise<any> {
+    return this.chatroomListeningService.getStockMetadata(stockId);
+  }
 
   @Get('filters')
   async getStocksChatroomFilters(): Promise<StocksChatroomFilters[]> {

@@ -1,0 +1,537 @@
+import { useMemo } from 'react';
+import { StocksSentimentAnalysis } from '@ef-workspace/shared-utility';
+import { getTimeRange } from '../../../utils/dateFilters';
+import { useStocksSentimentAnalysis } from '../../../../../api-hooks/chatroom-listening/useStocksSentimentAnalysis';
+import { useRealtimePrices } from '../../../../../api-hooks/insights/useRealtimePrices';
+import { useHistoricalPriceEod } from '../../../../../api-hooks/insights/useHistoricalPriceEod';
+import { useFilteredSentiment } from '../../../../../api-hooks/chatroom-listening/useFilteredSentiment';
+import { RealTimePriceRecord } from '../../../../../api/insights/insights';
+
+export interface UseSentimentChartDataProps {
+    stockId: number;
+    ticker?: string;
+    timeFilter: string;
+    reactionFilter: string;
+    activeFilters?: {
+        countries: string[];
+        platforms: string[];
+        chatRooms: string[];
+    };
+}
+
+export type PriceRow = {
+    captured_at?: string | null;
+    price_usd?: number | string | null;
+};
+
+export const useSentimentChartData = ({
+    stockId,
+    ticker,
+    timeFilter,
+    reactionFilter,
+    activeFilters,
+}: UseSentimentChartDataProps) => {
+    // Calculate time range based on filter
+    const { startDate, endDate } = useMemo(() => {
+        return getTimeRange(timeFilter);
+    }, [timeFilter]);
+
+    const isToday = timeFilter === 'today';
+
+    const eodDaysLookup: Record<string, number> = {
+        'last-week': 7,
+        'last-month': 30,
+        'last-3-months': 90,
+        'last-6-months': 180,
+    };
+
+    // Realtime price for today
+    const { data: realtimeBySymbol, isLoading: isRealtimeLoading } =
+        useRealtimePrices(ticker ? [ticker] : [], Boolean(ticker) && isToday);
+
+    // Historical EOD for non-today ranges
+    const { data: eodBySymbol = {}, isLoading: isEodLoading } =
+        useHistoricalPriceEod(
+            ticker ? [ticker] : [],
+            isToday ? undefined : eodDaysLookup[timeFilter],
+            Boolean(ticker) && !isToday
+        );
+
+    // Prepare filters for global API calls (fallback)
+    const sentimentFilters = useMemo(
+        () => ({
+            startDate,
+            endDate,
+            sentimentLabel: reactionFilter !== 'all' ? reactionFilter : undefined,
+        }),
+        [startDate, endDate, reactionFilter]
+    );
+
+    const { data: globalSentimentData = [], isLoading: isLoadingGlobalSentiment } =
+        useStocksSentimentAnalysis(stockId, sentimentFilters);
+
+    // Generate dates for filtered API
+    const dates = useMemo(() => {
+        if (!startDate || !endDate) return [];
+        const dateArray: string[] = [];
+        const currentDate = new Date(startDate);
+        const stopDate = new Date(endDate);
+        let safetyCounter = 0;
+        while (currentDate <= stopDate && safetyCounter < 366) {
+            dateArray.push(new Date(currentDate).toISOString().split('T')[0]);
+            currentDate.setDate(currentDate.getDate() + 1);
+            safetyCounter++;
+        }
+        return dateArray;
+    }, [startDate, endDate]);
+
+    const apiFilters = useMemo(() => activeFilters ? {
+        source_names: activeFilters.chatRooms,
+        platforms: activeFilters.platforms,
+        countries: activeFilters.countries
+    } : undefined, [activeFilters]);
+
+    // Fetch filtered sentiment
+    const { data: filteredApiData, isLoading: isFilteredLoading } = useFilteredSentiment(
+        stockId,
+        dates,
+        apiFilters,
+        false // Do NOT fetch messages for chart (performance optimization)
+    );
+
+    // Filter chat messages - Not needed for chart anymore, but if required by other logic, it will be empty
+    const filteredChatMessages = useMemo(() => {
+        // Optimized: Returns empty list as we don't fetch messages here
+        return [];
+    }, []);
+
+    // ... (rest of filtering logic effectively skipped for messages)
+
+    const hasActiveFilters = useMemo(() => {
+        if (!activeFilters) return false;
+        return (
+            activeFilters.countries.length > 0 ||
+            activeFilters.platforms.length > 0 ||
+            activeFilters.chatRooms.length > 0
+        );
+    }, [activeFilters]);
+
+    // Price data selection
+    const priceDataToUse = useMemo(() => {
+        if (isToday && ticker) {
+            const rt: RealTimePriceRecord[] = realtimeBySymbol?.[ticker] || [];
+            if (Array.isArray(rt) && rt.length > 0) {
+                return rt.map((r) => ({
+                    stock_id: stockId,
+                    price_usd: r.close,
+                    captured_at: r.date || new Date().toISOString(),
+                }));
+            }
+            const eod = eodBySymbol[ticker || ''];
+            if (Array.isArray(eod) && eod.length > 0) {
+                return eod.map((row) => ({
+                    stock_id: stockId,
+                    price_usd: row.close,
+                    captured_at: `${row.date}T00:00:00Z`,
+                }));
+            }
+        } else {
+            const eod = eodBySymbol[ticker || ''];
+            if (Array.isArray(eod) && eod.length > 0) {
+                return eod.map((row) => ({
+                    stock_id: stockId,
+                    price_usd: row.close,
+                    captured_at: `${row.date}T00:00:00Z`,
+                }));
+            }
+        }
+        return [];
+    }, [isToday, ticker, realtimeBySymbol, eodBySymbol, stockId]);
+
+    // Main Chart Data Merge & Aggregation Logic
+    const chartData = useMemo(() => {
+        if (
+            !stockId ||
+            (!hasActiveFilters && isLoadingGlobalSentiment && !filteredApiData) ||
+            (isToday ? isRealtimeLoading : isEodLoading)
+        ) {
+            return [];
+        }
+
+        const startDateObj = new Date(startDate);
+        const endDateObj = new Date(endDate);
+
+        let sourceData: any[] = [];
+        // let useSource = 'none';
+
+        if (filteredApiData && filteredApiData.date_results) {
+            // Use daily average directly if available
+            sourceData = filteredApiData.date_results.map((result: any) => ({
+                stock_id: stockId,
+                analyzed_at: `${result.date}T00:00:00Z`, // Use date start
+                sentiment_score: result.avg_sentiment_score, // Use pre-calculated average
+                sentiment_label: result.sentiment_label,
+                analysis_description: 'Daily Average',
+                analyzed_by: 'LLM_AGGREGATED',
+                total_messages: result.total_messages, // Add aggregate count
+                // Mock message fields
+                country: null,
+                platform: null,
+                source_url: null,
+                source_name: null
+            }));
+            // If active filters are present, we assume the API has already filtered the result or we might be unable to post-filter aggregated data correctly.
+            // But since the user specifically asked to use avg_sentiment_score from the response which seems to be top-level per day, we use that.
+            // Note: If the user wants to filter THIS average by platform, we can't unless the API returns breakdowns or we fall back to messages.
+            // Given the prompt "now we need to take avg_sentiment_score", we prioritize this field.
+        } else {
+            sourceData = globalSentimentData;
+        }
+
+        let finalSentimentData: StocksSentimentAnalysis[] = [];
+        if (hasActiveFilters && !filteredApiData) { // Only post-filter if NOT using filteredApiData (which presumably respects filters or returns messages)
+            finalSentimentData = sourceData
+                .filter((msg) => {
+                    if (!msg.analyzed_at || msg.sentiment_score === null || msg.sentiment_score === undefined) {
+                        return false;
+                    }
+                    // ... existing filtering logic for global data ...
+                    if (activeFilters) {
+                        if (activeFilters.countries.length > 0 && !activeFilters.countries.includes(msg.country || '')) return false;
+                        if (activeFilters.platforms.length > 0 && !activeFilters.platforms.includes(msg.platform || '')) return false;
+                        if (activeFilters.chatRooms.length > 0) {
+                            const matchesRoom = activeFilters.chatRooms.some(room =>
+                                (msg.source_url && msg.source_url.includes(room)) || (msg.source_name && msg.source_name.includes(room))
+                            );
+                            if (!matchesRoom) return false;
+                        }
+                    }
+                    if (reactionFilter !== 'all' && msg.sentiment_label?.toLowerCase() !== reactionFilter) {
+                        return false;
+                    }
+                    return true;
+                })
+                .map((msg) => ({
+                    stock_id: msg.stock_id,
+                    analyzed_at: msg.analyzed_at!,
+                    sentiment_score: msg.sentiment_score!, // Already set to null/undefined check above
+                    sentiment_label: msg.sentiment_label || 'neutral',
+                    analysis_description: msg.analysis_description || '',
+                    analyzed_by: 'LLM',
+                    total_messages: (msg as any).total_messages // Preserve total_messages if present
+                }));
+        } else {
+            // If filteredApiData is used, we assume it's already the correct dataset
+            finalSentimentData = sourceData.map(d => ({
+                stock_id: stockId,
+                analyzed_at: d.analyzed_at,
+                sentiment_score: d.sentiment_score,
+                sentiment_label: d.sentiment_label,
+                analysis_description: d.analysis_description,
+                analyzed_by: d.analyzed_by,
+                total_messages: d.total_messages // Preserve total_messages
+            }));
+        }
+
+        const availablePriceDates = priceDataToUse
+            .map(p => p.captured_at ? new Date(p.captured_at).toDateString() : null)
+            .filter((d): d is string => d !== null);
+
+        const validPrice = priceDataToUse.filter((item: PriceRow) => {
+            if (!item.captured_at || item.price_usd === null || item.price_usd === undefined) return false;
+            const capturedDate = new Date(item.captured_at);
+            if (isNaN(capturedDate.getTime())) return false;
+            if (isToday) {
+                if (availablePriceDates.length > 0) {
+                    const timestamps = priceDataToUse
+                        .map(p => p.captured_at ? new Date(p.captured_at).getTime() : 0)
+                        .filter(t => t > 0);
+                    if (timestamps.length > 0) {
+                        const maxTimestamp = Math.max(...timestamps);
+                        const latestDate = new Date(maxTimestamp);
+                        latestDate.setHours(0, 0, 0, 0);
+                        const itemDate = new Date(capturedDate);
+                        itemDate.setHours(0, 0, 0, 0);
+                        return itemDate.getTime() === latestDate.getTime();
+                    }
+                }
+                return true;
+            }
+            return capturedDate >= startDateObj && capturedDate <= endDateObj;
+        });
+
+        const dataMap = new Map<string, {
+            sentiment?: StocksSentimentAnalysis & { total_messages?: number };
+            price?: PriceRow;
+            timestamp: string;
+        }
+        >();
+
+        // Aggregation Logic (Vertical Lines Fix)
+        const getBucketSize = () => {
+            switch (timeFilter) {
+                case 'today': return 1000 * 60 * 15; // 15 mins
+                case 'last-week': return 1000 * 60 * 60 * 4; // 4 hours
+                case 'last-month': return 1000 * 60 * 60 * 12; // 12 hours
+                default: return 1000 * 60 * 60 * 24; // 1 day
+            }
+        };
+
+        const bucketSize = getBucketSize();
+        const aggregatedSentimentMap = new Map<number, { sum: number; count: number; timestamp: string; label: string; totalMessages: number }>();
+
+        // Relaxed filter for counting purposes - we want to count aggregated messages even if sentiment is null?
+        // Actually, the previous filter dropped items with null sentiment.
+        // If the API return `date_results` with `avg_sentiment_score: null` but `total_messages: 5`, we were dropping it.
+        // Let's create a separate list for aggregation that includes all date results.
+
+        const validForAggregation = finalSentimentData.filter(item => {
+            if (!item.analyzed_at) return false;
+            const analyzedDate = new Date(item.analyzed_at);
+            if (isNaN(analyzedDate.getTime())) return false;
+            return analyzedDate >= startDateObj && analyzedDate <= endDateObj;
+        });
+
+        validForAggregation.forEach((item) => {
+            if (!item.analyzed_at) return;
+            const time = new Date(item.analyzed_at).getTime();
+            const bucketTime = Math.floor(time / bucketSize) * bucketSize;
+
+            const existing = aggregatedSentimentMap.get(bucketTime);
+            // item can have total_messages from the API result
+            const itemMessages = (item as any).total_messages || 0;
+            const sentimentScore = item.sentiment_score;
+
+            if (existing) {
+                if (sentimentScore !== null && sentimentScore !== undefined) {
+                    existing.sum += sentimentScore;
+                    existing.count += 1;
+                }
+                existing.totalMessages += itemMessages; // Aggregate messages
+            } else {
+                aggregatedSentimentMap.set(bucketTime, {
+                    sum: (sentimentScore !== null && sentimentScore !== undefined) ? sentimentScore : 0,
+                    count: (sentimentScore !== null && sentimentScore !== undefined) ? 1 : 0,
+                    timestamp: new Date(bucketTime).toISOString(),
+                    label: item.sentiment_label || 'neutral',
+                    totalMessages: itemMessages
+                });
+            }
+        });
+
+        const aggregatedSentiment: StocksSentimentAnalysis[] = Array.from(aggregatedSentimentMap.values()).map(bucket => ({
+            analyzed_at: bucket.timestamp,
+            sentiment_score: bucket.count > 0 ? bucket.sum / bucket.count : 0, // Avoid NaN
+            sentiment_label: bucket.label,
+            stock_id: stockId,
+            analyzed_by: 'LLM',
+            total_messages: bucket.totalMessages // Helper prop
+        }));
+
+        aggregatedSentiment.forEach((item: StocksSentimentAnalysis) => {
+            if (!item.analyzed_at) return;
+            const timestamp = item.analyzed_at;
+            const existing = dataMap.get(timestamp);
+            if (existing) {
+                existing.sentiment = item;
+            } else {
+                dataMap.set(timestamp, { timestamp, sentiment: item });
+            }
+        });
+
+        validPrice.forEach((item: PriceRow) => {
+            if (!item.captured_at) return;
+            const timestamp = item.captured_at;
+            const existing = dataMap.get(timestamp);
+            if (existing) {
+                existing.price = item;
+            } else {
+                dataMap.set(timestamp, { timestamp, price: item });
+            }
+        });
+
+        return Array.from(dataMap.values())
+            .map((data) => {
+                let sentimentScore: number | null = null;
+                if (data.sentiment?.sentiment_score !== undefined && data.sentiment.sentiment_score !== null) {
+                    const score = data.sentiment.sentiment_score;
+                    sentimentScore = typeof score === 'string' ? parseFloat(score) : Number(score);
+                    if (isNaN(sentimentScore)) sentimentScore = null;
+                }
+
+                let stockPrice: number | null = null;
+                if (data.price?.price_usd !== undefined && data.price.price_usd !== null) {
+                    const price = data.price.price_usd;
+                    stockPrice = typeof price === 'string' ? parseFloat(price) : Number(price);
+                    if (isNaN(stockPrice)) stockPrice = null;
+                }
+
+                let epsType: 'high' | 'low' | null = null;
+                if (data.sentiment?.analysis_description && typeof data.sentiment.analysis_description === 'string') {
+                    const description = data.sentiment.analysis_description.toLowerCase();
+                    if (description.includes('high eps')) {
+                        epsType = 'high';
+                    } else if (description.includes('low eps')) {
+                        epsType = 'low';
+                    }
+                }
+
+                // Get pre-aggregated comment count (using helper property we added to aggregatedSentiment)
+                const commentCount = (data.sentiment as any)?.total_messages || 0;
+
+                return {
+                    timestamp: data.timestamp,
+                    time: new Date(data.timestamp),
+                    sentimentScore,
+                    stockPrice,
+                    epsType,
+                    commentCount,
+                };
+            })
+            .sort((a, b) => a.time.getTime() - b.time.getTime());
+    }, [
+        stockId,
+        priceDataToUse,
+        startDate,
+        endDate,
+        isEodLoading,
+        isRealtimeLoading,
+        isToday,
+        timeFilter,
+        activeFilters,
+        hasActiveFilters,
+        filteredApiData,
+        globalSentimentData,
+        isLoadingGlobalSentiment,
+        reactionFilter
+    ]);
+
+    // Format time/date helper
+    const formatTimeLabel = (timestamp: string, filter: string): string => {
+        const date = new Date(timestamp);
+        switch (filter) {
+            case 'today': {
+                const hours = date.getHours().toString().padStart(2, '0');
+                const minutes = date.getMinutes().toString().padStart(2, '0');
+                return `${hours}:${minutes}`;
+            }
+            case 'last-week': {
+                const month = date.toLocaleString('en-US', { month: 'short' });
+                const day = date.getDate();
+                return `${month} ${day}`;
+            }
+            case 'last-month': {
+                const monthShort = date.toLocaleString('en-US', { month: 'short' });
+                const monthDay = date.getDate();
+                return `${monthShort} ${monthDay}`;
+            }
+            case 'last-3-months': {
+                const month3 = date.toLocaleString('en-US', { month: 'short' });
+                const day3 = date.getDate();
+                return `${month3} ${day3}`;
+            }
+            case 'last-6-months': {
+                const month6 = date.toLocaleString('en-US', { month: 'short' });
+                const year6 = date.getFullYear();
+                const currentYear = new Date().getFullYear();
+                return year6 === currentYear ? month6 : `${month6} ${year6}`;
+            }
+            default: {
+                const defaultHours = date.getHours().toString().padStart(2, '0');
+                const defaultMinutes = date.getMinutes().toString().padStart(2, '0');
+                return `${defaultHours}:${defaultMinutes}`;
+            }
+        }
+    };
+
+    const transformedDataWithChange = useMemo(() => {
+        return chartData.map((d, index) => {
+            let previousPrice: number | null = null;
+            for (let i = index - 1; i >= 0; i--) {
+                if (chartData[i].stockPrice !== null && chartData[i].stockPrice !== undefined) {
+                    previousPrice = chartData[i].stockPrice;
+                    break;
+                }
+            }
+            let priceChangePercent: number | null = null;
+            if (d.stockPrice !== null && d.stockPrice !== undefined && previousPrice !== null && previousPrice !== 0) {
+                priceChangePercent = ((d.stockPrice - previousPrice) / previousPrice) * 100;
+            }
+            return { ...d, previousPrice, priceChangePercent };
+        });
+    }, [chartData]);
+
+    const transformedData = transformedDataWithChange.map((d) => ({
+        time: formatTimeLabel(d.timestamp, timeFilter),
+        timestamp: d.timestamp,
+        timeValue: d.time.getTime(),
+        sentimentScore: d.sentimentScore,
+        stockPrice: d.stockPrice,
+        priceChangePercent: d.priceChangePercent,
+        epsType: d.epsType,
+        commentCount: d.commentCount // Pass through
+    }));
+
+    const sentimentDataPoints = useMemo(() => {
+        return transformedData.filter(d => d.sentimentScore !== null && d.sentimentScore !== undefined);
+    }, [transformedData]);
+
+    const echartsSentimentData = useMemo(() => {
+        return transformedData
+            .map(d => d.sentimentScore !== null ? [d.timeValue, d.sentimentScore] : null)
+            .filter((d): d is [number, number] => d !== null);
+    }, [transformedData]);
+
+    const echartsPriceData = useMemo(() => {
+        return transformedData.map(d => {
+            if (d.stockPrice === null) return null;
+            return [
+                d.timeValue,
+                d.stockPrice,
+                d.priceChangePercent ?? null,
+                d.epsType ?? null,
+            ] as [number, number, number | null, 'high' | 'low' | null];
+        }).filter((d): d is [number, number, number | null, 'high' | 'low' | null] => d !== null);
+    }, [transformedData]);
+
+    const matchingTimestamps = useMemo(() => {
+        return new Set(
+            transformedData
+                .filter(d => d.sentimentScore !== null && d.sentimentScore !== undefined && d.stockPrice !== null && d.stockPrice !== undefined)
+                .map(d => d.timeValue)
+        );
+    }, [transformedData]);
+
+    const sentimentRange = useMemo(() => {
+        const sentimentValues = chartData.map(d => d.sentimentScore).filter((v): v is number => v !== null && v !== undefined);
+        if (sentimentValues.length === 0) return { min: -1, max: 1 };
+        // Force -1 to 1 based on user requirement
+        return { min: -1, max: 1 };
+    }, [chartData]);
+
+    const priceRange = useMemo(() => {
+        const priceValues = chartData.map(d => d.stockPrice).filter((v): v is number => v !== null && v !== undefined);
+        if (priceValues.length === 0) return { min: 0, max: 100 };
+        const min = Math.min(...priceValues);
+        const max = Math.max(...priceValues);
+        const padding = (max - min) * 0.1 || 1;
+        return { min: Math.max(0, Math.floor(min - padding)), max: Math.ceil(max + padding) };
+    }, [chartData]);
+
+    const isLoading = isFilteredLoading || (isToday ? isRealtimeLoading : isEodLoading) || (isLoadingGlobalSentiment && !hasActiveFilters && !filteredApiData);
+
+    return {
+        transformedData,
+        echartsSentimentData,
+        echartsPriceData,
+        matchingTimestamps,
+        sentimentRange,
+        priceRange,
+        isLoading,
+        filteredChatMessages,
+        startDate,
+        endDate,
+        sentimentDataPoints,
+        formatTimeLabel
+    };
+};

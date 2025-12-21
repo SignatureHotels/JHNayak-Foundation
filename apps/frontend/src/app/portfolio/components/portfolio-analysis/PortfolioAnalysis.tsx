@@ -30,17 +30,7 @@ const PortfolioAnalysis = () => {
       };
     }
 
-    // Filter QUALITY entries
-    const qualityEntries = portfolioAiAnalysis.filter((item) =>
-      item.analysis_category?.startsWith('QUALITY:')
-    );
-
-    // Filter RISK entries
-    const riskEntries = portfolioAiAnalysis.filter((item) =>
-      item.analysis_category?.startsWith('RISK:')
-    );
-
-    // Find the most recent created_at timestamp
+    // 1. Find the latest timestamp across ALL entries
     const timestamps = portfolioAiAnalysis
       .map((item) => (item.created_at ? new Date(item.created_at) : null))
       .filter((date): date is Date => date !== null && !isNaN(date.getTime()));
@@ -49,6 +39,28 @@ const PortfolioAnalysis = () => {
       timestamps.length > 0
         ? new Date(Math.max(...timestamps.map((d) => d.getTime())))
         : null;
+
+    // 2. Filter data to only include the "latest batch"
+    // (Entries within 60 seconds of the absolute latest timestamp, to handle batch insertion delays)
+    let latestBatch = portfolioAiAnalysis;
+    if (lastUpdated) {
+      const BATCH_WINDOW_MS = 60 * 1000; // 1 minute window
+      latestBatch = portfolioAiAnalysis.filter((item) => {
+        if (!item.created_at) return false;
+        const itemDate = new Date(item.created_at);
+        return Math.abs(lastUpdated.getTime() - itemDate.getTime()) < BATCH_WINDOW_MS;
+      });
+    }
+
+    // 3. Filter QUALITY entries from the latest batch
+    const qualityEntries = latestBatch.filter((item) =>
+      item.analysis_category?.toUpperCase().includes('QUALITY')
+    );
+
+    // 4. Filter RISK entries from the latest batch
+    const riskEntries = latestBatch.filter((item) =>
+      item.analysis_category?.toUpperCase().includes('RISK')
+    );
 
     return {
       qualityEntries,

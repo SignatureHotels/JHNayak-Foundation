@@ -20,10 +20,9 @@ import {
   PortfolioStocksEvents,
   StockMetricsDetails,
   IndustryAverageMetricValues,
-} from '@ef-workspace/shared-utility';
-import type {
   UpdatePortfolioStockQuantityRequest,
   UpdatePortfolioStockQuantityResponse,
+  PortfolioStockFlag,
 } from '@ef-workspace/shared-utility';
 
 @Controller('portfolio')
@@ -111,6 +110,13 @@ export class PortfolioController {
     @Param('sector') sector: string
   ): Promise<IndustryAverageMetricValues[]> {
     return this.portfolioService.getIndustryAverageMetricValues(sector);
+  }
+
+  @Get('stocks-flags/:stockId')
+  async getStockFlags(
+    @Param('stockId') stockId: number
+  ): Promise<PortfolioStockFlag[]> {
+    return this.portfolioService.getStockFlags(stockId);
   }
 
   @Put('stocks/:portfolioId/:stockId/quantity')

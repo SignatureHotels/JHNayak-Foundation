@@ -1,19 +1,98 @@
-import { Box } from '@mui/material';
+import { useState } from 'react';
+import { Box, Typography, Avatar, IconButton, Badge, Menu, MenuItem, Divider, ListItemIcon } from '@mui/material';
+import Icon from '@mdi/react';
+import { mdiBell, mdiChevronDown, mdiAccountCogOutline, mdiLogout } from '@mdi/js';
+import { themeColors } from '../../theme/palette';
 import { useNavbarStyles } from './Navbar.styles';
 import CommonContainer from '../common-container/CommonContainer';
 import { FadeWrapper } from '../fade-wrapper';
 
+import { useNavigate } from 'react-router';
+
 const Navbar = () => {
   const styles = useNavbarStyles();
+  const navigate = useNavigate();
+  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const open = Boolean(anchorEl);
+
+  const handleClick = (event: React.MouseEvent<HTMLElement>) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleClose = () => {
+    setAnchorEl(null);
+  };
+
   return (
     <FadeWrapper>
       <Box sx={styles.root}>
         <CommonContainer hFull>
           <Box sx={styles.navbarFlex}>
             <Box>
-              <img src={'/assets/brand-logo.png'} alt="logo" />
+              <img src={'/assets/brand-logo.png'} alt="logo" style={styles.logo} />
             </Box>
-            <Box></Box>
+
+            <Box sx={styles.rightSection}>
+              {/* Notifications */}
+              <IconButton sx={styles.iconButton}>
+                <Badge variant="dot" color="error" overlap="circular" sx={styles.badge}>
+                  <Icon path={mdiBell} size={1} color={themeColors.white} />
+                </Badge>
+              </IconButton>
+
+              {/* Divider */}
+              <Box sx={styles.divider} />
+
+              {/* User Profile */}
+              <Box sx={styles.profileSection} onClick={handleClick}>
+                <Avatar
+                  src="/assets/profile-placeholder.png"
+                  alt="User 1"
+                  sx={styles.avatar}
+                />
+                <Box sx={styles.userInfo}>
+                  <Typography variant="subtitle1" sx={styles.userName}>
+                    User 1
+                  </Typography>
+                  <Typography variant="body2" sx={styles.accountId}>
+                    Account: 4453728992
+                  </Typography>
+                </Box>
+                <Icon
+                  path={mdiChevronDown}
+                  size={1}
+                  color={themeColors.white}
+                  style={open ? { transform: 'rotate(180deg)' } : {}}
+                />
+              </Box>
+
+              {/* Dropdown Menu */}
+              <Menu
+                anchorEl={anchorEl}
+                open={open}
+                onClose={handleClose}
+                onClick={handleClose}
+                PaperProps={{
+                  sx: styles.menuPaper,
+                }}
+                transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+                anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+              >
+                <MenuItem sx={styles.menuItem} onClick={() => navigate('/settings')}>
+                  <ListItemIcon>
+                    <Icon path={mdiAccountCogOutline} size={0.8} color={themeColors.white} />
+                  </ListItemIcon>
+                  Profile Settings
+                </MenuItem>
+                <Divider sx={styles.menuDivider} />
+                <MenuItem sx={styles.menuItem}>
+                  <ListItemIcon>
+                    <Icon path={mdiLogout} size={0.8} color={themeColors.error} />
+                  </ListItemIcon>
+                  <Typography color="error">Logout</Typography>
+                </MenuItem>
+              </Menu>
+            </Box>
           </Box>
         </CommonContainer>
       </Box>

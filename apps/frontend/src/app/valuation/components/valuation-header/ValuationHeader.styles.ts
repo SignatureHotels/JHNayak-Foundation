@@ -14,6 +14,31 @@ export const useValuationHeaderStyles = () => {
       ...commonStyles.borderRadius(1),
       ...commonStyles.paddingY(1),
       ...commonStyles.paddingX(3),
+      position: 'relative' as const,
+      zIndex: 0,
+    },
+    headerContent: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      width: '100%',
+    },
+    leftWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-start',
+      alignItems: 'center',
+    },
+    centerWrapper: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    rightWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
     },
     title: {
       color: themeColors.white,
@@ -23,8 +48,8 @@ export const useValuationHeaderStyles = () => {
     rightSection: {
       ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
-      flexShrink: 0,
-      marginLeft: 'auto',
+      width: '100%',
+      justifyContent: 'flex-end',
     },
     searchFieldWrapper: {
       minWidth: theme.spacing(35),

@@ -1,0 +1,103 @@
+import { useMemo } from 'react';
+import { Box, Typography, Skeleton } from '@mui/material';
+import { useNavigate, useLocation } from 'react-router';
+import Icon from '@mdi/react';
+import { mdiTrendingUp } from '@mdi/js';
+import { useGlobalSearchOverlayStyles } from './GlobalSearchOverlay.styles';
+import { RecommendationCard } from './components/RecommendationCard';
+import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+
+interface GlobalSearchOverlayProps {
+    onClose: () => void;
+    searchQuery?: string;
+}
+
+const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, searchQuery = '' }) => {
+    const styles = useGlobalSearchOverlayStyles();
+    const navigate = useNavigate();
+    const location = useLocation();
+
+    // Fetch real stock details (using portfolio 1 as default source for recommendations)
+    const { data: stockDetails, isLoading } = usePortfolioStocksDetails(1);
+
+    const uniqueStocks = useMemo(() => {
+        if (!stockDetails) return [];
+        const seen = new Set();
+        let filtered = stockDetails.filter(stock => {
+            const ticker = stock.ticker;
+            if (ticker && !seen.has(ticker)) {
+                seen.add(ticker);
+                return true;
+            }
+            return false;
+        });
+
+        if (searchQuery) {
+            const lowerQuery = searchQuery.toLowerCase();
+            filtered = filtered.filter(stock =>
+                (stock.ticker?.toLowerCase().includes(lowerQuery)) ||
+                (stock.company_name?.toLowerCase().includes(lowerQuery))
+            );
+        }
+
+        return filtered.sort((a, b) => (a.stock_id || 0) - (b.stock_id || 0));
+    }, [stockDetails, searchQuery]);
+
+    const handleSelectTicker = (ticker: string) => {
+        const isStockAnalysis = location.pathname.startsWith('/stock-analysis');
+        const targetPath = isStockAnalysis ? location.pathname : '/stock-analysis/insights';
+        navigate(`${targetPath}?ticker=${encodeURIComponent(ticker)}`);
+        onClose();
+    };
+
+    const formatPrice = (price: number | undefined, currency: string = 'USD') => {
+        if (price === undefined || price === null) return '-';
+        try {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: currency,
+            }).format(price);
+        } catch (e) {
+            // Fallback if currency code is invalid
+            return `${currency} ${price.toFixed(2)}`;
+        }
+    };
+
+    return (
+        <Box sx={styles.overlayContainer}>
+            {/* Recommendations Section */}
+            <Box>
+                <Typography sx={styles.sectionTitle}>
+                    <Icon path={mdiTrendingUp} size={0.8} />
+                    Recommendation For You
+                </Typography>
+                <Box sx={styles.recommendationsGrid}>
+                    {isLoading ? (
+                        // Loading Skeletons
+                        Array.from(new Array(3)).map((_, index) => (
+                            <Skeleton
+                                key={index}
+                                variant="rectangular"
+                                height={100}
+                                sx={{ borderRadius: 2, bgcolor: 'grey.800' }}
+                            />
+                        ))
+                    ) : (
+                        uniqueStocks.map((stock) => (
+                            <RecommendationCard
+                                key={stock.stock_id}
+                                ticker={stock.ticker || ''}
+                                name={stock.company_name || ''}
+                                price={formatPrice(stock.last_price_local_curr, stock.local_currency || 'USD')}
+                                changePercent={stock.day_price_change_pct || 0}
+                                onClick={() => handleSelectTicker(stock.ticker || '')}
+                            />
+                        ))
+                    )}
+                </Box>
+            </Box>
+        </Box>
+    );
+};
+
+export default GlobalSearchOverlay;

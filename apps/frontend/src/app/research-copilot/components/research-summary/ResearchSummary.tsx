@@ -72,14 +72,22 @@ const ResearchSummary = ({ stockId, onExpand, isExpanded, onZoomIn, onZoomOut }:
             color={styles.iconColor}
           />
         </IconButton>
-        <IconButton size="small" sx={styles.iconButton}>
+        <IconButton
+          size="small"
+          sx={styles.iconButton}
+          onClick={() => {
+            if (displaySummary?.description) {
+              navigator.clipboard.writeText(displaySummary.description);
+            }
+          }}
+        >
           <Icon
             path={COMPONENT_ICONS.COPY}
             size={16}
             color={styles.iconColor}
           />
         </IconButton>
-        <IconButton
+        {/* <IconButton
           size="small"
           sx={styles.iconButton}
           onClick={onExpand}
@@ -89,20 +97,20 @@ const ResearchSummary = ({ stockId, onExpand, isExpanded, onZoomIn, onZoomOut }:
             size={16}
             color={styles.iconColor}
           />
-        </IconButton>
+        </IconButton> */}
       </Box>
 
       <Box sx={styles.header}>
         <Typography variant="h5" sx={styles.headerTitle}>
           {displaySummary.id}. {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
         </Typography>
-        <IconButton size="small" sx={styles.pencilIconButton}>
+        {/* <IconButton size="small" sx={styles.pencilIconButton}>
           <Icon
             path={COMPONENT_ICONS.PENCIL}
             size={16}
             color={styles.pencilIconColor}
           />
-        </IconButton>
+        </IconButton> */}
       </Box>
 
       <Box sx={styles.content}>

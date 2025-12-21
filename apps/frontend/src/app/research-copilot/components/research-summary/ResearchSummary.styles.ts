@@ -51,7 +51,22 @@ export const useResearchSummaryStyles = () => {
     pencilIconColor: themeColors.black,
     content: {
       flex: 1,
-      overflow: 'hidden',
+      overflowY: 'auto',
+      ...commonStyles.paddingRight(1),
+      '&::-webkit-scrollbar': {
+        width: '6px',
+        backgroundColor: 'transparent',
+      },
+      '&::-webkit-scrollbar-track': {
+        backgroundColor: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        borderRadius: '3px',
+        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+      },
+      '&::-webkit-scrollbar-thumb:hover': {
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+      },
     },
     executiveSummary: {
       ...commonStyles.mb(3),

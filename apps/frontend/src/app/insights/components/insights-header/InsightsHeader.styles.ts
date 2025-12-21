@@ -13,10 +13,34 @@ export const useInsightsHeaderStyles = () => {
       ...commonStyles.backgroundColor(themeColors.black),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
       ...commonStyles.borderRadius(1),
-      ...commonStyles.paddingY(1),
+      ...commonStyles.paddingY(2),
       ...commonStyles.paddingX(3),
       ...commonStyles.mb(0.5),
-      ...commonStyles.paddingTop(2),
+      position: 'relative' as const,
+      zIndex: 0, // Lower z-index to ensure it scrolls under the Navbar (zIndex 1100)
+    },
+    headerContent: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      width: '100%',
+    },
+    leftWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-start',
+      alignItems: 'center',
+    },
+    centerWrapper: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    rightWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
     },
     titleContainer: {
       display: 'flex',
@@ -36,8 +60,9 @@ export const useInsightsHeaderStyles = () => {
     rightSection: {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
-      flex: 1,
+      // flex: 1, // Removed to allow rightWrapper to control flex
       maxWidth: theme.spacing(50),
+      width: '100%', // Ensure it takes width inside wrapper
       justifyContent: 'flex-end',
     },
   };

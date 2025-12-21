@@ -493,3 +493,27 @@ export const UpdatePortfolioStockQuantityResponseSchema = {
 export type UpdatePortfolioStockQuantityResponse = FromSchema<
   typeof UpdatePortfolioStockQuantityResponseSchema
 >;
+
+export const PortfolioStockFlagSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    flag_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    flag_type: {
+      type: 'string',
+    },
+    flag_description: {
+      type: 'string',
+    },
+    created_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type PortfolioStockFlag = FromSchema<typeof PortfolioStockFlagSchema>;

@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Box } from '@mui/material';
+import { Box, CircularProgress, Typography } from '@mui/material';
+import { themeColors } from '../../../../theme/palette';
 
-import { useChatroomStocksChatSentiments } from '../../../../api-hooks/chatroom-listening/useChatroomStocksChatSentiments';
 import FilterHeader from './FilterHeader';
 import ActiveFilters from './ActiveFilters';
 import FilterCategory from './FilterCategory';
@@ -24,34 +24,37 @@ interface ChartRoomFiltersProps {
   startDate?: string;
 }
 
+import { useStockMetadata } from '../../../../api-hooks/chatroom-listening/useStockMetadata';
+
 const ChartRoomFilters = ({
   onFiltersChange,
   stockId,
   startDate,
 }: ChartRoomFiltersProps) => {
   const styles = useChartRoomFiltersStyles();
-  const {
-    data: chatMessages = [],
-    isLoading,
-    isError,
-  } = useChatroomStocksChatSentiments(stockId, { startDate });
+  /* eslint-enable react-hooks/exhaustive-deps */
+
+  const { data: stockMetadata, isLoading: isMetadataLoading, isError: isMetadataError } = useStockMetadata(stockId);
 
   // Transform API data to FilterCategory format
   const { filterCategories, chatRoomOptions } = useMemo(() => {
-    // 1. Extract unique Countries
-    const uniqueCountries = Array.from(
-      new Set(chatMessages.map((m) => m.country).filter((c): c is string => !!c))
-    ).sort();
+    let uniqueCountries: string[] = [];
+    let uniquePlatforms: string[] = [];
+    let uniqueSources: string[] = [];
 
-    // 2. Extract unique Platforms
-    const uniquePlatforms = Array.from(
-      new Set(chatMessages.map((m) => m.platform).filter((p): p is string => !!p))
-    ).sort();
-
-    // 3. Extract unique Chat Rooms (Source Names)
-    const uniqueSources = Array.from(
-      new Set(chatMessages.map((m) => m.source_name).filter((s): s is string => !!s))
-    ).sort();
+    if (stockMetadata) {
+      // Map API response fields to expected arrays
+      uniqueCountries = stockMetadata.countries || [];
+      uniquePlatforms = stockMetadata.platforms || [];
+      // Map 'source_names' or 'main_source_urls' to uniqueSources
+      if (stockMetadata.source_names && stockMetadata.source_names.length > 0) {
+        uniqueSources = stockMetadata.source_names;
+      } else if (stockMetadata.main_source_urls && stockMetadata.main_source_urls.length > 0) {
+        uniqueSources = stockMetadata.main_source_urls;
+      } else {
+        uniqueSources = [];
+      }
+    }
 
     const categories = [
       {
@@ -69,7 +72,7 @@ const ChartRoomFilters = ({
     const rooms = uniqueSources.map((s) => ({ id: s, label: s }));
 
     return { filterCategories: categories, chatRoomOptions: rooms };
-  }, [chatMessages]);
+  }, [stockMetadata]);
 
   const [selectedFilters, setSelectedFilters] = useState<Set<string>>(
     new Set()
@@ -252,11 +255,27 @@ const ChartRoomFilters = ({
         />
 
         <Box sx={styles.categoriesContainer}>
-          {isLoading ? (
-            <Box sx={{ color: 'text.secondary', textAlign: 'center', py: 2 }}>
-              Loading filters...
+          {isMetadataLoading ? (
+            <Box
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '400px',
+                gap: 2,
+              }}
+            >
+              <CircularProgress
+                size={40}
+                thickness={4}
+                sx={{ color: themeColors.lightBlue }}
+              />
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                Loading filters...
+              </Typography>
             </Box>
-          ) : isError ? (
+          ) : isMetadataError ? (
             <Box sx={{ color: 'error.main', textAlign: 'center', py: 2 }}>
               Failed to load filters
             </Box>

@@ -113,6 +113,15 @@ export const useActiveChartBoxStyles = () => {
       textAlign: 'center' as const,
       // fontSize handled by Typography variant="body2"
     },
+    loadingWrapper: {
+      display: 'flex',
+      flexDirection: 'column' as const,
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: '100%',
+      minHeight: '400px',
+      gap: theme.spacing(2),
+    },
     emptyContainer: {
       padding: theme.spacing(2),
       color: COMPONENT_COLORS.TEXT_WHITE_70,

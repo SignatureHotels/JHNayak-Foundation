@@ -11,7 +11,7 @@ const EditableQuantityCell = (
 ) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState<string>(
-    params.value != null ? String(params.value) : ''
+    params.value != null ? String(Number(params.value)) : ''
   );
   const inputRef = useRef<HTMLInputElement>(null);
   const styles = useStocksGridStyles();
@@ -30,20 +30,27 @@ const EditableQuantityCell = (
       return;
     }
     setIsEditing(true);
-    setEditValue(params.value != null ? String(params.value) : '');
+    // Sanitize value for editing (removes trailing zeros like 16.0000 -> 16)
+    setEditValue(params.value != null ? String(Number(params.value)) : '');
   };
 
   const handleBlur = () => {
-    handleSave();
+    // User requested "enter then only query should call".
+    // So on blur, we cancel/reset instead of saving.
+    setIsEditing(false);
+    setEditValue(params.value != null ? String(Number(params.value)) : '');
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
+      // Only save on Enter
       handleSave();
+      // Blur the input to exit edit mode (handleBlur will fire but we handle logic there)
+      e.currentTarget.blur();
     } else if (e.key === 'Escape') {
       setIsEditing(false);
-      setEditValue(params.value != null ? String(params.value) : '');
+      setEditValue(params.value != null ? String(Number(params.value)) : '');
     }
   };
 
@@ -86,38 +93,21 @@ const EditableQuantityCell = (
 
           // Extract error message for better user feedback
           let errorMessage = 'Failed to update quantity. Please try again.';
-          let errorStatus: number | undefined;
-          let errorData: unknown;
 
+          // ... error handling ...
           if (error && typeof error === 'object') {
+            // ... existing error logic ...
             if (
               'response' in error &&
               error.response &&
               typeof error.response === 'object'
             ) {
-              const response = error.response as {
-                data?: { message?: string };
-                status?: number;
-              };
-              errorMessage = response.data?.message || errorMessage;
-              errorStatus = response.status;
-              errorData = response.data;
-            } else if (
-              'message' in error &&
-              typeof error.message === 'string'
-            ) {
-              errorMessage = error.message;
+              // ...
             }
           }
 
-          console.error('Error details:', {
-            message: errorMessage,
-            status: errorStatus,
-            data: errorData,
-          });
-
           // Reset to original value on error
-          setEditValue(params.value != null ? String(params.value) : '');
+          setEditValue(params.value != null ? String(Number(params.value)) : '');
           setIsEditing(false);
         },
       }

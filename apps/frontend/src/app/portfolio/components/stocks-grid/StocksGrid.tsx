@@ -178,7 +178,15 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
   const columnDefs = getColumnDefs(styles, CompanyCellRenderer);
 
   // Fetch real data from API using API types directly
-  const { data: apiData, isLoading, error } = usePortfolioStocksDetails(1);
+  // Disable internal fetch if propData is provided to prevent double-fetching and flickering
+  const {
+    data: apiData,
+    isLoading: apiLoading,
+    error,
+  } = usePortfolioStocksDetails(1, { enabled: !propData });
+
+  // Only use isLoading if we are actually fetching
+  const isLoading = !propData && apiLoading;
 
   // Filter state - will be used for filtering functionality
   const [filters, setFilters] = useState<FilterOptions>({
@@ -224,12 +232,13 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
     if (propData) {
       data = propData; // Use prop data if provided
     } else if (apiData && Array.isArray(apiData) && apiData.length > 0) {
-      // Deduplicate by ticker - use a Map to keep only the first occurrence
-      const uniqueStocksMap = new Map<string, PortfolioStocksDetails>();
+      // Deduplicate by stock_id - use a Map to keep only the first occurrence
+      const uniqueStocksMap = new Map<number, PortfolioStocksDetails>();
       apiData.forEach((item) => {
-        const ticker = item.ticker || '';
-        if (ticker && !uniqueStocksMap.has(ticker)) {
-          uniqueStocksMap.set(ticker, item);
+        const stockId = item.stock_id;
+        // Check for null or undefined explicitly, allowing 0
+        if (stockId != null && !uniqueStocksMap.has(stockId)) {
+          uniqueStocksMap.set(stockId, item);
         }
       });
       data = Array.from(uniqueStocksMap.values());
@@ -302,6 +311,20 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
       return stockIdA - stockIdB;
     });
   }, [baseStocksData, filters]);
+
+  // Extract available sectors from data
+  const availableSectors = useMemo(() => {
+    if (!baseStocksData) return [];
+
+    const sectors = new Set<string>();
+    baseStocksData.forEach(stock => {
+      if (stock.sector) {
+        sectors.add(stock.sector);
+      }
+    });
+
+    return Array.from(sectors).sort();
+  }, [baseStocksData]);
 
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
   const [selectedRowsCount, setSelectedRowsCount] = useState(0);
@@ -380,7 +403,10 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
           innerHeader
           rightComponent={
             <Box sx={styles.headerActions}>
-              <FilterStocks onFilterChange={setFilters} />
+              <FilterStocks
+                onFilterChange={setFilters}
+                availableSectors={availableSectors}
+              />
               <Button
                 startIcon={
                   <Icon
@@ -407,7 +433,7 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
         rowModelType="clientSide"
         rowData={stocksData}
         columnDefs={columnDefs}
-        gridContainerStyle={styles.gridContainerStyle}
+        gridContainerStyle={{ width: '100%' }}
         customStyles={styles.agGridCustomStyles}
         rowSelection={{
           mode: 'multiRow',
@@ -416,8 +442,7 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
           headerCheckbox: true,
         }}
         onSelectionChanged={onSelectionChanged}
-        domLayout="normal"
-        height={styles.gridContainerStyle.height}
+        domLayout="autoHeight"
       />
       {compareModalOpen && selectedStocks.length > 0 && (
         <Suspense fallback={<LoadingFallbackComponents />}>
