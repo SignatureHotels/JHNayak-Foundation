@@ -17,7 +17,7 @@ export const useInsightsHeaderStyles = () => {
       ...commonStyles.paddingX(3),
       ...commonStyles.mb(0.5),
       position: 'relative' as const,
-      zIndex: 0, // Lower z-index to ensure it scrolls under the Navbar (zIndex 1100)
+      zIndex: 100, // Lower z-index to ensure it scrolls under the Navbar (zIndex 1100)
     },
     headerContent: {
       display: 'flex',

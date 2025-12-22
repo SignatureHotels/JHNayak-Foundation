@@ -1,21 +1,28 @@
-import { useState } from 'react';
 import { Box, Typography, Button } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import { COMPONENT_LABELS } from '../../utils/constants';
-import { projectionCardData } from '../../mock-data/projection-card-data';
 import { ProjectionScenario } from '../../utils/types';
-import { formatCurrency } from '../../../../utils';
+import { formatCurrency, formatNumber } from '../../../../utils';
 import { useProjectionCardStyles } from './ProjectionCard.styles';
 
-const ProjectionCard = () => {
-  const styles = useProjectionCardStyles();
-  const [activeScenario, setActiveScenario] = useState<ProjectionScenario>(
-    projectionCardData.activeScenario
-  );
+interface ProjectionCardProps {
+  activeScenario: ProjectionScenario;
+  onScenarioChange: (scenario: ProjectionScenario) => void;
+  stockPrice?: number;
+  marketCap?: number;
+  sharesOutstanding?: number;
+  companyName?: string;
+}
 
-  const handleScenarioChange = (scenario: ProjectionScenario) => {
-    setActiveScenario(scenario);
-  };
+const ProjectionCard = ({
+  activeScenario,
+  onScenarioChange,
+  stockPrice = 0,
+  marketCap = 0,
+  sharesOutstanding = 0,
+  companyName = '',
+}: ProjectionCardProps) => {
+  const styles = useProjectionCardStyles();
 
   return (
     <CardLayout variant="grey" sx={styles.container}>
@@ -27,40 +34,40 @@ const ProjectionCard = () => {
         </Box>
         <Box sx={styles.centerSection}>
           <Typography variant="h5" sx={styles.companyName}>
-            {projectionCardData.companyName}
+            {companyName}
           </Typography>
           <Box sx={styles.metricsContainer}>
             <Typography variant="caption" sx={styles.metric}>
               {COMPONENT_LABELS.STOCK_PRICE}:{' '}
-              {formatCurrency(projectionCardData.stockPrice, 2)}
+              {formatCurrency(stockPrice, 2)}
             </Typography>
             <Typography variant="caption" sx={styles.separator}>|</Typography>
             <Typography variant="caption" sx={styles.metric}>
-              {COMPONENT_LABELS.MKT_CAP} {projectionCardData.marketCap}
+              {COMPONENT_LABELS.MKT_CAP} {formatNumber(marketCap)}
             </Typography>
             <Typography variant="caption" sx={styles.separator}>|</Typography>
             <Typography variant="caption" sx={styles.metric}>
               {COMPONENT_LABELS.SHARES_OUTSTANDING}:{' '}
-              {projectionCardData.sharesOutstanding}
+              {formatNumber(sharesOutstanding)}
             </Typography>
           </Box>
         </Box>
         <Box sx={styles.rightSection}>
           <Button
             sx={styles.getScenarioButton(activeScenario === 'Base')}
-            onClick={() => handleScenarioChange('Base')}
+            onClick={() => onScenarioChange('Base')}
           >
             {COMPONENT_LABELS.BASE}
           </Button>
           <Button
             sx={styles.getScenarioButton(activeScenario === 'Bear')}
-            onClick={() => handleScenarioChange('Bear')}
+            onClick={() => onScenarioChange('Bear')}
           >
             {COMPONENT_LABELS.BEAR}
           </Button>
           <Button
             sx={styles.getScenarioButton(activeScenario === 'Bull')}
-            onClick={() => handleScenarioChange('Bull')}
+            onClick={() => onScenarioChange('Bull')}
           >
             {COMPONENT_LABELS.BULL}
           </Button>

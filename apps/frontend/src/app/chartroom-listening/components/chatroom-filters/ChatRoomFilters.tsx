@@ -13,6 +13,7 @@ import { useChartRoomFiltersStyles } from './ChatRoomFilters.styles';
 export interface ChatRoomFilterState {
   countries: string[];
   platforms: string[];
+  influencers: string[];
   chatRooms: string[];
   searchQuery?: string;
   searchTags?: string[];
@@ -40,12 +41,14 @@ const ChartRoomFilters = ({
   const { filterCategories, chatRoomOptions } = useMemo(() => {
     let uniqueCountries: string[] = [];
     let uniquePlatforms: string[] = [];
+    let uniqueInfluencers: string[] = [];
     let uniqueSources: string[] = [];
 
     if (stockMetadata) {
       // Map API response fields to expected arrays
       uniqueCountries = stockMetadata.countries || [];
       uniquePlatforms = stockMetadata.platforms || [];
+      uniqueInfluencers = stockMetadata.influencers || [];
       // Map 'source_names' or 'main_source_urls' to uniqueSources
       if (stockMetadata.source_names && stockMetadata.source_names.length > 0) {
         uniqueSources = stockMetadata.source_names;
@@ -65,11 +68,19 @@ const ChartRoomFilters = ({
       {
         id: 'platform',
         label: 'Platform Category',
-        options: uniquePlatforms.map((p) => ({ id: p, label: p })),
+        options: [
+          ...uniquePlatforms.map((p) => ({ id: p, label: p })),
+          { id: 'Influencers', label: 'Influencers' } // Add Influencers as a platform option
+        ],
       },
+      // Removed separate Influencers category
     ];
 
-    const rooms = uniqueSources.map((s) => ({ id: s, label: s }));
+    const rooms = [
+      { id: 'all', label: 'All' }, // Add All option
+      ...uniqueSources.map((s) => ({ id: s, label: s })),
+      ...uniqueInfluencers.map((i) => ({ id: i, label: i })) // Add influencers to chat rooms
+    ];
 
     return { filterCategories: categories, chatRoomOptions: rooms };
   }, [stockMetadata]);
@@ -90,7 +101,10 @@ const ChartRoomFilters = ({
 
     const activeCountries: string[] = [];
     const activePlatforms: string[] = [];
+    const activeInfluencers: string[] = [];
     const activeChatRooms: string[] = [];
+
+    const knownInfluencers = stockMetadata?.influencers || [];
 
     // Map selected IDs to values for Countries and Platforms
     filterCategories.forEach((category) => {
@@ -99,27 +113,77 @@ const ChartRoomFilters = ({
           if (category.id === 'country') {
             activeCountries.push(option.label);
           } else if (category.id === 'platform') {
-            activePlatforms.push(option.label);
+            if (option.label === 'Influencers') {
+              activeInfluencers.push(...knownInfluencers);
+            } else {
+              activePlatforms.push(option.label);
+            }
           }
         }
       });
     });
 
-    // Map selected IDs to values for Chat Rooms
-    chatRoomOptions.forEach((option) => {
-      if (selectedChatRooms.has(option.id)) {
-        activeChatRooms.push(option.label);
-      }
-    });
+    // Check if "All" is selected in Chat Rooms
+    // If "All" is selected, we send EMPTY arrays for chatRooms and influencers (unless overridden by platform selection)
+    // Empty array implies "Fetch All" in the backend usually.
+    // However, if we sent full lists, the backend likely does AND logic (Source IN list AND Author IN list), which restricts results.
+    // So "All" -> No Filter is safer.
+
+    if (!selectedChatRooms.has('all')) {
+      // Only specific filters selected
+      chatRoomOptions.forEach((option) => {
+        if (selectedChatRooms.has(option.id)) {
+          // 'all' case is handled by outer check, but safe to ignore here
+          if (option.id === 'all') return;
+
+          const label = option.label;
+          if (knownInfluencers.includes(label)) {
+            activeInfluencers.push(label);
+          } else {
+            activeChatRooms.push(label);
+          }
+        }
+      });
+    } else {
+      // "All" is selected.
+      // We do NOT populate activeChatRooms or activeInfluencers from this list,
+      // effectively requesting "Any Source" and "Any Influencer" (matches everything).
+      // NOTE: If 'Influencers' platform was selected above, activeInfluencers might already be populated.
+      // If 'All' chatrooms selected, usually that overrides everything in that section.
+      // So we leave activeChatRooms empty.
+      // But what if 'Influencers' Platform is selected? That means "All Influencers".
+      // If 'All' Chatrooms (Sources) is selected, does it mean "All Sources"?
+      // If I have [All Sources] AND [All Influencers], result is [All Influencer Messages].
+      // If I have [All Sources] AND [No Influencer Filter], result is [All Messages].
+
+      // If "All" checkbox is checked, user expects [All Messages].
+      // So we should enforce empty arrays.
+      // But wait, if 'Influencers' PLATFORM button is checked, user expects ONLY influencers.
+      // If 'ChatRoom All' is ALSO checked, is there a conflict?
+      // ChatRoom list *contains* influencers now.
+      // If I check 'Influencers' platform button, usually the list might filter or auto-select?
+      // Assuming independent:
+      // If 'All' is checked in ChatRoom list, it implies "Any Source/Author in this list".
+      // Use empty arrays for the list part. 
+      // If platform populated `activeInfluencers`, we might want to keep that?
+      // Actually, if "All" is checked in the list, it visually includes the influencers in the list.
+      // So if "All" is checked, we really want NO filters (Show everything).
+      // Implementation: Don't add anything to the arrays from the loop.
+      // Existing `activeInfluencers` (from Platform) remains.
+      // If Platform='Influencers' (All Infs) AND ChatRoom='All' (All Sources).
+      // Result: Source=Any AND Author=AnyKnown. -> Show all influencer posts.
+      // This seems consistent.
+    }
 
     onFiltersChange({
       countries: activeCountries,
       platforms: activePlatforms,
+      influencers: activeInfluencers, // Deduplication ref is smart but array push is fine for now (backend handles?) -> better to uniq if possible but let's stick to simple
       chatRooms: activeChatRooms,
       searchQuery: appliedSearch,
       searchTags: searchTags,
     });
-  }, [selectedFilters, selectedChatRooms, appliedSearch, searchTags, filterCategories, chatRoomOptions, onFiltersChange]);
+  }, [selectedFilters, selectedChatRooms, appliedSearch, searchTags, filterCategories, chatRoomOptions, onFiltersChange, stockMetadata]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   const handleFilterToggle = (optionId: string) => {
@@ -137,10 +201,32 @@ const ChartRoomFilters = ({
   const handleChatRoomToggle = (optionId: string) => {
     setSelectedChatRooms((prev) => {
       const newSet = new Set(prev);
-      if (newSet.has(optionId)) {
-        newSet.delete(optionId);
+
+      if (optionId === 'all') {
+        if (newSet.has('all')) {
+          // If All is currently selected, deselect everything
+          return new Set();
+        } else {
+          // If All is not selected, select everything
+          return new Set(chatRoomOptions.map(o => o.id));
+        }
       } else {
-        newSet.add(optionId);
+        // Toggle individual option
+        if (newSet.has(optionId)) {
+          newSet.delete(optionId);
+          newSet.delete('all'); // If any item is unchecked, 'All' must be unchecked
+        } else {
+          newSet.add(optionId);
+
+          // Check if all other options are now selected
+          const allOtherOptionsSelected = chatRoomOptions
+            .filter(o => o.id !== 'all')
+            .every(o => newSet.has(o.id));
+
+          if (allOtherOptionsSelected) {
+            newSet.add('all');
+          }
+        }
       }
       return newSet;
     });
@@ -231,8 +317,8 @@ const ChartRoomFilters = ({
   }, [filterCategories, chatRoomOptions]);
 
   const handleSearchOptionSelect = (option: { id: string; label: string; type: string }) => {
-    // If it's a Country or Platform
-    if (option.type === 'Country' || option.type === 'Platform Category') {
+    // If it's a Country, Platform, or Influencer
+    if (option.type === 'Country' || option.type === 'Platform Category' || option.type === 'Influencers') {
       handleFilterToggle(option.id);
     }
     // If it's a Chat Room

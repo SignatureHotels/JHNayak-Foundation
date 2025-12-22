@@ -27,6 +27,7 @@ interface ActiveChartBoxProps {
   activeFilters?: {
     countries: string[];
     platforms: string[];
+    influencers: string[];
     chatRooms: string[];
     searchQuery?: string;
     searchTags?: string[];
@@ -103,6 +104,7 @@ const ActiveChartBox = ({
   const apiFilters = useMemo(() => activeFilters ? {
     source_names: activeFilters.chatRooms,
     platforms: activeFilters.platforms,
+    influencers: activeFilters.influencers,
     countries: activeFilters.countries
   } : undefined, [activeFilters]);
 
@@ -205,7 +207,7 @@ const ActiveChartBox = ({
     // Sort by analyzed_at descending (newest first)
     items.sort((a, b) => new Date(b.analyzed_at || '').getTime() - new Date(a.analyzed_at || '').getTime());
 
-    // Priority 1: Apply Global filters (country, platform, chatroom) FIRST
+    // Priority 1: Apply Global filters (country, platform) AND (chatRooms OR influencers)
     if (activeFilters) {
       if (activeFilters.countries.length > 0) {
         items = items.filter((m) =>
@@ -213,19 +215,31 @@ const ActiveChartBox = ({
         );
       }
       if (activeFilters.platforms.length > 0) {
+        // Handle "Influencers" being in platforms?
+        // Note: activeFilters.platforms comes from ChatRoomFilters.tsx.
+        // It separates "Influencers" into the influencers array.
+        // So activeFilters.platforms only contains REAL platforms.
         items = items.filter((m) =>
           activeFilters.platforms.includes(m.platform || '')
         );
       }
-      if (activeFilters.chatRooms.length > 0) {
-        // Filter by source_url or source_name
-        items = items.filter((m) =>
-          activeFilters.chatRooms.some(
+
+      const hasChatRooms = activeFilters.chatRooms.length > 0;
+      const hasInfluencers = activeFilters.influencers.length > 0;
+
+      if (hasChatRooms || hasInfluencers) {
+        items = items.filter(m => {
+          const roomMatch = hasChatRooms && activeFilters.chatRooms.some(
             (room) =>
               (m.source_url && m.source_url.includes(room)) ||
               (m.source_name && m.source_name.includes(room))
-          )
-        );
+          );
+
+          const infMatch = hasInfluencers && activeFilters.influencers.includes(m.message_author || '');
+
+          // Union Logic: Show message if it matches Source OR Author selection
+          return roomMatch || infMatch;
+        });
       }
     }
 
@@ -378,11 +392,18 @@ const ActiveChartBox = ({
     setDateModalOpen(false);
   };
 
+  // Calculate total messages from the statsData.date_results to respect the date filter
+  // The backend's root `total_messages` might return global count, so we sum the daily counts.
+  const calculatedTotal = useMemo(() => {
+    if (!statsData || !statsData.date_results) return 0;
+    return statsData.date_results.reduce((acc, curr) => acc + (curr.total_messages || 0), 0);
+  }, [statsData]);
+
   return (
     <CardLayout variant="black" sx={styles.container}>
       <ActiveChartBoxHeader
-        totalComments={statsData?.total_messages || 0}
-        displayedCount={displayedMessages.length}
+        totalComments={calculatedTotal}
+        // displayedCount={displayedMessages.length} // Removed to show the Total for the period, not just loaded/displayed count (which might be partial)
         onSelectFilter={handleFilterSelect}
         isBarFilterActive={!!(barFilterDate && barFilterType)}
         onClearBarFilter={onClearBarFilter}

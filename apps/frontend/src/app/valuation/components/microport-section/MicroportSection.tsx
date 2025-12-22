@@ -1,26 +1,53 @@
 import { Box, Typography, Button } from '@mui/material';
+import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { useMicroportSectionStyles } from './MicroportSection.styles';
+import { themeColors } from '../../../../theme/palette';
+import { formatCurrency } from '../../../../utils';
 
-const MicroportSection = () => {
+interface MicroportSectionProps {
+  activeMode: 'earnings' | 'cash_flow';
+  onModeChange: (mode: 'earnings' | 'cash_flow') => void;
+  stockDetails: PortfolioStocksDetails | null;
+}
+
+const MicroportSection = ({ activeMode, onModeChange, stockDetails }: MicroportSectionProps) => {
   const styles = useMicroportSectionStyles();
 
   const leftComponent = (
     <Box sx={styles.leftSection}>
-      <Box sx={styles.iconContainer}>
+      {/* <Box sx={styles.iconContainer}>
         <Box sx={styles.iconCircle}>
           <Box sx={styles.iconDiamond} />
         </Box>
-      </Box>
+      </Box> */}
       <Box sx={styles.companyInfo}>
         <Typography variant="h2" sx={styles.companyName}>
-          {COMPONENT_LABELS.MICROPORT}
+          {stockDetails?.company_name || COMPONENT_LABELS.MICROPORT}
         </Typography>
         <Box sx={styles.stockPerformance}>
-          <Typography variant="caption" sx={styles.stockValue}>+2.24</Typography>
-          <Typography variant="caption" sx={styles.stockPercentage}>+0.26%</Typography>
+          <Typography
+            variant="caption"
+            sx={{
+              ...styles.stockValue,
+              color: themeColors.white
+            }}
+          >
+            {stockDetails?.last_price_local_curr ? formatCurrency(stockDetails.last_price_local_curr, 2).replace('$', '') : '0'}
+          </Typography>
+          <Typography
+            variant="caption"
+            sx={{
+              ...styles.stockPercentage,
+              color: (stockDetails?.day_price_change_pct ?? 0) < 0 ? themeColors.red : themeColors.green
+            }}
+          >
+            {stockDetails?.day_price_change_pct !== undefined && stockDetails?.day_price_change_pct !== null
+              ? `${stockDetails.day_price_change_pct > 0 ? '+' : ''}${Number(stockDetails.day_price_change_pct).toFixed(2)}%`
+              : '+0%'}
+          </Typography>
         </Box>
       </Box>
     </Box>
@@ -28,8 +55,28 @@ const MicroportSection = () => {
 
   const rightComponent = (
     <Box sx={styles.rightSection}>
-      <Button sx={styles.earningsButton}>{COMPONENT_LABELS.EARNINGS}</Button>
-      <Button sx={styles.cashFlowButton}>{COMPONENT_LABELS.CASH_FLOW}</Button>
+      <Button
+        sx={{
+          ...styles.earningsButton,
+          backgroundColor: activeMode === 'earnings' ? 'rgba(9, 224, 205, 0.1)' : 'transparent',
+          borderColor: activeMode === 'earnings' ? themeColors.primary : 'rgba(255, 255, 255, 0.2)',
+          color: activeMode === 'earnings' ? themeColors.primary : themeColors.white,
+        }}
+        onClick={() => onModeChange('earnings')}
+      >
+        {COMPONENT_LABELS.EARNINGS}
+      </Button>
+      <Button
+        sx={{
+          ...styles.cashFlowButton,
+          backgroundColor: activeMode === 'cash_flow' ? 'rgba(9, 224, 205, 0.1)' : 'transparent',
+          borderColor: activeMode === 'cash_flow' ? themeColors.primary : 'rgba(255, 255, 255, 0.2)',
+          color: activeMode === 'cash_flow' ? themeColors.primary : themeColors.white,
+        }}
+        onClick={() => onModeChange('cash_flow')}
+      >
+        {COMPONENT_LABELS.CASH_FLOW}
+      </Button>
     </Box>
   );
 

@@ -1,26 +1,27 @@
 import { AssumptionsData } from '../utils/types';
 import { COMPONENT_LABELS } from '../utils/constants';
 
-export const assumptionsData: AssumptionsData = {
+export const earningsData: AssumptionsData = {
   readOnlyMetrics: [
     {
       label: COMPONENT_LABELS.EPS_TTM,
-      value: '$1.97',
+      value: '-',
     },
     {
       label: COMPONENT_LABELS.CURRENT_EARNINGS_PE_TTM,
-      value: '96.44',
+      value: '-',
     },
     {
       label: COMPONENT_LABELS.EPS_GROWTH,
-      value: '22%',
+      value: '-',
     },
   ],
   assumptions: [
     {
       label: COMPONENT_LABELS.EPS_TTM,
-      value: '2.49',
+      value: '', // Will be populated by API
       type: 'currency',
+      isReadOnly: true,
     },
     {
       label: COMPONENT_LABELS.EPS_GROWTH_RATE,
@@ -35,11 +36,58 @@ export const assumptionsData: AssumptionsData = {
       subLabel: COMPONENT_LABELS.USE_FCF_MULTIPLE,
       description: 'The PE ratio you consider appropriate for the stock to trade at.',
       value: '50',
-      type: 'percentage',
+      type: 'number',
       showValidation: true,
     },
     {
       label: COMPONENT_LABELS.DESIRED_RETURN,
+      value: '30',
+      type: 'percentage',
+      showValidation: true,
+    },
+  ],
+};
+
+export const cashFlowData: AssumptionsData = {
+  readOnlyMetrics: [
+    {
+      label: 'FCF/Shares (TTM)',
+      value: '-',
+    },
+    {
+      label: 'Current Cash Flow',
+      value: '-',
+    },
+    {
+      label: 'Current Cash Flow',
+      value: '-',
+    },
+  ],
+  assumptions: [
+    {
+      label: 'FCF/Shares (TTM)',
+      value: '',
+      type: 'currency',
+      isReadOnly: true,
+    },
+    {
+      label: 'FCF/Shares Growth Rate',
+      description:
+        "Expected annual growth rate of free cash flow, expressed as a percentage.",
+      value: '3',
+      type: 'percentage',
+      showValidation: true,
+    },
+    {
+      label: 'FCF Yield (TTM)',
+      subLabel: 'Use FCF Multiple',
+      description: 'The free cash flow yield you consider appropriate for the stock to trade at.',
+      value: '1.4',
+      type: 'percentage',
+      showValidation: true,
+    },
+    {
+      label: 'Desired Return',
       value: '30',
       type: 'percentage',
       showValidation: true,

@@ -15,6 +15,7 @@ export interface UseSentimentChartDataProps {
     activeFilters?: {
         countries: string[];
         platforms: string[];
+        influencers: string[];
         chatRooms: string[];
     };
 }
@@ -88,6 +89,7 @@ export const useSentimentChartData = ({
     const apiFilters = useMemo(() => activeFilters ? {
         source_names: activeFilters.chatRooms,
         platforms: activeFilters.platforms,
+        influencers: activeFilters.influencers,
         countries: activeFilters.countries
     } : undefined, [activeFilters]);
 
@@ -112,6 +114,7 @@ export const useSentimentChartData = ({
         return (
             activeFilters.countries.length > 0 ||
             activeFilters.platforms.length > 0 ||
+            activeFilters.influencers.length > 0 ||
             activeFilters.chatRooms.length > 0
         );
     }, [activeFilters]);
@@ -199,6 +202,22 @@ export const useSentimentChartData = ({
                     if (activeFilters) {
                         if (activeFilters.countries.length > 0 && !activeFilters.countries.includes(msg.country || '')) return false;
                         if (activeFilters.platforms.length > 0 && !activeFilters.platforms.includes(msg.platform || '')) return false;
+                        if (activeFilters.influencers.length > 0) {
+                            // Logic: If msg author is known, check if they are in the selected influencers list
+                            // But aggregated global data might not have author info. 
+                            // This fallback only works well if we have message-level details.
+                            // Assuming 'analyzed_by' === 'LLM' messages *might* have metadata if sourced from individual messages?
+                            // Actually StocksSentimentAnalysis interface has limited fields.
+                            // So filtering by influencer on global aggregated data is strictly NOT possible unless API supports it.
+                            // We will assume global data is for general trend. If specific influencers needed, filteredApiData (API) is used.
+                            // So we skip client-side filtering for influencers here or return false if strict?
+                            // Let's rely on API. If we fall back to global, ignore influencer filter? 
+                            // Or better: If influencer filter active, we rely on filteredApiData primarily. 
+                            // If filteredApiData is missing (loading), we show global. 
+                            // If we strictly filter global by influencer (which doesn't exist), we show nothing.
+                            // Let's filter out if influencer active to be correct (hide global if specific influencer requested but data missing).
+                            return false;
+                        }
                         if (activeFilters.chatRooms.length > 0) {
                             const matchesRoom = activeFilters.chatRooms.some(room =>
                                 (msg.source_url && msg.source_url.includes(room)) || (msg.source_name && msg.source_name.includes(room))

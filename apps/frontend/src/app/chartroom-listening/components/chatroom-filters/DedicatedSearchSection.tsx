@@ -74,6 +74,9 @@ const DedicatedSearchSection = ({
                 }}
               />
             )}
+            ListboxProps={{
+              sx: styles.autocompleteListbox,
+            }}
             sx={{ width: '100%', '& .MuiAutocomplete-inputRoot': { padding: 0 } }}
           />
           <IconButton

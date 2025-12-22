@@ -109,6 +109,20 @@ export const useAssumptionsStyles = () => {
       color: COMPONENT_COLORS.PRICE_POSITIVE,
       // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
+    calculateButton: {
+      width: '100%',
+      backgroundColor: COMPONENT_COLORS.PRICE_POSITIVE,
+      color: themeColors.black,
+
+      fontWeight: 'bold',
+      textTransform: 'uppercase',
+
+      marginTop: theme.spacing(3),
+      ...commonStyles.paddingY(1.5), // Taller button
+      '&:hover': {
+        backgroundColor: alpha(COMPONENT_COLORS.PRICE_POSITIVE, 0.8),
+      },
+    },
   };
 };
 

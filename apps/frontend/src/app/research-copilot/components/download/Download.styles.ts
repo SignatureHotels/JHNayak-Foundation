@@ -81,3 +81,52 @@ export const useDownloadOptionCardStyles = () => {
     iconColor: themeColors.white,
   };
 };
+
+export const useShareEmailModalStyles = () => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+  return {
+    dialog: {
+      '& .MuiDialog-paper': {
+        ...commonStyles.backgroundColor(themeColors.black),
+        ...commonStyles.borderRadius(1),
+        border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      },
+    },
+    dialogTitle: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    },
+    dialogContent: {
+      display: 'flex',
+      flexDirection: 'column' as const,
+      gap: theme.spacing(2),
+      marginTop: theme.spacing(2),
+    },
+    textField: {
+      '& .MuiOutlinedInput-root': {
+        color: themeColors.white,
+        '& fieldset': { borderColor: alpha(themeColors.white, 0.23) },
+        '&:hover fieldset': { borderColor: themeColors.white },
+      },
+      '& .MuiInputLabel-root': { color: alpha(themeColors.white, 0.7) },
+      '& .MuiInputLabel-root.Mui-focused': { color: themeColors.white }, // Using white instead of COMPONENT_COLORS.TEXT_WHITE causing import issues
+    },
+    dialogActions: {
+      padding: theme.spacing(2),
+      borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    },
+    cancelButton: {
+      color: alpha(themeColors.white, 0.6),
+    },
+    sendButton: {
+      backgroundColor: themeColors.white,
+      color: themeColors.black,
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.9),
+      },
+    },
+  };
+};

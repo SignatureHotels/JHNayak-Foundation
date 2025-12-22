@@ -15,7 +15,7 @@ export const useValuationHeaderStyles = () => {
       ...commonStyles.paddingY(1),
       ...commonStyles.paddingX(3),
       position: 'relative' as const,
-      zIndex: 0,
+      zIndex: 100,
     },
     headerContent: {
       display: 'flex',

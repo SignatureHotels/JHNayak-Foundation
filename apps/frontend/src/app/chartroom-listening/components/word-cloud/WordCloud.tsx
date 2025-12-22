@@ -13,6 +13,7 @@ interface WordCloudProps {
   activeFilters?: {
     countries: string[];
     platforms: string[];
+    influencers: string[];
     chatRooms: string[];
   };
 }
@@ -44,6 +45,7 @@ const WordCloud = ({ stockId, timeFilter, activeFilters }: WordCloudProps) => {
   const apiFilters = useMemo(() => activeFilters ? {
     source_names: activeFilters.chatRooms,
     platforms: activeFilters.platforms,
+    influencers: activeFilters.influencers,
     countries: activeFilters.countries
   } : undefined, [activeFilters]);
 

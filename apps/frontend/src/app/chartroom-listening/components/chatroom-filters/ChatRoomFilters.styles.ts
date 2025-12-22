@@ -140,18 +140,16 @@ export const useFilterCategoryStyles = () => {
       color: isSelected ? themeColors.green : themeColors.white,
       // fontSize and fontWeight handled by Typography variant="body2"
       textTransform: 'none' as const,
-      border: `1px solid ${
-        isSelected ? themeColors.green : alpha(themeColors.white, 0.1)
-      }`,
+      border: `1px solid ${isSelected ? themeColors.green : alpha(themeColors.white, 0.1)
+        }`,
       ...commonStyles.borderRadius(1),
       padding: `${theme.spacing(0.5)} ${theme.spacing(1.5)}`,
       minWidth: 'auto',
       backgroundColor: 'transparent',
       '&:hover': {
         backgroundColor: alpha(themeColors.white, 0.05),
-        border: `1px solid ${
-          isSelected ? themeColors.green : alpha(themeColors.white, 0.2)
-        }`,
+        border: `1px solid ${isSelected ? themeColors.green : alpha(themeColors.white, 0.2)
+          }`,
       },
     }),
   };
@@ -287,6 +285,25 @@ export const useDedicatedSearchSectionStyles = () => {
           color: themeColors.white,
           opacity: 0.7,
         },
+      },
+    },
+    autocompleteListbox: {
+      ...commonStyles.backgroundColor(themeColors.black), // Ensure background matches
+      color: themeColors.white,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      // Custom Scrollbar
+      '&::-webkit-scrollbar': {
+        width: '4px',
+      },
+      '&::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        background: alpha(themeColors.white, 0.2),
+        borderRadius: '4px',
+      },
+      '&::-webkit-scrollbar-thumb:hover': {
+        background: alpha(themeColors.white, 0.3),
       },
     },
   };
