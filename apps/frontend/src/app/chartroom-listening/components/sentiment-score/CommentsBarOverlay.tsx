@@ -4,10 +4,10 @@ import ReactECharts from 'echarts-for-react';
 import { useCommentsBarOverlayStyles } from './SentimentScore.styles';
 
 interface CommentsBarOverlayProps {
-  barData: Array<[string, number, number]>; // [time, base, top]
-  timeLabels: string[];
+  barData: Array<[number, number, number]>; // [timestamp, base, top] - Updated to number
+  timeLabels: string[]; // Still useful for density estimation
   chartRef: React.RefObject<ReactECharts | null>;
-  onBarClick?: (time: string) => void;
+  onBarClick?: (time: string) => void; // Keeps returning string (timestamp string) to parent for selectedBarTime
 }
 
 /**
@@ -23,7 +23,7 @@ const CommentsBarOverlay = ({
   const styles = useCommentsBarOverlayStyles();
   const [barPositions, setBarPositions] = useState<
     Array<{
-      time: string;
+      time: number;
       left: number;
       top: number;
       width: number;
@@ -32,7 +32,7 @@ const CommentsBarOverlay = ({
   >([]);
 
   useEffect(() => {
-    if (!chartRef.current || barData.length === 0 || timeLabels.length === 0) {
+    if (!chartRef.current || barData.length === 0) {
       setBarPositions([]);
       return;
     }
@@ -41,26 +41,25 @@ const CommentsBarOverlay = ({
       const chartInstance = chartRef.current?.getEchartsInstance();
       if (!chartInstance) return;
 
-      // Check if chart is disposed
       if (chartInstance.isDisposed()) return;
 
-      // Get chart dimensions
       const chartWidth = chartInstance.getWidth();
       const gridLeft = chartWidth * 0.03;
       const gridRight = chartWidth * 0.01;
       const gridWidth = chartWidth - gridLeft - gridRight;
 
-      // Calculate bar width (30% of category width)
-      const categoryWidth = gridWidth / timeLabels.length;
-      const barWidth = categoryWidth * 0.3;
+      // Estimate bar width based on data density
+      // For Time Axis, we don't have fixed categories, but we can assume roughly equal spacing
+      const distinctPoints = timeLabels.length || 10;
+      const categoryWidth = gridWidth / distinctPoints;
+      // Cap bar width to look good - not too thin, not too wide
+      const barWidth = Math.min(Math.max(categoryWidth * 0.4, 4), 20);
 
       const positions = barData
         .map(([time, base, top]) => {
-          const timeIndex = timeLabels.findIndex((t) => t === time);
-          if (timeIndex === -1) return null;
-
           try {
             // ECharts API ensures we get valid pixel coordinates based on current axis
+            // time is number (timestamp), which works for Time Axis
             const xCoord = chartInstance.convertToPixel({ xAxisIndex: 0 }, time);
             const baseYCoord = chartInstance.convertToPixel({ yAxisIndex: 0 }, base);
             const topYCoord = chartInstance.convertToPixel({ yAxisIndex: 0 }, top);
@@ -82,7 +81,7 @@ const CommentsBarOverlay = ({
               height: Math.abs(topY - baseY),
             };
           } catch (e) {
-            console.warn('Error calculating bar position:', e);
+            // Silence errors during animations/resize 
             return null;
           }
         })
@@ -91,8 +90,6 @@ const CommentsBarOverlay = ({
       setBarPositions(positions);
     };
 
-    // Delay calculation slightly to allow ECharts to finish layout update from prop changes
-    // Using requestAnimationFrame twice helps ensure we are in a valid paint frame after updates
     const timer = requestAnimationFrame(() => {
       requestAnimationFrame(calculatePositions);
     });
@@ -105,7 +102,7 @@ const CommentsBarOverlay = ({
     if (chartInstance) {
       window.addEventListener('resize', handleResize);
       chartInstance.on('resize', handleResize);
-      chartInstance.on('finished', handleResize); // Listen for render finish
+      chartInstance.on('finished', handleResize);
     }
 
     return () => {
@@ -116,7 +113,7 @@ const CommentsBarOverlay = ({
         chartInstance.off('finished', handleResize);
       }
     };
-  }, [barData, timeLabels, chartRef]);
+  }, [barData, timeLabels.length, chartRef]);
 
   if (barPositions.length === 0) return null;
 
@@ -125,7 +122,7 @@ const CommentsBarOverlay = ({
       {barPositions.map((pos, idx) => (
         <Box
           key={`bar-${pos.time}-${idx}`}
-          onClick={() => onBarClick?.(pos.time)}
+          onClick={() => onBarClick?.(pos.time.toString())} // Convert back to string if needed
           sx={{
             ...styles.bar,
             left: `${pos.left}px`,
@@ -134,7 +131,7 @@ const CommentsBarOverlay = ({
             height: `${pos.height}px`,
             cursor: 'pointer',
             animation: 'barAppear 0.4s ease-out forwards',
-            animationDelay: `${idx * 0.05}s`, // Stagger effect
+            animationDelay: `${idx * 0.05}s`,
           }}
         />
       ))}

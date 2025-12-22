@@ -54,9 +54,11 @@ export const PORTFOLIO_QUERY_KEYS = {
     portfolioId: number,
     stockId: number
   ) => [
-    'portfolio',
-    'update-stock-quantity',
-    portfolioId,
-    stockId,
-  ],
+      'portfolio',
+      'update-stock-quantity',
+      portfolioId,
+      portfolioId,
+      stockId,
+    ],
+  STOCKS_FLAGS: (stockId: number) => ['portfolio', 'stocks-flags', stockId],
 };

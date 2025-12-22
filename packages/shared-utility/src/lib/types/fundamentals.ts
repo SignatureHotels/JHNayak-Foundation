@@ -428,7 +428,10 @@ export const CompanyProfileSchema = {
       type: 'integer',
     },
     financial_score: {
-      type: 'string',
+      type: 'integer',
+    },
+    beta: {
+      type: 'number',
     },
     description: {
       type: 'string',

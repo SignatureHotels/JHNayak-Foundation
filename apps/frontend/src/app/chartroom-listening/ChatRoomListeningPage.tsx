@@ -6,6 +6,8 @@ import SectionHeader from './components/chatroom-header/ChatRoomHeader';
 import { useChartRoomListeningStyles } from './ChatRoomListeningPage.styles';
 import { useSearchParams } from 'react-router';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+// Import getTimeRange
+import { getTimeRange } from './utils/dateFilters';
 
 // Lazy load components
 const ChartRoomFilters = lazy(
@@ -44,11 +46,13 @@ const ChartRoomListeningPage = () => {
     searchTags: [],
   });
 
-  // State for bar filter (from SentimentChart bar clicks)
+  // State for time filter (lifted from SentimentScore)
+  const [timeFilter, setTimeFilter] = useState<string>('last-week');
+
   // State for bar filter (from SentimentChart bar clicks)
   const [barFilterState, setBarFilterState] = useState<{
     date: Date | null;
-    filterType: 'likes' | 'dislikes' | null;
+    filterType: 'likes' | 'dislikes' | 'all' | null;
   }>({ date: null, filterType: null });
 
   const [searchParams] = useSearchParams();
@@ -84,6 +88,14 @@ const ChartRoomListeningPage = () => {
     }
   }, []);
 
+  // Handle bar ALL click (new)
+  const handleBarAllClick = useCallback((timestamp: string) => {
+    const date = new Date(timestamp);
+    if (!isNaN(date.getTime())) {
+      setBarFilterState({ date, filterType: 'all' });
+    }
+  }, []);
+
   // Clear bar filter
   const handleClearBarFilter = useCallback(() => {
     setBarFilterState({ date: null, filterType: null });
@@ -91,10 +103,17 @@ const ChartRoomListeningPage = () => {
 
   // State for data lookback window (default 90 days)
   const [lookbackDate, setLookbackDate] = useState<Date>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 90);
-    return d;
+    const { startDate } = getTimeRange('last-week'); // Initialize with default timeFilter
+    return new Date(startDate);
   });
+
+  // Sync lookbackDate with timeFilter
+  useEffect(() => {
+    const { startDate } = getTimeRange(timeFilter);
+    if (startDate) {
+      setLookbackDate(new Date(startDate));
+    }
+  }, [timeFilter]);
 
   const handleLoadMore = useCallback(() => {
     setLookbackDate((prev) => {
@@ -125,14 +144,21 @@ const ChartRoomListeningPage = () => {
                       <SentimentScore
                         onBarLikeClick={handleBarLikeClick}
                         onBarDislikeClick={handleBarDislikeClick}
+                        onBarAllClick={handleBarAllClick}
                         barFilterDate={barFilterState.date}
                         barFilterType={barFilterState.filterType}
                         activeFilters={activeFilters}
                         stockId={stockId}
+                        timeFilter={timeFilter}
+                        onTimeChange={setTimeFilter}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>
-                      <WordCloud />
+                      <WordCloud
+                        stockId={stockId}
+                        timeFilter={timeFilter}
+                        activeFilters={activeFilters}
+                      />
                     </Suspense>
                   </Box>
                   <Box sx={styles.rightColumn}>

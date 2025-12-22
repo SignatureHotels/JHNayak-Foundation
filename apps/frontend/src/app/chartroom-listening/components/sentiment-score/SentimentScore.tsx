@@ -16,24 +16,30 @@ interface ChatRoomFilterState {
 interface SentimentScoreProps {
   onBarLikeClick?: (timestamp: string) => void;
   onBarDislikeClick?: (timestamp: string) => void;
+  onBarAllClick?: (timestamp: string) => void;
   barFilterDate?: Date | null;
-  barFilterType?: 'likes' | 'dislikes' | null;
+  barFilterType?: 'likes' | 'dislikes' | 'all' | null;
   activeFilters?: ChatRoomFilterState;
   stockId: number;
+  timeFilter?: string;
+  onTimeChange?: (filter: string) => void;
 }
 
 const SentimentScore = ({
   onBarLikeClick,
   onBarDislikeClick,
+  onBarAllClick,
   barFilterDate,
   barFilterType,
   activeFilters,
   stockId,
+  timeFilter = 'last-week', // Default
+  onTimeChange,
 }: SentimentScoreProps) => {
   const styles = useSentimentScoreStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
-  const [timeFilter, setTimeFilter] = useState<string>('last-week');
+  // Removed local timeFilter state
   const [reactionFilter, setReactionFilter] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 
@@ -41,7 +47,7 @@ const SentimentScore = ({
     <Box sx={styles.container}>
       <CardLayout variant="black" sx={styles.cardLayout}>
         <FilterSection
-          onTimeChange={setTimeFilter}
+          onTimeChange={onTimeChange || (() => { })} // Handle optional
           onReactionChange={setReactionFilter}
           onFullscreenClick={() => setIsModalOpen(true)}
           initialTimeFilter={timeFilter}
@@ -55,6 +61,7 @@ const SentimentScore = ({
             reactionFilter={reactionFilter}
             onBarLikeClick={onBarLikeClick}
             onBarDislikeClick={onBarDislikeClick}
+            onBarAllClick={onBarAllClick}
             barFilterDate={barFilterDate}
             barFilterType={barFilterType}
             activeFilters={activeFilters}
@@ -68,7 +75,7 @@ const SentimentScore = ({
         ticker={ticker}
         timeFilter={timeFilter}
         reactionFilter={reactionFilter}
-        onTimeChange={setTimeFilter}
+        onTimeChange={onTimeChange || (() => { })}
         onReactionChange={setReactionFilter}
         activeFilters={activeFilters}
       />

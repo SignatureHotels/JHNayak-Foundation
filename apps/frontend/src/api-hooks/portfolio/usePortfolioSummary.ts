@@ -10,6 +10,7 @@ export const usePortfolioSummary = (portfolioId: number) => {
     false,
     {
       enabled: !!portfolioId,
+      staleTime: 60000,
     }
   );
 };

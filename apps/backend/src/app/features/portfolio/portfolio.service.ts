@@ -18,6 +18,7 @@ import {
   IndustryAverageMetricValues,
   UpdatePortfolioStockQuantityRequest,
   UpdatePortfolioStockQuantityResponse,
+  PortfolioStockFlag,
 } from '@ef-workspace/shared-utility';
 import {
   SCHEMA_NAMES,
@@ -206,6 +207,19 @@ export class PortfolioService {
       )} WHERE sector = ${sector}`;
 
     return industryAverageMetrics.rows;
+  }
+
+  async getStockFlags(stockId: number): Promise<PortfolioStockFlag[]> {
+    if (!stockId) {
+      throw new BadRequestException('Stock ID is required');
+    }
+
+    const stockFlags = await this.queryEngine.executeSql<PortfolioStockFlag>`
+      SELECT * FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FLAGS)}
+      WHERE stock_id = ${stockId}
+    `;
+
+    return stockFlags.rows;
   }
 
   async updatePortfolioStockQuantity(

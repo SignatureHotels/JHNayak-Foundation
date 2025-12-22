@@ -10,6 +10,87 @@ import {
   ChatroomStocksChatSentiments,
 } from '@ef-workspace/shared-utility';
 
+export interface FilteredSentimentMessage {
+  message_id: number;
+  source_message_id: number;
+  message_author: string;
+  message_text: string | { text_en?: string; lang?: string; content?: string;[key: string]: any };
+  source_name: string;
+  platform: string;
+  country: string;
+  main_source_url: string;
+  llm_sentiment_score: number;
+  llm_sentiment_label: string;
+  is_bullish: boolean;
+  is_bearish: boolean;
+  is_sarcasm: boolean;
+  confidence_score: number;
+  count_likes: number;
+  count_dislikes: number;
+  analyzed_at: string;
+}
+
+export interface FilteredSentimentDateResult {
+  date: string;
+  total_messages: number;
+  avg_sentiment_score: number;
+  sentiment_label: string;
+  strong_positive_count: number;
+  positive_count: number;
+  neutral_count: number;
+  negative_count: number;
+  strong_negative_count: number;
+  total_likes: number;
+  total_dislikes: number;
+  avg_confidence: number;
+  avg_engagement_weight: number;
+  weighted_sentiment_score: number;
+  weighted_sentiment_label: string;
+  influencer_messages: number;
+  influencer_percentage: number;
+  messages: FilteredSentimentMessage[];
+}
+
+export interface FilteredSentimentResponse {
+  success: boolean;
+  stock_id: string;
+  ticker: string;
+  company_name: string;
+  filters_applied: {
+    source_names?: string[];
+    influencers?: string[];
+    platforms?: string[];
+    countries?: string[];
+    main_source_urls?: string[];
+  };
+  date_results: FilteredSentimentDateResult[];
+  total_dates: number;
+  total_messages: number;
+  overall_avg_sentiment: number;
+  overall_sentiment_label: string;
+  overall_weighted_sentiment: number;
+  overall_weighted_label: string;
+  wordcloud: any[];
+  error?: string;
+}
+
+export interface StockMetadataResponse {
+  success: boolean;
+  stock_id: string;
+  ticker: string;
+  company_name: string;
+  source_names: string[];
+  influencers: string[];
+  platforms: string[];
+  countries: string[];
+  main_source_urls: string[];
+  available_dates: string[];
+  total_messages: number;
+  total_influencer_messages: number;
+  date_range: any;
+  error?: string;
+}
+
 export const getStocksChatroomFilters = async (
   apiClient: AxiosInstance
 ): Promise<StocksChatroomFilters[]> => {
@@ -146,6 +227,43 @@ export const postChatSentiment = async (
   const response = await apiClient.post<ChatResponse>(
     `/ai-integration/chat/sentiment`,
     request
+  );
+  return response.data;
+};
+
+// --- External API Integrations ---
+
+export const getFilteredSentiment = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  dates: string[],
+  filters?: {
+    source_names?: string[];
+    influencers?: string[];
+    platforms?: string[];
+    countries?: string[];
+    main_source_urls?: string[];
+  },
+  includeMessages: boolean = true // Default to true to maintain backward compatibility
+): Promise<FilteredSentimentResponse> => {
+  const response = await apiClient.post<FilteredSentimentResponse>(
+    `/chatroom-listening/external/filtered-sentiment`,
+    {
+      stock_id: stockId,
+      dates: dates,
+      filters: filters,
+      include_messages: includeMessages
+    }
+  );
+  return response.data;
+};
+
+export const getStockMetadata = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<StockMetadataResponse> => {
+  const response = await apiClient.get<StockMetadataResponse>(
+    `/chatroom-listening/external/metadata/${stockId}`
   );
   return response.data;
 };

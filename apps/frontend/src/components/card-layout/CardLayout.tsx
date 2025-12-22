@@ -1,5 +1,5 @@
 import { Box, useTheme, SxProps, Theme } from '@mui/material';
-import {} from '@mui/system/style';
+import { } from '@mui/system/style';
 import { useCardLayoutStyles } from './CardLayout.styles';
 import { FadeWrapper } from '../fade-wrapper';
 

@@ -11,7 +11,8 @@ export const useAnalyticsCopilotPageStyles = () => {
     pageContainer: {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.backgroundColor(themeColors.grey1),
-      minHeight: '100vh',
+      height: '100vh',
+      overflow: 'hidden',
       ...commonStyles.paddingTop(1),
       ...commonStyles.paddingBottom(1),
     },
@@ -20,20 +21,20 @@ export const useAnalyticsCopilotPageStyles = () => {
       width: '100%',
       flex: 1,
       minHeight: 0,
+      height: '100%',
       ...commonStyles.paddingTop(2),
     },
     container: {
-      ...commonStyles.mt(2),
       ...commonStyles.flexColumnGap(0),
       flex: 1,
-      
+      minHeight: 0,
     },
     content: {
       ...commonStyles.flexRowGap(2),
       width: '100%',
       flex: 1,
       alignItems: 'stretch',
-      
+      minHeight: 0,
     },
     leftContainer: {
       width: `calc((100% - ${gap}) / 2)`,
@@ -43,6 +44,8 @@ export const useAnalyticsCopilotPageStyles = () => {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.padding(2),
       boxSizing: 'border-box' as const,
+      height: '100%',
+      overflow: 'hidden',
     },
     rightContainer: {
       width: `calc((100% - ${gap}) / 2)`,
@@ -52,11 +55,15 @@ export const useAnalyticsCopilotPageStyles = () => {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.padding(2),
       boxSizing: 'border-box' as const,
+      height: '100%',
+      overflow: 'hidden',
     },
     componentWrapper: {
       ...commonStyles.flexColumnGap(0),
       flex: 1,
+      height: '100%',
       minHeight: 0,
+      overflow: 'hidden',
     },
   };
 };

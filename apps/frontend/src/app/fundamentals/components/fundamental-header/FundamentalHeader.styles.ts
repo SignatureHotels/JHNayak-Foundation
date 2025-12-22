@@ -13,19 +13,49 @@ export const useFundamentalHeaderStyles = () => {
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.borderRadius(1),
       padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
+      position: 'relative' as const,
+      zIndex: 0,
       [theme.breakpoints.down('md')]: {
         padding: `${theme.spacing(1)} ${theme.spacing(2)}`,
       },
     },
     headerContent: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexJustifyBetween,
-      ...commonStyles.flexAlignCenter,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       width: '100%',
       [theme.breakpoints.down('md')]: {
         flexDirection: 'column' as const,
-        alignItems: 'flex-start',
+        alignItems: 'center',
         gap: theme.spacing(1.5),
+      },
+    },
+    leftWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-start',
+      alignItems: 'center',
+      [theme.breakpoints.down('md')]: {
+        width: '100%',
+        justifyContent: 'center',
+      },
+    },
+    centerWrapper: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      [theme.breakpoints.down('md')]: {
+        width: '100%',
+      },
+    },
+    rightWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+      [theme.breakpoints.down('md')]: {
+        width: '100%',
+        justifyContent: 'center',
       },
     },
     title: {
@@ -39,11 +69,10 @@ export const useFundamentalHeaderStyles = () => {
     rightSection: {
       ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
-      flexShrink: 0,
-      marginLeft: 'auto',
+      width: '100%',
+      justifyContent: 'flex-end',
       [theme.breakpoints.down('md')]: {
-        marginLeft: 0,
-        width: '100%',
+        justifyContent: 'center',
       },
     },
     searchFieldWrapper: {

@@ -13,6 +13,31 @@ export const useHeaderStyles = () => {
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.borderRadius(1),
       padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
+      position: 'relative' as const,
+      zIndex: 0,
+    },
+    headerContent: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      width: '100%',
+    },
+    leftWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-start',
+      alignItems: 'center',
+    },
+    centerWrapper: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    rightWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
     },
     title: {
       color: themeColors.white,
@@ -22,9 +47,13 @@ export const useHeaderStyles = () => {
     rightSection: {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
-      flex: 1,
-      maxWidth: theme.spacing(50),
+      width: '100%',
       justifyContent: 'flex-end',
+    },
+    searchFieldWrapper: {
+      minWidth: theme.spacing(35),
+      maxWidth: theme.spacing(50),
+      width: '100%',
     },
   };
 };

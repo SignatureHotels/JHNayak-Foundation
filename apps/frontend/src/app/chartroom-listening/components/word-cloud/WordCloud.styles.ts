@@ -56,7 +56,7 @@ export const useWordCloudHeaderStyles = () => {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexJustifyBetween,
       ...commonStyles.flexAlignCenter,
-      padding: theme.spacing(2, 3),
+      padding: theme.spacing(1, 2),
     },
     headerTitle: {
       color: themeColors.white,
@@ -78,21 +78,13 @@ export const useWordCloudContentStyles = () => {
   const commonStyles = useCommonStyles();
 
   return {
-    wordCloudContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      ...commonStyles.flexAlignCenter,
-      justifyContent: 'flex-start',
-      alignContent: 'flex-start',
-      gap: theme.spacing(1, 1.5),
-      padding: theme.spacing(2, 2),
+    scrollContainer: {
       flex: 1,
+      width: '100%',
       minHeight: 0,
       overflowY: 'auto' as const,
       overflowX: 'hidden' as const,
-      height: 'calc(100% - 64px)', // Subtract header height
-      maxHeight: 'calc(100% - 64px)',
+      boxSizing: 'border-box' as const, // Fix for width + padding
       // Transparent scrollbar for Chrome, Safari and Opera
       '&::-webkit-scrollbar': {
         width: theme.spacing(1), // 8px
@@ -111,6 +103,18 @@ export const useWordCloudContentStyles = () => {
       // Transparent scrollbar for Firefox
       scrollbarWidth: 'thin' as const,
       scrollbarColor: `${alpha(themeColors.white, 0.2)} transparent`,
+    },
+    wordCloudContainer: {
+      display: 'flex',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      alignContent: 'flex-start',
+      justifyContent: 'center',
+      gap: theme.spacing(1, 1.5),
+      padding: theme.spacing(2),
+      width: '100%',
+      boxSizing: 'border-box' as const, // Fix for width + padding
     },
     getWord: (
       size: 'large' | 'medium' | 'small',
@@ -133,7 +137,7 @@ export const useWordCloudContentStyles = () => {
       // Use custom font size if provided (for unique sizing), otherwise use default based on size
       let fontSizeValue: string;
       let fontWeight: number;
-      
+
       if (customFontSize !== undefined && customFontSize > 0) {
         // Use the unique font size calculated for this word
         fontSizeValue = `${customFontSize}px`;

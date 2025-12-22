@@ -7,18 +7,18 @@ import { useCountryDropdownStyles } from './CountryDropdown.styles';
 
 interface CountryDropdownProps {
   countries?: string[];
-  defaultCountry?: string;
+  value?: string;
+  onChange?: (country: string) => void;
 }
 
 const defaultCountries = ['USA', 'Japan', 'China', 'South Korea'];
 
 const CountryDropdown = ({
   countries = defaultCountries,
-  defaultCountry = 'Country',
+  value = 'Country',
+  onChange,
 }: CountryDropdownProps) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const [selectedCountry, setSelectedCountry] =
-    useState<string>(defaultCountry);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const open = Boolean(anchorEl);
   const styles = useCountryDropdownStyles();
@@ -33,7 +33,9 @@ const CountryDropdown = ({
   };
 
   const handleSelect = (country: string) => {
-    setSelectedCountry(country);
+    if (onChange) {
+      onChange(country);
+    }
     handleClose();
   };
 
@@ -48,7 +50,7 @@ const CountryDropdown = ({
         sx={styles.button}
         onClick={handleClick}
       >
-        {selectedCountry}
+        {value}
       </Button>
       <Menu
         anchorEl={anchorEl}

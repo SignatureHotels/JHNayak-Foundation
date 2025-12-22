@@ -20,6 +20,8 @@ interface SearchFieldProps {
   leftIconColor?: string;
   rightIconColor?: string;
   placeholderColor?: string;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }
 
 const SearchField: React.FC<SearchFieldProps> = ({
@@ -36,6 +38,8 @@ const SearchField: React.FC<SearchFieldProps> = ({
   leftIconColor,
   rightIconColor,
   placeholderColor,
+  onFocus,
+  onBlur,
 }) => {
   const styles = useSearchFieldStyles();
   const isRightIconDisabled = disabled || !value.trim();
@@ -78,6 +82,8 @@ const SearchField: React.FC<SearchFieldProps> = ({
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           disabled={disabled}
+          onFocus={onFocus}
+          onBlur={onBlur}
           sx={styles.inputField}
           slotProps={{
             input: {

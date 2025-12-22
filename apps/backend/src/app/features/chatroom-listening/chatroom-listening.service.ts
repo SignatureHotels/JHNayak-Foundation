@@ -13,9 +13,14 @@ import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { sql } from 'drizzle-orm';
 
+import { HttpService } from '@nestjs/axios';
+
 @Injectable()
 export class ChatroomListeningService {
-  constructor(private readonly queryEngine: QueryEngine) { }
+  constructor(
+    private readonly queryEngine: QueryEngine,
+    private readonly httpService: HttpService
+  ) { }
 
   async getStocksChatroomFilters(): Promise<StocksChatroomFilters[]> {
     const filters = await this.queryEngine
@@ -83,7 +88,7 @@ export class ChatroomListeningService {
       conditions.push(`captured_at <= TIMESTAMP '${endDate}'`);
     }
 
-    // If no date filters provided, default to last 6 months (180 days) for backward compatibility
+    // If no date filters provided, default to last 60 days for performance optimization
     if (!startDate && !endDate) {
       conditions.push(
         `captured_at >= CURRENT_DATE - INTERVAL '180 days'`
@@ -190,9 +195,9 @@ export class ChatroomListeningService {
       conditions.push(`analyzed_at <= TIMESTAMP '${endDate}'`);
     }
 
-    // Default to last 90 days if no date filters are provided
+    // Default to last 60 days if no date filters are provided
     if (!startDate && !endDate) {
-      conditions.push(`analyzed_at >= CURRENT_DATE - INTERVAL '90 days'`);
+      conditions.push(`analyzed_at >= CURRENT_DATE - INTERVAL '60 days'`);
     }
 
     const whereClause = conditions.join(' AND ');
@@ -205,6 +210,56 @@ export class ChatroomListeningService {
       ORDER BY analyzed_at DESC`;
 
     return chatSentiments.rows;
+  }
+
+  // --- External API Integrations ---
+
+  async getFilteredSentiment(
+    stockId: number,
+    dates: string[],
+    filters?: any,
+    includeMessages?: boolean
+  ): Promise<any> {
+    const baseUrl = process.env.CHATROOM_API_BASE_URL;
+    if (!baseUrl) {
+      throw new Error('CHATROOM_API_BASE_URL is not defined');
+    }
+
+    try {
+      const response = await this.httpService.axiosRef.post(
+        `${baseUrl}/sentiment/filtered-sentiment`,
+        {
+          stock_id: String(stockId),
+          dates: dates,
+          filters: filters,
+          include_messages: includeMessages,
+        }
+      );
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching filtered sentiment:', error);
+      throw error;
+    }
+  }
+
+  async getStockMetadata(stockId: number): Promise<any> {
+    const baseUrl = process.env.CHATROOM_API_BASE_URL;
+    if (!baseUrl) {
+      throw new Error('CHATROOM_API_BASE_URL is not defined');
+    }
+
+    try {
+      const response = await this.httpService.axiosRef.post(
+        `${baseUrl}/stock-metadata/metadata`,
+        {
+          stock_id: String(stockId),
+        }
+      );
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching stock metadata:', error);
+      throw error;
+    }
   }
 }
 
