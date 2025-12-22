@@ -52,7 +52,8 @@ COPY --from=build /home/node/app/yarn.lock ./yarn.lock
 #RUN yarn install
 
 COPY --from=build /home/node/app/apps/backend/dist ./apps/backend/dist
-
+COPY --from=build /home/node/app/packages ./packages
+COPY --from=build /home/node/app/node_modules ./node_modules
 
 # Expose port used by backend
 EXPOSE 3000
