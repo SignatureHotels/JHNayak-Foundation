@@ -9,9 +9,10 @@ import { ResearchCopilotModule } from './features/research-copilot/research-copi
 import { AiIntegrationModule } from './features/ai-integration/ai-integration.module';
 import { MailModule } from './mail/mail.module';
 import { ValuationModule } from './features/valuation/valuation.module';
+import { TranscriptsModule } from './features/transcripts/transcripts.module';
 
 @Module({
-  imports: [PortfolioModule, ChatroomListeningModule, FundamentalsModule, InsightsModule, ResearchCopilotModule, AiIntegrationModule, MailModule, ValuationModule],
+  imports: [PortfolioModule, ChatroomListeningModule, FundamentalsModule, InsightsModule, ResearchCopilotModule, AiIntegrationModule, MailModule, ValuationModule, TranscriptsModule],
   controllers: [AppController],
   providers: [AppService],
 })

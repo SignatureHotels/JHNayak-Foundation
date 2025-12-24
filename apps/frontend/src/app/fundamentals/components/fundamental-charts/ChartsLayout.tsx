@@ -41,7 +41,7 @@ const chartConfig: Array<{
     { type: 'share', label: COMPONENT_LABELS.SHARES_OUTSTANDING },
     { type: 'ratio', label: COMPONENT_LABELS.RATIOS },
     { type: 'dividend', label: COMPONENT_LABELS.DIVIDEND },
-    { type: 'revenueBySegment', label: COMPONENT_LABELS.REVENUE_BY_SEGMENT },
+    // { type: 'revenueBySegment', label: COMPONENT_LABELS.REVENUE_BY_SEGMENT },
     // { type: 'priceToEarning', label: 'Price To Earning' },
   ];
 
@@ -65,7 +65,12 @@ const freeCashFlowMetricOptions: FreeCashFlowMetricOption[] = [
   { label: 'SBC Adj. FCF Per Share', value: 'SBC Adj. FCF Per Share' },
 ];
 
-const priceToEarningMetricOptions = [
+type PriceToEarningMetricOption = {
+  label: string;
+  value: StocksPriceToEarningMetricType;
+};
+
+const priceToEarningMetricOptions: PriceToEarningMetricOption[] = [
   { label: 'Price to Earning', value: 'Price to Earning' },
   { label: 'Free Cash Flow Yield', value: 'Free Cash Flow Yield' },
   { label: 'Price to Sales', value: 'Price to Sales' },

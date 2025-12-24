@@ -116,13 +116,19 @@ const ValuationPage = () => {
         const newAssumptions = [...prev.assumptions];
         newAssumptions[0] = { ...newAssumptions[0], value: eps.toFixed(2) };
 
+        const growthVal = parseFloat(prev.assumptions[1].value);
+        const displayGrowth = (growthVal <= 1 && growthVal !== 0) ? growthVal * 100 : growthVal;
+
         return {
           ...prev,
           assumptions: newAssumptions,
           readOnlyMetrics: [
             { label: COMPONENT_LABELS.EPS_TTM, value: `$${eps.toFixed(2)}` },
             { label: COMPONENT_LABELS.CURRENT_EARNINGS_PE_TTM, value: pe },
-            prev.readOnlyMetrics[2], // Keep Growth as is for now
+            {
+              ...prev.readOnlyMetrics[2],
+              value: prev.assumptions[1].value ? `${Number(displayGrowth.toFixed(2))}%` : '-',
+            },
           ],
         };
       });
@@ -151,17 +157,33 @@ const ValuationPage = () => {
 
   const handleAssumptionChange = (index: number, value: string) => {
     if (activeMode === 'earnings') {
-      const newData = { ...earningsAssumptions };
-      const newAssumptions = [...newData.assumptions];
-      newAssumptions[index] = { ...newAssumptions[index], value };
-      newData.assumptions = newAssumptions;
-      setEarningsAssumptions(newData);
+      setEarningsAssumptions((prev) => {
+        const newAssumptions = [...prev.assumptions];
+        newAssumptions[index] = { ...newAssumptions[index], value };
+
+        const newReadOnlyMetrics = [...prev.readOnlyMetrics];
+        // Sync input EPS Growth (index 1) to Read-only Metric (index 2)
+        if (index === 1) {
+          const val = parseFloat(value);
+          const displayVal = (val <= 1 && val !== 0) ? (val * 100) : val;
+          newReadOnlyMetrics[2] = { ...newReadOnlyMetrics[2], value: value ? `${Number(displayVal.toFixed(2))}%` : '-' };
+        }
+
+        return {
+          ...prev,
+          assumptions: newAssumptions,
+          readOnlyMetrics: newReadOnlyMetrics,
+        };
+      });
     } else {
-      const newData = { ...cashFlowAssumptions };
-      const newAssumptions = [...newData.assumptions];
-      newAssumptions[index] = { ...newAssumptions[index], value };
-      newData.assumptions = newAssumptions;
-      setCashFlowAssumptions(newData);
+      setCashFlowAssumptions((prev) => {
+        const newAssumptions = [...prev.assumptions];
+        newAssumptions[index] = { ...newAssumptions[index], value };
+        return {
+          ...prev,
+          assumptions: newAssumptions,
+        };
+      });
     }
   };
 
@@ -235,9 +257,14 @@ const ValuationPage = () => {
                   activeScenario={tableScenario}
                   onScenarioChange={setTableScenario}
                   stockPrice={tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd}
-                  marketCap={((tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd) && tableResult?.meta?.shares_outstanding)
-                    ? (tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd ?? 0) * tableResult.meta.shares_outstanding
-                    : undefined}
+                  marketCap={
+                    tableResult?.meta?.market_cap ??
+                    (((tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd) &&
+                      tableResult?.meta?.shares_outstanding)
+                      ? (tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd ?? 0) *
+                      tableResult.meta.shares_outstanding
+                      : undefined)
+                  }
                   sharesOutstanding={tableResult?.meta?.shares_outstanding}
                   companyName={stockData?.company_name}
                 />

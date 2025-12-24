@@ -78,6 +78,8 @@
     }
   },
   "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.958.0",
+    "@aws-sdk/cloudfront-signer": "^3.957.0",
     "@ef-workspace/shared-utility": "workspace:*",
     "@nestjs-modules/mailer": "^2.0.2",
     "@nestjs/common": "^11.0.0",

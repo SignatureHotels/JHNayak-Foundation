@@ -1,0 +1,44 @@
+import { CompanyTranscript, CompanyTranscriptSection } from '@ef-workspace/shared-utility';
+import { transcriptsQueries } from '../../api/transcripts';
+import { useApiQuery } from '../../hooks/useApiQuery';
+
+export const useTranscripts = (ticker: string, enabled = true) => {
+    const query = transcriptsQueries.transcripts(ticker);
+    return useApiQuery<CompanyTranscript[]>(
+        query.queryKey,
+        query.queryFn,
+        true, // always enabled unless manually disabled
+        {
+            enabled: !!ticker && enabled,
+        }
+    );
+};
+
+export const useTranscriptContent = (ticker: string, quarter: string, year: number, enabled = true, transcriptId?: number) => {
+    const query = transcriptsQueries.content(ticker, quarter, year, transcriptId);
+    return useApiQuery<CompanyTranscriptSection[]>(
+        query.queryKey,
+        query.queryFn,
+        true,
+        {
+            enabled: !!ticker && !!quarter && !!year && enabled,
+        }
+    );
+};
+
+export const useTranscriptAudio = (
+    ticker: string,
+    quarter: string,
+    enabled = false
+) => {
+    const query = transcriptsQueries.audio(ticker, quarter);
+    return useApiQuery<{ audio_url: string }>(
+        query.queryKey,
+        query.queryFn,
+        true, // always enabled globally (cache)
+        {
+            enabled: !!ticker && !!quarter && enabled,
+            staleTime: 1000 * 60 * 5, // 5 minutes
+        }
+    );
+};

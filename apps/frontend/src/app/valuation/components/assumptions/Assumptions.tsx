@@ -96,7 +96,7 @@ const Assumptions = ({ data, onAssumptionChange, onCalculate }: AssumptionsProps
                 handleChange(index, formatted);
               }}
               sx={styles.textField}
-              placeholder=""
+              placeholder={field.placeholder || ''}
               slotProps={{
                 input: {
                   startAdornment:

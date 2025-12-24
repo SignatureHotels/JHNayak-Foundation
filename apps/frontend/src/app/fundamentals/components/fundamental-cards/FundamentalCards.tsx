@@ -11,6 +11,7 @@ import {
   formatNumber,
   formatCurrencyCompact,
   formatPercentage,
+  formatPercentageFromDecimal,
 } from '../../../../utils';
 import { FundamentalCardData } from '../../utils/types';
 
@@ -114,23 +115,23 @@ const FundamentalCards = () => {
     return [
       {
         label: 'Free Cash Flow Yield',
-        value: formatPercentage(freeCashFlowYield, 2),
+        value: formatPercentageFromDecimal(freeCashFlowYield, 1),
       },
       {
         label: 'FCF Per Share/Price',
-        value: formatPercentage(fcfPerSharePrice, 2),
+        value: formatPercentageFromDecimal(fcfPerSharePrice, 1),
       },
       {
         label: 'SBC Adj. Free Cash Flow Yield',
-        value: formatPercentage(sbcAdjFreeCashFlowYield, 2),
+        value: formatPercentageFromDecimal(sbcAdjFreeCashFlowYield, 1),
       },
       {
         label: 'Adj. FCF Per Share/Price',
-        value: formatPercentage(adjFcfPerSharePrice, 2),
+        value: formatPercentageFromDecimal(adjFcfPerSharePrice, 1),
       },
       {
         label: 'SBC Impact',
-        value: formatPercentage(sbcImpact, 2),
+        value: formatPercentageFromDecimal(sbcImpact, 1),
       },
     ];
   }, [cashflowData]);
@@ -154,19 +155,19 @@ const FundamentalCards = () => {
     return [
       {
         label: 'Profit Margin',
-        value: formatPercentage(profitMargin, 2),
+        value: formatPercentageFromDecimal(profitMargin, 1),
       },
       {
         label: 'Operating Margin',
-        value: formatPercentage(operatingMargin, 2),
+        value: formatPercentageFromDecimal(operatingMargin, 1),
       },
       {
         label: 'Quarterly Earning (YoY)',
-        value: formatPercentage(earningsQuarterlyGrowth, 2),
+        value: formatPercentageFromDecimal(earningsQuarterlyGrowth, 1),
       },
       {
         label: 'Quarterly Revenue (YoY)',
-        value: formatPercentage(revenueGrowth, 2),
+        value: formatPercentageFromDecimal(revenueGrowth, 1),
       },
     ];
   }, [marginGrowthData]);

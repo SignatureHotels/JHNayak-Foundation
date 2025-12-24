@@ -18,6 +18,7 @@ interface MediaPlayerProps {
   onPlayPause: () => void;
   onTimeChange: (newTime: number) => void;
   onDraggingChange: (dragging: boolean) => void;
+  disabled?: boolean;
 }
 
 const MediaPlayer = ({
@@ -30,6 +31,7 @@ const MediaPlayer = ({
   onPlayPause,
   onTimeChange,
   onDraggingChange,
+  disabled = false,
 }: MediaPlayerProps) => {
   const styles = useMediaPlayerStyles();
   const progressBarRef = useRef<HTMLDivElement>(null);
@@ -38,6 +40,7 @@ const MediaPlayer = ({
     totalDuration > 0 ? (currentTime / totalDuration) * 100 : 0;
 
   const handleProgressBarClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (disabled) return;
     // Don't seek if clicking on the handle
     if ((e.target as HTMLElement).closest('[data-progress-handle]')) {
       return;
@@ -51,17 +54,19 @@ const MediaPlayer = ({
   };
 
   const handleProgressBarMouseDown = () => {
+    if (disabled) return;
     onDraggingChange(true);
   };
 
   const handleHandleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (disabled) return;
     e.stopPropagation();
     onDraggingChange(true);
   };
 
   const handleProgressBarMouseMove = useCallback(
     (e: MouseEvent) => {
-      if (!isDragging || !progressBarRef.current) return;
+      if (disabled || !isDragging || !progressBarRef.current) return;
       const rect = progressBarRef.current.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
       const percentage = Math.max(
@@ -71,7 +76,7 @@ const MediaPlayer = ({
       const newTime = (percentage / 100) * totalDuration;
       onTimeChange(newTime);
     },
-    [isDragging, totalDuration, onTimeChange]
+    [isDragging, totalDuration, onTimeChange, disabled]
   );
 
   const handleProgressBarMouseUp = useCallback(() => {
@@ -93,7 +98,13 @@ const MediaPlayer = ({
   }, [isDragging, handleProgressBarMouseMove, handleProgressBarMouseUp]);
 
   return (
-    <Box sx={styles.playerSection}>
+    <Box
+      sx={{
+        ...styles.playerSection,
+        opacity: disabled ? 0.5 : 1,
+        pointerEvents: disabled ? 'none' : 'auto',
+      }}
+    >
       <Box sx={styles.playerContainer}>
         <Box sx={styles.topRow}>
           <IconButton sx={styles.playButton} onClick={onPlayPause}>
@@ -126,9 +137,11 @@ const MediaPlayer = ({
           </Box>
         </Box>
         <Box sx={styles.leftSection}>
-          <Typography sx={styles.playerTitle}>
-            {title} {COMPONENT_LABELS.EARNINGS_CALL}
-          </Typography>
+          {!disabled && (
+            <Typography sx={styles.playerTitle}>
+              {title} {COMPONENT_LABELS.EARNINGS_CALL}
+            </Typography>
+          )}
         </Box>
       </Box>
     </Box>

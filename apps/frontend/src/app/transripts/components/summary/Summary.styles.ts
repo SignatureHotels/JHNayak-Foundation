@@ -12,8 +12,7 @@ export const useSummaryStyles = () => {
       ...commonStyles.flexColumnGap(2),
       flex: 1,
       minWidth: 0,
-      height: '100%',
-      minHeight: 0,
+      height: '600px',
       ...commonStyles.backgroundColor(COMPONENT_COLORS.BG_GREY1),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
@@ -45,12 +44,19 @@ export const useSummaryContentStyles = () => {
       flex: 1,
       minHeight: 0,
       overflowY: 'auto',
-      // Hide scrollbar
       '&::-webkit-scrollbar': {
-        display: 'none',
+        width: '6px',
       },
-      scrollbarWidth: 'none' as const,
-      msOverflowStyle: 'none' as const,
+      '&::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        background: COMPONENT_COLORS.TEXT_WHITE,
+        borderRadius: '3px',
+      },
+      '&::-webkit-scrollbar-thumb:hover': {
+        background: alpha(COMPONENT_COLORS.TEXT_WHITE, 0.8),
+      },
     },
     summaryContent: {
       ...commonStyles.flexColumnGap(4),
@@ -266,7 +272,6 @@ export const useMediaPlayerStyles = () => {
       backgroundColor: COMPONENT_COLORS.ICON_PRIMARY,
       cursor: 'grab',
       border: `2px solid ${COMPONENT_COLORS.TEXT_WHITE}`,
-      zIndex: 1,
       '&:active': {
         cursor: 'grabbing',
       },

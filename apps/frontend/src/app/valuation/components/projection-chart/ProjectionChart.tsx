@@ -197,8 +197,8 @@ const ProjectionChart = ({ data, isLoading, targetReturn }: ProjectionChartProps
           <Typography variant="body1" sx={styles.metricValue}>
             {isLoading
               ? 'Loading...'
-              : data?.summary?.cagr_from_today
-                ? formatPercentage(data.summary.cagr_from_today, 2)
+              : data?.summary?.cagr_from_today !== undefined && data?.summary?.cagr_from_today !== null
+                ? formatPercentage(data.summary.cagr_from_today * 100, 2)
                 : '-'}
           </Typography>
         </Box>

@@ -37,6 +37,7 @@ export interface ValuationMetadata {
     currency_output: string;
     fx_pair: string;
     fx_rate: number;
+    market_cap?: number;
     price_source: string;
     current_price_local: number;
     current_price_usd: number;
@@ -113,6 +114,7 @@ export interface ProjectionTableResponse {
         base_year: number;
         current_price_usd: number;
         shares_outstanding: number;
+        market_cap?: number;
     };
     errors?: any[];
     warnings?: any[];

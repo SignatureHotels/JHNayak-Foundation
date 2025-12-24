@@ -80,7 +80,8 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
       // So Table Index 1 -> Input Index 0.
       // Table Index i -> Input Index i-1.
 
-      const inputIndex = colIndex - 1;
+      // Table Index i -> Input Index i.
+      const inputIndex = colIndex;
       if (inputIndex >= 0) {
         onInputChange(scenarioKey, field, inputIndex, numVal);
       }
