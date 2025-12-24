@@ -1,3 +1,4 @@
+import React, { useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -11,9 +12,11 @@ import { ShareReportProps, ShareOption } from '../../utils/types';
 import { ICONS } from '../../utils/constants';
 import { ShareOptionCard } from './';
 import { useShareReportStyles } from './ShareReport.styles';
+import ShareEmailModal from '../download/ShareEmailModal';
 
-const ShareReport: React.FC<ShareReportProps> = ({ open, onClose }) => {
+const ShareReport: React.FC<ShareReportProps> = ({ open, onClose, messages }) => {
   const styles = useShareReportStyles();
+  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
 
   const handleCopyLink = () => {
     const reportLink = window.location.href;
@@ -24,8 +27,7 @@ const ShareReport: React.FC<ShareReportProps> = ({ open, onClose }) => {
   };
 
   const handleEmailShare = () => {
-    // TODO: Implement email share functionality
-    onClose();
+    setIsEmailModalOpen(true);
   };
 
   const shareOptions: ShareOption[] = [
@@ -68,6 +70,15 @@ const ShareReport: React.FC<ShareReportProps> = ({ open, onClose }) => {
           ))}
         </Box>
       </DialogContent>
+      <ShareEmailModal
+        open={isEmailModalOpen}
+        onClose={() => setIsEmailModalOpen(false)}
+        messages={messages}
+        onSuccess={() => {
+          setIsEmailModalOpen(false); // Close modal first
+          onClose(); // Then close parent
+        }}
+      />
     </Dialog>
   );
 };

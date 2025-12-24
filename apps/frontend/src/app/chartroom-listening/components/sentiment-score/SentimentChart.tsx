@@ -24,6 +24,7 @@ interface SentimentChartProps {
   activeFilters?: {
     countries: string[];
     platforms: string[];
+    influencers: string[];
     chatRooms: string[];
   };
 }

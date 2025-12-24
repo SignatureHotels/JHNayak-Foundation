@@ -12,6 +12,11 @@ export interface QuarterlyReport {
   isSelected?: boolean;
   duration?: string; // Format: "43:00"
   summary?: SummarySection[];
+  audio_url?: string;
+  company_name?: string;
+  ticker?: string;
+  stock_price?: string;
+  currency_code?: string;
 }
 
 export interface StockIndexData {

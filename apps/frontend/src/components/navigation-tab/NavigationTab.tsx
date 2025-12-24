@@ -9,6 +9,7 @@ import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfoli
 import { SearchField } from '../search-field';
 import { themeColors } from '../../theme/palette';
 import GlobalSearchOverlay from '../global-search-overlay/GlobalSearchOverlay';
+import MarketIndex from '../../app/transripts/components/market-index/MarketIndex';
 
 // Lazy load conditionally rendered components
 const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
@@ -99,9 +100,11 @@ const NavigationTab = () => {
 
   const isStockAnalysisPage = location.pathname.startsWith('/stock-analysis');
   const isEarningsPage = location.pathname === '/earnings';
+  const isTranscriptsPage = location.pathname.includes('/transcripts');
 
   const rightComponent = (
     <Box sx={styles.rightSection}>
+      {isTranscriptsPage && <MarketIndex />}
       {isResearchCopilot && (
         <Suspense
           fallback={

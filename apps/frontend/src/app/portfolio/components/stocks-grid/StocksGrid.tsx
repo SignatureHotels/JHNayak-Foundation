@@ -264,52 +264,62 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
       filters.sentiments.length > 0 ||
       filters.marketCaps.length > 0;
 
-    if (!hasActiveFilters) {
-      return baseStocksData; // Already sorted by stock_id ascending
-    }
-
-    // Filter the data
-    const filteredData = baseStocksData.filter((stock) => {
-      // Filter by sector
-      if (filters.sectors.length > 0) {
-        const stockSector = stock.sector;
-        if (!stockSector || !filters.sectors.includes(stockSector)) {
-          return false;
+    // Filter the data if active filters exist, otherwise use base data
+    const filteredData = !hasActiveFilters
+      ? baseStocksData
+      : baseStocksData.filter((stock) => {
+        // Filter by sector
+        if (filters.sectors.length > 0) {
+          const stockSector = stock.sector;
+          if (!stockSector || !filters.sectors.includes(stockSector)) {
+            return false;
+          }
         }
-      }
 
-      // Filter by sentiment
-      if (filters.sentiments.length > 0) {
-        const sentimentCategory = getSentimentCategory(
-          stock.sentiment_score,
-          stock.sentiment_label || undefined
-        );
-        if (!filters.sentiments.includes(sentimentCategory)) {
-          return false;
+        // Filter by sentiment
+        if (filters.sentiments.length > 0) {
+          const sentimentCategory = getSentimentCategory(
+            stock.sentiment_score,
+            stock.sentiment_label || undefined
+          );
+          if (!filters.sentiments.includes(sentimentCategory)) {
+            return false;
+          }
         }
-      }
 
-      // Filter by market cap (if market_cap field exists in data)
-      // Note: PortfolioStocksDetails doesn't have market_cap field currently
-      // This filter will work once market cap data is available in the API
-      if (filters.marketCaps.length > 0) {
-        // For now, if market cap filter is selected but no market cap data available, skip this filter
-        // TODO: Add market cap filtering when market_cap field is available in PortfolioStocksDetails
-        // const stockMarketCap = (stock as any).market_cap_category_name;
-        // if (!stockMarketCap || !filters.marketCaps.includes(stockMarketCap)) {
-        //   return false;
-        // }
-      }
+        // Filter by market cap (if market_cap field exists in data)
+        // Note: PortfolioStocksDetails doesn't have market_cap field currently
+        // This filter will work once market cap data is available in the API
+        if (filters.marketCaps.length > 0) {
+          // For now, if market cap filter is selected but no market cap data available, skip this filter
+          // TODO: Add market cap filtering when market_cap field is available in PortfolioStocksDetails
+          // const stockMarketCap = (stock as any).market_cap_category_name;
+          // if (!stockMarketCap || !filters.marketCaps.includes(stockMarketCap)) {
+          //   return false;
+          // }
+        }
 
-      return true;
-    });
+        return true;
+      });
 
     // Ensure filtered data is still sorted by stock_id in ascending order
-    return filteredData.sort((a, b) => {
+    const sortedDetails = [...filteredData].sort((a, b) => {
       const stockIdA = a.stock_id ?? 0;
       const stockIdB = b.stock_id ?? 0;
       return stockIdA - stockIdB;
     });
+
+    // Custom requirement: Swap positions of '0853.HK' (typically 1st) and '9618.HK' (typically 3rd)
+    const microportIndex = sortedDetails.findIndex((s) => s.ticker === '0853.HK');
+    const jdIndex = sortedDetails.findIndex((s) => s.ticker === '9618.HK');
+
+    if (microportIndex !== -1 && jdIndex !== -1) {
+      const temp = sortedDetails[microportIndex];
+      sortedDetails[microportIndex] = sortedDetails[jdIndex];
+      sortedDetails[jdIndex] = temp;
+    }
+
+    return sortedDetails;
   }, [baseStocksData, filters]);
 
   // Extract available sectors from data

@@ -72,7 +72,7 @@ export const projectionTableData: ProjectionTableData = {
       metric: 'PE_LOW_EST',
       label: 'PE LOW EST.',
       values: {
-        '2029': { value: 21, type: 'number' },
+        '2029': { value: null, type: 'editable', isEditable: true },
         '2030': { value: null, type: 'editable', isEditable: true },
         '2031': { value: null, type: 'editable', isEditable: true },
         '2032': { value: null, type: 'editable', isEditable: true },
@@ -83,7 +83,7 @@ export const projectionTableData: ProjectionTableData = {
       metric: 'PE_HIGH_EST',
       label: 'PE HIGH EST.',
       values: {
-        '2029': { value: 31, type: 'number' },
+        '2029': { value: null, type: 'editable', isEditable: true },
         '2030': { value: null, type: 'editable', isEditable: true },
         '2031': { value: null, type: 'editable', isEditable: true },
         '2032': { value: null, type: 'editable', isEditable: true },

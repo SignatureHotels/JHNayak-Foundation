@@ -49,9 +49,9 @@ const InsightsPage = () => {
           <Suspense fallback={<LoadingFallbackComponents />}>
             <CasualityAnalysis stockId={stockId} />
           </Suspense>
-          <Suspense fallback={<LoadingFallbackComponents />}>
+          {/* <Suspense fallback={<LoadingFallbackComponents />}>
             <AISummary stockId={stockId} />
-          </Suspense>
+          </Suspense> */}
         </Box>
       </CommonContainer>
     </Box>

@@ -12,6 +12,7 @@ import {
   StocksDetails,
   StocksEvents,
   StocksPriceVolatility,
+  StocksPriceDataHistory,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -337,7 +338,87 @@ export class InsightsService {
   }
 
   /**
+   * Helper to fetch internal history from DB.
+   * Maps DB fields to FMP-like structure.
+   */
+  private async getInternalStockHistory(
+    stockId: number,
+    days?: number
+  ): Promise<any[]> {
+    const cutoffDate =
+      days && days > 0
+        ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .split('T')[0]
+        : null;
+
+    // Build conditions
+    const conditions = [`stock_id = ${stockId}`];
+    if (cutoffDate) {
+      conditions.push(`price_date >= DATE '${cutoffDate}'`);
+    }
+    const whereClause = conditions.join(' AND ');
+
+    // Execute using proper tagged template syntax
+    const result = await this.queryEngine.executeSql<StocksPriceDataHistory>`
+      SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
+    )} 
+      WHERE ${sql.raw(whereClause)} 
+      ORDER BY price_date ASC
+    `;
+
+    // Map rows and calculate change from previous day
+    return result.rows.map((row, index, array) => {
+      // Use correct column mapping based on DB schema
+      const date = row.price_date
+        ? new Date(row.price_date).toISOString().split('T')[0]
+        : '';
+
+      // Use closing_price_local_curr as the primary price
+      const price =
+        typeof row.closing_price_local_curr === 'string'
+          ? parseFloat(row.closing_price_local_curr)
+          : row.closing_price_local_curr || 0;
+
+      // Calculate change from previous day (array is sorted ASC by date)
+      let change = 0;
+      let changePercent = 0;
+
+      if (index > 0) {
+        const prevRow = array[index - 1];
+        const prevPrice =
+          typeof prevRow.closing_price_local_curr === 'string'
+            ? parseFloat(prevRow.closing_price_local_curr)
+            : prevRow.closing_price_local_curr || 0;
+
+        if (prevPrice !== 0) {
+          change = price - prevPrice;
+          changePercent = (change / prevPrice) * 100;
+        }
+      }
+
+      return {
+        date,
+        close: price,
+        adjClose: price,
+        open: price, // Fallback
+        high: price,
+        low: price,
+        volume: row.volume || 0,
+        unadjustedVolume: row.volume || 0,
+        change: change,
+        changePercent: changePercent,
+        vwap: price,
+        label: date,
+        changeOverTime: 0,
+      };
+    });
+  }
+
+  /**
    * Proxy to FMP historical EOD (full) endpoint for one or more symbols.
+   * Special handling for 6887.HK to fetch from internal DB.
    * Optionally filters by the last N days (days param).
    */
   async getHistoricalPriceEod(symbolsParam: string, days?: number) {
@@ -347,45 +428,83 @@ export class InsightsService {
 
     const apiKey =
       process.env.FMP_API_KEY || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
-    const symbols = symbolsParam
+    const allSymbols = symbolsParam
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const cutoff =
-      days && days > 0
-        ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
-        : null;
+    // Identify specialized stocks
+    const INTERNAL_TICKER = '6887.HK';
+    const INTERNAL_STOCK_ID = 2; // Sunshine Lake Pharma Co., Ltd.
 
-    const requests = symbols.map(async (symbol) => {
-      const url =
-        'https://financialmodelingprep.com/stable/historical-price-eod/full';
-      const response = await axios.get(url, {
-        params: {
-          symbol,
-          apikey: apiKey,
-        },
+    const internalSymbols = allSymbols.filter((s) => s === INTERNAL_TICKER);
+    const externalSymbols = allSymbols.filter((s) => s !== INTERNAL_TICKER);
+
+    const bySymbol: Record<string, unknown> = {};
+
+    // 1. Fetch External
+    if (externalSymbols.length > 0) {
+      const cutoff =
+        days && days > 0
+          ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+          : null;
+
+      const requests = externalSymbols.map(async (symbol) => {
+        const url =
+          'https://financialmodelingprep.com/stable/historical-price-eod/full';
+        try {
+          const response = await axios.get(url, {
+            params: {
+              symbol,
+              apikey: apiKey,
+            },
+          });
+
+          const data = Array.isArray(response.data) ? response.data : [];
+          const filtered = cutoff
+            ? data.filter((row: { date?: string }) => {
+              const date = row?.date ? new Date(row.date) : null;
+              return date && !Number.isNaN(date.getTime()) && date >= cutoff;
+            })
+            : data;
+
+          return {
+            symbol,
+            data: filtered,
+          };
+        } catch (error) {
+          console.error(`Error fetching external price for ${symbol}`, error);
+          return { symbol, data: [] };
+        }
       });
 
-      const data = Array.isArray(response.data) ? response.data : [];
-      const filtered = cutoff
-        ? data.filter((row: { date?: string }) => {
-          const date = row?.date ? new Date(row.date) : null;
-          return date && !Number.isNaN(date.getTime()) && date >= cutoff;
-        })
-        : data;
+      const results = await Promise.all(requests);
+      results.forEach((item) => {
+        bySymbol[item.symbol] = item.data;
+      });
+    }
 
-      return {
-        symbol,
-        data: filtered,
-      };
-    });
+    // 2. Fetch Internal
+    if (internalSymbols.length > 0) {
+      try {
+        const internalData = await this.getInternalStockHistory(
+          INTERNAL_STOCK_ID,
+          days
+        );
+        internalSymbols.forEach((sym) => {
+          bySymbol[sym] = internalData;
+        });
+      } catch (error) {
+        console.error(
+          `Error fetching internal historical prices for ${INTERNAL_TICKER}`,
+          error
+        );
+        internalSymbols.forEach((sym) => {
+          bySymbol[sym] = [];
+        });
+      }
+    }
 
-    const results = await Promise.all(requests);
-    const bySymbol: Record<string, unknown> = {};
-    results.forEach((item) => {
-      bySymbol[item.symbol] = item.data;
-    });
     return bySymbol;
   }
 
@@ -396,13 +515,14 @@ export class InsightsService {
     this.checkStockId(stockId);
 
     const whereClause = period
-      ? sql`WHERE stock_id = ${stockId} AND period = ${period}`
-      : sql`WHERE stock_id = ${stockId}`;
+      ? sql`WHERE stock_id = ${stockId} AND period = ${period} `
+      : sql`WHERE stock_id = ${stockId} `;
 
     const stocksPriceVolatilityData = await this.queryEngine
       .executeSql<StocksPriceVolatility>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_STOCKS_PRICE_VOLATILITY
-      )} ${whereClause} ORDER BY calc_date DESC, period`;
+      )
+      } ${whereClause} ORDER BY calc_date DESC, period`;
     return stocksPriceVolatilityData.rows;
   }
 
@@ -413,13 +533,14 @@ export class InsightsService {
     this.checkInstrumentId(instrumentId);
 
     const whereClause = period
-      ? sql`WHERE instrument_id = ${instrumentId} AND period = ${period}`
-      : sql`WHERE instrument_id = ${instrumentId}`;
+      ? sql`WHERE instrument_id = ${instrumentId} AND period = ${period} `
+      : sql`WHERE instrument_id = ${instrumentId} `;
 
     const result = await this.queryEngine
       .executeSql`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_INSTRUMENT_PRICE_VOLATILITY
-      )} ${whereClause} ORDER BY calc_date DESC, period`;
+      )
+      } ${whereClause} ORDER BY calc_date DESC, period`;
 
     return result.rows;
   }

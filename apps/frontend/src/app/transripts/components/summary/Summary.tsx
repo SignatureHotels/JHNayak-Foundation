@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
-import { QuarterlyReport, TabType } from '../../utils/types';
+import { useSearchParams } from 'react-router';
+import { CompanyTranscriptSection } from '@ef-workspace/shared-utility';
+import { QuarterlyReport, TabType, SummarySection as SummarySectionType } from '../../utils/types';
 import { MediaPlayer, Tabs, SummaryContent } from './';
+import TranscriptQA from '../transcript-qa/TranscriptQA';
 import { useSummaryStyles } from './Summary.styles';
+import { useTranscriptAudio, useTranscriptContent } from '../../../../api-hooks/transcripts/useTranscripts';
 
 interface SummaryProps {
   selectedReport: QuarterlyReport | null;
@@ -13,25 +17,190 @@ const parseDuration = (duration: string): number => {
   return mins * 60 + secs;
 };
 
+const cleanText = (text: string): string => {
+  return text.replace(/={2,}/g, '').trim();
+};
+
+const splitPoints = (text: string): string[] => {
+  // Handle various bullet point styles
+  if (!text) return [];
+
+  // Clean up starting/ending whitespace
+  text = cleanText(text);
+
+  // If text starts with a dash/bullet, we want to treat it as a list
+  // Split by newlines that start with a bullet/dash
+  const points = text.split(/(?:\r\n|\r|\n)(?:\s*[-•*]\s*)/);
+
+  // Also handle the very first item if it starts with a bullet
+  if (points[0].match(/^\s*[-•*]\s*/)) {
+    points[0] = points[0].replace(/^\s*[-•*]\s*/, '');
+  }
+
+  return points
+    .map(p => cleanText(p))
+    .filter(p => p.length > 0);
+};
+
+const processTranscriptData = (
+  data: CompanyTranscriptSection[],
+  defaultTitle: string
+): SummarySectionType[] => {
+  if (!data || data.length === 0) return [];
+
+  return data.flatMap((section) => {
+    const content = section.content || '';
+
+    // Check if content uses ====== separators (or ==)
+    const separatorRegex = /={2,}/;
+    if (separatorRegex.test(content)) {
+      // Split and remove empty entries
+      const parts = content.split(separatorRegex).map(p => p.trim()).filter(Boolean);
+      const processedSections: SummarySectionType[] = [];
+
+      let currentHeader = section.section_title || defaultTitle;
+
+      // Heuristic parsing: Assume [Header, Body, Header, Body...] pattern
+      // Because splitting "=== HEAD === BODY" gives ["HEAD", "BODY"]
+
+      for (let i = 0; i < parts.length; i++) {
+        const rawPart = parts[i];
+        const part = cleanText(rawPart);
+
+        if (!part) continue;
+
+        // SKIP if it looks like the main title (redundant)
+        if (part.toUpperCase().includes('EARNINGS CALL') && part.toUpperCase().includes('SUMMARY')) {
+          continue;
+        }
+
+        // If it's a short text, assume it's a header
+        if (part.length < 100 && !part.includes('\n')) {
+          // It is a header
+          // Try to look ahead for the body
+          if (i + 1 < parts.length) {
+            const body = parts[i + 1];
+            processedSections.push({
+              heading: part,
+              points: splitPoints(body)
+            });
+            i++; // Consumed body
+          } else {
+            // Header at the end? Treat as body or header with no content
+            processedSections.push({ heading: part, points: [] });
+          }
+        } else {
+          // It's a body without a preceding header (or strict alteration failed)
+          // Just add it under the current/default section title
+          processedSections.push({
+            heading: currentHeader,
+            points: splitPoints(part)
+          });
+        }
+      }
+      return processedSections;
+    }
+
+    // Default cleanup if no separators
+    return [{
+      heading: section.section_title || defaultTitle,
+      points: splitPoints(content)
+    }];
+  });
+};
+
 const Summary = ({ selectedReport }: SummaryProps) => {
   const styles = useSummaryStyles();
   const [activeTab, setActiveTab] = useState<TabType>('summary');
+  const [searchParams] = useSearchParams();
+  const ticker = searchParams.get('ticker') || '';
+
+  // Audio State
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0); // in seconds
   const [isDragging, setIsDragging] = useState(false);
+  const [shouldFetchAudio, setShouldFetchAudio] = useState(false);
+
+  const audioRef = useRef<HTMLAudioElement>(null);
+
+  const quarterParam = selectedReport
+    ? `${selectedReport.year}-${selectedReport.quarter}`
+    : '';
+
+  const { data: audioData, isLoading: isAudioLoading } = useTranscriptAudio(
+    ticker,
+    quarterParam,
+    shouldFetchAudio
+  );
+
+  const { data: transcriptContentData } = useTranscriptContent(
+    ticker,
+    selectedReport?.quarter || '',
+    selectedReport?.year || 0,
+    !!selectedReport,
+    selectedReport?.id ? Number(selectedReport.id) : undefined
+  );
+
+  const summaryContent = useMemo(() => {
+    if (transcriptContentData && transcriptContentData.length > 0) {
+      return processTranscriptData(transcriptContentData, selectedReport?.title || 'Summary');
+    }
+    return selectedReport?.summary || [];
+  }, [transcriptContentData, selectedReport]);
 
   const totalDuration = selectedReport?.duration
     ? parseDuration(selectedReport.duration)
     : 0;
 
+  // Sync audio play/pause with state
+  useEffect(() => {
+    if (!audioRef.current) return;
+
+    if (isPlaying) {
+      audioRef.current.play().catch(e => {
+        console.error("Playback failed:", e);
+        setIsPlaying(false);
+      });
+    } else {
+      audioRef.current.pause();
+    }
+  }, [isPlaying]);
+
+  // Auto-play when audio source is loaded and user intended to play
+  useEffect(() => {
+    if (audioData?.audio_url && audioRef.current && shouldFetchAudio) {
+      if (isPlaying) {
+        audioRef.current.play().catch(console.error);
+      }
+    }
+  }, [audioData, shouldFetchAudio, isPlaying]);
+
   const handlePlayPause = () => {
+    if (!shouldFetchAudio) {
+      setShouldFetchAudio(true);
+    }
     setIsPlaying(!isPlaying);
-    // Audio playback logic would go here
   };
 
   const handleTimeChange = (newTime: number) => {
     setCurrentTime(newTime);
-    // Seek audio logic would go here
+    if (audioRef.current) {
+      audioRef.current.currentTime = newTime;
+    }
+  };
+
+  const handleAudioTimeUpdate = () => {
+    if (audioRef.current && !isDragging) {
+      setCurrentTime(audioRef.current.currentTime);
+    }
+  };
+
+  const handleAudioEnded = () => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+    if (audioRef.current) {
+      audioRef.current.currentTime = 0;
+    }
   };
 
   const handleTabClick = (tab: TabType) => {
@@ -54,22 +223,51 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     <Box sx={styles.container}>
       <Tabs activeTab={activeTab} onTabClick={handleTabClick} />
 
-      <MediaPlayer
-        title={selectedReport.title}
-        isPlaying={isPlaying}
-        currentTime={currentTime}
-        totalDuration={totalDuration}
-        duration={selectedReport.duration || '0:00'}
-        isDragging={isDragging}
-        onPlayPause={handlePlayPause}
-        onTimeChange={handleTimeChange}
-        onDraggingChange={setIsDragging}
-      />
+      {activeTab === 'summary' && (
+        <>
+          <MediaPlayer
+            title={selectedReport.title}
+            isPlaying={isPlaying}
+            currentTime={currentTime}
+            totalDuration={totalDuration}
+            duration={selectedReport.duration || '0:00'}
+            isDragging={isDragging}
+            onPlayPause={handlePlayPause}
+            onTimeChange={handleTimeChange}
+            onDraggingChange={setIsDragging}
+            disabled={isAudioLoading && shouldFetchAudio && !audioData} // Disable while first loading
+          />
+          <Box sx={{ pb: 0, pt: 2 }}>
+            <Typography variant="h6" sx={{
+              color: '#fff',
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              fontSize: '1rem'
+            }}>
+              AI Summary
+            </Typography>
+          </Box>
+          {audioData?.audio_url && (
+            <audio
+              ref={audioRef}
+              src={audioData.audio_url}
+              onTimeUpdate={handleAudioTimeUpdate}
+              onEnded={handleAudioEnded}
+              preload="none"
+              style={{ display: 'none' }}
+            />
+          )}
+        </>
+      )}
 
-      <SummaryContent
-        summary={selectedReport.summary || []}
-        activeTab={activeTab}
-      />
+      {activeTab === 'summary' ? (
+        <SummaryContent
+          summary={summaryContent}
+          activeTab={activeTab}
+        />
+      ) : (
+        <TranscriptQA />
+      )}
     </Box>
   );
 };

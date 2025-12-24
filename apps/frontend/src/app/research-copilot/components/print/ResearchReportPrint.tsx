@@ -99,12 +99,7 @@ const ResearchReportPrint = ({ messages }: ResearchReportPrintProps) => {
                 </ul>
                 <div style={styles.paragraph}>{executiveSummary.description}</div>
 
-                <div style={styles.aiBox}>
-                    <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>
-                        {COMPONENT_LABELS.AI_SUGGESTION}
-                    </div>
-                    <div style={styles.paragraph}>{aiSuggestion.text}</div>
-                </div>
+
             </div>
 
             {/* Copilot Chat History Section */}

@@ -1,9 +1,16 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import { ValuationHeader } from './components/valuation-header';
 import { useValuationPageStyles } from './ValuationPage.styles';
+import { earningsData as initialEarningsData, cashFlowData as initialCashFlowData } from './mock-data/assumptions';
+import { useStockFromTicker } from '../../hooks/useStockFromTicker';
+import { useEarningsProjection, useCashFlowProjection, useProjectionTable } from '../../api-hooks/valuation/useValuationProjection';
+import { AssumptionsData, ProjectionScenario } from './utils/types';
+import { COMPONENT_LABELS } from './utils/constants';
+import { defaultProjectionTableRequest } from './utils/default-table-params';
+import { ProjectionTableRequest } from '@ef-workspace/shared-utility';
 
 // Lazy load components
 const MicroportSection = lazy(
@@ -22,6 +29,192 @@ const ProjectionTable = lazy(
 
 const ValuationPage = () => {
   const styles = useValuationPageStyles();
+  const [activeMode, setActiveMode] = useState<'earnings' | 'cash_flow'>('earnings');
+
+  // get stock data
+  const { stockData, stockId, ticker } = useStockFromTicker();
+
+  // Assumptions Logic
+  const [earningsAssumptions, setEarningsAssumptions] = useState<AssumptionsData>(initialEarningsData);
+  const [cashFlowAssumptions, setCashFlowAssumptions] = useState<AssumptionsData>(initialCashFlowData);
+
+  const [earningsParams, setEarningsParams] = useState<any>(null);
+  const [cashFlowParams, setCashFlowParams] = useState<any>(null);
+
+  const { data: earningsResult, isLoading: isEarningsLoading } = useEarningsProjection(activeMode === 'earnings' ? earningsParams : null);
+  const { data: cashFlowResult, isLoading: isCashFlowLoading } = useCashFlowProjection(activeMode === 'cash_flow' ? cashFlowParams : null);
+
+  // Projection Table Logic
+  const [tableScenario, setTableScenario] = useState<ProjectionScenario>('Base');
+  const [tableParams, setTableParams] = useState<ProjectionTableRequest>(defaultProjectionTableRequest);
+
+  const { data: tableResult, isLoading: isTableLoading } = useProjectionTable(tableParams);
+
+  // Update table params when stock changes
+  useEffect(() => {
+    if (stockId && ticker) {
+      setTableParams(prev => ({
+        ...prev,
+        stock_id: stockId,
+        ticker: ticker
+      }));
+    }
+  }, [stockId, ticker]);
+
+  const handleCalculate = () => {
+    if (!stockId || !ticker) return;
+
+    if (activeMode === 'earnings') {
+      const growth = parseFloat(earningsAssumptions.assumptions[1].value) / 100 || 0;
+      const pe = parseFloat(earningsAssumptions.assumptions[2].value) || 0;
+      const ret = parseFloat(earningsAssumptions.assumptions[3].value) / 100 || 0;
+
+      setEarningsParams({
+        stock_id: stockId,
+        ticker: ticker,
+        assumptions: {
+          eps_growth: growth,
+          terminal_pe: pe,
+          target_return: ret,
+        },
+        years: 5,
+      });
+    } else {
+      const growth = parseFloat(cashFlowAssumptions.assumptions[1].value) / 100 || 0;
+      const yieldVal = parseFloat(cashFlowAssumptions.assumptions[2].value) / 100 || 0;
+      const ret = parseFloat(cashFlowAssumptions.assumptions[3].value) / 100 || 0;
+
+      setCashFlowParams({
+        stock_id: stockId,
+        ticker: ticker,
+        assumptions: {
+          fcf_growth: growth,
+          fcf_yield: yieldVal,
+          target_return: ret,
+        },
+        years: 5,
+      });
+    }
+  };
+
+  // Initial Load Only (and when mode/ticker changes)
+  useEffect(() => {
+    handleCalculate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stockId, ticker, activeMode]);
+
+
+  // Sync Real Data to Assumptions (Metrics)
+  useEffect(() => {
+    if (activeMode === 'earnings' && earningsResult?.metadata) {
+      const meta = earningsResult.metadata;
+      const eps = meta.eps_base_usd || 0;
+      const price = meta.current_price_usd || 0;
+      const pe = eps !== 0 ? (price / eps).toFixed(2) : 'N/A';
+
+      setEarningsAssumptions((prev) => {
+        const newAssumptions = [...prev.assumptions];
+        newAssumptions[0] = { ...newAssumptions[0], value: eps.toFixed(2) };
+
+        const growthVal = parseFloat(prev.assumptions[1].value);
+        const displayGrowth = (growthVal <= 1 && growthVal !== 0) ? growthVal * 100 : growthVal;
+
+        return {
+          ...prev,
+          assumptions: newAssumptions,
+          readOnlyMetrics: [
+            { label: COMPONENT_LABELS.EPS_TTM, value: `$${eps.toFixed(2)}` },
+            { label: COMPONENT_LABELS.CURRENT_EARNINGS_PE_TTM, value: pe },
+            {
+              ...prev.readOnlyMetrics[2],
+              value: prev.assumptions[1].value ? `${Number(displayGrowth.toFixed(2))}%` : '-',
+            },
+          ],
+        };
+      });
+    } else if (activeMode === 'cash_flow' && cashFlowResult?.metadata) {
+      const meta = cashFlowResult.metadata;
+      const fcf = meta.fcf_per_share_usd || 0;
+      const price = meta.current_price_usd || 0;
+
+      setCashFlowAssumptions((prev) => {
+        const newAssumptions = [...prev.assumptions];
+        // Update Read-only FCF Input
+        newAssumptions[0] = { ...newAssumptions[0], value: fcf.toFixed(2) };
+
+        return {
+          ...prev,
+          assumptions: newAssumptions,
+          readOnlyMetrics: [
+            { label: 'FCF/Shares (TTM)', value: `$${fcf.toFixed(2)}` },
+            { label: 'Current Price', value: `$${price.toFixed(2)}` },
+            prev.readOnlyMetrics[2],
+          ],
+        };
+      });
+    }
+  }, [earningsResult, cashFlowResult, activeMode]);
+
+  const handleAssumptionChange = (index: number, value: string) => {
+    if (activeMode === 'earnings') {
+      setEarningsAssumptions((prev) => {
+        const newAssumptions = [...prev.assumptions];
+        newAssumptions[index] = { ...newAssumptions[index], value };
+
+        const newReadOnlyMetrics = [...prev.readOnlyMetrics];
+        // Sync input EPS Growth (index 1) to Read-only Metric (index 2)
+        if (index === 1) {
+          const val = parseFloat(value);
+          const displayVal = (val <= 1 && val !== 0) ? (val * 100) : val;
+          newReadOnlyMetrics[2] = { ...newReadOnlyMetrics[2], value: value ? `${Number(displayVal.toFixed(2))}%` : '-' };
+        }
+
+        return {
+          ...prev,
+          assumptions: newAssumptions,
+          readOnlyMetrics: newReadOnlyMetrics,
+        };
+      });
+    } else {
+      setCashFlowAssumptions((prev) => {
+        const newAssumptions = [...prev.assumptions];
+        newAssumptions[index] = { ...newAssumptions[index], value };
+        return {
+          ...prev,
+          assumptions: newAssumptions,
+        };
+      });
+    }
+  };
+
+  const handleTableInputChange = (scenario: 'base_case' | 'bear_case' | 'bull_case', field: string, index: number, value: number) => {
+    setTableParams(prev => {
+      const newScenarios = { ...prev.scenarios };
+      const targetScenario = { ...newScenarios[scenario] };
+
+      // Helper to safely update array
+      // We need this cast because TS might not know key matches array type
+      const updateField = (key: keyof typeof targetScenario) => {
+        const val = targetScenario[key];
+        if (Array.isArray(val)) {
+          const arr = [...val];
+          arr[index] = value;
+          // @ts-ignore
+          targetScenario[key] = arr;
+        }
+      }
+
+      if (field === 'rev_growth' || field === 'ni_growth' || field === 'pe_low' || field === 'pe_high') {
+        // @ts-ignore
+        updateField(field);
+      }
+
+      newScenarios[scenario] = targetScenario;
+      return { ...prev, scenarios: newScenarios };
+    });
+  };
+
+  const currentAssumptionsData = activeMode === 'earnings' ? earningsAssumptions : cashFlowAssumptions;
 
   return (
     <Box sx={styles.pageContainer}>
@@ -32,27 +225,58 @@ const ValuationPage = () => {
           </Box>
           <Box sx={styles.valuationContainer}>
             <Suspense fallback={<LoadingFallbackComponents />}>
-              <MicroportSection />
+              <MicroportSection
+                activeMode={activeMode}
+                onModeChange={setActiveMode}
+                stockDetails={stockData}
+              />
             </Suspense>
             <Box sx={styles.contentRow}>
               <Box sx={styles.leftColumn}>
                 <Suspense fallback={<LoadingFallbackComponents />}>
-                  <Assumptions />
+                  <Assumptions
+                    data={currentAssumptionsData}
+                    onAssumptionChange={handleAssumptionChange}
+                    onCalculate={handleCalculate}
+                  />
                 </Suspense>
               </Box>
               <Box sx={styles.rightColumn}>
                 <Suspense fallback={<LoadingFallbackComponents />}>
-                  <ProjectionChart />
+                  <ProjectionChart
+                    data={activeMode === 'earnings' ? earningsResult : cashFlowResult}
+                    isLoading={activeMode === 'earnings' ? isEarningsLoading : isCashFlowLoading}
+                    targetReturn={currentAssumptionsData.assumptions[3].value}
+                  />
                 </Suspense>
               </Box>
             </Box>
             <Box sx={styles.projectionCardWrapper}>
               <Suspense fallback={<LoadingFallbackComponents />}>
-                <ProjectionCard />
+                <ProjectionCard
+                  activeScenario={tableScenario}
+                  onScenarioChange={setTableScenario}
+                  stockPrice={tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd}
+                  marketCap={
+                    tableResult?.meta?.market_cap ??
+                    (((tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd) &&
+                      tableResult?.meta?.shares_outstanding)
+                      ? (tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd ?? 0) *
+                      tableResult.meta.shares_outstanding
+                      : undefined)
+                  }
+                  sharesOutstanding={tableResult?.meta?.shares_outstanding}
+                  companyName={stockData?.company_name}
+                />
               </Suspense>
             </Box>
             <Suspense fallback={<LoadingFallbackComponents />}>
-              <ProjectionTable />
+              <ProjectionTable
+                data={tableResult}
+                activeScenario={tableScenario}
+                onInputChange={handleTableInputChange}
+                isLoading={isTableLoading}
+              />
             </Suspense>
           </Box>
         </Box>

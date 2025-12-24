@@ -10,6 +10,8 @@ export interface AssumptionField {
   value: string;
   type: 'currency' | 'percentage' | 'number';
   showValidation?: boolean;
+  isReadOnly?: boolean;
+  placeholder?: string;
 }
 
 export interface AssumptionsData {

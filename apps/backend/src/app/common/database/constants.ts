@@ -70,5 +70,7 @@ export const VIEW_NAMES = {
     VW_STOCKS_EVENTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_events`,
     MV_STOCKS_PRICE_VOLATILITY: `${SCHEMA_NAMES.SEMANTIC_DB}.mv_stocks_price_volatility`,
     MV_INSTRUMENT_PRICE_VOLATILITY: `${SCHEMA_NAMES.SEMANTIC_DB}.mv_instrument_price_volatility`,
+    VW_STOCKS_COMPANY_TRANSCRIPTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_transcripts`,
+    VW_STOCKS_COMPANY_TRANSCRIPT_SECTIONS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_transcript_sections`,
   },
 };

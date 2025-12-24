@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Box, Typography, TextField, InputAdornment } from '@mui/material';
+import { useState, useEffect } from 'react';
+import { Box, Typography, TextField, InputAdornment, Button } from '@mui/material';
 import Icon from '@mdi/react';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import {
@@ -7,21 +7,23 @@ import {
   COMPONENT_LABELS,
   COMPONENT_ICONS,
 } from '../../utils/constants';
-import { assumptionsData } from '../../mock-data/assumptions';
-import { AssumptionField, ReadOnlyMetric } from '../../utils/types';
+import { AssumptionField, AssumptionsData, ReadOnlyMetric } from '../../utils/types';
 import { formatCurrency, formatPercentage } from '../../../../utils';
 import { useAssumptionsStyles } from './Assumptions.styles';
 
-const Assumptions = () => {
+interface AssumptionsProps {
+  data: AssumptionsData;
+  onAssumptionChange: (index: number, value: string) => void;
+  onCalculate: () => void;
+}
+
+const Assumptions = ({ data, onAssumptionChange, onCalculate }: AssumptionsProps) => {
   const styles = useAssumptionsStyles();
-  const [assumptions, setAssumptions] = useState<AssumptionField[]>(
-    assumptionsData.assumptions
-  );
+
+  // Remove local state validation since parent will control it or we validate on render
 
   const handleChange = (index: number, value: string) => {
-    const updated = [...assumptions];
-    updated[index] = { ...updated[index], value };
-    setAssumptions(updated);
+    onAssumptionChange(index, value);
   };
 
   const formatValue = (field: AssumptionField, value: string): string => {
@@ -60,7 +62,7 @@ const Assumptions = () => {
 
       {/* Read-only metrics */}
       <Box sx={styles.readOnlyMetricsContainer}>
-        {assumptionsData.readOnlyMetrics.map(
+        {data.readOnlyMetrics.map(
           (metric: ReadOnlyMetric, index: number) => (
             <Box key={index} sx={styles.readOnlyMetric}>
               <Typography variant="body2" sx={styles.readOnlyLabel}>{metric.label}</Typography>
@@ -72,7 +74,7 @@ const Assumptions = () => {
 
       {/* Editable assumptions */}
       <Box sx={styles.assumptionsContainer}>
-        {assumptions.map((field, index) => (
+        {data.assumptions.map((field, index) => (
           <Box key={index} sx={styles.assumptionField}>
             <Box sx={styles.labelContainer}>
               <Typography variant="body2" sx={styles.label}>{field.label}</Typography>
@@ -87,13 +89,14 @@ const Assumptions = () => {
             </Box>
             <TextField
               fullWidth
-              value={formatDisplayValue(field, field.value)}
+              disabled={field.isReadOnly}
+              value={field.value}
               onChange={(e) => {
                 const formatted = formatValue(field, e.target.value);
                 handleChange(index, formatted);
               }}
               sx={styles.textField}
-              placeholder=""
+              placeholder={field.placeholder || ''}
               slotProps={{
                 input: {
                   startAdornment:
@@ -112,7 +115,9 @@ const Assumptions = () => {
                             color={COMPONENT_COLORS.PRICE_POSITIVE}
                           />
                         </Box>
-                        <Typography variant="body2" sx={styles.percentageSymbol}>%</Typography>
+                        {field.type === 'percentage' && (
+                          <Typography variant="body2" sx={styles.percentageSymbol}>%</Typography>
+                        )}
                       </Box>
                     </InputAdornment>
                   ) : null,
@@ -121,6 +126,14 @@ const Assumptions = () => {
             />
           </Box>
         ))}
+
+        <Button
+          variant="contained"
+          onClick={onCalculate}
+          sx={styles.calculateButton}
+        >
+          CALCULATE
+        </Button>
       </Box>
     </CardLayout>
   );

@@ -35,19 +35,21 @@ const ChartRoomListeningPage = () => {
   const [activeFilters, setActiveFilters] = useState<{
     countries: string[];
     platforms: string[];
+    influencers: string[];
     chatRooms: string[];
     searchQuery?: string;
     searchTags?: string[];
   }>({
     countries: [],
     platforms: [],
+    influencers: [],
     chatRooms: [],
     searchQuery: '',
     searchTags: [],
   });
 
   // State for time filter (lifted from SentimentScore)
-  const [timeFilter, setTimeFilter] = useState<string>('last-week');
+  const [timeFilter, setTimeFilter] = useState<string>('last-month');
 
   // State for bar filter (from SentimentChart bar clicks)
   const [barFilterState, setBarFilterState] = useState<{
@@ -103,7 +105,7 @@ const ChartRoomListeningPage = () => {
 
   // State for data lookback window (default 90 days)
   const [lookbackDate, setLookbackDate] = useState<Date>(() => {
-    const { startDate } = getTimeRange('last-week'); // Initialize with default timeFilter
+    const { startDate } = getTimeRange('last-month'); // Initialize with default timeFilter
     return new Date(startDate);
   });
 

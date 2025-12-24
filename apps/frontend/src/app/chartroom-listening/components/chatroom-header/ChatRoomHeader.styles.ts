@@ -16,7 +16,7 @@ export const useSectionHeaderStyles = () => {
       ...commonStyles.mb(0.2),
       ...commonStyles.mt(0.1),
       position: 'relative' as const,
-      zIndex: 0,
+      zIndex: 100,
     },
     headerContent: {
       display: 'flex',

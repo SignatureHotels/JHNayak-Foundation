@@ -42,6 +42,7 @@ const Copilot = ({
         onDownload={onDownload}
         onZoomIn={onZoomIn}
         onZoomOut={onZoomOut}
+        messages={messages}
       />
       <CopilotChatArea messages={messages} isLoading={isLoading} />
       <CopilotInput onSend={sendMessage} isLoading={isLoading} />

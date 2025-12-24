@@ -16,15 +16,18 @@ import { useCopilotHeaderStyles } from './Copilot.styles';
 const ShareReport = lazy(() => import('../share-report/ShareReport'));
 const Download = lazy(() => import('../download/Download'));
 
+import { ChatMessage } from '@ef-workspace/shared-utility';
+
 interface CopilotHeaderProps {
   onExpand?: () => void;
   isExpanded?: boolean;
   onDownload?: () => void;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
+  messages: ChatMessage[];
 }
 
-const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut }: CopilotHeaderProps) => {
+const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut, messages }: CopilotHeaderProps) => {
   const styles = useCopilotHeaderStyles();
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
@@ -93,6 +96,7 @@ const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut }
           <ShareReport
             open={shareModalOpen}
             onClose={() => setShareModalOpen(false)}
+            messages={messages}
           />
         </Suspense>
       )}

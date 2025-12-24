@@ -7,8 +7,12 @@ import { FundamentalsModule } from './features/fundamentals/fundamentals.module'
 import { InsightsModule } from './features/insights/insights.module';
 import { ResearchCopilotModule } from './features/research-copilot/research-copilot.module';
 import { AiIntegrationModule } from './features/ai-integration/ai-integration.module';
+import { MailModule } from './mail/mail.module';
+import { ValuationModule } from './features/valuation/valuation.module';
+import { TranscriptsModule } from './features/transcripts/transcripts.module';
+
 @Module({
-  imports: [PortfolioModule, ChatroomListeningModule, FundamentalsModule, InsightsModule, ResearchCopilotModule, AiIntegrationModule],
+  imports: [PortfolioModule, ChatroomListeningModule, FundamentalsModule, InsightsModule, ResearchCopilotModule, AiIntegrationModule, MailModule, ValuationModule, TranscriptsModule],
   controllers: [AppController],
   providers: [AppService],
 })

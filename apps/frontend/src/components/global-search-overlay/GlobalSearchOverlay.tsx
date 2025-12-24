@@ -40,7 +40,19 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
             );
         }
 
-        return filtered.sort((a, b) => (a.stock_id || 0) - (b.stock_id || 0));
+        const sorted = filtered.sort((a, b) => (a.stock_id || 0) - (b.stock_id || 0));
+
+        // Custom requirement: Swap positions of '0853.HK' and '9618.HK'
+        const microportIndex = sorted.findIndex((s) => s.ticker === '0853.HK');
+        const jdIndex = sorted.findIndex((s) => s.ticker === '9618.HK');
+
+        if (microportIndex !== -1 && jdIndex !== -1) {
+            const temp = sorted[microportIndex];
+            sorted[microportIndex] = sorted[jdIndex];
+            sorted[jdIndex] = temp;
+        }
+
+        return sorted;
     }, [stockDetails, searchQuery]);
 
     const handleSelectTicker = (ticker: string) => {

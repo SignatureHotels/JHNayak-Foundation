@@ -1,5 +1,4 @@
 import { Box, Typography } from '@mui/material';
-import { quarterlyReportsData } from '../../mock-data/quarterly-reports';
 import { COMPONENT_COLORS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { QuarterlyReport } from '../../utils/types';
@@ -9,9 +8,10 @@ import { useMicroPortStyles } from './MicroPort.styles';
 interface MicroPortProps {
   selectedReport: QuarterlyReport | null;
   onReportSelect: (report: QuarterlyReport) => void;
+  reports: QuarterlyReport[];
 }
 
-const MicroPort = ({ selectedReport, onReportSelect }: MicroPortProps) => {
+const MicroPort = ({ selectedReport, onReportSelect, reports }: MicroPortProps) => {
   const styles = useMicroPortStyles();
 
   const getQuarterColor = (quarter: string) => {
@@ -29,6 +29,8 @@ const MicroPort = ({ selectedReport, onReportSelect }: MicroPortProps) => {
     }
   };
 
+  const companyInfo = reports.length > 0 ? reports[0] : null;
+
   return (
     <Box sx={styles.container}>
       {/* Header Card */}
@@ -42,15 +44,19 @@ const MicroPort = ({ selectedReport, onReportSelect }: MicroPortProps) => {
             </Box>
           </Box>
           <Box sx={styles.headerText}>
-            <Typography sx={styles.companyName}>Microport</Typography>
-            <Typography sx={styles.companyPrice}>HKD 160</Typography>
+            <Typography sx={styles.companyName}>
+              {companyInfo?.company_name || 'Microport'}
+            </Typography>
+            <Typography sx={styles.companyPrice}>
+              {companyInfo?.currency_code} {companyInfo?.stock_price || ''}
+            </Typography>
           </Box>
         </Box>
       </CardLayout>
 
       {/* Quarterly Reports List */}
       <Box sx={styles.reportsList}>
-        {quarterlyReportsData.map((report) => {
+        {reports.map((report) => {
           const isSelected = selectedReport?.id === report.id;
           return (
             <MicroPortCard
