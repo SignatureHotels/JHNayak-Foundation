@@ -10,9 +10,24 @@ import { AiIntegrationModule } from './features/ai-integration/ai-integration.mo
 import { MailModule } from './mail/mail.module';
 import { ValuationModule } from './features/valuation/valuation.module';
 import { TranscriptsModule } from './features/transcripts/transcripts.module';
+import { AuthModule } from './features/auth/auth.module';
+
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
-  imports: [PortfolioModule, ChatroomListeningModule, FundamentalsModule, InsightsModule, ResearchCopilotModule, AiIntegrationModule, MailModule, ValuationModule, TranscriptsModule],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PortfolioModule,
+    ChatroomListeningModule,
+    FundamentalsModule,
+    InsightsModule,
+    ResearchCopilotModule,
+    AiIntegrationModule,
+    MailModule,
+    ValuationModule,
+    TranscriptsModule,
+    AuthModule
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

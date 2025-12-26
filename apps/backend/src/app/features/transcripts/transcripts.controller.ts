@@ -12,10 +12,12 @@ export class TranscriptsController {
 
     @Get('audio')
     async getAudioUrl(
-        @Query('ticker') ticker: string,
-        @Query('quarter') quarter: string
+        @Query('path') audioPath: string,
     ): Promise<{ audio_url: string }> {
-        return this.transcriptsAudioService.getSignedAudioUrl(ticker, quarter);
+        if (!audioPath) {
+            throw new InternalServerErrorException('Audio path is required');
+        }
+        return this.transcriptsAudioService.getSignedAudioUrl(audioPath);
     }
 
     @Get('content')

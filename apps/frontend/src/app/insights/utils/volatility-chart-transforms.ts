@@ -72,12 +72,7 @@ export const buildVolatilityChartPoints = (
     volMap.set(time, existing);
   });
 
-  // Debug logging
-  console.log('[VolatilityChart] Inputs:', {
-    volCount: volatilityData.length,
-    priceCount: priceHistory.length,
-    includePeriods
-  });
+
 
   const points: VolatilityChartPoint[] = Array.from(volMap.entries()).map(([key, entry]) => {
     const price = priceByDate.get(key);
@@ -90,11 +85,7 @@ export const buildVolatilityChartPoints = (
     };
   });
 
-  console.log('[VolatilityChart] Maps:', {
-    priceMapSize: priceByDate.size,
-    volMapSize: volMap.size,
-    intersectionCount: points.filter(p => p.price !== undefined).length
-  });
+
 
   // Add price-only dates if missing from volatility data
   priceByDate.forEach((price, dateKey) => {

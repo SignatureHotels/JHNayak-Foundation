@@ -29,6 +29,13 @@ import {
 export class PortfolioController {
   constructor(private readonly portfolioService: PortfolioService) { }
 
+  @Get('user/:userId')
+  async getUserPortfolios(
+    @Param('userId', ParseIntPipe) userId: number
+  ): Promise<any[]> {
+    return this.portfolioService.getUserPortfolios(userId);
+  }
+
   @Get('news/:portfolioId')
   async getPortfolioNews(
     @Param('portfolioId') portfolioId: number

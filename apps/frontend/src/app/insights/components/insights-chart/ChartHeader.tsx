@@ -16,8 +16,8 @@ interface ChartHeaderProps {
   benchmarkLabel?: string;
   peerLabel?: string;
   marketLabel?: string;
-  timeframe: 'today' | '6m' | '1y' | '5y' | '10y';
-  onTimeframeChange: (value: 'today' | '6m' | '1y' | '5y' | '10y') => void;
+  timeframe: 'today' | '1m' | '6m' | '1y' | '5y' | '10y';
+  onTimeframeChange: (value: 'today' | '1m' | '6m' | '1y' | '5y' | '10y') => void;
 }
 
 const ChartHeader: React.FC<ChartHeaderProps> = ({
@@ -52,12 +52,13 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
         value={timeframe}
         onChange={(e) =>
           onTimeframeChange(
-            e.target.value as 'today' | '6m' | '1y' | '5y' | '10y'
+            e.target.value as 'today' | '1m' | '6m' | '1y' | '5y' | '10y'
           )
         }
         sx={styles.timeframeSelect}
       >
         <MenuItem value="today">1 Day</MenuItem>
+        <MenuItem value="1m">1 Month</MenuItem>
         <MenuItem value="6m">6 Months</MenuItem>
         <MenuItem value="1y">1 Year</MenuItem>
         <MenuItem value="5y">5 Years</MenuItem>

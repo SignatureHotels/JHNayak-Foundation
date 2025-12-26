@@ -65,15 +65,11 @@ export class ValuationService {
         const cached = this.marketCapCache.get(ticker);
         const now = Date.now();
         if (cached && now - cached.timestamp < 5 * 60 * 1000) {
-            console.log(
-                `[ValuationService] Returning cached marketCap for ${ticker}: ${cached.value}`
-            );
             return cached.value;
         }
 
         try {
             const url = `https://financialmodelingprep.com/stable/profile?symbol=${ticker}&apikey=iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO`;
-            console.log(`[ValuationService] Fetching Market Cap from: ${url}`);
             const response = await firstValueFrom(this.httpService.get(url));
 
             if (
@@ -82,9 +78,6 @@ export class ValuationService {
                 response.data.length > 0
             ) {
                 const mktCap = response.data[0].marketCap;
-                console.log(
-                    `[ValuationService] Successfully fetched marketCap: ${mktCap}`
-                );
                 // Set Cache
                 this.marketCapCache.set(ticker, { value: mktCap, timestamp: now });
                 return mktCap;
@@ -99,7 +92,6 @@ export class ValuationService {
 
     // Placeholder for Projection Table
     async getProjectionTable(data: any): Promise<any> {
-        console.log('[ValuationService] getProjectionTable payload:', JSON.stringify(data));
         try {
             const [projectionResponse, marketCap] = await Promise.all([
                 firstValueFrom(

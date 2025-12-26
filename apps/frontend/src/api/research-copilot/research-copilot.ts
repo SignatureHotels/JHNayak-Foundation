@@ -17,7 +17,7 @@ export const getCompanyExecutiveSummary = async (
     stockId: number
 ): Promise<CompanyExecutiveSummary[]> => {
     const response = await apiClient.get<CompanyExecutiveSummary[]>(
-        `/research-copilot/executive-summary/${stockId}`
+        `/api/research-copilot/executive-summary/${stockId}`
     );
     return response.data;
 };
@@ -27,7 +27,7 @@ export const getPromptSuggestions = async (
     stockId: number
 ): Promise<PromptSuggestion[]> => {
     const response = await apiClient.get<PromptSuggestion[]>(
-        `/research-copilot/prompt-suggestions/${stockId}`
+        `/api/research-copilot/prompt-suggestions/${stockId}`
     );
     return response.data;
 };
@@ -37,7 +37,7 @@ export const getCompanyGrowthHistory = async (
     stockId: number
 ): Promise<CompanyGrowthHistory[]> => {
     const response = await apiClient.get<CompanyGrowthHistory[]>(
-        `/research-copilot/growth-history/${stockId}`
+        `/api/research-copilot/growth-history/${stockId}`
     );
     return response.data;
 };
@@ -47,7 +47,7 @@ export const getUserPrompts = async (
     stockId: number
 ): Promise<UserPrompt[]> => {
     const response = await apiClient.get<UserPrompt[]>(
-        `/research-copilot/user-prompts/${stockId}`
+        `/api/research-copilot/user-prompts/${stockId}`
     );
     return response.data;
 };
@@ -57,7 +57,7 @@ export const getResearchReports = async (
     promptId: number
 ): Promise<ResearchReport[]> => {
     const response = await apiClient.get<ResearchReport[]>(
-        `/research-copilot/reports/${promptId}`
+        `/api/research-copilot/reports/${promptId}`
     );
     return response.data;
 };
@@ -67,7 +67,7 @@ export const getReportSharing = async (
     reportId: number
 ): Promise<ReportSharing[]> => {
     const response = await apiClient.get<ReportSharing[]>(
-        `/research-copilot/report-sharing/${reportId}`
+        `/api/research-copilot/report-sharing/${reportId}`
     );
     return response.data;
 };
@@ -77,7 +77,7 @@ export const postGlobalChat = async (
     payload: ChatRequestPayload
 ): Promise<ChatResponse> => {
     const response = await apiClient.post<ChatResponse>(
-        `/ai-integration/chat/global`,
+        `/api/ai-integration/chat/global`,
         payload
     );
     return response.data;
@@ -89,7 +89,7 @@ export const postStockChat = async (
     payload: ChatRequestPayload
 ): Promise<ChatResponse> => {
     const response = await apiClient.post<ChatResponse>(
-        `/ai-integration/chat/stock/${stockId}`,
+        `/api/ai-integration/chat/stock/${stockId}`,
         payload
     );
     return response.data;

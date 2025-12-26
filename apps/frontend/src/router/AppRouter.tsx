@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router';
 import { AppLayout } from '../layouts/AppLayout';
 import { LoadingFallbackPage } from '../components';
+import ProtectedRoute from './ProtectedRoute';
 
 const PortfolioPage = lazy(() => import('../app/portfolio/PortfolioPage'));
 const InsightsPage = lazy(() => import('../app/insights'));
@@ -34,106 +35,108 @@ export const AppRouter = () => {
       <Route index element={<Navigate to="/portfolio" replace />} />
 
       {/* All app routes with AppLayout (Navbar + NavigationTabs) */}
-      <Route path="/" element={<AppLayout />}>
-        {/* ... existing routes ... */}
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<AppLayout />}>
+          {/* ... existing routes ... */}
 
-        <Route
-          path="/settings"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <ProfileSettings />
-            </Suspense>
-          }
-        />
+          <Route
+            path="/settings"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <ProfileSettings />
+              </Suspense>
+            }
+          />
 
-        <Route
-          path="/portfolio"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <PortfolioPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/stock-analysis"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <Navigate to="/stock-analysis/insights" replace />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/stock-analysis/insights"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <InsightsPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/stock-analysis/fundamentals"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <FundamentalsPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/stock-analysis/chatroom-listening"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <ChartRoomListening />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/stock-analysis/analytics-copilot"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <AnalyticsCopilot />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/stock-analysis/valuation"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <ValuationPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/stock-analysis/transcripts"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <TransriptsPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/stock-analysis/reports"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <ReportsPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/research-copilot"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <ResearchCopilotPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/earnings"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <EarningsPage />
-            </Suspense>
-          }
-        />
+          <Route
+            path="/portfolio"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <PortfolioPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <Navigate to="/stock-analysis/insights" replace />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis/insights"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <InsightsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis/fundamentals"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <FundamentalsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis/chatroom-listening"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <ChartRoomListening />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis/analytics-copilot"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <AnalyticsCopilot />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis/valuation"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <ValuationPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis/transcripts"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <TransriptsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis/reports"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <ReportsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/research-copilot"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <ResearchCopilotPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/earnings"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <EarningsPage />
+              </Suspense>
+            }
+          />
+        </Route>
       </Route>
 
       {/* 404 Not Found - Standalone (no Navbar/NavigationTabs) */}

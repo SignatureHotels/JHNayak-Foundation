@@ -1,5 +1,12 @@
 import { FromSchema } from 'json-schema-to-ts';
 
+export interface UserPortfolio {
+  portfolio_id: number;
+  owner_id: string;
+  portfolio_name: string;
+  created_at?: string;
+}
+
 export const PortfolioSchema = {
   type: 'object',
   additionalProperties: false,

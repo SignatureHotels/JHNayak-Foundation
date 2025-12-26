@@ -28,9 +28,12 @@ interface ProjectionTableProps {
   activeScenario: ProjectionScenario;
   onInputChange: (scenario: 'base_case' | 'bear_case' | 'bull_case', field: string, index: number, value: number) => void;
   isLoading?: boolean;
+  onSubmit: () => void;
+  userInputs?: any; // The input assumptions for current scenario
+  savedInputs?: any; // The committed assumptions for current scenario
 }
 
-const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: ProjectionTableProps) => {
+const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading, onSubmit, userInputs, savedInputs }: ProjectionTableProps) => {
   const styles = useProjectionTableStyles();
   const [editingCell, setEditingCell] = useState<{
     field: string;
@@ -81,7 +84,21 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
       // Table Index i -> Input Index i-1.
 
       // Table Index i -> Input Index i.
-      const inputIndex = colIndex;
+      // Growth/PE arrays in input correspond to table columns appropriately?
+      // Assuming Input Array [0] corresponds to Table Column [0] (Year 1/2029 for 2028 data?)
+      // Actually, looking at `default-table-params.ts`, arrays are length 4 or 5.
+      // `rev_growth` has 4 values. `years` likely has 5.
+      // So growth applies to Years after base? (Indices 1,2,3,4 of table?)
+      // If table has 5 years (2024-2028).
+      // Rev Growth for 2024 (Base?) is 0?
+      // The default params `rev_growth` has 4 entries.
+      // So inputIndex = colIndex - 1.
+
+      let inputIndex = colIndex;
+      if (['rev_growth', 'ni_growth'].includes(field)) {
+        inputIndex = colIndex - 1;
+      }
+
       if (inputIndex >= 0) {
         onInputChange(scenarioKey, field, inputIndex, numVal);
       }
@@ -139,22 +156,40 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
 
   // Helper to get value for cell
   const getCellValue = (row: any, colIndex: number) => {
+    // Check user inputs FIRST for editable fields
+    if (userInputs && row.editable && row.field) {
+      // Map table colIndex to Input Array Index
+      let inputIndex = colIndex;
+      if (['rev_growth', 'ni_growth'].includes(row.field)) {
+        inputIndex = colIndex - 1;
+      }
+
+      // Ensure index valid
+      if (inputIndex >= 0 && userInputs[row.field] && Array.isArray(userInputs[row.field])) {
+        const val = userInputs[row.field][inputIndex];
+        if (val !== undefined) return val;
+      }
+    }
+
+    // Fallback to Calculated/Response Data
     if (row.values && Array.isArray(row.values)) {
       return row.values[colIndex];
     }
-    // Calculated fields
+
+    // Fallback logic for derived fields if not in `values`
+    // (Existing logic: derive from Revenue/NI if no input)
     if (row.field === 'rev_growth' && scenarioData?.revenue) {
-      if (colIndex === 0) return null; // Base year has no growth
+      if (colIndex === 0) return 0; // Base year 0 growth locally if not input
       const prev = scenarioData.revenue[colIndex - 1];
       const curr = scenarioData.revenue[colIndex];
-      if (!prev) return null;
+      if (!prev) return 0;
       return (curr - prev) / prev;
     }
     if (row.field === 'ni_growth' && scenarioData?.net_income) {
-      if (colIndex === 0) return null;
+      if (colIndex === 0) return 0;
       const prev = scenarioData.net_income[colIndex - 1];
       const curr = scenarioData.net_income[colIndex];
-      if (!prev) return null;
+      if (!prev) return 0;
       return (curr - prev) / prev;
     }
     // PE Low/High are in response? Response has `pe_low` array.
@@ -164,6 +199,31 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
     // The input has `pe_low` array (size 5).
     // So for PE, we use the array from response.
     return null;
+  };
+
+  const isCellModified = (row: any, colIndex: number) => {
+    if (!row.editable || !row.field || !userInputs || !savedInputs) return false;
+
+    let inputIndex = colIndex;
+    if (['rev_growth', 'ni_growth'].includes(row.field)) {
+      inputIndex = colIndex - 1;
+    }
+
+    if (inputIndex < 0) return false;
+
+    const draftVal = userInputs[row.field]?.[inputIndex];
+    const savedVal = savedInputs[row.field]?.[inputIndex];
+
+    // Check if distinct. Use loose equality or small epsilon if float? 
+    // They are controlled numbers, so strict check might be okay if they come from same source. 
+    // But safely:
+    if (draftVal !== undefined && savedVal !== undefined) {
+      return draftVal !== savedVal;
+    }
+    // If draft exists but saved doesn't (shouldn't happen if structure same), treat as modified
+    if (draftVal !== undefined && savedVal === undefined) return true;
+
+    return false;
   };
 
   if (isLoading) {
@@ -193,7 +253,7 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
               </TableCell>
               {years.map((year, i) => (
                 <TableCell key={i} sx={styles.headerCell}>
-                  <Typography variant="body2">{year}</Typography>
+                  <Typography variant="body2" sx={styles.metricText}>{year}</Typography>
                 </TableCell>
               ))}
             </TableRow>
@@ -211,11 +271,13 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
                   // PE Input array length 5. (Indices 0,1,2,3,4).
 
                   let isCellEditable = row.editable;
+                  // Specific logic for growth fields (first col not editable in this context)
                   if (['rev_growth', 'ni_growth'].includes(row.field || '')) {
                     if (colIndex === 0) isCellEditable = false;
                   }
 
                   const isEditing = editingCell?.field === row.field && editingCell?.colIndex === colIndex;
+                  const modified = !isEditing && isCellModified(row, colIndex);
 
                   return (
                     <TableCell key={colIndex} sx={styles.valueCell}>
@@ -231,7 +293,7 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
                           sx={styles.textField} // Assume styles has textField or copy existing
                         />
                       ) : (
-                        isCellEditable && isNaN(Number(rawValue)) ? ( // Check if missing
+                        isCellEditable && (rawValue === null || rawValue === undefined) ? ( // Check if missing
                           <Button
                             sx={styles.enterValuesButton}
                             onClick={() => handleEditClick(row.field!, colIndex, null, row.type === 'percentage')}
@@ -244,7 +306,11 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
                           // If value exists, should it be editable? Yes.
                           <Typography
                             variant="body2"
-                            sx={isCellEditable ? styles.editableValue : undefined}
+                            sx={
+                              isCellEditable
+                                ? (modified ? styles.editedValue : styles.editableValue)
+                                : undefined
+                            }
                             onClick={() => isCellEditable && handleEditClick(row.field!, colIndex, Number(rawValue), row.type === 'percentage')}
                           >
                             {row.type === 'currency'
@@ -255,7 +321,6 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
                                 // My rawValue is 0.10.
                                 : formatNumber(Number(rawValue))
                             }
-                            {row.type === 'percentage' && !isNaN(Number(rawValue)) ? '' : ''}
                           </Typography>
                         )
                       )}
@@ -267,6 +332,15 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading }: Pro
           </TableBody>
         </Table>
       </TableContainer>
+      <Box sx={styles.submitButtonWrapper}>
+        <Button
+          variant="contained"
+          onClick={onSubmit}
+          sx={styles.submitButton}
+        >
+          SUBMIT
+        </Button>
+      </Box>
     </CardLayout>
   );
 };

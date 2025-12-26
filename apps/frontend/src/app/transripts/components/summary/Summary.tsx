@@ -123,13 +123,12 @@ const Summary = ({ selectedReport }: SummaryProps) => {
 
   const audioRef = useRef<HTMLAudioElement>(null);
 
-  const quarterParam = selectedReport
-    ? `${selectedReport.year}-${selectedReport.quarter}`
-    : '';
+  // useTranscriptAudio now expects the audioPath.
+  // Ideally, selectedReport should have the audio_url (path) for the presentation.
+  const audioPath = selectedReport?.audio_url || '';
 
   const { data: audioData, isLoading: isAudioLoading } = useTranscriptAudio(
-    ticker,
-    quarterParam,
+    audioPath,
     shouldFetchAudio
   );
 
@@ -266,7 +265,9 @@ const Summary = ({ selectedReport }: SummaryProps) => {
           activeTab={activeTab}
         />
       ) : (
-        <TranscriptQA />
+        <TranscriptQA
+          sections={transcriptContentData || []}
+        />
       )}
     </Box>
   );
