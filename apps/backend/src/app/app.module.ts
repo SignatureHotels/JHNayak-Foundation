@@ -10,10 +10,35 @@ import { AiIntegrationModule } from './features/ai-integration/ai-integration.mo
 import { MailModule } from './mail/mail.module';
 import { ValuationModule } from './features/valuation/valuation.module';
 import { TranscriptsModule } from './features/transcripts/transcripts.module';
+import { Level } from 'pino';
+import { AppLoggerModule } from './common/logger/logger.module';
 
 @Module({
-  imports: [PortfolioModule, ChatroomListeningModule, FundamentalsModule, InsightsModule, ResearchCopilotModule, AiIntegrationModule, MailModule, ValuationModule, TranscriptsModule],
+  imports: [
+    AppLoggerModule.forRootAsync({
+      useFactory: () => ({
+        appName: process.env.APP_NAME || 'Argus-Backend',
+        logLevel: (process.env.LOG_LEVEL as Level) || 'info',
+        logRequests: process.env.LOG_REQUESTS === 'true',
+        logHeaders: process.env.LOG_HEADERS === 'true',
+        enablePerformanceLogging:
+          process.env.ENABLE_PERFORMANCE_LOGGING === 'true',
+        slowRequestThreshold: process.env.SLOW_REQUEST_THRESHOLD
+          ? parseInt(process.env.SLOW_REQUEST_THRESHOLD)
+          : 5000,
+      }),
+    }),
+    PortfolioModule,
+    ChatroomListeningModule,
+    FundamentalsModule,
+    InsightsModule,
+    ResearchCopilotModule,
+    AiIntegrationModule,
+    MailModule,
+    ValuationModule,
+    TranscriptsModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

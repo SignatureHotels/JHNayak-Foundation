@@ -20,16 +20,19 @@ import {
   PortfolioStocksEvents,
   StockMetricsDetails,
   IndustryAverageMetricValues,
-  UpdatePortfolioStockQuantityRequest,
   UpdatePortfolioStockQuantityResponse,
   PortfolioStockFlag,
+  type UpdatePortfolioStockQuantityRequest,
 } from '@ef-workspace/shared-utility';
+
+import { LogMethod } from '../../common/logger';
 
 @Controller('portfolio')
 export class PortfolioController {
-  constructor(private readonly portfolioService: PortfolioService) { }
+  constructor(private readonly portfolioService: PortfolioService) {}
 
   @Get('news/:portfolioId')
+  @LogMethod()
   async getPortfolioNews(
     @Param('portfolioId') portfolioId: number
   ): Promise<PortfolioStocksMarketNews[]> {
