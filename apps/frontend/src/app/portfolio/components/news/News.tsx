@@ -5,25 +5,53 @@ import { mdiNewspaper } from '@mdi/js';
 import { NewsCard } from './';
 import { useNewsStyles } from './News.styles';
 import { usePortfolioNews } from '../../../../api-hooks/portfolio/usePortfolioNews';
-import { useMemo } from 'react';
+import { useMemo, useRef, useEffect } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
-import { PortfolioStocksMarketNews } from '@ef-workspace/shared-utility';
+import { useVirtualizer } from '@tanstack/react-virtual';
 
 const News = () => {
   const styles = useNewsStyles();
-  const { data: portfolioNews, isLoading, error } = usePortfolioNews(1);
+  const {
+    data,
+    isLoading,
+    error,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = usePortfolioNews(1, 100);
 
-  // Sort by date (newest first) using API data directly
-  const sortedNews = useMemo<PortfolioStocksMarketNews[]>(() => {
-    if (!portfolioNews || !Array.isArray(portfolioNews)) {
-      return [];
+  // Flatten the pages
+  const allNews = useMemo(() => {
+    return data?.pages.flatMap((page) => page.data) || [];
+  }, [data]);
+
+  const parentRef = useRef<HTMLDivElement>(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: hasNextPage ? allNews.length + 1 : allNews.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 150, // Estimate card height
+    overscan: 5,
+  });
+
+  useEffect(() => {
+    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
+    if (!lastItem) return;
+
+    if (
+      lastItem.index >= allNews.length - 1 &&
+      hasNextPage &&
+      !isFetchingNextPage
+    ) {
+      fetchNextPage();
     }
-    return [...portfolioNews].sort((a, b) => {
-      const dateA = a.published_date || a.created_at || '';
-      const dateB = b.published_date || b.created_at || '';
-      return new Date(dateB).getTime() - new Date(dateA).getTime();
-    });
-  }, [portfolioNews]);
+  }, [
+    hasNextPage,
+    fetchNextPage,
+    allNews.length,
+    isFetchingNextPage,
+    rowVirtualizer.getVirtualItems(),
+  ]);
 
   if (isLoading) {
     return (
@@ -70,21 +98,56 @@ const News = () => {
             News
           </Typography>
         </Stack>
-        <Box sx={styles.newsList}>
-          {sortedNews.length === 0 ? (
-            <Box sx={styles.emptyContainer}>
-              <Typography variant="body2" color="textSecondary">
-                No news available
-              </Typography>
-            </Box>
-          ) : (
-            sortedNews.map((news, index) => (
-              <NewsCard
-                key={`${news.news_id || news.headline}-${index}`}
-                news={news}
-              />
-            ))
-          )}
+        <Box
+          ref={parentRef}
+          sx={{
+            ...styles.newsList,
+            overflowY: 'auto',
+            height: '100%',
+            contain: 'strict',
+          }}
+        >
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              const isLoaderRow = virtualRow.index > allNews.length - 1;
+              const news = allNews[virtualRow.index];
+
+              return (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                >
+                  {isLoaderRow ? (
+                    hasNextPage ? (
+                      <Box sx={{ p: 2, textAlign: 'center' }}>
+                        <Typography color="textSecondary">
+                          Loading more...
+                        </Typography>
+                      </Box>
+                    ) : null
+                  ) : (
+                    <Box sx={{ pb: 2 }}>
+                      <NewsCard news={news} />
+                    </Box>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </Box>
       </Box>
     </CardLayout>

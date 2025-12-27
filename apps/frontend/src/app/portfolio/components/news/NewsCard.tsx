@@ -11,6 +11,7 @@ import { themeColors } from '../../../../theme/palette';
 import { PortfolioStocksMarketNews } from '@ef-workspace/shared-utility';
 import { formatShortDate } from '../../../../utils';
 import { useNewsCardStyles } from './News.styles';
+import { FadeWrapper } from '../../../../components/fade-wrapper';
 
 // Helper function to map sentiment_label to trend
 const mapSentimentToTrend = (
@@ -58,29 +59,39 @@ const NewsCard = ({ news }: NewsCardProps) => {
 
   return (
     <CardLayout>
-      <Box sx={styles.root}>
-        <Box sx={styles.iconContainer}>
-          <Icon path={iconPath} size={1} color={iconColor} />
+      <FadeWrapper timeout={150}>
+        <Box sx={styles.root}>
+          <Box sx={styles.iconContainer}>
+            <Icon path={iconPath} size={1} color={iconColor} />
+          </Box>
+          <Box sx={styles.textContainer}>
+            <Typography variant="body1" color="whiteText">
+              {news.headline || ''}
+            </Typography>
+            <Typography
+              variant="body2"
+              color="whiteText"
+              sx={styles.sourceText}
+            >
+              {news.source || ''} - {formatShortDate(dateString)}
+            </Typography>
+          </Box>
+          {news.url && (
+            <IconButton
+              onClick={handleOpenLink}
+              size="small"
+              sx={styles.linkButton}
+              aria-label="Open news article"
+            >
+              <Icon
+                path={mdiOpenInNew}
+                size={1}
+                color={styles.linkButtonColor}
+              />
+            </IconButton>
+          )}
         </Box>
-        <Box sx={styles.textContainer}>
-          <Typography variant="body1" color="whiteText">
-            {news.headline || ''}
-          </Typography>
-          <Typography variant="body2" color="whiteText" sx={styles.sourceText}>
-            {news.source || ''} - {formatShortDate(dateString)}
-          </Typography>
-        </Box>
-        {news.url && (
-          <IconButton
-            onClick={handleOpenLink}
-            size="small"
-            sx={styles.linkButton}
-            aria-label="Open news article"
-          >
-            <Icon path={mdiOpenInNew} size={1} color={styles.linkButtonColor} />
-          </IconButton>
-        )}
-      </Box>
+      </FadeWrapper>
     </CardLayout>
   );
 };
