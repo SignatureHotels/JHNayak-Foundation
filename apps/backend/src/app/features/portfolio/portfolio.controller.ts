@@ -22,6 +22,7 @@ import {
   IndustryAverageMetricValues,
   UpdatePortfolioStockQuantityResponse,
   PortfolioStockFlag,
+  PaginatedResponse,
   type UpdatePortfolioStockQuantityRequest,
 } from '@ef-workspace/shared-utility';
 
@@ -34,9 +35,11 @@ export class PortfolioController {
   @Get('news/:portfolioId')
   @LogMethod()
   async getPortfolioNews(
-    @Param('portfolioId') portfolioId: number
-  ): Promise<PortfolioStocksMarketNews[]> {
-    return this.portfolioService.getPortfolioNews(portfolioId);
+    @Param('portfolioId') portfolioId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
+    return this.portfolioService.getPortfolioNews(portfolioId, limit, offset);
   }
 
   @Get('sector-wise-allocation/:portfolioId')
@@ -50,9 +53,11 @@ export class PortfolioController {
 
   @Get('alerts/:portfolioId')
   async getPortfolioAlerts(
-    @Param('portfolioId') portfolioId: number
-  ): Promise<PortfolioStocksMarketAlerts[]> {
-    return this.portfolioService.getPortfolioAlerts(portfolioId);
+    @Param('portfolioId') portfolioId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
+    return this.portfolioService.getPortfolioAlerts(portfolioId, limit, offset);
   }
 
   @Get('upcoming-earnings/:portfolioId')

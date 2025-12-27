@@ -5,56 +5,53 @@ import Icon from '@mdi/react';
 import { AlertsCard } from './';
 import { useAlertsStyles } from './Alerts.styles';
 import { usePortfolioAlerts } from '../../../../api-hooks/portfolio/usePortfolioAlerts';
-import { useMemo } from 'react';
+import { useMemo, useRef, useEffect } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
-import { PortfolioStocksMarketAlerts } from '@ef-workspace/shared-utility';
+import { useVirtualizer } from '@tanstack/react-virtual';
 
 const Alerts = () => {
   const styles = useAlertsStyles();
-  const { data: portfolioAlerts, isLoading, error } = usePortfolioAlerts(1);
+  const {
+    data,
+    isLoading,
+    error,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = usePortfolioAlerts(1, 100);
 
-  // Sort by date (newest first) using API data directly
-  // Helper helper to determine severity weight
-  const getSeverityWeight = (severity?: string) => {
-    switch (severity?.toUpperCase()) {
-      case 'HIGH':
-        return 3;
-      case 'MEDIUM':
-        return 2;
-      case 'LOW':
-        return 1;
-      default:
-        return 0;
+  // Flatten the pages
+  const allAlerts = useMemo(() => {
+    return data?.pages.flatMap((page) => page.data) || [];
+  }, [data]);
+
+  const parentRef = useRef<HTMLDivElement>(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: hasNextPage ? allAlerts.length + 1 : allAlerts.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 150, // Estimate card height
+    overscan: 5,
+  });
+
+  useEffect(() => {
+    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
+    if (!lastItem) return;
+
+    if (
+      lastItem.index >= allAlerts.length - 1 &&
+      hasNextPage &&
+      !isFetchingNextPage
+    ) {
+      fetchNextPage();
     }
-  };
-
-  // Sort by date (Day precision) DESC, then by severity DESC
-  const sortedAlerts = useMemo<PortfolioStocksMarketAlerts[]>(() => {
-    if (!portfolioAlerts || !Array.isArray(portfolioAlerts)) {
-      return [];
-    }
-    return [...portfolioAlerts].sort((a, b) => {
-      const dateStrA = a.alert_date || a.created_at || '';
-      const dateStrB = b.alert_date || b.created_at || '';
-
-      const dateA = new Date(dateStrA);
-      const dateB = new Date(dateStrB);
-
-      // Normalize to midnight to compare just the day
-      const dayA = new Date(dateA).setHours(0, 0, 0, 0);
-      const dayB = new Date(dateB).setHours(0, 0, 0, 0);
-
-      if (dayA !== dayB) {
-        return dayB - dayA; // Newer days first
-      }
-
-      // If same day, sort by severity (High first)
-      const weightA = getSeverityWeight(a.severity);
-      const weightB = getSeverityWeight(b.severity);
-
-      return weightB - weightA;
-    });
-  }, [portfolioAlerts]);
+  }, [
+    hasNextPage,
+    fetchNextPage,
+    allAlerts.length,
+    isFetchingNextPage,
+    rowVirtualizer.getVirtualItems(),
+  ]);
 
   if (isLoading) {
     return (
@@ -101,21 +98,56 @@ const Alerts = () => {
             Alerts
           </Typography>
         </Stack>
-        <Box sx={styles.alertsList}>
-          {sortedAlerts.length === 0 ? (
-            <Box sx={styles.emptyContainer}>
-              <Typography variant="body2" color="textSecondary">
-                No alerts available
-              </Typography>
-            </Box>
-          ) : (
-            sortedAlerts.map((alert, index) => (
-              <AlertsCard
-                key={`${alert.alert_id || alert.description}-${index}`}
-                alert={alert}
-              />
-            ))
-          )}
+        <Box
+          ref={parentRef}
+          sx={{
+            ...styles.alertsList,
+            overflowY: 'auto',
+            height: '100%',
+            contain: 'strict',
+          }}
+        >
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              const isLoaderRow = virtualRow.index > allAlerts.length - 1;
+              const alert = allAlerts[virtualRow.index];
+
+              return (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                >
+                  {isLoaderRow ? (
+                    hasNextPage ? (
+                      <Box sx={{ p: 2, textAlign: 'center' }}>
+                        <Typography color="textSecondary">
+                          Loading more...
+                        </Typography>
+                      </Box>
+                    ) : null
+                  ) : (
+                    <Box sx={{ pb: 2 }}>
+                      <AlertsCard alert={alert} />
+                    </Box>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </Box>
       </Box>
     </CardLayout>

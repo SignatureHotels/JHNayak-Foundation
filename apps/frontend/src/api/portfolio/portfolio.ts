@@ -1,8 +1,8 @@
 import { AxiosInstance } from 'axios';
 import {
   PortfolioSectorWiseStocksAllocation,
-  PortfolioStocksMarketNews,
-  PortfolioStocksMarketAlerts,
+  PortfolioStocksMarketNewsPaginated,
+  PortfolioStocksMarketAlertsPaginated,
   PortfolioStocksUpcomingEarnings,
   PortfolioBenchmarkDrawdownValueTrend,
   PortfolioSummary,
@@ -18,10 +18,13 @@ import {
 
 export const getPortfolioNews = async (
   apiClient: AxiosInstance,
-  portfolioId: number
-): Promise<PortfolioStocksMarketNews[]> => {
-  const response = await apiClient.get<PortfolioStocksMarketNews[]>(
-    `/portfolio/news/${portfolioId}`
+  portfolioId: number,
+  limit?: number,
+  offset?: number
+): Promise<PortfolioStocksMarketNewsPaginated> => {
+  const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
+    `/portfolio/news/${portfolioId}`,
+    { params: { limit, offset } }
   );
   return response.data;
 };
@@ -48,10 +51,13 @@ export const getPortfolioSummary = async (
 
 export const getPortfolioAlerts = async (
   apiClient: AxiosInstance,
-  portfolioId: number
-): Promise<PortfolioStocksMarketAlerts[]> => {
-  const response = await apiClient.get<PortfolioStocksMarketAlerts[]>(
-    `/portfolio/alerts/${portfolioId}`
+  portfolioId: number,
+  limit?: number,
+  offset?: number
+): Promise<PortfolioStocksMarketAlertsPaginated> => {
+  const response = await apiClient.get<PortfolioStocksMarketAlertsPaginated>(
+    `/portfolio/alerts/${portfolioId}`,
+    { params: { limit, offset } }
   );
   return response.data;
 };
@@ -69,7 +75,7 @@ export const getPortfolioUpcomingEarnings = async (
 export const getPortfolioBenchmarkDrawdownValueTrend = async (
   apiClient: AxiosInstance,
   portfolioId: number,
-  days: number = 90
+  days = 90
 ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> => {
   const response = await apiClient.get<PortfolioBenchmarkDrawdownValueTrend[]>(
     `/portfolio/benchmark-drawdown-trend/${portfolioId}`,
@@ -150,4 +156,3 @@ export const getStockFlags = async (
   );
   return response.data;
 };
-
