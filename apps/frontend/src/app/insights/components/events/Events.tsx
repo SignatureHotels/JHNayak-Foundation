@@ -73,24 +73,27 @@ const Events = ({ stockId }: EventsProps) => {
     overscan: 5,
   });
 
-  useEffect(() => {
-    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
-    if (!lastItem) return;
+  // Simple scroll-based infinite load: one fetch per bottom approach
+  const scrollFetchTriggeredRef = useRef(false);
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const target = event.currentTarget;
+    const distanceFromBottom =
+      target.scrollHeight - target.scrollTop - target.clientHeight;
 
     if (
-      lastItem.index >= filteredNews.length - 1 &&
+      distanceFromBottom < 100 &&
       hasNextPage &&
-      !isFetchingNextPage
+      !isFetchingNextPage &&
+      !scrollFetchTriggeredRef.current
     ) {
+      scrollFetchTriggeredRef.current = true;
       fetchNextPage();
+    } else if (distanceFromBottom >= 150) {
+      // User moved away from the bottom enough; allow next trigger
+      scrollFetchTriggeredRef.current = false;
     }
-  }, [
-    hasNextPage,
-    fetchNextPage,
-    filteredNews.length,
-    isFetchingNextPage,
-    rowVirtualizer.getVirtualItems(),
-  ]);
+  };
 
   return (
     <Box>
@@ -108,6 +111,7 @@ const Events = ({ stockId }: EventsProps) => {
               overflowY: 'auto',
               height: '100%',
             }}
+            onScroll={handleScroll}
           >
             {isLoading && <Box sx={styles.statusText}>Loading...</Box>}
             {!isLoading && filteredNews.length === 0 && (
@@ -125,6 +129,7 @@ const Events = ({ stockId }: EventsProps) => {
                   const isLoaderRow =
                     virtualRow.index > filteredNews.length - 1;
                   const event = filteredNews[virtualRow.index];
+                  const showLoader = hasNextPage && isFetchingNextPage;
 
                   return (
                     <div
@@ -140,7 +145,7 @@ const Events = ({ stockId }: EventsProps) => {
                       }}
                     >
                       {isLoaderRow ? (
-                        hasNextPage ? (
+                        showLoader ? (
                           <Box sx={{ p: 2, textAlign: 'center' }}>
                             <Typography color="textSecondary">
                               Loading more...
