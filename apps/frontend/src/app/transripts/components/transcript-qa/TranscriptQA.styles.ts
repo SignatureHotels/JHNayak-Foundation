@@ -1,4 +1,4 @@
-import { useTheme } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { COMPONENT_COLORS } from '../../utils/constants';
 
@@ -9,53 +9,30 @@ export const useTranscriptQAStyles = () => {
     return {
         container: {
             ...commonStyles.flexColumnGap(2),
-            width: '100%',
+            flex: 1,
+            minWidth: 0,
+            overflow: 'hidden',
         },
-        accordion: {
-            backgroundColor: 'transparent !important',
-            backgroundImage: 'none !important',
-            boxShadow: 'none',
-            borderBottom: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
-            '&:before': {
-                display: 'none',
-            },
-            '&.Mui-expanded': {
-                margin: 0,
-            },
-        },
-        summary: {
-            backgroundColor: 'transparent',
-            padding: commonStyles.paddingY(2.5),
-            paddingLeft: 0,
-            paddingRight: 0,
-            '& .MuiAccordionSummary-content': {
-                margin: 0,
-                '&.Mui-expanded': {
-                    margin: 0,
-                },
-            },
-        },
-        questionText: {
-            color: COMPONENT_COLORS.TEXT_WHITE,
-            fontSize: theme.typography.body1.fontSize as string,
-            fontFamily: theme.typography.fontFamily,
-            fontWeight: 500,
-        },
-        details: {
-            padding: 0,
-            paddingBottom: theme.spacing(3),
+        // Container for scrollable content
+        contentSection: {
             ...commonStyles.flexColumnGap(2),
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            paddingRight: theme.spacing(1),
+            '&::-webkit-scrollbar': {
+                width: '6px',
+            },
+            '&::-webkit-scrollbar-track': {
+                background: 'transparent',
+            },
+            '&::-webkit-scrollbar-thumb': {
+                background: COMPONENT_COLORS.TEXT_WHITE,
+                borderRadius: '3px',
+            },
+            '&::-webkit-scrollbar-thumb:hover': {
+                background: alpha(COMPONENT_COLORS.TEXT_WHITE, 0.8),
+            },
         },
-        answerText: {
-            color: COMPONENT_COLORS.TEXT_WHITE_70,
-            fontSize: theme.typography.body2.fontSize as string,
-            fontFamily: theme.typography.fontFamily,
-            lineHeight: 1.6,
-        },
-        playerContainer: {
-            // Reusing or adapting styles for the mini player if needed
-            width: '100%',
-            backgroundColor: 'transparent',
-        }
     };
 };

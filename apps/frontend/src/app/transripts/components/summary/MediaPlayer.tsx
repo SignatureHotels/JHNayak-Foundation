@@ -1,5 +1,5 @@
-import { useRef, useCallback, useEffect } from 'react';
-import { Box, Typography, IconButton } from '@mui/material';
+import { useRef, useCallback, useEffect, useState } from 'react';
+import { Box, Typography, IconButton, Menu, MenuItem, Button } from '@mui/material';
 import Icon from '@mdi/react';
 import {
   COMPONENT_ICONS,
@@ -19,6 +19,8 @@ interface MediaPlayerProps {
   onTimeChange: (newTime: number) => void;
   onDraggingChange: (dragging: boolean) => void;
   disabled?: boolean;
+  playbackRate?: number;
+  onPlaybackRateChange?: (rate: number) => void;
 }
 
 const MediaPlayer = ({
@@ -32,9 +34,19 @@ const MediaPlayer = ({
   onTimeChange,
   onDraggingChange,
   disabled = false,
+  playbackRate = 1,
+  onPlaybackRateChange,
 }: MediaPlayerProps) => {
   const styles = useMediaPlayerStyles();
   const progressBarRef = useRef<HTMLDivElement>(null);
+  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+
+  const handleSpeedChange = (rate: number) => {
+    if (onPlaybackRateChange) {
+      onPlaybackRateChange(rate);
+    }
+    setAnchorEl(null);
+  };
 
   const progressPercentage =
     totalDuration > 0 ? (currentTime / totalDuration) * 100 : 0;
@@ -133,6 +145,47 @@ const MediaPlayer = ({
               <Typography sx={styles.timeText}>
                 {formatTime(currentTime)} / {duration || '0:00'}
               </Typography>
+            </Box>
+            {/* Speed Control */}
+            <Box sx={{ ml: 1 }}>
+              <Button
+                size="small"
+                onClick={(e) => setAnchorEl(e.currentTarget)}
+                sx={{
+                  ...styles.timeText,
+                  minWidth: 'auto',
+                  p: 0.5,
+                  '&:hover': {
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)'
+                  }
+                }}
+              >
+                {playbackRate}x
+              </Button>
+              <Menu
+                anchorEl={anchorEl}
+                open={Boolean(anchorEl)}
+                onClose={() => setAnchorEl(null)}
+                anchorOrigin={{
+                  vertical: 'top',
+                  horizontal: 'left',
+                }}
+                transformOrigin={{
+                  vertical: 'bottom',
+                  horizontal: 'left',
+                }}
+              >
+                {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
+                  <MenuItem
+                    key={rate}
+                    onClick={() => handleSpeedChange(rate)}
+                    selected={rate === playbackRate}
+                    dense
+                  >
+                    {rate}x
+                  </MenuItem>
+                ))}
+              </Menu>
             </Box>
           </Box>
         </Box>
