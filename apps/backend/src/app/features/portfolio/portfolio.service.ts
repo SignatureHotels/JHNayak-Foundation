@@ -43,6 +43,17 @@ export class PortfolioService {
     }
   }
 
+  async getUserPortfolios(userId: number): Promise<any[]> {
+    // Per requirements: All users should see the default "EF Core Portfolio" (ID 1)
+    // We ignore the userId and always fetch portfolio_id = 1
+    const portfolios = await this.queryEngine.executeSql<any>`
+      SELECT * FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+      WHERE portfolio_id = 1
+    `;
+
+    return portfolios.rows;
+  }
+
   async getPortfolioNews(
     portfolioId: number,
     limit = 250,

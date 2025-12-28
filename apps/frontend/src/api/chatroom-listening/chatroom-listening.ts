@@ -95,7 +95,7 @@ export const getStocksChatroomFilters = async (
   apiClient: AxiosInstance
 ): Promise<StocksChatroomFilters[]> => {
   const response = await apiClient.get<StocksChatroomFilters[]>(
-    `/chatroom-listening/filters`
+    `/api/chatroom-listening/filters`
   );
   return response.data;
 };
@@ -121,7 +121,7 @@ export const getStocksSentimentAnalysis = async (
   }
 
   const queryString = params.toString();
-  const url = `/chatroom-listening/sentiment-analysis/${stockId}${queryString ? `?${queryString}` : ''
+  const url = `/api/chatroom-listening/sentiment-analysis/${stockId}${queryString ? `?${queryString}` : ''
     }`;
 
   const response = await apiClient.get<StocksSentimentAnalysis[]>(url);
@@ -145,7 +145,7 @@ export const getStocksPriceDataHistory = async (
   }
 
   const queryString = params.toString();
-  const url = `/chatroom-listening/price-data-history/${stockId}${queryString ? ` ?${queryString}` : ''
+  const url = `/api/chatroom-listening/price-data-history/${stockId}${queryString ? ` ?${queryString}` : ''
     }`;
 
   const response = await apiClient.get<StocksPriceDataHistory[]>(url);
@@ -157,7 +157,7 @@ export const getStocksWordCloudMetrics = async (
   stockId: number
 ): Promise<StocksWordCloudMetrics[]> => {
   const response = await apiClient.get<StocksWordCloudMetrics[]>(
-    `/chatroom-listening/word-cloud-metrics/${stockId}`
+    `/api/chatroom-listening/word-cloud-metrics/${stockId}`
   );
   return response.data;
 };
@@ -167,7 +167,7 @@ export const getChatroomStocksAlerts = async (
   stockId: number
 ): Promise<ChatroomStocksAlerts[]> => {
   const response = await apiClient.get<ChatroomStocksAlerts[]>(
-    `/chatroom-listening/stocks-alerts/${stockId}`
+    `/api/chatroom-listening/stocks-alerts/${stockId}`
   );
   return response.data;
 };
@@ -177,7 +177,7 @@ export const getChatroomAiChatInteractions = async (
   stockId: number
 ): Promise<ChatroomAiChatInteractions[]> => {
   const response = await apiClient.get<ChatroomAiChatInteractions[]>(
-    `/chatroom-listening/ai-chat-interactions/${stockId}`
+    `/api/chatroom-listening/ai-chat-interactions/${stockId}`
   );
   return response.data;
 };
@@ -187,7 +187,7 @@ export const getChatroomStocksNewsChat = async (
   stockId: number
 ): Promise<ChatroomStocksNewsChat[]> => {
   const response = await apiClient.get<ChatroomStocksNewsChat[]>(
-    `/chatroom-listening/stocks-news-chat/${stockId}`
+    `/api/chatroom-listening/stocks-news-chat/${stockId}`
   );
   return response.data;
 };
@@ -209,7 +209,7 @@ export const getChatroomStocksChatSentiments = async (
   }
 
   const queryString = params.toString();
-  const url = `/chatroom-listening/chat-sentiments/${stockId}${queryString ? `?${queryString}` : ''
+  const url = `/api/chatroom-listening/chat-sentiments/${stockId}${queryString ? `?${queryString}` : ''
     }`;
 
   const response = await apiClient.get<ChatroomStocksChatSentiments[]>(url);
@@ -225,7 +225,7 @@ export const postChatSentiment = async (
   request: ChatRequestPayload
 ): Promise<ChatResponse> => {
   const response = await apiClient.post<ChatResponse>(
-    `/ai-integration/chat/sentiment`,
+    `/api/ai-integration/chat/sentiment`,
     request
   );
   return response.data;
@@ -247,7 +247,7 @@ export const getFilteredSentiment = async (
   includeMessages: boolean = true // Default to true to maintain backward compatibility
 ): Promise<FilteredSentimentResponse> => {
   const response = await apiClient.post<FilteredSentimentResponse>(
-    `/chatroom-listening/external/filtered-sentiment`,
+    `/api/chatroom-listening/external/filtered-sentiment`,
     {
       stock_id: stockId,
       dates: dates,
@@ -263,7 +263,7 @@ export const getStockMetadata = async (
   stockId: number
 ): Promise<StockMetadataResponse> => {
   const response = await apiClient.get<StockMetadataResponse>(
-    `/chatroom-listening/external/metadata/${stockId}`
+    `/api/chatroom-listening/external/metadata/${stockId}`
   );
   return response.data;
 };

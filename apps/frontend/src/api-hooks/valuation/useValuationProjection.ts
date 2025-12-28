@@ -14,7 +14,7 @@ export const useEarningsProjection = (params: EarningsProjectionRequest | null) 
         ['valuation', 'earnings', params],
         (apiClient) =>
             apiClient
-                .post<EarningsProjectionResponse>('/valuation/earnings-projection', params)
+                .post<EarningsProjectionResponse>('/api/valuation/earnings-projection', params)
                 .then((res) => res.data),
         false,
         {
@@ -29,7 +29,7 @@ export const useCashFlowProjection = (params: CashFlowProjectionRequest | null) 
         ['valuation', 'cashflow', params],
         (apiClient) =>
             apiClient
-                .post<CashFlowProjectionResponse>('/valuation/cashflow-projection', params)
+                .post<CashFlowProjectionResponse>('/api/valuation/cashflow-projection', params)
                 .then((res) => res.data),
         false,
         {
@@ -44,7 +44,7 @@ export const useProjectionTable = (params: ProjectionTableRequest | null) => {
         ['valuation', 'table', params],
         (apiClient) =>
             apiClient
-                .post<ProjectionTableResponse>('/valuation/projection-table', params)
+                .post<ProjectionTableResponse>('/api/valuation/projection-table', params)
                 .then((res) => res.data),
         false,
         {

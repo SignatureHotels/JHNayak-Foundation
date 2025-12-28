@@ -1,8 +1,9 @@
 import { PriceChartPoint } from './price-chart-transforms';
 
-export type Timeframe = 'today' | '6m' | '1y' | '5y' | '10y';
+export type Timeframe = 'today' | '1m' | '6m' | '1y' | '5y' | '10y';
 
 const MAX_POINTS: Record<Exclude<Timeframe, 'today'>, number> = {
+  '1m': 200,
   '6m': 400,
   '1y': 400,
   '5y': 200,

@@ -27,17 +27,16 @@ export const useTranscriptContent = (ticker: string, quarter: string, year: numb
 };
 
 export const useTranscriptAudio = (
-    ticker: string,
-    quarter: string,
+    audioPath: string,
     enabled = false
 ) => {
-    const query = transcriptsQueries.audio(ticker, quarter);
+    const query = transcriptsQueries.audio(audioPath);
     return useApiQuery<{ audio_url: string }>(
         query.queryKey,
         query.queryFn,
         true, // always enabled globally (cache)
         {
-            enabled: !!ticker && !!quarter && enabled,
+            enabled: !!audioPath && enabled,
             staleTime: 1000 * 60 * 5, // 5 minutes
         }
     );

@@ -138,14 +138,6 @@ const VolatilityOverviewChart = ({
   const chartData = useMemo(() => {
     const periods = activePeriod ? [activePeriod] : [];
 
-    console.log('[VolatilityOverviewChart] Building points', {
-      source: 'useStocksPriceDataHistory',
-      historyLen: priceHistory.length,
-      volLen: instrumentVolForChart.length,
-      firstPrice: priceHistory[0],
-      lastPrice: priceHistory[priceHistory.length - 1]
-    });
-
     const points = buildVolatilityChartPoints(
       instrumentVolForChart,
       priceHistory,

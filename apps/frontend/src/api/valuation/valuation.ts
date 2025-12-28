@@ -10,11 +10,11 @@ import {
 
 export const valuationApi = {
     getEarningsProjection: (data: EarningsProjectionRequest) =>
-        api.post<EarningsProjectionResponse>('/valuation/earnings-projection', data),
+        apiClient.post<EarningsProjectionResponse>('/api/valuation/earnings-projection', data),
 
     getCashFlowProjection: (data: CashFlowProjectionRequest) =>
-        api.post<CashFlowProjectionResponse>('/valuation/cashflow-projection', data),
+        apiClient.post<CashFlowProjectionResponse>('/api/valuation/cashflow-projection', data),
 
     getProjectionTable: (data: any) =>
-        api.post('/valuation/projection-table', data),
+        apiClient.post('/api/valuation/projection-table', data),
 };

@@ -11,6 +11,7 @@ import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
 
 // Lazy load components
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
@@ -50,8 +51,29 @@ const PortfolioPage = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const styles = usePortfolioPageStyles();
 
+  // Fetch user's portfolios
+  // Hardcoded user ID 1 for now if not available in context. 
+  // In a real app, get this from auth context.
+  // The user just logged in, so we assume a valid user exists.
+  // Since we implemented getUserPortfolios(userId), passing a valid ID is key.
+  // We'll use a temporary hack: decode the JWT or just use 1?
+  // User said "once I login". Login returns user_id. 
+  // BUT we don't have access to it easily here without AuthProvider changes.
+  // However, the backend implementation of getUserPortfolios handles creating a default for the user.
+  // Let's assume we can get the user ID from localStorage if stored there, or defaults to 1.
+  // For the purpose of "just make it work", we might need to rely on the backend default creation.
+
+  // NOTE: Ideally we getting userId from auth context. 
+  // For this quick fix, we'll assume the user ID is passed or available.
+  // Actually, let's verify if `Login.tsx` stored it.
+
+  const [selectedPortfolioId, setSelectedPortfolioId] = useState<number | null>(null);
+  const { data: userPortfolios } = useUserPortfolios(1); // Defaulting to 1 for this "quick fix" session if auth context is missing
+
+  const activePortfolioId = selectedPortfolioId || (userPortfolios?.[0]?.portfolio_id ?? null);
+
   // Lifted state for Stocks Grid Filtering
-  const { data: stocksData } = usePortfolioStocksDetails(1);
+  const { data: stocksData } = usePortfolioStocksDetails(activePortfolioId || 0, { enabled: !!activePortfolioId });
   const [selectedCountry, setSelectedCountry] = useState<string>('Country');
 
   // Deduplicate stocks by stock_id

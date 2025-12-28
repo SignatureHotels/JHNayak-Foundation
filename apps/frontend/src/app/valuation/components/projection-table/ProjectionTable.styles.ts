@@ -1,8 +1,9 @@
-import { alpha } from '@mui/material';
+import { alpha, useTheme } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useProjectionTableStyles = () => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
   const borderColor = alpha(themeColors.white, 0.1);
 
@@ -87,6 +88,7 @@ export const useProjectionTableStyles = () => {
       ...commonStyles.borderRadius(0.5),
       display: 'block',
       width: '90%',
+      margin: '0 auto',
       textAlign: 'center' as const,
     },
     valueCell: {
@@ -127,6 +129,21 @@ export const useProjectionTableStyles = () => {
         backgroundColor: alpha(themeColors.white, 0.05),
       },
     },
+    editedValue: {
+      border: `1px solid ${themeColors.lightBlue}`,
+      backgroundColor: alpha(themeColors.lightBlue, 0.2),
+      ...commonStyles.borderRadius(0.5),
+      ...commonStyles.paddingY(0.5),
+      ...commonStyles.paddingX(1),
+      cursor: 'pointer',
+      transition: 'all 0.2s',
+      display: 'inline-block',
+      minWidth: '60px',
+      textAlign: 'center',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.3),
+      },
+    },
     textField: {
       '& .MuiInputBase-root': {
         color: 'white',
@@ -144,6 +161,20 @@ export const useProjectionTableStyles = () => {
         padding: '4px 8px',
         textAlign: 'center',
       }
+    },
+    submitButtonWrapper: {
+      display: 'flex',
+      justifyContent: 'center',
+      width: '100%',
+      marginTop: theme.spacing(2),
+    },
+    submitButton: {
+      backgroundColor: themeColors.lightBlue,
+      color: themeColors.black,
+      fontWeight: 'bold',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.8),
+      },
     },
   };
 };

@@ -13,11 +13,16 @@ import {
   getIndustryAverageMetricValues,
   updatePortfolioStockQuantity,
   getStockFlags,
+  getUserPortfolios,
 } from './portfolio';
 import { PORTFOLIO_QUERY_KEYS } from './query-constants';
 import { UpdatePortfolioStockQuantityRequest } from '@ef-workspace/shared-utility';
 
 export const portfolioQueries = {
+  userPortfolios: (userId: number) => ({
+    queryKey: ['user-portfolios', userId],
+    queryFn: (apiClient: AxiosInstance) => getUserPortfolios(apiClient, userId),
+  }),
   sectorWiseAllocation: (portfolioId: number) => ({
     queryKey:
       PORTFOLIO_QUERY_KEYS.PORTFOLIO_SECTOR_WISE_ALLOCATION(portfolioId),

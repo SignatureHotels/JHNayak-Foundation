@@ -8,12 +8,28 @@ import CommonContainer from '../common-container/CommonContainer';
 import { FadeWrapper } from '../fade-wrapper';
 
 import { useNavigate } from 'react-router';
+import { useLogout, useProfile } from '../../api-hooks/auth/useAuth';
+import { usePortfolioAlerts } from '../../api-hooks/portfolio/usePortfolioAlerts';
 
 const Navbar = () => {
   const styles = useNavbarStyles();
   const navigate = useNavigate();
+
+  const logout = useLogout();
+  const { data: user } = useProfile();
+  const { data: alerts } = usePortfolioAlerts(1); // Default portfolio ID
+
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
+
+  // Calculate generic alerts count for today
+  const today = new Date().toISOString().split('T')[0];
+  // Flatten pages from infinite query
+  const alertCount = alerts?.pages?.flatMap(page => page.data)?.filter(alert => {
+    // Check if alert_date exists and matches today
+    if (!alert.alert_date) return false;
+    return alert.alert_date.startsWith(today);
+  }).length || 0;
 
   const handleClick = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -21,6 +37,11 @@ const Navbar = () => {
 
   const handleClose = () => {
     setAnchorEl(null);
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
   };
 
   return (
@@ -35,7 +56,12 @@ const Navbar = () => {
             <Box sx={styles.rightSection}>
               {/* Notifications */}
               <IconButton sx={styles.iconButton}>
-                <Badge variant="dot" color="error" overlap="circular" sx={styles.badge}>
+                <Badge
+                  badgeContent={alertCount}
+                  color="error"
+                  showZero
+                  sx={styles.badge}
+                >
                   <Icon path={mdiBell} size={1} color={themeColors.white} />
                 </Badge>
               </IconButton>
@@ -52,10 +78,7 @@ const Navbar = () => {
                 />
                 <Box sx={styles.userInfo}>
                   <Typography variant="subtitle1" sx={styles.userName}>
-                    User 1
-                  </Typography>
-                  <Typography variant="body2" sx={styles.accountId}>
-                    Account: 4453728992
+                    {user?.first_name || 'User'}
                   </Typography>
                 </Box>
                 <Icon
@@ -85,9 +108,9 @@ const Navbar = () => {
                   Profile Settings
                 </MenuItem>
                 <Divider sx={styles.menuDivider} />
-                <MenuItem sx={styles.menuItem}>
+                <MenuItem sx={styles.menuItem} onClick={handleLogout}>
                   <ListItemIcon>
-                    <Icon path={mdiLogout} size={0.8} color={themeColors.error} />
+                    <Icon path={mdiLogout} size={0.8} color={themeColors.red} />
                   </ListItemIcon>
                   <Typography color="error">Logout</Typography>
                 </MenuItem>

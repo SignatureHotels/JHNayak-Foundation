@@ -6,20 +6,19 @@ export const getTranscripts = async (
     ticker: string
 ) => {
     const { data } = await apiClient.get<CompanyTranscript[]>(
-        `/transcripts/${ticker}`
+        `/api/transcripts/${ticker}`
     );
     return data;
 };
 
 export const getSignedAudioUrl = async (
     apiClient: AxiosInstance,
-    ticker: string,
-    quarter: string
+    audioPath: string
 ) => {
     const { data } = await apiClient.get<{ audio_url: string }>(
-        `/transcripts/audio`,
+        `/api/transcripts/audio`,
         {
-            params: { ticker, quarter },
+            params: { path: audioPath },
         }
     );
     return data;
@@ -33,7 +32,7 @@ export const getTranscriptContent = async (
     transcriptId?: number // Optional
 ) => {
     const { data } = await apiClient.get<CompanyTranscriptSection[]>(
-        `/transcripts/content`,
+        `/api/transcripts/content`,
         {
             params: { ticker, quarter, year, transcriptId },
         }

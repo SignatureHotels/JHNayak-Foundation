@@ -2,11 +2,19 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useSearchParams } from 'react-router';
 import { CompanyTranscriptSection } from '@ef-workspace/shared-utility';
-import { QuarterlyReport, TabType, SummarySection as SummarySectionType } from '../../utils/types';
+import {
+  QuarterlyReport,
+  TabType,
+  SummarySection as SummarySectionType,
+} from '../../utils/types';
 import { MediaPlayer, Tabs, SummaryContent } from './';
 import TranscriptQA from '../transcript-qa/TranscriptQA';
 import { useSummaryStyles } from './Summary.styles';
-import { useTranscriptAudio, useTranscriptContent } from '../../../../api-hooks/transcripts/useTranscripts';
+import { formatTime } from '../../../../utils';
+import {
+  useTranscriptAudio,
+  useTranscriptContent,
+} from '../../../../api-hooks/transcripts/useTranscripts';
 
 interface SummaryProps {
   selectedReport: QuarterlyReport | null;
@@ -37,9 +45,7 @@ const splitPoints = (text: string): string[] => {
     points[0] = points[0].replace(/^\s*[-•*]\s*/, '');
   }
 
-  return points
-    .map(p => cleanText(p))
-    .filter(p => p.length > 0);
+  return points.map((p) => cleanText(p)).filter((p) => p.length > 0);
 };
 
 const processTranscriptData = (
@@ -55,7 +61,10 @@ const processTranscriptData = (
     const separatorRegex = /={2,}/;
     if (separatorRegex.test(content)) {
       // Split and remove empty entries
-      const parts = content.split(separatorRegex).map(p => p.trim()).filter(Boolean);
+      const parts = content
+        .split(separatorRegex)
+        .map((p) => p.trim())
+        .filter(Boolean);
       const processedSections: SummarySectionType[] = [];
 
       let currentHeader = section.section_title || defaultTitle;
@@ -70,7 +79,10 @@ const processTranscriptData = (
         if (!part) continue;
 
         // SKIP if it looks like the main title (redundant)
-        if (part.toUpperCase().includes('EARNINGS CALL') && part.toUpperCase().includes('SUMMARY')) {
+        if (
+          part.toUpperCase().includes('EARNINGS CALL') &&
+          part.toUpperCase().includes('SUMMARY')
+        ) {
           continue;
         }
 
@@ -82,7 +94,7 @@ const processTranscriptData = (
             const body = parts[i + 1];
             processedSections.push({
               heading: part,
-              points: splitPoints(body)
+              points: splitPoints(body),
             });
             i++; // Consumed body
           } else {
@@ -94,7 +106,7 @@ const processTranscriptData = (
           // Just add it under the current/default section title
           processedSections.push({
             heading: currentHeader,
-            points: splitPoints(part)
+            points: splitPoints(part),
           });
         }
       }
@@ -102,10 +114,12 @@ const processTranscriptData = (
     }
 
     // Default cleanup if no separators
-    return [{
-      heading: section.section_title || defaultTitle,
-      points: splitPoints(content)
-    }];
+    return [
+      {
+        heading: section.section_title || defaultTitle,
+        points: splitPoints(content),
+      },
+    ];
   });
 };
 
@@ -118,19 +132,15 @@ const Summary = ({ selectedReport }: SummaryProps) => {
   // Audio State
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0); // in seconds
+  const [audioDuration, setAudioDuration] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [shouldFetchAudio, setShouldFetchAudio] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement>(null);
-
-  const quarterParam = selectedReport
-    ? `${selectedReport.year}-${selectedReport.quarter}`
-    : '';
+  const audioPath = selectedReport?.audio_url || '';
 
   const { data: audioData, isLoading: isAudioLoading } = useTranscriptAudio(
-    ticker,
-    quarterParam,
-    shouldFetchAudio
+    audioPath,
+    true
   );
 
   const { data: transcriptContentData } = useTranscriptContent(
@@ -143,22 +153,29 @@ const Summary = ({ selectedReport }: SummaryProps) => {
 
   const summaryContent = useMemo(() => {
     if (transcriptContentData && transcriptContentData.length > 0) {
-      return processTranscriptData(transcriptContentData, selectedReport?.title || 'Summary');
+      return processTranscriptData(
+        transcriptContentData,
+        selectedReport?.title || 'Summary'
+      );
     }
     return selectedReport?.summary || [];
   }, [transcriptContentData, selectedReport]);
 
-  const totalDuration = selectedReport?.duration
-    ? parseDuration(selectedReport.duration)
-    : 0;
+  const finalDuration =
+    audioDuration ||
+    (selectedReport?.duration ? parseDuration(selectedReport.duration) : 0);
+
+  const displayDuration = audioDuration
+    ? formatTime(audioDuration)
+    : selectedReport?.duration || '0:00';
 
   // Sync audio play/pause with state
   useEffect(() => {
     if (!audioRef.current) return;
 
     if (isPlaying) {
-      audioRef.current.play().catch(e => {
-        console.error("Playback failed:", e);
+      audioRef.current.play().catch((e) => {
+        console.error('Playback failed:', e);
         setIsPlaying(false);
       });
     } else {
@@ -168,17 +185,14 @@ const Summary = ({ selectedReport }: SummaryProps) => {
 
   // Auto-play when audio source is loaded and user intended to play
   useEffect(() => {
-    if (audioData?.audio_url && audioRef.current && shouldFetchAudio) {
+    if (audioData?.audio_url && audioRef.current) {
       if (isPlaying) {
         audioRef.current.play().catch(console.error);
       }
     }
-  }, [audioData, shouldFetchAudio, isPlaying]);
+  }, [audioData, isPlaying]);
 
   const handlePlayPause = () => {
-    if (!shouldFetchAudio) {
-      setShouldFetchAudio(true);
-    }
     setIsPlaying(!isPlaying);
   };
 
@@ -200,6 +214,15 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     setCurrentTime(0);
     if (audioRef.current) {
       audioRef.current.currentTime = 0;
+    }
+  };
+
+  const handleLoadedMetadata = () => {
+    if (audioRef.current) {
+      const d = audioRef.current.duration;
+      if (!isNaN(d) && d !== Infinity) {
+        setAudioDuration(d);
+      }
     }
   };
 
@@ -229,21 +252,24 @@ const Summary = ({ selectedReport }: SummaryProps) => {
             title={selectedReport.title}
             isPlaying={isPlaying}
             currentTime={currentTime}
-            totalDuration={totalDuration}
-            duration={selectedReport.duration || '0:00'}
+            totalDuration={finalDuration}
+            duration={displayDuration}
             isDragging={isDragging}
             onPlayPause={handlePlayPause}
             onTimeChange={handleTimeChange}
             onDraggingChange={setIsDragging}
-            disabled={isAudioLoading && shouldFetchAudio && !audioData} // Disable while first loading
+            disabled={isAudioLoading && !audioData} // Disable while first loading
           />
           <Box sx={{ pb: 0, pt: 2 }}>
-            <Typography variant="h6" sx={{
-              color: '#fff',
-              fontWeight: 600,
-              textTransform: 'uppercase',
-              fontSize: '1rem'
-            }}>
+            <Typography
+              variant="h6"
+              sx={{
+                color: '#fff',
+                fontWeight: 600,
+                textTransform: 'uppercase',
+                fontSize: '1rem',
+              }}
+            >
               AI Summary
             </Typography>
           </Box>
@@ -253,7 +279,8 @@ const Summary = ({ selectedReport }: SummaryProps) => {
               src={audioData.audio_url}
               onTimeUpdate={handleAudioTimeUpdate}
               onEnded={handleAudioEnded}
-              preload="none"
+              onLoadedMetadata={handleLoadedMetadata}
+              preload="metadata"
               style={{ display: 'none' }}
             />
           )}
@@ -261,12 +288,9 @@ const Summary = ({ selectedReport }: SummaryProps) => {
       )}
 
       {activeTab === 'summary' ? (
-        <SummaryContent
-          summary={summaryContent}
-          activeTab={activeTab}
-        />
+        <SummaryContent summary={summaryContent} activeTab={activeTab} />
       ) : (
-        <TranscriptQA />
+        <TranscriptQA sections={transcriptContentData || []} />
       )}
     </Box>
   );

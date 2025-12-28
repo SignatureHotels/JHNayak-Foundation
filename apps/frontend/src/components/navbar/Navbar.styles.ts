@@ -31,16 +31,15 @@ export const useNavbarStyles = () => {
       padding: 1,
       color: themeColors.white,
       '&:hover': {
-        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+        backgroundColor: 'rgba(22, 1, 1, 0.08)',
       },
     },
     badge: {
       '& .MuiBadge-badge': {
-        backgroundColor: themeColors.white,
-        color: themeColors.black,
-        width: 6,
-        height: 6,
-        minWidth: 6,
+        backgroundColor: themeColors.black,
+        color: themeColors.white,
+        fontWeight: 'bold',
+        fontSize: '0.7rem',
       },
     },
     divider: {

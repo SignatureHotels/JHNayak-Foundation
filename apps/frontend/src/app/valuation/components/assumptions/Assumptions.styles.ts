@@ -109,6 +109,23 @@ export const useAssumptionsStyles = () => {
       color: COMPONENT_COLORS.PRICE_POSITIVE,
       // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
+    readOnlyCard: {
+      backgroundColor: themeColors.black,
+      ...commonStyles.borderRadius(0.75),
+      ...commonStyles.paddingX(1.5),
+      ...commonStyles.paddingY(1.25),
+      //border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      display: 'flex',
+      alignItems: 'center',
+      minHeight: '26px', // Match TextField height
+      '&:hover': {
+        borderColor: alpha(themeColors.white, 0.2),
+      },
+    },
+    readOnlyCardValue: {
+      color: themeColors.white,
+      fontWeight: '500',
+    },
     calculateButton: {
       width: '100%',
       backgroundColor: COMPONENT_COLORS.PRICE_POSITIVE,
