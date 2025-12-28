@@ -40,15 +40,36 @@ const Alerts = ({ stockId }: AlertsProps) => {
     overscan: 5,
   });
 
+  const virtualItems = rowVirtualizer.getVirtualItems();
+  const lastVisibleIndex =
+    virtualItems.length > 0 ? virtualItems[virtualItems.length - 1].index : -1;
+
+  // Track the last index we triggered a fetch for, to avoid
+  // firing fetchNextPage repeatedly for the same visible bottom row.
+  const lastFetchIndexRef = useRef<number | null>(null);
+
   useEffect(() => {
-    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
-    if (!lastItem) return;
+    const container = parentRef.current;
+    if (!container) return;
+
+    if (lastVisibleIndex < 0) return;
+
+    // Only trigger fetch if user has actually scrolled down
+    // This avoids auto-loading all pages when the filtered list is short/empty
+    const hasUserScrolled = container.scrollTop > 0;
+
+    // Avoid repeated fetches while the same bottom row is visible
+    if (lastFetchIndexRef.current === lastVisibleIndex) {
+      return;
+    }
 
     if (
-      lastItem.index >= sortedAlerts.length - 1 &&
+      hasUserScrolled &&
+      lastVisibleIndex >= sortedAlerts.length - 1 &&
       hasNextPage &&
       !isFetchingNextPage
     ) {
+      lastFetchIndexRef.current = lastVisibleIndex;
       fetchNextPage();
     }
   }, [
@@ -56,7 +77,7 @@ const Alerts = ({ stockId }: AlertsProps) => {
     fetchNextPage,
     sortedAlerts.length,
     isFetchingNextPage,
-    rowVirtualizer.getVirtualItems(),
+    lastVisibleIndex,
   ]);
 
   console.log('alerts', alerts);
