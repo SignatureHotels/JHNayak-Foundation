@@ -32,7 +32,7 @@ export const getPortfolioNews = async (
   offset?: number
 ): Promise<PortfolioStocksMarketNewsPaginated> => {
   const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
-    `/portfolio/news/${portfolioId}`,
+    `/api/portfolio/news/${portfolioId}`,
     { params: { limit, offset } }
   );
   return response.data;
@@ -65,7 +65,7 @@ export const getPortfolioAlerts = async (
   offset?: number
 ): Promise<PortfolioStocksMarketAlertsPaginated> => {
   const response = await apiClient.get<PortfolioStocksMarketAlertsPaginated>(
-    `/portfolio/alerts/${portfolioId}`,
+    `/api/portfolio/alerts/${portfolioId}`,
     { params: { limit, offset } }
   );
   return response.data;

@@ -24,9 +24,9 @@ const Navbar = () => {
 
   // Calculate generic alerts count for today
   const today = new Date().toISOString().split('T')[0];
-  const alertCount = alerts?.filter(alert => {
+  // Flatten pages from infinite query
+  const alertCount = alerts?.pages?.flatMap(page => page.data)?.filter(alert => {
     // Check if alert_date exists and matches today
-    // Handling potential timestamp formats just in case, though schema says string
     if (!alert.alert_date) return false;
     return alert.alert_date.startsWith(today);
   }).length || 0;
