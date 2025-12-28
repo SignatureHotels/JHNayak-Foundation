@@ -35,6 +35,31 @@ const TranscriptQA = ({ sections }: TranscriptQAProps) => {
         shouldFetchAudio
     );
 
+    const [playbackRate, setPlaybackRate] = useState(1);
+    useEffect(() => {
+        if (audioRef.current) {
+            audioRef.current.playbackRate = playbackRate;
+        }
+    }, [playbackRate]);
+
+    // State for duration from metadata
+    const [audioDuration, setAudioDuration] = useState(0);
+
+    const handleLoadedMetadata = () => {
+        if (audioRef.current) {
+            const d = audioRef.current.duration;
+            if (!isNaN(d) && d !== Infinity) {
+                setAudioDuration(d);
+            }
+        }
+    };
+
+    const parseDuration = (d?: string) => {
+        if (!d) return 0;
+        const [m, s] = d.split(':').map(Number);
+        return (m * 60) + s;
+    };
+
     // Audio effects
     useEffect(() => {
         if (!audioRef.current) return;
@@ -85,33 +110,28 @@ const TranscriptQA = ({ sections }: TranscriptQAProps) => {
         );
     }
 
-    // Parsing duration from string "MM:SS" to seconds for the player? 
-    // The player calculates progress based on totalDuration.
-    // If the section doesn't have duration, we might default to 0. 
-    // Ideally we parse qaSection.duration
-    const parseDuration = (d?: string) => {
-        if (!d) return 0;
-        const [m, s] = d.split(':').map(Number);
-        return (m * 60) + s;
-    };
-
-    const totalDuration = parseDuration(qaSection.duration);
+    const finalDuration = audioDuration || parseDuration(qaSection.duration);
+    const displayDuration = audioDuration
+        ? `${Math.floor(audioDuration / 60)}:${Math.floor(audioDuration % 60).toString().padStart(2, '0')}`
+        : qaSection.duration || '0:00';
 
     return (
         <Box sx={styles.container}>
-            {/* Audio Player at Top */}
-            <MediaPlayer
-                title={qaSection.section_title || 'Q&A Session'}
-                isPlaying={isPlaying}
-                currentTime={currentTime}
-                totalDuration={totalDuration}
-                duration={qaSection.duration || '0:00'}
-                isDragging={isDragging}
-                onPlayPause={handlePlayPause}
-                onTimeChange={handleTimeChange}
-                onDraggingChange={setIsDragging}
-                disabled={isAudioLoading && shouldFetchAudio && !audioData}
-            />
+            {/* Audio Player at Top - Fixed */}
+            <Box sx={{ flexShrink: 0 }}>
+                <MediaPlayer
+                    title={qaSection.section_title || 'Q&A Session'}
+                    isPlaying={isPlaying}
+                    currentTime={currentTime}
+                    totalDuration={finalDuration}
+                    duration={displayDuration}
+                    isDragging={isDragging}
+                    onPlayPause={handlePlayPause}
+                    onTimeChange={handleTimeChange}
+                    onDraggingChange={setIsDragging}
+                    disabled={isAudioLoading && shouldFetchAudio && !audioData}
+                />
+            </Box>
 
             {/* Audio Element */}
             {audioData?.audio_url && (
@@ -120,16 +140,19 @@ const TranscriptQA = ({ sections }: TranscriptQAProps) => {
                     src={audioData.audio_url}
                     onTimeUpdate={handleAudioTimeUpdate}
                     onEnded={handleAudioEnded}
-                    preload="none"
+                    onLoadedMetadata={handleLoadedMetadata}
+                    preload="metadata"
                     style={{ display: 'none' }}
                 />
             )}
 
-            {/* Q&A Content */}
-            <Box sx={{ mt: 3, px: 2 }}>
-                <Typography variant="body1" sx={{ color: COMPONENT_COLORS.TEXT_WHITE, whiteSpace: 'pre-wrap' }}>
-                    {qaSection.content}
-                </Typography>
+            {/* Scrollable Q&A Content */}
+            <Box sx={styles.contentSection}>
+                <Box sx={{ px: 2, pb: 2 }}>
+                    <Typography variant="body1" sx={{ color: COMPONENT_COLORS.TEXT_WHITE, whiteSpace: 'pre-wrap' }}>
+                        {qaSection.content?.replace(/={2,}/g, '').trim()}
+                    </Typography>
+                </Box>
             </Box>
         </Box>
     );

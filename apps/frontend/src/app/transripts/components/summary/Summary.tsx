@@ -143,6 +143,13 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     true
   );
 
+  const [playbackRate, setPlaybackRate] = useState(1);
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate]);
+
   const { data: transcriptContentData } = useTranscriptContent(
     ticker,
     selectedReport?.quarter || '',
@@ -160,6 +167,15 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     }
     return selectedReport?.summary || [];
   }, [transcriptContentData, selectedReport]);
+
+  // Auto-switch tab based on report type
+  useEffect(() => {
+    if (selectedReport?.title?.includes('Q&A')) {
+      setActiveTab('full-transcript');
+    } else {
+      setActiveTab('summary');
+    }
+  }, [selectedReport]);
 
   const finalDuration =
     audioDuration ||
@@ -259,6 +275,8 @@ const Summary = ({ selectedReport }: SummaryProps) => {
             onTimeChange={handleTimeChange}
             onDraggingChange={setIsDragging}
             disabled={isAudioLoading && !audioData} // Disable while first loading
+            playbackRate={playbackRate}
+            onPlaybackRateChange={setPlaybackRate}
           />
           <Box sx={{ pb: 0, pt: 2 }}>
             <Typography
