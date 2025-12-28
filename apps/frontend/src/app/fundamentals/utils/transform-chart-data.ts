@@ -47,8 +47,8 @@ export const filterStackedBarChartDataByYearRange = (
       quarterMatch && quarterMatch[1]
         ? parseInt(quarterMatch[1], 10)
         : yearMatch && yearMatch[1]
-        ? parseInt(yearMatch[1], 10)
-        : null;
+          ? parseInt(yearMatch[1], 10)
+          : null;
 
     if (year === null) {
       if (process.env.NODE_ENV === 'development') {
@@ -157,21 +157,21 @@ export const filterChartDataByYearRange = (
   const currentPrice =
     filteredDataPoints.length > 0
       ? (typeof filteredDataPoints[filteredDataPoints.length - 1].price === 'number'
-          ? filteredDataPoints[filteredDataPoints.length - 1].price
-          : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 1].price)) || 0)
+        ? filteredDataPoints[filteredDataPoints.length - 1].price
+        : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 1].price)) || 0)
       : chartData.currentPrice;
 
   const priceChange =
     filteredDataPoints.length > 1
       ? (() => {
-          const previousPrice =
-            typeof filteredDataPoints[filteredDataPoints.length - 2].price === 'number'
-              ? filteredDataPoints[filteredDataPoints.length - 2].price
-              : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 2].price)) || 0;
-          return previousPrice !== 0
-            ? ((currentPrice - previousPrice) / previousPrice) * 100
-            : 0;
-        })()
+        const previousPrice =
+          typeof filteredDataPoints[filteredDataPoints.length - 2].price === 'number'
+            ? filteredDataPoints[filteredDataPoints.length - 2].price
+            : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 2].price)) || 0;
+        return previousPrice !== 0
+          ? ((currentPrice - previousPrice) / previousPrice) * 100
+          : 0;
+      })()
       : 0;
 
   return {
@@ -250,24 +250,31 @@ export const filterBarChartDataByYearRange = (
   }
 
   // Recalculate currentValue and valueChange based on filtered data
+  // Recalculate currentValue and valueChange based on filtered data
   const currentValue =
     filteredDataPoints.length > 0
-      ? (typeof filteredDataPoints[filteredDataPoints.length - 1].revenue === 'number'
-          ? filteredDataPoints[filteredDataPoints.length - 1].revenue
-          : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 1].revenue)) || 0)
+      ? (typeof filteredDataPoints[filteredDataPoints.length - 1].value === 'number'
+        ? filteredDataPoints[filteredDataPoints.length - 1].value!
+        : typeof filteredDataPoints[filteredDataPoints.length - 1].revenue === 'number'
+          ? filteredDataPoints[filteredDataPoints.length - 1].revenue!
+          : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 1].value ?? filteredDataPoints[filteredDataPoints.length - 1].revenue)) || 0)
       : chartData.currentValue;
 
   const valueChange =
     filteredDataPoints.length > 1
       ? (() => {
-          const previousValue =
-            typeof filteredDataPoints[filteredDataPoints.length - 2].revenue === 'number'
-              ? filteredDataPoints[filteredDataPoints.length - 2].revenue
-              : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 2].revenue)) || 0;
-          return previousValue !== 0
-            ? ((currentValue - previousValue) / previousValue) * 100
-            : 0;
-        })()
+        const previousPoint = filteredDataPoints[filteredDataPoints.length - 2];
+        const previousValue =
+          typeof previousPoint.value === 'number'
+            ? previousPoint.value
+            : typeof previousPoint.revenue === 'number'
+              ? previousPoint.revenue
+              : parseFloat(String(previousPoint.value ?? previousPoint.revenue)) || 0;
+
+        return previousValue !== 0
+          ? ((currentValue - previousValue) / previousValue) * 100
+          : 0;
+      })()
       : 0;
 
   return {
@@ -304,8 +311,8 @@ export const filterGroupedBarChartDataByYearRange = (
       quarterMatch && quarterMatch[1]
         ? parseInt(quarterMatch[1], 10)
         : yearMatch && yearMatch[1]
-        ? parseInt(yearMatch[1], 10)
-        : null;
+          ? parseInt(yearMatch[1], 10)
+          : null;
 
     if (year === null) {
       if (process.env.NODE_ENV === 'development') {
@@ -342,12 +349,12 @@ export const filterGroupedBarChartDataByYearRange = (
   const valueChange =
     filteredDataPoints.length > 1
       ? (() => {
-          const previousValue =
-            filteredDataPoints[filteredDataPoints.length - 2].values[0] || 0;
-          return previousValue !== 0
-            ? ((currentValue - previousValue) / previousValue) * 100
-            : 0;
-        })()
+        const previousValue =
+          filteredDataPoints[filteredDataPoints.length - 2].values[0] || 0;
+        return previousValue !== 0
+          ? ((currentValue - previousValue) / previousValue) * 100
+          : 0;
+      })()
       : 0;
 
   return {

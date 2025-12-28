@@ -35,17 +35,17 @@ const BaseBarCharts = ({
   );
 
   // Calculate dynamic Y-axis range based on data
-  const revenues = chartData.map((d) => d.revenue);
-  const minRevenue = revenues.length > 0 ? Math.min(...revenues) : 0;
-  const maxRevenue = revenues.length > 0 ? Math.max(...revenues) : 1000;
+  const values = chartData.map((d) => d.value ?? d.revenue ?? 0);
+  const minValue = values.length > 0 ? Math.min(...values) : 0;
+  const maxValue = values.length > 0 ? Math.max(...values) : 1000;
 
   // Add 10% padding above and below the data range
-  const range = maxRevenue - minRevenue;
+  const range = maxValue - minValue;
   const padding =
-    range > 0 ? range * 0.1 : Math.max(Math.abs(minRevenue), maxRevenue) * 0.1;
+    range > 0 ? range * 0.1 : Math.max(Math.abs(minValue), maxValue) * 0.1;
   // Allow negative values - don't force minimum to 0
-  const yAxisMin = minRevenue - padding;
-  const yAxisMax = maxRevenue + padding;
+  const yAxisMin = minValue - padding;
+  const yAxisMax = maxValue + padding;
 
   // Determine the best unit for Y-axis labels based on data range
   const determineUnit = (value: number): { divisor: number; unit: string } => {
@@ -74,7 +74,10 @@ const BaseBarCharts = ({
   };
 
   const chartOptions: AgCartesianChartOptions = {
-    data: chartData.map((d) => ({ x: d.quarter, y: d.revenue })),
+    data: chartData.map((d) => ({
+      x: d.quarter,
+      y: d.value ?? d.revenue ?? 0,
+    })),
     series: [
       {
         type: 'bar',

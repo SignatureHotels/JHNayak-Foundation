@@ -29,7 +29,8 @@ export interface PriceChartData {
 
 export interface BarChartDataPoint {
   quarter: string;
-  revenue: number;
+  revenue?: number; // Keep generic property for compatibility
+  value?: number; // Generic property for any bar chart value
   label?: string;
 }
 

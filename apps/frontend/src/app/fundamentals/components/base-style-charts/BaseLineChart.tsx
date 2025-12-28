@@ -16,6 +16,8 @@ export interface BaseChartProps {
   yAxisDecimals?: number; // Number of decimal places for Y-axis labels (default: 0)
   showHeaderValues?: boolean; // Show price and percentage change in header (default: false)
   chartType?: 'area' | 'line';
+  forceAllXAxisTicks?: boolean;
+  xAxisLabelInterval?: number;
 }
 
 const BaseChart = ({
@@ -26,7 +28,9 @@ const BaseChart = ({
   showHeaderValues = false,
   xAxisLabelRotation = 0,
   chartType = 'area',
-}: BaseChartProps) => {
+  forceAllXAxisTicks = false,
+  xAxisLabelInterval = 1,
+}: BaseChartProps & { xAxisLabelRotation?: number }) => {
   const theme = useTheme();
   const styles = useBaseChartStyles();
   const { currentPrice, priceChange, chartData } = data;
@@ -192,7 +196,11 @@ const BaseChart = ({
           color: alpha(themeColors.white, 0.7),
           fontSize: chartFontSize,
           rotation: xAxisLabelRotation,
-          formatter: (params: { value: string }) => {
+          avoidCollisions: !forceAllXAxisTicks,
+          formatter: (params: { value: string; index: number }) => {
+            if (xAxisLabelInterval > 1 && params.index % xAxisLabelInterval !== 0) {
+              return '';
+            }
             // Hack: Add trailing spaces to the last label to visually shift it to the left
             // This prevents it from being cut off by the chart container right edge
             if (lastLabel && params.value === lastLabel) {
