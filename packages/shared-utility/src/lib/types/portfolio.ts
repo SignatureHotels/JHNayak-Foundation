@@ -343,9 +343,7 @@ export const PortfolioAiAnalysisSchema = {
   },
 } as const;
 
-export type PortfolioAiAnalysis = FromSchema<
-  typeof PortfolioAiAnalysisSchema
->;
+export type PortfolioAiAnalysis = FromSchema<typeof PortfolioAiAnalysisSchema>;
 
 export const PortfolioStocksEventsSchema = {
   type: 'object',
@@ -415,9 +413,7 @@ export const StockMetricsDetailsSchema = {
   },
 } as const;
 
-export type StockMetricsDetails = FromSchema<
-  typeof StockMetricsDetailsSchema
->;
+export type StockMetricsDetails = FromSchema<typeof StockMetricsDetailsSchema>;
 
 export const IndustryAverageMetricValuesSchema = {
   type: 'object',
@@ -524,3 +520,16 @@ export const PortfolioStockFlagSchema = {
 } as const;
 
 export type PortfolioStockFlag = FromSchema<typeof PortfolioStockFlagSchema>;
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+  hasNextPage: boolean;
+}
+
+export type PortfolioStocksMarketNewsPaginated =
+  PaginatedResponse<PortfolioStocksMarketNews>;
+export type PortfolioStocksMarketAlertsPaginated =
+  PaginatedResponse<PortfolioStocksMarketAlerts>;

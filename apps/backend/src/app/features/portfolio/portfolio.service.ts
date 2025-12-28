@@ -19,6 +19,7 @@ import {
   UpdatePortfolioStockQuantityRequest,
   UpdatePortfolioStockQuantityResponse,
   PortfolioStockFlag,
+  PaginatedResponse,
 } from '@ef-workspace/shared-utility';
 import {
   SCHEMA_NAMES,
@@ -34,7 +35,7 @@ export class PortfolioService {
   private readonly cache = new Map<string, { data: any; expiry: number }>();
   private readonly CACHE_TTL = 300000; // 5 minutes in milliseconds
 
-  constructor(private readonly queryEngine: QueryEngine) { }
+  constructor(private readonly queryEngine: QueryEngine) {}
 
   private checkPortfolioId(portfolioId: number) {
     if (!portfolioId) {
@@ -54,16 +55,41 @@ export class PortfolioService {
   }
 
   async getPortfolioNews(
-    portfolioId: number
-  ): Promise<PortfolioStocksMarketNews[]> {
+    portfolioId: number,
+    limit = 250,
+    offset = 0
+  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
     this.checkPortfolioId(portfolioId);
 
-    const portfolionews = await this.queryEngine
-      .executeSql<PortfolioStocksMarketNews>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-      )} WHERE portfolio_id = ${portfolioId}`;
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<PortfolioStocksMarketNews>`
+        SELECT * FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
+        )} 
+        WHERE portfolio_id = ${portfolioId} 
+        LIMIT ${limit} OFFSET ${offset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(*) as count FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
+        )} 
+        WHERE portfolio_id = ${portfolioId}
+      `,
+    ]);
 
-    return portfolionews.rows;
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    return {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
   }
 
   async getSectorWisePortfolioStocksAllocation(
@@ -73,24 +99,49 @@ export class PortfolioService {
 
     const sectorWisePortfolioStocksAllocation = await this.queryEngine
       .executeSql<PortfolioSectorWiseStocksAllocation>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-          .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
-      )} WHERE portfolio_id = ${portfolioId}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+        .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
+    )} WHERE portfolio_id = ${portfolioId}`;
 
     return sectorWisePortfolioStocksAllocation.rows;
   }
 
   async getPortfolioAlerts(
-    portfolioId: number
-  ): Promise<PortfolioStocksMarketAlerts[]> {
+    portfolioId: number,
+    limit = 250,
+    offset = 0
+  ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
     this.checkPortfolioId(portfolioId);
 
-    const portfolioAlerts = await this.queryEngine
-      .executeSql<PortfolioStocksMarketAlerts>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-      )} WHERE portfolio_id = ${portfolioId}`;
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
+        SELECT * FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+        )} 
+        WHERE portfolio_id = ${portfolioId} 
+        LIMIT ${limit} OFFSET ${offset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(*) as count FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+        )} 
+        WHERE portfolio_id = ${portfolioId}
+      `,
+    ]);
 
-    return portfolioAlerts.rows;
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    return {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
   }
 
   async getPortfolioUpcomingEarnings(
@@ -100,16 +151,15 @@ export class PortfolioService {
 
     const portfolioUpcomingEarnings = await this.queryEngine
       .executeSql<PortfolioStocksUpcomingEarnings>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-          .VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS
-      )} WHERE portfolio_id = ${portfolioId}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS
+    )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioUpcomingEarnings.rows;
   }
 
   async getPortfolioBenchmarkDrawdownValueTrend(
     portfolioId: number,
-    days: number = 90
+    days = 90
   ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
     this.checkPortfolioId(portfolioId);
 
@@ -126,9 +176,9 @@ export class PortfolioService {
 
     const portfolioBenchmarkDrawdown = await this.queryEngine
       .executeSql<PortfolioBenchmarkDrawdownValueTrend>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-          .VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
-      )} WHERE portfolio_id = ${portfolioId} AND valuation_date >= ${cutoffDateStr}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+        .VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
+    )} WHERE portfolio_id = ${portfolioId} AND valuation_date >= ${cutoffDateStr}`;
 
     this.cache.set(cacheKey, {
       data: portfolioBenchmarkDrawdown.rows,
@@ -145,21 +195,19 @@ export class PortfolioService {
 
     const portfolioStocksDetails = await this.queryEngine
       .executeSql<PortfolioStocksDetails>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
-      )} WHERE portfolio_id = ${portfolioId}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
+    )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioStocksDetails.rows;
   }
 
-  async getPortfolioSummary(
-    portfolioId: number
-  ): Promise<PortfolioSummary[]> {
+  async getPortfolioSummary(portfolioId: number): Promise<PortfolioSummary[]> {
     this.checkPortfolioId(portfolioId);
 
     const portfolioSummary = await this.queryEngine
       .executeSql<PortfolioSummary>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_SUMMARY
-      )} WHERE portfolio_id = ${portfolioId}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_SUMMARY
+    )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioSummary.rows;
   }
@@ -171,8 +219,8 @@ export class PortfolioService {
 
     const portfolioStocksEvents = await this.queryEngine
       .executeSql<PortfolioStocksEvents>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
-      )} WHERE portfolio_id = ${portfolioId}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
+    )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioStocksEvents.rows;
   }
@@ -184,8 +232,8 @@ export class PortfolioService {
 
     const portfolioAiAnalysis = await this.queryEngine
       .executeSql<PortfolioAiAnalysis>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
-      )} WHERE portfolio_id = ${portfolioId}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
+    )} WHERE portfolio_id = ${portfolioId}`;
 
     return portfolioAiAnalysis.rows;
   }
@@ -199,8 +247,8 @@ export class PortfolioService {
 
     const stocksMetricsDetails = await this.queryEngine
       .executeSql<StockMetricsDetails>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
-      )} WHERE stock_id = ${stockId}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
+    )} WHERE stock_id = ${stockId}`;
 
     return stocksMetricsDetails.rows;
   }
@@ -214,8 +262,8 @@ export class PortfolioService {
 
     const industryAverageMetrics = await this.queryEngine
       .executeSql<IndustryAverageMetricValues>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
-      )} WHERE sector = ${sector}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
+    )} WHERE sector = ${sector}`;
 
     return industryAverageMetrics.rows;
   }
@@ -226,7 +274,9 @@ export class PortfolioService {
     }
 
     const stockFlags = await this.queryEngine.executeSql<PortfolioStockFlag>`
-      SELECT * FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FLAGS)}
+      SELECT * FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FLAGS
+      )}
       WHERE stock_id = ${stockId}
     `;
 
@@ -260,7 +310,10 @@ export class PortfolioService {
       throw new BadRequestException('Stock ID is required');
     }
 
-    if (updateRequest.quantity === null || updateRequest.quantity === undefined) {
+    if (
+      updateRequest.quantity === null ||
+      updateRequest.quantity === undefined
+    ) {
       throw new BadRequestException('Quantity is required');
     }
 
@@ -326,11 +379,16 @@ export class PortfolioService {
     },
     quantity: number
   ): Promise<UpdatePortfolioStockQuantityResponse> {
-    const insertResult = await this.queryEngine.executeSql<UpdatePortfolioStockQuantityResponse>`
-      INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+    const insertResult = await this.queryEngine
+      .executeSql<UpdatePortfolioStockQuantityResponse>`
+      INSERT INTO ${sql.raw(
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+      )}
         (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, last_updated)
       VALUES
-        (${existing.portfolio_id}, ${existing.stock_id}, ${quantity}, ${existing.avg_buy_price}, ${existing.currency_code}, CURRENT_TIMESTAMP)
+        (${existing.portfolio_id}, ${existing.stock_id}, ${quantity}, ${
+      existing.avg_buy_price
+    }, ${existing.currency_code}, CURRENT_TIMESTAMP)
       RETURNING 
         portfolio_stock_id,
         portfolio_id,
@@ -368,7 +426,9 @@ export class PortfolioService {
       }
 
       throw new InternalServerErrorException(
-        `Database error: ${dbError.message || 'Unknown database error'} (Code: ${dbError.code})`
+        `Database error: ${
+          dbError.message || 'Unknown database error'
+        } (Code: ${dbError.code})`
       );
     }
 
@@ -395,7 +455,11 @@ export class PortfolioService {
       typeof error.cause === 'object' &&
       'code' in error.cause
     ) {
-      return error.cause as { code?: string; message?: string; detail?: string };
+      return error.cause as {
+        code?: string;
+        message?: string;
+        detail?: string;
+      };
     }
     return null;
   }
@@ -431,7 +495,11 @@ export class PortfolioService {
     } catch (retryError: unknown) {
       this.logger.error('Failed to fix sequence and retry:', retryError);
       throw new InternalServerErrorException(
-        `Duplicate key error: ${dbError.detail || dbError.message || 'The portfolio_stock_id sequence may be out of sync. Please sync the sequence with: SELECT setval(\'ingest_db.portfolio_stocks_portfolio_stock_id_seq\', (SELECT MAX(portfolio_stock_id) FROM ingest_db.portfolio_stocks));'}`
+        `Duplicate key error: ${
+          dbError.detail ||
+          dbError.message ||
+          "The portfolio_stock_id sequence may be out of sync. Please sync the sequence with: SELECT setval('ingest_db.portfolio_stocks_portfolio_stock_id_seq', (SELECT MAX(portfolio_stock_id) FROM ingest_db.portfolio_stocks));"
+        }`
       );
     }
   }
@@ -439,8 +507,12 @@ export class PortfolioService {
   private async syncPortfolioStockSequence(): Promise<void> {
     await this.queryEngine.executeSql`
       SELECT setval(
-        '${sql.raw(`${SCHEMA_NAMES.INGEST_DB}.portfolio_stocks_portfolio_stock_id_seq`)}',
-        COALESCE((SELECT MAX(portfolio_stock_id) FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}), 0) + 1,
+        '${sql.raw(
+          `${SCHEMA_NAMES.INGEST_DB}.portfolio_stocks_portfolio_stock_id_seq`
+        )}',
+        COALESCE((SELECT MAX(portfolio_stock_id) FROM ${sql.raw(
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+        )}), 0) + 1,
         false
       )
     `;

@@ -11,12 +11,26 @@ import { MailModule } from './mail/mail.module';
 import { ValuationModule } from './features/valuation/valuation.module';
 import { TranscriptsModule } from './features/transcripts/transcripts.module';
 import { AuthModule } from './features/auth/auth.module';
-
+import { Level } from 'pino';
+import { AppLoggerModule } from './common/logger/logger.module';
 import { ConfigModule } from '@nestjs/config';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    AppLoggerModule.forRootAsync({
+      useFactory: () => ({
+        appName: process.env.APP_NAME || 'Argus-Backend',
+        logLevel: (process.env.LOG_LEVEL as Level) || 'info',
+        logRequests: process.env.LOG_REQUESTS === 'true',
+        logHeaders: process.env.LOG_HEADERS === 'true',
+        enablePerformanceLogging:
+          process.env.ENABLE_PERFORMANCE_LOGGING === 'true',
+        slowRequestThreshold: process.env.SLOW_REQUEST_THRESHOLD
+          ? parseInt(process.env.SLOW_REQUEST_THRESHOLD)
+          : 5000,
+      }),
+    }),
     PortfolioModule,
     ChatroomListeningModule,
     FundamentalsModule,

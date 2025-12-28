@@ -29,20 +29,28 @@ export const portfolioQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioSectorWiseAllocation(apiClient, portfolioId),
   }),
-  news: (portfolioId: number) => ({
-    queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_NEWS(portfolioId),
+  news: (portfolioId: number, limit?: number, offset?: number) => ({
+    queryKey: [
+      ...PORTFOLIO_QUERY_KEYS.PORTFOLIO_NEWS(portfolioId),
+      limit,
+      offset,
+    ],
     queryFn: (apiClient: AxiosInstance) =>
-      getPortfolioNews(apiClient, portfolioId),
+      getPortfolioNews(apiClient, portfolioId, limit, offset),
   }),
   summary: (portfolioId: number) => ({
     queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_SUMMARY(portfolioId),
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioSummary(apiClient, portfolioId),
   }),
-  alerts: (portfolioId: number) => ({
-    queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_ALERTS(portfolioId),
+  alerts: (portfolioId: number, limit?: number, offset?: number) => ({
+    queryKey: [
+      ...PORTFOLIO_QUERY_KEYS.PORTFOLIO_ALERTS(portfolioId),
+      limit,
+      offset,
+    ],
     queryFn: (apiClient: AxiosInstance) =>
-      getPortfolioAlerts(apiClient, portfolioId),
+      getPortfolioAlerts(apiClient, portfolioId, limit, offset),
   }),
   upcomingEarnings: (portfolioId: number) => ({
     queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_UPCOMING_EARNINGS(portfolioId),
