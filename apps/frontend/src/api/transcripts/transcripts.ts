@@ -6,7 +6,7 @@ export const getTranscripts = async (
     ticker: string
 ) => {
     const { data } = await apiClient.get<CompanyTranscript[]>(
-        `/api/transcripts/${ticker}`
+        `/transcripts/${ticker}`
     );
     return data;
 };
@@ -16,7 +16,7 @@ export const getSignedAudioUrl = async (
     audioPath: string
 ) => {
     const { data } = await apiClient.get<{ audio_url: string }>(
-        `/api/transcripts/audio`,
+        `/transcripts/audio`,
         {
             params: { path: audioPath },
         }
@@ -32,7 +32,7 @@ export const getTranscriptContent = async (
     transcriptId?: number // Optional
 ) => {
     const { data } = await apiClient.get<CompanyTranscriptSection[]>(
-        `/api/transcripts/content`,
+        `/transcripts/content`,
         {
             params: { ticker, quarter, year, transcriptId },
         }

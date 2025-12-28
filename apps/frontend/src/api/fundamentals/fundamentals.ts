@@ -30,7 +30,7 @@ export const getStocksFundamentalsValuation = async (
   stockId: number
 ): Promise<StocksFundamentalsValuation[]> => {
   const response = await apiClient.get<StocksFundamentalsValuation[]>(
-    `/api/fundamentals/valuation/${stockId}`
+    `/fundamentals/valuation/${stockId}`
   );
   return response.data;
 };
@@ -40,7 +40,7 @@ export const getStocksFundamentalsCashflow = async (
   stockId: number
 ): Promise<StocksFundamentalsCashflow[]> => {
   const response = await apiClient.get<StocksFundamentalsCashflow[]>(
-    `/api/fundamentals/cashflow/${stockId}`
+    `/fundamentals/cashflow/${stockId}`
   );
   return response.data;
 };
@@ -50,7 +50,7 @@ export const getStocksFundamentalsMarginGrowth = async (
   stockId: number
 ): Promise<StocksFundamentalsMarginGrowth[]> => {
   const response = await apiClient.get<StocksFundamentalsMarginGrowth[]>(
-    `/api/fundamentals/margin-growth/${stockId}`
+    `/fundamentals/margin-growth/${stockId}`
   );
   return response.data;
 };
@@ -60,7 +60,7 @@ export const getStocksFundamentalsBalance = async (
   stockId: number
 ): Promise<StocksFundamentalsBalance[]> => {
   const response = await apiClient.get<StocksFundamentalsBalance[]>(
-    `/api/fundamentals/balance/${stockId}`
+    `/fundamentals/balance/${stockId}`
   );
   return response.data;
 };
@@ -70,7 +70,7 @@ export const getStocksPriceTrendAnalysis = async (
   stockId: number
 ): Promise<StocksPriceTrendAnalysis[]> => {
   const response = await apiClient.get<StocksPriceTrendAnalysis[]>(
-    `/api/fundamentals/price-trend-analysis/${stockId}`
+    `/fundamentals/price-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -80,7 +80,7 @@ export const getStocksValuationTrendAnalysis = async (
   stockId: number
 ): Promise<StocksValuationTrendAnalysis[]> => {
   const response = await apiClient.get<StocksValuationTrendAnalysis[]>(
-    `/api/fundamentals/valuation-trend-analysis/${stockId}`
+    `/fundamentals/valuation-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -90,7 +90,7 @@ export const getStocksRevenueTrendAnalysis = async (
   stockId: number
 ): Promise<StocksRevenueTrendAnalysis[]> => {
   const response = await apiClient.get<StocksRevenueTrendAnalysis[]>(
-    `/api/fundamentals/revenue-trend-analysis/${stockId}`
+    `/fundamentals/revenue-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -100,7 +100,7 @@ export const getStocksSharesOutstandingTrendAnalysis = async (
   stockId: number
 ): Promise<StocksSharesOutstandingTrendAnalysis[]> => {
   const response = await apiClient.get<StocksSharesOutstandingTrendAnalysis[]>(
-    `/api/fundamentals/shares-outstanding-trend-analysis/${stockId}`
+    `/fundamentals/shares-outstanding-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -111,7 +111,7 @@ export const getStocksRatiosTrendAnalysis = async (
   metricType?: string
 ): Promise<StocksRatiosTrendAnalysis[]> => {
   const response = await apiClient.get<StocksRatiosTrendAnalysis[]>(
-    `/api/fundamentals/ratios-trend-analysis/${stockId}`,
+    `/fundamentals/ratios-trend-analysis/${stockId}`,
     {
       params: metricType ? { metricType } : undefined,
     }
@@ -124,7 +124,7 @@ export const getStocksDividendTrendAnalysis = async (
   stockId: number
 ): Promise<StocksDividendTrendAnalysis[]> => {
   const response = await apiClient.get<StocksDividendTrendAnalysis[]>(
-    `/api/fundamentals/dividend-trend-analysis/${stockId}`
+    `/fundamentals/dividend-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -134,7 +134,7 @@ export const getStocksEarningsOutlook = async (
   stockId: number
 ): Promise<StocksEarningsOutlook[]> => {
   const response = await apiClient.get<StocksEarningsOutlook[]>(
-    `/api/fundamentals/earnings-outlook/${stockId}`
+    `/fundamentals/earnings-outlook/${stockId}`
   );
   return response.data;
 };
@@ -144,7 +144,7 @@ export const getCompanyInsiderTrading = async (
   stockId: number
 ): Promise<CompanyInsiderTrading[]> => {
   const response = await apiClient.get<CompanyInsiderTrading[]>(
-    `/api/fundamentals/insider-trading/${stockId}`
+    `/fundamentals/insider-trading/${stockId}`
   );
   return response.data;
 };
@@ -154,7 +154,7 @@ export const getCompanyProfile = async (
   stockId: number
 ): Promise<CompanyProfile | null> => {
   const response = await apiClient.get<CompanyProfile | null>(
-    `/api/fundamentals/company-profile/${stockId}`
+    `/fundamentals/company-profile/${stockId}`
   );
   return response.data;
 };
@@ -164,7 +164,7 @@ export const getStocksFundamentalsAiAnalysis = async (
   stockId: number
 ): Promise<StocksFundamentalsAiAnalysis[]> => {
   const response = await apiClient.get<StocksFundamentalsAiAnalysis[]>(
-    `/api/fundamentals/ai-analysis/${stockId}`
+    `/fundamentals/ai-analysis/${stockId}`
   );
   return response.data;
 };
@@ -175,7 +175,7 @@ export const getStocksPriceToEarningTrendAnalysis = async (
   metricType?: string
 ): Promise<StocksPriceToEarningTrendAnalysis[]> => {
   const response = await apiClient.get<StocksPriceToEarningTrendAnalysis[]>(
-    `/api/fundamentals/price-to-earning-trend-analysis/${stockId}`,
+    `/fundamentals/price-to-earning-trend-analysis/${stockId}`,
     {
       params: metricType ? { metricType } : undefined,
     }
@@ -188,7 +188,7 @@ export const getStocksRevenueBySegmentTrendAnalysis = async (
   stockId: number
 ): Promise<StocksRevenueBySegmentTrendAnalysis[]> => {
   const response = await apiClient.get<StocksRevenueBySegmentTrendAnalysis[]>(
-    `/api/fundamentals/revenue-by-segment-trend-analysis/${stockId}`
+    `/fundamentals/revenue-by-segment-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -199,7 +199,7 @@ export const getStocksFreeCashFlowTrendAnalysis = async (
   metricType?: string
 ): Promise<StocksFreeCashFlowTrendAnalysis[]> => {
   const response = await apiClient.get<StocksFreeCashFlowTrendAnalysis[]>(
-    `/api/fundamentals/free-cash-flow-trend-analysis/${stockId}`,
+    `/fundamentals/free-cash-flow-trend-analysis/${stockId}`,
     {
       params: metricType ? { metricType } : undefined,
     }
@@ -212,7 +212,7 @@ export const getStocksEbitdaTrendAnalysis = async (
   stockId: number
 ): Promise<StocksEbitdaTrendAnalysis[]> => {
   const response = await apiClient.get<StocksEbitdaTrendAnalysis[]>(
-    `/api/fundamentals/ebitda-trend-analysis/${stockId}`
+    `/fundamentals/ebitda-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -222,7 +222,7 @@ export const getStocksNetIncomeTrendAnalysis = async (
   stockId: number
 ): Promise<StocksNetIncomeTrendAnalysis[]> => {
   const response = await apiClient.get<StocksNetIncomeTrendAnalysis[]>(
-    `/api/fundamentals/net-income-trend-analysis/${stockId}`
+    `/fundamentals/net-income-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -232,7 +232,7 @@ export const getStocksEpsTrendAnalysis = async (
   stockId: number
 ): Promise<StocksEpsTrendAnalysis[]> => {
   const response = await apiClient.get<StocksEpsTrendAnalysis[]>(
-    `/api/fundamentals/eps-trend-analysis/${stockId}`
+    `/fundamentals/eps-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -242,7 +242,7 @@ export const getStocksCashDebtTrendAnalysis = async (
   stockId: number
 ): Promise<StocksCashDebtTrendAnalysis[]> => {
   const response = await apiClient.get<StocksCashDebtTrendAnalysis[]>(
-    `/api/fundamentals/cash-debt-trend-analysis/${stockId}`
+    `/fundamentals/cash-debt-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -252,7 +252,7 @@ export const getStocksReturnOfCapitalTrendAnalysis = async (
   stockId: number
 ): Promise<StocksReturnOfCapitalTrendAnalysis[]> => {
   const response = await apiClient.get<StocksReturnOfCapitalTrendAnalysis[]>(
-    `/api/fundamentals/return-of-capital-trend-analysis/${stockId}`
+    `/fundamentals/return-of-capital-trend-analysis/${stockId}`
   );
   return response.data;
 };
@@ -262,7 +262,7 @@ export const getStocksPriceDataLatest = async (
   stockId: number
 ): Promise<StocksPriceDataLatest | null> => {
   const response = await apiClient.get<StocksPriceDataLatest | null>(
-    `/api/fundamentals/price-data-latest/${stockId}`
+    `/fundamentals/price-data-latest/${stockId}`
   );
   return response.data;
 };

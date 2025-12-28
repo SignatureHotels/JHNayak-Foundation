@@ -14,7 +14,7 @@ export const useSignup = () => {
     const apiClient = useApiClient();
     return useMutation({
         mutationFn: async (data: SignupRequest) => {
-            const response = await apiClient.post<SignupResponse>('/api/auth/signup', data);
+            const response = await apiClient.post<SignupResponse>('/auth/signup', data);
             return response.data;
         },
     });
@@ -24,7 +24,7 @@ export const useLogin = () => {
     const apiClient = useApiClient();
     return useMutation({
         mutationFn: async (data: LoginRequest) => {
-            const response = await apiClient.post<LoginResponse>('/api/auth/login', data);
+            const response = await apiClient.post<LoginResponse>('/auth/login', data);
             return response.data;
         },
     });
@@ -34,7 +34,7 @@ export const useForgotPassword = () => {
     const apiClient = useApiClient();
     return useMutation({
         mutationFn: async (data: ForgotPasswordRequest) => {
-            const response = await apiClient.post<AuthResponse>('/api/auth/forgot-password', data);
+            const response = await apiClient.post<AuthResponse>('/auth/forgot-password', data);
             return response.data;
         },
     });
@@ -44,7 +44,7 @@ export const useResetPassword = () => {
     const apiClient = useApiClient();
     return useMutation({
         mutationFn: async (data: ResetPasswordRequest) => {
-            const response = await apiClient.post<AuthResponse>('/api/auth/reset-password', data);
+            const response = await apiClient.post<AuthResponse>('/auth/reset-password', data);
             return response.data;
         },
     });
@@ -62,7 +62,7 @@ export const useProfile = () => {
     return useQuery({
         queryKey: ['profile'],
         queryFn: async () => {
-            const response = await apiClient.get('/api/auth/profile');
+            const response = await apiClient.get('/auth/profile');
             return response.data;
         },
         retry: false,
@@ -73,7 +73,7 @@ export const useChangePassword = () => {
     const apiClient = useApiClient();
     return useMutation({
         mutationFn: async (data: any) => {
-            const response = await apiClient.post('/api/auth/change-password', data);
+            const response = await apiClient.post('/auth/change-password', data);
             return response.data;
         },
     });
