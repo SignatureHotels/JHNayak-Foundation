@@ -54,6 +54,10 @@ import {
   StocksFreeCashFlowMetricType,
   StocksPriceToEarningMetricType,
 } from '@ef-workspace/shared-utility';
+import {
+  transformHistoricalEodToFundamentalChart
+} from '../../utils/historical-eod-transform';
+import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 
 
 export type ChartType =
@@ -138,21 +142,21 @@ const chartConfigs: Record<ChartType, ChartConfig> = {
   },
   income: {
     label: COMPONENT_LABELS.NET_INCOME,
-    baseType: 'line',
+    baseType: 'bar',
     // defaultData: incomeChartData, // Commented out to use real API data
     defaultData: {
-      currentPrice: 0,
-      priceChange: 0,
+      currentValue: 0,
+      valueChange: 0,
       chartData: [],
     },
-    color: themeColors.red,
+    color: themeColors.lightBlue,
   },
   freeCashFlow: {
     label: COMPONENT_LABELS.FREE_CASH_FLOW,
-    baseType: 'line',
+    baseType: 'bar',
     defaultData: {
-      currentPrice: 0,
-      priceChange: 0,
+      currentValue: 0,
+      valueChange: 0,
       chartData: [],
     },
     color: themeColors.lightBlue,
@@ -263,7 +267,8 @@ const FundamentalChart = ({
   priceToEarningMetric,
 }: FundamentalChartProps) => {
   // Get stockId for API calls
-  const { stockId } = useStockFromTicker();
+  const { stockId: tickerStockId, ticker } = useStockFromTicker();
+  const stockId = tickerStockId;
 
   // Fetch API data only for the currently displayed chart
   const {
@@ -274,9 +279,9 @@ const FundamentalChart = ({
 
   const {
     data: priceApiData,
-    isLoading: isLoadingPrice,
+    isLoading: isLoadingPriceTrend,
     ref: priceRef,
-  } = useStocksPriceTrendAnalysis(stockId, chartType === 'price');
+  } = useStocksPriceTrendAnalysis(stockId, false);
 
   // Fetch latest price data for header values (current price and percentage change)
   const {
@@ -376,15 +381,26 @@ const FundamentalChart = ({
     return null;
   }, [chartType, valuationApiData, selectedPeriod]);
 
+  // Fetch Historical EOD data for Price Chart
+  const {
+    data: historicalPriceBySymbol,
+    isLoading: isLoadingHistoricalPrice,
+  } = useHistoricalPriceEod(
+    ticker ? [ticker] : [],
+    3650, // Fetch ~10 years to support "5 Years" filter
+    chartType === 'price' && !!ticker
+  );
+
   // Transform price API data to chart format
   const priceChartData = useMemo(() => {
-    if (chartType === 'price' && priceApiData) {
-      const transformedData = transformPriceChartData(
-        priceApiData,
+    if (chartType === 'price' && historicalPriceBySymbol && ticker) {
+      const eodData = historicalPriceBySymbol[ticker];
+      const transformedData = transformHistoricalEodToFundamentalChart(
+        eodData,
         selectedPeriod
       );
 
-      // Override header values with latest price data if available
+      // Override header values with latest price data if available (optional, but keep for consistency if desired)
       if (transformedData && priceDataLatest) {
         return {
           ...transformedData,
@@ -397,13 +413,41 @@ const FundamentalChart = ({
 
       return transformedData;
     }
+
+    // Fallback to old API logic if new one fails or during transition? 
+    // Commented out to enforce switch.
+    /*
+    if (chartType === 'price' && priceApiData) {
+      const transformedData = transformPriceChartData(
+        priceApiData,
+        selectedPeriod
+      );
+      // ...
+      return transformedData;
+    }
+    */
+
     return null;
-  }, [chartType, priceApiData, selectedPeriod, priceDataLatest]);
+  }, [chartType, historicalPriceBySymbol, ticker, selectedPeriod, priceDataLatest]);
 
   // Transform net income API data to chart format
   const netIncomeChartData = useMemo(() => {
     if (chartType === 'income' && netIncomeApiData) {
-      return transformNetIncomeChartData(netIncomeApiData, selectedPeriod);
+      const transformed = transformNetIncomeChartData(
+        netIncomeApiData,
+        selectedPeriod
+      );
+      if (transformed) {
+        return {
+          currentValue: transformed.currentPrice,
+          valueChange: transformed.priceChange,
+          chartData: transformed.chartData.map((d) => ({
+            quarter: d.month,
+            value: d.price,
+            label: d.month,
+          })),
+        };
+      }
     }
     return null;
   }, [chartType, netIncomeApiData, selectedPeriod]);
@@ -473,11 +517,22 @@ const FundamentalChart = ({
 
   const freeCashFlowChartData = useMemo(() => {
     if (chartType === 'freeCashFlow' && freeCashFlowApiData) {
-      return transformFreeCashFlowChartData(
+      const transformed = transformFreeCashFlowChartData(
         freeCashFlowApiData,
         selectedPeriod,
         freeCashFlowMetric
       );
+      if (transformed) {
+        return {
+          currentValue: transformed.currentPrice,
+          valueChange: transformed.priceChange,
+          chartData: transformed.chartData.map((d) => ({
+            quarter: d.month,
+            value: d.price,
+            label: d.month,
+          })),
+        };
+      }
     }
     return null;
   }, [chartType, freeCashFlowApiData, selectedPeriod, freeCashFlowMetric]);
@@ -581,12 +636,12 @@ const FundamentalChart = ({
   } else if (chartType === 'price') {
     rawData = priceChartData
       ? (priceChartData as PriceChartData)
-      : isLoadingPrice || isLoadingPriceLatest
+      : isLoadingHistoricalPrice || isLoadingPriceLatest
         ? config.defaultData
         : config.defaultData;
   } else if (chartType === 'income') {
     rawData = netIncomeChartData
-      ? (netIncomeChartData as PriceChartData)
+      ? (netIncomeChartData as BarChartData)
       : isLoadingNetIncome
         ? config.defaultData
         : config.defaultData;
@@ -634,7 +689,7 @@ const FundamentalChart = ({
         : config.defaultData;
   } else if (chartType === 'freeCashFlow') {
     rawData = freeCashFlowChartData
-      ? (freeCashFlowChartData as PriceChartData)
+      ? (freeCashFlowChartData as BarChartData)
       : isLoadingFreeCashFlow
         ? config.defaultData
         : config.defaultData;
@@ -661,14 +716,14 @@ const FundamentalChart = ({
       ? revenueBySegmentChartDataTransformed || rawData
       : (chartType === 'valuation' && valuationChartData && year) ||
         (chartType === 'price' && priceChartData && year) ||
-        (chartType === 'income' && netIncomeChartData && year) ||
         (chartType === 'eps' && epsChartData && year) ||
         (chartType === 'dividend' && dividendChartData && year) ||
-        (chartType === 'freeCashFlow' && freeCashFlowChartData && year) ||
         (chartType === 'priceToEarning' && priceToEarningChartData && year)
         ? filterChartDataByYearRange(rawData as PriceChartData, year)
         : (chartType === 'revenue' && revenueChartData && year) ||
-          (chartType === 'ebidta' && ebitdaChartData && year)
+          (chartType === 'ebidta' && ebitdaChartData && year) ||
+          (chartType === 'income' && netIncomeChartData && year) ||
+          (chartType === 'freeCashFlow' && freeCashFlowChartData && year)
           ? filterBarChartDataByYearRange(rawData as BarChartData, year)
           : (chartType === 'returnCapital' && returnOfCapitalChartData && year) ||
             (chartType === 'share' && sharesOutstandingChartData && year)
@@ -711,14 +766,12 @@ const FundamentalChart = ({
             data={finalChartData as PriceChartData}
             color={config.color}
             yAxisDecimals={
-              chartType === 'eps' || chartType === 'freeCashFlow'
-                ? 1
-                : chartType === 'priceToEarning' || chartType === 'dividend' || chartType === 'valuation'
-                  ? 2
-                  : 0
+              chartType === 'eps' ? 1 : chartType === 'priceToEarning' || chartType === 'dividend' || chartType === 'valuation' ? 2 : 0
             }
-
             showHeaderValues={chartType === 'price'}
+            forceAllXAxisTicks={chartType === 'price'}
+            xAxisLabelInterval={chartType === 'price' ? 2 : 1}
+            xAxisLabelRotation={chartType === 'price' ? -45 : 0}
           />
         );
       case 'bar':
