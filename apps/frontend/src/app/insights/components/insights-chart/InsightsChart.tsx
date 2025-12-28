@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Box, useTheme, alpha } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
@@ -75,10 +75,27 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   } = useRealtimePrices(symbols, symbols.length > 0 && isToday);
 
   /* ===================== HISTORICAL ===================== */
+  /* ===================== HISTORICAL ===================== */
+  const daysToFetch = useMemo(() => {
+    if (timeframe === 'today') return undefined;
+    const map: Record<Exclude<Timeframe, 'today'>, number> = {
+      '1m': 35,   // ~1 month + buffer
+      '6m': 185,  // ~6 months + buffer
+      '1y': 370,  // ~1 year + buffer
+      '5y': 1850, // ~5 years + buffer
+      '10y': 3700 // ~10 years + buffer
+    };
+    return map[timeframe];
+  }, [timeframe]);
+
   const startDate = useMemo(() => {
     if (timeframe === 'today') return undefined;
     const base = startOfDay(new Date());
+    // Use the exact days we decided to fetch (minus buffer logic if strict)
+    // or just reuse similar logic for the start date calculation
+    // Ideally startDate is just strictly based on the timeframe
     const map: Record<Exclude<Timeframe, 'today'>, number> = {
+      '1m': 30,
       '6m': 180,
       '1y': 365,
       '5y': 1825,
@@ -107,7 +124,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     isError: historicalError,
   } = useHistoricalPriceEod(
     historicalSymbols,
-    timeframe === 'today' ? undefined : 3650, // Fetch ample history
+    daysToFetch, // Pass dynamic days
     timeframe !== 'today' && historicalSymbols.length > 0
   );
 
@@ -149,6 +166,13 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     startDate,
     marketIndexTicker
   ]);
+
+  // Auto-switch to 1m if Today has no data (e.g. weekends/holidays)
+  useEffect(() => {
+    if (timeframe === 'today' && !priceLoading && chartPoints.length === 0) {
+      setTimeframe('1m');
+    }
+  }, [timeframe, priceLoading, chartPoints.length]);
 
   const isHistorical = timeframe !== 'today';
 

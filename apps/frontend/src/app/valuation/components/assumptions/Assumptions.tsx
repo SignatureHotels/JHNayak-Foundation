@@ -87,43 +87,51 @@ const Assumptions = ({ data, onAssumptionChange, onCalculate }: AssumptionsProps
                 </Typography>
               )}
             </Box>
-            <TextField
-              fullWidth
-              disabled={field.isReadOnly}
-              value={field.value}
-              onChange={(e) => {
-                const formatted = formatValue(field, e.target.value);
-                handleChange(index, formatted);
-              }}
-              sx={styles.textField}
-              placeholder={field.placeholder || ''}
-              slotProps={{
-                input: {
-                  startAdornment:
-                    field.type === 'currency' ? (
-                      <InputAdornment position="start">
-                        <Typography variant="body2" sx={styles.currencyPrefix}>$</Typography>
-                      </InputAdornment>
-                    ) : null,
-                  endAdornment: field.showValidation ? (
-                    <InputAdornment position="end">
-                      <Box sx={styles.validationIndicator}>
-                        <Box sx={styles.checkIcon}>
-                          <Icon
-                            path={COMPONENT_ICONS.CHECK}
-                            size={1}
-                            color={COMPONENT_COLORS.PRICE_POSITIVE}
-                          />
-                        </Box>
-                        {field.type === 'percentage' && (
-                          <Typography variant="body2" sx={styles.percentageSymbol}>%</Typography>
-                        )}
-                      </Box>
-                    </InputAdornment>
-                  ) : null,
-                },
-              }}
-            />
+            {
+              field.isReadOnly ? (
+                <Box sx={styles.readOnlyCard}>
+                  <Typography variant="body1" sx={styles.readOnlyCardValue}>
+                    {field.type === 'currency' && '$'}{field.value}
+                  </Typography>
+                </Box>
+              ) : (
+                <TextField
+                  fullWidth
+                  value={field.value}
+                  onChange={(e) => {
+                    const formatted = formatValue(field, e.target.value);
+                    handleChange(index, formatted);
+                  }}
+                  sx={styles.textField}
+                  placeholder={field.placeholder || ''}
+                  slotProps={{
+                    input: {
+                      startAdornment:
+                        field.type === 'currency' ? (
+                          <InputAdornment position="start">
+                            <Typography variant="body2" sx={styles.currencyPrefix}>$</Typography>
+                          </InputAdornment>
+                        ) : null,
+                      endAdornment: field.showValidation ? (
+                        <InputAdornment position="end">
+                          <Box sx={styles.validationIndicator}>
+                            <Box sx={styles.checkIcon}>
+                              <Icon
+                                path={COMPONENT_ICONS.CHECK}
+                                size={1}
+                                color={COMPONENT_COLORS.PRICE_POSITIVE}
+                              />
+                            </Box>
+                            {field.type === 'percentage' && (
+                              <Typography variant="body2" sx={styles.percentageSymbol}>%</Typography>
+                            )}
+                          </Box>
+                        </InputAdornment>
+                      ) : null,
+                    },
+                  }}
+                />
+              )}
           </Box>
         ))}
 
@@ -135,7 +143,7 @@ const Assumptions = ({ data, onAssumptionChange, onCalculate }: AssumptionsProps
           CALCULATE
         </Button>
       </Box>
-    </CardLayout>
+    </CardLayout >
   );
 };
 

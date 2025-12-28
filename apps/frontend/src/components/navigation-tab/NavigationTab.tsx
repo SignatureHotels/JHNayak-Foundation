@@ -18,7 +18,7 @@ const routes = [
   { path: '/portfolio', label: 'Portfolio' },
   { path: '/stock-analysis/insights', label: 'Stock Analysis' }, // Navigate directly to first tab
   { path: '/research-copilot', label: 'Research Copilot' },
-  { path: '/earnings', label: 'Earnings' },
+  // { path: '/earnings', label: 'Earnings' },
 ];
 
 const NavigationTab = () => {

@@ -10,11 +10,14 @@ import { AiIntegrationModule } from './features/ai-integration/ai-integration.mo
 import { MailModule } from './mail/mail.module';
 import { ValuationModule } from './features/valuation/valuation.module';
 import { TranscriptsModule } from './features/transcripts/transcripts.module';
+import { AuthModule } from './features/auth/auth.module';
 import { Level } from 'pino';
 import { AppLoggerModule } from './common/logger/logger.module';
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
     AppLoggerModule.forRootAsync({
       useFactory: () => ({
         appName: process.env.APP_NAME || 'Argus-Backend',
@@ -37,8 +40,9 @@ import { AppLoggerModule } from './common/logger/logger.module';
     MailModule,
     ValuationModule,
     TranscriptsModule,
+    AuthModule
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }

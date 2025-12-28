@@ -67,7 +67,7 @@ export class AiIntegrationService {
     async postChatSentiment(
         payload: ChatRequestPayload
     ): Promise<ChatResponse> {
-        const url = `${this.baseUrl}/chat/sentiment`;
+        const url = `${this.baseUrl}/rag/chat/sentiment`;
         try {
             const { data } = await firstValueFrom(
                 this.httpService.post<ChatResponse>(url, payload, { headers: this.getHeaders() })

@@ -6,3 +6,4 @@ export * from './insights';
 export * from './research-copilot';
 export * from './valuation';
 export * from './transcripts';
+export * from './auth';

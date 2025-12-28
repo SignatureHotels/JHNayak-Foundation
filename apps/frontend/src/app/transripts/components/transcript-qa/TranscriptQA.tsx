@@ -1,97 +1,136 @@
-import React, { useState } from 'react';
-import { Box, Typography, Accordion, AccordionSummary, AccordionDetails } from '@mui/material';
-import { mdiPlus, mdiClose } from '@mdi/js';
-import Icon from '@mdi/react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { Box, Typography } from '@mui/material';
+import { CompanyTranscriptSection } from '@ef-workspace/shared-utility';
 import { useTranscriptQAStyles } from './TranscriptQA.styles';
 import { COMPONENT_COLORS } from '../../utils/constants';
-import QAPlayer from './QAPlayer';
+import { useTranscriptAudio } from '../../../../api-hooks/transcripts/useTranscripts';
+import MediaPlayer from '../summary/MediaPlayer';
 
-interface QAItem {
-    id: number;
-    question: string;
-    answer: string;
-    duration: string;
-    timestamp: string;
+interface TranscriptQAProps {
+    sections: CompanyTranscriptSection[];
 }
 
-const MOCK_QA_DATA: QAItem[] = [
-    {
-        id: 1,
-        question: "Could you share the key highlights from this quarter’s financial performance?",
-        answer: "This quarter, we achieved strong revenue growth driven primarily by our cardiovascular and orthopedic product lines. We also improved operating efficiency, resulting in a healthier margin compared to last year.",
-        duration: "43:00",
-        timestamp: "Q&A 1 - 31 April 2025"
-    },
-    {
-        id: 2,
-        question: "What can you tell us about the newly launched cardiac stent and how it differs from previous models?",
-        answer: "Our new cardiac stent features improved biocompatibility and a more flexible design, allowing for easier deployment in complex vessels.",
-        duration: "45:15",
-        timestamp: "Q&A 2 - 31 April 2025"
-    },
-    {
-        id: 3,
-        question: "Are there any upcoming expansion plans in international markets?",
-        answer: "We are actively exploring opportunities in Southeast Asia and Latin America, where we see significant unmet demand for affordable medical devices.",
-        duration: "48:30",
-        timestamp: "Q&A 3 - 31 April 2025"
-    },
-    {
-        id: 4,
-        question: "How much is the company investing in R&D this year?",
-        answer: "We have allocated approximately 15% of our annual revenue to R&D to accelerate innovation in our pipeline.",
-        duration: "52:10",
-        timestamp: "Q&A 4 - 31 April 2025"
-    }
-];
-
-const TranscriptQA = () => {
+const TranscriptQA = ({ sections }: TranscriptQAProps) => {
     const styles = useTranscriptQAStyles();
-    const [expanded, setExpanded] = useState<number | false>(1);
 
-    const handleChange = (panel: number) => (event: React.SyntheticEvent, isExpanded: boolean) => {
-        setExpanded(isExpanded ? panel : false);
+    // Find the Q&A section
+    const qaSection = useMemo(() => {
+        return sections.find(s =>
+            s.section_title?.toLowerCase().includes('q&a') ||
+            s.audio_url?.toLowerCase().includes('qna')
+        );
+    }, [sections]);
+
+    // Audio State
+    const [isPlaying, setIsPlaying] = useState(false);
+    const [currentTime, setCurrentTime] = useState(0);
+    const [isDragging, setIsDragging] = useState(false);
+    const [shouldFetchAudio, setShouldFetchAudio] = useState(false);
+
+    const audioRef = useRef<HTMLAudioElement>(null);
+    const audioPath = qaSection?.audio_url || '';
+
+    const { data: audioData, isLoading: isAudioLoading } = useTranscriptAudio(
+        audioPath,
+        shouldFetchAudio
+    );
+
+    // Audio effects
+    useEffect(() => {
+        if (!audioRef.current) return;
+        if (isPlaying) {
+            audioRef.current.play().catch(() => setIsPlaying(false));
+        } else {
+            audioRef.current.pause();
+        }
+    }, [isPlaying]);
+
+    useEffect(() => {
+        if (audioData?.audio_url && audioRef.current && shouldFetchAudio) {
+            if (isPlaying) {
+                audioRef.current.play().catch(console.error);
+            }
+        }
+    }, [audioData, shouldFetchAudio, isPlaying]);
+
+    const handlePlayPause = () => {
+        if (!shouldFetchAudio) setShouldFetchAudio(true);
+        setIsPlaying(!isPlaying);
     };
+
+    const handleTimeChange = (newTime: number) => {
+        setCurrentTime(newTime);
+        if (audioRef.current) audioRef.current.currentTime = newTime;
+    };
+
+    const handleAudioTimeUpdate = () => {
+        if (audioRef.current && !isDragging) {
+            setCurrentTime(audioRef.current.currentTime);
+        }
+    };
+
+    const handleAudioEnded = () => {
+        setIsPlaying(false);
+        setCurrentTime(0);
+        if (audioRef.current) audioRef.current.currentTime = 0;
+    };
+
+    if (!qaSection) {
+        return (
+            <Box sx={styles.container}>
+                <Typography sx={{ color: COMPONENT_COLORS.TEXT_WHITE }}>
+                    No Q&A section found for this transcript.
+                </Typography>
+            </Box>
+        );
+    }
+
+    // Parsing duration from string "MM:SS" to seconds for the player? 
+    // The player calculates progress based on totalDuration.
+    // If the section doesn't have duration, we might default to 0. 
+    // Ideally we parse qaSection.duration
+    const parseDuration = (d?: string) => {
+        if (!d) return 0;
+        const [m, s] = d.split(':').map(Number);
+        return (m * 60) + s;
+    };
+
+    const totalDuration = parseDuration(qaSection.duration);
 
     return (
         <Box sx={styles.container}>
-            {MOCK_QA_DATA.map((item) => {
-                const isExpanded = expanded === item.id;
-                return (
-                    <Accordion
-                        key={item.id}
-                        expanded={isExpanded}
-                        onChange={handleChange(item.id)}
-                        sx={styles.accordion}
-                    >
-                        <AccordionSummary
-                            expandIcon={
-                                <Icon
-                                    path={isExpanded ? mdiClose : mdiPlus}
-                                    size={1}
-                                    color={COMPONENT_COLORS.TEXT_WHITE}
-                                />
-                            }
-                            sx={styles.summary}
-                        >
-                            <Typography sx={styles.questionText}>
-                                {item.id}. {item.question}
-                            </Typography>
-                        </AccordionSummary>
-                        <AccordionDetails sx={styles.details}>
-                            <QAPlayer duration={item.duration} />
+            {/* Audio Player at Top */}
+            <MediaPlayer
+                title={qaSection.section_title || 'Q&A Session'}
+                isPlaying={isPlaying}
+                currentTime={currentTime}
+                totalDuration={totalDuration}
+                duration={qaSection.duration || '0:00'}
+                isDragging={isDragging}
+                onPlayPause={handlePlayPause}
+                onTimeChange={handleTimeChange}
+                onDraggingChange={setIsDragging}
+                disabled={isAudioLoading && shouldFetchAudio && !audioData}
+            />
 
-                            <Typography sx={{ color: COMPONENT_COLORS.TEXT_WHITE, fontSize: '13px', fontWeight: 700, fontFamily: 'Inter' }}>
-                                {item.timestamp}
-                            </Typography>
+            {/* Audio Element */}
+            {audioData?.audio_url && (
+                <audio
+                    ref={audioRef}
+                    src={audioData.audio_url}
+                    onTimeUpdate={handleAudioTimeUpdate}
+                    onEnded={handleAudioEnded}
+                    preload="none"
+                    style={{ display: 'none' }}
+                />
+            )}
 
-                            <Typography sx={styles.answerText}>
-                                {item.answer}
-                            </Typography>
-                        </AccordionDetails>
-                    </Accordion>
-                );
-            })}
+            {/* Q&A Content */}
+            <Box sx={{ mt: 3, px: 2 }}>
+                <Typography variant="body1" sx={{ color: COMPONENT_COLORS.TEXT_WHITE, whiteSpace: 'pre-wrap' }}>
+                    {qaSection.content}
+                </Typography>
+            </Box>
         </Box>
     );
 };

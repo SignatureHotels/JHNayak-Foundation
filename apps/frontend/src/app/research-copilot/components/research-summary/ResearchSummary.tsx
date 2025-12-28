@@ -30,11 +30,6 @@ const ResearchSummary = ({ stockId, onExpand, isExpanded, onZoomIn, onZoomOut }:
   const { data: summaryData, isLoading: isLoadingSummary, isError: isErrorSummary } = useCompanyExecutiveSummary(stockId);
   const { data: suggestions, isLoading: isLoadingSuggestions } = usePromptSuggestions(stockId);
 
-  console.log('[ResearchSummary] stockId:', stockId);
-  console.log('[ResearchSummary] summaryData:', summaryData);
-  console.log('[ResearchSummary] isLoadingSummary:', isLoadingSummary);
-  console.log('[ResearchSummary] isErrorSummary:', isErrorSummary);
-  console.log('[ResearchSummary] suggestions:', suggestions);
 
   const executiveSummary = summaryData?.[0]; // Assuming we take the latest/first summary
   const aiSuggestion = suggestions?.[0];

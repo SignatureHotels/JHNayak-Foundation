@@ -20,7 +20,7 @@ export const getStocksIndicators = async (
   stockId: number
 ): Promise<StocksIndicators[]> => {
   const response = await apiClient.get<StocksIndicators[]>(
-    `/insights/stocks-indicators/${stockId}`
+    `/api/insights/stocks-indicators/${stockId}`
   );
   return response.data;
 };
@@ -30,7 +30,7 @@ export const getInstrumentPrices = async (
   instrumentId: number
 ): Promise<InstrumentPrices[]> => {
   const response = await apiClient.get<InstrumentPrices[]>(
-    `/insights/instrument-prices/${instrumentId}`
+    `/api/insights/instrument-prices/${instrumentId}`
   );
   return response.data;
 };
@@ -39,7 +39,7 @@ export const getForexRates = async (
   apiClient: AxiosInstance
 ): Promise<ForexRates[]> => {
   const response = await apiClient.get<ForexRates[]>(
-    `/insights/forex-rates`
+    `/api/insights/forex-rates`
   );
   return response.data;
 };
@@ -49,7 +49,7 @@ export const getBenchmarkHistory = async (
   benchmarkId: number
 ): Promise<BenchmarkHistory[]> => {
   const response = await apiClient.get<BenchmarkHistory[]>(
-    `/insights/benchmark-history/${benchmarkId}`
+    `/api/insights/benchmark-history/${benchmarkId}`
   );
   return response.data;
 };
@@ -58,7 +58,7 @@ export const getInstrumentCorrelationMatrixLatest = async (
   apiClient: AxiosInstance
 ): Promise<InstrumentCorrelationMatrixLatest[]> => {
   const response = await apiClient.get<InstrumentCorrelationMatrixLatest[]>(
-    `/insights/instrument-correlation-matrix-latest`
+    `/api/insights/instrument-correlation-matrix-latest`
   );
   return response.data;
 };
@@ -68,7 +68,7 @@ export const getStockVsBenchmarkVolatility = async (
   stockId: number
 ): Promise<StockVsBenchmarkVolatility[]> => {
   const response = await apiClient.get<StockVsBenchmarkVolatility[]>(
-    `/insights/stock-vs-benchmark-volatility/${stockId}`
+    `/api/insights/stock-vs-benchmark-volatility/${stockId}`
   );
   return response.data;
 };
@@ -78,7 +78,7 @@ export const getStocksUpcomingEvents = async (
   stockId: number
 ): Promise<StocksUpcomingEvents[]> => {
   const response = await apiClient.get<StocksUpcomingEvents[]>(
-    `/insights/stocks-upcoming-events/${stockId}`
+    `/api/insights/stocks-upcoming-events/${stockId}`
   );
   return response.data;
 };
@@ -88,7 +88,7 @@ export const getStocksDriverAnalysis = async (
   stockId: number
 ): Promise<StocksDriverAnalysis[]> => {
   const response = await apiClient.get<StocksDriverAnalysis[]>(
-    `/insights/stocks-driver-analysis/${stockId}`
+    `/api/insights/stocks-driver-analysis/${stockId}`
   );
   return response.data;
 };
@@ -98,7 +98,7 @@ export const getStocksInsightsAiSummary = async (
   stockId: number
 ): Promise<StocksInsightsAiSummary | null> => {
   const response = await apiClient.get<StocksInsightsAiSummary | null>(
-    `/insights/stocks-insights-ai-summary/${stockId}`
+    `/api/insights/stocks-insights-ai-summary/${stockId}`
   );
   return response.data;
 };
@@ -108,7 +108,7 @@ export const getStocksDetails = async (
   ticker: string
 ): Promise<StocksDetails | null> => {
   const response = await apiClient.get<StocksDetails | null>(
-    `/insights/stocks-details/${encodeURIComponent(ticker)}`
+    `/api/insights/stocks-details/${encodeURIComponent(ticker)}`
   );
   return response.data;
 };
@@ -118,7 +118,7 @@ export const getStocksEvents = async (
   stockId: number
 ): Promise<StocksEvents[]> => {
   const response = await apiClient.get<StocksEvents[]>(
-    `/insights/stocks-events/${stockId}`
+    `/api/insights/stocks-events/${stockId}`
   );
   return response.data;
 };
@@ -138,7 +138,7 @@ export const getStockChartMetadata = async (
   ticker: string
 ): Promise<StockChartMetadata | null> => {
   const response = await apiClient.get<StockChartMetadata | null>(
-    `/insights/stock-chart-metadata/${encodeURIComponent(ticker)}`
+    `/api/insights/stock-chart-metadata/${encodeURIComponent(ticker)}`
   );
   return response.data;
 };
@@ -165,7 +165,7 @@ export const getRealTimePrices = async (
   symbols: string[]
 ): Promise<Record<string, RealTimePriceRecord[]>> => {
   const response = await apiClient.get<Record<string, RealTimePriceRecord[]>>(
-    `/insights/realtime-price`,
+    `/api/insights/realtime-price`,
     {
       params: {
         symbols: symbols.join(','),
@@ -181,7 +181,7 @@ export const getHistoricalPriceEod = async (
   days?: number
 ): Promise<Record<string, HistoricalEodRecord[]>> => {
   const response = await apiClient.get<Record<string, HistoricalEodRecord[]>>(
-    `/insights/historical-price-eod`,
+    `/api/insights/historical-price-eod`,
     {
       params: {
         symbols: symbols.join(','),
@@ -198,7 +198,7 @@ export const getStocksPriceVolatility = async (
   period?: string
 ): Promise<StocksPriceVolatility[]> => {
   const response = await apiClient.get<StocksPriceVolatility[]>(
-    `/insights/stocks-price-volatility/${stockId}`,
+    `/api/insights/stocks-price-volatility/${stockId}`,
     {
       params: period ? { period } : undefined,
     }
@@ -212,7 +212,7 @@ export const getInstrumentPriceVolatility = async (
   period?: string
 ): Promise<InstrumentPriceVolatility[]> => {
   const response = await apiClient.get<InstrumentPriceVolatility[]>(
-    `/insights/instrument-price-volatility/${instrumentId}`,
+    `/api/insights/instrument-price-volatility/${instrumentId}`,
     {
       params: period ? { period } : undefined,
     }

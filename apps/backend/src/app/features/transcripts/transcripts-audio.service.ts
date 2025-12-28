@@ -1,5 +1,12 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
-import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import {
+    Injectable,
+    InternalServerErrorException,
+    Logger,
+} from '@nestjs/common';
+import {
+    GetSecretValueCommand,
+    SecretsManagerClient,
+} from '@aws-sdk/client-secrets-manager';
 import { getSignedUrl } from '@aws-sdk/cloudfront-signer';
 
 @Injectable()
@@ -11,7 +18,11 @@ export class TranscriptsAudioService {
     constructor() {
         const region = process.env.AWS_REGION || 'ap-south-1';
         this.secretsClient = new SecretsManagerClient({
-            region: region
+            region: region,
+            credentials: {
+                accessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
+                secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
+            },
         });
     }
 
@@ -39,7 +50,7 @@ export class TranscriptsAudioService {
 
         try {
             const command = new GetSecretValueCommand({
-                SecretId: secretName
+                SecretId: secretName,
             });
 
             const response = await this.secretsClient.send(command);
@@ -48,34 +59,136 @@ export class TranscriptsAudioService {
                 throw new Error('SecretString is empty');
             }
 
-            this.cachedPrivateKey = response.SecretString;
+            let privateKey = response.SecretString;
+
+            // Attempt to parse validation JSON if the secret is stored as a key/value pair
+            try {
+                const secretObj = JSON.parse(privateKey);
+                // Common keys for this specific secret based on logs
+                if (secretObj.cloudfront_private_key) {
+                    privateKey = secretObj.cloudfront_private_key;
+                } else if (secretObj.private_key) {
+                    privateKey = secretObj.private_key;
+                } else {
+                    // Fallback: pick the first value if it looks like a key
+                    const values = Object.values(secretObj);
+                    if (
+                        values.length > 0 &&
+                        typeof values[0] === 'string' &&
+                        values[0].includes('BEGIN')
+                    ) {
+                        privateKey = values[0] as string;
+                    }
+                }
+            } catch (e) {
+                // Not JSON, assume raw string
+            }
+
+            // Fix escaped newlines if present (common when copying from one line sources)
+            if (privateKey.includes('\\n')) {
+                privateKey = privateKey.replace(/\\n/g, '\n');
+            }
+
+            // CRITICAL FIX: If key has no newlines (single line) but looks like a PEM, format it.
+            if (!privateKey.includes('\n')) {
+                // 1. Remove standard headers/footers to get just the body
+                let body = privateKey
+                    .replace('-----BEGIN PRIVATE KEY-----', '')
+                    .replace('-----END PRIVATE KEY-----', '')
+                    .trim();
+
+                // 2. Remove any remaining spaces in the body
+                body = body.replace(/\s/g, '');
+
+                // 3. Chunk the body into 64-char lines
+                const chunkedBody = body.match(/.{1,64}/g)?.join('\n');
+
+                // 4. Reconstruct PEM
+                if (chunkedBody) {
+                    privateKey = `-----BEGIN PRIVATE KEY-----\n${chunkedBody}\n-----END PRIVATE KEY-----`;
+                    this.logger.log(
+                        '[Audio Debug] Automatically formatted single-line key to PEM.'
+                    );
+                }
+            }
+
+            // Check for legacy encryption headers which cause ERR_OSSL_UNSUPPORTED in Node 17+
+            if (privateKey.includes('ENCRYPTED')) {
+                this.logger.error(
+                    'CRITICAL: Private Key appears to be ENCRYPTED. Node.js (OpenSSL 3) may reject legacy ciphers. Please store the UNENCRYPTED private key in Secrets Manager.'
+                );
+            }
+
+            this.logger.log(
+                `[Audio Debug] Key Header: ${privateKey.substring(0, 40)}...`
+            );
+            this.logger.log(`[Audio Debug] Key Length: ${privateKey.length}`);
+            this.logger.log(
+                `[Audio Debug] Has Newlines? ${privateKey.includes('\n')}`
+            );
+            this.logger.log(
+                `[Audio Debug] Has Escaped Newlines? ${privateKey.includes('\\n')}`
+            );
+
+            this.cachedPrivateKey = privateKey;
             return this.cachedPrivateKey;
         } catch (error) {
-            this.logger.error('Failed to fetch private key from Secrets Manager', error);
-            throw new InternalServerErrorException('Failed to retrieve audio signing key');
+            this.logger.error(
+                'Failed to fetch private key from Secrets Manager',
+                error
+            );
+            throw new InternalServerErrorException(
+                'Failed to retrieve audio signing key'
+            );
         }
     }
 
+    private readonly S3_BASE_FOLDER = 'earnings_call_audio';
+
     /**
      * Generates a signed CloudFront URL for the requested audio file.
-     * @param ticker Stock ticker symbol (e.g., AAPL)
-     * @param quarter Quarter string (e.g., 2025-Q1)
+     * @param audioPath Relative path to the audio file (e.g., /JD/Q3_2025_QNA.mp3)
      * @returns Signed URL object
      */
-    async getSignedAudioUrl(ticker: string, quarter: string): Promise<{ audio_url: string }> {
+    async getSignedAudioUrl(audioPath: string): Promise<{ audio_url: string }> {
         try {
+            this.logger.log(
+                `[Audio Debug] Received request for audioPath: '${audioPath}'`
+            );
+
             const { cloudFrontDomain, keyPairId } = this.config;
 
             if (!cloudFrontDomain || !keyPairId) {
-                throw new InternalServerErrorException('Audio streaming configuration missing');
+                throw new InternalServerErrorException(
+                    'Audio streaming configuration missing'
+                );
             }
 
             const privateKey = await this.getPrivateKey();
 
-            // Construct the resource URL
-            // Assuming S3 structure is {ticker}/{quarter}.mp3 based on the python example
-            // s3_key = f"{stock}/{quarter}.mp3"
-            const resourceUrl = `${cloudFrontDomain}/${ticker}/${quarter}.mp3`;
+            // 1. Sanitize input: Remove leading slash if present to avoid double slashes
+            const cleanPath = audioPath.startsWith('/')
+                ? audioPath.slice(1)
+                : audioPath;
+
+            // 2. Ensure domain has protocol
+            let domain = cloudFrontDomain;
+            if (!domain.startsWith('http')) {
+                domain = `https://${domain}`;
+            }
+
+            // 3. Construct path
+            // Reverting strict prefixing to see if CloudFront Origin Path handles it
+            const finalKey = cleanPath;
+
+            // 4. Encode the path components
+            const encodedKey = finalKey
+                .split('/')
+                .map((segment) => encodeURIComponent(segment))
+                .join('/');
+
+            // 5. Construct the resource URL
+            const resourceUrl = `${domain}/${encodedKey}`;
 
             // Calculate expiry (e.g., 1 hour from now)
             const expiryDate = new Date();
@@ -88,10 +201,17 @@ export class TranscriptsAudioService {
                 dateLessThan: expiryDate.toISOString(),
             });
 
+            console.log(`[Audio Debug] Generated Signed URL: ${signedUrl}`);
+
             return { audio_url: signedUrl };
         } catch (error) {
-            this.logger.error(`Failed to generate signed URL for ${ticker} ${quarter}`, error);
-            throw new InternalServerErrorException('Failed to generate audio stream URL');
+            this.logger.error(
+                `Failed to generate signed URL for path: ${audioPath}`,
+                error
+            );
+            throw new InternalServerErrorException(
+                'Failed to generate audio stream URL'
+            );
         }
     }
 }

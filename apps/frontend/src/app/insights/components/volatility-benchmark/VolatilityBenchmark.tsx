@@ -129,9 +129,9 @@ const VolatilityBenchmark = ({ stockId }: VolatilityBenchmarkProps) => {
   return (
     <CardLayout variant="black" sx={styles.cardContainer}>
       <SectionHeader title={ChartLabels.VOLATILITY_VS_BENCHMARK} innerHeader />
-      <Typography variant="body2" sx={styles.description}>
+      {/* <Typography variant="body2" sx={styles.description}>
         {VOLATILITY_BENCHMARK_DESCRIPTION}
-      </Typography>
+      </Typography> */}
       <Box sx={styles.barsContainer}>
         {volatilityBenchmarkData.map((item) => (
           <BenchmarkBar key={item.name} item={item} />

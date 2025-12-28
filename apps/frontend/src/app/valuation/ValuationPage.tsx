@@ -4,12 +4,11 @@ import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import { ValuationHeader } from './components/valuation-header';
 import { useValuationPageStyles } from './ValuationPage.styles';
-import { earningsData as initialEarningsData, cashFlowData as initialCashFlowData } from './mock-data/assumptions';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 import { useEarningsProjection, useCashFlowProjection, useProjectionTable } from '../../api-hooks/valuation/useValuationProjection';
 import { AssumptionsData, ProjectionScenario } from './utils/types';
 import { COMPONENT_LABELS } from './utils/constants';
-import { defaultProjectionTableRequest } from './utils/default-table-params';
+import { defaultProjectionTableRequest, defaultEarningsAssumptions as initialEarningsData, defaultCashFlowAssumptions as initialCashFlowData } from './utils/default-table-params';
 import { ProjectionTableRequest } from '@ef-workspace/shared-utility';
 
 // Lazy load components
@@ -46,7 +45,10 @@ const ValuationPage = () => {
 
   // Projection Table Logic
   const [tableScenario, setTableScenario] = useState<ProjectionScenario>('Base');
+  // Actual params used for API call
   const [tableParams, setTableParams] = useState<ProjectionTableRequest>(defaultProjectionTableRequest);
+  // Draft params for UI editing
+  const [draftTableParams, setDraftTableParams] = useState<ProjectionTableRequest>(defaultProjectionTableRequest);
 
   const { data: tableResult, isLoading: isTableLoading } = useProjectionTable(tableParams);
 
@@ -54,6 +56,11 @@ const ValuationPage = () => {
   useEffect(() => {
     if (stockId && ticker) {
       setTableParams(prev => ({
+        ...prev,
+        stock_id: stockId,
+        ticker: ticker
+      }));
+      setDraftTableParams(prev => ({
         ...prev,
         stock_id: stockId,
         ticker: ticker
@@ -142,13 +149,19 @@ const ValuationPage = () => {
         // Update Read-only FCF Input
         newAssumptions[0] = { ...newAssumptions[0], value: fcf.toFixed(2) };
 
+        const growthVal = parseFloat(prev.assumptions[1].value);
+        const displayGrowth = (growthVal <= 1 && growthVal !== 0) ? growthVal * 100 : growthVal;
+
         return {
           ...prev,
           assumptions: newAssumptions,
           readOnlyMetrics: [
             { label: 'FCF/Shares (TTM)', value: `$${fcf.toFixed(2)}` },
             { label: 'Current Price', value: `$${price.toFixed(2)}` },
-            prev.readOnlyMetrics[2],
+            {
+              ...prev.readOnlyMetrics[2],
+              value: prev.assumptions[1].value ? `${Number(displayGrowth.toFixed(2))}%` : '-',
+            },
           ],
         };
       });
@@ -179,16 +192,26 @@ const ValuationPage = () => {
       setCashFlowAssumptions((prev) => {
         const newAssumptions = [...prev.assumptions];
         newAssumptions[index] = { ...newAssumptions[index], value };
+
+        const newReadOnlyMetrics = [...prev.readOnlyMetrics];
+        // Sync input FCF Growth (index 1) to Read-only Metric (index 2)
+        if (index === 1) {
+          const val = parseFloat(value);
+          const displayVal = (val <= 1 && val !== 0) ? (val * 100) : val;
+          newReadOnlyMetrics[2] = { ...newReadOnlyMetrics[2], value: value ? `${Number(displayVal.toFixed(2))}%` : '-' };
+        }
+
         return {
           ...prev,
           assumptions: newAssumptions,
+          readOnlyMetrics: newReadOnlyMetrics,
         };
       });
     }
   };
 
   const handleTableInputChange = (scenario: 'base_case' | 'bear_case' | 'bull_case', field: string, index: number, value: number) => {
-    setTableParams(prev => {
+    setDraftTableParams(prev => {
       const newScenarios = { ...prev.scenarios };
       const targetScenario = { ...newScenarios[scenario] };
 
@@ -214,7 +237,24 @@ const ValuationPage = () => {
     });
   };
 
+  const handleTableSubmit = () => {
+    setTableParams(draftTableParams);
+  };
+
   const currentAssumptionsData = activeMode === 'earnings' ? earningsAssumptions : cashFlowAssumptions;
+
+  // Determine user inputs for the active scenario to pass to table
+  const getActiveScenarioKey = (scenario: ProjectionScenario): 'base_case' | 'bear_case' | 'bull_case' => {
+    switch (scenario) {
+      case 'Bear': return 'bear_case';
+      case 'Bull': return 'bull_case';
+      default: return 'base_case';
+    }
+  };
+
+  const activeScenarioKey = getActiveScenarioKey(tableScenario);
+  const userInputs = draftTableParams.scenarios[activeScenarioKey];
+  const savedInputs = tableParams.scenarios[activeScenarioKey];
 
   return (
     <Box sx={styles.pageContainer}>
@@ -276,6 +316,9 @@ const ValuationPage = () => {
                 activeScenario={tableScenario}
                 onInputChange={handleTableInputChange}
                 isLoading={isTableLoading}
+                onSubmit={handleTableSubmit}
+                userInputs={userInputs}
+                savedInputs={savedInputs}
               />
             </Suspense>
           </Box>

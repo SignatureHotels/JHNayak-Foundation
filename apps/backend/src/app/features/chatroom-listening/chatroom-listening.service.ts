@@ -250,7 +250,7 @@ export class ChatroomListeningService {
 
     try {
       const response = await this.httpService.axiosRef.post(
-        `${baseUrl}/stock-metadata/metadata`,
+        `${baseUrl}/sentiment/stock-metadata/metadata`,
         {
           stock_id: String(stockId),
         }
