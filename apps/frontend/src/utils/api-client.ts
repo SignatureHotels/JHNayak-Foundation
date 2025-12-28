@@ -13,13 +13,6 @@ apiClient.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
-  // Deduplicate /api prefix if present in both baseURL and url
-  if (config.baseURL?.endsWith('/api') && config.url?.startsWith('/api/')) {
-    config.url = config.url.substring(4);
-  } else if (config.baseURL?.endsWith('/api') && config.url?.startsWith('api/')) {
-    config.url = config.url.substring(3);
-  }
-
   return config;
 });
 
