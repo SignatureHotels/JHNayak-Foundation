@@ -27,20 +27,24 @@ export const CHATROOM_LISTENING_QUERY_KEYS = {
     'word-cloud-metrics',
     stockId,
   ],
-  CHATROOM_STOCKS_ALERTS: (stockId: number) => [
+  CHATROOM_STOCKS_ALERTS: (stockId: number, limit?: number, offset?: number) => [
     'chatroom-listening',
     'stocks-alerts',
     stockId,
+    limit,
+    offset,
   ],
   CHATROOM_AI_CHAT_INTERACTIONS: (stockId: number) => [
     'chatroom-listening',
     'ai-chat-interactions',
     stockId,
   ],
-  CHATROOM_STOCKS_NEWS_CHAT: (stockId: number) => [
+  CHATROOM_STOCKS_NEWS_CHAT: (stockId: number, limit?: number, offset?: number) => [
     'chatroom-listening',
     'stocks-news-chat',
     stockId,
+    limit,
+    offset,
   ],
   CHATROOM_STOCKS_CHAT_SENTIMENTS: (
     stockId: number,

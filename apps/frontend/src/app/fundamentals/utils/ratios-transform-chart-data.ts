@@ -13,9 +13,9 @@ const sanitizeNumber = (value: unknown): number | null => {
 
 const sortPeriodLabel = (a: string, b: string) => {
   const parse = (label: string) => {
-    const q = label.match(/(\d{4})-Q(\d+)/);
+    const q = label.match(/(\d{4})-Q(\d+)/i);
     if (q) return { year: parseInt(q[1], 10), quarter: parseInt(q[2], 10) };
-    const y = label.match(/^(\d{4})$/);
+    const y = label.match(/^(?:FY\s*)?(\d{4})$/i);
     if (y) return { year: parseInt(y[1], 10), quarter: 0 };
     return { year: 0, quarter: 0 };
   };
@@ -27,8 +27,8 @@ const sortPeriodLabel = (a: string, b: string) => {
 const withinLastFiveYears = (label: string) => {
   const currentYear = new Date().getFullYear();
   const cutoff = currentYear - 5;
-  const q = label.match(/(\d{4})-Q\d+/);
-  const y = label.match(/^(\d{4})$/);
+  const q = label.match(/(\d{4})-Q\d+/i);
+  const y = label.match(/^(?:FY\s*)?(\d{4})$/i);
   const year = q ? parseInt(q[1], 10) : y ? parseInt(y[1], 10) : null;
   return year === null ? true : year >= cutoff;
 };
@@ -53,10 +53,10 @@ export const transformRatiosChartData = (
   // Only keep selected metric if provided
   const metricFiltered = selectedMetric
     ? filtered.filter(
-        (item) =>
-          (item.metric_type || '').toLowerCase() ===
-          selectedMetric.toLowerCase()
-      )
+      (item) =>
+        (item.metric_type || '').toLowerCase() ===
+        selectedMetric.toLowerCase()
+    )
     : filtered;
 
   const periodMap = new Map<string, { values: number[]; labels: string[] }>();
@@ -90,10 +90,10 @@ export const transformRatiosChartData = (
   const valueChange =
     chartData.length > 1
       ? (() => {
-          const prev = chartData[chartData.length - 2];
-          const prevVal = prev.values[0] || 0;
-          return prevVal !== 0 ? ((currentValue - prevVal) / prevVal) * 100 : 0;
-        })()
+        const prev = chartData[chartData.length - 2];
+        const prevVal = prev.values[0] || 0;
+        return prevVal !== 0 ? ((currentValue - prevVal) / prevVal) * 100 : 0;
+      })()
       : 0;
 
   return {

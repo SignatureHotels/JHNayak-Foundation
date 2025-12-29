@@ -5,6 +5,7 @@ import { LoadingFallbackComponents } from '../../components';
 import { useResearchCopilotPageStyles, LayoutMode } from './ResearchCopilotPage.styles';
 import { useResearchCopilotChat } from '../../api-hooks/research-copilot/useResearchCopilotChat';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useCompanyExecutiveSummary } from '../../api-hooks/research-copilot/useCompanyExecutiveSummary';
 import { useSearchParams } from 'react-router';
 
 // Lazy load main components
@@ -41,6 +42,10 @@ const ResearchCopilotPage = () => {
   // Lifted Chat State (for Report Generation)
   const { messages, sendMessage, isLoading } = useResearchCopilotChat('global', stockId);
 
+  // Fetch Executive Summary here to pass to Print and Email
+  const { data: summaryData } = useCompanyExecutiveSummary(stockId);
+  const executiveSummary = summaryData?.[0];
+
   const handleExpand = (panel: 'summary' | 'copilot') => {
     if (panel === 'summary') {
       setLayoutMode(layoutMode === 'summary-expanded' ? 'split' : 'summary-expanded');
@@ -76,8 +81,8 @@ const ResearchCopilotPage = () => {
       if (printRoot) {
         import('react-dom/client').then(({ createRoot }) => {
           const root = createRoot(printRoot);
-          // Render with current messages
-          root.render(<ResearchReportPrint messages={messages} />);
+          // Render with current messages and real executive summary
+          root.render(<ResearchReportPrint messages={messages} executiveSummary={executiveSummary} />);
 
           // 3. Wait slightly for render, then print
           setTimeout(() => {
@@ -119,6 +124,7 @@ const ResearchCopilotPage = () => {
                 onExpand={() => handleExpand('copilot')}
                 isExpanded={false} // Initially not expanded in on-page view
                 onDownload={handleDownloadReport}
+                executiveSummary={executiveSummary}
                 onZoomIn={handleZoomIn}
                 onZoomOut={handleZoomOut}
               />

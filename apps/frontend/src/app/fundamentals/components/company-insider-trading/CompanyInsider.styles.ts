@@ -15,6 +15,8 @@ export const useCompanyInsiderStyles = () => {
     content: {
       ...commonStyles.flexColumnGap(2),
       padding: theme.spacing(2),
+      flex: 1,
+      height: '100%',
       [theme.breakpoints.down('md')]: {
         padding: theme.spacing(1.5),
       },

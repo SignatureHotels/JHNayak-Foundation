@@ -21,6 +21,7 @@ const CopilotChatArea = ({ messages = [], isLoading }: CopilotChatAreaProps) => 
 
   // Helper to parse bold text (**text**)
   const renderFormattedText = (text: string) => {
+    if (!text) return null;
     const parts = text.split(/(\*\*.*?\*\*)/g);
     return parts.map((part, index) => {
       if (part.startsWith('**') && part.endsWith('**')) {
@@ -44,7 +45,8 @@ const CopilotChatArea = ({ messages = [], isLoading }: CopilotChatAreaProps) => 
     }
 
     // Parse AI response structure
-    const lines = msg.content.split('\n').filter((l) => l.trim());
+    const content = msg.content || '';
+    const lines = content.split('\n').filter((l) => l.trim());
     const points: { number: string; title: string; explanation: string }[] = [];
     let summary = '';
     let intro = '';
@@ -94,7 +96,7 @@ const CopilotChatArea = ({ messages = [], isLoading }: CopilotChatAreaProps) => 
     if (points.length === 0 && !summary && !intro) {
       return (
         <Typography variant="body1" sx={styles.promptText}>
-          {renderFormattedText(msg.content)}
+          {renderFormattedText(content)}
         </Typography>
       );
     }

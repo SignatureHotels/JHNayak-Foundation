@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, Button } from '@mui/material';
 import { useSearchParams } from 'react-router';
 import { CompanyTranscriptSection } from '@ef-workspace/shared-utility';
 import {
@@ -11,6 +11,8 @@ import { MediaPlayer, Tabs, SummaryContent } from './';
 import TranscriptQA from '../transcript-qa/TranscriptQA';
 import { useSummaryStyles } from './Summary.styles';
 import { formatTime } from '../../../../utils';
+import { generatePdfBlob } from '../../../../utils/pdf-generator';
+import { saveAs } from 'file-saver';
 import {
   useTranscriptAudio,
   useTranscriptContent,
@@ -136,7 +138,11 @@ const Summary = ({ selectedReport }: SummaryProps) => {
   const [isDragging, setIsDragging] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement>(null);
-  const audioPath = selectedReport?.audio_url || '';
+  const printRef = useRef<HTMLDivElement>(null);
+
+  // Disable audio for "Full Transcript" reports
+  const isFullTranscript = selectedReport?.title?.toLowerCase().includes('full transcript');
+  const audioPath = (!isFullTranscript && selectedReport?.audio_url) ? selectedReport.audio_url : '';
 
   const { data: audioData, isLoading: isAudioLoading } = useTranscriptAudio(
     audioPath,
@@ -242,6 +248,79 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     }
   };
 
+  const handleDownloadReport = async () => {
+    if (printRef.current) {
+      try {
+        // Clone the element to manipulate styles for PDF generation
+        const clone = printRef.current.cloneNode(true) as HTMLElement;
+
+        // Apply print-friendly styles to the clone
+        clone.style.height = 'auto';
+        clone.style.overflow = 'visible';
+        clone.style.position = 'absolute';
+        clone.style.top = '-9999px';
+        clone.style.left = '0';
+        clone.style.width = '210mm'; // A4 width
+        clone.style.padding = '20px'; // Small internal padding
+        clone.style.boxSizing = 'border-box';
+        clone.style.backgroundColor = '#ffffff';
+        clone.style.color = '#000000';
+
+        // Recursively enforce black text on all children
+        const elements = clone.querySelectorAll('*');
+        elements.forEach((el) => {
+          if (el instanceof HTMLElement) {
+            el.style.color = '#000000';
+          }
+        });
+
+        // Ensure bullets are visible (set bg to black)
+        const bullets = clone.querySelectorAll('[data-print-bullet="true"]');
+        bullets.forEach((el) => {
+          if (el instanceof HTMLElement) {
+            el.style.backgroundColor = '#000000';
+          }
+        });
+
+        // Hide elements marked for print-hidden (e.g. Media Player in Q&A)
+        const hiddenElements = clone.querySelectorAll('[data-print-hidden="true"]');
+        hiddenElements.forEach((el) => {
+          if (el instanceof HTMLElement) {
+            el.style.display = 'none';
+          }
+        });
+
+        document.body.appendChild(clone);
+
+        const blob = await generatePdfBlob(clone);
+        saveAs(blob, `${selectedReport?.title || 'Transcript'}.pdf`);
+
+        // Cleanup
+        document.body.removeChild(clone);
+      } catch (error) {
+        console.error('Error downloading report:', error);
+      }
+    }
+  };
+
+  const downloadButton = (
+    <Button
+      variant="outlined"
+      size="small"
+      onClick={handleDownloadReport}
+      sx={{
+        color: '#fff',
+        borderColor: 'rgba(255, 255, 255, 0.5)',
+        '&:hover': {
+          borderColor: '#fff',
+          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+        },
+      }}
+    >
+      Download Transcript
+    </Button>
+  );
+
   const handleTabClick = (tab: TabType) => {
     setActiveTab(tab);
   };
@@ -260,24 +339,31 @@ const Summary = ({ selectedReport }: SummaryProps) => {
 
   return (
     <Box sx={styles.container}>
-      <Tabs activeTab={activeTab} onTabClick={handleTabClick} />
+      <Tabs
+        activeTab={activeTab}
+        onTabClick={handleTabClick}
+        rightContent={downloadButton}
+      />
 
       {activeTab === 'summary' && (
         <>
-          <MediaPlayer
-            title={selectedReport.title}
-            isPlaying={isPlaying}
-            currentTime={currentTime}
-            totalDuration={finalDuration}
-            duration={displayDuration}
-            isDragging={isDragging}
-            onPlayPause={handlePlayPause}
-            onTimeChange={handleTimeChange}
-            onDraggingChange={setIsDragging}
-            disabled={isAudioLoading && !audioData} // Disable while first loading
-            playbackRate={playbackRate}
-            onPlaybackRateChange={setPlaybackRate}
-          />
+          {/* Only show media player if audio path is present */}
+          {audioPath && (
+            <MediaPlayer
+              title={selectedReport.title}
+              isPlaying={isPlaying}
+              currentTime={currentTime}
+              totalDuration={finalDuration}
+              duration={displayDuration}
+              isDragging={isDragging}
+              onPlayPause={handlePlayPause}
+              onTimeChange={handleTimeChange}
+              onDraggingChange={setIsDragging}
+              disabled={isAudioLoading && !audioData} // Disable while first loading
+              playbackRate={playbackRate}
+              onPlaybackRateChange={setPlaybackRate}
+            />
+          )}
           <Box sx={{ pb: 0, pt: 2 }}>
             <Typography
               variant="h6"
@@ -306,9 +392,13 @@ const Summary = ({ selectedReport }: SummaryProps) => {
       )}
 
       {activeTab === 'summary' ? (
-        <SummaryContent summary={summaryContent} activeTab={activeTab} />
+        <div ref={printRef} style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <SummaryContent summary={summaryContent} activeTab={activeTab} />
+        </div>
       ) : (
-        <TranscriptQA sections={transcriptContentData || []} />
+        <div ref={printRef} style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <TranscriptQA sections={transcriptContentData || []} />
+        </div>
       )}
     </Box>
   );

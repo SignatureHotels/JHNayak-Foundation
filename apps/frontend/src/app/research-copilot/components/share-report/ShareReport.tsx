@@ -14,7 +14,7 @@ import { ShareOptionCard } from './';
 import { useShareReportStyles } from './ShareReport.styles';
 import ShareEmailModal from '../download/ShareEmailModal';
 
-const ShareReport: React.FC<ShareReportProps> = ({ open, onClose, messages }) => {
+const ShareReport: React.FC<ShareReportProps> = ({ open, onClose, messages, executiveSummary }) => {
   const styles = useShareReportStyles();
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
 
@@ -74,6 +74,7 @@ const ShareReport: React.FC<ShareReportProps> = ({ open, onClose, messages }) =>
         open={isEmailModalOpen}
         onClose={() => setIsEmailModalOpen(false)}
         messages={messages}
+        executiveSummary={executiveSummary}
         onSuccess={() => {
           setIsEmailModalOpen(false); // Close modal first
           onClose(); // Then close parent

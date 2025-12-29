@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   Box,
   Dialog,
@@ -18,7 +18,7 @@ import { useActiveChartBoxStyles } from './ActiveChartBox.styles';
 import { themeColors } from '../../../../theme/palette';
 import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
 import { useFilteredSentiment } from '../../../../api-hooks/chatroom-listening/useFilteredSentiment';
-import { useEffect } from 'react';
+import { useChatroomStocksNewsChat } from '../../../../api-hooks/chatroom-listening/useChatroomStocksNewsChat';
 
 interface ActiveChartBoxProps {
   barFilterDate?: Date | null;
@@ -58,23 +58,54 @@ const ActiveChartBox = ({
     | null;
 
   const [filter, setFilter] = useState<FilterType>(null);
-  /* eslint-enable react-hooks/exhaustive-deps */
   const [dateRange, setDateRange] = useState<{
     start?: Date | null;
     end?: Date | null;
   }>({});
   const [isDateModalOpen, setDateModalOpen] = useState(false);
 
+  // Pagination hook for main News Chat feed
+  const {
+    data: newsChatData = [],
+    total: newsChatTotal,
+    isLoading: isNewsChatLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isInitialLoading
+  } = useChatroomStocksNewsChat(stockId);
+
+  const scrollFetchTriggeredRef = useRef(false);
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    // Only handle infinite scroll if we are NOT in a filtered view (bar filters or manual filters)
+    // Actually, we could support pagination for filtered views too if backend supported it.
+    // But for now, let's enable it whenever hasNextPage is true.
+    const target = event.currentTarget;
+    const distanceFromBottom =
+      target.scrollHeight - target.scrollTop - target.clientHeight;
+
+    if (
+      distanceFromBottom < 100 &&
+      hasNextPage &&
+      !isFetchingNextPage &&
+      !scrollFetchTriggeredRef.current
+    ) {
+      scrollFetchTriggeredRef.current = true;
+      fetchNextPage();
+    } else if (distanceFromBottom >= 150) {
+      scrollFetchTriggeredRef.current = false;
+    }
+  };
+
   // Initialize dateRange from startDate prop if provided on mount
   useEffect(() => {
     if (startDate) {
-      // If startDate is a valid date string
       const start = new Date(startDate);
       if (!isNaN(start.getTime())) {
         setDateRange({ start, end: new Date() });
       }
     } else {
-      // Default to last 7 days if no start date provided active chartbox should show something
       const end = new Date();
       const start = new Date();
       start.setDate(end.getDate() - 7);
@@ -90,7 +121,6 @@ const ActiveChartBox = ({
     const currentDate = new Date(dateRange.start);
     const stopDate = new Date(dateRange.end);
 
-    // Safety check
     let safetyCounter = 0;
     while (currentDate <= stopDate && safetyCounter < 366) {
       dateArray.push(new Date(currentDate).toISOString().split('T')[0]);
@@ -108,8 +138,6 @@ const ActiveChartBox = ({
     countries: activeFilters.countries
   } : undefined, [activeFilters]);
 
-  // Optimize fetching:
-  // 1. Fetch STATS (total counts) for the FULL range (without messages) -> Fast
   const { data: statsData, isLoading: isStatsLoading } = useFilteredSentiment(
     stockId,
     dates,
@@ -117,21 +145,12 @@ const ActiveChartBox = ({
     false // includeMessages = false
   );
 
-  // 2. Fetch MESSAGES for a RELEVANT subset -> Fast (avoids huge payload)
   const messageDates = useMemo(() => {
-    // If a specific bar is clicked, fetch messages for THAT date only
     if (barFilterDate) {
       return [new Date(barFilterDate).toISOString().split('T')[0]];
     }
 
-    // If specific date filter from modal is active, use that range (if small enough?)
-    // For now, if "Active Chatbox" is just following the global chart range (which can be 6 months),
-    // we limit to the recent 7 days to avoid freezing the browser.
-
-    // If dates array is small, just fetch everything
     if (dates.length <= 14) return dates;
-
-    // Otherwise, slice the last 7 days
     return dates.slice(dates.length - 7);
   }, [dates, barFilterDate]);
 
@@ -142,14 +161,11 @@ const ActiveChartBox = ({
     true // includeMessages = true
   );
 
-  // Combine loading states
   const isFilteredLoading = isStatsLoading || isMessagesLoading;
-  // Use statsData for totals, messagesData for content
-  const filteredApiData = messagesData; // Temporarily map for existing logic to work partially, but we'll override totals below
+  const filteredApiData = messagesData;
 
   const handleFilterSelect = useCallback(
     (value: string) => {
-      // Clear bar filter when manual filter is selected
       if (onClearBarFilter) {
         onClearBarFilter();
       }
@@ -182,21 +198,41 @@ const ActiveChartBox = ({
   );
 
   const displayedMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
-    // Priority: Use filtered API data if available (e.g. from date range selection), otherwise default to empty or what we had
+    // If ANY filter is active (bar filter, date filter, manual dropdown filter), use filteredApiData logic.
+    // Otherwise, use the paginated newsChatData.
+    const isAnyFilterActive = barFilterDate || barFilterType || filter ||
+      (activeFilters && (
+        activeFilters.countries.length > 0 ||
+        activeFilters.platforms.length > 0 ||
+        activeFilters.chatRooms.length > 0 ||
+        activeFilters.influencers.length > 0 ||
+        activeFilters.searchQuery ||
+        (activeFilters.searchTags && activeFilters.searchTags.length > 0)
+      ));
+
+    if (!isAnyFilterActive) {
+      // Map NewsChat to Sentiments type (same mapping as before, for compatibility)
+      return newsChatData.map(msg => ({
+        message_id: msg.message_id,
+        stock_id: stockId,
+        message_author: msg.username || 'Anonymous',
+        message_text: msg.message_text,
+        analyzed_at: msg.message_time,
+        source_name: msg.source,
+        count_likes: msg.likes_count,
+        count_dislikes: msg.dislikes_count,
+      } as ChatroomStocksChatSentiments));
+    }
+
     let items: ChatroomStocksChatSentiments[] = [];
 
     if (filteredApiData && filteredApiData.date_results) {
-      // Flatten messages from all date results
       filteredApiData.date_results.forEach(result => {
         if (result.messages) {
-          // Map FilteredSentimentMessage to ChatroomStocksChatSentiments (shared type)
-          // They are similar but we need to ensure compatibility
           const mappedMessages = result.messages.map(msg => ({
             ...msg,
-            stock_id: stockId, // Add missing stock_id if needed
-            source_url: msg.main_source_url, // Map main_source_url to source_url
-            // message_text is string | object in new type, strict string in old type?
-            // Old type expects string. If object, stringify it or take content.
+            stock_id: stockId,
+            source_url: msg.main_source_url,
             message_text: typeof msg.message_text === 'string' ? msg.message_text : JSON.stringify(msg.message_text)
           } as unknown as ChatroomStocksChatSentiments));
           items.push(...mappedMessages);
@@ -204,10 +240,8 @@ const ActiveChartBox = ({
       });
     }
 
-    // Sort by analyzed_at descending (newest first)
     items.sort((a, b) => new Date(b.analyzed_at || '').getTime() - new Date(a.analyzed_at || '').getTime());
 
-    // Priority 1: Apply Global filters (country, platform) AND (chatRooms OR influencers)
     if (activeFilters) {
       if (activeFilters.countries.length > 0) {
         items = items.filter((m) =>
@@ -215,10 +249,6 @@ const ActiveChartBox = ({
         );
       }
       if (activeFilters.platforms.length > 0) {
-        // Handle "Influencers" being in platforms?
-        // Note: activeFilters.platforms comes from ChatRoomFilters.tsx.
-        // It separates "Influencers" into the influencers array.
-        // So activeFilters.platforms only contains REAL platforms.
         items = items.filter((m) =>
           activeFilters.platforms.includes(m.platform || '')
         );
@@ -234,24 +264,18 @@ const ActiveChartBox = ({
               (m.source_url && m.source_url.includes(room)) ||
               (m.source_name && m.source_name.includes(room))
           );
-
           const infMatch = hasInfluencers && activeFilters.influencers.includes(m.message_author || '');
-
-          // Union Logic: Show message if it matches Source OR Author selection
           return roomMatch || infMatch;
         });
       }
     }
 
-    // Priority 2: Dedicated Search Filter
     if (activeFilters) {
       const { searchQuery, searchTags } = activeFilters;
 
-      // Filter by Search Query
       if (searchQuery) {
         const lowerQuery = searchQuery.toLowerCase();
         items = items.filter((m) => {
-          // Parse message text to check content
           let content = '';
           try {
             if (m.message_text) {
@@ -266,22 +290,15 @@ const ActiveChartBox = ({
           } catch {
             content = typeof m.message_text === 'string' ? m.message_text : '';
           }
-
           return content.toLowerCase().includes(lowerQuery) ||
             (m.message_author || '').toLowerCase().includes(lowerQuery);
         });
       }
 
-      // Filter by Search Tags (Treat as additional OR keywords or required if selected)
-      // Assumption: If tags are present, message must match at least one tag? 
-      // Or tags are just "quick searches"?
-      // Let's treat valid tags as required filters for now to narrow down results.
       if (searchTags && searchTags.length > 0) {
         items = items.filter(m => {
-          // Simplified check: Does messge contain any of the tags?
           let content = '';
           try {
-            // ... (same parsing logic, or we can pre-parse items map)
             if (m.message_text) {
               if (typeof m.message_text === 'object') {
                 const parsed = m.message_text as { text_en?: string; lang?: string; content?: string };
@@ -300,13 +317,10 @@ const ActiveChartBox = ({
       }
     }
 
-    // Priority 3: Bar filter (from SentimentChart bar clicks)
     if (barFilterDate && barFilterType) {
-      // Normalize bar filter date to start of day for comparison
       const filterDate = new Date(barFilterDate);
       filterDate.setHours(0, 0, 0, 0);
 
-      // Filter messages by date (same day) - use analyzed_at field
       items = items.filter((m) => {
         if (!m.analyzed_at) return false;
         const messageDate = new Date(m.analyzed_at);
@@ -314,25 +328,16 @@ const ActiveChartBox = ({
         return messageDate.getTime() === filterDate.getTime();
       });
 
-      // Filter and Sort by likes or dislikes based on filter type
       if (barFilterType === 'likes') {
-        items = items.filter(m => (m.count_likes || 0) > 0); // FILTER logic
+        items = items.filter(m => (m.count_likes || 0) > 0);
         items.sort((a, b) => (b.count_likes || 0) - (a.count_likes || 0));
       } else if (barFilterType === 'dislikes') {
-        items = items.filter(m => (m.count_dislikes || 0) > 0); // FILTER logic
+        items = items.filter(m => (m.count_dislikes || 0) > 0);
         items.sort((a, b) => (b.count_dislikes || 0) - (a.count_dislikes || 0));
-      } else if (barFilterType === 'all') {
-        // Show all messages for the date (already filtered by date above).
-        // Just sort by most relevant? or default sort (analyzed_at desc)?
-        // Default sort is already applied earlier (analyzed_at descending).
-        // Maybe sort by likes for 'all' too as a secondary? Or just keep time?
-        // Let's keep strict time sort for 'all' as it implies "show me everything".
       }
-
       return items;
     }
 
-    // Priority 4: Manual filter (dropdown selection - if used)
     if (filter === 'date' && dateRange.start && dateRange.end) {
       const start = dateRange.start.getTime();
       const end = dateRange.end.getTime();
@@ -343,7 +348,6 @@ const ActiveChartBox = ({
     }
 
     if (filter === 'sentiment-negative') {
-      // Filter by llm_sentiment_label for negative sentiments
       items = items.filter((m) => {
         const label = (m.llm_sentiment_label || '').toLowerCase();
         return label.includes('negative');
@@ -351,7 +355,6 @@ const ActiveChartBox = ({
     }
 
     if (filter === 'sentiment-positive') {
-      // Filter by llm_sentiment_label for positive sentiments
       items = items.filter((m) => {
         const label = (m.llm_sentiment_label || '').toLowerCase();
         return label.includes('positive');
@@ -371,14 +374,13 @@ const ActiveChartBox = ({
     }
 
     if (filter === 'reshares') {
-      // Use count_shares field
       items = items
         .filter((m) => (m.count_shares || 0) > 0)
         .sort((a, b) => (b.count_shares || 0) - (a.count_shares || 0));
     }
 
     return items;
-  }, [barFilterDate, barFilterType, filter, dateRange, activeFilters, filteredApiData]);
+  }, [barFilterDate, barFilterType, filter, dateRange, activeFilters, filteredApiData, newsChatData, stockId]);
 
   const handleDateApply = () => {
     if (!dateRange.start || !dateRange.end) return;
@@ -392,25 +394,38 @@ const ActiveChartBox = ({
     setDateModalOpen(false);
   };
 
-  // Calculate total messages from the statsData.date_results to respect the date filter
-  // The backend's root `total_messages` might return global count, so we sum the daily counts.
   const calculatedTotal = useMemo(() => {
+    // If no filter, show newsChatTotal. 
+    // Otherwise show total calculated from daily dates.
+    const isAnyFilterActive = barFilterDate || barFilterType || filter ||
+      (activeFilters && (
+        activeFilters.countries.length > 0 ||
+        activeFilters.platforms.length > 0 ||
+        activeFilters.chatRooms.length > 0 ||
+        activeFilters.influencers.length > 0 ||
+        activeFilters.searchQuery ||
+        (activeFilters.searchTags && activeFilters.searchTags.length > 0)
+      ));
+
+    if (!isAnyFilterActive) return newsChatTotal;
+
     if (!statsData || !statsData.date_results) return 0;
     return statsData.date_results.reduce((acc, curr) => acc + (curr.total_messages || 0), 0);
-  }, [statsData]);
+  }, [statsData, newsChatTotal, barFilterDate, barFilterType, filter, activeFilters]);
+
+  const isLoadingFinal = isInitialLoading || (isFilteredLoading && displayedMessages.length === 0);
 
   return (
     <CardLayout variant="black" sx={styles.container}>
       <ActiveChartBoxHeader
         totalComments={calculatedTotal}
-        // displayedCount={displayedMessages.length} // Removed to show the Total for the period, not just loaded/displayed count (which might be partial)
         onSelectFilter={handleFilterSelect}
         isBarFilterActive={!!(barFilterDate && barFilterType)}
         onClearBarFilter={onClearBarFilter}
       />
 
-      <Box sx={{ ...styles.contentContainer, minHeight: '400px' }}>
-        {isFilteredLoading ? (
+      <Box sx={{ ...styles.contentContainer, minHeight: '400px' }} onScroll={handleScroll}>
+        {isLoadingFinal ? (
           <Box sx={styles.loadingWrapper}>
             <CircularProgress
               size={40}
@@ -424,13 +439,22 @@ const ActiveChartBox = ({
         ) : displayedMessages.length === 0 ? (
           <Box sx={styles.emptyContainer}>No messages available</Box>
         ) : (
-          displayedMessages.map((message, index) => (
-            <ActiveChartBoxCard
-              key={message.message_id}
-              message={message}
-              isLast={index === displayedMessages.length - 1}
-            />
-          ))
+          <>
+            {displayedMessages.map((message, index) => (
+              <ActiveChartBoxCard
+                key={message.message_id}
+                message={message}
+                isLast={index === displayedMessages.length - 1}
+              />
+            ))}
+            {isFetchingNextPage && (
+              <Box sx={{ p: 2, textAlign: 'center' }}>
+                <Typography variant="body2" color="textSecondary">
+                  Loading more...
+                </Typography>
+              </Box>
+            )}
+          </>
         )}
       </Box>
 

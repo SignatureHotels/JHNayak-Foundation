@@ -6,9 +6,10 @@ import { useTabsStyles } from './Summary.styles';
 interface TabsProps {
   activeTab: TabType;
   onTabClick: (tab: TabType) => void;
+  rightContent?: React.ReactNode;
 }
 
-const Tabs = ({ activeTab, onTabClick }: TabsProps) => {
+const Tabs = ({ activeTab, onTabClick, rightContent }: TabsProps) => {
   const styles = useTabsStyles();
 
   return (
@@ -36,6 +37,7 @@ const Tabs = ({ activeTab, onTabClick }: TabsProps) => {
           {COMPONENT_LABELS.QA}
         </Typography>
       </Box>
+      {rightContent && <Box sx={{ ml: 'auto' }}>{rightContent}</Box>}
     </Box>
   );
 };

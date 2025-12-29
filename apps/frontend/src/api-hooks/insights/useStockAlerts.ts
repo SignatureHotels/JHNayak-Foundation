@@ -1,39 +1,44 @@
-import { PortfolioStocksMarketAlerts } from '@ef-workspace/shared-utility';
-import { usePortfolioAlerts } from '../portfolio/usePortfolioAlerts';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { PortfolioStocksMarketAlerts, PaginatedResponse } from '@ef-workspace/shared-utility';
+import { insightsQueries } from '../../api/insights';
+import { useApiClient } from '../../providers/ApiClientProvider';
 import { useMemo } from 'react';
 
-export const useStockAlerts = (stockId: number, enabled = true) => {
-  // Use portfolio alerts infinite hook (portfolioId=1)
-  // We fetch a larger batch (250) to increase chance of finding stock-specific alerts
-  const {
-    data,
-    isLoading,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isFetching,
-  } = usePortfolioAlerts(1, 250);
+export const useStockAlerts = (stockId: number, limit = 100, enabled = true) => {
+  const apiClient = useApiClient();
 
-  const allAlerts = useMemo(() => {
-    return data?.pages.flatMap((p) => p.data) || [];
+  const query = useInfiniteQuery<PaginatedResponse<PortfolioStocksMarketAlerts>>({
+    queryKey: ['insights', 'alerts', 'infinite', stockId, limit],
+    queryFn: ({ pageParam = 0 }) => {
+      if (!apiClient) {
+        throw new Error('API client cannot be empty');
+      }
+      return insightsQueries.stocksAlerts(stockId, limit, pageParam as number).queryFn(apiClient);
+    },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => {
+      if (!lastPage.hasNextPage) return undefined;
+      // Service returns 1-based page. Next offset = page * limit
+      return lastPage.page * limit;
+    },
+    enabled: !!stockId && !!apiClient && enabled,
+  });
+
+  const { data, isLoading, error, isFetching, fetchNextPage, hasNextPage, isFetchingNextPage } = query;
+
+  const alerts = useMemo<PortfolioStocksMarketAlerts[]>(() => {
+    if (!data) return [];
+    return data.pages.flatMap((page) => page.data).filter((alert) => alert.alert_type !== 'CHATROOM');
   }, [data]);
 
-  // Filter alerts by stockId
-  const stockAlerts = useMemo<PortfolioStocksMarketAlerts[]>(() => {
-    if (!allAlerts || !stockId) {
-      return [];
-    }
-    return allAlerts.filter((alert) => alert.stock_id === stockId);
-  }, [allAlerts, stockId]);
-
   return {
-    data: stockAlerts,
+    data: alerts,
     isLoading: enabled ? isLoading : false,
     error,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
     isFetching,
+    isInitialLoading: isLoading && !isFetchingNextPage,
   };
 };

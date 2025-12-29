@@ -769,9 +769,9 @@ const FundamentalChart = ({
               chartType === 'eps' ? 1 : chartType === 'priceToEarning' || chartType === 'dividend' || chartType === 'valuation' ? 2 : 0
             }
             showHeaderValues={chartType === 'price'}
-            forceAllXAxisTicks={chartType === 'price'}
-            xAxisLabelInterval={chartType === 'price' ? 2 : 1}
-            xAxisLabelRotation={chartType === 'price' ? -45 : 0}
+            forceAllXAxisTicks={['price', 'priceToEarning', 'eps', 'dividend'].includes(chartType)}
+            xAxisLabelInterval={chartType === 'price' && selectedPeriod === 'Quarterly' ? 2 : 1}
+            xAxisLabelRotation={['price', 'priceToEarning', 'eps', 'dividend'].includes(chartType) ? -45 : 0}
           />
         );
       case 'bar':

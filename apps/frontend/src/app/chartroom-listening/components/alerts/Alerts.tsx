@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Box } from '@mui/material';
+import { useMemo, useRef } from 'react';
+import { Box, Typography } from '@mui/material';
 import { useSearchParams } from 'react-router';
 import { CardLayout } from '../../../../components/card-layout';
 import AlertsHeader from './AlertsHeader';
@@ -7,7 +7,6 @@ import AlertsCard from './AlertsCard';
 import { useAlertsStyles } from './Alerts.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useChatroomStocksAlerts } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
-import { ChatroomStocksAlerts } from '@ef-workspace/shared-utility';
 
 const Alerts = () => {
   const styles = useAlertsStyles();
@@ -28,28 +27,57 @@ const Alerts = () => {
     return stock?.stock_id ?? 1; // Default to 1 if stock not found
   }, [ticker, portfolioStocks]);
 
-  // Fetch alerts from API
-  const { data: alerts = [], isLoading } = useChatroomStocksAlerts(stockId);
+  // Fetch alerts with infinite query
+  const {
+    data: alerts = [],
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isInitialLoading
+  } = useChatroomStocksAlerts(stockId);
 
-  // API returns alerts ordered by alert_date DESC, created_at DESC (newest first)
-  // Use data directly - newest alerts are already on top
-  const sortedAlerts = useMemo<ChatroomStocksAlerts[]>(() => {
-    return alerts;
-  }, [alerts]);
+  const scrollFetchTriggeredRef = useRef(false);
+
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const target = event.currentTarget;
+    const distanceFromBottom =
+      target.scrollHeight - target.scrollTop - target.clientHeight;
+
+    if (
+      distanceFromBottom < 100 &&
+      hasNextPage &&
+      !isFetchingNextPage &&
+      !scrollFetchTriggeredRef.current
+    ) {
+      scrollFetchTriggeredRef.current = true;
+      fetchNextPage();
+    } else if (distanceFromBottom >= 150) {
+      scrollFetchTriggeredRef.current = false;
+    }
+  };
 
   return (
     <CardLayout variant="black" sx={styles.container}>
       <AlertsHeader totalAlerts={alerts.length} />
 
-      <Box sx={styles.alertsContainer}>
-        {isLoading ? (
+      <Box sx={styles.alertsContainer} onScroll={handleScroll}>
+        {isInitialLoading ? (
           <Box sx={styles.loadingContainer}>Loading alerts...</Box>
-        ) : sortedAlerts.length === 0 ? (
+        ) : alerts.length === 0 ? (
           <Box sx={styles.emptyContainer}>No alerts available</Box>
         ) : (
-          sortedAlerts.map((alert) => (
-            <AlertsCard key={alert.alert_id} alert={alert} />
-          ))
+          <>
+            {alerts.map((alert) => (
+              <AlertsCard key={alert.alert_id} alert={alert} />
+            ))}
+            {isFetchingNextPage && (
+              <Box sx={{ p: 2, textAlign: 'center' }}>
+                <Typography variant="body2" color="textSecondary">
+                  Loading more...
+                </Typography>
+              </Box>
+            )}
+          </>
         )}
       </Box>
     </CardLayout>

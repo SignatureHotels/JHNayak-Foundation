@@ -14,6 +14,7 @@ export interface EventData {
   headline: string;
   date: string;
   time: string;
+  url?: string | null;
 }
 
 export interface EventItem {

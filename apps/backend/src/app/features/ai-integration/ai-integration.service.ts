@@ -29,7 +29,7 @@ export class AiIntegrationService {
     }
 
     async postGlobalChat(payload: ChatRequestPayload): Promise<ChatResponse> {
-        const url = `${this.baseUrl}/chat/global`;
+        const url = `${this.baseUrl}/rag/chat/global`;
         this.logger.log(`Calling Endpoint: ${url} with payload: ${JSON.stringify(payload)}`);
         try {
             const { data } = await firstValueFrom(
@@ -49,7 +49,7 @@ export class AiIntegrationService {
         stockId: number,
         payload: ChatRequestPayload
     ): Promise<ChatResponse> {
-        const url = `${this.baseUrl}/chat/stock/${stockId}`;
+        const url = `${this.baseUrl}/rag/chat/stock`;
         try {
             const { data } = await firstValueFrom(
                 this.httpService.post<ChatResponse>(url, payload, { headers: this.getHeaders() })

@@ -1,14 +1,27 @@
-import { Box, Typography } from '@mui/material';
+
 import { researchSummaryData } from '../../dummy-data/research-data';
-import { ChatMessage } from '@ef-workspace/shared-utility';
+import { ChatMessage, CompanyExecutiveSummary } from '@ef-workspace/shared-utility';
 import { COMPONENT_LABELS } from '../../utils/constants';
+import { formatCurrency } from '../../../../utils';
 
 interface ResearchReportPrintProps {
     messages: ChatMessage[];
+    executiveSummary?: CompanyExecutiveSummary;
 }
 
-const ResearchReportPrint = ({ messages }: ResearchReportPrintProps) => {
-    const { executiveSummary, aiSuggestion } = researchSummaryData;
+const ResearchReportPrint = ({ messages, executiveSummary }: ResearchReportPrintProps) => {
+    // Fallback to dummy if real data isn't provided (or handle empty)
+    const displaySummary = executiveSummary ? {
+        description: executiveSummary.narrative,
+        metrics: [
+            { label: 'Total revenue', value: formatCurrency(executiveSummary.total_revenue || 0) },
+            { label: 'Gross profit', value: formatCurrency(executiveSummary.gross_profit || 0) },
+            { label: 'Operating income', value: formatCurrency(executiveSummary.operating_income || 0) },
+            { label: 'Net income (profit after tax)', value: formatCurrency(executiveSummary.net_income || 0) },
+        ]
+    } : researchSummaryData.executiveSummary;
+
+    // const { executiveSummary, aiSuggestion } = researchSummaryData;
 
     const styles = {
         container: {
@@ -91,13 +104,13 @@ const ResearchReportPrint = ({ messages }: ResearchReportPrintProps) => {
             <div style={styles.section}>
                 <div style={styles.sectionTitle}>{COMPONENT_LABELS.EXECUTIVE_SUMMARY}</div>
                 <ul style={styles.list}>
-                    {executiveSummary.metrics.map((metric, index) => (
+                    {displaySummary.metrics.map((metric, index) => (
                         <li key={index} style={styles.listItem}>
                             <strong>{metric.label}:</strong> {metric.value}
                         </li>
                     ))}
                 </ul>
-                <div style={styles.paragraph}>{executiveSummary.description}</div>
+                <div style={styles.paragraph}>{displaySummary.description}</div>
 
 
             </div>

@@ -13,6 +13,9 @@ import {
   StocksEvents,
   StocksPriceVolatility,
   StocksPriceDataHistory,
+  PaginatedResponse,
+  PortfolioStocksMarketAlerts,
+  PortfolioStocksMarketNews,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -543,6 +546,83 @@ export class InsightsService {
       } ${whereClause} ORDER BY calc_date DESC, period`;
 
     return result.rows;
+  }
+  async getStocksAlerts(
+    stockId: number,
+    limit = 250,
+    offset = 0
+  ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
+    this.checkStockId(stockId);
+
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
+        SELECT * FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+      )} 
+        WHERE stock_id = ${stockId} 
+        ORDER BY alert_date DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(*) as count FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+      )} 
+        WHERE stock_id = ${stockId}
+      `,
+    ]);
+
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    return {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
+  }
+
+  async getStocksNews(
+    stockId: number,
+    limit = 250,
+    offset = 0
+  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
+    this.checkStockId(stockId);
+
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<PortfolioStocksMarketNews>`
+        SELECT * FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
+      )} 
+        WHERE stock_id = ${stockId} 
+        ORDER BY published_date DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(*) as count FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
+      )} 
+        WHERE stock_id = ${stockId}
+      `,
+    ]);
+
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    return {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
   }
 }
 
