@@ -1,16 +1,48 @@
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, CircularProgress } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
-import { companyInsiderTradingData } from '../../mock-data/company-insider-trading-data';
 import {
   formatCurrency,
   formatNumber,
   formatCurrencyCompact,
 } from '../../../../utils';
+import { useCompanyInsiderTrading } from '../../../../api-hooks/fundamentals/useCompanyInsiderTrading';
+import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
+import { formatShortDate } from '../../../../utils/formater/formatDate';
 import { useCompanyInsiderStyles } from './CompanyInsider.styles';
 
 const CompanyInsider = () => {
   const styles = useCompanyInsiderStyles();
-  const { transactions } = companyInsiderTradingData;
+  const { stockId } = useStockFromTicker();
+  const { data: transactions, isLoading } = useCompanyInsiderTrading(stockId);
+  // Remove mock data usage
+  // const { transactions } = companyInsiderTradingData;
+
+  if (isLoading) {
+    return (
+      <CardLayout variant="black" sx={styles.container}>
+        <Box sx={{ ...styles.content, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '200px' }}>
+          <CircularProgress color="inherit" />
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  if (!transactions || transactions.length === 0) {
+    return (
+      <CardLayout variant="black" sx={styles.container}>
+        <Box sx={styles.content}>
+          <Typography variant="h5" sx={styles.title}>
+            Company Insider Trading
+          </Typography>
+          <Box sx={{ p: 2, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+            <Typography variant="body2" color="textSecondary">
+              No insider trading data available.
+            </Typography>
+          </Box>
+        </Box>
+      </CardLayout>
+    );
+  }
 
   return (
     <CardLayout variant="black" sx={styles.container}>
@@ -45,31 +77,31 @@ const CompanyInsider = () => {
             {transactions.map((transaction, index) => (
               <Box key={index} component="tr">
                 <Box component="td" sx={styles.tableCell}>
-                  {transaction.name}
+                  {transaction.insider_name || '-'}
                 </Box>
                 <Box component="td" sx={styles.tableCell}>
-                  {transaction.date}
+                  {transaction.trade_date ? formatShortDate(transaction.trade_date) : '-'}
                 </Box>
                 <Box component="td" sx={styles.tableCell}>
                   <Typography
                     variant="body2"
                     sx={
-                      transaction.type === 'Buy'
+                      (transaction.trade_type || '').toLowerCase() === 'buy'
                         ? styles.typeBuy
                         : styles.typeSale
                     }
                   >
-                    {transaction.type}
+                    {transaction.trade_type || '-'}
                   </Typography>
                 </Box>
                 <Box component="td" sx={styles.tableCell}>
-                  {formatCurrency(transaction.price, 2)}
+                  {transaction.price ? formatCurrency(transaction.price, 2) : '-'}
                 </Box>
                 <Box component="td" sx={styles.tableCell}>
-                  {formatNumber(transaction.transacted)}
+                  {transaction.quantity ? formatNumber(transaction.quantity) : '-'}
                 </Box>
                 <Box component="td" sx={styles.tableCell}>
-                  {formatCurrencyCompact(transaction.value)}
+                  {transaction.value ? formatCurrencyCompact(transaction.value) : '-'}
                 </Box>
               </Box>
             ))}

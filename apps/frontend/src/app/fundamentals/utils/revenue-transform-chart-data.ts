@@ -100,7 +100,7 @@ export const transformRevenueChartData = (
           typeof latest.revenue === 'number'
             ? latest.revenue
             : parseFloat(String(latest.revenue || 0)) || 0;
-        
+
         // Use period_label directly on X-axis (e.g., "2024-Q1")
         return { quarter: periodLabel, revenue };
       })
@@ -130,14 +130,14 @@ export const transformRevenueChartData = (
     const valueChange =
       chartData.length > 1
         ? (() => {
-            const previousValue =
-              typeof chartData[chartData.length - 2].revenue === 'number'
-                ? chartData[chartData.length - 2].revenue
-                : parseFloat(String(chartData[chartData.length - 2].revenue)) || 0;
-            return previousValue !== 0
-              ? ((currentValue - previousValue) / previousValue) * 100
-              : 0;
-          })()
+          const previousValue =
+            typeof chartData[chartData.length - 2].revenue === 'number'
+              ? chartData[chartData.length - 2].revenue
+              : parseFloat(String(chartData[chartData.length - 2].revenue)) || 0;
+          return previousValue !== 0
+            ? ((currentValue - previousValue) / previousValue) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentValue, valueChange, chartData };
@@ -199,14 +199,14 @@ export const transformRevenueChartData = (
     const valueChange =
       chartData.length > 1
         ? (() => {
-            const previousValue =
-              typeof chartData[chartData.length - 2].revenue === 'number'
-                ? chartData[chartData.length - 2].revenue
-                : parseFloat(String(chartData[chartData.length - 2].revenue)) || 0;
-            return previousValue !== 0
-              ? ((currentValue - previousValue) / previousValue) * 100
-              : 0;
-          })()
+          const previousValue =
+            typeof chartData[chartData.length - 2].revenue === 'number'
+              ? chartData[chartData.length - 2].revenue
+              : parseFloat(String(chartData[chartData.length - 2].revenue)) || 0;
+          return previousValue !== 0
+            ? ((currentValue - previousValue) / previousValue) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentValue, valueChange, chartData };

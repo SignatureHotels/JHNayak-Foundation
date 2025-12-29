@@ -64,9 +64,21 @@ export const transformHistoricalEodToFundamentalChart = (
     }
 
     // Ensure chronological order
+    // Ensure chronological order with robust parsing
     chartData.sort((a, b) => {
-        // Basic alphanumeric sort works for "2024-Q1" and "2024"
-        return a.month.localeCompare(b.month);
+        const parse = (label: string) => {
+            const q = label.match(/(\d{4})-Q(\d+)/);
+            if (q) return { year: parseInt(q[1], 10), quarter: parseInt(q[2], 10) };
+            const y = label.match(/^(\d{4})$/);
+            if (y) return { year: parseInt(y[1], 10), quarter: 0 };
+            return { year: 0, quarter: 0 };
+        };
+
+        const pa = parse(a.month);
+        const pb = parse(b.month);
+
+        if (pa.year !== pb.year) return pa.year - pb.year;
+        return pa.quarter - pb.quarter;
     });
 
     return {

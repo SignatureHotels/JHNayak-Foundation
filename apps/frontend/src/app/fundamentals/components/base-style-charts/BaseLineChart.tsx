@@ -18,6 +18,7 @@ export interface BaseChartProps {
   chartType?: 'area' | 'line';
   forceAllXAxisTicks?: boolean;
   xAxisLabelInterval?: number;
+  xAxisLabelRotation?: number;
 }
 
 const BaseChart = ({
@@ -30,7 +31,7 @@ const BaseChart = ({
   chartType = 'area',
   forceAllXAxisTicks = false,
   xAxisLabelInterval = 1,
-}: BaseChartProps & { xAxisLabelRotation?: number }) => {
+}: BaseChartProps) => {
   const theme = useTheme();
   const styles = useBaseChartStyles();
   const { currentPrice, priceChange, chartData } = data;
