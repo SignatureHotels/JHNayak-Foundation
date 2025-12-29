@@ -1,6 +1,7 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import {
   GetSecretValueCommand,
+  GetSecretValueCommandOutput,
   SecretsManagerClient,
 } from '@aws-sdk/client-secrets-manager';
 import { getSignedUrl } from '@aws-sdk/cloudfront-signer';
@@ -53,7 +54,18 @@ export class TranscriptsAudioService {
         `[Audio Debug] Getting private key from Secrets Manager: ${secretName}`
       );
 
-      const response = await this.secretsClient.send(command);
+      let response: GetSecretValueCommandOutput;
+
+      try {
+        response = await this.secretsClient.send(command);
+      } catch (error) {
+        this.logger.error(
+          `[Audio Debug] Error getting private key from Secrets Manager: ${error}`
+        );
+        throw new InternalServerErrorException(
+          'Failed to retrieve audio signing key'
+        );
+      }
 
       this.logger.log(
         `[Audio Debug] Response from Secrets Manager: ${response}`
