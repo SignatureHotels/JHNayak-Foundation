@@ -4,7 +4,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
 import { EventCard } from './';
 import { useEventsStyles } from './Events.styles';
-import { usePortfolioNews } from '../../../../api-hooks/portfolio/usePortfolioNews';
+import { useStockNews } from '../../../../api-hooks/insights/useStockNews';
 import { EventData } from '../../utils/types';
 import { useMemo, useRef, useEffect } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -15,35 +15,12 @@ interface EventsProps {
 
 const Events = ({ stockId }: EventsProps) => {
   const styles = useEventsStyles();
-  // Using portfolio news (portfolioId = 1) and filtering by stockId
-  // Note: This only shows news for stocks in portfolio 1. For all events for a stock,
-  // consider using useStocksEvents(stockId) instead.
 
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    usePortfolioNews(1);
-
-  // Flatten
-  const allNews = useMemo(() => {
-    return data?.pages.flatMap((page) => page.data) || [];
-  }, [data]);
+  const { data: news = [], isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useStockNews(stockId);
 
   const filteredNews: EventData[] = useMemo(() => {
-    return allNews
-      .filter((item) => {
-        // Filter by stockId - only show items matching this stock
-        if (!stockId) return false;
-        return item.stock_id === stockId;
-      })
-      .sort((a, b) => {
-        // Sort by published_date descending (newest first)
-        const dateA = a.published_date
-          ? new Date(a.published_date).getTime()
-          : 0;
-        const dateB = b.published_date
-          ? new Date(b.published_date).getTime()
-          : 0;
-        return dateB - dateA;
-      })
+    return news
       .map((item) => {
         const dt = item.published_date ? new Date(item.published_date) : null;
         const dateString =
@@ -60,9 +37,10 @@ const Events = ({ stockId }: EventsProps) => {
           headline: item.headline || item.description || '',
           date: dateString,
           time: timeString,
+          url: item.url,
         };
       });
-  }, [allNews, stockId]);
+  }, [news]);
 
   const parentRef = useRef<HTMLDivElement>(null);
 

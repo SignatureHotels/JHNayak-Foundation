@@ -8,6 +8,7 @@ import {
   ChatroomAiChatInteractions,
   ChatroomStocksNewsChat,
   ChatroomStocksChatSentiments,
+  PaginatedResponse,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -125,20 +126,51 @@ export class ChatroomListeningService {
   }
 
   async getChatroomStocksAlerts(
-    stockId: number
-  ): Promise<ChatroomStocksAlerts[]> {
+    stockId: number,
+    limit = 250,
+    offset = 0
+  ): Promise<PaginatedResponse<ChatroomStocksAlerts>> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
-    const alerts = await this.queryEngine
-      .executeSql<ChatroomStocksAlerts>`SELECT * FROM ${sql.raw(
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<ChatroomStocksAlerts>`
+        SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_ALERTS
       )} 
-      WHERE stock_id = ${stockId} 
-      ORDER BY alert_date DESC, created_at DESC`;
+        WHERE stock_id = ${stockId} AND alert_type = 'CHATROOM'
+        ORDER BY 
+          CASE 
+            WHEN severity = 'HIGH' THEN 1 
+            WHEN severity = 'MEDIUM' THEN 2 
+            WHEN severity = 'LOW' THEN 3 
+            ELSE 4 
+          END,
+          alert_date DESC, created_at DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(*) as count FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_ALERTS
+      )} 
+        WHERE stock_id = ${stockId} AND alert_type = 'CHATROOM'
+      `,
+    ]);
 
-    return alerts.rows;
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    return {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
   }
 
   async getChatroomAiChatInteractions(
@@ -159,20 +191,44 @@ export class ChatroomListeningService {
   }
 
   async getChatroomStocksNewsChat(
-    stockId: number
-  ): Promise<ChatroomStocksNewsChat[]> {
+    stockId: number,
+    limit = 250,
+    offset = 0
+  ): Promise<PaginatedResponse<ChatroomStocksNewsChat>> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
-    const newsChat = await this.queryEngine
-      .executeSql<ChatroomStocksNewsChat>`SELECT * FROM ${sql.raw(
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<ChatroomStocksNewsChat>`
+        SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_CHAT
       )} 
-      WHERE stock_id = ${stockId} 
-      ORDER BY message_time DESC`;
+        WHERE stock_id = ${stockId} 
+        ORDER BY message_time DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(*) as count FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_CHAT
+      )} 
+        WHERE stock_id = ${stockId}
+      `,
+    ]);
 
-    return newsChat.rows;
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    return {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
   }
 
   async getChatroomStocksChatSentiments(

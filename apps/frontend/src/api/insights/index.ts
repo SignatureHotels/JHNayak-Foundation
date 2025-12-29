@@ -16,6 +16,8 @@ import {
   getHistoricalPriceEod,
   getStocksPriceVolatility,
   getInstrumentPriceVolatility,
+  getStocksAlerts,
+  getStocksNews,
 } from './insights';
 import { INSIGHTS_QUERY_KEYS } from './query-constants';
 
@@ -102,6 +104,16 @@ export const insightsQueries = {
     ),
     queryFn: (apiClient: AxiosInstance) =>
       getInstrumentPriceVolatility(apiClient, instrumentId, period),
+  }),
+  stocksAlerts: (stockId: number, limit?: number, offset?: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCKS_ALERTS(stockId, limit, offset),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksAlerts(apiClient, stockId, limit, offset),
+  }),
+  stocksNews: (stockId: number, limit?: number, offset?: number) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCKS_NEWS(stockId, limit, offset),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksNews(apiClient, stockId, limit, offset),
   }),
 };
 

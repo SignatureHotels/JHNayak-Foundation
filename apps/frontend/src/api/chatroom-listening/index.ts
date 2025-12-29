@@ -47,10 +47,14 @@ export const chatroomListeningQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getStocksWordCloudMetrics(apiClient, stockId),
   }),
-  stocksAlerts: (stockId: number) => ({
-    queryKey: CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_ALERTS(stockId),
+  stocksAlerts: (stockId: number, limit?: number, offset?: number) => ({
+    queryKey: CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_ALERTS(
+      stockId,
+      limit,
+      offset
+    ),
     queryFn: (apiClient: AxiosInstance) =>
-      getChatroomStocksAlerts(apiClient, stockId),
+      getChatroomStocksAlerts(apiClient, stockId, limit, offset),
   }),
   aiChatInteractions: (stockId: number) => ({
     queryKey:
@@ -58,10 +62,14 @@ export const chatroomListeningQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getChatroomAiChatInteractions(apiClient, stockId),
   }),
-  stocksNewsChat: (stockId: number) => ({
-    queryKey: CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_NEWS_CHAT(stockId),
+  stocksNewsChat: (stockId: number, limit?: number, offset?: number) => ({
+    queryKey: CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_NEWS_CHAT(
+      stockId,
+      limit,
+      offset
+    ),
     queryFn: (apiClient: AxiosInstance) =>
-      getChatroomStocksNewsChat(apiClient, stockId),
+      getChatroomStocksNewsChat(apiClient, stockId, limit, offset),
   }),
   stocksChatSentiments: (
     stockId: number,

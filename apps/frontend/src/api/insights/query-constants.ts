@@ -78,10 +78,24 @@ export const INSIGHTS_QUERY_KEYS = {
     instrumentId: number,
     period?: string
   ) => [
+      'insights',
+      'instrument-price-volatility',
+      instrumentId,
+      period || 'all',
+    ],
+  STOCKS_ALERTS: (stockId: number, limit?: number, offset?: number) => [
     'insights',
-    'instrument-price-volatility',
-    instrumentId,
-    period || 'all',
+    'stocks-alerts',
+    stockId,
+    limit,
+    offset,
+  ],
+  STOCKS_NEWS: (stockId: number, limit?: number, offset?: number) => [
+    'insights',
+    'stocks-news',
+    stockId,
+    limit,
+    offset,
   ],
 };
 

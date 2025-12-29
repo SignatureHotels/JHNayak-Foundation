@@ -13,6 +13,9 @@ import {
   StocksEvents,
   StocksPriceVolatility,
   InstrumentPriceVolatility,
+  PaginatedResponse,
+  PortfolioStocksMarketAlerts,
+  PortfolioStocksMarketNews,
 } from '@ef-workspace/shared-utility';
 
 export const getStocksIndicators = async (
@@ -220,3 +223,30 @@ export const getInstrumentPriceVolatility = async (
   return response.data;
 };
 
+export const getStocksAlerts = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  limit?: number,
+  offset?: number
+): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> => {
+  const response = await apiClient.get<
+    PaginatedResponse<PortfolioStocksMarketAlerts>
+  >(`/insights/alerts/${stockId}`, {
+    params: { limit, offset },
+  });
+  return response.data;
+};
+
+export const getStocksNews = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  limit?: number,
+  offset?: number
+): Promise<PaginatedResponse<PortfolioStocksMarketNews>> => {
+  const response = await apiClient.get<
+    PaginatedResponse<PortfolioStocksMarketNews>
+  >(`/insights/news/${stockId}`, {
+    params: { limit, offset },
+  });
+  return response.data;
+};

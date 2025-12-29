@@ -8,6 +8,7 @@ import {
   ChatroomAiChatInteractions,
   ChatroomStocksNewsChat,
   ChatroomStocksChatSentiments,
+  PaginatedResponse,
 } from '@ef-workspace/shared-utility';
 
 export interface FilteredSentimentMessage {
@@ -164,10 +165,15 @@ export const getStocksWordCloudMetrics = async (
 
 export const getChatroomStocksAlerts = async (
   apiClient: AxiosInstance,
-  stockId: number
-): Promise<ChatroomStocksAlerts[]> => {
-  const response = await apiClient.get<ChatroomStocksAlerts[]>(
-    `/chatroom-listening/stocks-alerts/${stockId}`
+  stockId: number,
+  limit?: number,
+  offset?: number
+): Promise<PaginatedResponse<ChatroomStocksAlerts>> => {
+  const response = await apiClient.get<PaginatedResponse<ChatroomStocksAlerts>>(
+    `/chatroom-listening/stocks-alerts/${stockId}`,
+    {
+      params: { limit, offset },
+    }
   );
   return response.data;
 };
@@ -184,10 +190,15 @@ export const getChatroomAiChatInteractions = async (
 
 export const getChatroomStocksNewsChat = async (
   apiClient: AxiosInstance,
-  stockId: number
-): Promise<ChatroomStocksNewsChat[]> => {
-  const response = await apiClient.get<ChatroomStocksNewsChat[]>(
-    `/chatroom-listening/stocks-news-chat/${stockId}`
+  stockId: number,
+  limit?: number,
+  offset?: number
+): Promise<PaginatedResponse<ChatroomStocksNewsChat>> => {
+  const response = await apiClient.get<PaginatedResponse<ChatroomStocksNewsChat>>(
+    `/chatroom-listening/stocks-news-chat/${stockId}`,
+    {
+      params: { limit, offset },
+    }
   );
   return response.data;
 };

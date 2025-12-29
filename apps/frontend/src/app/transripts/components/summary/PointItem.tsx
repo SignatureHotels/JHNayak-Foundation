@@ -10,7 +10,7 @@ const PointItem = ({ point }: PointItemProps) => {
 
   return (
     <Box sx={styles.pointItem}>
-      <Box sx={styles.bullet} />
+      <Box data-print-bullet="true" sx={styles.bullet} />
       <Typography sx={styles.pointText}>{point}</Typography>
     </Box>
   );

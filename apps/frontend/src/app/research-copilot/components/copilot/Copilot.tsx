@@ -2,7 +2,7 @@ import { Stack } from '@mui/material';
 import { CopilotHeader, CopilotChatArea, CopilotInput } from './';
 import { useCopilotStyles } from './Copilot.styles';
 import { ChatMode } from '../../../../api-hooks/research-copilot/useResearchCopilotChat';
-import { ChatMessage, ChatResponse } from '@ef-workspace/shared-utility';
+import { ChatMessage, ChatResponse, CompanyExecutiveSummary } from '@ef-workspace/shared-utility';
 import { UseMutateFunction } from '@tanstack/react-query';
 
 interface CopilotProps {
@@ -17,6 +17,7 @@ interface CopilotProps {
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   flexHeight?: boolean;
+  executiveSummary?: CompanyExecutiveSummary;
 }
 
 const Copilot = ({
@@ -31,6 +32,7 @@ const Copilot = ({
   onZoomIn,
   onZoomOut,
   flexHeight = false,
+  executiveSummary,
 }: CopilotProps) => {
   const styles = useCopilotStyles(flexHeight);
 
@@ -43,6 +45,7 @@ const Copilot = ({
         onZoomIn={onZoomIn}
         onZoomOut={onZoomOut}
         messages={messages}
+        executiveSummary={executiveSummary}
       />
       <CopilotChatArea messages={messages} isLoading={isLoading} />
       <CopilotInput onSend={sendMessage} isLoading={isLoading} />

@@ -12,7 +12,20 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
   const styles = useEventCardStyles();
 
   return (
-    <Box sx={styles.eventItem}>
+    <Box
+      sx={{
+        ...styles.eventItem,
+        cursor: event.url ? 'pointer' : 'default',
+        '&:hover': {
+          backgroundColor: event.url ? 'rgba(255, 255, 255, 0.05)' : undefined,
+        },
+      }}
+      onClick={() => {
+        if (event.url) {
+          window.open(event.url, '_blank');
+        }
+      }}
+    >
       <Typography variant="body2" sx={styles.source}>
         {event.source}
       </Typography>

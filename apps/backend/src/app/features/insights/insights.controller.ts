@@ -13,11 +13,14 @@ import {
   StocksDetails,
   StocksEvents,
   StocksPriceVolatility,
+  PaginatedResponse,
+  PortfolioStocksMarketAlerts,
+  PortfolioStocksMarketNews,
 } from '@ef-workspace/shared-utility';
 
 @Controller('insights')
 export class InsightsController {
-  constructor(private readonly insightsService: InsightsService) {}
+  constructor(private readonly insightsService: InsightsService) { }
 
   @Get('stocks-indicators/:stockId')
   async getStocksIndicators(
@@ -132,6 +135,24 @@ export class InsightsController {
       instrumentId,
       period
     );
+  }
+
+  @Get('alerts/:stockId')
+  async getStocksAlerts(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
+    return this.insightsService.getStocksAlerts(stockId, limit, offset);
+  }
+
+  @Get('news/:stockId')
+  async getStocksNews(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
+    return this.insightsService.getStocksNews(stockId, limit, offset);
   }
 }
 

@@ -118,7 +118,7 @@ const TranscriptQA = ({ sections }: TranscriptQAProps) => {
     return (
         <Box sx={styles.container}>
             {/* Audio Player at Top - Fixed */}
-            <Box sx={{ flexShrink: 0 }}>
+            <Box sx={{ flexShrink: 0 }} data-print-hidden="true">
                 <MediaPlayer
                     title={qaSection.section_title || 'Q&A Session'}
                     isPlaying={isPlaying}

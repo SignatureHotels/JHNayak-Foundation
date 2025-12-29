@@ -9,6 +9,7 @@ import {
   ChatroomAiChatInteractions,
   ChatroomStocksNewsChat,
   ChatroomStocksChatSentiments,
+  PaginatedResponse,
 } from '@ef-workspace/shared-utility';
 
 @Controller('chatroom-listening')
@@ -81,9 +82,11 @@ export class ChatroomListeningController {
 
   @Get('stocks-alerts/:stockId')
   async getChatroomStocksAlerts(
-    @Param('stockId') stockId: number
-  ): Promise<ChatroomStocksAlerts[]> {
-    return this.chatroomListeningService.getChatroomStocksAlerts(stockId);
+    @Param('stockId') stockId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<PaginatedResponse<ChatroomStocksAlerts>> {
+    return this.chatroomListeningService.getChatroomStocksAlerts(stockId, limit, offset);
   }
 
   @Get('ai-chat-interactions/:stockId')
@@ -95,9 +98,11 @@ export class ChatroomListeningController {
 
   @Get('stocks-news-chat/:stockId')
   async getChatroomStocksNewsChat(
-    @Param('stockId') stockId: number
-  ): Promise<ChatroomStocksNewsChat[]> {
-    return this.chatroomListeningService.getChatroomStocksNewsChat(stockId);
+    @Param('stockId') stockId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<PaginatedResponse<ChatroomStocksNewsChat>> {
+    return this.chatroomListeningService.getChatroomStocksNewsChat(stockId, limit, offset);
   }
 
   @Get('chat-sentiments/:stockId')
