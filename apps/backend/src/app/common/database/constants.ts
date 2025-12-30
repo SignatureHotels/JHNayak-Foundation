@@ -73,5 +73,7 @@ export const VIEW_NAMES = {
     VW_STOCKS_COMPANY_TRANSCRIPTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_transcripts`,
     VW_STOCKS_COMPANY_TRANSCRIPT_SECTIONS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_transcript_sections`,
     VW_MARKET_INDEXES: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_market_indexes`,
+    VW_STOCKS_COMPANY_REPORTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_reports`,
+    VW_STOCKS_COMPANY_REPORT_SECTIONS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_report_sections`,
   },
 };

@@ -55,6 +55,7 @@ export const useFundamentalsPageStyles = () => {
     bottomSection: {
       width: '100%',
       ...commonStyles.flexRowGap(2),
+      alignItems: 'flex-start',
       ...commonStyles.mt(2),
       [theme.breakpoints.down('lg')]: {
         ...commonStyles.flexColumnGap(2),

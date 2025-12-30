@@ -15,21 +15,48 @@ export const useReportHeaderStyles = () => {
       ...commonStyles.borderRadius(1),
       ...commonStyles.paddingY(1),
       ...commonStyles.paddingX(3),
+      position: 'relative' as const,
+      zIndex: 100,
+    },
+    headerContent: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      width: '100%',
+    },
+    leftWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-start',
+      alignItems: 'center',
+    },
+    centerWrapper: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    rightWrapper: {
+      flex: 1,
+      display: 'flex',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
     },
     title: {
-      color: themeColors.white,
-      // fontSize, fontFamily, and fontWeight handled by Typography variant="h5"
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.h4.fontSize as string,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h4.fontWeight as number,
       lineHeight: 1.25,
     },
     rightSection: {
       ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
-      flexShrink: 0,
-      marginLeft: 'auto',
+      width: '100%',
+      justifyContent: 'flex-end',
     },
     searchFieldWrapper: {
-      minWidth: theme.spacing(35), // 280px
-      maxWidth: theme.spacing(43.75), // 350px
+      minWidth: theme.spacing(35),
+      maxWidth: theme.spacing(43.75),
     },
   };
 };

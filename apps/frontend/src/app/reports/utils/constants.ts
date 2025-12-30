@@ -19,6 +19,7 @@ export const COMPONENT_COLORS = {
   ACTIVE_BORDER: themeColors.lightBlue,
   ACTIVE_TEXT: themeColors.lightBlue,
   ICON_BG_BLUE: '#2D4A7C', // Specific icon background color
+  ICON_BLUE: '#2196f3',
   ICON_ORANGE: '#FF9800', // Specific icon color
   ICON_PINK: themeColors.red, // Using theme red
   ICON_PURPLE: '#9C27B0', // Specific icon color
@@ -28,13 +29,8 @@ export const COMPONENT_LABELS = {
   REPORTS: 'Reports',
   SEARCH_STOCK: 'Search Stock',
   MICROPORT: 'Microport',
-  ANNUAL_REPORT: 'Annual Report',
   QUARTERLY: 'Quarterly',
   MONTHLY: 'Monthly',
   WEEKLY: 'Weekly',
-  DAILY: 'Daily',
-  EARNINGS_SUMMARY: 'Earnings Summary',
-  VALUATION_UPDATE: 'Valuation Update',
-  POST_RESULTS_REVIEW: 'Post-results review',
 } as const;
 

@@ -10,6 +10,7 @@ import { AiIntegrationModule } from './features/ai-integration/ai-integration.mo
 import { MailModule } from './mail/mail.module';
 import { ValuationModule } from './features/valuation/valuation.module';
 import { TranscriptsModule } from './features/transcripts/transcripts.module';
+import { ReportsModule } from './features/reports/reports.module';
 import { AuthModule } from './features/auth/auth.module';
 import { Level } from 'pino';
 import { AppLoggerModule } from './common/logger/logger.module';
@@ -40,7 +41,8 @@ import { ConfigModule } from '@nestjs/config';
     MailModule,
     ValuationModule,
     TranscriptsModule,
-    AuthModule
+    AuthModule,
+    ReportsModule
   ],
   controllers: [AppController],
   providers: [AppService],

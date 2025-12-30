@@ -34,7 +34,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   const theme = useTheme();
   const styles = useInsightsChartStyles();
 
-  const [timeframe, setTimeframe] = useState<Timeframe>('today');
+  const [timeframe, setTimeframe] = useState<Timeframe>('1m');
   const [showForex, setShowForex] = useState(false);
   const [showHSI, setShowHSI] = useState(false);
   const [showPeer, setShowPeer] = useState(false);
@@ -368,7 +368,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
           .map((p) => [p.time.getTime(), (p.volume || 0) / 1000000]),
       yAxisIndex: 2,
       itemStyle: {
-        color: alpha(themeColors.white, 0.2),
+        color: alpha(themeColors.white, 0.6),
       },
       barWidth: isHistorical ? '60%' : '20%',
     });

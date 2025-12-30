@@ -1,37 +1,101 @@
-import { useState } from 'react';
 import { Box } from '@mui/material';
-import { reportsData } from '../../mock-data/reports-data';
-import { ReportCategory } from '../../utils/types';
+import { useSearchParams } from 'react-router';
+// import { reportsData } from '../../mock-data/reports-data'; // Removing static data dependency
 import { CompanyCard, ReportCategoryCard } from './';
 import { useReportsCardsStyles } from './ReportsCards.styles';
+import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
+import { useCompanyReports } from '../../../../api-hooks/reports/useCompanyReports';
+import { COMPONENT_LABELS, COMPONENT_COLORS } from '../../utils/constants';
+import { useMemo, useEffect } from 'react';
 
 const ReportsCards = () => {
   const styles = useReportsCardsStyles();
-  const [categories, setCategories] = useState<ReportCategory[]>(
-    reportsData.categories
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const ticker = searchParams.get('ticker') || '';
+  const selectedReportId = searchParams.get('reportId');
 
-  const handleCategoryToggle = (categoryId: string) => {
-    setCategories((prev) =>
-      prev.map((cat) =>
-        cat.id === categoryId ? { ...cat, isExpanded: !cat.isExpanded } : cat
-      )
-    );
+  const { data: stockDetails } = useStocksDetails(ticker);
+  const { data: reports } = useCompanyReports(ticker);
+
+  // Auto-select latest report if none selected
+  useEffect(() => {
+    console.log('[ReportsCards] Data check:', { reportsCount: reports?.length, selectedReportId });
+    if (reports && reports.length > 0 && !selectedReportId) {
+      const latestReport = [...reports].sort((a, b) =>
+        new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+      )[0];
+
+      if (latestReport?.report_id) {
+        console.log('[ReportsCards] Auto-selecting report:', latestReport.report_id);
+        const newParams = new URLSearchParams(searchParams);
+        newParams.set('reportId', String(latestReport.report_id));
+        setSearchParams(newParams, { replace: true });
+      }
+    }
+  }, [reports, selectedReportId, searchParams, setSearchParams]);
+
+  const categories = useMemo(() => {
+    const reportCategories = [
+      {
+        id: 'Quarterly',
+        label: COMPONENT_LABELS.QUARTERLY,
+        iconInitials: 'Q',
+        iconColor: COMPONENT_COLORS.ICON_ORANGE,
+      },
+      {
+        id: 'Monthly',
+        label: COMPONENT_LABELS.MONTHLY,
+        iconInitials: 'M',
+        iconColor: COMPONENT_COLORS.ICON_PINK,
+      },
+      {
+        id: 'Weekly',
+        label: COMPONENT_LABELS.WEEKLY,
+        iconInitials: 'W',
+        iconColor: COMPONENT_COLORS.ICON_PURPLE,
+      },
+    ];
+
+    return reportCategories.map(cat => ({
+      ...cat,
+      isActive: reports?.some(r => r.report_type === cat.id && String(r.report_id) === selectedReportId)
+    }));
+  }, [reports, selectedReportId]);
+
+  const handleCategoryClick = (reportType: string) => {
+    const latestReport = reports
+      ?.filter((r) => r.report_type === reportType)
+      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())[0];
+
+    if (latestReport?.report_id) {
+      const newParams = new URLSearchParams(searchParams);
+      newParams.set('reportId', String(latestReport.report_id));
+      setSearchParams(newParams);
+    }
+  };
+
+  const getCompanyData = () => {
+    return {
+      name: stockDetails?.company_name || 'Loading...',
+      stockPrice:
+        stockDetails?.local_currency && stockDetails?.last_price_local_curr
+          ? `${stockDetails.local_currency} ${Number(stockDetails.last_price_local_curr).toFixed(2)}`
+          : '',
+    };
   };
 
   return (
     <Box sx={styles.container}>
-      <CompanyCard company={reportsData.company} />
+      <CompanyCard company={getCompanyData()} />
       {categories.map((category) => (
         <ReportCategoryCard
           key={category.id}
-          category={category}
-          isExpanded={category.isExpanded || false}
-          onToggle={() => handleCategoryToggle(category.id)}
+          category={{ ...category, subItems: [] }}
+          onToggle={() => handleCategoryClick(category.id)}
+          isActive={category.isActive}
         />
       ))}
     </Box>
   );
 };
-
 export default ReportsCards;

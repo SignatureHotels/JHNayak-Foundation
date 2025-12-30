@@ -9,7 +9,7 @@ export const useEarningsOutlookStyles = () => {
   return {
     container: {
       width: '100%',
-      height: '100%',
+      height: 'fit-content',
       ...commonStyles.flexColumnGap(0),
     },
     content: {
