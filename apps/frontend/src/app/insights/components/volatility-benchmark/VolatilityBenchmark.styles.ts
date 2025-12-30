@@ -48,27 +48,39 @@ export const useBenchmarkBarStyles = () => {
     barLabel: {
       color: themeColors.white,
       // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
-      minWidth: theme.spacing(12.5),
+      minWidth: theme.spacing(10),
     },
     barContainer: {
       flex: 1,
-      ...commonStyles.flexRowGap(0),
+      display: 'flex',
       height: theme.spacing(6.25),
       ...commonStyles.borderRadius(0.5),
       overflow: 'hidden',
+      backgroundColor: themeColors.grey1, // Default background for the "remaining" part
+      position: 'relative' as const,
+    },
+    barWrapper: {
+      flex: 1,
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(1.5),
+      '&:hover .volatility-value': {
+        opacity: 1,
+      },
     },
     volatilitySegment: {
       ...commonStyles.backgroundColor(themeColors.green),
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
-      justifyContent: 'flex-start',
+      justifyContent: 'center',
     },
     getVolatilitySegment: (widthPercent: number) => ({
       ...commonStyles.backgroundColor(themeColors.green),
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
-      justifyContent: 'flex-start',
+      justifyContent: 'center',
       width: `${widthPercent}%`,
+      height: '100%',
     }),
     remainingSegment: {
       ...commonStyles.backgroundColor(themeColors.grey1),
@@ -85,9 +97,19 @@ export const useBenchmarkBarStyles = () => {
       position: 'relative' as const,
       width: `${widthPercent}%`,
     }),
+    volatilityText: {
+      color: themeColors.black, // Opaque black when visible
+      fontWeight: 600,
+      fontSize: '14px',
+      whiteSpace: 'nowrap' as const,
+      opacity: 0, // Hidden by default
+      transition: 'opacity 0.2s ease-in-out',
+    },
     multiplierText: {
       color: themeColors.white,
-      // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
+      fontWeight: 600,
+      fontSize: '14px',
+      width: '40px', // Fixed width to ensure barContainers align
     },
   };
 };

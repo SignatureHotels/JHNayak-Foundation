@@ -45,7 +45,7 @@ const MicroPort = ({ selectedReport, onReportSelect, reports }: MicroPortProps) 
           </Box>
           <Box sx={styles.headerText}>
             <Typography sx={styles.companyName}>
-              {companyInfo?.company_name || 'Microport'}
+              {companyInfo?.company_name || 'Microport'} ({companyInfo?.ticker})
             </Typography>
             <Typography sx={styles.companyPrice}>
               {companyInfo?.currency_code} {companyInfo?.stock_price || ''}

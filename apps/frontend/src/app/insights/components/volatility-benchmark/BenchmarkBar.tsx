@@ -18,24 +18,32 @@ const BenchmarkBar: React.FC<BenchmarkBarProps> = ({ item }) => {
     item.volatility,
     item.maxVolatility
   );
-  const remainingPercent = 100 - volatilityPercent;
+
+  // Format volatility as percentage for inner text
+  const displayVolatility = `${(item.volatility * 100).toFixed(1)}%`;
 
   return (
     <Box sx={styles.barRow}>
       <Typography variant="body2" sx={styles.barLabel}>
         {item.name}
       </Typography>
-      <Box sx={styles.barContainer}>
-        {/* Teal volatility segment */}
-        <Box sx={styles.getVolatilitySegment(volatilityPercent)} />
-        {/* Grey remaining segment with multiplier */}
-        <Box sx={styles.getRemainingSegment(remainingPercent)}>
-          {item.multiplier && (
-            <Typography variant="body2" sx={styles.multiplierText}>
-              {item.multiplier}X
+      <Box sx={styles.barWrapper}>
+        <Box sx={styles.barContainer}>
+          {/* Teal volatility segment */}
+          <Box sx={styles.getVolatilitySegment(volatilityPercent)}>
+            <Typography
+              variant="body2"
+              className="volatility-value"
+              sx={styles.volatilityText}
+            >
+              {displayVolatility}
             </Typography>
-          )}
+          </Box>
         </Box>
+        {/* Multiplier placed after the bar properly - always rendered to keep widths consistent */}
+        <Typography variant="body2" sx={styles.multiplierText}>
+          {item.multiplier ? `${item.multiplier.toFixed(1)}X` : ''}
+        </Typography>
       </Box>
     </Box>
   );

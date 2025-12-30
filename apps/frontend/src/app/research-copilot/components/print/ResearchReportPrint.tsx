@@ -1,55 +1,67 @@
-
-import { researchSummaryData } from '../../dummy-data/research-data';
-import { ChatMessage, CompanyExecutiveSummary } from '@ef-workspace/shared-utility';
+import { ChatMessage, CompanyExecutiveSummary, StockInsightsAiSummaryJSON } from '@ef-workspace/shared-utility';
 import { COMPONENT_LABELS } from '../../utils/constants';
-import { formatCurrency } from '../../../../utils';
+import { formatCurrency, formatNumber } from '../../../../utils';
 
 interface ResearchReportPrintProps {
     messages: ChatMessage[];
-    executiveSummary?: CompanyExecutiveSummary;
+    executiveSummary?: CompanyExecutiveSummary | StockInsightsAiSummaryJSON;
+    stockId?: number;
+    mode?: 'global' | 'stock';
 }
 
-const ResearchReportPrint = ({ messages, executiveSummary }: ResearchReportPrintProps) => {
-    // Fallback to dummy if real data isn't provided (or handle empty)
-    const displaySummary = executiveSummary ? {
-        description: executiveSummary.narrative,
-        metrics: [
-            { label: 'Total revenue', value: formatCurrency(executiveSummary.total_revenue || 0) },
-            { label: 'Gross profit', value: formatCurrency(executiveSummary.gross_profit || 0) },
-            { label: 'Operating income', value: formatCurrency(executiveSummary.operating_income || 0) },
-            { label: 'Net income (profit after tax)', value: formatCurrency(executiveSummary.net_income || 0) },
-        ]
-    } : researchSummaryData.executiveSummary;
+const ResearchReportPrint = ({ messages, executiveSummary, mode = 'stock' }: ResearchReportPrintProps) => {
+    // Normalizing Data
+    const structuredSummary = executiveSummary as StockInsightsAiSummaryJSON;
+    const isStructured = !!structuredSummary?.sections;
+    const revenueGrowth = structuredSummary?.revenue_growth;
 
-    // const { executiveSummary, aiSuggestion } = researchSummaryData;
+    const summaryTitle = isStructured
+        ? ((structuredSummary as any).portfolio_name || (structuredSummary as any).company_name)
+        : 'Market Overview';
 
-    const styles = {
+    const styles: Record<string, React.CSSProperties> = {
         container: {
-            padding: '40px',
+            padding: '40px 50px',
+            maxWidth: '800px',
+            margin: '0 auto',
             fontFamily: 'Arial, sans-serif',
             color: '#000',
             backgroundColor: '#fff',
-        },
+            boxSizing: 'border-box' as 'border-box',
+            WebkitPrintColorAdjust: 'exact',
+            printColorAdjust: 'exact',
+        } as React.CSSProperties,
         header: {
             marginBottom: '30px',
-            borderBottom: '2px solid #000',
+            borderBottom: '2px solid #1a237e',
             paddingBottom: '10px',
         },
         title: {
-            fontSize: '24px',
+            fontSize: '28px',
             fontWeight: 'bold',
+            color: '#1a237e',
             marginBottom: '10px',
         },
         section: {
-            marginBottom: '30px',
+            marginBottom: '40px',
         },
         sectionTitle: {
-            fontSize: '18px',
+            fontSize: '20px',
             fontWeight: 'bold',
             marginBottom: '15px',
-            color: '#333',
+            color: '#1a237e',
             borderBottom: '1px solid #ddd',
             paddingBottom: '5px',
+        },
+        subSection: {
+            marginBottom: '25px',
+        },
+        subSectionTitle: {
+            fontSize: '16px',
+            fontWeight: 'bold',
+            marginBottom: '10px',
+            color: '#1a237e',
+            textTransform: 'uppercase',
         },
         list: {
             listStyleType: 'none',
@@ -65,13 +77,6 @@ const ResearchReportPrint = ({ messages, executiveSummary }: ResearchReportPrint
             lineHeight: 1.6,
             marginBottom: '15px',
         },
-        aiBox: {
-            backgroundColor: '#f5f5f5',
-            padding: '15px',
-            borderRadius: '8px',
-            marginTop: '20px',
-            border: '1px solid #ddd',
-        },
         chatContainer: {
             marginTop: '20px',
         },
@@ -83,13 +88,13 @@ const ResearchReportPrint = ({ messages, executiveSummary }: ResearchReportPrint
         role: {
             fontWeight: 'bold',
             fontSize: '12px',
-            color: '#666',
+            color: '#1a237e',
             marginBottom: '4px',
-            textTransform: 'uppercase' as const,
+            textTransform: 'uppercase',
         },
         content: {
             fontSize: '14px',
-            whiteSpace: 'pre-line' as const,
+            whiteSpace: 'pre-line',
         },
     };
 
@@ -97,41 +102,170 @@ const ResearchReportPrint = ({ messages, executiveSummary }: ResearchReportPrint
         <div style={styles.container} id="research-report-print">
             <div style={styles.header}>
                 <div style={styles.title}>Research Report</div>
-                <div>Generated by Argus AI</div>
+                <div style={{ fontSize: '14px', color: '#666' }}>Generated by Equities First Research Copilot</div>
             </div>
 
             {/* Executive Summary Section */}
             <div style={styles.section}>
-                <div style={styles.sectionTitle}>{COMPONENT_LABELS.EXECUTIVE_SUMMARY}</div>
-                <ul style={styles.list}>
-                    {displaySummary.metrics.map((metric, index) => (
-                        <li key={index} style={styles.listItem}>
-                            <strong>{metric.label}:</strong> {metric.value}
-                        </li>
-                    ))}
-                </ul>
-                <div style={styles.paragraph}>{displaySummary.description}</div>
+                <div style={styles.sectionTitle}>{summaryTitle} - {COMPONENT_LABELS.EXECUTIVE_SUMMARY}</div>
 
+                {isStructured ? (
+                    <div>
+                        {structuredSummary.sections.map((section, sIdx) => (
+                            <div key={sIdx} style={styles.subSection}>
+                                <div style={styles.subSectionTitle}>{section.section}</div>
 
+                                {/* Narrative Text fields */}
+                                {[
+                                    section.summary,
+                                    section.business_description,
+                                    section.competitive_positioning,
+                                    section.analyst_view,
+                                    section.industry_environment,
+                                    section.macro_considerations,
+                                    section.revenue_analysis,
+                                    section.profitability,
+                                    section.cash_flow,
+                                    section.valuation_analysis,
+                                    section.valuation_framework,
+                                    section.primary_risk,
+                                    section.conclusion
+                                ].filter(Boolean).map((text, tIdx) => (
+                                    <p key={tIdx} style={styles.paragraph}>{text}</p>
+                                ))}
+
+                                {/* Metrics if any */}
+                                {section.metrics && Object.keys(section.metrics).length > 0 && (
+                                    <ul style={styles.list}>
+                                        {Object.entries(section.metrics).map(([key, val], mIdx) => (
+                                            <li key={mIdx} style={styles.listItem}>
+                                                <strong style={{ color: '#1a237e' }}>{key.replace(/_/g, ' ')}:</strong> {String(val)}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                ) : executiveSummary ? (
+                    <div>
+                        <ul style={styles.list}>
+                            <li style={styles.listItem}><strong style={{ color: '#1a237e' }}>Total Revenue:</strong> {formatCurrency((executiveSummary as CompanyExecutiveSummary).total_revenue || 0)}</li>
+                            <li style={styles.listItem}><strong style={{ color: '#1a237e' }}>Gross Profit:</strong> {formatCurrency((executiveSummary as CompanyExecutiveSummary).gross_profit || 0)}</li>
+                            <li style={styles.listItem}><strong style={{ color: '#1a237e' }}>Operating Income:</strong> {formatCurrency((executiveSummary as CompanyExecutiveSummary).operating_income || 0)}</li>
+                            <li style={styles.listItem}><strong style={{ color: '#1a237e' }}>Net Income:</strong> {formatCurrency((executiveSummary as CompanyExecutiveSummary).net_income || 0)}</li>
+                        </ul>
+                        <div style={styles.paragraph}>{(executiveSummary as CompanyExecutiveSummary).narrative}</div>
+                    </div>
+                ) : (
+                    <div style={styles.paragraph}>No summary available</div>
+                )}
             </div>
+
+            {/* Growth Chart (Print Friendly Version) */}
+            {revenueGrowth && revenueGrowth.length > 0 && (() => {
+                const values = revenueGrowth.map(d => d.growth_million);
+                const rawMin = Math.min(...values);
+                const rawMax = Math.max(...values);
+
+                let chartMin: number;
+                let chartMax: number;
+
+                if (rawMin >= 0) {
+                    chartMin = 0;
+                    chartMax = Math.max(0.1, rawMax) * 1.2;
+                } else if (rawMax <= 0) {
+                    chartMax = 0;
+                    chartMin = Math.min(-0.1, rawMin) * 1.2;
+                } else {
+                    const pad = (rawMax - rawMin) * 0.15;
+                    chartMin = rawMin - pad;
+                    chartMax = rawMax + pad;
+                }
+
+                const range = chartMax - chartMin || 1;
+                const zeroPos = ((chartMax - 0) / range) * 100;
+
+                return (
+                    <div style={{ marginTop: '30px', padding: '20px', backgroundColor: '#fcfcfc', borderRadius: '8px', border: '1px solid #eee' }}>
+                        <div style={{ fontSize: '18px', fontWeight: 'bold', marginBottom: '25px', color: '#1a237e' }}>{COMPONENT_LABELS.GROWTH_PER_YEAR}</div>
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', height: '220px', paddingBottom: '30px', position: 'relative' }}>
+                            {revenueGrowth.map((item, idx) => {
+                                const valPos = ((chartMax - item.growth_million) / range) * 100;
+                                const isPositive = item.growth_million >= 0;
+                                const height = Math.abs(zeroPos - valPos);
+                                const top = isPositive ? valPos : zeroPos;
+
+                                return (
+                                    <div key={idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative', height: '100%' }}>
+                                        {/* Value Label */}
+                                        <div style={{
+                                            fontSize: '11px',
+                                            position: 'absolute',
+                                            top: `${isPositive ? valPos - 8 : valPos + 2}%`,
+                                            fontWeight: 'bold',
+                                            color: '#333',
+                                            width: '100%',
+                                            textAlign: 'center'
+                                        }}>
+                                            {formatNumber(item.growth_million)}M
+                                        </div>
+
+                                        {/* Bar */}
+                                        <div style={{
+                                            position: 'absolute',
+                                            top: `${top}%`,
+                                            height: `${height}%`,
+                                            width: '40px',
+                                            backgroundColor: '#ff9800',
+                                            border: '1px solid #e68a00',
+                                            borderRadius: isPositive ? '4px 4px 0 0' : '0 0 4px 4px',
+                                            boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                                        }} />
+
+                                        {/* Year Label */}
+                                        <div style={{ position: 'absolute', bottom: '-25px', fontSize: '12px', fontWeight: 'bold', color: '#1a237e' }}>
+                                            {item.fiscal_year}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            {/* Zero Baseline */}
+                            <div style={{
+                                position: 'absolute',
+                                left: 0,
+                                right: 0,
+                                top: `${zeroPos}%`,
+                                height: '2px',
+                                backgroundColor: '#1a237e',
+                                zIndex: 1
+                            }} />
+                        </div>
+                    </div>
+                );
+            })()}
 
             {/* Copilot Chat History Section */}
             <div style={styles.section}>
-                <div style={styles.sectionTitle}>Copilot Conversation</div>
+                <div style={styles.sectionTitle}>Copilot Conversation History</div>
                 {messages.length === 0 ? (
-                    <div style={{ fontStyle: 'italic', color: '#666' }}>No conversation history.</div>
+                    <div style={{ fontStyle: 'italic', color: '#666' }}>No conversation history recorded for this report.</div>
                 ) : (
                     <div style={styles.chatContainer}>
                         {messages.map((msg) => (
                             <div key={msg.id} style={styles.chatMessage}>
-                                <div style={styles.role}>{msg.role === 'user' ? 'You' : 'Argus AI'}</div>
+                                <div style={styles.role}>{msg.role === 'user' ? 'CLIENT' : 'ARGUS AI'}</div>
                                 <div style={styles.content}>{msg.content}</div>
                             </div>
                         ))}
                     </div>
                 )}
             </div>
-        </div>
+
+            <div style={{ marginTop: '50px', borderTop: '1px solid #eee', paddingTop: '20px', textAlign: 'center', fontSize: '11px', color: '#999' }}>
+                This report is for informational purposes only. © {new Date().getFullYear()} Equities First.
+            </div>
+        </div >
     );
 };
 

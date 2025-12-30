@@ -2,9 +2,7 @@ import { Dialog, DialogContent, Slide } from '@mui/material';
 import { TransitionProps } from '@mui/material/transitions';
 import React, { forwardRef } from 'react';
 import Copilot from './Copilot';
-import { ChatMessage, ChatResponse } from '@ef-workspace/shared-utility';
 import { UseMutateFunction } from '@tanstack/react-query';
-import { useTheme } from '@mui/material';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 
 // Transition for the Dialog
@@ -17,6 +15,8 @@ const Transition = forwardRef(function Transition(
     return <Slide direction="up" ref={ref} {...props} />;
 });
 
+import { ChatMessage, ChatResponse, CompanyExecutiveSummary, StockInsightsAiSummaryJSON } from '@ef-workspace/shared-utility';
+
 interface CopilotModalProps {
     open: boolean;
     onClose: () => void;
@@ -26,6 +26,10 @@ interface CopilotModalProps {
     onDownload: () => void;
     onZoomIn: () => void;
     onZoomOut: () => void;
+    zoomLevel?: number;
+    executiveSummary?: CompanyExecutiveSummary | StockInsightsAiSummaryJSON;
+    stockId?: number;
+    mode?: 'global' | 'stock';
 }
 
 const CopilotModal = ({
@@ -37,8 +41,11 @@ const CopilotModal = ({
     onDownload,
     onZoomIn,
     onZoomOut,
+    zoomLevel = 100,
+    executiveSummary,
+    stockId,
+    mode = 'global'
 }: CopilotModalProps) => {
-    const theme = useTheme();
 
     return (
         <Dialog
@@ -57,13 +64,14 @@ const CopilotModal = ({
                 },
             }}
         >
-            <DialogContent sx={{ padding: 0, height: '100%', boxSizing: 'border-box' }}>
+            <DialogContent sx={{ padding: 0, height: '100%', boxSizing: 'border-box', fontSize: `${zoomLevel}%` }}>
                 <CardLayout
                     height="100%"
                     sx={{ display: 'flex', flexDirection: 'column' }}
                 >
                     <Copilot
-                        mode="global"
+                        mode={mode}
+                        stockId={stockId}
                         messages={messages}
                         sendMessage={sendMessage}
                         isLoading={isLoading}
@@ -73,6 +81,7 @@ const CopilotModal = ({
                         onZoomIn={onZoomIn}
                         onZoomOut={onZoomOut}
                         flexHeight={true} // Enable 100% height
+                        executiveSummary={executiveSummary}
                     />
                 </CardLayout>
             </DialogContent>

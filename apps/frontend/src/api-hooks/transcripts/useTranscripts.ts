@@ -2,26 +2,26 @@ import { CompanyTranscript, CompanyTranscriptSection } from '@ef-workspace/share
 import { transcriptsQueries } from '../../api/transcripts';
 import { useApiQuery } from '../../hooks/useApiQuery';
 
-export const useTranscripts = (ticker: string, enabled = true) => {
-    const query = transcriptsQueries.transcripts(ticker);
+export const useTranscripts = (ticker: string, enabled = true, stockId?: number) => {
+    const query = transcriptsQueries.transcripts(ticker, stockId);
     return useApiQuery<CompanyTranscript[]>(
         query.queryKey,
         query.queryFn,
         true, // always enabled unless manually disabled
         {
-            enabled: !!ticker && enabled,
+            enabled: (!!ticker || !!stockId) && enabled,
         }
     );
 };
 
-export const useTranscriptContent = (ticker: string, quarter: string, year: number, enabled = true, transcriptId?: number) => {
-    const query = transcriptsQueries.content(ticker, quarter, year, transcriptId);
+export const useTranscriptContent = (ticker: string, quarter: string, year: number, enabled = true, transcriptId?: number, stockId?: number) => {
+    const query = transcriptsQueries.content(ticker, quarter, year, transcriptId, stockId);
     return useApiQuery<CompanyTranscriptSection[]>(
         query.queryKey,
         query.queryFn,
         true,
         {
-            enabled: !!ticker && !!quarter && !!year && enabled,
+            enabled: (!!ticker || !!stockId) && !!quarter && !!year && enabled,
         }
     );
 };

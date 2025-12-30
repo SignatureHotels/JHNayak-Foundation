@@ -17,7 +17,7 @@ const ShareReport = lazy(() => import('../share-report/ShareReport'));
 const Download = lazy(() => import('../download/Download'));
 
 
-import { ChatMessage, CompanyExecutiveSummary } from '@ef-workspace/shared-utility';
+import { ChatMessage, CompanyExecutiveSummary, StockInsightsAiSummaryJSON } from '@ef-workspace/shared-utility';
 
 interface CopilotHeaderProps {
   onExpand?: () => void;
@@ -27,10 +27,12 @@ interface CopilotHeaderProps {
   onZoomOut?: () => void;
 
   messages: ChatMessage[];
-  executiveSummary?: CompanyExecutiveSummary;
+  executiveSummary?: CompanyExecutiveSummary | StockInsightsAiSummaryJSON;
+  stockId?: number;
+  mode?: 'global' | 'stock';
 }
 
-const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut, messages, executiveSummary }: CopilotHeaderProps) => {
+const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut, messages, executiveSummary, stockId, mode }: CopilotHeaderProps) => {
   const styles = useCopilotHeaderStyles();
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
@@ -73,13 +75,13 @@ const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut, 
             <IconButton size="small" sx={styles.iconButton} onClick={onZoomOut}>
               <Icon path={ICONS.zoomOut} size={1} color={styles.iconColor} />
             </IconButton>
-            <IconButton size="small" sx={styles.iconButton}>
+            {/* <IconButton size="small" sx={styles.iconButton}>
               <Icon
                 path={ICONS.fitToScreen}
                 size={1}
                 color={styles.iconColor}
               />
-            </IconButton>
+            </IconButton> */}
             <IconButton
               size="small"
               sx={styles.iconButton}
@@ -101,6 +103,8 @@ const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut, 
             onClose={() => setShareModalOpen(false)}
             messages={messages}
             executiveSummary={executiveSummary}
+            stockId={stockId}
+            mode={mode}
           />
         </Suspense>
       )}

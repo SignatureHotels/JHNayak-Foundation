@@ -4,9 +4,10 @@ import { Box } from '@mui/material';
 import { LoadingFallbackComponents } from '../../components';
 import { useResearchCopilotPageStyles, LayoutMode } from './ResearchCopilotPage.styles';
 import { useResearchCopilotChat } from '../../api-hooks/research-copilot/useResearchCopilotChat';
-import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useCompanyExecutiveSummary } from '../../api-hooks/research-copilot/useCompanyExecutiveSummary';
-import { useSearchParams } from 'react-router';
+import { usePortfolioAiAnalysis } from '../../api-hooks/portfolio/usePortfolioAiAnalysis';
+import { useStocksInsightsAiSummary } from '../../api-hooks/insights/useStocksInsightsAiSummary';
+import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 
 // Lazy load main components
 // Lazy load main components
@@ -22,29 +23,50 @@ const ResearchCopilotPage = () => {
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('split');
   const [isCopilotModalOpen, setIsCopilotModalOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(100);
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
-
-  // Fetch portfolio stocks to get stockId from ticker
-  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
-
-  // Find stockId from ticker, default to 1 for testing
-  const stockId = useMemo<number>(() => {
-    if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
-      return 1;
-    }
-    const stock = portfolioStocks.find(
-      (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
-    );
-    return stock?.stock_id ?? 1;
-  }, [ticker, portfolioStocks]);
+  const { ticker, stockId, isLoading: isLoadingStock } = useStockFromTicker(1);
+  const mode = ticker ? 'stock' : 'global';
 
   // Lifted Chat State (for Report Generation)
-  const { messages, sendMessage, isLoading } = useResearchCopilotChat('global', stockId);
+  const { messages, sendMessage, isLoading } = useResearchCopilotChat(
+    mode,
+    stockId
+  );
 
-  // Fetch Executive Summary here to pass to Print and Email
-  const { data: summaryData } = useCompanyExecutiveSummary(stockId);
-  const executiveSummary = summaryData?.[0];
+  // Fetch Executive Summary based on mode
+  const { data: stockSummaryData } = useCompanyExecutiveSummary(stockId);
+  const { data: portfolioAiAnalysis } = usePortfolioAiAnalysis(1);
+
+  // New structured stock summary
+  const { data: stockInsightsAiSummary } = useStocksInsightsAiSummary(
+    stockId,
+    mode === 'stock'
+  );
+
+  const executiveSummary = useMemo(() => {
+    if (mode === 'global' && portfolioAiAnalysis) {
+      const summary = portfolioAiAnalysis.find(
+        (a) => a.analysis_category === 'executive_summary'
+      );
+      if (summary && summary.analysis_text) {
+        try {
+          return JSON.parse(summary.analysis_text);
+        } catch (e) {
+          console.error('Failed to parse global executive summary', e);
+          return null;
+        }
+      }
+    }
+
+    if (mode === 'stock' && stockInsightsAiSummary?.summary_text) {
+      try {
+        return JSON.parse(stockInsightsAiSummary.summary_text);
+      } catch (e) {
+        console.error('Failed to parse stock-level AI summary', e);
+      }
+    }
+
+    return stockSummaryData?.[0];
+  }, [mode, stockSummaryData, portfolioAiAnalysis, stockInsightsAiSummary]);
 
   const handleExpand = (panel: 'summary' | 'copilot') => {
     if (panel === 'summary') {
@@ -74,7 +96,7 @@ const ResearchCopilotPage = () => {
     const doc = iframe.contentWindow?.document;
     if (doc) {
       doc.open();
-      doc.write('<html><head><title>Research Report</title></head><body><div id="print-root"></div></body></html>');
+      doc.write(`<html><head><title>Research Report</title></head><body><div id="print-root"></div></body></html>`);
       doc.close();
 
       const printRoot = doc.getElementById('print-root');
@@ -82,7 +104,7 @@ const ResearchCopilotPage = () => {
         import('react-dom/client').then(({ createRoot }) => {
           const root = createRoot(printRoot);
           // Render with current messages and real executive summary
-          root.render(<ResearchReportPrint messages={messages} executiveSummary={executiveSummary} />);
+          root.render(<ResearchReportPrint messages={messages} executiveSummary={executiveSummary} stockId={stockId} mode={mode} />);
 
           // 3. Wait slightly for render, then print
           setTimeout(() => {
@@ -99,14 +121,20 @@ const ResearchCopilotPage = () => {
     }
   };
 
+  if (isLoadingStock) {
+    return <LoadingFallbackComponents />;
+  }
+
   return (
-    <CommonContainer paddingBottom={5}>
+    <CommonContainer paddingBottom={2}>
       <Box sx={styles.container}>
         <Box sx={styles.content}>
           <Box sx={{ ...styles.leftContainer(layoutMode), fontSize: `${zoomLevel}%` }}>
             <Suspense fallback={<LoadingFallbackComponents />}>
               <ResearchSummary
+                mode={mode}
                 stockId={stockId}
+                executiveSummary={executiveSummary}
                 onExpand={() => handleExpand('summary')}
                 isExpanded={layoutMode === 'summary-expanded'}
                 onZoomIn={handleZoomIn}
@@ -117,7 +145,8 @@ const ResearchCopilotPage = () => {
           <Box sx={{ ...styles.rightContainer(layoutMode), fontSize: `${zoomLevel}%` }}>
             <Suspense fallback={<LoadingFallbackComponents />}>
               <Copilot
-                mode="global"
+                mode={mode}
+                stockId={stockId}
                 messages={messages}
                 sendMessage={sendMessage}
                 isLoading={isLoading}
@@ -144,6 +173,10 @@ const ResearchCopilotPage = () => {
           onDownload={handleDownloadReport}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
+          zoomLevel={zoomLevel}
+          executiveSummary={executiveSummary}
+          stockId={stockId}
+          mode={mode}
         />
       </Suspense>
     </CommonContainer>

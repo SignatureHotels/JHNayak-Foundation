@@ -19,15 +19,24 @@ const TransriptsPage = () => {
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
 
-  const { data: transcriptsData, isLoading: isTranscriptsLoading } = useTranscripts(ticker);
   const { data: stockDetails } = useStocksDetails(ticker);
+  const { data: transcriptsData, isLoading: isTranscriptsLoading } = useTranscripts(ticker, true, stockDetails?.stock_id);
 
   const [selectedReport, setSelectedReport] = useState<QuarterlyReport | null>(null);
 
-  const reports: QuarterlyReport[] = useMemo(() => {
-    if (!transcriptsData || transcriptsData.length === 0) return [];
+  // Reset selection when ticker changes
+  useEffect(() => {
+    setSelectedReport(null);
+  }, [ticker]);
 
-    return transcriptsData.map((t: CompanyTranscript) => ({
+  const reports: QuarterlyReport[] = useMemo(() => {
+    if (!transcriptsData || transcriptsData.length === 0 || !ticker) return [];
+
+    // Filter by ticker to be absolutely sure we don't show stale data
+    const filteredData = transcriptsData.filter(t => t.ticker === ticker);
+    if (filteredData.length === 0) return [];
+
+    return filteredData.map((t: CompanyTranscript) => ({
       id: t.transcript_id?.toString() || '',
       year: t.fiscal_year || 0,
       quarter: t.quarter as any,
@@ -39,8 +48,10 @@ const TransriptsPage = () => {
       ticker: t.ticker,
       currency_code: t.currency_code,
       stock_price: stockDetails?.last_price_local_curr?.toString() || '',
+      transcript_type: t.transcript_type,
+      stock_id: t.stock_id,
     }));
-  }, [transcriptsData, stockDetails]);
+  }, [transcriptsData, stockDetails, ticker]);
 
   useEffect(() => {
     if (reports.length > 0 && !selectedReport) {

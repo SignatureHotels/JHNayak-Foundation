@@ -267,6 +267,58 @@ export type StocksInsightsAiSummary = FromSchema<
   typeof StocksInsightsAiSummarySchema
 >;
 
+export interface StockInsightsAiSummarySection {
+  section: string;
+  business_description?: string;
+  competitive_positioning?: string;
+  analyst_view?: string;
+  industry_environment?: string;
+  macro_considerations?: string;
+  revenue_analysis?: string;
+  profitability?: string;
+  cash_flow?: string;
+  valuation_analysis?: string;
+  valuation_framework?: string;
+  what_is_priced_in?: string;
+  catalysts?: string;
+  price_trend?: string;
+  technical_levels?: string;
+  market_signals?: string;
+  upcoming_events?: string;
+  key_catalysts?: string;
+  primary_risk?: string;
+  secondary_risks?: string;
+  risk_status?: string;
+  risk_level?: string;
+  bull_scenario?: string;
+  base_scenario?: string;
+  bear_scenario?: string;
+  business_quality?: string;
+  financial_health?: string;
+  momentum?: string;
+  valuation?: string;
+  conclusion?: string;
+  metrics?: Record<string, any>;
+  ratios_summary?: Record<string, any>;
+  summary?: string; // Fallback for portfolio sections
+}
+
+export interface StockInsightsAiSummaryJSON {
+  success: boolean;
+  stock_id: number;
+  ticker: string;
+  company_name: string;
+  generated_at: string;
+  sections: StockInsightsAiSummarySection[];
+  revenue_growth: Array<{
+    label: string;
+    fiscal_year: number;
+    growth_usd: number;
+    growth_million: number;
+  }>;
+  metadata?: Record<string, any>;
+}
+
 export const StocksDetailsSchema = {
   type: 'object',
   additionalProperties: false,

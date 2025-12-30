@@ -10,6 +10,7 @@ export const useResearchSummaryStyles = () => {
     root: {
       ...commonStyles.flexColumnGap(0),
       height: '100%',
+      minHeight: 0,
     },
     iconGroup: {
       ...commonStyles.flexRowGap(1),
@@ -127,27 +128,29 @@ export const useGrowthChartStyles = () => {
     chartWrapper: {
       ...commonStyles.flexRowGap(1.5),
       ...commonStyles.flexAlignEnd,
-      width: 'fit-content',
-      maxWidth: '70%',
+      width: '100%',
+      maxWidth: '100%',
+      ...commonStyles.mb(4), // Space for year labels
     },
     yAxis: {
       ...commonStyles.flexColumnGap(0),
       justifyContent: 'space-between',
-      height: theme.spacing(25), // 200px
-      ...commonStyles.paddingBottom(3),
+      height: theme.spacing(30), // 240px
+      ...commonStyles.paddingBottom(0),
       minWidth: theme.spacing(4),
     },
     yAxisLabel: {
       color: themeColors.white,
-      // fontSize, fontFamily, and fontWeight handled by Typography variant="caption"
+      textAlign: 'right' as const,
+      ...commonStyles.paddingRight(1),
     },
     chartContainer: {
       position: 'relative' as const,
-      height: theme.spacing(25), // 200px
-      ...commonStyles.paddingY(2),
+      height: theme.spacing(30), // 240px
+      ...commonStyles.paddingY(0),
       ...commonStyles.paddingX(0),
-      width: 'auto',
-      minWidth: theme.spacing(37.5), // 300px
+      flex: 1,
+      minWidth: theme.spacing(37.5),
     },
     gridLines: {
       position: 'absolute' as const,
@@ -179,7 +182,7 @@ export const useGrowthChartStyles = () => {
       ...commonStyles.flexAlignCenter,
       height: '100%',
       justifyContent: 'flex-end',
-      width: theme.spacing(7.5), // 60px
+      width: theme.spacing(6), // 48px (Reduced from 60px)
       position: 'relative' as const,
     },
     getBar: (height: number) => ({

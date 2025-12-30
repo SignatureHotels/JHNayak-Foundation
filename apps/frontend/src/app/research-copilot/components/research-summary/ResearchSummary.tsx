@@ -2,40 +2,45 @@ import { lazy, Suspense } from 'react';
 import { Box, Typography, IconButton } from '@mui/material';
 import { LoadingFallbackComponents } from '../../../../components';
 import Icon from '@mdi/react';
-import { researchSummaryData } from '../../dummy-data/research-data';
 import {
   COMPONENT_ICONS,
   COMPONENT_LABELS,
 } from '../../utils/constants';
 import { useResearchSummaryStyles } from './ResearchSummary.styles';
-import { useCompanyExecutiveSummary } from '../../../../api-hooks/research-copilot/useCompanyExecutiveSummary';
-import { usePromptSuggestions } from '../../../../api-hooks/research-copilot/usePromptSuggestions';
 import { formatCurrency } from '../../../../utils';
+import { PortfolioExecutiveSummaryJSON, StockInsightsAiSummaryJSON } from '@ef-workspace/shared-utility';
 
 // Lazy load GrowthChart (at the bottom of the component)
 const GrowthChart = lazy(() => import('./GrowthChart'));
 
 interface ResearchSummaryProps {
+  mode: 'global' | 'stock';
   stockId: number;
+  executiveSummary?: any; // Can be CompanyExecutiveSummary, PortfolioExecutiveSummaryJSON or StockInsightsAiSummaryJSON
   onExpand?: () => void;
   isExpanded?: boolean;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
 }
 
-const ResearchSummary = ({ stockId, onExpand, isExpanded, onZoomIn, onZoomOut }: ResearchSummaryProps) => {
+const ResearchSummary = ({
+  mode,
+  stockId,
+  executiveSummary,
+  onExpand,
+  isExpanded,
+  onZoomIn,
+  onZoomOut,
+}: ResearchSummaryProps) => {
   const styles = useResearchSummaryStyles();
 
-  // Fetch real data
-  const { data: summaryData, isLoading: isLoadingSummary, isError: isErrorSummary } = useCompanyExecutiveSummary(stockId);
-  const { data: suggestions, isLoading: isLoadingSuggestions } = usePromptSuggestions(stockId);
 
+  // Helper to determine if we have the structured JSON (Portfolio or Stock)
+  const structuredSummary = executiveSummary as (PortfolioExecutiveSummaryJSON | StockInsightsAiSummaryJSON);
+  const isStructuredJson = !!structuredSummary?.sections;
 
-  const executiveSummary = summaryData?.[0]; // Assuming we take the latest/first summary
-  const aiSuggestion = suggestions?.[0];
-
-  // Dummy fallback if data is missing, or handle empty state gracefully
-  const displaySummary = executiveSummary ? {
+  // Fallback for older narrative summaries
+  const stockDisplaySummary = !isStructuredJson && executiveSummary ? {
     id: executiveSummary.summary_id,
     description: executiveSummary.narrative,
     metrics: [
@@ -44,11 +49,8 @@ const ResearchSummary = ({ stockId, onExpand, isExpanded, onZoomIn, onZoomOut }:
       { label: 'Operating income', value: formatCurrency(executiveSummary.operating_income || 0) },
       { label: 'Net income (profit after tax)', value: formatCurrency(executiveSummary.net_income || 0) },
     ]
-  } : researchSummaryData.executiveSummary; // Fallback to dummy for now if API fails/empty
+  } : null;
 
-  const displaySuggestion = aiSuggestion ? {
-    text: aiSuggestion.suggested_prompt
-  } : researchSummaryData.aiSuggestion;
 
   return (
     <Box sx={styles.root}>
@@ -71,8 +73,32 @@ const ResearchSummary = ({ stockId, onExpand, isExpanded, onZoomIn, onZoomOut }:
           size="small"
           sx={styles.iconButton}
           onClick={() => {
-            if (displaySummary?.description) {
-              navigator.clipboard.writeText(displaySummary.description);
+            if (isStructuredJson) {
+              const text = (structuredSummary.sections as any[])
+                .map(s => {
+                  const content = [
+                    s.section,
+                    s.summary,
+                    s.business_description,
+                    s.competitive_positioning,
+                    s.analyst_view,
+                    s.industry_environment,
+                    s.macro_considerations,
+                    s.revenue_analysis,
+                    s.profitability,
+                    s.cash_flow,
+                    s.valuation_analysis,
+                    s.valuation_framework,
+                    s.price_trend,
+                    s.primary_risk,
+                    s.conclusion
+                  ].filter(Boolean).join('\n');
+                  return content;
+                })
+                .join('\n\n');
+              navigator.clipboard.writeText(text);
+            } else if (stockDisplaySummary?.description) {
+              navigator.clipboard.writeText(stockDisplaySummary.description);
             }
           }}
         >
@@ -82,65 +108,138 @@ const ResearchSummary = ({ stockId, onExpand, isExpanded, onZoomIn, onZoomOut }:
             color={styles.iconColor}
           />
         </IconButton>
-        {/* <IconButton
-          size="small"
-          sx={styles.iconButton}
-          onClick={onExpand}
-        >
-          <Icon
-            path={isExpanded ? COMPONENT_ICONS.FULLSCREEN_EXIT : COMPONENT_ICONS.FULLSCREEN}
-            size={16}
-            color={styles.iconColor}
-          />
-        </IconButton> */}
       </Box>
 
       <Box sx={styles.header}>
         <Typography variant="h5" sx={styles.headerTitle}>
-          {displaySummary.id}. {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
+          {isStructuredJson
+            ? ((structuredSummary as any).portfolio_name || (structuredSummary as any).company_name)
+            : stockDisplaySummary?.id}. {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
         </Typography>
-        {/* <IconButton size="small" sx={styles.pencilIconButton}>
-          <Icon
-            path={COMPONENT_ICONS.PENCIL}
-            size={16}
-            color={styles.pencilIconColor}
-          />
-        </IconButton> */}
       </Box>
 
       <Box sx={styles.content}>
-        <Box sx={styles.executiveSummary}>
-          <Typography variant="body1" sx={styles.summaryText}>
-            {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
-          </Typography>
-          <Box component="ul" sx={styles.list}>
-            {displaySummary.metrics.map((metric, index) => (
-              <li key={index}>
-                <Typography variant="body2" sx={styles.listItemText}>
-                  {metric.label}: {metric.value}
+        {isStructuredJson ? (
+          <Box sx={styles.executiveSummary}>
+            {(structuredSummary.sections as any[]).map((section, sIdx) => (
+              <Box key={sIdx} sx={{ mb: 3 }}>
+                <Typography variant="body1" sx={[styles.summaryText, { textTransform: 'uppercase', fontWeight: 600 }]}>
+                  {section.section}
                 </Typography>
-              </li>
+
+                {/* Render diverse fields based on section type */}
+                {[
+                  section.summary,
+                  section.business_description,
+                  section.competitive_positioning,
+                  section.analyst_view,
+                  section.industry_environment,
+                  section.macro_considerations,
+                  section.revenue_analysis,
+                  section.profitability,
+                  section.cash_flow,
+                  section.valuation_analysis,
+                  section.valuation_framework,
+                  section.what_is_priced_in,
+                  section.catalysts,
+                  section.price_trend,
+                  section.technical_levels,
+                  section.market_signals,
+                  section.upcoming_events,
+                  section.key_catalysts,
+                  section.primary_risk,
+                  section.secondary_risks,
+                  section.bull_scenario,
+                  section.base_scenario,
+                  section.bear_scenario,
+                  section.business_quality,
+                  section.financial_health,
+                  section.momentum,
+                  section.valuation,
+                  section.conclusion
+                ].filter(Boolean).map((text, tIdx) => (
+                  <Typography key={tIdx} variant="body2" sx={[styles.paragraph, tIdx > 0 && { mt: 1 }]}>
+                    {text}
+                  </Typography>
+                ))}
+
+                {section.metrics && Object.keys(section.metrics).length > 0 && (
+                  <Box component="ul" sx={styles.list}>
+                    {Object.entries(section.metrics).map(([label, value], mIdx) => (
+                      <li key={mIdx}>
+                        <Typography variant="body2" sx={styles.listItemText}>
+                          {label.replace(/_/g, ' ')}: {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                        </Typography>
+                      </li>
+                    ))}
+                  </Box>
+                )}
+
+                {section.ratios_summary && (
+                  <Box sx={{ mt: 1, ml: 2 }}>
+                    {Object.entries(section.ratios_summary).map(([category, ratios]: [string, any], rIdx) => (
+                      <Box key={rIdx} sx={{ mb: 1 }}>
+                        <Typography variant="caption" sx={{ fontWeight: 600, color: 'primary.main' }}>
+                          {category}
+                        </Typography>
+                        <Box component="ul" sx={[styles.list, { mt: 0 }]}>
+                          {Object.entries(ratios).map(([rLabel, rValue], rlIdx) => (
+                            <li key={rlIdx}>
+                              <Typography variant="body2" sx={styles.listItemText}>
+                                {rLabel}: {String(rValue)}
+                              </Typography>
+                            </li>
+                          ))}
+                        </Box>
+                      </Box>
+                    ))}
+                  </Box>
+                )}
+
+                {section.interpretation && (
+                  <Typography variant="body2" sx={[styles.paragraph, { fontStyle: 'italic', opacity: 0.8, mt: 1 }]}>
+                    Interpretation: {section.interpretation}
+                  </Typography>
+                )}
+                {section.section_summary && (
+                  <Typography variant="body2" sx={[styles.paragraph, { fontWeight: 500, mt: 1 }]}>
+                    {section.section_summary}
+                  </Typography>
+                )}
+              </Box>
             ))}
           </Box>
-          <Typography variant="body2" sx={styles.paragraph}>
-            {displaySummary.description}
-          </Typography>
-        </Box>
+        ) : stockDisplaySummary ? (
+          <Box sx={styles.executiveSummary}>
+            <Typography variant="body1" sx={styles.summaryText}>
+              {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
+            </Typography>
+            <Box component="ul" sx={styles.list}>
+              {stockDisplaySummary.metrics.map((metric, index) => (
+                <li key={index}>
+                  <Typography variant="body2" sx={styles.listItemText}>
+                    {metric.label}: {metric.value}
+                  </Typography>
+                </li>
+              ))}
+            </Box>
+            <Typography variant="body2" sx={styles.paragraph}>
+              {stockDisplaySummary.description}
+            </Typography>
+          </Box>
+        ) : null}
 
-        {/* <Box sx={styles.aiSuggestionBox}>
-          <Typography variant="subtitle2" sx={styles.aiSuggestionLabel}>
-            {COMPONENT_LABELS.AI_SUGGESTION}
-          </Typography>
-          <Typography variant="body2" sx={styles.aiSuggestionText}>
-            {displaySuggestion.text}
-          </Typography>
-        </Box> */}
-
-        <Suspense
-          fallback={<LoadingFallbackComponents minHeight="200px" />}
-        >
-          <GrowthChart stockId={stockId} />
-        </Suspense>
+        {mode === 'stock' && (
+          <Suspense
+            fallback={<LoadingFallbackComponents minHeight="200px" />}
+          >
+            <GrowthChart
+              stockId={stockId}
+              mode={mode}
+              revenueGrowth={(executiveSummary as StockInsightsAiSummaryJSON)?.revenue_growth}
+            />
+          </Suspense>
+        )}
       </Box>
     </Box>
   );

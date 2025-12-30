@@ -161,7 +161,8 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     selectedReport?.quarter || '',
     selectedReport?.year || 0,
     !!selectedReport,
-    selectedReport?.id ? Number(selectedReport.id) : undefined
+    selectedReport?.id ? Number(selectedReport.id) : undefined,
+    selectedReport?.stock_id || undefined
   );
 
   const summaryContent = useMemo(() => {
@@ -176,8 +177,12 @@ const Summary = ({ selectedReport }: SummaryProps) => {
 
   // Auto-switch tab based on report type
   useEffect(() => {
-    if (selectedReport?.title?.includes('Q&A')) {
+    const type = selectedReport?.transcript_type?.toUpperCase();
+    if (type === 'QNA' || selectedReport?.title?.toUpperCase().includes('Q&A')) {
       setActiveTab('full-transcript');
+    } else if (type === 'FULL' || selectedReport?.title?.toUpperCase().includes('FULL TRANSCRIPT')) {
+      // For full transcripts, default to summary tab but allow toggle
+      setActiveTab('summary');
     } else {
       setActiveTab('summary');
     }

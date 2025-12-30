@@ -26,7 +26,7 @@ const StockInsights = ({ stockId, ticker, stockData }: StockInsightsProps) => {
 
       <Box sx={styles.bottomChartsContainer}>
         <CorrelationHeatmap stockId={stockId} />
-        <VolatilityBenchmark stockId={stockId} />
+        <VolatilityBenchmark stockId={stockId} ticker={ticker} />
       </Box>
     </Box>
   );

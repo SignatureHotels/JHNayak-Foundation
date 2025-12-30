@@ -132,39 +132,50 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   const chartPoints: PriceChartPoint[] = useMemo(() => {
     if (!metadata) return [];
 
-    if (timeframe === 'today') {
-      if (!realtimeBySymbol) return [];
-      const points = transformRealtimeToChart(
-        realtimeBySymbol,
-        metadata,
-        390, // 6.5 hours * 60 minutes
-        marketIndexTicker
-      );
+    const allPoints = timeframe === 'today'
+      ? (realtimeBySymbol ? transformRealtimeToChart(realtimeBySymbol, metadata, 390, marketIndexTicker) : [])
+      : transformHistoricalEodToChart(historicalBySymbol, metadata, startDate, marketIndexTicker);
 
-      if (points.length === 0) return [];
+    const sorted = [...allPoints].sort((a, b) => a.time.getTime() - b.time.getTime());
 
-      // Sort by time just in case
-      return points.sort((a, b) => a.time.getTime() - b.time.getTime());
+    if (timeframe !== 'today') {
+      return downsamplePoints(sorted, timeframe);
     }
 
-    // Historical
-    const hist = transformHistoricalEodToChart(
-      historicalBySymbol,
-      metadata,
-      startDate,
-      marketIndexTicker
+    // For today, we definitely want to slice leading/trailing nulls
+    // based on WHAT IS VISIBLE.
+    const firstWithData = sorted.findIndex(p =>
+      p.stock !== undefined ||
+      (showPeer && p.peer !== undefined) ||
+      (showHSI && p.benchmark !== undefined) ||
+      (showMarketIndex && p.marketIndex !== undefined) ||
+      (showForex && p.forex !== undefined)
+    );
+    const lastWithData = [...sorted].reverse().findIndex(p =>
+      p.stock !== undefined ||
+      (showPeer && p.peer !== undefined) ||
+      (showHSI && p.benchmark !== undefined) ||
+      (showMarketIndex && p.marketIndex !== undefined) ||
+      (showForex && p.forex !== undefined)
     );
 
-    return downsamplePoints(hist, timeframe).sort(
-      (a, b) => a.time.getTime() - b.time.getTime()
-    );
+    if (firstWithData === -1) return [];
+
+    const startIdx = firstWithData;
+    const endIdx = sorted.length - lastWithData;
+
+    return sorted.slice(startIdx, endIdx);
   }, [
     timeframe,
     metadata,
     realtimeBySymbol,
     historicalBySymbol,
     startDate,
-    marketIndexTicker
+    marketIndexTicker,
+    showPeer,
+    showHSI,
+    showMarketIndex,
+    showForex
   ]);
 
   // Auto-switch to 1m if Today has no data (e.g. weekends/holidays)
@@ -177,6 +188,15 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   const isHistorical = timeframe !== 'today';
 
   /* ===================== AXES ===================== */
+  const timeRange = useMemo(() => {
+    if (chartPoints.length === 0) return null;
+    const times = chartPoints.map((p) => p.time.getTime());
+    return {
+      min: Math.min(...times),
+      max: Math.max(...times),
+    };
+  }, [chartPoints]);
+
   const priceRange = calculatePriceRange(chartPoints, ['stock']);
 
   const activeOverlay =
@@ -382,6 +402,8 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         : {
           type: 'time' as const,
           boundaryGap: ['0%', '0%'] as [string, string],
+          min: timeRange?.min,
+          max: timeRange?.max,
           axisLine: { show: false },
           axisTick: { show: false },
           axisLabel: {

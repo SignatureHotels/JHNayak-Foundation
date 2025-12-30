@@ -1,4 +1,4 @@
-import { useTheme } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { COMPONENT_COLORS } from '../../utils/constants';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 
@@ -11,8 +11,8 @@ export const useMicroPortStyles = () => {
       ...commonStyles.flexColumnGap(2),
       width: '360px',
       flexShrink: 0,
-      height: '100%',
-      minHeight: 0,
+      height: '600px', // Match Summary container height
+      minHeight: '600px',
       ...commonStyles.backgroundColor(COMPONENT_COLORS.BG_GREY1),
     },
     headerCard: {
@@ -80,12 +80,20 @@ export const useMicroPortStyles = () => {
       ...commonStyles.flexColumnGap(2),
       flex: 1,
       overflowY: 'auto',
-      // Hide scrollbar
+      ...commonStyles.paddingRight(0.5), // Space for scrollbar
       '&::-webkit-scrollbar': {
-        display: 'none',
+        width: '4px',
       },
-      scrollbarWidth: 'none' as const,
-      msOverflowStyle: 'none' as const,
+      '&::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        background: alpha(COMPONENT_COLORS.TEXT_WHITE, 0.2),
+        borderRadius: '2px',
+      },
+      '&::-webkit-scrollbar-thumb:hover': {
+        background: alpha(COMPONENT_COLORS.TEXT_WHITE, 0.4),
+      },
     },
   };
 };
@@ -100,6 +108,9 @@ export const useMicroPortCardStyles = () => {
       ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1),
       cursor: 'pointer',
+      minHeight: '100px',
+      display: 'flex',
+      alignItems: 'center',
       border: isSelected
         ? `1px solid ${COMPONENT_COLORS.SELECTED_BORDER}`
         : `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,

@@ -15,7 +15,7 @@ export class ValuationService {
     private marketCapCache = new Map<string, { value: number; timestamp: number }>();
 
     constructor(private readonly httpService: HttpService) {
-        this.baseUrl = process.env.FMP_BASE_URL || 'https://nonsatiable-elias-unornamental.ngrok-free.dev/api';
+        this.baseUrl = process.env.FMP_BASE_URL || '';
     }
 
     async getEarningsProjection(
@@ -24,7 +24,7 @@ export class ValuationService {
         try {
             const [projectionResponse, marketCap] = await Promise.all([
                 firstValueFrom(
-                    this.httpService.post(`${this.baseUrl}/earnings-projection`, data)
+                    this.httpService.post(`${this.baseUrl}/valuation/earnings-projection`, data)
                 ),
                 this.fetchMarketCap(data.ticker),
             ]);
@@ -45,7 +45,7 @@ export class ValuationService {
         try {
             const [projectionResponse, marketCap] = await Promise.all([
                 firstValueFrom(
-                    this.httpService.post(`${this.baseUrl}/cashflow-projection`, data)
+                    this.httpService.post(`${this.baseUrl}/valuation/cashflow-projection`, data)
                 ),
                 this.fetchMarketCap(data.ticker),
             ]);
@@ -69,7 +69,9 @@ export class ValuationService {
         }
 
         try {
-            const url = `https://financialmodelingprep.com/stable/profile?symbol=${ticker}&apikey=iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO`;
+            const baseUrl = process.env.VALUATION_MARKET_CAP_URL || '';
+            const apiKey = process.env.VALUATION_MARKET_CAP_API || '';
+            const url = `${baseUrl}=${ticker}&apikey=${apiKey}`;
             const response = await firstValueFrom(this.httpService.get(url));
 
             if (
@@ -95,7 +97,7 @@ export class ValuationService {
         try {
             const [projectionResponse, marketCap] = await Promise.all([
                 firstValueFrom(
-                    this.httpService.post(`${this.baseUrl}/projection-table`, data)
+                    this.httpService.post(`${this.baseUrl}/valuation/projection-table`, data)
                 ),
                 this.fetchMarketCap(data.ticker),
             ]);

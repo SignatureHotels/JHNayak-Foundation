@@ -24,7 +24,11 @@ import axios from 'axios';
 
 @Injectable()
 export class InsightsService {
-  constructor(private readonly queryEngine: QueryEngine) { }
+  private readonly baseUrl: string;
+
+  constructor(private readonly queryEngine: QueryEngine) {
+    this.baseUrl = process.env.FMP_BASE_URL || '';
+  }
 
   /**
    * Static mapping for chart metadata. This keeps the mapping in one place while
@@ -309,35 +313,74 @@ export class InsightsService {
       throw new BadRequestException('symbols query param is required');
     }
 
-    const apiKey =
-      process.env.FMP_API_KEY || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
+    const apiKey = process.env.INTRADAY_1MIN_API || '';
+    const baseUrl1Min = process.env.INTRADAY_1MIN_URL || 'https://financialmodelingprep.com/stable/historical-chart/1min';
     const symbols = symbolsParam
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
 
-    // Fetch each symbol in parallel; if rate limits are a concern we can batch later.
+    const INTERNAL_TICKER = '6887.HK';
+
+    // Fetch each symbol in parallel
     const requests = symbols.map(async (symbol) => {
-      const url =
-        'https://financialmodelingprep.com/stable/historical-chart/1min';
-      const response = await axios.get(url, {
-        params: {
-          symbol,
-          apikey: apiKey,
-        },
-      });
-      return {
+      // 1. Check if it's internal
+      if (symbol.toUpperCase() === INTERNAL_TICKER && this.baseUrl) {
+        try {
+          const intradayData = await this.getInternalIntradayData(symbol);
+          return { symbol, data: intradayData };
+        } catch (error) {
+          console.error(`Error fetching internal intraday for ${symbol}`, error);
+          return { symbol, data: [] };
+        }
+      }
+
+      // 2. Standard FMP
+      const url = baseUrl1Min;
+      let params: any = {
         symbol,
-        data: response.data,
+        apikey: apiKey,
       };
+
+      try {
+        const response = await axios.get(url, { params });
+        return {
+          symbol,
+          data: response.data,
+        };
+      } catch (error) {
+        console.error(`Error fetching real-time price for ${symbol}:`, error);
+        return {
+          symbol,
+          data: []
+        };
+      }
     });
 
     const results = await Promise.all(requests);
-    const bySymbol: Record<string, unknown> = {};
-    results.forEach((item) => {
-      bySymbol[item.symbol] = item.data;
+    return results.reduce((acc, curr) => ({ ...acc, [curr.symbol]: curr.data }), {});
+  }
+
+  /**
+   * Helper to fetch intraday data from internal API and map to FMP format
+   */
+  private async getInternalIntradayData(symbol: string): Promise<any[]> {
+    if (!this.baseUrl) return [];
+
+    const response = await axios.get(`${this.baseUrl}/intraday/${symbol}`, {
+      params: { interval: '1m', range_period: '1d' }
     });
-    return bySymbol;
+
+    if (!response.data || !response.data.data_points) return [];
+
+    return response.data.data_points.map((p: any) => ({
+      date: p.date,
+      open: p.open,
+      low: p.low,
+      high: p.high,
+      close: p.close,
+      volume: p.volume
+    }));
   }
 
   /**
@@ -429,8 +472,8 @@ export class InsightsService {
       throw new BadRequestException('symbols query param is required');
     }
 
-    const apiKey =
-      process.env.FMP_API_KEY || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
+    const apiKey = process.env.INTRADAY_HISTORICAL_API || '';
+    const baseUrlHistorical = process.env.INTRADAY_HISTORICAL_URL || 'https://financialmodelingprep.com/stable/historical-price-eod/full';
     const allSymbols = symbolsParam
       .split(',')
       .map((s) => s.trim())
@@ -453,8 +496,7 @@ export class InsightsService {
           : null;
 
       const requests = externalSymbols.map(async (symbol) => {
-        const url =
-          'https://financialmodelingprep.com/stable/historical-price-eod/full';
+        const url = baseUrlHistorical;
         try {
           const response = await axios.get(url, {
             params: {
@@ -490,12 +532,49 @@ export class InsightsService {
     // 2. Fetch Internal
     if (internalSymbols.length > 0) {
       try {
-        const internalData = await this.getInternalStockHistory(
-          INTERNAL_STOCK_ID,
-          days
-        );
+        const [internalData, latestIntraday] = await Promise.all([
+          this.getInternalStockHistory(INTERNAL_STOCK_ID, days),
+          this.getInternalIntradayData(INTERNAL_TICKER).catch(() => [])
+        ]);
+
+        // Append the latest intraday point as "today" if it exists
+        const mappedData = [...internalData];
+        if (latestIntraday.length > 0) {
+          const latest = latestIntraday[latestIntraday.length - 1];
+          // Check if latest date is already in internalData to avoid duplication
+          const lastHistoryDate = mappedData.length > 0 ? mappedData[mappedData.length - 1].date : null;
+          const todayDate = latest.date.split(' ')[0]; // E.g., "2025-12-30"
+
+          if (todayDate !== lastHistoryDate) {
+            // Calculate change relative to previous close
+            let change = 0;
+            let changePercent = 0;
+            if (mappedData.length > 0) {
+              const previousClose = mappedData[mappedData.length - 1].close;
+              if (previousClose !== 0) {
+                change = latest.close - previousClose;
+                changePercent = (change / previousClose) * 100;
+              }
+            }
+
+            mappedData.push({
+              date: todayDate,
+              close: latest.close,
+              adjClose: latest.close,
+              open: latest.open,
+              high: latest.high,
+              low: latest.low,
+              volume: latest.volume,
+              unadjustedVolume: latest.volume,
+              change: change,
+              changePercent: changePercent,
+              label: todayDate
+            });
+          }
+        }
+
         internalSymbols.forEach((sym) => {
-          bySymbol[sym] = internalData;
+          bySymbol[sym] = mappedData;
         });
       } catch (error) {
         console.error(

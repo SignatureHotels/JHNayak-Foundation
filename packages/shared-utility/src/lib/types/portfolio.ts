@@ -345,6 +345,33 @@ export const PortfolioAiAnalysisSchema = {
 
 export type PortfolioAiAnalysis = FromSchema<typeof PortfolioAiAnalysisSchema>;
 
+export interface PortfolioExecutiveSummarySection {
+  section: string;
+  summary: string;
+  analyst_summary?: string;
+  interpretation?: string;
+  section_summary?: string;
+  metrics?: Record<string, any>;
+}
+
+export interface PortfolioExecutiveSummaryJSON {
+  success: boolean;
+  portfolio_id: number;
+  portfolio_name: string;
+  generated_at: string;
+  sections: PortfolioExecutiveSummarySection[];
+  metadata: {
+    data_sources_used: string[];
+    benchmark_name: string;
+    holdings_count: number;
+    price_records?: number;
+    earnings_events?: number;
+    sentiment_records?: number;
+    processing_time_ms: number;
+  };
+  error: string | null;
+}
+
 export const PortfolioStocksEventsSchema = {
   type: 'object',
   additionalProperties: false,
