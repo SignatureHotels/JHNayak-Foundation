@@ -313,7 +313,7 @@ export class InsightsService {
       throw new BadRequestException('symbols query param is required');
     }
 
-    const apiKey = process.env.INTRADAY_1MIN_API || '';
+    const apiKey = process.env.INTRADAY_1MIN_API || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
     const baseUrl1Min = process.env.INTRADAY_1MIN_URL || 'https://financialmodelingprep.com/stable/historical-chart/1min';
     const symbols = symbolsParam
       .split(',')
@@ -472,7 +472,7 @@ export class InsightsService {
       throw new BadRequestException('symbols query param is required');
     }
 
-    const apiKey = process.env.INTRADAY_HISTORICAL_API || '';
+    const apiKey = process.env.INTRADAY_HISTORICAL_API || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
     const baseUrlHistorical = process.env.INTRADAY_HISTORICAL_URL || 'https://financialmodelingprep.com/stable/historical-price-eod/full';
     const allSymbols = symbolsParam
       .split(',')

@@ -66,7 +66,9 @@ export const useCompanyCardStyles = () => {
     },
     companyName: {
       color: themeColors.white,
-      // fontSize, fontFamily, and fontWeight handled by Typography variant="h4"
+      fontSize: theme.typography.h6.fontSize as string,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.h6.fontWeight as number,
       lineHeight: 1.25,
     },
     stockPrice: {
@@ -87,6 +89,10 @@ export const useReportCategoryCardStyles = () => {
       flexShrink: 0,
       maxWidth: theme.spacing(40), // 320px
       overflow: 'hidden',
+    },
+    activeContainer: {
+      border: `1px solid ${COMPONENT_COLORS.ACTIVE_BORDER}`,
+      backgroundColor: COMPONENT_COLORS.ACTIVE_BG,
     },
     cardContent: {
       ...commonStyles.flexColumnGap(0),
@@ -133,6 +139,10 @@ export const useReportCategoryCardStyles = () => {
       overflow: 'hidden',
       textOverflow: 'ellipsis',
       whiteSpace: 'nowrap' as const,
+    },
+    activeReportLabel: {
+      color: COMPONENT_COLORS.ACTIVE_TEXT,
+      fontWeight: 'bold',
     },
     getExpandIcon: (isExpanded: boolean) => ({
       ...commonStyles.flexRowGap(0),

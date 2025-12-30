@@ -54,9 +54,9 @@ const FundamentalsPage = () => {
                 <Suspense fallback={<LoadingFallbackComponents />}>
                   <EarningsOutlook />
                 </Suspense>
-                <Suspense fallback={<LoadingFallbackComponents />}>
+                {/* <Suspense fallback={<LoadingFallbackComponents />}>
                   <CompanyInsider />
-                </Suspense>
+                </Suspense> */}
               </Box>
               <Box sx={styles.rightSection}>
                 <Suspense fallback={<LoadingFallbackComponents />}>

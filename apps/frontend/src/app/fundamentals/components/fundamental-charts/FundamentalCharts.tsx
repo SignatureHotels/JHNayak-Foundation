@@ -7,7 +7,7 @@ import { FilterPeriod } from '../../utils/period-mapping';
 
 const FundamentalCharts = () => {
   const styles = useFundamentalChartsStyles();
-  const [selectedPeriod, setSelectedPeriod] = useState<FilterPeriod>('Annually');
+  const [selectedPeriod, setSelectedPeriod] = useState<FilterPeriod>('Quarterly');
 
   return (
     <Box sx={styles.container}>

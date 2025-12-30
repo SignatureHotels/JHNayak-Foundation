@@ -4,41 +4,25 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useReportSummaryStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {
     container: {
       width: '100%',
-      height: '100%',
-      minHeight: theme.spacing(50), // 400px
+      height: 'calc(100vh - 105px)',
       ...commonStyles.flexColumnGap(0),
+      backgroundColor: themeColors.grey1,
+      overflow: 'hidden',
     },
     content: {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'flex-start',
       width: '100%',
+      height: '100%',
       flex: 1,
-      overflow: 'auto',
-      ...commonStyles.padding(2),
-    },
-    imageContainer: {
-      width: '80%',
-      maxWidth: theme.spacing(112.5), // 900px
-      ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexAlignCenter,
-      justifyContent: 'center',
-      backgroundColor: alpha(themeColors.white, 0.02),
-      ...commonStyles.borderRadius(0.5),
-      ...commonStyles.padding(2),
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-    },
-    image: {
-      width: '100%',
-      height: 'auto',
-      objectFit: 'contain',
-      display: 'block',
+      overflow: 'hidden', // Changed to hidden to let iframe handle scrolling
+      ...commonStyles.padding(0),
     },
   };
 };
@@ -55,8 +39,8 @@ export const useSummaryHeaderStyles = () => {
       ...commonStyles.paddingY(1),
       ...commonStyles.backgroundColor(themeColors.grey1),
       borderBottom: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
-      width: '98%',
-      ...commonStyles.mt(2),
+      width: '100%',
+      ...commonStyles.mt(0),
     },
     middleSection: {
       ...commonStyles.flexRowGap(0.5),
@@ -87,7 +71,7 @@ export const useDocumentTitleSectionStyles = () => {
     },
     title: {
       color: themeColors.white,
-      // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
+      // fontSie, fontFamily, and fontWeight handled by Typography variant="body2"
       lineHeight: 1.5,
     },
   };

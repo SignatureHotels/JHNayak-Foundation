@@ -114,7 +114,7 @@ export const ChartConfig = {
     // Colors
     VOLATILITY_30_COLOR: themeColors.warning, // Orange/Yellow
     VOLATILITY_60_COLOR: themeColors.warning, // Orange
-    VOLATILITY_90_COLOR: '#9C27B0', // Purple (chart-specific, not in theme)
+    VOLATILITY_90_COLOR: themeColors.warning, // Purple (chart-specific, not in theme)
     PRICE_COLOR: themeColors.white, // White
     THRESHOLD_LINE_COLOR: themeColors.warning, // Orange
     SHADED_AREA_COLOR: alpha(themeColors.red, 0.2), // Light pink/red with opacity

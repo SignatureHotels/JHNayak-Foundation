@@ -4,9 +4,9 @@ import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
 import { EventCard } from './';
 import { useEventsStyles } from './Events.styles';
-import { useStockNews } from '../../../../api-hooks/insights/useStockNews';
+import { useStockAlerts } from '../../../../api-hooks/insights/useStockAlerts';
 import { EventData } from '../../utils/types';
-import { useMemo, useRef, useEffect } from 'react';
+import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 interface EventsProps {
@@ -16,31 +16,42 @@ interface EventsProps {
 const Events = ({ stockId }: EventsProps) => {
   const styles = useEventsStyles();
 
-  const { data: news = [], isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useStockNews(stockId);
+  const {
+    data: alerts = [],
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useStockAlerts(stockId);
 
   const filteredNews: EventData[] = useMemo(() => {
-    return news
+    return alerts
+      .filter((alert) => alert.alert_type === 'NEWS')
       .map((item) => {
-        const dt = item.published_date ? new Date(item.published_date) : null;
+        const dt = item.alert_date ? new Date(item.alert_date) : null;
         const dateString =
           dt && !isNaN(dt.getTime())
             ? dt.toISOString()
-            : item.published_date || '';
+            : item.alert_date || '';
         const timeString =
           dt && !isNaN(dt.getTime())
             ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : '';
         return {
-          id: String(item.news_id ?? item.headline ?? Math.random()),
+          id: String(item.alert_id ?? Math.random()),
           source: item.source || 'News',
-          headline: item.headline || item.description || '',
+          headline: item.description || '',
           date: dateString,
           time: timeString,
           url: item.url,
         };
+      })
+      .sort((a, b) => {
+        const dateA = a.date ? new Date(a.date).getTime() : 0;
+        const dateB = b.date ? new Date(b.date).getTime() : 0;
+        return dateB - dateA;
       });
-  }, [news]);
+  }, [alerts]);
 
   const parentRef = useRef<HTMLDivElement>(null);
 

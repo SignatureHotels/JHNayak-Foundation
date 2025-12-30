@@ -11,9 +11,10 @@ const AIChartBotMessage = ({ message }: AIChartBotMessageProps) => {
 
   // Helper to parse bold text (**text**)
   const renderFormattedText = (text: string) => {
+    if (!text) return null;
     const parts = text.split(/(\*\*.*?\*\*)/g);
     return parts.map((part, index) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
+      if (part && part.startsWith('**') && part.endsWith('**')) {
         return (
           <Box component="span" key={index} sx={styles.boldText}>
             {part.slice(2, -2)}
@@ -25,16 +26,18 @@ const AIChartBotMessage = ({ message }: AIChartBotMessageProps) => {
   };
 
   const renderContent = () => {
+    const text = message.text || '';
+
     if (message.sender === 'user') {
       return (
         <Typography variant="body2" sx={styles.getMessageText(message.sender)}>
-          {renderFormattedText(message.text)}
+          {renderFormattedText(text)}
         </Typography>
       );
     }
 
     // Parse AI response structure
-    const lines = message.text.split('\n').filter((l) => l.trim());
+    const lines = text.split('\n').filter((l) => l.trim());
     const points: { number: string; title: string; explanation: string }[] = [];
     let summary = '';
     let intro = '';
@@ -89,7 +92,7 @@ const AIChartBotMessage = ({ message }: AIChartBotMessageProps) => {
     if (points.length === 0 && !summary && !intro) {
       return (
         <Typography variant="body2" sx={styles.getMessageText('ai')}>
-          {renderFormattedText(message.text)}
+          {renderFormattedText(text || 'No response content available.')}
         </Typography>
       );
     }

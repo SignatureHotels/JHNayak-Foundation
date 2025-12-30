@@ -1,18 +1,13 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
-import { Box, Typography, alpha } from '@mui/material';
+import { useState, useMemo } from 'react';
+import { Box } from '@mui/material';
 import { useSearchParams } from 'react-router';
 import { CardLayout } from '../../../../components/card-layout';
 import AIChartBotHeader from './AIChatBotHeader';
-import AIChartBotMessage from './AIChatBotMessage';
-import AIChartBotInput from './AIChatBotInput';
 import { useAIChartBotStyles } from './AIChatBot.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { postChatSentiment } from '../../../../api/chatroom-listening/chatroom-listening';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
-import { themeColors } from '../../../../theme/palette';
 import apiClient from '../../../../utils/api-client';
-
-// ... imports already there ...
 import AIChatBotContent from './AIChatBotContent';
 import AIChatBotModal from './AIChatBotModal';
 
@@ -69,7 +64,7 @@ const AIChartBot = () => {
       // Add AI response to chat
       const aiMessage: ChatMessage = {
         id: `ai-${Date.now()}`,
-        text: response.answer,
+        text: response?.answer || 'Hi, Ask me related to stock',
         sender: 'ai',
         timestamp: new Date().toLocaleTimeString('en-US', {
           hour: '2-digit',

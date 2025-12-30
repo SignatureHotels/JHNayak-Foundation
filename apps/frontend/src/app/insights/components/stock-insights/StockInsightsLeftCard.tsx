@@ -129,7 +129,7 @@ const StockInsightsLeftCard = ({
 
       <Box sx={styles.priceSection}>
         <Typography variant="h1" sx={styles.mainPrice}>
-          {localCurrency} {formatAmount(displayPrice, 0)}
+          {localCurrency} {formatAmount(displayPrice, 2)}
         </Typography>
         <Box sx={styles.priceChanges}>
           <Typography variant="body2" sx={styles.priceChange}>
