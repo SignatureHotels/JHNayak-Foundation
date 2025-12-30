@@ -41,13 +41,15 @@ export interface ShareOption {
   onClick: () => void;
 }
 
-import { ChatMessage, CompanyExecutiveSummary } from '@ef-workspace/shared-utility';
+import { ChatMessage, CompanyExecutiveSummary, StockInsightsAiSummaryJSON } from '@ef-workspace/shared-utility';
 
 export interface ShareReportProps {
   open: boolean;
   onClose: () => void;
   messages: ChatMessage[];
-  executiveSummary?: CompanyExecutiveSummary;
+  executiveSummary?: CompanyExecutiveSummary | StockInsightsAiSummaryJSON;
+  stockId?: number;
+  mode?: 'global' | 'stock';
 }
 
 export interface DownloadReportProps {

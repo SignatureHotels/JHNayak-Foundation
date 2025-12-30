@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query, InternalServerErrorException } from '@nestjs/common';
 import { TranscriptsService } from './transcripts.service';
 import { TranscriptsAudioService } from './transcripts-audio.service';
-import { CompanyTranscript } from '@ef-workspace/shared-utility';
+import { CompanyTranscript, MarketIndexes } from '@ef-workspace/shared-utility';
 
 @Controller('transcripts')
 export class TranscriptsController {
@@ -9,6 +9,11 @@ export class TranscriptsController {
         private readonly transcriptsService: TranscriptsService,
         private readonly transcriptsAudioService: TranscriptsAudioService
     ) { }
+
+    @Get('market-indexes')
+    async getStockMarketIndexes(): Promise<MarketIndexes[]> {
+        return this.transcriptsService.getStockMarketIndexes();
+    }
 
     @Get('audio')
     async getAudioUrl(
@@ -26,12 +31,19 @@ export class TranscriptsController {
         @Query('quarter') quarter: string,
         @Query('year') year: number,
         @Query('transcriptId') transcriptId?: number,
+        @Query('stockId') stockId?: number,
     ) {
-        return this.transcriptsService.getTranscriptContent(ticker, quarter, Number(year), transcriptId ? Number(transcriptId) : undefined);
+        return this.transcriptsService.getTranscriptContent(ticker, quarter, Number(year), transcriptId ? Number(transcriptId) : undefined, stockId ? Number(stockId) : undefined);
     }
 
     @Get(':ticker')
-    async getTranscripts(@Param('ticker') ticker: string): Promise<CompanyTranscript[]> {
+    async getTranscripts(
+        @Param('ticker') ticker: string,
+        @Query('stockId') stockId?: number,
+    ): Promise<CompanyTranscript[]> {
+        if (stockId) {
+            return this.transcriptsService.getTranscriptsByStockId(Number(stockId));
+        }
         return this.transcriptsService.getTranscriptsByTicker(ticker);
     }
 }

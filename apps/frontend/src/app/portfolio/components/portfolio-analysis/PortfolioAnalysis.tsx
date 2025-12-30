@@ -30,37 +30,54 @@ const PortfolioAnalysis = () => {
       };
     }
 
-    // 1. Find the latest timestamp across ALL entries
-    const timestamps = portfolioAiAnalysis
+    // 1. Process QUALITY entries
+    const allQuality = portfolioAiAnalysis.filter((item) => {
+      const cat = (item.analysis_category || '').toLowerCase();
+      return cat.includes('quality');
+    });
+
+    const qualityTimestamps = allQuality
       .map((item) => (item.created_at ? new Date(item.created_at) : null))
       .filter((date): date is Date => date !== null && !isNaN(date.getTime()));
 
-    const lastUpdated =
-      timestamps.length > 0
-        ? new Date(Math.max(...timestamps.map((d) => d.getTime())))
-        : null;
+    const latestQualityDate = qualityTimestamps.length > 0
+      ? new Date(Math.max(...qualityTimestamps.map((d) => d.getTime())))
+      : null;
 
-    // 2. Filter data to only include the "latest batch"
-    // (Entries within 60 seconds of the absolute latest timestamp, to handle batch insertion delays)
-    let latestBatch = portfolioAiAnalysis;
-    if (lastUpdated) {
-      const BATCH_WINDOW_MS = 60 * 1000; // 1 minute window
-      latestBatch = portfolioAiAnalysis.filter((item) => {
+    const qualityEntries = latestQualityDate
+      ? allQuality.filter((item) => {
         if (!item.created_at) return false;
         const itemDate = new Date(item.created_at);
-        return Math.abs(lastUpdated.getTime() - itemDate.getTime()) < BATCH_WINDOW_MS;
-      });
-    }
+        return Math.abs(latestQualityDate.getTime() - itemDate.getTime()) < 60000;
+      })
+      : [];
 
-    // 3. Filter QUALITY entries from the latest batch
-    const qualityEntries = latestBatch.filter((item) =>
-      item.analysis_category?.toUpperCase().includes('QUALITY')
-    );
+    // 2. Process RISK entries
+    const allRisk = portfolioAiAnalysis.filter((item) => {
+      const cat = (item.analysis_category || '').toLowerCase();
+      return cat.includes('risk');
+    });
 
-    // 4. Filter RISK entries from the latest batch
-    const riskEntries = latestBatch.filter((item) =>
-      item.analysis_category?.toUpperCase().includes('RISK')
-    );
+    const riskTimestamps = allRisk
+      .map((item) => (item.created_at ? new Date(item.created_at) : null))
+      .filter((date): date is Date => date !== null && !isNaN(date.getTime()));
+
+    const latestRiskDate = riskTimestamps.length > 0
+      ? new Date(Math.max(...riskTimestamps.map((d) => d.getTime())))
+      : null;
+
+    const riskEntries = latestRiskDate
+      ? allRisk.filter((item) => {
+        if (!item.created_at) return false;
+        const itemDate = new Date(item.created_at);
+        return Math.abs(latestRiskDate.getTime() - itemDate.getTime()) < 60000;
+      })
+      : [];
+
+    // 3. Overall last updated for the display
+    const lastUpdated = latestQualityDate && latestRiskDate
+      ? new Date(Math.max(latestQualityDate.getTime(), latestRiskDate.getTime()))
+      : (latestQualityDate || latestRiskDate);
 
     return {
       qualityEntries,

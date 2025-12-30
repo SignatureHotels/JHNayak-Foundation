@@ -30,7 +30,7 @@ const StockInsightsLeftCard = ({
   const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
 
   // Fetch alerts to get the most recent alert_type
-  const { data: alerts = [] } = useStockAlerts(stockId, !!stockId);
+  const { data: alerts = [] } = useStockAlerts(stockId, 100, !!stockId);
 
   // Chart metadata (symbols, currency)
   const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
@@ -63,15 +63,13 @@ const StockInsightsLeftCard = ({
 
   // Use API data or fallback to defaults
   const companyName =
-    stocksDetails?.company_name || 'Microport Scientific Corporation';
+    stocksDetails?.company_name || 'Sunshine Lake Pharma Co., Ltd.';
 
   const mostRecentRealtime = useMemo(() => {
     if (!stockSymbol) return undefined;
     const arr = realtimeBySymbol?.[stockSymbol];
     return arr && arr.length > 0 ? arr[arr.length - 1] : undefined;
   }, [realtimeBySymbol, stockSymbol]);
-
-
 
   const latestEod = useMemo(() => {
     if (!stockSymbol) return undefined;
@@ -97,12 +95,17 @@ const StockInsightsLeftCard = ({
   const fallbackChangeValue = stocksDetails?.day_price_change_local_curr || 0;
 
   // We rely on the EOD/History endpoint (which provides today's snapshot) or fallback
-  // Do NOT calculate change from minute-by-minute realtime data as that is just the tick difference, not daily change.
   const displayPrice = livePrice ?? eodPrice ?? fallbackPrice;
 
   // Use "change" from EOD hook (which includes today's data) or fallback
-  const displayChangeValue = eodChangeValue ?? fallbackChangeValue;
-  const displayChangePct = eodChangePct ?? fallbackChangePct;
+  // Prefer fallback if EOD change is exactly 0 and fallback is non-zero (safeguard for market data delays)
+  const displayChangeValue = (eodChangeValue !== undefined && (eodChangeValue !== 0 || fallbackChangeValue === 0))
+    ? eodChangeValue
+    : fallbackChangeValue;
+
+  const displayChangePct = (eodChangePct !== undefined && (eodChangePct !== 0 || fallbackChangePct === 0))
+    ? eodChangePct
+    : fallbackChangePct;
 
   const localCurrency =
     stocksDetails?.local_currency || chartMeta?.local_currency || 'HKD';

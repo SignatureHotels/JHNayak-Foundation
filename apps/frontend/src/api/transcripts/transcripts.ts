@@ -1,12 +1,23 @@
 import { AxiosInstance } from 'axios';
-import { CompanyTranscript, CompanyTranscriptSection } from '@ef-workspace/shared-utility';
+import { CompanyTranscript, CompanyTranscriptSection, MarketIndexes } from '@ef-workspace/shared-utility';
+
+export const getMarketIndexes = async (apiClient: AxiosInstance) => {
+    const { data } = await apiClient.get<MarketIndexes[]>(
+        '/transcripts/market-indexes'
+    );
+    return data;
+};
 
 export const getTranscripts = async (
     apiClient: AxiosInstance,
-    ticker: string
+    ticker: string,
+    stockId?: number
 ) => {
     const { data } = await apiClient.get<CompanyTranscript[]>(
-        `/transcripts/${ticker}`
+        `/transcripts/${ticker}`,
+        {
+            params: { stockId },
+        }
     );
     return data;
 };
@@ -29,12 +40,13 @@ export const getTranscriptContent = async (
     ticker: string,
     quarter: string,
     year: number,
-    transcriptId?: number // Optional
+    transcriptId?: number,
+    stockId?: number
 ) => {
     const { data } = await apiClient.get<CompanyTranscriptSection[]>(
         `/transcripts/content`,
         {
-            params: { ticker, quarter, year, transcriptId },
+            params: { ticker, quarter, year, transcriptId, stockId },
         }
     );
     return data;

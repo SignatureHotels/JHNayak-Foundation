@@ -24,11 +24,22 @@ const PortfolioAnalysisCard = ({
 
   // Format API data into display points
   const points = useMemo(() => {
+    const titleCase = (str: string) => {
+      return str.toLowerCase().split(' ').map(word => {
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      }).join(' ');
+    };
+
     return analysisData
       .map((item) => {
         let categoryName = item.analysis_category || '';
         // Strip common prefixes case-insensitively
         categoryName = categoryName.replace(/^(QUALITY|RISK)[:\s-]*|quality|risk/gi, '').trim();
+
+        // titleCase categoryName if it exists
+        if (categoryName) {
+          categoryName = titleCase(categoryName);
+        }
 
         const text = item.analysis_text || '';
 
@@ -36,11 +47,11 @@ const PortfolioAnalysisCard = ({
           return null;
         }
 
-        // Check if text already contains the heading
+        // Check if text already contains the heading (case-insensitive check)
         const headingBase = categoryType === 'QUALITY' ? 'Portfolio Quality' : 'Portfolio Risk';
         const headingPattern = `**${headingBase}`;
 
-        if (text.includes(headingPattern)) {
+        if (text.toLowerCase().includes(headingPattern.toLowerCase())) {
           // Text already has the heading, use it as is
           return text;
         }

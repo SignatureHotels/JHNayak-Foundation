@@ -1,13 +1,13 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, useMemo } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import Header from './components/AnalyticsHeader';
 import { useAnalyticsCopilotPageStyles } from './AnalyticsCopilotPage.styles';
-import { useSearchParams } from 'react-router';
-import { useMemo } from 'react';
-import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useResearchCopilotChat } from '../../api-hooks/research-copilot/useResearchCopilotChat';
+import { useStockFromTicker } from '../../hooks/useStockFromTicker';
+import { useStocksInsightsAiSummary } from '../../api-hooks/insights/useStocksInsightsAiSummary';
+import { useCompanyExecutiveSummary } from '../../api-hooks/research-copilot/useCompanyExecutiveSummary';
 
 // Lazy load main components
 const ResearchSummary = lazy(
@@ -23,30 +23,36 @@ const CopilotModal = lazy(
 
 const AnalyticsCopilotPage = () => {
   const styles = useAnalyticsCopilotPageStyles();
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
-  const { isCollapsed } = useMemo(() => ({ isCollapsed: false }), []); // Placeholder if needed or remove
-
-
-  // Fetch portfolio stocks to get stockId from ticker
-  const { data: portfolioStocks } = usePortfolioStocksDetails(1); // Assuming 1 is default portfolio ID
-
-  // Find stockId from ticker, default to 1 for testing
-  const stockId = useMemo<number>(() => {
-    if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
-      return 1; // Default stockId for testing
-    }
-    const stock = portfolioStocks.find(
-      (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
-    );
-    return stock?.stock_id ?? 1; // Default to 1 if stock not found
-  }, [ticker, portfolioStocks]);
+  // Use robust ticker-to-stockId resolution
+  const { ticker, stockId, isLoading: isLoadingStock } = useStockFromTicker(1);
 
   // Use the chat hook to get messages and handlers
   const { messages, sendMessage, isLoading } = useResearchCopilotChat(
     'stock',
     stockId
   );
+
+  // Fetch Executive Summary based on mode (Sync with ResearchCopilotPage)
+  const { data: stockSummaryData } = useCompanyExecutiveSummary(stockId);
+
+  // New structured stock summary
+  const { data: stockInsightsAiSummary } = useStocksInsightsAiSummary(
+    stockId,
+    true
+  );
+
+  const executiveSummary = useMemo(() => {
+    // In AnalyticsCopilot mode is always 'stock' based on the chat hook call above
+    if (stockInsightsAiSummary?.summary_text) {
+      try {
+        return JSON.parse(stockInsightsAiSummary.summary_text);
+      } catch (e) {
+        console.error('Failed to parse stock-level AI summary', e);
+      }
+    }
+
+    return stockSummaryData?.[0];
+  }, [stockSummaryData, stockInsightsAiSummary]);
 
   const [isCopilotModalOpen, setIsCopilotModalOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(100);
@@ -78,7 +84,7 @@ const AnalyticsCopilotPage = () => {
           // Dynamically import ResearchReportPrint to avoid circular dependency issues if any
           import('../research-copilot/components/print/ResearchReportPrint').then(({ default: ResearchReportPrint }) => {
             const root = createRoot(printRoot);
-            root.render(<ResearchReportPrint messages={messages} />);
+            root.render(<ResearchReportPrint messages={messages} executiveSummary={executiveSummary} stockId={stockId} mode="stock" />);
 
             setTimeout(() => {
               iframe.contentWindow?.focus();
@@ -93,6 +99,10 @@ const AnalyticsCopilotPage = () => {
     }
   };
 
+  if (isLoadingStock) {
+    return <LoadingFallbackComponents />;
+  }
+
   return (
     <Box sx={styles.pageContainer}>
       <CommonContainer>
@@ -104,7 +114,9 @@ const AnalyticsCopilotPage = () => {
                 <Box sx={styles.componentWrapper}>
                   <Suspense fallback={<LoadingFallbackComponents />}>
                     <ResearchSummary
+                      mode="stock"
                       stockId={stockId}
+                      executiveSummary={executiveSummary}
                       onZoomIn={handleZoomIn}
                       onZoomOut={handleZoomOut}
                     />
@@ -122,6 +134,7 @@ const AnalyticsCopilotPage = () => {
                       isLoading={isLoading}
                       onExpand={handleExpand}
                       onDownload={handleDownloadReport}
+                      executiveSummary={executiveSummary}
                       onZoomIn={handleZoomIn}
                       onZoomOut={handleZoomOut}
                     />
@@ -144,6 +157,10 @@ const AnalyticsCopilotPage = () => {
           onDownload={handleDownloadReport}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
+          zoomLevel={zoomLevel}
+          executiveSummary={executiveSummary}
+          stockId={stockId}
+          mode="stock"
         />
       </Suspense>
     </Box>

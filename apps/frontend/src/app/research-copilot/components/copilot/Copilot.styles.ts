@@ -3,20 +3,18 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useCopilotStyles = (flexHeight = false) => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
   return {
     container: {
       ...commonStyles.flexColumnGap(2),
       width: '100%',
-      height: flexHeight ? '100%' : theme.spacing(109), // Fixed height to force inner scrolling
+      height: '100%',
       minHeight: 0,
     },
   };
 };
 
 export const useCopilotHeaderStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
   return {
     container: {
@@ -34,7 +32,7 @@ export const useCopilotHeaderStyles = () => {
       // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
     downloadButton: {
-      ...commonStyles.backgroundColor(themeColors.white),
+      ...commonStyles.backgroundColor(themeColors.grey1),
       color: themeColors.textSecondary,
       textTransform: 'none' as const,
       '&:hover': {

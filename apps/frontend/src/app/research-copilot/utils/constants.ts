@@ -13,6 +13,7 @@ import {
   mdiMicrosoftExcel,
   mdiContentCopy,
   mdiFullscreenExit,
+  mdiCheck,
 } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
 
@@ -38,6 +39,7 @@ export const ICONS = {
   pdf: mdiFileDocument,
   excel: mdiMicrosoftExcel,
   copy: mdiContentCopy,
+  check: mdiCheck,
 };
 
 export const COMPONENT_ICONS = {

@@ -14,15 +14,19 @@ import { ShareOptionCard } from './';
 import { useShareReportStyles } from './ShareReport.styles';
 import ShareEmailModal from '../download/ShareEmailModal';
 
-const ShareReport: React.FC<ShareReportProps> = ({ open, onClose, messages, executiveSummary }) => {
+const ShareReport: React.FC<ShareReportProps> = ({ open, onClose, messages, executiveSummary, stockId, mode }) => {
   const styles = useShareReportStyles();
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const handleCopyLink = () => {
     const reportLink = window.location.href;
     navigator.clipboard.writeText(reportLink).then(() => {
-      // Link copied to clipboard
-      onClose();
+      setCopied(true);
+      setTimeout(() => {
+        setCopied(false);
+        onClose();
+      }, 2000);
     });
   };
 
@@ -33,9 +37,9 @@ const ShareReport: React.FC<ShareReportProps> = ({ open, onClose, messages, exec
   const shareOptions: ShareOption[] = [
     {
       id: 'copy-link',
-      title: 'Copy Link',
-      description: 'Share via link',
-      icon: ICONS.link,
+      title: copied ? 'Link Copied!' : 'Copy Link',
+      description: copied ? 'Link added to clipboard' : 'Share via link',
+      icon: copied ? ICONS.check : ICONS.link,
       onClick: handleCopyLink,
     },
     {
@@ -75,6 +79,8 @@ const ShareReport: React.FC<ShareReportProps> = ({ open, onClose, messages, exec
         onClose={() => setIsEmailModalOpen(false)}
         messages={messages}
         executiveSummary={executiveSummary}
+        stockId={stockId}
+        mode={mode}
         onSuccess={() => {
           setIsEmailModalOpen(false); // Close modal first
           onClose(); // Then close parent

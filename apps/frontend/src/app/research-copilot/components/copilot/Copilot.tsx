@@ -46,6 +46,8 @@ const Copilot = ({
         onZoomOut={onZoomOut}
         messages={messages}
         executiveSummary={executiveSummary}
+        stockId={stockId}
+        mode={mode}
       />
       <CopilotChatArea messages={messages} isLoading={isLoading} />
       <CopilotInput onSend={sendMessage} isLoading={isLoading} />

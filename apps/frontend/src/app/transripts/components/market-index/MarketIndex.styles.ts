@@ -4,18 +4,21 @@ export const useMarketIndexStyles = () => {
     return {
         container: {
             display: 'flex',
-            gap: 4,
+            gap: 6,
             marginRight: 4,
+            alignItems: 'center',
         },
         indexWrapper: {
             textAlign: 'center',
+            minWidth: '80px',
         },
         label: {
             color: themeColors.textSecondary,
-            fontSize: '14px',
+            fontSize: '12px',
             fontFamily: 'Inter',
             fontWeight: 500,
             marginBottom: '4px',
+            textTransform: 'none' as const,
         },
         value: {
             fontSize: '16px',

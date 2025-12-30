@@ -83,141 +83,65 @@ export const transformVolatilityData = (
   preferredPeriod = '30D',
   stockName?: string
 ): TransformedVolatilityData | null => {
-  let period = preferredPeriod;
   if (!apiData || apiData.length === 0) {
     return null;
   }
 
-  // 1. Filter by period
-  let periodData = apiData.filter((d) => d.period === period);
-
-  // If no data for requested period, try to find any available period
-  if (periodData.length === 0) {
-    // Try fallback periods in order: 30D -> 60D -> 90D -> 1D
-    const fallbackPeriods = ['30D', '60D', '90D', '1D'];
-    for (const fallbackPeriod of fallbackPeriods) {
-      if (fallbackPeriod !== period) {
-        const fallbackData = apiData.filter((d) => d.period === fallbackPeriod);
-        if (fallbackData.length > 0) {
-          periodData = fallbackData;
-          // Update period for description generation
-          period = fallbackPeriod;
-          break;
-        }
-      }
-    }
-  }
+  // 1. Filter strictly by the 30D period as requested
+  const periodData = apiData.filter((d) => d.period === '30D');
 
   if (periodData.length === 0) {
     return null;
   }
 
-  // 2. Extract stock data (all rows have same stock data for the period)
-  const stockData = periodData[0];
-  const stockVolatility = stockData.stock_volatility;
-  const stockSymbol = stockData.stock_symbol;
+  // 2. Extract stock and benchmark (HSI) data
+  // The user wants exactly two bars: Stock and HSI
+  const stockInfo = periodData[0];
+  const hsiBenchmark = periodData.find(d => d.benchmark_symbol === '^HSI' || d.benchmark_symbol === 'HSI');
 
-  if (
-    stockVolatility === null ||
-    stockVolatility === undefined ||
-    isNaN(stockVolatility) ||
-    !stockSymbol
-  ) {
+  if (!stockInfo) {
     return null;
   }
 
-  // 3. Group by benchmark (using Map to handle duplicates)
-  const benchmarkMap = new Map<string, StockVsBenchmarkVolatility>();
-  periodData.forEach((d) => {
-    if (
-      d.benchmark_symbol &&
-      d.benchmark_volatility !== null &&
-      d.benchmark_volatility !== undefined &&
-      !isNaN(d.benchmark_volatility)
-    ) {
-      // Use benchmark_symbol as key, keep the one with valid relative_ratio if available
-      const existing = benchmarkMap.get(d.benchmark_symbol);
-      if (
-        !existing ||
-        (d.relative_ratio !== null &&
-          d.relative_ratio !== undefined &&
-          !isNaN(d.relative_ratio))
-      ) {
-        benchmarkMap.set(d.benchmark_symbol, d);
-      }
-    }
-  });
-
-  // 4. Calculate max volatility across all items
-  const allVolatilities = [
-    stockVolatility,
-    ...Array.from(benchmarkMap.values()).map((d) => d.benchmark_volatility),
-  ].filter(
-    (v): v is number => v !== null && v !== undefined && !isNaN(v)
-  );
-
-  if (allVolatilities.length === 0) {
-    return null;
-  }
-
-  const maxVolatility = Math.max(...allVolatilities);
-
-  // 5. Transform to component format
+  // 3. Transform to component format
   const transformed: VolatilityBenchmarkData[] = [];
 
-  // Add stock bar (first, as it's usually the highest)
+  // Determine max volatility for scaling (stock and HSI)
+  const volValues = [stockInfo.stock_volatility ?? 0];
+  if (hsiBenchmark) volValues.push(hsiBenchmark.benchmark_volatility ?? 0);
+  const maxVolatility = Math.max(...volValues);
+
+  // Add Stock bar
   transformed.push({
-    name: stockName || stockSymbol || 'Stock',
-    volatility: stockVolatility,
+    name: stockName || stockInfo.stock_symbol || 'Stock',
+    volatility: stockInfo.stock_volatility ?? 0,
     maxVolatility,
+    multiplier: stockInfo.relative_ratio ?? undefined,
   });
 
-  // Add benchmark bars
-  benchmarkMap.forEach((data, benchmarkSymbol) => {
-    // Clean benchmark symbol (remove ^ prefix if present)
-    const cleanName = benchmarkSymbol.replace(/^\^/, '');
-    const benchmarkVolatility = data.benchmark_volatility;
+  // Add HSI bar if available
+  if (hsiBenchmark) {
+    transformed.push({
+      name: 'HSI',
+      volatility: hsiBenchmark.benchmark_volatility ?? 0,
+      maxVolatility,
+    });
+  }
 
-    // Ensure benchmark_volatility is valid
-    if (
-      benchmarkVolatility !== null &&
-      benchmarkVolatility !== undefined &&
-      !isNaN(benchmarkVolatility)
-    ) {
-      transformed.push({
-        name: cleanName,
-        volatility: benchmarkVolatility,
-        maxVolatility,
-        multiplier:
-          data.relative_ratio !== null &&
-            data.relative_ratio !== undefined &&
-            !isNaN(data.relative_ratio)
-            ? data.relative_ratio
-            : undefined,
-      });
-    }
-  });
-
-  // 6. Sort by volatility (descending) - highest first
-  transformed.sort((a, b) => b.volatility - a.volatility);
-
-  // 7. Generate description
-  const benchmarksForDescription = Array.from(benchmarkMap.values())
-    .map((d) => ({
-      name: d.benchmark_symbol?.replace(/^\^/, '') || '',
-      multiplier: d.relative_ratio || 0,
-    }))
-    .filter((b) => b.multiplier > 0);
+  // 4. Generate description
+  const benchmarksForDescription = hsiBenchmark ? [{
+    name: 'HSI',
+    multiplier: stockInfo.relative_ratio ?? 0,
+  }] : [];
 
   const description = generateDescription(
-    stockName || stockSymbol || 'Stock',
-    stockVolatility,
+    stockName || stockInfo.stock_symbol || 'Stock',
+    stockInfo.stock_volatility ?? 0,
     benchmarksForDescription,
-    period
+    '30D'
   );
 
-  // 8. Get last updated (use current time as fallback, API should provide this)
-  // TODO: Extract from API response metadata if available
+  // 5. Get last updated
   const lastUpdated = formatLastUpdated(new Date());
 
   return {

@@ -50,3 +50,16 @@ export const CompanyTranscriptSectionSchema = {
 } as const;
 
 export type CompanyTranscriptSection = FromSchema<typeof CompanyTranscriptSectionSchema>;
+
+export const MarketIndexesSchema = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+        index_id: { type: 'integer' },
+        index_name: { type: 'string' },
+        change_percent: { type: 'number' },
+        recorded_at: { type: 'string' },
+    },
+} as const;
+
+export type MarketIndexes = FromSchema<typeof MarketIndexesSchema>;

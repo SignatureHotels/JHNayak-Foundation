@@ -17,6 +17,8 @@ export interface QuarterlyReport {
   ticker?: string;
   stock_price?: string;
   currency_code?: string;
+  transcript_type?: string;
+  stock_id?: number | null;
 }
 
 export interface StockIndexData {
