@@ -73,7 +73,7 @@ const TranscriptQA = ({ sections }: TranscriptQAProps) => {
     useEffect(() => {
         if (audioData?.audio_url && audioRef.current && shouldFetchAudio) {
             if (isPlaying) {
-                audioRef.current.play().catch(console.error);
+                audioRef.current.play().catch(() => { });
             }
         }
     }, [audioData, shouldFetchAudio, isPlaying]);
@@ -130,6 +130,8 @@ const TranscriptQA = ({ sections }: TranscriptQAProps) => {
                     onTimeChange={handleTimeChange}
                     onDraggingChange={setIsDragging}
                     disabled={isAudioLoading && shouldFetchAudio && !audioData}
+                    playbackRate={playbackRate}
+                    onPlaybackRateChange={setPlaybackRate}
                 />
             </Box>
 

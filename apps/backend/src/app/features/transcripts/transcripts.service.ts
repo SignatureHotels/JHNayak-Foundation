@@ -21,7 +21,6 @@ export class TranscriptsService {
             `;
             return transcripts.rows;
         } catch (error) {
-            console.error('Error fetching transcripts:', error);
             throw new InternalServerErrorException('Failed to fetch transcripts');
         }
     }
@@ -35,7 +34,6 @@ export class TranscriptsService {
             `;
             return transcripts.rows;
         } catch (error) {
-            console.error('Error fetching transcripts by stockId:', error);
             throw new InternalServerErrorException('Failed to fetch transcripts');
         }
     }
@@ -71,7 +69,6 @@ export class TranscriptsService {
             `;
             return sections.rows;
         } catch (error) {
-            console.error('Error fetching transcript content:', error);
             throw new InternalServerErrorException('Failed to fetch transcript content');
         }
     }
@@ -84,7 +81,6 @@ export class TranscriptsService {
             `;
             return indexes.rows;
         } catch (error) {
-            console.error('Error fetching stock market indexes:', error);
             throw new InternalServerErrorException('Failed to fetch stock market indexes');
         }
     }

@@ -17,16 +17,21 @@ const ReportsCards = () => {
   const { data: stockDetails } = useStocksDetails(ticker);
   const { data: reports } = useCompanyReports(ticker);
 
-  // Auto-select latest report if none selected
+  // Auto-select latest Weekly report if none selected as default
   useEffect(() => {
-    console.log('[ReportsCards] Data check:', { reportsCount: reports?.length, selectedReportId });
     if (reports && reports.length > 0 && !selectedReportId) {
-      const latestReport = [...reports].sort((a, b) =>
+      // 1. Try to find the latest Weekly report
+      const weeklyReports = reports.filter(r => r.report_type === 'Weekly');
+      const latestWeekly = weeklyReports.length > 0
+        ? [...weeklyReports].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())[0]
+        : null;
+
+      // 2. Fallback to absolute latest if no weekly exists
+      const latestReport = latestWeekly || [...reports].sort((a, b) =>
         new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
       )[0];
 
       if (latestReport?.report_id) {
-        console.log('[ReportsCards] Auto-selecting report:', latestReport.report_id);
         const newParams = new URLSearchParams(searchParams);
         newParams.set('reportId', String(latestReport.report_id));
         setSearchParams(newParams, { replace: true });

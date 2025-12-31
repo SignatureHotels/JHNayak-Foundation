@@ -26,7 +26,6 @@ export class ReportsService {
             `;
             return reports.rows;
         } catch (error) {
-            console.error('Error fetching reports:', error);
             throw new InternalServerErrorException('Failed to fetch company reports');
         }
     }
@@ -40,7 +39,6 @@ export class ReportsService {
             `;
             return sections.rows;
         } catch (error) {
-            console.error('Error fetching report sections:', error);
             throw new InternalServerErrorException('Failed to fetch company report sections');
         }
     }

@@ -19,7 +19,6 @@ export class ReportsController {
             throw new InternalServerErrorException('File path is required');
         }
         const result = await this.reportsPdfService.getSignedPdfUrl(filePath);
-        console.log(`[ReportsController] Returning PDF URL: ${result.pdf_url?.substring(0, 50)}...`);
         return result;
     }
 
