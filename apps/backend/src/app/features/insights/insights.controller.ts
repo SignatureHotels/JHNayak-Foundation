@@ -154,5 +154,19 @@ export class InsightsController {
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
     return this.insightsService.getStocksNews(stockId, limit, offset);
   }
+
+  @Get('technical-indicator/rsi')
+  async getTechnicalIndicatorRSI(
+    @Query('symbol') symbol: string,
+    @Query('timeframe') timeframe?: string,
+    @Query('period') period?: string
+  ) {
+    const periodNumber = period ? parseInt(period, 10) : undefined;
+    return this.insightsService.getTechnicalIndicatorRSI(
+      symbol,
+      timeframe,
+      periodNumber
+    );
+  }
 }
 

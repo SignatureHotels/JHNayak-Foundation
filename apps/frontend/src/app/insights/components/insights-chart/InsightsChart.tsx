@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { Box, useTheme, alpha } from '@mui/material';
+import { Box, alpha } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { COMPONENT_COLORS, ChartConfig } from '../../utils/constants';
@@ -9,6 +9,7 @@ import { useInsightsChartStyles } from './InsightsChart.styles';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 import {
   calculatePriceRange,
   PriceChartPoint,
@@ -31,7 +32,6 @@ const CHART_STYLE = { height: 450, width: '100%' };
 const CHART_OPTS = { renderer: 'svg' as const, locale: 'en' };
 
 const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
-  const theme = useTheme();
   const styles = useInsightsChartStyles();
 
   const [timeframe, setTimeframe] = useState<Timeframe>('1m');
@@ -66,6 +66,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   }, [metadata, marketIndexTicker]);
 
   const isToday = timeframe === 'today';
+  const isHistorical = timeframe !== 'today';
 
   /* ===================== REALTIME ===================== */
   const {
@@ -104,29 +105,30 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     return subDays(base, map[timeframe]);
   }, [timeframe]);
 
-  const historicalSymbols = useMemo(
-    () =>
-      metadata
-        ? [
-          metadata.stock_ticker,
-          metadata.peer_ticker,
-          metadata.benchmark_ticker,
-          metadata.forex_pairs?.[0],
-          marketIndexTicker,
-        ].filter((s): s is string => !!s)
-        : [],
-    [metadata, marketIndexTicker]
-  );
+  // Historical data fetch logic
 
   const {
-    data: historicalBySymbol = {},
+    data: historicalData = {},
     isLoading: historicalLoading,
     isError: historicalError,
   } = useHistoricalPriceEod(
-    historicalSymbols,
-    daysToFetch, // Pass dynamic days
-    timeframe !== 'today' && historicalSymbols.length > 0
+    symbols,
+    daysToFetch,
+    timeframe !== 'today' && symbols.length > 0
   );
+
+  // Fetch RSI Data
+  const { data: rsiData } = useTechnicalIndicatorRSI(
+    ticker || '',
+    '1min',
+    14,
+    !!ticker
+  );
+
+  const latestRSI = useMemo(() => {
+    if (!rsiData || rsiData.length === 0) return undefined;
+    return rsiData[0].rsi;
+  }, [rsiData]);
 
   /* ===================== DATA PROCESSING ===================== */
   const chartPoints: PriceChartPoint[] = useMemo(() => {
@@ -134,7 +136,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
 
     const allPoints = timeframe === 'today'
       ? (realtimeBySymbol ? transformRealtimeToChart(realtimeBySymbol, metadata, 390, marketIndexTicker) : [])
-      : transformHistoricalEodToChart(historicalBySymbol, metadata, startDate, marketIndexTicker);
+      : transformHistoricalEodToChart(historicalData, metadata, startDate, marketIndexTicker);
 
     const sorted = [...allPoints].sort((a, b) => a.time.getTime() - b.time.getTime());
 
@@ -169,7 +171,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     timeframe,
     metadata,
     realtimeBySymbol,
-    historicalBySymbol,
+    historicalData,
     startDate,
     marketIndexTicker,
     showPeer,
@@ -178,14 +180,11 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     showForex
   ]);
 
-  // Auto-switch to 1m if Today has no data (e.g. weekends/holidays)
   useEffect(() => {
     if (timeframe === 'today' && !priceLoading && chartPoints.length === 0) {
       setTimeframe('1m');
     }
   }, [timeframe, priceLoading, chartPoints.length]);
-
-  const isHistorical = timeframe !== 'today';
 
   /* ===================== AXES ===================== */
   const timeRange = useMemo(() => {
@@ -575,6 +574,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         onMarketIndexChange={setShowMarketIndex}
         timeframe={timeframe}
         onTimeframeChange={setTimeframe}
+        rsiValue={latestRSI}
       />
       <Box sx={styles.chartContainer}>
         {isLoading && (

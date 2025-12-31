@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Button, Typography } from '@mui/material';
-import { ChartLabels, VOLATILITY_RSI_TITLE } from '../../utils/constants';
+import { ChartLabels } from '../../utils/constants';
 import { useVolatilityChartHeaderStyles } from './VolatilityOverviewChart.styles';
 
 interface VolatilityChartHeaderProps {
@@ -10,6 +10,7 @@ interface VolatilityChartHeaderProps {
   on30DaysChange: (checked: boolean) => void;
   on60DaysChange: (checked: boolean) => void;
   on90DaysChange: (checked: boolean) => void;
+  rsiValue?: number;
 }
 
 const VolatilityChartHeader: React.FC<VolatilityChartHeaderProps> = ({
@@ -19,10 +20,11 @@ const VolatilityChartHeader: React.FC<VolatilityChartHeaderProps> = ({
   on30DaysChange,
   on60DaysChange,
   on90DaysChange,
+  rsiValue,
 }) => {
   const styles = useVolatilityChartHeaderStyles();
 
-  const rsiTitle = `${ChartLabels.RSI_TITLE} ${VOLATILITY_RSI_TITLE.PERIOD}:${VOLATILITY_RSI_TITLE.FOREX}:${VOLATILITY_RSI_TITLE.HSI}`;
+  const rsiTitle = rsiValue !== undefined ? `${ChartLabels.RSI_TITLE}: ${rsiValue.toFixed(2)}` : ChartLabels.RSI_TITLE;
 
   return (
     <Box sx={styles.chartHeader}>

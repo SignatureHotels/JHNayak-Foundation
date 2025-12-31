@@ -6,11 +6,13 @@ import SentimentChart from './SentimentChart';
 import FilterSection from '../filter-section/FilterSection';
 import ChartModal from './ChartModal';
 import { useSentimentScoreStyles } from './SentimentScore.styles';
+import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 
 interface ChatRoomFilterState {
   countries: string[];
   platforms: string[];
   chatRooms: string[];
+  influencers: string[];
 }
 
 interface SentimentScoreProps {
@@ -43,6 +45,15 @@ const SentimentScore = ({
   const [reactionFilter, setReactionFilter] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
 
+  const { data: rsiData } = useTechnicalIndicatorRSI(
+    ticker,
+    '1min',
+    14,
+    true
+  );
+
+  const latestRSI = rsiData && rsiData.length > 0 ? rsiData[0].rsi : undefined;
+
   return (
     <Box sx={styles.container}>
       <CardLayout variant="black" sx={styles.cardLayout}>
@@ -52,6 +63,7 @@ const SentimentScore = ({
           onFullscreenClick={() => setIsModalOpen(true)}
           initialTimeFilter={timeFilter}
           initialReactionFilter={reactionFilter}
+          rsiValue={latestRSI}
         />
         <Box sx={styles.chartContainer}>
           <SentimentChart
@@ -78,6 +90,7 @@ const SentimentScore = ({
         onTimeChange={onTimeChange || (() => { })}
         onReactionChange={setReactionFilter}
         activeFilters={activeFilters}
+        rsiValue={latestRSI}
       />
     </Box>
   );

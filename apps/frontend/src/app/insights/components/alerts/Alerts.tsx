@@ -100,8 +100,6 @@ const Alerts = ({ stockId }: AlertsProps) => {
     lastVisibleIndex,
   ]);
 
-  console.log('alerts', alerts);
-
   return (
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.contentWrapper}>

@@ -15,9 +15,6 @@ export const transformPriceChartData = (
   selectedPeriod: FilterPeriod
 ): PriceChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformPriceChartData: No API data provided');
-    }
     return null;
   }
 
@@ -27,13 +24,6 @@ export const transformPriceChartData = (
   );
 
   if (filteredData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformPriceChartData: No data matches period filter', {
-        selectedPeriod,
-        totalApiData: apiData.length,
-        periodTypes: [...new Set(apiData.map(d => d.period_type))],
-      });
-    }
     return null;
   }
 
@@ -59,11 +49,6 @@ export const transformPriceChartData = (
     const priceData = filteredData.filter((item) => item.metric_type === 'Price');
 
     if (priceData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformPriceChartData: No Price metric found for Quarterly', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 
@@ -122,14 +107,14 @@ export const transformPriceChartData = (
     const priceChange =
       chartData.length > 1
         ? (() => {
-            const previousPrice =
-              typeof chartData[chartData.length - 2].price === 'number'
-                ? chartData[chartData.length - 2].price
-                : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
-            return previousPrice !== 0
-              ? ((currentPrice - previousPrice) / previousPrice) * 100
-              : 0;
-          })()
+          const previousPrice =
+            typeof chartData[chartData.length - 2].price === 'number'
+              ? chartData[chartData.length - 2].price
+              : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
+          return previousPrice !== 0
+            ? ((currentPrice - previousPrice) / previousPrice) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentPrice, priceChange, chartData };
@@ -140,11 +125,6 @@ export const transformPriceChartData = (
     const priceData = filteredData.filter((item) => item.metric_type === 'Price');
 
     if (priceData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformPriceChartData: No Price metric found for Annually', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 
@@ -189,14 +169,14 @@ export const transformPriceChartData = (
     const priceChange =
       chartData.length > 1
         ? (() => {
-            const previousPrice =
-              typeof chartData[chartData.length - 2].price === 'number'
-                ? chartData[chartData.length - 2].price
-                : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
-            return previousPrice !== 0
-              ? ((currentPrice - previousPrice) / previousPrice) * 100
-              : 0;
-          })()
+          const previousPrice =
+            typeof chartData[chartData.length - 2].price === 'number'
+              ? chartData[chartData.length - 2].price
+              : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
+          return previousPrice !== 0
+            ? ((currentPrice - previousPrice) / previousPrice) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentPrice, priceChange, chartData };

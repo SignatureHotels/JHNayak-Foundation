@@ -51,12 +51,6 @@ export const filterStackedBarChartDataByYearRange = (
           : null;
 
     if (year === null) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn(
-          'filterStackedBarChartDataByYearRange: Could not parse year from label',
-          { label: point.month }
-        );
-      }
       return true;
     }
 
@@ -64,16 +58,6 @@ export const filterStackedBarChartDataByYearRange = (
   });
 
   if (filteredDataPoints.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn(
-        'filterStackedBarChartDataByYearRange: No data after filtering, returning original',
-        {
-          yearRange,
-          cutoffYear,
-          originalDataLength: chartData.chartData.length,
-        }
-      );
-    }
     return chartData;
   }
 
@@ -128,12 +112,6 @@ export const filterChartDataByYearRange = (
     }
 
     if (year === null) {
-      // If we can't parse, include it (better to show than hide)
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('filterChartDataByYearRange: Could not parse year from period label', {
-          periodLabel: point.month,
-        });
-      }
       return true;
     }
 
@@ -142,14 +120,6 @@ export const filterChartDataByYearRange = (
   });
 
   if (filteredDataPoints.length === 0) {
-    // If no data after filtering, return original data to avoid empty chart
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('filterChartDataByYearRange: No data after filtering, returning original data', {
-        yearRange,
-        cutoffYear,
-        originalDataLength: chartData.chartData.length,
-      });
-    }
     return chartData;
   }
 
@@ -224,12 +194,6 @@ export const filterBarChartDataByYearRange = (
     }
 
     if (year === null) {
-      // If we can't parse, include it (better to show than hide)
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('filterBarChartDataByYearRange: Could not parse year from quarter label', {
-          quarterLabel: point.quarter,
-        });
-      }
       return true;
     }
 
@@ -238,14 +202,6 @@ export const filterBarChartDataByYearRange = (
   });
 
   if (filteredDataPoints.length === 0) {
-    // If no data after filtering, return original data to avoid empty chart
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('filterBarChartDataByYearRange: No data after filtering, returning original data', {
-        yearRange,
-        cutoffYear,
-        originalDataLength: chartData.chartData.length,
-      });
-    }
     return chartData;
   }
 
@@ -254,9 +210,9 @@ export const filterBarChartDataByYearRange = (
   const currentValue =
     filteredDataPoints.length > 0
       ? (typeof filteredDataPoints[filteredDataPoints.length - 1].value === 'number'
-        ? filteredDataPoints[filteredDataPoints.length - 1].value!
+        ? (filteredDataPoints[filteredDataPoints.length - 1].value as number)
         : typeof filteredDataPoints[filteredDataPoints.length - 1].revenue === 'number'
-          ? filteredDataPoints[filteredDataPoints.length - 1].revenue!
+          ? (filteredDataPoints[filteredDataPoints.length - 1].revenue as number)
           : parseFloat(String(filteredDataPoints[filteredDataPoints.length - 1].value ?? filteredDataPoints[filteredDataPoints.length - 1].revenue)) || 0)
       : chartData.currentValue;
 
@@ -315,12 +271,6 @@ export const filterGroupedBarChartDataByYearRange = (
           : null;
 
     if (year === null) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn(
-          'filterGroupedBarChartDataByYearRange: Could not parse year from label',
-          { label: point.quarter }
-        );
-      }
       return true;
     }
 
@@ -328,16 +278,6 @@ export const filterGroupedBarChartDataByYearRange = (
   });
 
   if (filteredDataPoints.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn(
-        'filterGroupedBarChartDataByYearRange: No data after filtering, returning original',
-        {
-          yearRange,
-          cutoffYear,
-          originalDataLength: chartData.chartData.length,
-        }
-      );
-    }
     return chartData;
   }
 

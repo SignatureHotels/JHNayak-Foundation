@@ -22,7 +22,7 @@ const StockInsights = ({ stockId, ticker, stockData }: StockInsightsProps) => {
 
       <InsightsChart stockId={stockId} ticker={ticker} />
 
-      <VolatilityOverviewChart stockId={stockId} />
+      <VolatilityOverviewChart stockId={stockId} ticker={ticker} />
 
       <Box sx={styles.bottomChartsContainer}>
         <CorrelationHeatmap stockId={stockId} />

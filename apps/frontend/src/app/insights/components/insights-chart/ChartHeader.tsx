@@ -18,6 +18,7 @@ interface ChartHeaderProps {
   marketLabel?: string;
   timeframe: 'today' | '1m' | '6m' | '1y' | '5y' | '10y';
   onTimeframeChange: (value: 'today' | '1m' | '6m' | '1y' | '5y' | '10y') => void;
+  rsiValue?: number;
 }
 
 const ChartHeader: React.FC<ChartHeaderProps> = ({
@@ -35,10 +36,11 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
   marketLabel,
   timeframe,
   onTimeframeChange,
+  rsiValue,
 }) => {
   const styles = useChartHeaderStyles();
 
-  const title = `${ChartLabels.RSI_TITLE} 14:62:56`;
+  const title = rsiValue !== undefined ? `${ChartLabels.RSI_TITLE}: ${rsiValue.toFixed(2)}` : ChartLabels.RSI_TITLE;
 
   return (
     <Box sx={styles.headerContainer}>

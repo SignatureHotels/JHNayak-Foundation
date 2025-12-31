@@ -15,9 +15,6 @@ export const transformEpsChartData = (
   selectedPeriod: FilterPeriod
 ): PriceChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformEpsChartData: No API data provided');
-    }
     return null;
   }
 
@@ -27,13 +24,6 @@ export const transformEpsChartData = (
   );
 
   if (filteredData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformEpsChartData: No data matches period filter', {
-        selectedPeriod,
-        totalApiData: apiData.length,
-        periodTypes: [...new Set(apiData.map(d => d.period_type))],
-      });
-    }
     return null;
   }
 
@@ -80,11 +70,6 @@ export const transformEpsChartData = (
     );
 
     if (epsData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformEpsChartData: No EPS metric found for Quarterly', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 
@@ -157,11 +142,6 @@ export const transformEpsChartData = (
     );
 
     if (epsData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformEpsChartData: No EPS metric found for Annually', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 

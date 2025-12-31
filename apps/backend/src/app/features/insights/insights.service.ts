@@ -696,5 +696,37 @@ export class InsightsService {
       hasNextPage,
     };
   }
+
+  /**
+   * Proxy to FMP Technical Indicators (RSI) endpoint.
+   */
+  async getTechnicalIndicatorRSI(
+    symbol: string,
+    timeframe = '1min',
+    period = 14
+  ) {
+    if (!symbol || symbol.trim() === '') {
+      throw new BadRequestException('symbol query param is required');
+    }
+
+    const apiKey = process.env.INTRADAY_1MIN_API || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
+    // Base URL for technical indicators
+    const url = `https://financialmodelingprep.com/stable/technical-indicators/rsi`;
+
+    try {
+      const response = await axios.get(url, {
+        params: {
+          symbol,
+          timeframe,
+          periodLength: period,
+          apikey: apiKey,
+        },
+      });
+
+      return response.data;
+    } catch (error) {
+      return [];
+    }
+  }
 }
 

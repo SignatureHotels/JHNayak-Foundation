@@ -26,6 +26,7 @@ interface FilterSectionProps {
   showRSINextToTitle?: boolean;
   initialTimeFilter?: string;
   initialReactionFilter?: string;
+  rsiValue?: number;
 }
 
 const FilterSection = ({
@@ -36,6 +37,7 @@ const FilterSection = ({
   showRSINextToTitle = false,
   initialTimeFilter,
   initialReactionFilter,
+  rsiValue,
 }: FilterSectionProps) => {
   const styles = useFilterSectionStyles();
   const [reactionAnchor, setReactionAnchor] = useState<null | HTMLElement>(
@@ -115,6 +117,8 @@ const FilterSection = ({
     );
   };
 
+  const rsiLabel = rsiValue !== undefined ? `RSI: ${rsiValue.toFixed(2)}` : 'RSI';
+
   // Modal layout: RSI next to title, filters on top right
   if (showRSINextToTitle) {
     return (
@@ -125,7 +129,7 @@ const FilterSection = ({
               {COMPONENT_LABELS.CASUALITY_ANALYSIS_WITH_SENTIMENT_SCORE}
             </Typography>
             <Typography variant="body2" sx={styles.rsiTextNextToTitle}>
-              RSI 14:62:56
+              {rsiLabel}
             </Typography>
           </Box>
           <Box sx={styles.filtersContainerModal}>
@@ -216,7 +220,7 @@ const FilterSection = ({
           </Typography>
           {showRSINextToTitle && (
             <Typography variant="body2" sx={styles.rsiTextNextToTitle}>
-              RSI 14:62:56
+              {rsiLabel}
             </Typography>
           )}
         </Box>
@@ -237,7 +241,7 @@ const FilterSection = ({
           </Box>
         ) : (
           <Typography variant="body2" sx={styles.rsiText}>
-            RSI 14:62:56
+            {rsiLabel}
           </Typography>
         )}
       </Box>

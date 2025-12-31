@@ -15,9 +15,6 @@ export const transformNetIncomeChartData = (
   selectedPeriod: FilterPeriod
 ): PriceChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformNetIncomeChartData: No API data provided');
-    }
     return null;
   }
 
@@ -27,13 +24,6 @@ export const transformNetIncomeChartData = (
   );
 
   if (filteredData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformNetIncomeChartData: No data matches period filter', {
-        selectedPeriod,
-        totalApiData: apiData.length,
-        periodTypes: [...new Set(apiData.map(d => d.period_type))],
-      });
-    }
     return null;
   }
 
@@ -80,11 +70,6 @@ export const transformNetIncomeChartData = (
     );
 
     if (netIncomeData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformNetIncomeChartData: No Net Income metric found for Quarterly', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 
@@ -157,11 +142,6 @@ export const transformNetIncomeChartData = (
     );
 
     if (netIncomeData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformNetIncomeChartData: No Net Income metric found for Annually', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 

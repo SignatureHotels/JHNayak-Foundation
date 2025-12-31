@@ -97,5 +97,12 @@ export const INSIGHTS_QUERY_KEYS = {
     limit,
     offset,
   ],
+  TECHNICAL_INDICATOR_RSI: (symbol: string, timeframe?: string, period?: number) => [
+    'insights',
+    'technical-indicator-rsi',
+    symbol,
+    timeframe,
+    period,
+  ],
 };
 
