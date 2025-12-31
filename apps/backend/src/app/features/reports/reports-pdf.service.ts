@@ -13,7 +13,6 @@ export class ReportsPdfService {
                 secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
             };
 
-            console.log(`[PDF DEBUG] Initializing NEW S3 Client for region: ${region}`);
             this.s3Clients.set(region, new S3Client({
                 region: region,
                 credentials,
@@ -37,15 +36,12 @@ export class ReportsPdfService {
      */
     async getSignedPdfUrl(filePath: string): Promise<{ pdf_url: string }> {
         try {
-            console.log(`[PDF DEBUG] Entering getSignedPdfUrl with path: '${filePath}'`);
 
             // 1. Determine target region
-            // If explicit override exists, use it. Otherwise, default to current environment region.
-            // If nothing is set, fall back to ap-south-1 where the bucket primary is.
-            const targetRegion = process.env.REPORTS_AWS_REGION || process.env.AWS_REGION || 'ap-south-1';
+            // HARDCODED to ap-south-1 to avoid PermanentRedirect in production env (us-east-1)
+            // The bucket strictly requires the regional endpoint.
+            const targetRegion = 'ap-south-1';
             const { bucketName } = this.config;
-
-            console.log(`[PDF DEBUG] Target Region identified: ${targetRegion}. Bucket: ${bucketName}`);
 
             // 2. Get the appropriate regional client
             const client = this.getS3Client(targetRegion);
@@ -67,10 +63,8 @@ export class ReportsPdfService {
                 expiresIn: 3600,
             });
 
-            console.log(`[PDF DEBUG] Generated S3 Presigned URL for region ${targetRegion} (first 80 chars): ${signedUrl.substring(0, 80)}...`);
             return { pdf_url: signedUrl };
         } catch (error) {
-            console.error(`[PDF DEBUG] Failed to generate S3 presigned URL for path: ${filePath}`, error);
             throw new InternalServerErrorException('Failed to generate PDF URL');
         }
     }

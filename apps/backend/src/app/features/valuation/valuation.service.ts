@@ -34,7 +34,6 @@ export class ValuationService {
             }
             return result;
         } catch (error) {
-            console.error('Error fetching earnings projection:', error);
             throw new InternalServerErrorException('Failed to fetch earnings projection');
         }
     }
@@ -55,7 +54,6 @@ export class ValuationService {
             }
             return result;
         } catch (error) {
-            console.error('Error fetching cashflow projection:', error);
             throw new InternalServerErrorException('Failed to fetch cashflow projection');
         }
     }
@@ -84,10 +82,8 @@ export class ValuationService {
                 this.marketCapCache.set(ticker, { value: mktCap, timestamp: now });
                 return mktCap;
             }
-            console.warn(`[ValuationService] Empty or invalid response for market cap`);
             return undefined;
         } catch (error) {
-            console.warn(`Failed to fetch market cap for ${ticker}:`, error);
             return undefined;
         }
     }
@@ -108,7 +104,6 @@ export class ValuationService {
             }
             return result;
         } catch (error) {
-            console.error('Error fetching projection table:', error);
             throw new InternalServerErrorException('Failed to fetch projection table');
         }
     }

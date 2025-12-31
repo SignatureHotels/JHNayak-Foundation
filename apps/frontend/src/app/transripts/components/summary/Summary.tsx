@@ -202,7 +202,6 @@ const Summary = ({ selectedReport }: SummaryProps) => {
 
     if (isPlaying) {
       audioRef.current.play().catch((e) => {
-        console.error('Playback failed:', e);
         setIsPlaying(false);
       });
     } else {
@@ -214,7 +213,7 @@ const Summary = ({ selectedReport }: SummaryProps) => {
   useEffect(() => {
     if (audioData?.audio_url && audioRef.current) {
       if (isPlaying) {
-        audioRef.current.play().catch(console.error);
+        audioRef.current.play().catch(() => { });
       }
     }
   }, [audioData, isPlaying]);
@@ -303,7 +302,7 @@ const Summary = ({ selectedReport }: SummaryProps) => {
         // Cleanup
         document.body.removeChild(clone);
       } catch (error) {
-        console.error('Error downloading report:', error);
+        // Silently fail or handle UI-wise if needed, but remove console
       }
     }
   };

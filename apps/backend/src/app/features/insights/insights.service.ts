@@ -330,7 +330,6 @@ export class InsightsService {
           const intradayData = await this.getInternalIntradayData(symbol);
           return { symbol, data: intradayData };
         } catch (error) {
-          console.error(`Error fetching internal intraday for ${symbol}`, error);
           return { symbol, data: [] };
         }
       }
@@ -349,7 +348,6 @@ export class InsightsService {
           data: response.data,
         };
       } catch (error) {
-        console.error(`Error fetching real-time price for ${symbol}:`, error);
         return {
           symbol,
           data: []
@@ -518,7 +516,6 @@ export class InsightsService {
             data: filtered,
           };
         } catch (error) {
-          console.error(`Error fetching external price for ${symbol}`, error);
           return { symbol, data: [] };
         }
       });
@@ -577,10 +574,6 @@ export class InsightsService {
           bySymbol[sym] = mappedData;
         });
       } catch (error) {
-        console.error(
-          `Error fetching internal historical prices for ${INTERNAL_TICKER}`,
-          error
-        );
         internalSymbols.forEach((sym) => {
           bySymbol[sym] = [];
         });

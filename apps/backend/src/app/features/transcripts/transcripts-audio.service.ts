@@ -5,14 +5,13 @@ import {
   SecretsManagerClient,
 } from '@aws-sdk/client-secrets-manager';
 import { getSignedUrl } from '@aws-sdk/cloudfront-signer';
-import { Logger } from 'nestjs-pino';
 
 @Injectable()
 export class TranscriptsAudioService {
   private secretsClient: SecretsManagerClient;
   private cachedPrivateKey: string | null = null;
 
-  constructor(private readonly logger: Logger) {
+  constructor() {
     const region = process.env.AWS_REGION || 'ap-south-1';
     this.secretsClient = new SecretsManagerClient({
       region: region,
@@ -50,42 +49,25 @@ export class TranscriptsAudioService {
         SecretId: secretName,
       });
 
-      this.logger.log(
-        `[Audio Debug] Getting private key from Secrets Manager: ${secretName}`
-      );
-
       let response: GetSecretValueCommandOutput;
 
       try {
         response = await this.secretsClient.send(command);
       } catch (error) {
-        this.logger.error(
-          `[Audio Debug] Error getting private key from Secrets Manager: ${error}`
-        );
         throw new InternalServerErrorException(
           'Failed to retrieve audio signing key'
         );
       }
 
-      this.logger.log(
-        `[Audio Debug] Response from Secrets Manager: ${response}`
-      );
-
       if (!response.SecretString) {
-        this.logger.error(
-          `[Audio Debug] SecretString is empty for secret: ${secretName}`
-        );
         throw new Error('SecretString is empty');
       }
 
       let privateKey = response.SecretString;
 
-      this.logger.log(`[Audio Debug] Private key: ${privateKey}`);
-
       // Attempt to parse validation JSON if the secret is stored as a key/value pair
       try {
         const secretObj = JSON.parse(privateKey);
-        this.logger.log(`[Audio Debug] Secret object: ${secretObj}`);
         // Common keys for this specific secret based on logs
         if (secretObj.cloudfront_private_key) {
           privateKey = secretObj.cloudfront_private_key;
@@ -103,15 +85,11 @@ export class TranscriptsAudioService {
           }
         }
       } catch (e) {
-        this.logger.error(`[Audio Debug] Error parsing private key: ${e}`);
         // Not JSON, assume raw string
       }
 
       // Fix escaped newlines if present (common when copying from one line sources)
       if (privateKey.includes('\\n')) {
-        this.logger.log(
-          `[Audio Debug] Private key contains escaped newlines: ${privateKey}`
-        );
         privateKey = privateKey.replace(/\\n/g, '\n');
       }
 
@@ -123,57 +101,32 @@ export class TranscriptsAudioService {
           .replace('-----END PRIVATE KEY-----', '')
           .trim();
 
-        this.logger.log(`[Audio Debug] Body: ${body}`);
-
         // 2. Remove any remaining spaces in the body
         body = body.replace(/\s/g, '');
 
         // 3. Chunk the body into 64-char lines
         const chunkedBody = body.match(/.{1,64}/g)?.join('\n');
 
-        this.logger.log(`[Audio Debug] Chunked body: ${chunkedBody}`);
-
         // 4. Reconstruct PEM
         if (chunkedBody) {
           privateKey = `-----BEGIN PRIVATE KEY-----\n${chunkedBody}\n-----END PRIVATE KEY-----`;
-          this.logger.log(
-            '[Audio Debug] Automatically formatted single-line key to PEM.'
-          );
         }
       }
 
       // Check for legacy encryption headers which cause ERR_OSSL_UNSUPPORTED in Node 17+
       if (privateKey.includes('ENCRYPTED')) {
-        this.logger.error(
-          'CRITICAL: Private Key appears to be ENCRYPTED. Node.js (OpenSSL 3) may reject legacy ciphers. Please store the UNENCRYPTED private key in Secrets Manager.'
-        );
+        // Not doing anything
       }
-
-      this.logger.log(
-        `[Audio Debug] Key Header: ${privateKey.substring(0, 40)}...`
-      );
-      this.logger.log(`[Audio Debug] Key Length: ${privateKey.length}`);
-      this.logger.log(
-        `[Audio Debug] Has Newlines? ${privateKey.includes('\n')}`
-      );
-      this.logger.log(
-        `[Audio Debug] Has Escaped Newlines? ${privateKey.includes('\\n')}`
-      );
 
       this.cachedPrivateKey = privateKey;
       return this.cachedPrivateKey;
     } catch (error) {
-      this.logger.error(
-        'Failed to fetch private key from Secrets Manager',
-        error
-      );
       throw new InternalServerErrorException(
         'Failed to retrieve audio signing key'
       );
     }
   }
 
-  private readonly S3_BASE_FOLDER = 'earnings_call_audio';
 
   /**
    * Generates a signed CloudFront URL for the requested audio file.
@@ -182,9 +135,6 @@ export class TranscriptsAudioService {
    */
   async getSignedAudioUrl(audioPath: string): Promise<{ audio_url: string }> {
     try {
-      this.logger.log(
-        `[Audio Debug] Received request for audioPath: '${audioPath}'`
-      );
 
       const { cloudFrontDomain, keyPairId } = this.config;
 
@@ -201,10 +151,6 @@ export class TranscriptsAudioService {
         ? audioPath.slice(1)
         : audioPath;
 
-      this.logger.log(
-        `[Audio Debug] Clean path after sanitization: '${cleanPath}'`
-      );
-
       // 2. Ensure domain has protocol
       let domain = cloudFrontDomain;
       if (!domain.startsWith('http')) {
@@ -215,20 +161,14 @@ export class TranscriptsAudioService {
       // CloudFront Origin Path should be configured to handle the base folder mapping
       const finalKey = cleanPath;
 
-      this.logger.log(`[Audio Debug] Final S3 key: '${finalKey}'`);
-
       // 4. Encode the path components
       const encodedKey = finalKey
         .split('/')
         .map((segment) => encodeURIComponent(segment))
         .join('/');
 
-      this.logger.log(`[Audio Debug] Encoded key: '${encodedKey}'`);
-
       // 5. Construct the resource URL
       const resourceUrl = `${domain}/${encodedKey}`;
-
-      this.logger.log(`[Audio Debug] Resource URL: '${resourceUrl}'`);
 
       // Calculate expiry (e.g., 1 hour from now)
       const expiryDate = new Date();
@@ -241,17 +181,10 @@ export class TranscriptsAudioService {
         dateLessThan: expiryDate.toISOString(),
       });
 
-      this.logger.log(`[Audio Debug] Generated Signed URL: ${signedUrl}`);
-
       return { audio_url: signedUrl };
     } catch (error) {
-      this.logger.error(
-        `Failed to generate signed URL for path: ${audioPath}`,
-        error
-      );
       throw new InternalServerErrorException(
-        `Failed to generate audio stream URL: ${
-          error instanceof Error ? error.message : 'Unknown error'
+        `Failed to generate audio stream URL: ${error instanceof Error ? error.message : 'Unknown error'
         }`
       );
     }
