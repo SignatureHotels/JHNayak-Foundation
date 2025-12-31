@@ -293,7 +293,6 @@ export class ChatroomListeningService {
       );
       return response.data;
     } catch (error) {
-      console.error('Error fetching filtered sentiment:', error);
       throw error;
     }
   }
@@ -313,7 +312,6 @@ export class ChatroomListeningService {
       );
       return response.data;
     } catch (error) {
-      console.error('Error fetching stock metadata:', error);
       throw error;
     }
   }

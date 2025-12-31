@@ -15,9 +15,6 @@ export const transformRevenueChartData = (
   selectedPeriod: FilterPeriod
 ): BarChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformRevenueChartData: No API data provided');
-    }
     return null;
   }
 
@@ -27,13 +24,6 @@ export const transformRevenueChartData = (
   );
 
   if (filteredData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformRevenueChartData: No data matches period filter', {
-        selectedPeriod,
-        totalApiData: apiData.length,
-        periodTypes: [...new Set(apiData.map(d => d.period_type))],
-      });
-    }
     return null;
   }
 
@@ -71,11 +61,6 @@ export const transformRevenueChartData = (
     );
 
     if (revenueData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformRevenueChartData: No Revenue metric found for Quarterly', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 
@@ -122,18 +107,12 @@ export const transformRevenueChartData = (
 
     if (chartData.length === 0) return null;
 
-    const currentValue =
-      typeof chartData[chartData.length - 1].revenue === 'number'
-        ? chartData[chartData.length - 1].revenue
-        : parseFloat(String(chartData[chartData.length - 1].revenue)) || 0;
+    const currentValue = chartData[chartData.length - 1].revenue ?? 0;
 
     const valueChange =
       chartData.length > 1
         ? (() => {
-          const previousValue =
-            typeof chartData[chartData.length - 2].revenue === 'number'
-              ? chartData[chartData.length - 2].revenue
-              : parseFloat(String(chartData[chartData.length - 2].revenue)) || 0;
+          const previousValue = chartData[chartData.length - 2].revenue ?? 0;
           return previousValue !== 0
             ? ((currentValue - previousValue) / previousValue) * 100
             : 0;
@@ -150,11 +129,6 @@ export const transformRevenueChartData = (
     );
 
     if (revenueData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformRevenueChartData: No Revenue metric found for Annually', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 
@@ -191,18 +165,12 @@ export const transformRevenueChartData = (
 
     if (chartData.length === 0) return null;
 
-    const currentValue =
-      typeof chartData[chartData.length - 1].revenue === 'number'
-        ? chartData[chartData.length - 1].revenue
-        : parseFloat(String(chartData[chartData.length - 1].revenue)) || 0;
+    const currentValue = chartData[chartData.length - 1].revenue ?? 0;
 
     const valueChange =
       chartData.length > 1
         ? (() => {
-          const previousValue =
-            typeof chartData[chartData.length - 2].revenue === 'number'
-              ? chartData[chartData.length - 2].revenue
-              : parseFloat(String(chartData[chartData.length - 2].revenue)) || 0;
+          const previousValue = chartData[chartData.length - 2].revenue ?? 0;
           return previousValue !== 0
             ? ((currentValue - previousValue) / previousValue) * 100
             : 0;

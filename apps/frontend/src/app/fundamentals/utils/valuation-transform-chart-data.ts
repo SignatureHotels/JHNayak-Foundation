@@ -14,9 +14,6 @@ export const transformValuationChartData = (
   selectedPeriod: FilterPeriod
 ): PriceChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformValuationChartData: No API data provided');
-    }
     return null;
   }
 
@@ -26,13 +23,6 @@ export const transformValuationChartData = (
   );
 
   if (filteredData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformValuationChartData: No data matches period filter', {
-        selectedPeriod,
-        totalApiData: apiData.length,
-        periodTypes: [...new Set(apiData.map(d => d.period_type))],
-      });
-    }
     return null;
   }
 
@@ -61,14 +51,6 @@ export const transformValuationChartData = (
     );
 
     if (valuationData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn(
-          'transformValuationChartData: No Valuation metric found, using Market Cap as fallback',
-          {
-            availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-          }
-        );
-      }
       valuationData = filteredData.filter((item) => item.metric_type === 'Market Cap');
       if (valuationData.length === 0) return null;
     }
@@ -121,14 +103,14 @@ export const transformValuationChartData = (
     const priceChange =
       chartData.length > 1
         ? (() => {
-            const previousPrice =
-              typeof chartData[chartData.length - 2].price === 'number'
-                ? chartData[chartData.length - 2].price
-                : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
-            return previousPrice !== 0
-              ? ((currentPrice - previousPrice) / previousPrice) * 100
-              : 0;
-          })()
+          const previousPrice =
+            typeof chartData[chartData.length - 2].price === 'number'
+              ? chartData[chartData.length - 2].price
+              : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
+          return previousPrice !== 0
+            ? ((currentPrice - previousPrice) / previousPrice) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentPrice, priceChange, chartData };
@@ -142,14 +124,6 @@ export const transformValuationChartData = (
     );
 
     if (valuationData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn(
-          'transformValuationChartData: No Valuation metric found, using Market Cap as fallback',
-          {
-            availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-          }
-        );
-      }
       valuationData = filteredData.filter((item) => item.metric_type === 'Market Cap');
       if (valuationData.length === 0) return null;
     }
@@ -195,14 +169,14 @@ export const transformValuationChartData = (
     const priceChange =
       chartData.length > 1
         ? (() => {
-            const previousPrice =
-              typeof chartData[chartData.length - 2].price === 'number'
-                ? chartData[chartData.length - 2].price
-                : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
-            return previousPrice !== 0
-              ? ((currentPrice - previousPrice) / previousPrice) * 100
-              : 0;
-          })()
+          const previousPrice =
+            typeof chartData[chartData.length - 2].price === 'number'
+              ? chartData[chartData.length - 2].price
+              : parseFloat(String(chartData[chartData.length - 2].price)) || 0;
+          return previousPrice !== 0
+            ? ((currentPrice - previousPrice) / previousPrice) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentPrice, priceChange, chartData };

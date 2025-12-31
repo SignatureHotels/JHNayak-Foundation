@@ -54,17 +54,17 @@ export const transformReturnOfCapitalChartData = (
 
     const values: number[] = [];
     const labels: string[] = [];
-    
+
     Array.from(metricGroups.entries()).forEach(([metricType, items]) => {
       const latest = items.sort(
         (a, b) =>
           new Date(b.captured_date || '').getTime() -
           new Date(a.captured_date || '').getTime()
       )[0];
-      
+
       const returnOfCapitalRaw = latest.return_of_capital;
       let returnOfCapital: number;
-      
+
       if (typeof returnOfCapitalRaw === 'number') {
         returnOfCapital = returnOfCapitalRaw;
       } else if (returnOfCapitalRaw === null || returnOfCapitalRaw === undefined) {
@@ -76,7 +76,7 @@ export const transformReturnOfCapitalChartData = (
         }
         returnOfCapital = parsed;
       }
-      
+
       // Only add if value is a valid number
       values.push(returnOfCapital);
       labels.push(metricType);
@@ -100,23 +100,18 @@ export const transformReturnOfCapitalChartData = (
     );
 
     if (returnOfCapitalData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformReturnOfCapitalChartData: No Quarterly data found', {
-          availablePeriodTypes: [...new Set(filteredData.map(d => d.period_type))],
-        });
-      }
       return null;
     }
 
     // Group by period_label, then by metric_type
     const periodGroups = new Map<string, Map<string, StocksReturnOfCapitalTrendAnalysis[]>>();
-    
+
     returnOfCapitalData.forEach((item) => {
       const periodKey = item.period_label || '';
       if (!periodGroups.has(periodKey)) {
         periodGroups.set(periodKey, new Map());
       }
-      
+
       const metricKey = item.metric_type || '';
       const metricMap = periodGroups.get(periodKey)!;
       if (!metricMap.has(metricKey)) {
@@ -129,7 +124,7 @@ export const transformReturnOfCapitalChartData = (
       .map(([periodLabel, metricMap]) => {
         const values: number[] = [];
         const labels: string[] = [];
-        
+
         // Get all metric types for this period, sorted by metric_type for consistency
         Array.from(metricMap.entries())
           .sort(([a], [b]) => a.localeCompare(b))
@@ -139,10 +134,10 @@ export const transformReturnOfCapitalChartData = (
                 new Date(b.captured_date || '').getTime() -
                 new Date(a.captured_date || '').getTime()
             )[0];
-            
+
             const returnOfCapitalRaw = latest.return_of_capital;
             let returnOfCapital: number;
-            
+
             if (typeof returnOfCapitalRaw === 'number') {
               returnOfCapital = returnOfCapitalRaw;
             } else if (returnOfCapitalRaw === null || returnOfCapitalRaw === undefined) {
@@ -154,7 +149,7 @@ export const transformReturnOfCapitalChartData = (
               }
               returnOfCapital = parsed;
             }
-            
+
             // Only add if value is a valid number
             values.push(returnOfCapital);
             labels.push(metricType);
@@ -173,7 +168,7 @@ export const transformReturnOfCapitalChartData = (
             ? { year: parseInt(match[1], 10), quarter: parseInt(match[2], 10) }
             : { year: 0, quarter: 0 };
         };
-        
+
         const aParsed = parseQuarter(a.quarter);
         const bParsed = parseQuarter(b.quarter);
         return aParsed.year !== bParsed.year
@@ -203,12 +198,12 @@ export const transformReturnOfCapitalChartData = (
     const valueChange =
       chartData.length > 1
         ? (() => {
-            const previousPeriod = chartData[chartData.length - 2];
-            const previousValue = previousPeriod.values[0] || 0;
-            return previousValue !== 0
-              ? ((currentValue - previousValue) / previousValue) * 100
-              : 0;
-          })()
+          const previousPeriod = chartData[chartData.length - 2];
+          const previousValue = previousPeriod.values[0] || 0;
+          return previousValue !== 0
+            ? ((currentValue - previousValue) / previousValue) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentValue, valueChange, chartData };
@@ -221,23 +216,18 @@ export const transformReturnOfCapitalChartData = (
     );
 
     if (returnOfCapitalData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformReturnOfCapitalChartData: No Annual data found', {
-          availablePeriodTypes: [...new Set(filteredData.map(d => d.period_type))],
-        });
-      }
       return null;
     }
 
     // Group by period_label (year), then by metric_type
     const yearGroups = new Map<string, Map<string, StocksReturnOfCapitalTrendAnalysis[]>>();
-    
+
     returnOfCapitalData.forEach((item) => {
       const yearKey = item.period_label || '';
       if (!yearGroups.has(yearKey)) {
         yearGroups.set(yearKey, new Map());
       }
-      
+
       const metricKey = item.metric_type || '';
       const metricMap = yearGroups.get(yearKey)!;
       if (!metricMap.has(metricKey)) {
@@ -250,7 +240,7 @@ export const transformReturnOfCapitalChartData = (
       .map(([yearLabel, metricMap]) => {
         const values: number[] = [];
         const labels: string[] = [];
-        
+
         // Get all metric types for this year, sorted by metric_type for consistency
         Array.from(metricMap.entries())
           .sort(([a], [b]) => a.localeCompare(b))
@@ -260,10 +250,10 @@ export const transformReturnOfCapitalChartData = (
                 new Date(b.captured_date || '').getTime() -
                 new Date(a.captured_date || '').getTime()
             )[0];
-            
+
             const returnOfCapitalRaw = latest.return_of_capital;
             let returnOfCapital: number;
-            
+
             if (typeof returnOfCapitalRaw === 'number') {
               returnOfCapital = returnOfCapitalRaw;
             } else if (returnOfCapitalRaw === null || returnOfCapitalRaw === undefined) {
@@ -275,7 +265,7 @@ export const transformReturnOfCapitalChartData = (
               }
               returnOfCapital = parsed;
             }
-            
+
             // Only add if value is a valid number
             values.push(returnOfCapital);
             labels.push(metricType);
@@ -301,12 +291,12 @@ export const transformReturnOfCapitalChartData = (
     const valueChange =
       chartData.length > 1
         ? (() => {
-            const previousYear = chartData[chartData.length - 2];
-            const previousValue = previousYear.values[0] || 0;
-            return previousValue !== 0
-              ? ((currentValue - previousValue) / previousValue) * 100
-              : 0;
-          })()
+          const previousYear = chartData[chartData.length - 2];
+          const previousValue = previousYear.values[0] || 0;
+          return previousValue !== 0
+            ? ((currentValue - previousValue) / previousValue) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentValue, valueChange, chartData };

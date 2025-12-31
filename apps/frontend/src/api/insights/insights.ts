@@ -250,3 +250,27 @@ export const getStocksNews = async (
   });
   return response.data;
 };
+
+export type RSIDataRecord = {
+  date: string;
+  rsi: number;
+};
+
+export const getTechnicalIndicatorRSI = async (
+  apiClient: AxiosInstance,
+  symbol: string,
+  timeframe?: string,
+  period?: number
+): Promise<RSIDataRecord[]> => {
+  const response = await apiClient.get<RSIDataRecord[]>(
+    `/insights/technical-indicator/rsi`,
+    {
+      params: {
+        symbol,
+        timeframe,
+        period,
+      },
+    }
+  );
+  return response.data;
+};

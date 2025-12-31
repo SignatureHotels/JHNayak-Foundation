@@ -11,6 +11,7 @@ interface ChatRoomFilterState {
   countries: string[];
   platforms: string[];
   chatRooms: string[];
+  influencers: string[];
 }
 
 interface ChartModalProps {
@@ -23,6 +24,7 @@ interface ChartModalProps {
   onTimeChange: (timeFilter: string) => void;
   onReactionChange: (reactionFilter: string) => void;
   activeFilters?: ChatRoomFilterState;
+  rsiValue?: number;
 }
 
 const ChartModal = ({
@@ -35,6 +37,7 @@ const ChartModal = ({
   onTimeChange,
   onReactionChange,
   activeFilters,
+  rsiValue,
 }: ChartModalProps) => {
   const styles = useChartModalStyles();
 
@@ -69,6 +72,7 @@ const ChartModal = ({
             showRSINextToTitle={true}
             initialTimeFilter={timeFilter}
             initialReactionFilter={reactionFilter}
+            rsiValue={rsiValue}
           />
           <Box sx={styles.chartContainer}>
             <SentimentChart

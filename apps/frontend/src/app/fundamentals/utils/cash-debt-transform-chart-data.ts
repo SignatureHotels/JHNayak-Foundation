@@ -46,9 +46,6 @@ export const transformCashDebtChartData = (
   selectedPeriod: FilterPeriod
 ): StackedBarChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformCashDebtChartData: No API data provided');
-    }
     return null;
   }
 
@@ -57,16 +54,6 @@ export const transformCashDebtChartData = (
   );
 
   if (filtered.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn(
-        'transformCashDebtChartData: No data matches period filter',
-        {
-          selectedPeriod,
-          totalApiData: apiData.length,
-          periodTypes: [...new Set(apiData.map((d) => d.period_type))],
-        }
-      );
-    }
     return null;
   }
 
@@ -116,8 +103,8 @@ export const transformCashDebtChartData = (
     selectedPeriod === 'Quarterly'
       ? 'quarterly'
       : selectedPeriod === 'Annually'
-      ? 'annual'
-      : '';
+        ? 'annual'
+        : '';
 
   const periodFiltered = filtered.filter((item) =>
     periodTypeTarget ? item.period_type?.toLowerCase() === periodTypeTarget : true

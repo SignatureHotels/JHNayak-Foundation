@@ -1,5 +1,4 @@
 import { useState, useMemo } from 'react';
-import { Box } from '@mui/material';
 import { useSearchParams } from 'react-router';
 import { CardLayout } from '../../../../components/card-layout';
 import AIChartBotHeader from './AIChatBotHeader';
@@ -75,25 +74,19 @@ const AIChartBot = () => {
 
       setMessages((prev) => [...prev, aiMessage]);
     } catch (error: any) {
-      console.error('Failed to get AI response:', error);
-      if (error.response) {
-        console.error('Error Response Data:', JSON.stringify(error.response.data, null, 2));
-        console.error('Error Status:', error.response.status);
-      }
-
-      // Add error message
-      const errorMessage: ChatMessage = {
-        id: `error-${Date.now()}`,
-        text: 'Sorry, I encountered an error processing your request. Please try again.',
-        sender: 'ai',
-        timestamp: new Date().toLocaleTimeString('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: true,
-        }),
-      };
-
-      setMessages((prev) => [...prev, errorMessage]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `error-${Date.now()}`,
+          text: 'Sorry, I encountered an error. Please try again later.',
+          sender: 'ai',
+          timestamp: new Date().toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+          }),
+        },
+      ]);
     } finally {
       setIsLoading(false);
     }

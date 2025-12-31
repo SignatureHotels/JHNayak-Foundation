@@ -44,9 +44,6 @@ export const transformFreeCashFlowChartData = (
   selectedMetric?: StocksFreeCashFlowMetricType
 ): PriceChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformFreeCashFlowChartData: No API data provided');
-    }
     return null;
   }
 
@@ -56,16 +53,6 @@ export const transformFreeCashFlowChartData = (
   );
 
   if (periodFiltered.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn(
-        'transformFreeCashFlowChartData: No data matches period filter',
-        {
-          selectedPeriod,
-          totalApiData: apiData.length,
-          periodTypes: [...new Set(apiData.map((d) => d.period_type))],
-        }
-      );
-    }
     return null;
   }
 

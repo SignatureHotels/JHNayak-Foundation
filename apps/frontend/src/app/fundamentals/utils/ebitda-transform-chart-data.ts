@@ -15,9 +15,6 @@ export const transformEbitdaChartData = (
   selectedPeriod: FilterPeriod
 ): BarChartData | null => {
   if (!apiData || apiData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformEbitdaChartData: No API data provided');
-    }
     return null;
   }
 
@@ -27,13 +24,6 @@ export const transformEbitdaChartData = (
   );
 
   if (filteredData.length === 0) {
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('transformEbitdaChartData: No data matches period filter', {
-        selectedPeriod,
-        totalApiData: apiData.length,
-        periodTypes: [...new Set(apiData.map(d => d.period_type))],
-      });
-    }
     return null;
   }
 
@@ -72,11 +62,6 @@ export const transformEbitdaChartData = (
     );
 
     if (ebitdaData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformEbitdaChartData: No EBITDA metric found for Quarterly', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 
@@ -101,7 +86,7 @@ export const transformEbitdaChartData = (
           typeof latest.ebitda === 'number'
             ? latest.ebitda
             : parseFloat(String(latest.ebitda || 0)) || 0;
-        
+
         // Use period_label directly on X-axis (e.g., "2024-Q1")
         return { quarter: periodLabel, revenue: ebitda };
       })
@@ -123,22 +108,16 @@ export const transformEbitdaChartData = (
 
     if (chartData.length === 0) return null;
 
-    const currentValue =
-      typeof chartData[chartData.length - 1].revenue === 'number'
-        ? chartData[chartData.length - 1].revenue
-        : parseFloat(String(chartData[chartData.length - 1].revenue)) || 0;
+    const currentValue = chartData[chartData.length - 1].revenue ?? 0;
 
     const valueChange =
       chartData.length > 1
         ? (() => {
-            const previousValue =
-              typeof chartData[chartData.length - 2].revenue === 'number'
-                ? chartData[chartData.length - 2].revenue
-                : parseFloat(String(chartData[chartData.length - 2].revenue)) || 0;
-            return previousValue !== 0
-              ? ((currentValue - previousValue) / previousValue) * 100
-              : 0;
-          })()
+          const previousValue = chartData[chartData.length - 2].revenue ?? 0;
+          return previousValue !== 0
+            ? ((currentValue - previousValue) / previousValue) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentValue, valueChange, chartData };
@@ -151,11 +130,6 @@ export const transformEbitdaChartData = (
     );
 
     if (ebitdaData.length === 0) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn('transformEbitdaChartData: No EBITDA metric found for Annually', {
-          availableMetricTypes: [...new Set(filteredData.map(d => d.metric_type))],
-        });
-      }
       return null;
     }
 
@@ -192,22 +166,16 @@ export const transformEbitdaChartData = (
 
     if (chartData.length === 0) return null;
 
-    const currentValue =
-      typeof chartData[chartData.length - 1].revenue === 'number'
-        ? chartData[chartData.length - 1].revenue
-        : parseFloat(String(chartData[chartData.length - 1].revenue)) || 0;
+    const currentValue = chartData[chartData.length - 1].revenue ?? 0;
 
     const valueChange =
       chartData.length > 1
         ? (() => {
-            const previousValue =
-              typeof chartData[chartData.length - 2].revenue === 'number'
-                ? chartData[chartData.length - 2].revenue
-                : parseFloat(String(chartData[chartData.length - 2].revenue)) || 0;
-            return previousValue !== 0
-              ? ((currentValue - previousValue) / previousValue) * 100
-              : 0;
-          })()
+          const previousValue = chartData[chartData.length - 2].revenue ?? 0;
+          return previousValue !== 0
+            ? ((currentValue - previousValue) / previousValue) * 100
+            : 0;
+        })()
         : 0;
 
     return { currentValue, valueChange, chartData };

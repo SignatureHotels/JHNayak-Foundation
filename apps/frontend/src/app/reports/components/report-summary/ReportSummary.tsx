@@ -16,14 +16,11 @@ const ReportSummary = () => {
   const { data: reports, isLoading: isReportsLoading } = useCompanyReports(ticker, undefined, undefined, !!ticker);
 
   const selectedReport = useMemo(() => {
-    const report = reports?.find(r => String(r.report_id) === reportId);
-    console.log('[ReportSummary] Selected Report:', report);
-    return report;
+    return reports?.find(r => String(r.report_id) === reportId);
   }, [reports, reportId]);
 
   // Fetch signed PDF URL
   const { data: pdfData, isLoading: isPdfLoading, isError: isPdfError, error: pdfFetchError } = useReportPdfUrl(selectedReport?.file_url || '', !!selectedReport?.file_url);
-  console.log('[ReportSummary] PDF Data State:', { pdfData, isPdfLoading, isPdfError, pdfFetchError, hasFileUrl: !!selectedReport?.file_url });
 
   if (!reportId) {
     return (

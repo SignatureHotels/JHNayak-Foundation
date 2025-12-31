@@ -16,6 +16,7 @@ import { buildVolatilityChartPoints } from '../../utils/volatility-chart-transfo
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 
 import { useStocksPriceVolatility } from '../../../../api-hooks/insights/useStocksPriceVolatility';
+import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 
 interface VolatilityOverviewChartProps {
   stockId: number;
@@ -49,6 +50,19 @@ const VolatilityOverviewChart = ({
     isLoading: isLoadingInstVol,
     isError: isErrorInstVol,
   } = useStocksPriceVolatility(stockId, undefined, true);
+
+  // RSI Data
+  const { data: rsiData } = useTechnicalIndicatorRSI(
+    ticker || '',
+    '1min',
+    14,
+    !!ticker
+  );
+
+  const latestRSI = useMemo(() => {
+    if (!rsiData || rsiData.length === 0) return undefined;
+    return rsiData[0].rsi;
+  }, [rsiData]);
 
   const filteredStocksVol = useMemo(() => {
     if (!stocksVol?.length) return [];
@@ -411,6 +425,7 @@ const VolatilityOverviewChart = ({
             on90DaysChange={(checked) =>
               setActivePeriod(checked ? '90D' : null)
             }
+            rsiValue={latestRSI}
           />
         </Box>
         <Box sx={styles.chartContainer}>
