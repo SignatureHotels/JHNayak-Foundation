@@ -6,6 +6,7 @@ import { BarChartData } from '../../utils/types';
 import {
   formatCurrencyCompact,
   formatPercentageChange,
+  getCurrencySymbol,
 } from '../../../../utils';
 import { useBaseBarChartStyles } from './BaseBarCharts.styles';
 
@@ -13,6 +14,7 @@ export interface BaseBarChartProps {
   title: string;
   data: BarChartData;
   color?: string;
+  currencyCode?: string;
   yAxisDecimals?: number;
   showHeaderValues?: boolean; // Show value and percentage change in header (default: false)
 }
@@ -21,6 +23,7 @@ const BaseBarCharts = ({
   title,
   data,
   color = themeColors.lightBlue,
+  currencyCode,
   yAxisDecimals = 0,
   showHeaderValues = false,
 }: BaseBarChartProps) => {
@@ -64,13 +67,14 @@ const BaseBarCharts = ({
 
   // Use the maximum value to determine the unit for all labels
   const { divisor, unit } = determineUnit(yAxisMax);
+  const symbol = getCurrencySymbol(currencyCode);
 
   // Create Y-axis formatter that uses the determined unit
   const formatYAxisLabel = (value: number): string => {
     const scaledValue = value / divisor;
     // Format with specified decimal places
     const formatted = scaledValue.toFixed(yAxisDecimals);
-    return unit ? `$${formatted}${unit}` : `$${formatted}`;
+    return unit ? `${symbol}${formatted}${unit}` : `${symbol}${formatted}`;
   };
 
   const chartOptions: AgCartesianChartOptions = {
@@ -162,7 +166,7 @@ const BaseBarCharts = ({
         {showHeaderValues && (
           <Box sx={styles.valueInfo}>
             <Typography variant="h5" sx={styles.valueText}>
-              {formatCurrencyCompact(currentValue, 1, true, true)}
+              {formatCurrencyCompact(currentValue, 1, true, true, currencyCode)}
             </Typography>
             <Typography
               variant="body2"

@@ -6,6 +6,7 @@ import {
   StackedBarChartData,
   StackedBarChartDataPoint,
 } from '../../utils/types';
+import { getCurrencySymbol } from '../../../../utils';
 import { useBaseStackedBarChartStyles } from './BaseStackedBarChart.styles';
 
 export interface BaseStackedBarChartProps {
@@ -13,6 +14,7 @@ export interface BaseStackedBarChartProps {
   data: StackedBarChartData;
   cashColor?: string;
   debtColor?: string;
+  currencyCode?: string;
 }
 
 const BaseStackedBarChart = ({
@@ -20,6 +22,7 @@ const BaseStackedBarChart = ({
   data,
   cashColor = themeColors.green,
   debtColor = themeColors.white,
+  currencyCode,
 }: BaseStackedBarChartProps) => {
   const theme = useTheme();
   const styles = useBaseStackedBarChartStyles();
@@ -59,11 +62,12 @@ const BaseStackedBarChart = ({
   const { divisor, unit } = determineUnit(
     Math.max(Math.abs(yMin), Math.abs(yMax))
   );
+  const symbol = getCurrencySymbol(currencyCode);
 
   const formatWithUnit = (value: number, decimals = 2): string => {
     const scaled = value / divisor;
     const formatted = scaled.toFixed(decimals);
-    return unit ? `${formatted}${unit}` : formatted;
+    return unit ? `${symbol}${formatted}${unit}` : `${symbol}${formatted}`;
   };
 
   // Parse fontSize from theme (ag-Charts expects number, not string)
@@ -145,7 +149,7 @@ const BaseStackedBarChart = ({
           color: alpha(themeColors.white, 0.7),
           fontSize: chartFontSize,
           formatter: (params: { value: number }) => {
-            return `$${formatWithUnit(params.value, 2)}`;
+            return formatWithUnit(params.value, 2);
           },
         },
         min: yMin,

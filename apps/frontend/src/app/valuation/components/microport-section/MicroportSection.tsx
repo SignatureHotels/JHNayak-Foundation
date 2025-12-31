@@ -5,15 +5,21 @@ import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { useMicroportSectionStyles } from './MicroportSection.styles';
 import { themeColors } from '../../../../theme/palette';
-import { formatCurrency } from '../../../../utils';
+import { formatCurrency, getCurrencySymbol } from '../../../../utils';
 
 interface MicroportSectionProps {
   activeMode: 'earnings' | 'cash_flow';
   onModeChange: (mode: 'earnings' | 'cash_flow') => void;
   stockDetails: PortfolioStocksDetails | null;
+  currencyCode?: string;
 }
 
-const MicroportSection = ({ activeMode, onModeChange, stockDetails }: MicroportSectionProps) => {
+const MicroportSection = ({
+  activeMode,
+  onModeChange,
+  stockDetails,
+  currencyCode,
+}: MicroportSectionProps) => {
   const styles = useMicroportSectionStyles();
 
   const leftComponent = (
@@ -35,7 +41,7 @@ const MicroportSection = ({ activeMode, onModeChange, stockDetails }: MicroportS
               color: themeColors.white
             }}
           >
-            {stockDetails?.last_price_local_curr ? formatCurrency(stockDetails.last_price_local_curr, 2).replace('$', '') : '0'}
+            {stockDetails?.last_price_local_curr ? formatCurrency(stockDetails.last_price_local_curr, 2, currencyCode).replace(getCurrencySymbol(currencyCode), '') : '0'}
           </Typography>
           <Typography
             variant="caption"
@@ -59,8 +65,8 @@ const MicroportSection = ({ activeMode, onModeChange, stockDetails }: MicroportS
         sx={{
           ...styles.earningsButton,
           backgroundColor: activeMode === 'earnings' ? 'rgba(9, 224, 205, 0.1)' : 'transparent',
-          borderColor: activeMode === 'earnings' ? themeColors.primary : 'rgba(255, 255, 255, 0.2)',
-          color: activeMode === 'earnings' ? themeColors.primary : themeColors.white,
+          borderColor: activeMode === 'earnings' ? themeColors.green : 'rgba(255, 255, 255, 0.2)',
+          color: activeMode === 'earnings' ? themeColors.green : themeColors.white,
         }}
         onClick={() => onModeChange('earnings')}
       >
@@ -70,8 +76,8 @@ const MicroportSection = ({ activeMode, onModeChange, stockDetails }: MicroportS
         sx={{
           ...styles.cashFlowButton,
           backgroundColor: activeMode === 'cash_flow' ? 'rgba(9, 224, 205, 0.1)' : 'transparent',
-          borderColor: activeMode === 'cash_flow' ? themeColors.primary : 'rgba(255, 255, 255, 0.2)',
-          color: activeMode === 'cash_flow' ? themeColors.primary : themeColors.white,
+          borderColor: activeMode === 'cash_flow' ? themeColors.green : 'rgba(255, 255, 255, 0.2)',
+          color: activeMode === 'cash_flow' ? themeColors.green : themeColors.white,
         }}
         onClick={() => onModeChange('cash_flow')}
       >

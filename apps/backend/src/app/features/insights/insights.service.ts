@@ -631,7 +631,7 @@ export class InsightsService {
         SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
       )} 
-        WHERE stock_id = ${stockId} 
+        WHERE stock_id = ${stockId} AND alert_type != 'NEWS' 
         ORDER BY alert_date DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
@@ -639,7 +639,7 @@ export class InsightsService {
         SELECT COUNT(*) as count FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
       )} 
-        WHERE stock_id = ${stockId}
+        WHERE stock_id = ${stockId} AND alert_type != 'NEWS'
       `,
     ]);
 

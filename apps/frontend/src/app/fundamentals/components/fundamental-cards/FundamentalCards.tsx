@@ -29,14 +29,18 @@ const getMetricValue = (
 ): number | null => {
   if (!data) return null;
   const metric = data.find(
-    (item) => item.metric_type === metricType && item.metric_value !== undefined
+    (item) =>
+      item.metric_type?.toLowerCase() === metricType.toLowerCase() &&
+      item.metric_value !== undefined
   );
   return metric?.metric_value ?? null;
 };
 
 const FundamentalCards = () => {
   const styles = useFundamentalCardsStyles();
-  const { stockId } = useStockFromTicker();
+  const { stockId, stockData } = useStockFromTicker();
+  const localCurrency = stockData?.local_currency;
+
   const {
     data: valuationData,
     isLoading: isLoadingValuation,
@@ -62,7 +66,7 @@ const FundamentalCards = () => {
   const valuationMetrics = useMemo(() => {
     if (!valuationData || valuationData.length === 0) {
       return [
-        { label: 'Market Cap', value: '$0 B' },
+        { label: 'Market Cap', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
         { label: 'Price to Sales', value: '0' },
         { label: 'Price to book', value: '0' },
         { label: 'P/E Ratio', value: '0' },
@@ -77,7 +81,7 @@ const FundamentalCards = () => {
     return [
       {
         label: 'Market Cap',
-        value: formatCurrencyCompact(marketCap ?? 0, 1, true, true),
+        value: formatCurrencyCompact(marketCap ?? 0, 1, true, true, localCurrency),
       },
       {
         label: 'Price to Sales',
@@ -92,7 +96,7 @@ const FundamentalCards = () => {
         value: peRatio !== null ? formatNumber(peRatio, 2) : '0',
       },
     ];
-  }, [valuationData]);
+  }, [valuationData, localCurrency]);
 
   // Transform API data for Cash Flow card
   const cashflowMetrics = useMemo(() => {
@@ -149,8 +153,8 @@ const FundamentalCards = () => {
 
     const profitMargin = getMetricValue(marginGrowthData, 'Profit Margin');
     const operatingMargin = getMetricValue(marginGrowthData, 'Operating Margin');
-    const earningsQuarterlyGrowth = getMetricValue(marginGrowthData, 'Earnings Quarterly Growth');
-    const revenueGrowth = getMetricValue(marginGrowthData, 'Revenue Growth');
+    const earningsQuarterlyGrowth = getMetricValue(marginGrowthData, 'Quarterly Earning (YoY)');
+    const revenueGrowth = getMetricValue(marginGrowthData, 'Quarterly Revenue (YoY)');
 
     return [
       {
@@ -176,39 +180,38 @@ const FundamentalCards = () => {
   const balanceMetrics = useMemo(() => {
     if (!balanceData || balanceData.length === 0) {
       return [
-        { label: 'Cash', value: '$0 B' },
-        { label: 'Debt', value: '$0 B' },
-        { label: 'Profit', value: '$0 B' },
-        { label: 'Net', value: '$0 B' },
+        { label: 'Cash', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
+        { label: 'Debt', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
+        { label: 'Profit', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
+        { label: 'Net', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
       ];
     }
 
     const cash = getMetricValue(balanceData, 'Cash');
     const debt = getMetricValue(balanceData, 'Debt');
-    // Profit comes from "Gross Profit" metric_type in the database
-    const grossProfit = getMetricValue(balanceData, 'Gross Profit');
-    // Net comes from "Net Income" metric_type in the database, formatted as currency
-    const netIncome = getMetricValue(balanceData, 'Net Income');
+    // Aligning with DB labels: "Profit" and "Net"
+    const profit = getMetricValue(balanceData, 'Profit');
+    const net = getMetricValue(balanceData, 'Net');
 
     return [
       {
         label: 'Cash',
-        value: formatCurrencyCompact(cash ?? 0, 1, true, true),
+        value: formatCurrencyCompact(cash ?? 0, 1, true, true, localCurrency),
       },
       {
         label: 'Debt',
-        value: formatCurrencyCompact(debt ?? 0, 1, true, true),
+        value: formatCurrencyCompact(debt ?? 0, 1, true, true, localCurrency),
       },
       {
         label: 'Profit',
-        value: formatCurrencyCompact(grossProfit ?? 0, 1, true, true),
+        value: formatCurrencyCompact(profit ?? 0, 1, true, true, localCurrency),
       },
       {
         label: 'Net',
-        value: formatCurrencyCompact(netIncome ?? 0, 1, true, true),
+        value: formatCurrencyCompact(net ?? 0, 1, true, true, localCurrency),
       },
     ];
-  }, [balanceData]);
+  }, [balanceData, localCurrency]);
 
   // Combine real Valuation, Cash Flow, Margin & Growth, and Balance data
   const cardsData = useMemo(() => {

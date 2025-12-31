@@ -73,7 +73,7 @@ const NewsCard = ({ news }: NewsCardProps) => {
               color="whiteText"
               sx={styles.sourceText}
             >
-              {news.source || ''} - {formatShortDate(dateString)}
+              {news.source || ''} - {news.stock_symbol || ''} - {formatShortDate(dateString)}
             </Typography>
           </Box>
           {news.url && (

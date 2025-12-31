@@ -8,6 +8,7 @@ import { useResearchCopilotChat } from '../../api-hooks/research-copilot/useRese
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 import { useStocksInsightsAiSummary } from '../../api-hooks/insights/useStocksInsightsAiSummary';
 import { useCompanyExecutiveSummary } from '../../api-hooks/research-copilot/useCompanyExecutiveSummary';
+import { usePortfolioAiAnalysis } from '../../api-hooks/portfolio/usePortfolioAiAnalysis';
 
 // Lazy load main components
 const ResearchSummary = lazy(
@@ -25,34 +26,53 @@ const AnalyticsCopilotPage = () => {
   const styles = useAnalyticsCopilotPageStyles();
   // Use robust ticker-to-stockId resolution
   const { ticker, stockId, isLoading: isLoadingStock } = useStockFromTicker(1);
+  const mode = ticker ? 'stock' : 'global';
 
   // Use the chat hook to get messages and handlers
   const { messages, sendMessage, isLoading } = useResearchCopilotChat(
-    'stock',
+    mode,
     stockId
   );
 
-  // Fetch Executive Summary based on mode (Sync with ResearchCopilotPage)
+  // Fetch summaries based on mode
   const { data: stockSummaryData } = useCompanyExecutiveSummary(stockId);
+  const { data: portfolioAiAnalysis } = usePortfolioAiAnalysis(1);
 
   // New structured stock summary
   const { data: stockInsightsAiSummary } = useStocksInsightsAiSummary(
     stockId,
-    true
+    mode === 'stock'
   );
 
   const executiveSummary = useMemo(() => {
-    // In AnalyticsCopilot mode is always 'stock' based on the chat hook call above
-    if (stockInsightsAiSummary?.summary_text) {
-      try {
-        return JSON.parse(stockInsightsAiSummary.summary_text);
-      } catch (e) {
-        console.error('Failed to parse stock-level AI summary', e);
+    if (mode === 'global' && portfolioAiAnalysis) {
+      const summary = portfolioAiAnalysis.find(
+        (a) => a.analysis_category === 'portfolio_executive_summary'
+      );
+      if (summary && summary.analysis_text) {
+        try {
+          return JSON.parse(summary.analysis_text);
+        } catch (e) {
+          console.error('Failed to parse global executive summary', e);
+          return null;
+        }
       }
+      return null;
     }
 
-    return stockSummaryData?.[0];
-  }, [stockSummaryData, stockInsightsAiSummary]);
+    if (mode === 'stock') {
+      if (stockInsightsAiSummary?.summary_text) {
+        try {
+          return JSON.parse(stockInsightsAiSummary.summary_text);
+        } catch (e) {
+          console.error('Failed to parse stock-level AI summary', e);
+        }
+      }
+      return stockSummaryData?.[0];
+    }
+
+    return null;
+  }, [mode, stockSummaryData, portfolioAiAnalysis, stockInsightsAiSummary]);
 
   const [isCopilotModalOpen, setIsCopilotModalOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(100);
@@ -114,7 +134,7 @@ const AnalyticsCopilotPage = () => {
                 <Box sx={styles.componentWrapper}>
                   <Suspense fallback={<LoadingFallbackComponents />}>
                     <ResearchSummary
-                      mode="stock"
+                      mode={mode}
                       stockId={stockId}
                       executiveSummary={executiveSummary}
                       onZoomIn={handleZoomIn}
@@ -127,7 +147,7 @@ const AnalyticsCopilotPage = () => {
                 <Box sx={styles.componentWrapper}>
                   <Suspense fallback={<LoadingFallbackComponents />}>
                     <Copilot
-                      mode="stock"
+                      mode={mode}
                       stockId={stockId}
                       messages={messages}
                       sendMessage={sendMessage}
@@ -160,7 +180,7 @@ const AnalyticsCopilotPage = () => {
           zoomLevel={zoomLevel}
           executiveSummary={executiveSummary}
           stockId={stockId}
-          mode="stock"
+          mode={mode}
         />
       </Suspense>
     </Box>

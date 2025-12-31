@@ -1,4 +1,4 @@
-import { mdiCash, mdiClockTimeTwoOutline, mdiChevronDown, mdiCheck, mdiClose, mdiPlus, mdiCompareHorizontal, mdiDownload, mdiDeleteOutline, mdiAlertCircleOutline, mdiTrendingUp, mdiFinance } from '@mdi/js';
+import { mdiCash, mdiChevronDown, mdiCheck, mdiClose, mdiPlus, mdiCompareHorizontal, mdiDownload, mdiDeleteOutline, mdiAlertCircleOutline, mdiTrendingUp, mdiFinance } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
 
 export enum Flags {
@@ -8,6 +8,7 @@ export enum Flags {
   PRICE_ALERT = 'Price Alert',
   ANALYST = 'Analyst',
   DIVIDEND = 'Dividend',
+  SENTIMENT_REASON = 'Sentiment Reason',
 }
 
 export const FlagIconMap = {
@@ -17,6 +18,7 @@ export const FlagIconMap = {
   [Flags.PRICE_ALERT]: mdiTrendingUp,
   [Flags.ANALYST]: mdiCompareHorizontal,
   [Flags.DIVIDEND]: mdiCash,
+  [Flags.SENTIMENT_REASON]: mdiTrendingUp,
 };
 
 export const ComponentIcons = {

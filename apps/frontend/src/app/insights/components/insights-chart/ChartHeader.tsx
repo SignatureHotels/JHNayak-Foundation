@@ -7,11 +7,11 @@ interface ChartHeaderProps {
   showForex: boolean;
   showHSI: boolean;
   showPeer: boolean;
-  showMarketIndex: boolean;
+  // showMarketIndex: boolean;
   onForexChange: (checked: boolean) => void;
   onHSIChange: (checked: boolean) => void;
   onPeerChange: (checked: boolean) => void;
-  onMarketIndexChange: (checked: boolean) => void;
+  // onMarketIndexChange: (checked: boolean) => void;
   forexLabel?: string;
   benchmarkLabel?: string;
   peerLabel?: string;
@@ -25,11 +25,11 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
   showForex,
   showHSI,
   showPeer,
-  showMarketIndex,
+  // showMarketIndex,
   onForexChange,
   onHSIChange,
   onPeerChange,
-  onMarketIndexChange,
+  // onMarketIndexChange,
   forexLabel,
   benchmarkLabel,
   peerLabel,
@@ -75,7 +75,7 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
             if (checked) {
               onHSIChange(false);
               onPeerChange(false);
-              onMarketIndexChange(false);
+              // onMarketIndexChange(false);
             }
           }}
           sx={styles.filterButton(showForex)}
@@ -90,7 +90,7 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
             if (checked) {
               onForexChange(false);
               onPeerChange(false);
-              onMarketIndexChange(false);
+              // onMarketIndexChange(false);
             }
           }}
           sx={styles.filterButton(showHSI)}
@@ -105,14 +105,14 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
             if (checked) {
               onForexChange(false);
               onHSIChange(false);
-              onMarketIndexChange(false);
+              // onMarketIndexChange(false);
             }
           }}
           sx={styles.filterButton(showPeer)}
         >
           {peerLabel || ChartLabels.PEER}
         </Button>
-        <Button
+        {/* <Button
           variant={showMarketIndex ? 'contained' : 'outlined'}
           onClick={() => {
             const checked = !showMarketIndex;
@@ -126,7 +126,7 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
           sx={styles.filterButton(showMarketIndex)}
         >
           {marketLabel || ChartLabels.MARKET_INDEX}
-        </Button>
+        </Button> */}
       </Box>
     </Box>
   );

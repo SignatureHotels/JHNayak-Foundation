@@ -12,6 +12,7 @@ interface ProjectionCardProps {
   marketCap?: number;
   sharesOutstanding?: number;
   companyName?: string;
+  currencyCode?: string;
 }
 
 const ProjectionCard = ({
@@ -21,6 +22,7 @@ const ProjectionCard = ({
   marketCap = 0,
   sharesOutstanding = 0,
   companyName = '',
+  currencyCode,
 }: ProjectionCardProps) => {
   const styles = useProjectionCardStyles();
 
@@ -39,7 +41,7 @@ const ProjectionCard = ({
           <Box sx={styles.metricsContainer}>
             <Typography variant="caption" sx={styles.metric}>
               {COMPONENT_LABELS.STOCK_PRICE}:{' '}
-              {formatCurrency(stockPrice, 2)}
+              {formatCurrency(stockPrice, 2, currencyCode)}
             </Typography>
             <Typography variant="caption" sx={styles.separator}>|</Typography>
             <Typography variant="caption" sx={styles.metric}>

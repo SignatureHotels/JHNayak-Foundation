@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Box, useTheme, alpha } from '@mui/material';
+import { Box, alpha } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { ChartConfig } from '../../utils/constants';
@@ -7,14 +7,13 @@ import { themeColors } from '../../../../theme/palette';
 import { useCasualityChartStyles } from './CasualityChart.styles';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
-import { subDays, startOfDay, format } from 'date-fns';
+import { subDays, startOfDay, format, isSameDay } from 'date-fns';
 
 interface CasualityChartProps {
   stockId: number;
 }
 
 const CasualityChart = ({ stockId }: CasualityChartProps) => {
-  const theme = useTheme();
   const styles = useCasualityChartStyles();
 
   const startDateIso = useMemo(
@@ -218,9 +217,16 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
           },
           data: eventMarkers.map((group) => {
             // Align marker explicitly to nearest price's TIME to ensure it sits ON the line vertex
-            const nearest = pricePoints.find(
-              (p) => Math.abs(p.time.getTime() - group.time.getTime()) < 24 * 60 * 60 * 1000
-            ) || pricePoints[pricePoints.length - 1];
+            let nearest = pricePoints.find((p) => isSameDay(p.time, group.time));
+
+            if (!nearest) {
+              // Fallback: find the point with the minimum absolute time difference
+              nearest = pricePoints.reduce((prev, curr) => {
+                const prevDiff = Math.abs(prev.time.getTime() - group.time.getTime());
+                const currDiff = Math.abs(curr.time.getTime() - group.time.getTime());
+                return currDiff < prevDiff ? curr : prev;
+              });
+            }
 
             const xVal = nearest ? nearest.time.getTime() : group.time.getTime();
             const yVal = nearest ? nearest.price : 0;

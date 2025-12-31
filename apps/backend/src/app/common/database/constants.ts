@@ -34,6 +34,7 @@ export const VIEW_NAMES = {
     VW_CHATROOM_AI_CHAT_INTERACTIONS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_chatroom_ai_chat_interactions`,
     VW_STOCKS_FLAGS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_flags`,
     VW_CHATROOM_STOCKS_NEWS_CHAT: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_chatroom_stocks_news_chat`,
+    VW_STOCKS_SENTIMENT_LATEST: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_sentiment_latest`,
     VW_STOCKS_FUNDAMENTALS_VALUATION: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_fundamentals_valuation`,
     VW_STOCKS_FUNDAMENTALS_CASHFLOW: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_fundamentals_cashflow`,
     VW_STOCKS_FUNDAMENTALS_MARGIN_GROWTH: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_fundamentals_margin_growth`,

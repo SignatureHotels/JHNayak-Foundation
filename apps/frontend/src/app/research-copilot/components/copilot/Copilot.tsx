@@ -49,7 +49,12 @@ const Copilot = ({
         stockId={stockId}
         mode={mode}
       />
-      <CopilotChatArea messages={messages} isLoading={isLoading} />
+      <CopilotChatArea
+        messages={messages}
+        isLoading={isLoading}
+        mode={mode}
+        onSend={sendMessage}
+      />
       <CopilotInput onSend={sendMessage} isLoading={isLoading} />
     </Stack>
   );

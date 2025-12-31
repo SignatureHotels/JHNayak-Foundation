@@ -38,7 +38,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   const [showForex, setShowForex] = useState(false);
   const [showHSI, setShowHSI] = useState(false);
   const [showPeer, setShowPeer] = useState(false);
-  const [showMarketIndex, setShowMarketIndex] = useState(false);
+  // const [showMarketIndex, setShowMarketIndex] = useState(false);
 
   /* ===================== METADATA ===================== */
   const {
@@ -47,10 +47,6 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     isError: metaError,
   } = useStockChartMetadata(ticker || '', !!ticker);
 
-  // Use benchmark ticker from metadata as the Market Index
-  const marketIndexTicker = useMemo(() => {
-    return metadata?.benchmark_ticker;
-  }, [metadata]);
 
   const symbols = useMemo(() => {
     if (!metadata) return [];
@@ -60,10 +56,9 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         metadata.peer_ticker,
         metadata.benchmark_ticker,
         metadata.forex_pairs?.[0],
-        marketIndexTicker,
       ].filter((s): s is string => !!s))
     );
-  }, [metadata, marketIndexTicker]);
+  }, [metadata]);
 
   const isToday = timeframe === 'today';
   const isHistorical = timeframe !== 'today';
@@ -135,8 +130,8 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     if (!metadata) return [];
 
     const allPoints = timeframe === 'today'
-      ? (realtimeBySymbol ? transformRealtimeToChart(realtimeBySymbol, metadata, 390, marketIndexTicker) : [])
-      : transformHistoricalEodToChart(historicalData, metadata, startDate, marketIndexTicker);
+      ? (realtimeBySymbol ? transformRealtimeToChart(realtimeBySymbol, metadata, 390) : [])
+      : transformHistoricalEodToChart(historicalData, metadata, startDate);
 
     const sorted = [...allPoints].sort((a, b) => a.time.getTime() - b.time.getTime());
 
@@ -150,14 +145,12 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       p.stock !== undefined ||
       (showPeer && p.peer !== undefined) ||
       (showHSI && p.benchmark !== undefined) ||
-      (showMarketIndex && p.marketIndex !== undefined) ||
       (showForex && p.forex !== undefined)
     );
     const lastWithData = [...sorted].reverse().findIndex(p =>
       p.stock !== undefined ||
       (showPeer && p.peer !== undefined) ||
       (showHSI && p.benchmark !== undefined) ||
-      (showMarketIndex && p.marketIndex !== undefined) ||
       (showForex && p.forex !== undefined)
     );
 
@@ -173,10 +166,8 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     realtimeBySymbol,
     historicalData,
     startDate,
-    marketIndexTicker,
     showPeer,
     showHSI,
-    showMarketIndex,
     showForex
   ]);
 
@@ -199,7 +190,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   const priceRange = calculatePriceRange(chartPoints, ['stock']);
 
   const activeOverlay =
-    showForex ? 'forex' : showHSI ? 'benchmark' : showPeer ? 'peer' : showMarketIndex ? 'marketIndex' : null;
+    showForex ? 'forex' : showHSI ? 'benchmark' : showPeer ? 'peer' : null;
 
   const rightAxisRange = useMemo(() => {
     if (!activeOverlay) return null;
@@ -332,29 +323,29 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     });
   }
 
-  if (showMarketIndex) {
-    series.push({
-      name: 'Market Index (' + (marketIndexTicker || '') + ')',
-      type: 'line',
-      data: isHistorical
-        ? chartPoints.map((p, i) => [i, typeof p.marketIndex === 'number' ? p.marketIndex : null])
-        : chartPoints
-          .filter((p) => typeof p.marketIndex === 'number')
-          .map((p) => [p.time.getTime(), p.marketIndex]),
-      yAxisIndex: 1,
-      symbol: 'none',
-      smooth: true,
-      animation: true,
-      animationDuration: 1000,
-      animationEasing: 'cubicOut',
-      lineStyle: {
-        width: 2,
-        color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
-      },
-      itemStyle: { color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR },
-      connectNulls: true,
-    });
-  }
+  // if (showMarketIndex) {
+  //   series.push({
+  //     name: 'Market Index (' + (marketIndexTicker || '') + ')',
+  //     type: 'line',
+  //     data: isHistorical
+  //       ? chartPoints.map((p, i) => [i, typeof p.marketIndex === 'number' ? p.marketIndex : null])
+  //       : chartPoints
+  //         .filter((p) => typeof p.marketIndex === 'number')
+  //         .map((p) => [p.time.getTime(), p.marketIndex]),
+  //     yAxisIndex: 1,
+  //     symbol: 'none',
+  //     smooth: true,
+  //     animation: true,
+  //     animationDuration: 1000,
+  //     animationEasing: 'cubicOut',
+  //     lineStyle: {
+  //       width: 2,
+  //       color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
+  //     },
+  //     itemStyle: { color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR },
+  //     connectNulls: true,
+  //   });
+  // }
 
   if (volumeRange) {
     series.push({
@@ -567,11 +558,9 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         showForex={showForex}
         showHSI={showHSI}
         showPeer={showPeer}
-        showMarketIndex={showMarketIndex}
         onForexChange={setShowForex}
         onHSIChange={setShowHSI}
         onPeerChange={setShowPeer}
-        onMarketIndexChange={setShowMarketIndex}
         timeframe={timeframe}
         onTimeframeChange={setTimeframe}
         rsiValue={latestRSI}
@@ -636,7 +625,6 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         showForex={showForex}
         showHSI={showHSI}
         showPeer={showPeer}
-        showMarketIndex={showMarketIndex}
       />
     </CardLayout>
   );

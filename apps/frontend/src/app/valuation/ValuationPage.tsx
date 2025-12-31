@@ -10,6 +10,7 @@ import { AssumptionsData, ProjectionScenario } from './utils/types';
 import { COMPONENT_LABELS } from './utils/constants';
 import { defaultProjectionTableRequest, defaultEarningsAssumptions as initialEarningsData, defaultCashFlowAssumptions as initialCashFlowData } from './utils/default-table-params';
 import { ProjectionTableRequest } from '@ef-workspace/shared-utility';
+import { formatCurrency } from '../../utils';
 
 // Lazy load components
 const MicroportSection = lazy(
@@ -32,6 +33,7 @@ const ValuationPage = () => {
 
   // get stock data
   const { stockData, stockId, ticker } = useStockFromTicker();
+  const localCurrency = stockData?.local_currency;
 
   // Assumptions Logic
   const [earningsAssumptions, setEarningsAssumptions] = useState<AssumptionsData>(initialEarningsData);
@@ -130,7 +132,7 @@ const ValuationPage = () => {
           ...prev,
           assumptions: newAssumptions,
           readOnlyMetrics: [
-            { label: COMPONENT_LABELS.EPS_TTM, value: `$${eps.toFixed(2)}` },
+            { label: COMPONENT_LABELS.EPS_TTM, value: formatCurrency(eps, 2, localCurrency) },
             { label: COMPONENT_LABELS.CURRENT_EARNINGS_PE_TTM, value: pe },
             {
               ...prev.readOnlyMetrics[2],
@@ -156,8 +158,8 @@ const ValuationPage = () => {
           ...prev,
           assumptions: newAssumptions,
           readOnlyMetrics: [
-            { label: 'FCF/Shares (TTM)', value: `$${fcf.toFixed(2)}` },
-            { label: 'Current Price', value: `$${price.toFixed(2)}` },
+            { label: 'FCF/Shares (TTM)', value: formatCurrency(fcf, 2, localCurrency) },
+            { label: 'Current Price', value: formatCurrency(price, 2, localCurrency) },
             {
               ...prev.readOnlyMetrics[2],
               value: prev.assumptions[1].value ? `${Number(displayGrowth.toFixed(2))}%` : '-',
@@ -166,7 +168,7 @@ const ValuationPage = () => {
         };
       });
     }
-  }, [earningsResult, cashFlowResult, activeMode]);
+  }, [earningsResult, cashFlowResult, activeMode, localCurrency]);
 
   const handleAssumptionChange = (index: number, value: string) => {
     if (activeMode === 'earnings') {
@@ -269,6 +271,7 @@ const ValuationPage = () => {
                 activeMode={activeMode}
                 onModeChange={setActiveMode}
                 stockDetails={stockData}
+                currencyCode={localCurrency}
               />
             </Suspense>
             <Box sx={styles.contentRow}>
@@ -278,6 +281,7 @@ const ValuationPage = () => {
                     data={currentAssumptionsData}
                     onAssumptionChange={handleAssumptionChange}
                     onCalculate={handleCalculate}
+                    currencyCode={localCurrency}
                   />
                 </Suspense>
               </Box>
@@ -307,6 +311,7 @@ const ValuationPage = () => {
                   }
                   sharesOutstanding={tableResult?.meta?.shares_outstanding}
                   companyName={stockData?.company_name}
+                  currencyCode={localCurrency}
                 />
               </Suspense>
             </Box>
@@ -319,6 +324,7 @@ const ValuationPage = () => {
                 onSubmit={handleTableSubmit}
                 userInputs={userInputs}
                 savedInputs={savedInputs}
+                currencyCode={localCurrency}
               />
             </Suspense>
           </Box>

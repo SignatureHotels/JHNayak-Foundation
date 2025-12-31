@@ -55,4 +55,9 @@ export const CHATROOM_LISTENING_QUERY_KEYS = {
       stockId,
       filters,
     ],
+  STOCKS_SENTIMENT_LATEST: (stockId: number) => [
+    'chatroom-listening',
+    'sentiment-latest',
+    stockId,
+  ],
 };

@@ -8,16 +8,26 @@ import {
   COMPONENT_ICONS,
 } from '../../utils/constants';
 import { AssumptionField, AssumptionsData, ReadOnlyMetric } from '../../utils/types';
-import { formatCurrency, formatPercentage } from '../../../../utils';
+import {
+  formatCurrency,
+  formatPercentage,
+  getCurrencySymbol,
+} from '../../../../utils';
 import { useAssumptionsStyles } from './Assumptions.styles';
 
 interface AssumptionsProps {
   data: AssumptionsData;
   onAssumptionChange: (index: number, value: string) => void;
   onCalculate: () => void;
+  currencyCode?: string;
 }
 
-const Assumptions = ({ data, onAssumptionChange, onCalculate }: AssumptionsProps) => {
+const Assumptions = ({
+  data,
+  onAssumptionChange,
+  onCalculate,
+  currencyCode,
+}: AssumptionsProps) => {
   const styles = useAssumptionsStyles();
 
   // Remove local state validation since parent will control it or we validate on render
@@ -46,7 +56,7 @@ const Assumptions = ({ data, onAssumptionChange, onCalculate }: AssumptionsProps
 
     switch (field.type) {
       case 'currency':
-        return formatCurrency(numValue, 2).replace('$', '');
+        return formatCurrency(numValue, 2, currencyCode).replace(getCurrencySymbol(currencyCode), '');
       case 'percentage':
         return formatPercentage(numValue, 2).replace('%', '');
       case 'number':
@@ -55,6 +65,8 @@ const Assumptions = ({ data, onAssumptionChange, onCalculate }: AssumptionsProps
         return value;
     }
   };
+
+  const symbol = getCurrencySymbol(currencyCode);
 
   return (
     <CardLayout variant="grey" sx={styles.container}>
@@ -91,7 +103,7 @@ const Assumptions = ({ data, onAssumptionChange, onCalculate }: AssumptionsProps
               field.isReadOnly ? (
                 <Box sx={styles.readOnlyCard}>
                   <Typography variant="body1" sx={styles.readOnlyCardValue}>
-                    {field.type === 'currency' && '$'}{field.value}
+                    {field.type === 'currency' && symbol}{field.value}
                   </Typography>
                 </Box>
               ) : (
@@ -109,7 +121,7 @@ const Assumptions = ({ data, onAssumptionChange, onCalculate }: AssumptionsProps
                       startAdornment:
                         field.type === 'currency' ? (
                           <InputAdornment position="start">
-                            <Typography variant="body2" sx={styles.currencyPrefix}>$</Typography>
+                            <Typography variant="body2" sx={styles.currencyPrefix}>{symbol}</Typography>
                           </InputAdornment>
                         ) : null,
                       endAdornment: field.showValidation ? (

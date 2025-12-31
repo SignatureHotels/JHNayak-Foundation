@@ -7,9 +7,16 @@ import { useEffect, useRef } from 'react';
 interface CopilotChatAreaProps {
   messages: ChatMessage[];
   isLoading?: boolean;
+  mode?: 'global' | 'stock';
+  onSend?: (message: string) => void;
 }
 
-const CopilotChatArea = ({ messages = [], isLoading }: CopilotChatAreaProps) => {
+const CopilotChatArea = ({
+  messages = [],
+  isLoading,
+  mode = 'global',
+  onSend,
+}: CopilotChatAreaProps) => {
   const styles = useCopilotChatAreaStyles();
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -136,13 +143,61 @@ const CopilotChatArea = ({ messages = [], isLoading }: CopilotChatAreaProps) => 
     );
   };
 
+  const stockQuestions = [
+    'What is happening with this stock right now?',
+    'Is this stock volatile right now?',
+    'Is this stock behaving normally?',
+    "How strong are this company's fundamentals?",
+    "Is the company profitable?"
+  ];
+
+  const globalQuestions = [
+    "What's the current state of my portfolio?",
+    'What changed in my portfolio today?',
+    'Give me a one-line executive summary.',
+    'Is my portfolio behaving normally?',
+  ];
+
+  const suggestedQuestions = mode === 'stock' ? stockQuestions : globalQuestions;
+
   return (
     <Box sx={styles.root}>
       {messages.length === 0 && (
-        <Box sx={styles.promptBox('assistant')}>
-          <Typography variant="body1" sx={styles.promptText}>
-            How can I help you with your research today?
-          </Typography>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+            height: '100%',
+            padding: 2,
+          }}
+        >
+          <Stack spacing={1} sx={{ width: '100%', maxWidth: '400px' }}>
+            {suggestedQuestions.map((q) => (
+              <Box
+                key={q}
+                onClick={() => onSend?.(q)}
+                sx={{
+                  padding: '10px 16px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  transition: 'all 0.2s ease',
+                  '&:hover': {
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    borderColor: 'rgba(255, 255, 255, 0.2)',
+                  },
+                }}
+              >
+                <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: '13px' }}>
+                  {q}
+                </Typography>
+              </Box>
+            ))}
+          </Stack>
         </Box>
       )}
 

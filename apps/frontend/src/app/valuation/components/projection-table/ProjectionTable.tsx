@@ -31,9 +31,19 @@ interface ProjectionTableProps {
   onSubmit: () => void;
   userInputs?: any; // The input assumptions for current scenario
   savedInputs?: any; // The committed assumptions for current scenario
+  currencyCode?: string;
 }
 
-const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading, onSubmit, userInputs, savedInputs }: ProjectionTableProps) => {
+const ProjectionTable = ({
+  data,
+  activeScenario,
+  onInputChange,
+  isLoading,
+  onSubmit,
+  userInputs,
+  savedInputs,
+  currencyCode,
+}: ProjectionTableProps) => {
   const styles = useProjectionTableStyles();
   const [editingCell, setEditingCell] = useState<{
     field: string;
@@ -314,7 +324,7 @@ const ProjectionTable = ({ data, activeScenario, onInputChange, isLoading, onSub
                             onClick={() => isCellEditable && handleEditClick(row.field!, colIndex, Number(rawValue), row.type === 'percentage')}
                           >
                             {row.type === 'currency'
-                              ? formatCurrency(Number(rawValue), 2)
+                              ? formatCurrency(Number(rawValue), 2, currencyCode)
                               : row.type === 'percentage'
                                 ? formatPercentage(Number(rawValue) * 100, 2).replace('%', '') + '%' // formatPercentage expects 0-100 or 0-1? Utils usually 0-100? Assume 0-100 creates '%'.
                                 // Check util: formatPercentage(0.10, 2) -> "10.00%".

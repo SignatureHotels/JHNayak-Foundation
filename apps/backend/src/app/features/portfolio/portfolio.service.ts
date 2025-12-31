@@ -63,10 +63,16 @@ export class PortfolioService {
 
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<PortfolioStocksMarketNews>`
-        SELECT * FROM ${sql.raw(
+        WITH RankedNews AS (
+          SELECT *,
+                 ROW_NUMBER() OVER (PARTITION BY stock_id ORDER BY published_date DESC) as news_rank
+          FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-      )} 
-        WHERE portfolio_id = ${portfolioId} 
+      )}
+          WHERE portfolio_id = ${portfolioId}
+        )
+        SELECT * FROM RankedNews
+        ORDER BY news_rank ASC, published_date DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
       this.queryEngine.executeSql<{ count: string }>`

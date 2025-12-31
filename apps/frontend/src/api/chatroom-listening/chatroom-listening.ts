@@ -8,6 +8,7 @@ import {
   ChatroomAiChatInteractions,
   ChatroomStocksNewsChat,
   ChatroomStocksChatSentiments,
+  StocksSentimentLatest,
   PaginatedResponse,
 } from '@ef-workspace/shared-utility';
 
@@ -224,6 +225,16 @@ export const getChatroomStocksChatSentiments = async (
     }`;
 
   const response = await apiClient.get<ChatroomStocksChatSentiments[]>(url);
+  return response.data;
+};
+
+export const getStocksSentimentLatest = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<StocksSentimentLatest[]> => {
+  const response = await apiClient.get<StocksSentimentLatest[]>(
+    `/chatroom-listening/sentiment-latest/${stockId}`
+  );
   return response.data;
 };
 

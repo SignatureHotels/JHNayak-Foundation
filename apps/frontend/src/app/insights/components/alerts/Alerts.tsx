@@ -24,31 +24,33 @@ const Alerts = ({ stockId }: AlertsProps) => {
 
   // Sort by date (newest first)
   const sortedAlerts = useMemo(() => {
-    return [...alerts].sort((a, b) => {
-      // Helper to get numeric severity
-      const getSeverityScore = (severity?: string | null) => {
-        if (!severity) return 0;
-        const s = severity.toLowerCase();
-        if (s.includes('high') || s.includes('critical')) return 3;
-        if (s.includes('medium') || s.includes('moderate')) return 2;
-        return 1; // Low
-      };
+    return [...alerts]
+      .filter((a) => a.alert_type !== 'NEWS')
+      .sort((a, b) => {
+        // Helper to get numeric severity
+        const getSeverityScore = (severity?: string | null) => {
+          if (!severity) return 0;
+          const s = severity.toLowerCase();
+          if (s.includes('high') || s.includes('critical')) return 3;
+          if (s.includes('medium') || s.includes('moderate')) return 2;
+          return 1; // Low
+        };
 
-      const scoreA = getSeverityScore(a.severity);
-      const scoreB = getSeverityScore(b.severity);
+        const scoreA = getSeverityScore(a.severity);
+        const scoreB = getSeverityScore(b.severity);
 
-      // 1. Sort by Severity (High -> Low)
-      if (scoreA !== scoreB) {
-        return scoreB - scoreA;
-      }
+        // 1. Sort by Severity (High -> Low)
+        if (scoreA !== scoreB) {
+          return scoreB - scoreA;
+        }
 
-      // 2. Sort by Date (Newest -> Oldest)
-      // User requested to prioritize alert_date
-      const dateA = a.alert_date ? new Date(a.alert_date).getTime() : 0;
-      const dateB = b.alert_date ? new Date(b.alert_date).getTime() : 0;
+        // 2. Sort by Date (Newest -> Oldest)
+        // User requested to prioritize alert_date
+        const dateA = a.alert_date ? new Date(a.alert_date).getTime() : 0;
+        const dateB = b.alert_date ? new Date(b.alert_date).getTime() : 0;
 
-      return dateB - dateA;
-    });
+        return dateB - dateA;
+      });
   }, [alerts]);
 
   const parentRef = useRef<HTMLDivElement>(null);
