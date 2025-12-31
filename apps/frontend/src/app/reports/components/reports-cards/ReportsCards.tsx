@@ -37,10 +37,10 @@ const ReportsCards = () => {
   const categories = useMemo(() => {
     const reportCategories = [
       {
-        id: 'Quarterly',
-        label: COMPONENT_LABELS.QUARTERLY,
-        iconInitials: 'Q',
-        iconColor: COMPONENT_COLORS.ICON_ORANGE,
+        id: 'Weekly',
+        label: COMPONENT_LABELS.WEEKLY,
+        iconInitials: 'W',
+        iconColor: COMPONENT_COLORS.ICON_PURPLE,
       },
       {
         id: 'Monthly',
@@ -49,10 +49,10 @@ const ReportsCards = () => {
         iconColor: COMPONENT_COLORS.ICON_PINK,
       },
       {
-        id: 'Weekly',
-        label: COMPONENT_LABELS.WEEKLY,
-        iconInitials: 'W',
-        iconColor: COMPONENT_COLORS.ICON_PURPLE,
+        id: 'Quarterly',
+        label: COMPONENT_LABELS.QUARTERLY,
+        iconInitials: 'Q',
+        iconColor: COMPONENT_COLORS.ICON_ORANGE,
       },
     ];
 

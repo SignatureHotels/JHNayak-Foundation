@@ -3,14 +3,11 @@ import CommonContainer from '../../components/common-container/CommonContainer';
 import { SectionHeaderComponent } from './components/portfolio-header';
 import { PortfolioCardFlex } from './components/portfolio-card';
 import { lazy, Suspense, useState, useMemo } from 'react';
-import { Grid, Box, IconButton } from '@mui/material';
-import Icon from '@mdi/react';
-import { ComponentIcons } from './utils/constants';
+import { Grid, Box } from '@mui/material';
 import { PortfolioDropdown } from './components/portfolio-dropdown';
 import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
-import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
 
 // Lazy load components
@@ -43,6 +40,11 @@ const getCountryFromCurrency = (currency?: string) => {
     GBP: 'UK',
     CNY: 'China',
     TWD: 'Taiwan',
+    SEK: 'Sweden',
+    CHF: 'Switzerland',
+    AUD: 'Australia',
+    CAD: 'Canada',
+    SGD: 'Singapore',
   };
   return map[currency] || currency;
 };
@@ -67,7 +69,7 @@ const PortfolioPage = () => {
   // For this quick fix, we'll assume the user ID is passed or available.
   // Actually, let's verify if `Login.tsx` stored it.
 
-  const [selectedPortfolioId, setSelectedPortfolioId] = useState<number | null>(null);
+  const [selectedPortfolioId] = useState<number | null>(null);
   const { data: userPortfolios } = useUserPortfolios(1); // Defaulting to 1 for this "quick fix" session if auth context is missing
 
   const activePortfolioId = selectedPortfolioId || (userPortfolios?.[0]?.portfolio_id ?? null);
@@ -124,10 +126,6 @@ const PortfolioPage = () => {
     return new Date(Math.max(...dates)).toISOString();
   }, [uniqueStocks]);
 
-  const handleOpenDeleteModal = () => {
-    setDeleteModalOpen(true);
-  };
-
   const handleCloseDeleteModal = () => {
     setDeleteModalOpen(false);
   };
@@ -142,13 +140,6 @@ const PortfolioPage = () => {
         leftComponent={
           <Box sx={styles.portfolioHeaderContainer}>
             <PortfolioDropdown />
-            {/* <IconButton
-              onClick={handleOpenDeleteModal}
-              sx={styles.deleteButton}
-              size="small"
-            >
-              <Icon path={ComponentIcons.DELETE} size={1} />
-            </IconButton> */}
           </Box>
         }
         rightComponent={
