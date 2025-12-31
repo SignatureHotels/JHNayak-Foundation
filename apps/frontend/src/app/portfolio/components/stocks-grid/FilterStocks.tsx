@@ -173,7 +173,7 @@ const FilterStocks = ({ onFilterChange, availableSectors }: FilterStocksProps) =
             <Box sx={styles.divider} />
 
             {/* Market Cap Section */}
-            <Box sx={styles.section}>
+            {/* <Box sx={styles.section}>
               <Typography variant="body2" sx={styles.sectionTitle}>
                 Market Cap
               </Typography>
@@ -192,7 +192,7 @@ const FilterStocks = ({ onFilterChange, availableSectors }: FilterStocksProps) =
                   </Box>
                 ))}
               </Box>
-            </Box>
+            </Box> */}
 
             {/* Reset Button */}
             <Box sx={styles.resetContainer}>
