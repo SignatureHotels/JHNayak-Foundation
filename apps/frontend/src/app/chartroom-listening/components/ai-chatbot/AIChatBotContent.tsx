@@ -28,10 +28,11 @@ const AIChatBotContent = ({
     }, [messages, isLoading]);
 
     const suggestedQuestions = [
-        'What caused the recent price movement?',
-        'How is the sentiment for this stock?',
-        'What are the key risks?',
-        'Should I buy or sell?',
+        'What is the current sentiment around this stock?',
+        'How has sentiment changed over the last week?',
+        'Is discussion volume abnormal?',
+        'Is this a one-day spike or sustained activity?',
+        'Is discussion increasing or fading?',
     ];
 
     return (

@@ -21,7 +21,6 @@ import {
   filterStackedBarChartDataByYearRange,
 } from '../../utils/transform-chart-data';
 import { transformValuationChartData } from '../../utils/valuation-transform-chart-data';
-import { transformPriceChartData } from '../../utils/price-transform-chart-data';
 import { transformNetIncomeChartData } from '../../utils/net-income-transform-chart-data';
 import { transformEpsChartData } from '../../utils/eps-transform-chart-data';
 import { transformRevenueChartData } from '../../utils/revenue-transform-chart-data';
@@ -267,8 +266,9 @@ const FundamentalChart = ({
   priceToEarningMetric,
 }: FundamentalChartProps) => {
   // Get stockId for API calls
-  const { stockId: tickerStockId, ticker } = useStockFromTicker();
+  const { stockId: tickerStockId, ticker, stockData } = useStockFromTicker();
   const stockId = tickerStockId;
+  const currencyCode = stockData?.local_currency;
 
   // Fetch API data only for the currently displayed chart
   const {
@@ -278,8 +278,6 @@ const FundamentalChart = ({
   } = useStocksValuationTrendAnalysis(stockId, chartType === 'valuation');
 
   const {
-    data: priceApiData,
-    isLoading: isLoadingPriceTrend,
     ref: priceRef,
   } = useStocksPriceTrendAnalysis(stockId, false);
 
@@ -765,6 +763,7 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as PriceChartData}
             color={config.color}
+            currencyCode={currencyCode}
             yAxisDecimals={
               chartType === 'eps' ? 1 : chartType === 'priceToEarning' || chartType === 'dividend' || chartType === 'valuation' ? 2 : 0
             }
@@ -780,6 +779,7 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as BarChartData}
             color={config.color}
+            currencyCode={currencyCode}
             yAxisDecimals={
               chartType === 'revenue' && selectedPeriod === 'Annually' ? 1 : 0
             }
@@ -792,6 +792,7 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as GroupedBarChartData}
             color={config.color}
+            currencyCode={currencyCode}
             showHeaderValues={false}
           />
         );
@@ -800,6 +801,7 @@ const FundamentalChart = ({
           <BaseStackedBarChart
             title={config.label}
             data={finalChartData as StackedBarChartData}
+            currencyCode={currencyCode}
             cashColor={config.cashColor}
             debtColor={config.debtColor}
           />

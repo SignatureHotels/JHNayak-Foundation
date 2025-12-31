@@ -51,12 +51,24 @@ const EarningsOutlook = () => {
       return sortable >= today;
     });
 
+    // Deduplicate by period - backend returns ordered by period, recorded_at DESC
+    // So the first record we see for each period is the latest one.
+    const deduplicated: StocksEarningsOutlook[] = [];
+    const seenPeriods = new Set<string>();
+
+    for (const d of futureEstimates) {
+      if (d.period && !seenPeriods.has(d.period)) {
+        deduplicated.push(d);
+        seenPeriods.add(d.period);
+      }
+    }
+
     // Split into annual and quarterly
-    const quarters = futureEstimates
+    const quarters = deduplicated
       .filter((d) => d.period && d.period.includes('Q'))
       .sort((a, b) => getSortableDate(a.period || '').localeCompare(getSortableDate(b.period || '')));
 
-    const annuals = futureEstimates
+    const annuals = deduplicated
       .filter((d) => d.period && !d.period.includes('Q'))
       .sort((a, b) => getSortableDate(a.period || '').localeCompare(getSortableDate(b.period || '')));
 

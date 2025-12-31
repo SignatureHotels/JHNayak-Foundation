@@ -135,15 +135,6 @@ const getColumnDefs = (
       minWidth: 60,
       cellStyle: styles.centeredCell,
       headerStyle: styles.centeredHeader,
-      valueGetter: (params) => {
-        if (
-          params.data?.flag_type === 'Volume Spike' &&
-          params.data?.flag_description
-        ) {
-          return params.data.flag_description;
-        }
-        return params.data?.volume_30d;
-      },
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
         <CellRenderer {...params} cellType="volume" />
       ),

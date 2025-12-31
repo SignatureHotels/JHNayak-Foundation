@@ -9,6 +9,7 @@ import {
   ChatroomAiChatInteractions,
   ChatroomStocksNewsChat,
   ChatroomStocksChatSentiments,
+  StocksSentimentLatest,
   PaginatedResponse,
 } from '@ef-workspace/shared-utility';
 
@@ -116,5 +117,12 @@ export class ChatroomListeningController {
       startDate,
       endDate
     );
+  }
+
+  @Get('sentiment-latest/:stockId')
+  async getStocksSentimentLatest(
+    @Param('stockId') stockId: number
+  ): Promise<StocksSentimentLatest[]> {
+    return this.chatroomListeningService.getStocksSentimentLatest(stockId);
   }
 }

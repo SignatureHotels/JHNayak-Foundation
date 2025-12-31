@@ -3,11 +3,9 @@ import Icon from '@mdi/react';
 import { mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
-import { Flags, FlagIconMap } from '../../utils/constants';
 import {
   formatAmount,
 } from '../../../../utils';
-import { themeColors } from '../../../../theme/palette';
 import {
   useCellRendererStyles,
   getTooltipPopperStyles,
@@ -51,48 +49,49 @@ interface CellRendererProps
 }
 
 import { useMemo } from 'react';
-import { useStockFlags } from '../../../../api-hooks/portfolio/useStockFlags';
-
-// ... imports remain the same
+import { useStocksSentimentLatest } from '../../../../api-hooks/chatroom-listening/useStocksSentimentLatest';
 
 const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) => {
   const theme = useTheme();
 
-  // Fetch latest stock flags
+  // Fetch latest sentiment reasons
   const stockId = data?.stock_id;
-  const { data: flags } = useStockFlags(stockId ?? 0);
+  const { data: sentimentLatestList } = useStocksSentimentLatest(stockId ?? 0);
 
-  const latestFlag = useMemo(() => {
-    if (!flags || flags.length === 0) return null;
-    return [...flags].sort((a, b) =>
-      new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
-    )[0];
-  }, [flags]);
+  const sentimentLatest = useMemo(() => {
+    return sentimentLatestList?.[0] || null;
+  }, [sentimentLatestList]);
 
-  // Override value if we have a fresher flag
+  // Override value if we have a sentiment reason
   let displayValueForProcessing = value;
 
   // Logic for Flag cell
-  if (cellType === 'flag' && latestFlag?.flag_type) {
-    displayValueForProcessing = latestFlag.flag_type;
+  if (cellType === 'flag') {
+    let sentimentReasons = sentimentLatest?.sentiment_reasons as any;
+
+    // Parse if it's a string
+    if (typeof sentimentReasons === 'string') {
+      try {
+        sentimentReasons = JSON.parse(sentimentReasons);
+      } catch (e) {
+        console.error('Failed to parse sentiment_reasons', e);
+      }
+    }
+
+    if (sentimentReasons?.flag_keyword) {
+      displayValueForProcessing = sentimentReasons.flag_keyword;
+    } else if (sentimentReasons?.keywords && sentimentReasons.keywords.length > 0) {
+      displayValueForProcessing = sentimentReasons.keywords[0];
+    } else {
+      displayValueForProcessing = ''; // Clear if no sentiment reason
+    }
   }
 
   // Logic for Volume cell
-  if (cellType === 'volume' && latestFlag) {
-    if (latestFlag.flag_type === 'Volume Spike' && latestFlag.flag_description) {
-      displayValueForProcessing = latestFlag.flag_description;
-    } else if (latestFlag.flag_type !== 'Volume Spike' && typeof value === 'string') {
-      // If the latest flag is NOT Volume Spike, but the old value WAS a string (meaning it was previously a volume spike description),
-      // we should arguably revert to the numeric volume_30d if available.
-      // But `value` prop is already processed by ValueGetter in the parent. 
-      // Accessing `data.volume_30d` is safer if we want to fallback to raw volume.
-      // However, if the latest flag is NOT Volume Spike, maybe we shouldn't show the description?
-      // User logic: "take data from stockFlags for the 30VOL and flag"
-      // I will assume if there IS a latest flag, we prioritize it.
-      // If latest flag is NOT 'Volume Spike', we fall back to `data.volume_30d`.
-      if (data?.volume_30d) {
-        displayValueForProcessing = data.volume_30d;
-      }
+  // Only use raw volume data, remove flag-based overrides
+  if (cellType === 'volume') {
+    if (data?.volume_30d) {
+      displayValueForProcessing = data.volume_30d;
     }
   }
 
@@ -209,14 +208,20 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
 
   if (cellType === 'flag') {
     // Current displayed flag
-    const flagValue = displayValueForProcessing as Flags;
+    const flagValue = displayValueForProcessing as string;
 
-    // Get all unique flags for tooltip
-    // Filter out duplicates and ensure we have valid flags
-    const uniqueFlags = Array.from(new Set(flags?.map(f => f.flag_type).filter(Boolean) || []));
+    // Get all unique flags for tooltip from sentiment reasons
+    let sentimentReasons = sentimentLatest?.sentiment_reasons as any;
+    if (typeof sentimentReasons === 'string') {
+      try {
+        sentimentReasons = JSON.parse(sentimentReasons);
+      } catch (e) {
+        // ignore
+      }
+    }
 
-    // Determine the tooltip content: either unique flags list or fallback to just current flag
-    const tooltipContent = uniqueFlags.length > 0 ? uniqueFlags.join(', ') : (flagValue || '');
+    const keywords = sentimentReasons?.keywords || [];
+    const tooltipContent = keywords.length > 0 ? keywords.join(', ') : (flagValue || '');
 
     if (!flagValue) {
       return <Box sx={flagStyles.root} />;
@@ -262,7 +267,7 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
           }}
           slotProps={{
             tooltip: {
-              sx: getTooltipStyles(theme),
+              sx: getTooltipStyles(theme) as any,
             },
             arrow: {
               sx: getTooltipArrowStyles(),
@@ -270,11 +275,6 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
           }}
         >
           <Box sx={flagStyles.flagChip}>
-            <Icon
-              path={FlagIconMap[flagValue] || ''}
-              size={1}
-              color={themeColors.flagFill}
-            />
             <Typography
               variant="body2"
               component="span"
@@ -291,12 +291,10 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
   }
 
   if (cellType === 'volume') {
-    const displayValue = VOLUME_LEVELS[volumeValue] || volumeValue;
-
     return (
       <Box sx={volumeStyles.root}>
         <Typography variant="body1" sx={volumeStyles.text}>
-          {displayValue}
+          {VOLUME_LEVELS[volumeValue as keyof typeof VOLUME_LEVELS] || volumeValue}
         </Typography>
       </Box>
     );

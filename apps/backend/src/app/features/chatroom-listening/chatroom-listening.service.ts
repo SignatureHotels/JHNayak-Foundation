@@ -8,6 +8,7 @@ import {
   ChatroomAiChatInteractions,
   ChatroomStocksNewsChat,
   ChatroomStocksChatSentiments,
+  StocksSentimentLatest,
   PaginatedResponse,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
@@ -266,6 +267,19 @@ export class ChatroomListeningService {
       ORDER BY analyzed_at DESC`;
 
     return chatSentiments.rows;
+  }
+
+  async getStocksSentimentLatest(stockId: number): Promise<StocksSentimentLatest[]> {
+    if (!stockId) {
+      throw new BadRequestException('Stock ID is required');
+    }
+
+    const sentimentLatest = await this.queryEngine
+      .executeSql<StocksSentimentLatest>`SELECT * FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_SENTIMENT_LATEST
+      )} WHERE stock_id = ${stockId}`;
+
+    return sentimentLatest.rows;
   }
 
   // --- External API Integrations ---

@@ -6,6 +6,7 @@ import { PriceChartData } from '../../utils/types';
 import {
   formatPercentageChange,
   formatCurrencyCompact,
+  getCurrencySymbol,
 } from '../../../../utils';
 import { useBaseChartStyles } from './BaseLineChart.styles';
 
@@ -13,6 +14,7 @@ export interface BaseChartProps {
   title: string;
   data: PriceChartData;
   color?: string;
+  currencyCode?: string;
   yAxisDecimals?: number; // Number of decimal places for Y-axis labels (default: 0)
   showHeaderValues?: boolean; // Show price and percentage change in header (default: false)
   chartType?: 'area' | 'line';
@@ -25,6 +27,7 @@ const BaseChart = ({
   title,
   data,
   color = themeColors.green,
+  currencyCode,
   yAxisDecimals = 0,
   showHeaderValues = false,
   xAxisLabelRotation = 0,
@@ -53,7 +56,7 @@ const BaseChart = ({
           {showHeaderValues && (
             <Box sx={styles.priceInfo}>
               <Typography variant="h5" sx={styles.priceValue}>
-                {formatCurrencyCompact(currentPrice, 1, true, true)}
+                {formatCurrencyCompact(currentPrice, 1, true, true, currencyCode)}
               </Typography>
               <Typography
                 variant="body2"
@@ -131,13 +134,14 @@ const BaseChart = ({
 
   // Use the maximum value to determine the unit for all labels
   const { divisor, unit } = determineUnit(yAxisMax);
+  const symbol = getCurrencySymbol(currencyCode);
 
   // Create Y-axis formatter that uses the determined unit
   const formatYAxisLabel = (value: number): string => {
     const scaledValue = value / divisor;
     // Format with specified decimal places (default: 0 for whole numbers)
     const formatted = scaledValue.toFixed(yAxisDecimals);
-    return unit ? `$${formatted}${unit}` : `$${formatted}`;
+    return unit ? `${symbol}${formatted}${unit}` : `${symbol}${formatted}`;
   };
 
   // Transform chart data for AG Charts
@@ -266,7 +270,7 @@ const BaseChart = ({
         {showHeaderValues && (
           <Box sx={styles.priceInfo}>
             <Typography variant="h5" sx={styles.priceValue}>
-              {formatCurrencyCompact(currentPrice, 1, true, true)}
+              {formatCurrencyCompact(currentPrice, 1, true, true, currencyCode)}
             </Typography>
             <Typography
               variant="body2"

@@ -10,6 +10,7 @@ export {
   formatCurrencyBillion,
   formatCurrencyTrillion,
   formatAmount,
+  getCurrencySymbol,
 } from './formater/formatCurrency';
 
 // Percentage formatting

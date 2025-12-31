@@ -3,13 +3,18 @@ import { AgCharts } from 'ag-charts-react';
 import { AgCartesianChartOptions } from 'ag-charts-community';
 import { themeColors } from '../../../../theme/palette';
 import { GroupedBarChartData } from '../../utils/types';
-import { formatCurrency, formatPercentageChange } from '../../../../utils';
+import {
+  formatCurrency,
+  formatPercentageChange,
+  getCurrencySymbol,
+} from '../../../../utils';
 import { useBaseGroupedBarChartStyles } from './BaseGroupedBarChart.styles';
 
 export interface BaseGroupedBarChartProps {
   title: string;
   data: GroupedBarChartData;
   color?: string;
+  currencyCode?: string;
   showHeaderValues?: boolean; // Show value and percentage change in header (default: false)
 }
 
@@ -17,6 +22,7 @@ const BaseGroupedBarChart = ({
   title,
   data,
   color = themeColors.lightBlue,
+  currencyCode,
   showHeaderValues = false,
 }: BaseGroupedBarChartProps) => {
   const theme = useTheme();
@@ -71,11 +77,12 @@ const BaseGroupedBarChart = ({
   const { divisor, unit } = determineUnit(
     Math.max(Math.abs(yAxisMin), Math.abs(yAxisMax))
   );
+  const symbol = getCurrencySymbol(currencyCode);
 
   const formatWithUnit = (value: number, decimals = 3): string => {
     const scaled = value / divisor;
     const formatted = scaled.toFixed(decimals);
-    return unit ? `${formatted}${unit}` : formatted;
+    return unit ? `${symbol}${formatted}${unit}` : `${symbol}${formatted}`;
   };
 
   // Use locale string to force fixed decimals in tooltip
@@ -85,7 +92,7 @@ const BaseGroupedBarChart = ({
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
     });
-    return unit ? `${formatted}${unit}` : formatted;
+    return unit ? `${symbol}${formatted}${unit}` : `${symbol}${formatted}`;
   };
 
   // Y-axis: show 2 decimals with compact unit
@@ -213,7 +220,7 @@ const BaseGroupedBarChart = ({
         {showHeaderValues && (
           <Box sx={styles.valueInfo}>
             <Typography variant="h5" sx={styles.valueText}>
-              {formatCurrency(currentValue, 2)}
+              {formatCurrency(currentValue, 2, currencyCode)}
             </Typography>
             <Typography
               variant="body2"

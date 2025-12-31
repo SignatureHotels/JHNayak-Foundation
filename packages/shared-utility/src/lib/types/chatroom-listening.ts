@@ -314,3 +314,27 @@ export const ChatroomStocksChatSentimentsSchema = {
 export type ChatroomStocksChatSentiments = FromSchema<
   typeof ChatroomStocksChatSentimentsSchema
 >;
+
+export const StocksSentimentLatestSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    analysis_id: { type: 'integer' },
+    stock_id: { type: 'integer' },
+    sentiment_score: { type: 'number' },
+    sentiment_label: { type: 'string' },
+    analysis_description: { type: 'string' },
+    analyzed_by: { type: 'string' },
+    analyzed_at: { type: 'string' },
+    total_messages: { type: 'integer' },
+    positive_count: { type: 'integer' },
+    neutral_count: { type: 'integer' },
+    negative_count: { type: 'integer' },
+    flags: { type: 'object' },
+    sentiment_reasons: { type: 'object' },
+  },
+} as const;
+
+export type StocksSentimentLatest = FromSchema<
+  typeof StocksSentimentLatestSchema
+>;

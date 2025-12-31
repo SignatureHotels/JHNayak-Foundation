@@ -9,7 +9,7 @@ interface ChartLegendProps {
   showForex: boolean;
   showHSI: boolean;
   showPeer: boolean;
-  showMarketIndex: boolean;
+  showMarketIndex?: boolean;
   priceLabel?: string;
   forexLabel?: string;
   benchmarkLabel?: string;
@@ -21,12 +21,12 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
   showForex,
   showHSI,
   showPeer,
-  showMarketIndex,
+  // showMarketIndex,
   priceLabel,
   forexLabel,
   benchmarkLabel,
   peerLabel,
-  marketLabel,
+  // marketLabel,
 }) => {
   const styles = useChartLegendStyles();
 
@@ -62,14 +62,14 @@ const ChartLegend: React.FC<ChartLegendProps> = ({
           </Typography>
         </Box>
       )}
-      {showMarketIndex && (
+      {/* {showMarketIndex && (
         <Box sx={styles.legendItem}>
           <Box sx={styles.legendLineMarketIndex} />
           <Typography variant="body2" sx={styles.legendLabel}>
             {marketLabel || ChartLabels.MARKET_INDEX}
           </Typography>
         </Box>
-      )}
+      )} */}
     </Box>
   );
 };

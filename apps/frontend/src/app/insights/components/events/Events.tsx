@@ -4,7 +4,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
 import { EventCard } from './';
 import { useEventsStyles } from './Events.styles';
-import { useStockAlerts } from '../../../../api-hooks/insights/useStockAlerts';
+import { useStockNews } from '../../../../api-hooks/insights/useStockNews';
 import { EventData } from '../../utils/types';
 import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -17,30 +17,29 @@ const Events = ({ stockId }: EventsProps) => {
   const styles = useEventsStyles();
 
   const {
-    data: alerts = [],
+    data: news = [],
     isLoading,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useStockAlerts(stockId);
+  } = useStockNews(stockId);
 
   const filteredNews: EventData[] = useMemo(() => {
-    return alerts
-      .filter((alert) => alert.alert_type === 'NEWS')
+    return news
       .map((item) => {
-        const dt = item.alert_date ? new Date(item.alert_date) : null;
+        const dt = item.published_date ? new Date(item.published_date) : null;
         const dateString =
           dt && !isNaN(dt.getTime())
             ? dt.toISOString()
-            : item.alert_date || '';
+            : item.published_date || '';
         const timeString =
           dt && !isNaN(dt.getTime())
             ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : '';
         return {
-          id: String(item.alert_id ?? Math.random()),
+          id: String(item.news_id ?? Math.random()),
           source: item.source || 'News',
-          headline: item.description || '',
+          headline: item.headline || '',
           date: dateString,
           time: timeString,
           url: item.url,
@@ -51,7 +50,7 @@ const Events = ({ stockId }: EventsProps) => {
         const dateB = b.date ? new Date(b.date).getTime() : 0;
         return dateB - dateA;
       });
-  }, [alerts]);
+  }, [news]);
 
   const parentRef = useRef<HTMLDivElement>(null);
 

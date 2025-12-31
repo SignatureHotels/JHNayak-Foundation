@@ -45,7 +45,7 @@ const ResearchCopilotPage = () => {
   const executiveSummary = useMemo(() => {
     if (mode === 'global' && portfolioAiAnalysis) {
       const summary = portfolioAiAnalysis.find(
-        (a) => a.analysis_category === 'executive_summary'
+        (a) => a.analysis_category === 'portfolio_executive_summary'
       );
       if (summary && summary.analysis_text) {
         try {
@@ -55,17 +55,21 @@ const ResearchCopilotPage = () => {
           return null;
         }
       }
+      return null;
     }
 
-    if (mode === 'stock' && stockInsightsAiSummary?.summary_text) {
-      try {
-        return JSON.parse(stockInsightsAiSummary.summary_text);
-      } catch (e) {
-        console.error('Failed to parse stock-level AI summary', e);
+    if (mode === 'stock') {
+      if (stockInsightsAiSummary?.summary_text) {
+        try {
+          return JSON.parse(stockInsightsAiSummary.summary_text);
+        } catch (e) {
+          console.error('Failed to parse stock-level AI summary', e);
+        }
       }
+      return stockSummaryData?.[0];
     }
 
-    return stockSummaryData?.[0];
+    return null;
   }, [mode, stockSummaryData, portfolioAiAnalysis, stockInsightsAiSummary]);
 
   const handleExpand = (panel: 'summary' | 'copilot') => {

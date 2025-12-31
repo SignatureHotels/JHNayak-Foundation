@@ -6,7 +6,7 @@ import { Box, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { usePortfolioValueChartStyles } from './PortfolioValue.styles';
 import { usePortfolioBenchmarkDrawdownValueTrend } from '../../../../api-hooks/portfolio/usePortfolioBenchmarkDrawdownValueTrend';
-import { usePortfolioStocksEvents } from '../../../../api-hooks/portfolio/usePortfolioStocksEvents';
+// import { usePortfolioStocksEvents } from '../../../../api-hooks/portfolio/usePortfolioStocksEvents';
 import { transformTo90DaysChartData } from '../../utils/transformBenchmarkData';
 import { LoadingFallbackComponents } from '../../../../components';
 import { themeColors } from '../../../../theme/palette';
@@ -31,7 +31,7 @@ const PortfolioValueChart = ({
   // Extract style values to prevent unnecessary re-renders
   const portfolioStrokeColor = styles.portfolioStrokeColor;
   const eventFill = styles.eventFill;
-  const chartHeight = styles.chartHeight;
+  // const chartHeight = styles.chartHeight;
 
   // Fetch real data from API using API types directly
   const {
@@ -40,22 +40,22 @@ const PortfolioValueChart = ({
     error: errorTrend,
   } = usePortfolioBenchmarkDrawdownValueTrend(1);
 
-  const {
+  /* const {
     data: eventsData,
     isLoading: isLoadingEvents,
     error: errorEvents,
-  } = usePortfolioStocksEvents(1);
+  } = usePortfolioStocksEvents(1); */
 
-  const isLoading = isLoadingTrend || isLoadingEvents;
-  const error = errorTrend || errorEvents;
+  const isLoading = isLoadingTrend /* || isLoadingEvents */;
+  const error = errorTrend /* || errorEvents */;
 
   // Transform API data to chart format
   const chartData = useMemo<PortfolioChartDataPoint[]>(() => {
     if (!apiData || !Array.isArray(apiData) || apiData.length === 0) {
       return [];
     }
-    return transformTo90DaysChartData(apiData, eventsData);
-  }, [apiData, eventsData]);
+    return transformTo90DaysChartData(apiData, /* eventsData */ undefined);
+  }, [apiData /*, eventsData */]);
 
   // Extract all unique benchmark names present in the data
   const benchmarkNames = useMemo(() => {
@@ -123,10 +123,10 @@ const PortfolioValueChart = ({
 
     // Series Data Preparation
     const portfolioSeriesData = chartData.map((d) => d.y);
-    const drawdownSeriesData = chartData.map((d) => d.drawdown);
+    // const drawdownSeriesData = chartData.map((d) => d.drawdown);
 
     // Filter events
-    const eventPoints = chartData
+    /* const eventPoints = chartData
       .map((d, index) => {
         if (d.event) {
           return {
@@ -140,7 +140,7 @@ const PortfolioValueChart = ({
         }
         return null;
       })
-      .filter((item) => item !== null);
+      .filter((item) => item !== null); */
 
     const series: any[] = [
       {
@@ -161,7 +161,7 @@ const PortfolioValueChart = ({
     ];
 
     // Add a series for EACH benchmark
-    if (showBenchmark) {
+    /* if (showBenchmark) {
       benchmarkNames.forEach((bName) => {
         const bData = chartData.map(d => d.benchmarks ? d.benchmarks[bName] : undefined);
         const color = benchmarkColors[bName];
@@ -181,10 +181,10 @@ const PortfolioValueChart = ({
           }
         });
       });
-    }
+    } */
 
     if (showDrawdown) {
-      series.push({
+      /* series.push({
         name: 'Drawdown',
         type: 'line',
         data: drawdownSeriesData,
@@ -198,11 +198,11 @@ const PortfolioValueChart = ({
           color: themeColors.red
         },
         z: 0
-      });
+      }); */
     }
 
     // Add Events Scatter
-    series.push({
+    /* series.push({
       name: 'Events',
       type: 'scatter',
       data: eventPoints.map(ep => ({
@@ -212,7 +212,7 @@ const PortfolioValueChart = ({
       })),
       symbolSize: 12,
       z: 10
-    });
+    }); */
 
     return {
       backgroundColor: 'transparent',
@@ -397,9 +397,9 @@ const PortfolioValueChart = ({
           </Box>
         ))}
         {showDrawdown && renderLegendItem('Drawdown', themeColors.red)}
-        <Box>
+        {/* <Box>
           {renderLegendItem('Events', eventFill, true)}
-        </Box>
+        </Box> */}
       </Box>
     </Box>
   );
