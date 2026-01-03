@@ -59,18 +59,15 @@ const SearchField: React.FC<SearchFieldProps> = ({
 
   const inputStyles = placeholderColor
     ? {
-      ...styles.inputProps,
-      '&::placeholder': {
-        color: placeholderColor,
-      },
-    }
+        ...styles.inputProps,
+        '&::placeholder': {
+          color: placeholderColor,
+        },
+      }
     : styles.inputProps;
 
   return (
-    <CardLayout
-      variant="grey"
-      sx={sx ? ([styles.root, sx] as SxProps<Theme>) : styles.root}
-    >
+    <CardLayout variant="grey" sx={{ ...styles.root, ...(sx ?? {}) }}>
       <Box sx={styles.contentContainer}>
         <IconButton size="small" sx={styles.leftIcon}>
           <Icon path={leftIcon} size={1} color={getLeftIconColor()} />

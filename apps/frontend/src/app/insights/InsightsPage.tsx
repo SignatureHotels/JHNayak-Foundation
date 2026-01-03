@@ -15,7 +15,7 @@ const Events = lazy(() => import('./components/events/Events'));
 const CasualityAnalysis = lazy(
   () => import('./components/casuality-analysis/CasualityAnalysis')
 );
-const AISummary = lazy(() => import('./components/ai-summary/AISummary'));
+// const AISummary = lazy(() => import('./components/ai-summary/AISummary'));
 
 const InsightsPage = () => {
   const styles = useInsightsPageStyles();

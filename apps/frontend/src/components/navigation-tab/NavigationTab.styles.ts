@@ -71,39 +71,5 @@ export const useNavigationTabStyles = () => {
         maxWidth: '100%',
       },
     },
-    searchField: {
-      height: theme.spacing(3), // 24px
-      minHeight: theme.spacing(3),
-      padding: '0 !important',
-      display: 'flex',
-      alignItems: 'center',
-
-      '& .MuiOutlinedInput-root': {
-        height: theme.spacing(3),
-        minHeight: theme.spacing(3),
-        padding: '0 !important',
-      },
-
-      '& .MuiOutlinedInput-input': {
-        padding: '0 8px !important',
-        height: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        fontSize: '0.8125rem', // 13px
-      },
-
-      // Ensure icons are centered and fit
-      '& .MuiIconButton-root': {
-        padding: theme.spacing(0.5),
-        height: '20px',
-        width: '20px',
-        minWidth: '20px',
-        '& svg': {
-          width: '14px',
-          height: '14px',
-        },
-      },
-    },
   };
 };
-

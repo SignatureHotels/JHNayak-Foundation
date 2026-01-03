@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { Box, alpha } from '@mui/material';
+import { Box, Typography, alpha } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { COMPONENT_COLORS, ChartConfig } from '../../utils/constants';
@@ -47,16 +47,17 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     isError: metaError,
   } = useStockChartMetadata(ticker || '', !!ticker);
 
-
   const symbols = useMemo(() => {
     if (!metadata) return [];
     return Array.from(
-      new Set([
-        metadata.stock_ticker,
-        metadata.peer_ticker,
-        metadata.benchmark_ticker,
-        metadata.forex_pairs?.[0],
-      ].filter((s): s is string => !!s))
+      new Set(
+        [
+          metadata.stock_ticker,
+          metadata.peer_ticker,
+          metadata.benchmark_ticker,
+          metadata.forex_pairs?.[0],
+        ].filter((s): s is string => !!s)
+      )
     );
   }, [metadata]);
 
@@ -75,11 +76,12 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   const daysToFetch = useMemo(() => {
     if (timeframe === 'today') return undefined;
     const map: Record<Exclude<Timeframe, 'today'>, number> = {
-      '1m': 35,   // ~1 month + buffer
-      '6m': 185,  // ~6 months + buffer
-      '1y': 370,  // ~1 year + buffer
+      '1w': 10, // ~1 week + buffer
+      '1m': 35, // ~1 month + buffer
+      '6m': 185, // ~6 months + buffer
+      '1y': 370, // ~1 year + buffer
       '5y': 1850, // ~5 years + buffer
-      '10y': 3700 // ~10 years + buffer
+      '10y': 3700, // ~10 years + buffer
     };
     return map[timeframe];
   }, [timeframe]);
@@ -91,6 +93,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     // or just reuse similar logic for the start date calculation
     // Ideally startDate is just strictly based on the timeframe
     const map: Record<Exclude<Timeframe, 'today'>, number> = {
+      '1w': 7,
       '1m': 30,
       '6m': 180,
       '1y': 365,
@@ -129,11 +132,16 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   const chartPoints: PriceChartPoint[] = useMemo(() => {
     if (!metadata) return [];
 
-    const allPoints = timeframe === 'today'
-      ? (realtimeBySymbol ? transformRealtimeToChart(realtimeBySymbol, metadata, 390) : [])
-      : transformHistoricalEodToChart(historicalData, metadata, startDate);
+    const allPoints =
+      timeframe === 'today'
+        ? realtimeBySymbol
+          ? transformRealtimeToChart(realtimeBySymbol, metadata, 390)
+          : []
+        : transformHistoricalEodToChart(historicalData, metadata, startDate);
 
-    const sorted = [...allPoints].sort((a, b) => a.time.getTime() - b.time.getTime());
+    const sorted = [...allPoints].sort(
+      (a, b) => a.time.getTime() - b.time.getTime()
+    );
 
     if (timeframe !== 'today') {
       return downsamplePoints(sorted, timeframe);
@@ -141,18 +149,23 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
 
     // For today, we definitely want to slice leading/trailing nulls
     // based on WHAT IS VISIBLE.
-    const firstWithData = sorted.findIndex(p =>
-      p.stock !== undefined ||
-      (showPeer && p.peer !== undefined) ||
-      (showHSI && p.benchmark !== undefined) ||
-      (showForex && p.forex !== undefined)
+    const firstWithData = sorted.findIndex(
+      (p) =>
+        p.stock !== undefined ||
+        (showPeer && p.peer !== undefined) ||
+        (showHSI && p.benchmark !== undefined) ||
+        (showForex && p.forex !== undefined)
     );
-    const lastWithData = [...sorted].reverse().findIndex(p =>
-      p.stock !== undefined ||
-      (showPeer && p.peer !== undefined) ||
-      (showHSI && p.benchmark !== undefined) ||
-      (showForex && p.forex !== undefined)
-    );
+
+    const lastWithData = [...sorted]
+      .reverse()
+      .findIndex(
+        (p) =>
+          p.stock !== undefined ||
+          (showPeer && p.peer !== undefined) ||
+          (showHSI && p.benchmark !== undefined) ||
+          (showForex && p.forex !== undefined)
+      );
 
     if (firstWithData === -1) return [];
 
@@ -168,12 +181,12 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     startDate,
     showPeer,
     showHSI,
-    showForex
+    showForex,
   ]);
 
   useEffect(() => {
     if (timeframe === 'today' && !priceLoading && chartPoints.length === 0) {
-      setTimeframe('1m');
+      setTimeframe('1w');
     }
   }, [timeframe, priceLoading, chartPoints.length]);
 
@@ -189,8 +202,13 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
 
   const priceRange = calculatePriceRange(chartPoints, ['stock']);
 
-  const activeOverlay =
-    showForex ? 'forex' : showHSI ? 'benchmark' : showPeer ? 'peer' : null;
+  const activeOverlay = showForex
+    ? 'forex'
+    : showHSI
+    ? 'benchmark'
+    : showPeer
+    ? 'peer'
+    : null;
 
   const rightAxisRange = useMemo(() => {
     if (!activeOverlay) return null;
@@ -210,7 +228,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       .map((p) => p.volume)
       .filter((v): v is number => typeof v === 'number' && v > 0);
     if (!values.length) return null;
-    const scaledValues = values.map(v => v / 1000000);
+    const scaledValues = values.map((v) => v / 1000000);
     const min = 0;
     // Scale max up significantly so bars only take up bottom portion of chart
     const max = Math.max(...scaledValues) * 6;
@@ -223,10 +241,13 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       name: metadata?.stock_ticker ?? 'Price',
       type: 'line',
       data: isHistorical
-        ? chartPoints.map((p, i) => [i, typeof p.stock === 'number' ? p.stock : null])
+        ? chartPoints.map((p, i) => [
+            i,
+            typeof p.stock === 'number' ? p.stock : null,
+          ])
         : chartPoints
-          .filter((p) => typeof p.stock === 'number')
-          .map((p) => [p.time.getTime(), p.stock]),
+            .filter((p) => typeof p.stock === 'number')
+            .map((p) => [p.time.getTime(), p.stock]),
       yAxisIndex: 0,
       symbol: 'none',
       smooth: true,
@@ -250,16 +271,18 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
   (series[0] as any).lineStyle!.color = COMPONENT_COLORS.PRICE_WHITE; // Or a standard primary color
   (series[0] as any).itemStyle = { color: COMPONENT_COLORS.PRICE_WHITE };
 
-
   if (showForex) {
     series.push({
       name: 'FX (' + (metadata?.forex_pairs?.[0] || '') + ')',
       type: 'line',
       data: isHistorical
-        ? chartPoints.map((p, i) => [i, typeof p.forex === 'number' ? p.forex : null])
+        ? chartPoints.map((p, i) => [
+            i,
+            typeof p.forex === 'number' ? p.forex : null,
+          ])
         : chartPoints
-          .filter((p) => typeof p.forex === 'number')
-          .map((p) => [p.time.getTime(), p.forex]),
+            .filter((p) => typeof p.forex === 'number')
+            .map((p) => [p.time.getTime(), p.forex]),
       yAxisIndex: 1,
       symbol: 'none',
       smooth: true,
@@ -280,10 +303,13 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       name: 'Benchmark (' + (metadata?.benchmark_ticker || '') + ')',
       type: 'line',
       data: isHistorical
-        ? chartPoints.map((p, i) => [i, typeof p.benchmark === 'number' ? p.benchmark : null])
+        ? chartPoints.map((p, i) => [
+            i,
+            typeof p.benchmark === 'number' ? p.benchmark : null,
+          ])
         : chartPoints
-          .filter((p) => typeof p.benchmark === 'number')
-          .map((p) => [p.time.getTime(), p.benchmark]),
+            .filter((p) => typeof p.benchmark === 'number')
+            .map((p) => [p.time.getTime(), p.benchmark]),
       yAxisIndex: 1,
       symbol: 'none',
       smooth: true,
@@ -304,10 +330,13 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       name: 'Peer (' + (metadata?.peer_ticker || '') + ')',
       type: 'line',
       data: isHistorical
-        ? chartPoints.map((p, i) => [i, typeof p.peer === 'number' ? p.peer : null])
+        ? chartPoints.map((p, i) => [
+            i,
+            typeof p.peer === 'number' ? p.peer : null,
+          ])
         : chartPoints
-          .filter((p) => typeof p.peer === 'number')
-          .map((p) => [p.time.getTime(), p.peer]),
+            .filter((p) => typeof p.peer === 'number')
+            .map((p) => [p.time.getTime(), p.peer]),
       yAxisIndex: 1,
       symbol: 'none',
       smooth: true,
@@ -352,10 +381,8 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       name: 'Volume',
       type: 'bar',
       data: isHistorical
-        ? chartPoints
-          .map((p, i) => [i, (p.volume || 0) / 1000000])
-        : chartPoints
-          .map((p) => [p.time.getTime(), (p.volume || 0) / 1000000]),
+        ? chartPoints.map((p, i) => [i, (p.volume || 0) / 1000000])
+        : chartPoints.map((p) => [p.time.getTime(), (p.volume || 0) / 1000000]),
       yAxisIndex: 2,
       itemStyle: {
         color: alpha(themeColors.white, 0.6),
@@ -379,39 +406,39 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
       grid: { left: '5%', right: '5%', top: '8%', bottom: '5%' },
       xAxis: isHistorical
         ? {
-          type: 'category' as const,
-          data: categories,
-          axisLabel: {
-            color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
-            padding: [10, 0, 0, 0],
-          },
-          axisLine: { show: false },
-          axisTick: { show: false },
-          splitLine: { show: false },
-        }
+            type: 'category' as const,
+            data: categories,
+            axisLabel: {
+              color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
+              padding: [10, 0, 0, 0],
+            },
+            axisLine: { show: false },
+            axisTick: { show: false },
+            splitLine: { show: false },
+          }
         : {
-          type: 'time' as const,
-          boundaryGap: ['0%', '0%'] as [string, string],
-          min: timeRange?.min,
-          max: timeRange?.max,
-          axisLine: { show: false },
-          axisTick: { show: false },
-          axisLabel: {
-            color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
-            formatter: (value: number) => {
-              const date = new Date(value);
-              return format(date, 'HH:mm');
+            type: 'time' as const,
+            boundaryGap: ['0%', '0%'] as [string, string],
+            min: timeRange?.min,
+            max: timeRange?.max,
+            axisLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: {
+              color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
+              formatter: (value: number) => {
+                const date = new Date(value);
+                return format(date, 'HH:mm');
+              },
+              padding: [10, 0, 0, 0],
             },
-            padding: [10, 0, 0, 0],
-          },
-          splitLine: {
-            show: false,
-            lineStyle: {
-              color: ChartConfig.RSI_CHART.GRID_LINE_COLOR,
-              type: 'dashed' as const,
+            splitLine: {
+              show: false,
+              lineStyle: {
+                color: ChartConfig.RSI_CHART.GRID_LINE_COLOR,
+                type: 'dashed' as const,
+              },
             },
           },
-        },
       yAxis: [
         {
           type: 'value' as const,
@@ -478,60 +505,61 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
         },
         formatter: isHistorical
           ? (params: any) => {
-            if (!Array.isArray(params)) return '';
-            const index = params[0].dataIndex;
-            const dateLabel = categories[index];
-            let html = `<strong>${dateLabel}</strong><br/>`;
-            params.forEach((p) => {
-              const val = p.value[1];
-              if (val == null) return;
-              if (p.seriesName === 'Volume') {
-                const rawVolume = val * 1000000;
-                let volStr = '';
-                if (rawVolume >= 1000000) {
-                  volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
-                } else if (rawVolume >= 1000) {
-                  volStr = `${(rawVolume / 1000).toFixed(2)}K`;
+              if (!Array.isArray(params)) return '';
+              const index = params[0].dataIndex;
+              const dateLabel = categories[index];
+              let html = `<strong>${dateLabel}</strong><br/>`;
+              params.forEach((p) => {
+                const val = p.value[1];
+                if (val == null) return;
+                if (p.seriesName === 'Volume') {
+                  const rawVolume = val * 1000000;
+                  let volStr = '';
+                  if (rawVolume >= 1000000) {
+                    volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
+                  } else if (rawVolume >= 1000) {
+                    volStr = `${(rawVolume / 1000).toFixed(2)}K`;
+                  } else {
+                    volStr = rawVolume.toFixed(0);
+                  }
+                  html += `${p.seriesName}: ${volStr}<br/>`;
                 } else {
-                  volStr = rawVolume.toFixed(0);
+                  html += `${p.seriesName}: ${Number(val).toFixed(2)}<br/>`;
                 }
-                html += `${p.seriesName}: ${volStr}<br/>`;
-              } else {
-                html += `${p.seriesName}: ${Number(val).toFixed(2)}<br/>`;
-              }
-            });
-            return html;
-          }
+              });
+              return html;
+            }
           : (params: any) => {
-            if (!params || !Array.isArray(params) || !params.length) return '';
-            const date = new Date(params[0].axisValue);
-            const dateLabel = format(date, 'MMM dd, HH:mm');
-            let html = `<strong>${dateLabel}</strong><br/>`;
-            params.forEach((p) => {
-              const val = p.value[1];
-              if (val == null) return;
-              if (p.seriesName === 'Volume') {
-                const rawVolume = val * 1000000;
-                let volStr = '';
-                if (rawVolume >= 1000000) {
-                  volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
-                } else if (rawVolume >= 1000) {
-                  volStr = `${(rawVolume / 1000).toFixed(2)}K`;
+              if (!params || !Array.isArray(params) || !params.length)
+                return '';
+              const date = new Date(params[0].axisValue);
+              const dateLabel = format(date, 'MMM dd, HH:mm');
+              let html = `<strong>${dateLabel}</strong><br/>`;
+              params.forEach((p) => {
+                const val = p.value[1];
+                if (val == null) return;
+                if (p.seriesName === 'Volume') {
+                  const rawVolume = val * 1000000;
+                  let volStr = '';
+                  if (rawVolume >= 1000000) {
+                    volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
+                  } else if (rawVolume >= 1000) {
+                    volStr = `${(rawVolume / 1000).toFixed(2)}K`;
+                  } else {
+                    volStr = rawVolume.toFixed(0);
+                  }
+                  html += `${p.seriesName}: ${volStr}<br/>`;
                 } else {
-                  volStr = rawVolume.toFixed(0);
+                  // Smart formatter for tooltip
+                  let displayVal = Number(val).toFixed(2);
+                  if (Math.abs(val) < 1 && val !== 0) {
+                    displayVal = Number(val).toPrecision(5);
+                  }
+                  html += `${p.seriesName}: ${displayVal}<br/>`;
                 }
-                html += `${p.seriesName}: ${volStr}<br/>`;
-              } else {
-                // Smart formatter for tooltip
-                let displayVal = Number(val).toFixed(2);
-                if (Math.abs(val) < 1 && val !== 0) {
-                  displayVal = Number(val).toPrecision(5);
-                }
-                html += `${p.seriesName}: ${displayVal}<br/>`;
-              }
-            });
-            return html;
-          },
+              });
+              return html;
+            },
       },
       series,
     }),
@@ -548,8 +576,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
     ]
   );
 
-  const isLoading =
-    metaLoading || (isToday ? priceLoading : historicalLoading);
+  const isLoading = metaLoading || (isToday ? priceLoading : historicalLoading);
   const hasError = metaError || (isToday ? priceError : historicalError);
 
   return (
@@ -578,7 +605,7 @@ const InsightsChart = ({ stockId, ticker }: InsightsChartProps) => {
               justifyContent: 'center',
             }}
           >
-            Loading chart...
+            <Typography>Loading chart...</Typography>
           </Box>
         )}
         {!isLoading && hasError && (
