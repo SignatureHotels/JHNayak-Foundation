@@ -12,7 +12,7 @@ export const useSummaryStyles = () => {
       ...commonStyles.flexColumnGap(2),
       flex: 1,
       minWidth: 0,
-      height: '600px',
+      height: '100%',
       ...commonStyles.backgroundColor(COMPONENT_COLORS.BG_GREY1),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,

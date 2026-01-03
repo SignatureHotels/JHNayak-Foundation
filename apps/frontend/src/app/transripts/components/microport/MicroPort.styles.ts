@@ -11,8 +11,8 @@ export const useMicroPortStyles = () => {
       ...commonStyles.flexColumnGap(2),
       width: '360px',
       flexShrink: 0,
-      height: '600px', // Match Summary container height
-      minHeight: '600px',
+      height: '100%', // Match Summary container height
+      // minHeight: '600px',
       ...commonStyles.backgroundColor(COMPONENT_COLORS.BG_GREY1),
     },
     headerCard: {

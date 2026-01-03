@@ -45,7 +45,7 @@ const EarningsOutlook = () => {
     const today = new Date().toISOString().slice(0, 10);
 
     // Filter for future/current periods only
-    const futureEstimates = filteredMetric.filter(d => {
+    const futureEstimates = filteredMetric.filter((d) => {
       if (!d.period) return false;
       const sortable = getSortableDate(d.period);
       return sortable >= today;
@@ -66,11 +66,19 @@ const EarningsOutlook = () => {
     // Split into annual and quarterly
     const quarters = deduplicated
       .filter((d) => d.period && d.period.includes('Q'))
-      .sort((a, b) => getSortableDate(a.period || '').localeCompare(getSortableDate(b.period || '')));
+      .sort((a, b) =>
+        getSortableDate(a.period || '').localeCompare(
+          getSortableDate(b.period || '')
+        )
+      );
 
     const annuals = deduplicated
       .filter((d) => d.period && !d.period.includes('Q'))
-      .sort((a, b) => getSortableDate(a.period || '').localeCompare(getSortableDate(b.period || '')));
+      .sort((a, b) =>
+        getSortableDate(a.period || '').localeCompare(
+          getSortableDate(b.period || '')
+        )
+      );
 
     const currentQtr = quarters.length > 0 ? quarters[0] : null;
     const currentYear = annuals.length > 0 ? annuals[0] : null;
@@ -95,10 +103,13 @@ const EarningsOutlook = () => {
     return formatCurrencyCompact(val, decimals, true, true).replace('$', '');
   };
 
-  const getPeriodLabel = (data: StocksEarningsOutlook | null | undefined, fallback: string) => {
+  const getPeriodLabel = (
+    data: StocksEarningsOutlook | null | undefined,
+    fallback: string
+  ) => {
     if (isLoading) return <Skeleton variant="text" width={60} />;
     if (!data) return fallback;
-    // If it's a date YYYY-MM-DD, maybe format it? 
+    // If it's a date YYYY-MM-DD, maybe format it?
     // Screenshot shows "Current Year", "Next Year" as headers, but specific text "Current Qtr. (Dec 2023)".
     // The DB period is "2023-12-31".
     // Let's return the period from DB for now or the fallback logic?
@@ -107,7 +118,7 @@ const EarningsOutlook = () => {
   };
 
   return (
-    <CardLayout variant="black" sx={styles.container}>
+    <CardLayout variant="black" sx={styles.container} height={500}>
       <Box sx={styles.content}>
         <Box sx={styles.header}>
           <Typography variant="h5" sx={styles.title}>
@@ -118,13 +129,13 @@ const EarningsOutlook = () => {
               sx={styles.toggleButton(viewType === 'EPS')}
               onClick={() => setViewType('EPS')}
             >
-              EPS
+              <Typography variant="body2">EPS</Typography>
             </Box>
             <Box
               sx={styles.toggleButton(viewType === 'Revenue')}
               onClick={() => setViewType('Revenue')}
             >
-              Revenue
+              <Typography variant="body2">Revenue</Typography>
             </Box>
           </Box>
         </Box>
@@ -133,19 +144,19 @@ const EarningsOutlook = () => {
             <Box component="tr">
               <Box component="th" sx={styles.tableHeaderFirst}></Box>
               <Box component="th" sx={styles.tableHeader}>
-                Current Qtr. <br />
+                <Typography variant="body2">Current Qtr.</Typography>
                 <Typography variant="caption" color="text.secondary">
                   ({getPeriodLabel(processedData?.currentQtr, '-')})
                 </Typography>
               </Box>
               <Box component="th" sx={styles.tableHeader}>
-                Current Year <br />
+                <Typography variant="body2">Current Year</Typography>
                 <Typography variant="caption" color="text.secondary">
                   ({getPeriodLabel(processedData?.currentYear, '-')})
                 </Typography>
               </Box>
               <Box component="th" sx={styles.tableHeader}>
-                Next Year <br />
+                <Typography variant="body2">Next Year</Typography>
                 <Typography variant="caption" color="text.secondary">
                   ({getPeriodLabel(processedData?.nextYear, '-')})
                 </Typography>
@@ -155,58 +166,90 @@ const EarningsOutlook = () => {
           <Box component="tbody">
             <Box component="tr">
               <Box component="td" sx={styles.tableCellFirst}>
-                No. of Estimates
+                <Typography variant="body2">No. of Estimates</Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.currentQtr, 'num_estimates', false)}
+                <Typography variant="body2">
+                  {renderValue(
+                    processedData?.currentQtr,
+                    'num_estimates',
+                    false
+                  )}
+                </Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.currentYear, 'num_estimates', false)}
+                <Typography variant="body2">
+                  {renderValue(
+                    processedData?.currentYear,
+                    'num_estimates',
+                    false
+                  )}
+                </Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.nextYear, 'num_estimates', false)}
+                <Typography variant="body2">
+                  {renderValue(processedData?.nextYear, 'num_estimates', false)}
+                </Typography>
               </Box>
             </Box>
             <Box component="tr">
               <Box component="td" sx={styles.tableCellFirst}>
-                Avg. Estimate
+                <Typography variant="body2">Avg. Estimate</Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.currentQtr, 'avg_estimate')}
+                <Typography variant="body2">
+                  {renderValue(processedData?.currentQtr, 'avg_estimate')}
+                </Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.currentYear, 'avg_estimate')}
+                <Typography variant="body2">
+                  {renderValue(processedData?.currentYear, 'avg_estimate')}
+                </Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.nextYear, 'avg_estimate')}
+                <Typography variant="body2">
+                  {renderValue(processedData?.nextYear, 'avg_estimate')}
+                </Typography>
               </Box>
             </Box>
             <Box component="tr">
               <Box component="td" sx={styles.tableCellFirst}>
-                Low Estimate
+                <Typography variant="body2">Low Estimate</Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.currentQtr, 'low_estimate')}
+                <Typography variant="body2">
+                  {renderValue(processedData?.currentQtr, 'low_estimate')}
+                </Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.currentYear, 'low_estimate')}
+                <Typography variant="body2">
+                  {renderValue(processedData?.currentYear, 'low_estimate')}
+                </Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.nextYear, 'low_estimate')}
+                <Typography variant="body2">
+                  {renderValue(processedData?.nextYear, 'low_estimate')}
+                </Typography>
               </Box>
             </Box>
             <Box component="tr">
               <Box component="td" sx={styles.tableCellFirst}>
-                High Estimate
+                <Typography variant="body2">High Estimate</Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.currentQtr, 'high_estimate')}
+                <Typography variant="body2">
+                  {renderValue(processedData?.currentQtr, 'high_estimate')}
+                </Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.currentYear, 'high_estimate')}
+                <Typography variant="body2">
+                  {renderValue(processedData?.currentYear, 'high_estimate')}
+                </Typography>
               </Box>
               <Box component="td" sx={styles.tableCell}>
-                {renderValue(processedData?.nextYear, 'high_estimate')}
+                <Typography variant="body2">
+                  {renderValue(processedData?.nextYear, 'high_estimate')}
+                </Typography>
               </Box>
             </Box>
           </Box>

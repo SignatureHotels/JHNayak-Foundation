@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import { TranscriptHeader } from './components/transcripts-header';
-import { QuarterlyReport } from './utils/types';
+import { QuarterlyReport, QuarterlyReportGroup } from './utils/types';
 import { useTransriptsPageStyles } from './TransriptsPage.styles';
 import { useTranscripts } from '../../api-hooks/transcripts/useTranscripts';
 import { useStocksDetails } from '../../api-hooks/insights/useStocksDetails';
@@ -20,50 +20,88 @@ const TransriptsPage = () => {
   const ticker = searchParams.get('ticker') || '';
 
   const { data: stockDetails } = useStocksDetails(ticker);
-  const { data: transcriptsData, isLoading: isTranscriptsLoading } = useTranscripts(ticker, true, stockDetails?.stock_id);
+  const { data: transcriptsData, isLoading: isTranscriptsLoading } =
+    useTranscripts(ticker, true, stockDetails?.stock_id);
 
-  const [selectedReport, setSelectedReport] = useState<QuarterlyReport | null>(null);
+  const [selectedGroup, setSelectedGroup] =
+    useState<QuarterlyReportGroup | null>(null);
 
   // Reset selection when ticker changes
   useEffect(() => {
-    setSelectedReport(null);
+    setSelectedGroup(null);
   }, [ticker]);
 
-  const reports: QuarterlyReport[] = useMemo(() => {
+  const groups: QuarterlyReportGroup[] = useMemo(() => {
     if (!transcriptsData || transcriptsData.length === 0 || !ticker) return [];
 
     // Filter by ticker to be absolutely sure we don't show stale data
-    const filteredData = transcriptsData.filter(t => t.ticker === ticker);
+    const filteredData = transcriptsData.filter((t) => t.ticker === ticker);
     if (filteredData.length === 0) return [];
 
-    return filteredData.map((t: CompanyTranscript) => ({
-      id: t.transcript_id?.toString() || '',
-      year: t.fiscal_year || 0,
-      quarter: t.quarter as any,
-      title: t.title || '',
-      date: t.call_date ? new Date(t.call_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
-      duration: t.duration ? t.duration.substring(3, 8) : '00:00',
-      audio_url: t.audio_url,
-      company_name: t.company_name,
-      ticker: t.ticker,
-      currency_code: t.currency_code,
-      stock_price: stockDetails?.last_price_local_curr?.toString() || '',
-      transcript_type: t.transcript_type,
-      stock_id: t.stock_id,
-    }));
+    const groupedMap: { [key: string]: QuarterlyReportGroup } = {};
+
+    filteredData.forEach((t: CompanyTranscript) => {
+      const report: QuarterlyReport = {
+        id: t.transcript_id?.toString() || '',
+        year: t.fiscal_year || 0,
+        quarter: t.quarter as 'Q1' | 'Q2' | 'Q3' | 'Q4',
+        title: t.title || '',
+        date: t.call_date
+          ? new Date(t.call_date).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            })
+          : '',
+        duration: t.duration ? t.duration.substring(3, 8) : '00:00',
+        audio_url: t.audio_url,
+        company_name: t.company_name,
+        ticker: t.ticker,
+        currency_code: t.currency_code,
+        stock_price: stockDetails?.last_price_local_curr?.toString() || '',
+        transcript_type: t.transcript_type,
+        stock_id: t.stock_id,
+      };
+
+      const groupKey = `${t.fiscal_year}-${t.quarter}`;
+
+      if (!groupedMap[groupKey]) {
+        groupedMap[groupKey] = {
+          id: groupKey,
+          year: t.fiscal_year || 0,
+          quarter: t.quarter as 'Q1' | 'Q2' | 'Q3' | 'Q4',
+          date: report.date,
+          reports: [],
+          company_name: t.company_name,
+          ticker: t.ticker,
+          stock_price: stockDetails?.last_price_local_curr?.toString() || '',
+          currency_code: t.currency_code,
+          stock_id: t.stock_id,
+        };
+      }
+
+      groupedMap[groupKey].reports.push(report);
+    });
+
+    return Object.values(groupedMap).sort((a, b) => {
+      // Sort by year desc
+      if (b.year !== a.year) return b.year - a.year;
+      // Then by quarter desc (assuming Q4 > Q3 > Q2 > Q1)
+      return b.quarter.localeCompare(a.quarter);
+    });
   }, [transcriptsData, stockDetails, ticker]);
 
   useEffect(() => {
-    if (reports.length > 0 && !selectedReport) {
-      setSelectedReport(reports[0]);
+    if (groups.length > 0 && !selectedGroup) {
+      setSelectedGroup(groups[0]);
     }
-  }, [reports, selectedReport]);
+  }, [groups, selectedGroup]);
 
-  const handleReportSelect = (report: QuarterlyReport) => {
-    setSelectedReport(report);
+  const handleGroupSelect = (group: QuarterlyReportGroup) => {
+    setSelectedGroup(group);
   };
 
-  if (isTranscriptsLoading && !reports.length) {
+  if (isTranscriptsLoading && !groups.length) {
     return <LoadingFallbackComponents />;
   }
 
@@ -77,13 +115,13 @@ const TransriptsPage = () => {
           <Box sx={styles.mainContent}>
             <Suspense fallback={<LoadingFallbackComponents />}>
               <MicroPort
-                selectedReport={selectedReport}
-                onReportSelect={handleReportSelect}
-                reports={reports}
+                selectedGroup={selectedGroup}
+                onGroupSelect={handleGroupSelect}
+                groups={groups}
               />
             </Suspense>
             <Suspense fallback={<LoadingFallbackComponents />}>
-              <Summary selectedReport={selectedReport} />
+              <Summary selectedGroup={selectedGroup} />
             </Suspense>
           </Box>
         </Box>

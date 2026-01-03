@@ -10,7 +10,7 @@ export const useTransriptsPageStyles = () => {
     pageContainer: {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.backgroundColor(themeColors.grey1),
-      minHeight: '100vh',
+      // minHeight: 'calc(100vh - 64px - 64px - 50px)',
       ...commonStyles.paddingTop(1),
       ...commonStyles.paddingBottom(1),
     },
@@ -24,9 +24,9 @@ export const useTransriptsPageStyles = () => {
     mainContent: {
       ...commonStyles.flexRowGap(3),
       ...commonStyles.flexAlignStart,
-      flex: 1,
+      // flex: 1,
       minHeight: 0,
+      height: '650px',
     },
   };
 };
-

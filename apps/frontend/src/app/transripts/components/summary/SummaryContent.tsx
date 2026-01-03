@@ -5,26 +5,24 @@ import { useSummaryContentStyles } from './Summary.styles';
 
 interface SummaryContentProps {
   summary: SummarySectionType[];
-  activeTab: 'summary' | 'full-transcript';
+  activeTab?: string; // Optional now, or removed
 }
 
-const SummaryContent = ({ summary, activeTab }: SummaryContentProps) => {
+const SummaryContent = ({ summary }: SummaryContentProps) => {
   const styles = useSummaryContentStyles();
 
   return (
     <Box sx={styles.contentSection}>
-      {activeTab === 'summary' && summary && (
+      {summary && (
         <Box sx={styles.summaryContent}>
           {summary.map((section, index) => (
             <SummarySection key={index} section={section} />
           ))}
         </Box>
       )}
-      {activeTab === 'full-transcript' && (
+      {(!summary || summary.length === 0) && (
         <Box sx={styles.emptyContent}>
-          <Typography sx={styles.emptyText}>
-            Full Transcript content will be displayed here
-          </Typography>
+          <Typography sx={styles.emptyText}>No content available</Typography>
         </Box>
       )}
     </Box>
@@ -32,4 +30,3 @@ const SummaryContent = ({ summary, activeTab }: SummaryContentProps) => {
 };
 
 export default SummaryContent;
-
