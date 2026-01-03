@@ -1,4 +1,7 @@
-import { RealTimePriceRecord, StockChartMetadata } from '../../../api/insights/insights';
+import {
+  RealTimePriceRecord,
+  StockChartMetadata,
+} from '../../../api/insights/insights';
 
 export interface PriceChartPoint {
   time: Date;
@@ -15,9 +18,14 @@ export interface PriceChartPoint {
   marketIndexChange?: number;
 }
 
-type HistoricalSeries = Array<{ date: string; close?: number | string | null; volume?: number | string | null }>;
+type HistoricalSeries = Array<{
+  date: string;
+  close?: number | string | null;
+  volume?: number | string | null;
+}>;
 
-const parseDate = (value: string): Date => new Date(value.replace(' ', 'T') + 'Z');
+const parseDate = (value: string): Date =>
+  new Date(value.replace(' ', 'T') + 'Z');
 const parseEodDate = (value: string): Date => new Date(`${value}T00:00:00Z`);
 
 const buildSeriesMap = (
@@ -33,7 +41,9 @@ const buildSeriesMap = (
   };
 };
 
-const collectTimestamps = (seriesMap: Record<string, RealTimePriceRecord[] | undefined>) => {
+const collectTimestamps = (
+  seriesMap: Record<string, RealTimePriceRecord[] | undefined>
+) => {
   const timestamps = new Set<string>();
   Object.values(seriesMap).forEach((records) => {
     records?.forEach((r) => timestamps.add(r.date));
@@ -45,11 +55,16 @@ const collectTimestamps = (seriesMap: Record<string, RealTimePriceRecord[] | und
 
 const getValueAt = (records: RealTimePriceRecord[] | undefined, date: Date) => {
   if (!records) return undefined;
-  const match = records.find((r) => parseDate(r.date).getTime() === date.getTime());
+  const match = records.find(
+    (r) => parseDate(r.date).getTime() === date.getTime()
+  );
   return match?.close;
 };
 
-const getRecordAt = (records: RealTimePriceRecord[] | undefined, date: Date) => {
+const getRecordAt = (
+  records: RealTimePriceRecord[] | undefined,
+  date: Date
+) => {
   if (!records) return undefined;
   return records.find((r) => parseDate(r.date).getTime() === date.getTime());
 };
@@ -92,16 +107,25 @@ export const transformRealtimeToChart = (
       marketIndex,
       volume: stockRecord?.volume,
       stockChange:
-        stock !== undefined && prev.stock !== undefined ? stock - prev.stock : undefined,
-      peerChange: peer !== undefined && prev.peer !== undefined ? peer - prev.peer : undefined,
+        stock !== undefined && prev.stock !== undefined
+          ? stock - prev.stock
+          : undefined,
+      peerChange:
+        peer !== undefined && prev.peer !== undefined
+          ? peer - prev.peer
+          : undefined,
       benchmarkChange:
         benchmark !== undefined && prev.benchmark !== undefined
           ? benchmark - prev.benchmark
           : undefined,
       forexChange:
-        forex !== undefined && prev.forex !== undefined ? forex - prev.forex : undefined,
+        forex !== undefined && prev.forex !== undefined
+          ? forex - prev.forex
+          : undefined,
       marketIndexChange:
-        marketIndex !== undefined && prev.marketIndex !== undefined ? marketIndex - prev.marketIndex : undefined,
+        marketIndex !== undefined && prev.marketIndex !== undefined
+          ? marketIndex - prev.marketIndex
+          : undefined,
     };
 
     prev = { stock, peer, benchmark, forex, marketIndex };
@@ -162,17 +186,21 @@ export const transformHistoricalEodToChart = (
         typeof r.close === 'number'
           ? r.close
           : typeof r.close === 'string'
-            ? parseFloat(r.close)
-            : NaN;
+          ? parseFloat(r.close)
+          : NaN;
       const volumeVal =
         r.volume != null
           ? typeof r.volume === 'number'
             ? r.volume
             : typeof r.volume === 'string'
-              ? parseFloat(r.volume)
-              : NaN
+            ? parseFloat(r.volume)
+            : NaN
           : NaN;
-      if (!Number.isNaN(closeVal)) map.set(d.getTime(), { close: closeVal, volume: Number.isNaN(volumeVal) ? 0 : volumeVal });
+      if (!Number.isNaN(closeVal))
+        map.set(d.getTime(), {
+          close: closeVal,
+          volume: Number.isNaN(volumeVal) ? 0 : volumeVal,
+        });
     });
     return map;
   };
@@ -180,9 +208,12 @@ export const transformHistoricalEodToChart = (
   const stockMap = toMap(bySymbol[meta.stock_ticker]);
   const peerMap = toMap(bySymbol[meta.peer_ticker]);
   const benchmarkMap = toMap(bySymbol[meta.benchmark_ticker]);
-  const forexMap =
-    meta.forex_pairs?.[0] ? toMap(bySymbol[meta.forex_pairs[0]]) : undefined;
-  const marketIndexMap = marketIndexTicker ? toMap(bySymbol[marketIndexTicker]) : undefined;
+  const forexMap = meta.forex_pairs?.[0]
+    ? toMap(bySymbol[meta.forex_pairs[0]])
+    : undefined;
+  const marketIndexMap = marketIndexTicker
+    ? toMap(bySymbol[marketIndexTicker])
+    : undefined;
 
   let prev: Partial<PriceChartPoint> = {};
 
@@ -203,19 +234,34 @@ export const transformHistoricalEodToChart = (
       marketIndex: marketIndexData?.close,
       volume: stockData?.volume || 0,
       stockChange:
-        stockData?.close !== undefined && prev.stock !== undefined ? stockData.close - prev.stock : undefined,
-      peerChange: peerData?.close !== undefined && prev.peer !== undefined ? peerData.close - prev.peer : undefined,
+        stockData?.close !== undefined && prev.stock !== undefined
+          ? stockData.close - prev.stock
+          : undefined,
+      peerChange:
+        peerData?.close !== undefined && prev.peer !== undefined
+          ? peerData.close - prev.peer
+          : undefined,
       benchmarkChange:
         benchmarkData?.close !== undefined && prev.benchmark !== undefined
           ? benchmarkData.close - prev.benchmark
           : undefined,
       forexChange:
-        forexData?.close !== undefined && prev.forex !== undefined ? forexData.close - prev.forex : undefined,
+        forexData?.close !== undefined && prev.forex !== undefined
+          ? forexData.close - prev.forex
+          : undefined,
       marketIndexChange:
-        marketIndexData?.close !== undefined && prev.marketIndex !== undefined ? marketIndexData.close - prev.marketIndex : undefined,
+        marketIndexData?.close !== undefined && prev.marketIndex !== undefined
+          ? marketIndexData.close - prev.marketIndex
+          : undefined,
     };
 
-    prev = { stock: stockData?.close, peer: peerData?.close, benchmark: benchmarkData?.close, forex: forexData?.close, marketIndex: marketIndexData?.close };
+    prev = {
+      stock: stockData?.close,
+      peer: peerData?.close,
+      benchmark: benchmarkData?.close,
+      forex: forexData?.close,
+      marketIndex: marketIndexData?.close,
+    };
     return point;
   });
 };
@@ -252,7 +298,9 @@ export const calculatePriceRange = (
 
 export const calculateChangeRange = (
   data: PriceChartPoint[],
-  visibleKeys: Array<'stockChange' | 'peerChange' | 'benchmarkChange' | 'forexChange'>
+  visibleKeys: Array<
+    'stockChange' | 'peerChange' | 'benchmarkChange' | 'forexChange'
+  >
 ) => {
   const values: number[] = [];
   data.forEach((p) => {
@@ -266,5 +314,3 @@ export const calculateChangeRange = (
   const max = Math.max(...values);
   return addPadding(min, max, 0.1);
 };
-
-

@@ -36,13 +36,15 @@ const NavigationTab = () => {
 
   // Get ticker for stock_id: 1 (default stock)
   const defaultStockTicker = useMemo(() => {
-    if (!portfolioStocks || !Array.isArray(portfolioStocks) || portfolioStocks.length === 0) {
+    if (
+      !portfolioStocks ||
+      !Array.isArray(portfolioStocks) ||
+      portfolioStocks.length === 0
+    ) {
       return null;
     }
     // Find stock with stock_id: 1, or fallback to first stock sorted by stock_id
-    const stockWithId1 = portfolioStocks.find(
-      (stock) => stock.stock_id === 1
-    );
+    const stockWithId1 = portfolioStocks.find((stock) => stock.stock_id === 1);
     if (stockWithId1?.ticker) {
       return stockWithId1.ticker;
     }
@@ -130,7 +132,6 @@ const NavigationTab = () => {
               rightIcon={mdiArrowRight}
               leftIconColor={themeColors.white}
               rightIconColor={themeColors.lightBlue}
-              sx={styles.searchField}
             />
             {isSearchActive && (
               <GlobalSearchOverlay

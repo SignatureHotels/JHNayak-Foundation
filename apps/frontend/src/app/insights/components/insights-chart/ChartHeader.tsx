@@ -16,8 +16,10 @@ interface ChartHeaderProps {
   benchmarkLabel?: string;
   peerLabel?: string;
   marketLabel?: string;
-  timeframe: 'today' | '1m' | '6m' | '1y' | '5y' | '10y';
-  onTimeframeChange: (value: 'today' | '1m' | '6m' | '1y' | '5y' | '10y') => void;
+  timeframe: 'today' | '1w' | '1m' | '6m' | '1y' | '5y' | '10y';
+  onTimeframeChange: (
+    value: 'today' | '1w' | '1m' | '6m' | '1y' | '5y' | '10y'
+  ) => void;
   rsiValue?: number;
 }
 
@@ -40,7 +42,10 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
 }) => {
   const styles = useChartHeaderStyles();
 
-  const title = rsiValue !== undefined ? `${ChartLabels.RSI_TITLE}: ${rsiValue.toFixed(2)}` : ChartLabels.RSI_TITLE;
+  const title =
+    rsiValue !== undefined
+      ? `${ChartLabels.RSI_TITLE}: ${rsiValue.toFixed(2)}`
+      : ChartLabels.RSI_TITLE;
 
   return (
     <Box sx={styles.headerContainer}>
@@ -54,12 +59,13 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
         value={timeframe}
         onChange={(e) =>
           onTimeframeChange(
-            e.target.value as 'today' | '1m' | '6m' | '1y' | '5y' | '10y'
+            e.target.value as 'today' | '1w' | '1m' | '6m' | '1y' | '5y' | '10y'
           )
         }
         sx={styles.timeframeSelect}
       >
         <MenuItem value="today">1 Day</MenuItem>
+        <MenuItem value="1w">1 Week</MenuItem>
         <MenuItem value="1m">1 Month</MenuItem>
         <MenuItem value="6m">6 Months</MenuItem>
         <MenuItem value="1y">1 Year</MenuItem>

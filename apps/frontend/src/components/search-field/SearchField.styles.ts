@@ -8,8 +8,8 @@ export const useSearchFieldStyles = () => {
   return {
     root: {
       padding: `${theme.spacing(0.5)} ${theme.spacing(1)} !important`,
-      height: theme.spacing(4.5), // 36px
-      minHeight: theme.spacing(4.5), // 36px
+      // height: theme.spacing(4.5), // 36px
+      // minHeight: theme.spacing(4.5), // 36px
     },
     contentContainer: {
       ...commonStyles.flexRowGap(1),
@@ -73,4 +73,3 @@ export const useSearchFieldStyles = () => {
     },
   };
 };
-
