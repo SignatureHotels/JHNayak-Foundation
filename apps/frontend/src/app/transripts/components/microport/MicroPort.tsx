@@ -1,35 +1,39 @@
 import { Box, Typography } from '@mui/material';
 import { COMPONENT_COLORS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
-import { QuarterlyReport } from '../../utils/types';
+import { QuarterlyReportGroup } from '../../utils/types';
 import { MicroPortCard } from './';
 import { useMicroPortStyles } from './MicroPort.styles';
 
 interface MicroPortProps {
-  selectedReport: QuarterlyReport | null;
-  onReportSelect: (report: QuarterlyReport) => void;
-  reports: QuarterlyReport[];
+  selectedGroup: QuarterlyReportGroup | null;
+  onGroupSelect: (group: QuarterlyReportGroup) => void;
+  groups: QuarterlyReportGroup[];
 }
 
-const MicroPort = ({ selectedReport, onReportSelect, reports }: MicroPortProps) => {
+const getQuarterColor = (quarter: string) => {
+  switch (quarter) {
+    case 'Q1':
+      return COMPONENT_COLORS.Q1_COLOR;
+    case 'Q2':
+      return COMPONENT_COLORS.Q2_COLOR;
+    case 'Q3':
+      return COMPONENT_COLORS.Q3_COLOR;
+    case 'Q4':
+      return COMPONENT_COLORS.Q4_COLOR;
+    default:
+      return COMPONENT_COLORS.Q3_COLOR;
+  }
+};
+
+const MicroPort = ({
+  selectedGroup,
+  onGroupSelect,
+  groups,
+}: MicroPortProps) => {
   const styles = useMicroPortStyles();
 
-  const getQuarterColor = (quarter: string) => {
-    switch (quarter) {
-      case 'Q1':
-        return COMPONENT_COLORS.Q1_COLOR;
-      case 'Q2':
-        return COMPONENT_COLORS.Q2_COLOR;
-      case 'Q3':
-        return COMPONENT_COLORS.Q3_COLOR;
-      case 'Q4':
-        return COMPONENT_COLORS.Q4_COLOR;
-      default:
-        return COMPONENT_COLORS.Q3_COLOR;
-    }
-  };
-
-  const companyInfo = reports.length > 0 ? reports[0] : null;
+  const companyInfo = groups.length > 0 ? groups[0] : null;
 
   return (
     <Box sx={styles.container}>
@@ -56,15 +60,15 @@ const MicroPort = ({ selectedReport, onReportSelect, reports }: MicroPortProps) 
 
       {/* Quarterly Reports List */}
       <Box sx={styles.reportsList}>
-        {reports.map((report) => {
-          const isSelected = selectedReport?.id === report.id;
+        {groups.map((group) => {
+          const isSelected = selectedGroup?.id === group.id;
           return (
             <MicroPortCard
-              key={report.id}
-              report={report}
+              key={group.id}
+              group={group}
               isSelected={isSelected}
-              onReportSelect={onReportSelect}
-              quarterColor={getQuarterColor(report.quarter)}
+              onGroupSelect={onGroupSelect}
+              quarterColor={getQuarterColor(group.quarter)}
             />
           );
         })}

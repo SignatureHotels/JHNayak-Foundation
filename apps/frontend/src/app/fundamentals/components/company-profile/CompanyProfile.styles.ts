@@ -15,6 +15,8 @@ export const useCompanyProfileStyles = () => {
     content: {
       ...commonStyles.flexColumnGap(2),
       ...commonStyles.padding(2),
+      height: '100%',
+      overflow: 'hidden',
       [theme.breakpoints.down('md')]: {
         padding: theme.spacing(1.5),
       },
@@ -71,8 +73,9 @@ export const useCompanyProfileStyles = () => {
       // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.6,
       textAlign: 'left',
-      ...commonStyles.mt(1),
+      flex: 1,
+      overflowY: 'auto',
+      minHeight: 0,
     },
   };
 };
-

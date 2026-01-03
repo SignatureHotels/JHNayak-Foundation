@@ -36,7 +36,7 @@ export const COMPONENT_LABELS = {
   REVENUE: 'Revenue',
   EBIDTA: 'EBIDTA',
   FREE_CASH_FLOW: 'Free Cash Flow',
-  SHARES_OUTSTANDING: 'Shares Outstanding',
+  SHARES_OUTSTANDING: 'Weighted Average Shares Outstanding',
   RATIOS: 'Ratios',
   RETURN_OF_CAPITAL: 'Return of Capital',
   CASH_AND_DEBT: 'Cash & Debt',
@@ -52,11 +52,11 @@ export const COMPONENT_LABELS = {
 } as const;
 
 export const FINANCIAL_RATING_MAP: Record<string, string> = {
-  'A': 'Excellent',
-  'B': 'Good',
-  'C': 'Fair',
-  'D': 'Poor',
-  'F': 'Very Poor',
+  A: 'Excellent',
+  B: 'Good',
+  C: 'Fair',
+  D: 'Poor',
+  F: 'Very Poor',
 } as const;
 
 export const DEFAULT_VALUES = {
@@ -64,4 +64,3 @@ export const DEFAULT_VALUES = {
   NO_DESCRIPTION: 'No description available.',
   NO_WEBSITE: '#',
 } as const;
-

@@ -1,26 +1,30 @@
 import { Box, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
-import { QuarterlyReport } from '../../utils/types';
+import { QuarterlyReportGroup } from '../../utils/types';
 import { useMicroPortCardStyles } from './MicroPort.styles';
 
 interface MicroPortCardProps {
-  report: QuarterlyReport;
+  group: QuarterlyReportGroup;
   isSelected: boolean;
-  onReportSelect: (report: QuarterlyReport) => void;
+  onGroupSelect: (group: QuarterlyReportGroup) => void;
   quarterColor: string;
 }
 
 const MicroPortCard = ({
-  report,
+  group,
   isSelected,
-  onReportSelect,
+  onGroupSelect,
   quarterColor,
 }: MicroPortCardProps) => {
   const styles = useMicroPortCardStyles();
 
   const handleClick = () => {
-    onReportSelect(report);
+    onGroupSelect(group);
   };
+
+  // Construct a display title. Since we grouped by quarter/year, we can show that.
+  // Or use the title from the first report if available, but generic is safer.
+  const title = `Q${group.quarter.replace('Q', '')} ${group.year} Earnings`;
 
   return (
     <CardLayout
@@ -30,13 +34,13 @@ const MicroPortCard = ({
     >
       <Box sx={styles.reportContent}>
         <Box sx={styles.getQuarterIcon(quarterColor)}>
-          <Typography sx={styles.quarterText}>{report.quarter}</Typography>
+          <Typography sx={styles.quarterText}>{group.quarter}</Typography>
         </Box>
         <Box sx={styles.reportText}>
           <Typography sx={styles.getReportTitle(isSelected)}>
-            {report.title}
+            {title}
           </Typography>
-          <Typography sx={styles.reportDate}>{report.date}</Typography>
+          <Typography sx={styles.reportDate}>{group.date}</Typography>
         </Box>
       </Box>
     </CardLayout>

@@ -66,7 +66,7 @@ const CompanyProfile = () => {
 
   return (
     <Box ref={profileRef}>
-      <CardLayout variant="black" sx={styles.container}>
+      <CardLayout variant="black" sx={styles.container} height="500px">
         <Box sx={styles.content}>
           <Typography variant="h5" sx={styles.title}>
             {COMPONENT_LABELS.COMPANY_PROFILE}
@@ -124,7 +124,8 @@ const CompanyProfile = () => {
                 {COMPONENT_LABELS.BETA}:
               </Typography>
               <Typography variant="body2" sx={styles.detailValue}>
-                {companyProfile.beta !== null && companyProfile.beta !== undefined
+                {companyProfile.beta !== null &&
+                companyProfile.beta !== undefined
                   ? Number(companyProfile.beta).toFixed(2)
                   : DEFAULT_VALUES.NOT_AVAILABLE}
               </Typography>
@@ -135,16 +136,16 @@ const CompanyProfile = () => {
               </Typography>
               <Typography variant="body2" sx={styles.piotroskiScore}>
                 {companyProfile.financial_score !== null &&
-                  companyProfile.financial_score !== undefined
+                companyProfile.financial_score !== undefined
                   ? `${companyProfile.financial_score}/10`
                   : DEFAULT_VALUES.NOT_AVAILABLE}
               </Typography>
             </Box>
           </Box>
+          <Typography variant="body2" sx={styles.description}>
+            {companyProfile.description || DEFAULT_VALUES.NO_DESCRIPTION}
+          </Typography>
         </Box>
-        <Typography variant="body2" sx={styles.description}>
-          {companyProfile.description || DEFAULT_VALUES.NO_DESCRIPTION}
-        </Typography>
       </CardLayout>
     </Box>
   );

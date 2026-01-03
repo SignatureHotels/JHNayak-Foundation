@@ -4,9 +4,11 @@ import { useSearchParams } from 'react-router';
 import { CompanyTranscriptSection } from '@ef-workspace/shared-utility';
 import {
   QuarterlyReport,
-  TabType,
   SummarySection as SummarySectionType,
+  QuarterlyReportGroup,
+  TabItem,
 } from '../../utils/types';
+import { COMPONENT_LABELS } from '../../utils/constants';
 import { MediaPlayer, Tabs, SummaryContent } from './';
 import TranscriptQA from '../transcript-qa/TranscriptQA';
 import { useSummaryStyles } from './Summary.styles';
@@ -19,7 +21,7 @@ import {
 } from '../../../../api-hooks/transcripts/useTranscripts';
 
 interface SummaryProps {
-  selectedReport: QuarterlyReport | null;
+  selectedGroup: QuarterlyReportGroup | null;
 }
 
 const parseDuration = (duration: string): number => {
@@ -69,7 +71,7 @@ const processTranscriptData = (
         .filter(Boolean);
       const processedSections: SummarySectionType[] = [];
 
-      let currentHeader = section.section_title || defaultTitle;
+      const currentHeader = section.section_title || defaultTitle;
 
       // Heuristic parsing: Assume [Header, Body, Header, Body...] pattern
       // Because splitting "=== HEAD === BODY" gives ["HEAD", "BODY"]
@@ -125,11 +127,71 @@ const processTranscriptData = (
   });
 };
 
-const Summary = ({ selectedReport }: SummaryProps) => {
+const Summary = ({ selectedGroup }: SummaryProps) => {
   const styles = useSummaryStyles();
-  const [activeTab, setActiveTab] = useState<TabType>('summary');
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
+
+  // Calculate tabs and selected report
+  const [activeTabId, setActiveTabId] = useState<string>('');
+
+  const tabs: TabItem[] = useMemo(() => {
+    if (!selectedGroup || !selectedGroup.reports) return [];
+
+    // Sort reports if needed (e.g. Summary first)
+    const sortedReports = [...selectedGroup.reports].sort((a, b) => {
+      const getPriority = (r: QuarterlyReport) => {
+        const type = r.transcript_type?.toUpperCase() || '';
+        const title = r.title.toUpperCase();
+        if (type === 'PRESENTATION' || title.includes('PRESENTATION')) return 1;
+        if (type === 'QNA' || title.includes('Q&A')) return 2;
+        if (type === 'FULL' || title.includes('FULL TRANSCRIPT')) return 3;
+
+        return 4;
+      };
+      return getPriority(a) - getPriority(b);
+    });
+
+    return sortedReports.map((report) => {
+      let label = report.title || 'Transcript';
+      const type = report.transcript_type?.toUpperCase() || '';
+      const title = report.title.toUpperCase();
+
+      if (type === 'SUMMARY' || title.includes('SUMMARY')) {
+        label = COMPONENT_LABELS.PRESENTATION || 'Presentation';
+      } else if (type === 'FULL' || title.includes('FULL TRANSCRIPT')) {
+        label = 'Full Transcript';
+        // Ensure it's not duplicating presentation
+        if (label === 'Presentation') label = 'Full Transcript';
+      } else if (type === 'QNA' || title.includes('Q&A')) {
+        label = COMPONENT_LABELS.QA || 'Q&A';
+      }
+
+      return {
+        id: report.id,
+        label: label,
+        isAiGenerated:
+          label === (COMPONENT_LABELS.PRESENTATION || 'Presentation'),
+      };
+    });
+  }, [selectedGroup]);
+
+  // Set default active tab when tabs change
+  useEffect(() => {
+    if (tabs.length > 0) {
+      // If current activeTabId is not in new tabs, reset to first
+      if (!tabs.find((t) => t.id === activeTabId)) {
+        setActiveTabId(tabs[0].id);
+      }
+    } else {
+      setActiveTabId('');
+    }
+  }, [tabs, activeTabId]);
+
+  const selectedReport = useMemo(() => {
+    if (!selectedGroup) return null;
+    return selectedGroup.reports.find((r) => r.id === activeTabId) || null;
+  }, [selectedGroup, activeTabId]);
 
   // Audio State
   const [isPlaying, setIsPlaying] = useState(false);
@@ -140,13 +202,33 @@ const Summary = ({ selectedReport }: SummaryProps) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const printRef = useRef<HTMLDivElement>(null);
 
-  // Disable audio for "Full Transcript" reports
-  const isFullTranscript = selectedReport?.title?.toLowerCase().includes('full transcript');
-  const audioPath = (!isFullTranscript && selectedReport?.audio_url) ? selectedReport.audio_url : '';
+  // Get audio path from selected report or fallback to any report in the group
+  const audioPath = useMemo(() => {
+    // Check if the current report has audio
+    if (selectedReport?.audio_url) return selectedReport.audio_url;
+
+    // If not, try to find another report in the same group that has audio
+    if (selectedGroup?.reports) {
+      // Try to find one explicitly marked as FULL or QNA first as they likely have audio
+      const full = selectedGroup.reports.find(
+        (r) =>
+          (r.transcript_type?.toUpperCase() === 'FULL' ||
+            r.title.toUpperCase().includes('FULL') ||
+            r.transcript_type?.toUpperCase() === 'QNA') &&
+          r.audio_url // Ensure it actually has a URL
+      );
+      if (full?.audio_url) return full.audio_url;
+
+      // Fallback to any report that has audio
+      const any = selectedGroup.reports.find((r) => r.audio_url);
+      return any?.audio_url || '';
+    }
+    return '';
+  }, [selectedReport, selectedGroup]);
 
   const { data: audioData, isLoading: isAudioLoading } = useTranscriptAudio(
     audioPath,
-    true
+    !!audioPath
   );
 
   const [playbackRate, setPlaybackRate] = useState(1);
@@ -156,37 +238,49 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     }
   }, [playbackRate]);
 
+  // Fetch content for all reports in the group at once by omitting transcriptId
+  // This assumes the backend endpoint supports fetching by quarter/year/stockId without transcriptId
+  // and returns combined or relevant content.
   const { data: transcriptContentData } = useTranscriptContent(
     ticker,
     selectedReport?.quarter || '',
     selectedReport?.year || 0,
-    !!selectedReport,
-    selectedReport?.id ? Number(selectedReport.id) : undefined,
+    !!selectedGroup, // Enable if group is selected
+    undefined, // Do NOT filter by specific transcript ID to avoid refetching on tab change
     selectedReport?.stock_id || undefined
   );
 
   const summaryContent = useMemo(() => {
     if (transcriptContentData && transcriptContentData.length > 0) {
+      // If we fetched all content, we might need to filter it based on the active tab/report type if the backend returns everything mixed.
+      // However, processTranscriptData seems to handle sections.
+
+      // If the backend returns sections with 'transcript_id', we could filter here.
+      // Assuming processTranscriptData just formats what's given.
+
+      // Filter data relevant to the current active tab (transcript ID)
+      // This requires the CompanyTranscriptSection to have transcript_id or similar field if we fetched mixed data.
+      // If the backend filters by transcriptId when provided, but returns all when not provided:
+
+      let relevantData = transcriptContentData;
+
+      // Check if sections have transcript_id and filter if they do
+      if (relevantData.some((d) => (d as any).transcript_id)) {
+        if (selectedReport?.id) {
+          relevantData = relevantData.filter(
+            (d) =>
+              String((d as any).transcript_id) === String(selectedReport.id)
+          );
+        }
+      }
+
       return processTranscriptData(
-        transcriptContentData,
+        relevantData,
         selectedReport?.title || 'Summary'
       );
     }
     return selectedReport?.summary || [];
   }, [transcriptContentData, selectedReport]);
-
-  // Auto-switch tab based on report type
-  useEffect(() => {
-    const type = selectedReport?.transcript_type?.toUpperCase();
-    if (type === 'QNA' || selectedReport?.title?.toUpperCase().includes('Q&A')) {
-      setActiveTab('full-transcript');
-    } else if (type === 'FULL' || selectedReport?.title?.toUpperCase().includes('FULL TRANSCRIPT')) {
-      // For full transcripts, default to summary tab but allow toggle
-      setActiveTab('summary');
-    } else {
-      setActiveTab('summary');
-    }
-  }, [selectedReport]);
 
   const finalDuration =
     audioDuration ||
@@ -201,7 +295,7 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     if (!audioRef.current) return;
 
     if (isPlaying) {
-      audioRef.current.play().catch((e) => {
+      audioRef.current.play().catch(() => {
         setIsPlaying(false);
       });
     } else {
@@ -213,7 +307,9 @@ const Summary = ({ selectedReport }: SummaryProps) => {
   useEffect(() => {
     if (audioData?.audio_url && audioRef.current) {
       if (isPlaying) {
-        audioRef.current.play().catch(() => { });
+        audioRef.current.play().catch(() => {
+          // Auto-play failed, possibly due to browser policy or user interaction requirements
+        });
       }
     }
   }, [audioData, isPlaying]);
@@ -287,7 +383,9 @@ const Summary = ({ selectedReport }: SummaryProps) => {
         });
 
         // Hide elements marked for print-hidden (e.g. Media Player in Q&A)
-        const hiddenElements = clone.querySelectorAll('[data-print-hidden="true"]');
+        const hiddenElements = clone.querySelectorAll(
+          '[data-print-hidden="true"]'
+        );
         hiddenElements.forEach((el) => {
           if (el instanceof HTMLElement) {
             el.style.display = 'none';
@@ -301,7 +399,7 @@ const Summary = ({ selectedReport }: SummaryProps) => {
 
         // Cleanup
         document.body.removeChild(clone);
-      } catch (error) {
+      } catch {
         // Silently fail or handle UI-wise if needed, but remove console
       }
     }
@@ -325,11 +423,11 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     </Button>
   );
 
-  const handleTabClick = (tab: TabType) => {
-    setActiveTab(tab);
+  const handleTabClick = (tabId: string) => {
+    setActiveTabId(tabId);
   };
 
-  if (!selectedReport) {
+  if (!selectedGroup) {
     return (
       <Box sx={styles.container}>
         <Box sx={styles.emptyState}>
@@ -341,20 +439,31 @@ const Summary = ({ selectedReport }: SummaryProps) => {
     );
   }
 
+  // Determine view mode based on selected report
+  // If Q&A, show TranscriptQA. Otherwise show SummaryContent.
+  const isQnA =
+    selectedReport?.transcript_type === 'QNA' ||
+    selectedReport?.title?.toUpperCase().includes('Q&A');
+  const isPresentation =
+    selectedReport?.transcript_type === 'PRESENTATION' ||
+    selectedReport?.title?.toUpperCase().includes('PRESENTATION');
+  const showSummaryView = !isQnA;
+
   return (
     <Box sx={styles.container}>
       <Tabs
-        activeTab={activeTab}
+        activeTab={activeTabId}
         onTabClick={handleTabClick}
+        tabs={tabs}
         rightContent={downloadButton}
       />
 
-      {activeTab === 'summary' && (
+      {isPresentation && (
         <>
           {/* Only show media player if audio path is present */}
           {audioPath && (
             <MediaPlayer
-              title={selectedReport.title}
+              title={selectedReport?.title || ''}
               isPlaying={isPlaying}
               currentTime={currentTime}
               totalDuration={finalDuration}
@@ -395,12 +504,30 @@ const Summary = ({ selectedReport }: SummaryProps) => {
         </>
       )}
 
-      {activeTab === 'summary' ? (
-        <div ref={printRef} style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          <SummaryContent summary={summaryContent} activeTab={activeTab} />
+      {showSummaryView ? (
+        <div
+          ref={printRef}
+          style={{
+            flex: 1,
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+          }}
+        >
+          <SummaryContent summary={summaryContent} />
         </div>
       ) : (
-        <div ref={printRef} style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <div
+          ref={printRef}
+          style={{
+            flex: 1,
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+          }}
+        >
           <TranscriptQA sections={transcriptContentData || []} />
         </div>
       )}
