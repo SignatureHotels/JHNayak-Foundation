@@ -22,9 +22,12 @@ const MicroPortCard = ({
     onGroupSelect(group);
   };
 
-  // Construct a display title. Since we grouped by quarter/year, we can show that.
-  // Or use the title from the first report if available, but generic is safer.
-  const title = `Q${group.quarter.replace('Q', '')} ${group.year} Earnings`;
+  // Determine the display title. 
+  // If the group contains exactly one report and it's a DOCUMENT type, use its actual title.
+  const isDocument = group.reports.length === 1 && group.reports[0].transcript_type === 'DOCUMENT';
+  const title = isDocument
+    ? group.reports[0].title
+    : `Q${group.quarter.replace('Q', '')} ${group.year} Earnings`;
 
   return (
     <CardLayout

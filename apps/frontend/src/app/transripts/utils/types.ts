@@ -19,6 +19,7 @@ export interface QuarterlyReport {
   currency_code?: string;
   transcript_type?: string;
   stock_id?: number | null;
+  document_url?: string;
 }
 
 export interface QuarterlyReportGroup {

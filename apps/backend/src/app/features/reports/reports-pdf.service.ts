@@ -23,41 +23,67 @@ export class ReportsPdfService {
 
     private get config() {
         return {
-            // Fallback to the reports bucket if not explicitly provided
             bucketName: process.env.REPORTS_S3_BUCKET || 'ef-stocks-reports-dev',
+            transcriptsBucketName: process.env.TRANSCRIPTS_S3_BUCKET || 'ef-stocks-transcripts-dev',
         };
     }
 
     /**
      * Generates a presigned S3 URL for the requested PDF file.
      * This bypasses CloudFront to avoid origin configuration issues.
-     * @param filePath Relative path to the PDF in S3 (e.g., /Monthly/JD/Monthly_Report.pdf)
+     * @param filePath Relative path or full S3 path to the PDF
+     * @param overrideBucket Optional bucket name to use instead of the default
      * @returns Presigned URL object
      */
-    async getSignedPdfUrl(filePath: string): Promise<{ pdf_url: string }> {
+    async getSignedPdfUrl(filePath: string, overrideBucket?: string): Promise<{ pdf_url: string }> {
         try {
-
             // 1. Determine target region
             // HARDCODED to ap-south-1 to avoid PermanentRedirect in production env (us-east-1)
             // The bucket strictly requires the regional endpoint.
             const targetRegion = 'ap-south-1';
-            const { bucketName } = this.config;
+            const { bucketName: defaultBucket, transcriptsBucketName } = this.config;
 
             // 2. Get the appropriate regional client
             const client = this.getS3Client(targetRegion);
 
             // 3. Sanitize path: Remove leading slash if present
-            const cleanPath = filePath.startsWith('/') ? filePath.slice(1) : filePath;
+            let cleanPath = filePath.startsWith('/') ? filePath.slice(1) : filePath;
+            let finalBucket = overrideBucket;
 
-            // 4. Create the S3 Command with response header overrides
+            if (!finalBucket) {
+                // If it's a transcript document, use the transcripts bucket
+                if (cleanPath.includes('earnings_call_documents')) {
+                    finalBucket = transcriptsBucketName;
+                } else {
+                    finalBucket = defaultBucket;
+                }
+            }
+
+            // Handle potential bucket name prefix in the path
+            // e.g. /ef-stocks-reports-dev/Weekly/... or /ef-stocks-something/folder/...
+            const pathSegments = cleanPath.split('/');
+
+            // Heuristic: If the first segment starts with 'ef-stocks-', it's explicitly a bucket name
+            if (pathSegments.length > 1 && pathSegments[0].startsWith('ef-stocks-')) {
+                finalBucket = pathSegments[0];
+                cleanPath = pathSegments.slice(1).join('/');
+            } else if (cleanPath.startsWith(finalBucket + '/')) {
+                // Legacy check for exact bucket match
+                cleanPath = cleanPath.slice(finalBucket.length + 1);
+            }
+
+            // 5. Create the S3 Command with response header overrides
             const command = new GetObjectCommand({
-                Bucket: bucketName,
+                Bucket: finalBucket,
                 Key: cleanPath,
                 ResponseContentType: 'application/pdf',
                 ResponseContentDisposition: 'inline',
             });
 
-            // 5. Generate presigned URL (1 hour expiry)
+            // Log for debugging (will be visible in backend logs)
+            console.log(`[ReportsPdfService] Generating signed URL. Input Path: ${filePath}, Final Bucket: ${finalBucket}, Final Key: ${cleanPath}`);
+
+            // 6. Generate presigned URL (1 hour expiry)
             // The signer will use the client's configured region to build the correct endpoint/signature
             const signedUrl = await getS3SignedUrl(client, command, {
                 expiresIn: 3600,
