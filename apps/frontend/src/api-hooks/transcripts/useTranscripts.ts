@@ -41,3 +41,19 @@ export const useTranscriptAudio = (
         }
     );
 };
+
+export const useTranscriptDocument = (
+    documentPath: string,
+    enabled = false
+) => {
+    const query = transcriptsQueries.document(documentPath);
+    return useApiQuery<{ pdf_url: string }>(
+        query.queryKey,
+        query.queryFn,
+        true,
+        {
+            enabled: !!documentPath && enabled,
+            staleTime: 1000 * 60 * 5,
+        }
+    );
+};

@@ -1,5 +1,5 @@
 import { AxiosInstance } from 'axios';
-import { getTranscripts, getSignedAudioUrl, getTranscriptContent, getMarketIndexes } from './transcripts';
+import { getTranscripts, getSignedAudioUrl, getSignedDocumentUrl, getTranscriptContent, getMarketIndexes } from './transcripts';
 import { TRANSCRIPTS_QUERY_KEYS } from './query-constants';
 
 export const transcriptsQueries = {
@@ -14,6 +14,10 @@ export const transcriptsQueries = {
     audio: (audioPath: string) => ({
         queryKey: TRANSCRIPTS_QUERY_KEYS.AUDIO(audioPath),
         queryFn: (apiClient: AxiosInstance) => getSignedAudioUrl(apiClient, audioPath),
+    }),
+    document: (documentPath: string) => ({
+        queryKey: TRANSCRIPTS_QUERY_KEYS.DOCUMENT(documentPath),
+        queryFn: (apiClient: AxiosInstance) => getSignedDocumentUrl(apiClient, documentPath),
     }),
     content: (ticker: string, quarter: string, year: number, transcriptId?: number, stockId?: number) => ({
         queryKey: TRANSCRIPTS_QUERY_KEYS.CONTENT(ticker, quarter, year, transcriptId, stockId),

@@ -35,6 +35,19 @@ export const getSignedAudioUrl = async (
     return data;
 };
 
+export const getSignedDocumentUrl = async (
+    apiClient: AxiosInstance,
+    documentPath: string
+) => {
+    const { data } = await apiClient.get<{ pdf_url: string }>(
+        `/transcripts/document`,
+        {
+            params: { path: documentPath },
+        }
+    );
+    return data;
+};
+
 export const getTranscriptContent = async (
     apiClient: AxiosInstance,
     ticker: string,

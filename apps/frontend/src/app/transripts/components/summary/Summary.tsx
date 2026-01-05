@@ -18,6 +18,7 @@ import { saveAs } from 'file-saver';
 import {
   useTranscriptAudio,
   useTranscriptContent,
+  useTranscriptDocument,
 } from '../../../../api-hooks/transcripts/useTranscripts';
 
 interface SummaryProps {
@@ -58,73 +59,84 @@ const processTranscriptData = (
 ): SummarySectionType[] => {
   if (!data || data.length === 0) return [];
 
-  return data.flatMap((section) => {
+  // Pass 1: Flatten and clean all sections
+  const allFlattened: SummarySectionType[] = data.flatMap((section) => {
     const content = section.content || '';
+    const sectionTitle = section.section_title || defaultTitle;
 
-    // Check if content uses ====== separators (or ==)
     const separatorRegex = /={2,}/;
     if (separatorRegex.test(content)) {
-      // Split and remove empty entries
       const parts = content
         .split(separatorRegex)
         .map((p) => p.trim())
         .filter(Boolean);
-      const processedSections: SummarySectionType[] = [];
 
-      const currentHeader = section.section_title || defaultTitle;
-
-      // Heuristic parsing: Assume [Header, Body, Header, Body...] pattern
-      // Because splitting "=== HEAD === BODY" gives ["HEAD", "BODY"]
-
+      const processed: SummarySectionType[] = [];
       for (let i = 0; i < parts.length; i++) {
-        const rawPart = parts[i];
-        const part = cleanText(rawPart);
-
+        const part = cleanText(parts[i]);
         if (!part) continue;
 
-        // SKIP if it looks like the main title (redundant)
-        if (
-          part.toUpperCase().includes('EARNINGS CALL') &&
-          part.toUpperCase().includes('SUMMARY')
-        ) {
-          continue;
-        }
-
-        // If it's a short text, assume it's a header
+        // If it looks like a header (short, no newlines)
         if (part.length < 100 && !part.includes('\n')) {
-          // It is a header
-          // Try to look ahead for the body
           if (i + 1 < parts.length) {
-            const body = parts[i + 1];
-            processedSections.push({
+            processed.push({
               heading: part,
-              points: splitPoints(body),
+              points: splitPoints(parts[i + 1]),
             });
             i++; // Consumed body
           } else {
-            // Header at the end? Treat as body or header with no content
-            processedSections.push({ heading: part, points: [] });
+            processed.push({ heading: part, points: [] });
           }
         } else {
-          // It's a body without a preceding header (or strict alteration failed)
-          // Just add it under the current/default section title
-          processedSections.push({
-            heading: currentHeader,
+          processed.push({
+            heading: sectionTitle,
             points: splitPoints(part),
           });
         }
       }
-      return processedSections;
+      return processed;
     }
 
-    // Default cleanup if no separators
-    return [
-      {
-        heading: section.section_title || defaultTitle,
-        points: splitPoints(content),
-      },
-    ];
+    return [{
+      heading: sectionTitle,
+      points: splitPoints(content),
+    }];
   });
+
+  // Pass 2: Merge consecutive sections with same heading and skip duplicates
+  const merged: SummarySectionType[] = [];
+  const seenContent = new Set<string>();
+
+  allFlattened.forEach((section) => {
+    const heading = section.heading.trim();
+    // Normalize content for comparison: combine points, lower case, strip extra whitespace
+    const contentKey = section.points
+      .join(' ')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!contentKey) return;
+
+    // Skip redundant headers that match the default title or common terms
+    const isRedundantHeader =
+      heading.toUpperCase() === defaultTitle.toUpperCase() ||
+      heading.toUpperCase() === 'FULL TRANSCRIPT' ||
+      heading.toUpperCase() === 'TRANSCRIPT';
+
+    // Avoid exact duplicate content segments
+    if (seenContent.has(contentKey)) return;
+    seenContent.add(contentKey);
+
+    const last = merged[merged.length - 1];
+    if (last && last.heading === heading) {
+      last.points.push(...section.points);
+    } else {
+      merged.push({ ...section, heading: isRedundantHeader ? defaultTitle : heading });
+    }
+  });
+
+  return merged;
 };
 
 const Summary = ({ selectedGroup }: SummaryProps) => {
@@ -144,6 +156,7 @@ const Summary = ({ selectedGroup }: SummaryProps) => {
         const type = r.transcript_type?.toUpperCase() || '';
         const title = r.title.toUpperCase();
         if (type === 'PRESENTATION' || title.includes('PRESENTATION')) return 1;
+        if (type === 'DOCUMENT' || title.includes('DOCUMENT')) return 1.5;
         if (type === 'QNA' || title.includes('Q&A')) return 2;
         if (type === 'FULL' || title.includes('FULL TRANSCRIPT')) return 3;
 
@@ -165,6 +178,8 @@ const Summary = ({ selectedGroup }: SummaryProps) => {
         if (label === 'Presentation') label = 'Full Transcript';
       } else if (type === 'QNA' || title.includes('Q&A')) {
         label = COMPONENT_LABELS.QA || 'Q&A';
+      } else if (type === 'DOCUMENT' || title.includes('DOCUMENT')) {
+        label = report.title || 'Document';
       }
 
       return {
@@ -230,6 +245,17 @@ const Summary = ({ selectedGroup }: SummaryProps) => {
     audioPath,
     !!audioPath
   );
+
+  // Document State
+  const documentPath = useMemo(() => {
+    if (selectedReport?.transcript_type === 'DOCUMENT') {
+      return selectedReport.document_url || '';
+    }
+    return '';
+  }, [selectedReport]);
+
+  const { data: documentData, isLoading: isDocumentLoading } =
+    useTranscriptDocument(documentPath, !!documentPath);
 
   const [playbackRate, setPlaybackRate] = useState(1);
   useEffect(() => {
@@ -449,16 +475,20 @@ const Summary = ({ selectedGroup }: SummaryProps) => {
     selectedReport?.title?.toUpperCase().includes('PRESENTATION');
   const showSummaryView = !isQnA;
 
+  const isDocumentType = selectedReport?.transcript_type === 'DOCUMENT';
+
   return (
     <Box sx={styles.container}>
-      <Tabs
-        activeTab={activeTabId}
-        onTabClick={handleTabClick}
-        tabs={tabs}
-        rightContent={downloadButton}
-      />
+      {!isDocumentType && (
+        <Tabs
+          activeTab={activeTabId}
+          onTabClick={handleTabClick}
+          tabs={tabs}
+          rightContent={downloadButton}
+        />
+      )}
 
-      {isPresentation && (
+      {isPresentation && !isDocumentType && (
         <>
           {/* Only show media player if audio path is present */}
           {audioPath && (
@@ -504,7 +534,31 @@ const Summary = ({ selectedGroup }: SummaryProps) => {
         </>
       )}
 
-      {showSummaryView ? (
+      {isDocumentType ? (
+        <Box sx={{ flex: 1, width: '100%', height: '100%', borderRadius: 1, overflow: 'hidden' }}>
+          {documentData?.pdf_url ? (
+            <Box
+              component="iframe"
+              src={documentData.pdf_url}
+              sx={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                backgroundColor: 'white',
+              }}
+              title={selectedReport?.title || 'Document Viewer'}
+            />
+          ) : (
+            <Box sx={{ p: 4, textAlign: 'center' }}>
+              {isDocumentLoading ? (
+                <Typography color="textSecondary">Loading document...</Typography>
+              ) : (
+                <Typography color="error">Failed to load document PDF</Typography>
+              )}
+            </Box>
+          )}
+        </Box>
+      ) : showSummaryView ? (
         <div
           ref={printRef}
           style={{

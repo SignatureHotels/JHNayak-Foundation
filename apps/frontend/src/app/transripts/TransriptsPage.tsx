@@ -48,10 +48,10 @@ const TransriptsPage = () => {
         title: t.title || '',
         date: t.call_date
           ? new Date(t.call_date).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            })
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          })
           : '',
         duration: t.duration ? t.duration.substring(3, 8) : '00:00',
         audio_url: t.audio_url,
@@ -61,9 +61,12 @@ const TransriptsPage = () => {
         stock_price: stockDetails?.last_price_local_curr?.toString() || '',
         transcript_type: t.transcript_type,
         stock_id: t.stock_id,
+        document_url: t.document_url,
       };
 
-      const groupKey = `${t.fiscal_year}-${t.quarter}`;
+      const groupKey = t.transcript_type === 'DOCUMENT'
+        ? `DOC-${t.transcript_id}`
+        : `${t.fiscal_year}-${t.quarter}`;
 
       if (!groupedMap[groupKey]) {
         groupedMap[groupKey] = {
