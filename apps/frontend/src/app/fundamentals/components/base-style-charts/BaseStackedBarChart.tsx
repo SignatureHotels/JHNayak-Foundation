@@ -62,7 +62,7 @@ const BaseStackedBarChart = ({
   const { divisor, unit } = determineUnit(
     Math.max(Math.abs(yMin), Math.abs(yMax))
   );
-  const symbol = getCurrencySymbol(currencyCode);
+  const symbol = currencyCode === '' ? '' : getCurrencySymbol(currencyCode);
 
   const formatWithUnit = (value: number, decimals = 2): string => {
     const scaled = value / divisor;

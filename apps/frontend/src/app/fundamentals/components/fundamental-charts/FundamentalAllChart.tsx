@@ -53,11 +53,8 @@ import {
   StocksFreeCashFlowMetricType,
   StocksPriceToEarningMetricType,
 } from '@ef-workspace/shared-utility';
-import {
-  transformHistoricalEodToFundamentalChart
-} from '../../utils/historical-eod-transform';
+import { transformHistoricalEodToFundamentalChart } from '../../utils/historical-eod-transform';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-
 
 export type ChartType =
   | 'price'
@@ -86,11 +83,11 @@ interface ChartConfig {
   label: string;
   baseType: ChartBaseType;
   defaultData:
-  | PriceChartData
-  | BarChartData
-  | GroupedBarChartData
-  | StackedBarChartData
-  | RevenueBySegmentData;
+    | PriceChartData
+    | BarChartData
+    | GroupedBarChartData
+    | StackedBarChartData
+    | RevenueBySegmentData;
   color?: string;
   cashColor?: string;
   debtColor?: string;
@@ -245,11 +242,11 @@ interface FundamentalChartProps {
   chartType: ChartType;
   selectedPeriod: FilterPeriod;
   data?:
-  | PriceChartData
-  | BarChartData
-  | GroupedBarChartData
-  | StackedBarChartData
-  | RevenueBySegmentData;
+    | PriceChartData
+    | BarChartData
+    | GroupedBarChartData
+    | StackedBarChartData
+    | RevenueBySegmentData;
   year?: number;
   ratioMetric?: string;
   freeCashFlowMetric?: StocksFreeCashFlowMetricType;
@@ -277,9 +274,7 @@ const FundamentalChart = ({
     ref: valuationRef,
   } = useStocksValuationTrendAnalysis(stockId, chartType === 'valuation');
 
-  const {
-    ref: priceRef,
-  } = useStocksPriceTrendAnalysis(stockId, false);
+  const { ref: priceRef } = useStocksPriceTrendAnalysis(stockId, false);
 
   // Fetch latest price data for header values (current price and percentage change)
   const {
@@ -380,14 +375,12 @@ const FundamentalChart = ({
   }, [chartType, valuationApiData, selectedPeriod]);
 
   // Fetch Historical EOD data for Price Chart
-  const {
-    data: historicalPriceBySymbol,
-    isLoading: isLoadingHistoricalPrice,
-  } = useHistoricalPriceEod(
-    ticker ? [ticker] : [],
-    3650, // Fetch ~10 years to support "5 Years" filter
-    chartType === 'price' && !!ticker
-  );
+  const { data: historicalPriceBySymbol, isLoading: isLoadingHistoricalPrice } =
+    useHistoricalPriceEod(
+      ticker ? [ticker] : [],
+      3650, // Fetch ~10 years to support "5 Years" filter
+      chartType === 'price' && !!ticker
+    );
 
   // Transform price API data to chart format
   const priceChartData = useMemo(() => {
@@ -403,7 +396,8 @@ const FundamentalChart = ({
         return {
           ...transformedData,
           currentPrice:
-            priceDataLatest.closing_price_local_curr || transformedData.currentPrice,
+            priceDataLatest.closing_price_local_curr ||
+            transformedData.currentPrice,
           priceChange:
             priceDataLatest.day_price_change_pct || transformedData.priceChange,
         };
@@ -412,7 +406,7 @@ const FundamentalChart = ({
       return transformedData;
     }
 
-    // Fallback to old API logic if new one fails or during transition? 
+    // Fallback to old API logic if new one fails or during transition?
     // Commented out to enforce switch.
     /*
     if (chartType === 'price' && priceApiData) {
@@ -426,7 +420,13 @@ const FundamentalChart = ({
     */
 
     return null;
-  }, [chartType, historicalPriceBySymbol, ticker, selectedPeriod, priceDataLatest]);
+  }, [
+    chartType,
+    historicalPriceBySymbol,
+    ticker,
+    selectedPeriod,
+    priceDataLatest,
+  ]);
 
   // Transform net income API data to chart format
   const netIncomeChartData = useMemo(() => {
@@ -629,80 +629,80 @@ const FundamentalChart = ({
     rawData = valuationChartData
       ? (valuationChartData as PriceChartData)
       : isLoadingValuation
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'price') {
     rawData = priceChartData
       ? (priceChartData as PriceChartData)
       : isLoadingHistoricalPrice || isLoadingPriceLatest
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'income') {
     rawData = netIncomeChartData
       ? (netIncomeChartData as BarChartData)
       : isLoadingNetIncome
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'eps') {
     rawData = epsChartData
       ? (epsChartData as PriceChartData)
       : isLoadingEps
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'revenue') {
     rawData = revenueChartData
       ? (revenueChartData as BarChartData)
       : isLoadingRevenue
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'ebidta') {
     rawData = ebitdaChartData
       ? (ebitdaChartData as BarChartData)
       : isLoadingEbitda
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'returnCapital') {
     rawData = returnOfCapitalChartData
       ? (returnOfCapitalChartData as GroupedBarChartData)
       : isLoadingReturnOfCapital
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'share') {
     rawData = sharesOutstandingChartData
       ? (sharesOutstandingChartData as GroupedBarChartData)
       : isLoadingSharesOutstanding
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'cashDepth') {
     rawData = cashDebtChartData
       ? (cashDebtChartData as StackedBarChartData)
       : isLoadingCashDebt
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'ratio') {
     rawData = ratiosChartData
       ? (ratiosChartData as GroupedBarChartData)
       : isLoadingRatios
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'freeCashFlow') {
     rawData = freeCashFlowChartData
       ? (freeCashFlowChartData as BarChartData)
       : isLoadingFreeCashFlow
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'priceToEarning') {
     rawData = priceToEarningChartData
       ? (priceToEarningChartData as PriceChartData)
       : isLoadingPriceToEarning
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (chartType === 'dividend') {
     rawData = dividendChartData
       ? (dividendChartData as PriceChartData)
       : isLoadingDividend
-        ? config.defaultData
-        : config.defaultData;
+      ? config.defaultData
+      : config.defaultData;
   } else if (!rawData) {
     rawData = config.defaultData;
   }
@@ -717,42 +717,42 @@ const FundamentalChart = ({
         (chartType === 'eps' && epsChartData && year) ||
         (chartType === 'dividend' && dividendChartData && year) ||
         (chartType === 'priceToEarning' && priceToEarningChartData && year)
-        ? filterChartDataByYearRange(rawData as PriceChartData, year)
-        : (chartType === 'revenue' && revenueChartData && year) ||
-          (chartType === 'ebidta' && ebitdaChartData && year) ||
-          (chartType === 'income' && netIncomeChartData && year) ||
-          (chartType === 'freeCashFlow' && freeCashFlowChartData && year)
-          ? filterBarChartDataByYearRange(rawData as BarChartData, year)
-          : (chartType === 'returnCapital' && returnOfCapitalChartData && year) ||
-            (chartType === 'share' && sharesOutstandingChartData && year)
-            ? filterGroupedBarChartDataByYearRange(
-              rawData as GroupedBarChartData,
-              year
-            )
-            : chartType === 'cashDepth' && cashDebtChartData && year
-              ? filterStackedBarChartDataByYearRange(
-                rawData as StackedBarChartData,
-                year
-              )
-              : chartType === 'ratio' && ratiosChartData
-                ? rawData
-                : (chartType === 'valuation' && valuationChartData) ||
-                  (chartType === 'price' && priceChartData) ||
-                  (chartType === 'income' && netIncomeChartData) ||
-                  (chartType === 'eps' && epsChartData) ||
-                  (chartType === 'revenue' && revenueChartData) ||
-                  (chartType === 'ebidta' && ebitdaChartData) ||
-                  (chartType === 'returnCapital' && returnOfCapitalChartData) ||
-                  (chartType === 'share' && sharesOutstandingChartData) ||
-                  (chartType === 'cashDepth' && cashDebtChartData) ||
-                  (chartType === 'ratio' && ratiosChartData) ||
-                  (chartType === 'priceToEarning' && priceToEarningChartData) ||
-                  (chartType === 'freeCashFlow' && freeCashFlowChartData) ||
-                  (chartType === 'dividend' && dividendChartData)
-                  ? rawData
-                  : year && 'years' in rawData && rawData.years?.[year]
-                    ? { ...rawData, chartData: rawData.years[year] }
-                    : rawData;
+      ? filterChartDataByYearRange(rawData as PriceChartData, year)
+      : (chartType === 'revenue' && revenueChartData && year) ||
+        (chartType === 'ebidta' && ebitdaChartData && year) ||
+        (chartType === 'income' && netIncomeChartData && year) ||
+        (chartType === 'freeCashFlow' && freeCashFlowChartData && year)
+      ? filterBarChartDataByYearRange(rawData as BarChartData, year)
+      : (chartType === 'returnCapital' && returnOfCapitalChartData && year) ||
+        (chartType === 'share' && sharesOutstandingChartData && year)
+      ? filterGroupedBarChartDataByYearRange(
+          rawData as GroupedBarChartData,
+          year
+        )
+      : chartType === 'cashDepth' && cashDebtChartData && year
+      ? filterStackedBarChartDataByYearRange(
+          rawData as StackedBarChartData,
+          year
+        )
+      : chartType === 'ratio' && ratiosChartData
+      ? rawData
+      : (chartType === 'valuation' && valuationChartData) ||
+        (chartType === 'price' && priceChartData) ||
+        (chartType === 'income' && netIncomeChartData) ||
+        (chartType === 'eps' && epsChartData) ||
+        (chartType === 'revenue' && revenueChartData) ||
+        (chartType === 'ebidta' && ebitdaChartData) ||
+        (chartType === 'returnCapital' && returnOfCapitalChartData) ||
+        (chartType === 'share' && sharesOutstandingChartData) ||
+        (chartType === 'cashDepth' && cashDebtChartData) ||
+        (chartType === 'ratio' && ratiosChartData) ||
+        (chartType === 'priceToEarning' && priceToEarningChartData) ||
+        (chartType === 'freeCashFlow' && freeCashFlowChartData) ||
+        (chartType === 'dividend' && dividendChartData)
+      ? rawData
+      : year && 'years' in rawData && rawData.years?.[year]
+      ? { ...rawData, chartData: rawData.years[year] }
+      : rawData;
 
   // Render the appropriate base chart component
   const chartNode = (() => {
@@ -763,14 +763,37 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as PriceChartData}
             color={config.color}
-            currencyCode={currencyCode}
+            currencyCode={
+              ['ratio', 'priceToEarning', 'returnCapital', 'share'].includes(
+                chartType
+              )
+                ? ''
+                : currencyCode
+            }
             yAxisDecimals={
-              chartType === 'eps' ? 1 : chartType === 'priceToEarning' || chartType === 'dividend' || chartType === 'valuation' ? 2 : 0
+              chartType === 'eps'
+                ? 1
+                : chartType === 'priceToEarning' ||
+                  chartType === 'dividend' ||
+                  chartType === 'valuation'
+                ? 2
+                : 0
             }
             showHeaderValues={chartType === 'price'}
-            forceAllXAxisTicks={['price', 'priceToEarning', 'eps', 'dividend'].includes(chartType)}
-            xAxisLabelInterval={chartType === 'price' && selectedPeriod === 'Quarterly' ? 2 : 1}
-            xAxisLabelRotation={['price', 'priceToEarning', 'eps', 'dividend'].includes(chartType) ? -45 : 0}
+            forceAllXAxisTicks={[
+              'price',
+              'priceToEarning',
+              'eps',
+              'dividend',
+            ].includes(chartType)}
+            xAxisLabelInterval={
+              chartType === 'price' && selectedPeriod === 'Quarterly' ? 2 : 1
+            }
+            xAxisLabelRotation={
+              ['price', 'priceToEarning', 'eps', 'dividend'].includes(chartType)
+                ? -45
+                : 0
+            }
           />
         );
       case 'bar':
@@ -779,7 +802,13 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as BarChartData}
             color={config.color}
-            currencyCode={currencyCode}
+            currencyCode={
+              ['ratio', 'priceToEarning', 'returnCapital', 'share'].includes(
+                chartType
+              )
+                ? ''
+                : currencyCode
+            }
             yAxisDecimals={
               chartType === 'revenue' && selectedPeriod === 'Annually' ? 1 : 0
             }
@@ -792,7 +821,13 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as GroupedBarChartData}
             color={config.color}
-            currencyCode={currencyCode}
+            currencyCode={
+              ['ratio', 'priceToEarning', 'returnCapital', 'share'].includes(
+                chartType
+              )
+                ? ''
+                : currencyCode
+            }
             showHeaderValues={false}
           />
         );
@@ -801,7 +836,13 @@ const FundamentalChart = ({
           <BaseStackedBarChart
             title={config.label}
             data={finalChartData as StackedBarChartData}
-            currencyCode={currencyCode}
+            currencyCode={
+              ['ratio', 'priceToEarning', 'returnCapital', 'share'].includes(
+                chartType
+              )
+                ? ''
+                : currencyCode
+            }
             cashColor={config.cashColor}
             debtColor={config.debtColor}
           />

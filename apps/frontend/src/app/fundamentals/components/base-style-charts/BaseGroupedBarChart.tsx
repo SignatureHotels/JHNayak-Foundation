@@ -35,7 +35,7 @@ const BaseGroupedBarChart = ({
     10
   );
 
-  const maxBars = Math.max(...chartData.map((d) => d.values.length));
+  const maxBars = Math.max(...chartData.map((d) => d.values?.length));
 
   // Calculate dynamic Y-axis range based on all values (including negative)
   const allValues = chartData
@@ -47,7 +47,7 @@ const BaseGroupedBarChart = ({
   let yAxisMin = -10;
   let yAxisMax = 10;
 
-  if (allValues.length > 0) {
+  if (allValues?.length > 0) {
     const minValue = Math.min(...allValues);
     const maxValue = Math.max(...allValues);
 
@@ -77,7 +77,7 @@ const BaseGroupedBarChart = ({
   const { divisor, unit } = determineUnit(
     Math.max(Math.abs(yAxisMin), Math.abs(yAxisMax))
   );
-  const symbol = getCurrencySymbol(currencyCode);
+  const symbol = currencyCode === '' ? '' : getCurrencySymbol(currencyCode);
 
   const formatWithUnit = (value: number, decimals = 3): string => {
     const scaled = value / divisor;
@@ -101,7 +101,7 @@ const BaseGroupedBarChart = ({
   // Transform data for grouped bars
   const transformedData = chartData.map((d) => {
     const obj: Record<string, string | number> = { quarter: d.quarter };
-    d.values.forEach((val, idx) => {
+    d.values?.forEach((val, idx) => {
       obj[`value${idx}`] = val;
       obj[`label${idx}`] = d.labels?.[idx] ?? '';
     });
