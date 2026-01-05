@@ -67,7 +67,7 @@ const BaseBarCharts = ({
 
   // Use the maximum value to determine the unit for all labels
   const { divisor, unit } = determineUnit(yAxisMax);
-  const symbol = getCurrencySymbol(currencyCode);
+  const symbol = currencyCode === '' ? '' : getCurrencySymbol(currencyCode);
 
   // Create Y-axis formatter that uses the determined unit
   const formatYAxisLabel = (value: number): string => {
@@ -171,7 +171,9 @@ const BaseBarCharts = ({
             <Typography
               variant="body2"
               sx={
-                valueChange >= 0 ? styles.valueChange : styles.valueChangeNegative
+                valueChange >= 0
+                  ? styles.valueChange
+                  : styles.valueChangeNegative
               }
             >
               {formatPercentageChange(valueChange, 1)}
