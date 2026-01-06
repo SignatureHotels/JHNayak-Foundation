@@ -5,6 +5,7 @@ export interface WordCloudWord {
   fontSize?: number; // Optional: direct font size in pixels for unique sizing
   weight: number; // For sorting/ordering
   color: 'white' | 'green' | 'red' | 'lightBlue' | 'warning' | 'textSecondary';
+  sample_messages?: any[];
 }
 
 export const wordCloudData: WordCloudWord[] = [

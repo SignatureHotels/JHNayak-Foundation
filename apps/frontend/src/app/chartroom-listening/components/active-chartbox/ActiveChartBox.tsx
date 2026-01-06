@@ -8,6 +8,7 @@ import {
   Button,
   CircularProgress,
   Typography,
+  LinearProgress,
 } from '@mui/material';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
@@ -41,6 +42,8 @@ interface ActiveChartBoxProps {
   dateRange: { start: Date | null; end: Date | null };
   onDateRangeChange: (range: { start: Date | null; end: Date | null }) => void;
   timeFilter: string;
+  overrideMessages?: ChatroomStocksChatSentiments[] | null;
+  onClearOverrideMessages?: () => void;
 }
 
 const ActiveChartBox = ({
@@ -55,6 +58,8 @@ const ActiveChartBox = ({
   dateRange,
   onDateRangeChange,
   timeFilter,
+  overrideMessages,
+  onClearOverrideMessages
 }: ActiveChartBoxProps) => {
   const styles = useActiveChartBoxStyles();
 
@@ -126,9 +131,10 @@ const ActiveChartBox = ({
     influencers: activeFilters.influencers,
     countries: activeFilters.countries,
     sentiment: reactionFilter !== 'all' ? reactionFilter : undefined,
-  } : undefined, [activeFilters, reactionFilter]);
+    engagement: (barFilterType === 'likes' || barFilterType === 'dislikes') ? barFilterType : undefined,
+  } : undefined, [activeFilters, reactionFilter, barFilterType]);
 
-  const { data: filteredApiData, isLoading: isFilteredLoading } = useFilteredSentiment(
+  const { data: filteredApiData, isLoading: isFilteredLoading, isFetching } = useFilteredSentiment(
     stockId,
     dates,
     apiFilters,
@@ -174,6 +180,11 @@ const ActiveChartBox = ({
 
   // Optimize: Memoize base messages separately from filtering
   const baseMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
+    // 0. Override messages (e.g. from Word Cloud selection)
+    if (overrideMessages && overrideMessages.length > 0) {
+      return overrideMessages;
+    }
+
     // If we have filtered API data (from date range or sidebar filters), use it
     if (filteredApiData && filteredApiData.date_results) {
       const items: ChatroomStocksChatSentiments[] = [];
@@ -209,12 +220,12 @@ const ActiveChartBox = ({
         source_name: msg.source,
         count_likes: msg.likes_count,
         count_dislikes: msg.dislikes_count,
-        count_shares: msg.shares_count || 0
+        count_shares: 0
       } as ChatroomStocksChatSentiments));
     }
 
     return [];
-  }, [filteredApiData, newsChatData, stockId, apiFilters]);
+  }, [filteredApiData, newsChatData, stockId, apiFilters, overrideMessages]);
 
   const displayedMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
     let items = [...baseMessages];
@@ -333,6 +344,11 @@ const ActiveChartBox = ({
 
     if (!isAnyFilterActive) return newsChatTotal;
 
+    // If override messages (Word Cloud) are active, use their count
+    if (overrideMessages && overrideMessages.length > 0) {
+      return overrideMessages.length;
+    }
+
     // If specific bar (date) is selected, use the filtered messages count directly
     if (barFilterDate) {
       return displayedMessages.length;
@@ -378,12 +394,17 @@ const ActiveChartBox = ({
         onSelectFilter={handleFilterSelect}
         isBarFilterActive={!!(barFilterDate && barFilterType)}
         onClearBarFilter={onClearBarFilter}
+        isOverrideActive={!!(overrideMessages && overrideMessages.length > 0)}
+        onClearOverrideMessages={onClearOverrideMessages}
       />
 
       <Box
         ref={parentRef}
         sx={{ ...styles.contentContainer, minHeight: '400px' }}
       >
+        {isFetching && !isLoadingFinal && (
+          <LinearProgress sx={{ width: '100%', position: 'absolute', top: 0, zIndex: 1 }} />
+        )}
         {isLoadingFinal ? (
           <Box sx={styles.loadingWrapper}>
             <CircularProgress

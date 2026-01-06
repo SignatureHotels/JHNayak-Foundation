@@ -11,6 +11,7 @@ interface AIChatBotContentProps {
     isLoading: boolean;
     onSend: (message: string) => void;
     ticker: string;
+    stockId: number;
 }
 
 const AIChatBotContent = ({
@@ -18,13 +19,16 @@ const AIChatBotContent = ({
     isLoading,
     onSend,
     ticker,
+    stockId,
 }: AIChatBotContentProps) => {
     const styles = useAIChartBotStyles();
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     // Auto-scroll to bottom when new messages arrive
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        if (messages.length > 0 || isLoading) {
+            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }
     }, [messages, isLoading]);
 
     const suggestedQuestions = [
@@ -99,8 +103,8 @@ const AIChatBotContent = ({
                         </Box>
                     </Box>
                 )}
-                {messages.map((message) => (
-                    <AIChartBotMessage key={message.id} message={message} />
+                {messages.map((msg) => (
+                    <AIChartBotMessage key={msg.id} message={msg} stockId={stockId} />
                 ))}
                 {isLoading && (
                     <AIChartBotMessage

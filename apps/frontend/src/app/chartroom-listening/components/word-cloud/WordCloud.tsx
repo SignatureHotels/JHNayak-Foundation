@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Box } from '@mui/material';
+import { Box, LinearProgress } from '@mui/material';
 import WordCloudHeader from './WordCloudHeader';
 import WordCloudContent from './WordCloudContent';
 import { useWordCloudStyles } from './WordCloud.styles';
@@ -20,7 +20,7 @@ interface WordCloudProps {
   barFilterDate?: Date | null;
   barFilterType?: 'likes' | 'dislikes' | 'all' | null;
   customDateRange?: { start: Date | null; end: Date | null };
-  onWordClick?: (word: string) => void;
+  onWordClick?: (word: WordCloudWord) => void;
 }
 
 const WordCloud = ({
@@ -82,11 +82,13 @@ const WordCloud = ({
   const {
     data: filteredApiData,
     isLoading,
+    isFetching,
   } = useFilteredSentiment(
     stockId,
     dates,
     apiFilters,
-    false
+    true,
+    true
   );
 
   const wordCloudData = filteredApiData?.wordcloud || [];
@@ -118,6 +120,7 @@ const WordCloud = ({
       // Safe mapping
       let text = 'Unknown';
       let weight = 0;
+      let sample_messages: any[] = [];
 
       if (typeof item === 'string') {
         text = item;
@@ -127,13 +130,15 @@ const WordCloud = ({
       } else {
         text = item.text || item.keyword || item.word || 'Unknown';
         weight = typeof item.weight === 'number' ? item.weight : (item.count || 0);
+        sample_messages = item.sample_messages || [];
       }
 
       return {
         id: String(index),
         text: text,
         weight: weight,
-        originalText: text
+        originalText: text,
+        sample_messages // Pass sample messages
       };
     })
       .sort((a, b) => b.weight - a.weight) // Sort by weight first to determine rank-based size
@@ -177,6 +182,7 @@ const WordCloud = ({
     <Box>
       <Box sx={styles.container}>
         <WordCloudHeader onCopy={handleCopy} />
+        {isFetching && !isLoading && <LinearProgress sx={{ width: '100%', mb: 1 }} />}
         {isLoading ? (
           <Box sx={styles.loadingContainer}>Loading word cloud...</Box>
         ) : wordCloudWords.length === 0 ? (

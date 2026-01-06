@@ -1,5 +1,5 @@
 import { useState, lazy, Suspense } from 'react';
-import React from 'react';
+
 import { Box, IconButton, CircularProgress } from '@mui/material';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';

@@ -210,8 +210,7 @@ export class ChatroomListeningService {
           message_time, 
           source, 
           likes_count, 
-          dislikes_count, 
-          shares_count 
+          dislikes_count 
         FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_CHAT
       )} 
@@ -298,7 +297,8 @@ export class ChatroomListeningService {
     stockId: number,
     dates: string[],
     filters?: any,
-    includeMessages?: boolean
+    includeMessages?: boolean,
+    includeKeywordSamples?: boolean
   ): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
@@ -314,6 +314,7 @@ export class ChatroomListeningService {
           dates: dates,
           filters: filters,
           include_messages: includeMessages,
+          include_keyword_samples: includeKeywordSamples,
         }
       );
       return response.data;
@@ -336,6 +337,53 @@ export class ChatroomListeningService {
         }
       );
       return response.data;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async searchStockComments(stockId: number, text: string, topK: number = 20): Promise<any> {
+    const baseUrl = process.env.CHATROOM_API_BASE_URL;
+    if (!baseUrl) {
+      throw new Error('CHATROOM_API_BASE_URL is not defined');
+    }
+
+    try {
+      const response = await this.httpService.axiosRef.post(
+        `${baseUrl}/stock-comments/search`,
+        {
+          stock_id: stockId,
+          text: text,
+          top_k: topK
+        }
+      );
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async downloadStockCommentsCsv(filename: string): Promise<any> {
+    const baseUrl = process.env.CHATROOM_API_BASE_URL;
+    if (!baseUrl) {
+      throw new Error('CHATROOM_API_BASE_URL is not defined');
+    }
+
+    // Sanitize filename to prevent directory traversal
+    const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '');
+
+    try {
+      // We need to return the stream or blob depending on how the controller handles it.
+      // For simplicity, we'll fetch it as arraybuffer and return, letting controller handle headers.
+      // Ideally, stream is better for large files.
+      // Keeping it simple as per download/csv pattern.
+      const response = await this.httpService.axiosRef.get(
+        `${baseUrl}/stock-comments/download/${safeFilename}`,
+        {
+          responseType: 'arraybuffer'
+        }
+      );
+      return response;
     } catch (error) {
       throw error;
     }

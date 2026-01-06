@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Box, Typography, CircularProgress } from '@mui/material';
+import { Box, Typography, CircularProgress, LinearProgress } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import { themeColors } from '../../../../theme/palette';
 import { useSentimentChartStyles } from './SentimentScore.styles';
@@ -67,6 +67,7 @@ const SentimentChart = ({
     sentimentRange,
     priceRange,
     isLoading,
+    isFetching,
     filteredChatMessages,
     startDate,
     endDate,
@@ -180,6 +181,9 @@ const SentimentChart = ({
   return (
     <Box sx={styles.container}>
       <Box sx={styles.getChartContainerAnimated(isAnimating)}>
+        {isFetching && !isLoading && (
+          <LinearProgress sx={{ width: '100%', position: 'absolute', top: 0, zIndex: 1 }} />
+        )}
         <style>{`${styles.chartStyles}`}</style>
         <Box sx={{ position: 'relative', width: '100%', height: '100%' }}>
           <ReactECharts

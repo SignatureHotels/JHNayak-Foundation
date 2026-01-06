@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Param, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ChatroomListeningService } from './chatroom-listening.service';
 import {
   StocksChatroomFilters,
@@ -26,13 +27,15 @@ export class ChatroomListeningController {
       dates: string[];
       filters?: any;
       include_messages?: boolean;
+      include_keyword_samples?: boolean;
     }
   ): Promise<any> {
     return this.chatroomListeningService.getFilteredSentiment(
       body.stock_id,
       body.dates,
       body.filters,
-      body.include_messages
+      body.include_messages,
+      body.include_keyword_samples
     );
   }
 
@@ -124,5 +127,31 @@ export class ChatroomListeningController {
     @Param('stockId') stockId: number
   ): Promise<StocksSentimentLatest[]> {
     return this.chatroomListeningService.getStocksSentimentLatest(stockId);
+  }
+
+  @Post('stock-comments/search')
+  async searchStockComments(
+    @Body() body: { stock_id: number; text: string; top_k?: number }
+  ): Promise<any> {
+    return this.chatroomListeningService.searchStockComments(
+      body.stock_id,
+      body.text,
+      body.top_k
+    );
+  }
+
+  @Get('stock-comments/download/:filename')
+  async downloadStockCommentsCsv(
+    @Param('filename') filename: string,
+    @Res() res: Response
+  ): Promise<void> {
+    const result = await this.chatroomListeningService.downloadStockCommentsCsv(filename);
+
+    res.set({
+      'Content-Type': 'text/csv',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    });
+
+    res.send(result.data);
   }
 }

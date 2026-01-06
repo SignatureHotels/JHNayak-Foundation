@@ -3,6 +3,8 @@ export interface ChatMessage {
   sender: 'user' | 'ai';
   text: string;
   timestamp: string;
+  relatedComments?: any[]; // Using any[] to match existing usage, ideally should be typed
+  csvDownloadLink?: string;
 }
 
 export const chatMessages: ChatMessage[] = [

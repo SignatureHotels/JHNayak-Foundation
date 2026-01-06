@@ -125,6 +125,7 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
         time: new Date(e.event_time as string),
         label: e.event_description || 'Event',
         description: e.event_description || '',
+        source: e.event_source,
       }))
       .filter((e) => e.time.getTime() >= startTs)
       .sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -134,6 +135,7 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
       time: Date;
       label: string;
       description: string;
+      source?: string;
       count: number;
       events: typeof rawEvents;
     }[] = [];
@@ -152,6 +154,7 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
           time: ev.time,
           label: ev.label,
           description: ev.description,
+          source: ev.source,
           count: 1,
           events: [ev],
         });
@@ -160,6 +163,20 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
 
     return grouped;
   }, [events, startDateIso]);
+
+  const onChartClick = (params: any) => {
+    if (params.componentType === 'series' && params.seriesName === 'Events') {
+      const data = params.data;
+      if (data && data.source) {
+        window.open(data.source, '_blank', 'noopener,noreferrer');
+      } else if (data && data.events && data.events.length > 0) {
+        // If grouped and clicked, try opening the first one or handle appropriately
+        // For now, we open the first one if the group specifically doesn't have a single source set
+        const firstSource = data.events[0].source;
+        if (firstSource) window.open(firstSource, '_blank', 'noopener,noreferrer');
+      }
+    }
+  };
 
   const chartOptions: EChartsOption = useMemo(() => {
     if (pricePoints.length === 0) return {};
@@ -194,6 +211,7 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
         textStyle: { color: themeColors.white },
         confine: false,
         appendToBody: true,
+        enterable: true, // Allow mouse to enter tooltip
         extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; backdrop-filter: blur(4px); max-width: 320px; white-space: normal; z-index: 9999;',
         formatter: (params: any) => {
           if (!Array.isArray(params)) return '';
@@ -212,11 +230,20 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
 
               if (data.events && data.events.length > 0) {
                 data.events.forEach((e: any) => {
-                  html += `<div style="margin-top:2px;color:#ddd;font-size:11px;">• ${e.label}</div>`;
+                  html += `<div style="margin-top:4px;color:#ddd;font-size:11px;">
+                    <div style="font-weight:600;margin-bottom:1px;">• ${e.label}</div>
+                    ${e.source ? `<a href="${e.source}" target="_blank" style="color:${ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR};text-decoration:underline;cursor:pointer;">Read Source</a>` : ''}
+                  </div>`;
                 });
               } else {
-                html += `<div style="margin-top:2px;color:#ddd;font-size:11px;">• ${data.label}</div>`;
+                html += `<div style="margin-top:4px;color:#ddd;font-size:11px;">
+                  <div>• ${data.label}</div>
+                  ${data.source ? `<a href="${data.source}" target="_blank" style="color:${ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR};text-decoration:underline;cursor:pointer;">Read Source</a>` : ''}
+                </div>`;
               }
+
+              // Note about clicking the dot
+              html += `<div style="margin-top:6px;font-size:10px;color:#aaa;font-style:italic;">(Click dot to open source)</div>`;
             }
           });
           return html;
@@ -277,6 +304,18 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
           itemStyle: {
             color: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
             opacity: 0.9,
+            // Add a border or slightly different style on hover to indicate interactiveness?
+            borderColor: '#fff',
+            borderWidth: 1,
+          },
+          emphasis: {
+            scale: 1.5,
+            itemStyle: {
+              borderColor: themeColors.white,
+              borderWidth: 2,
+              shadowBlur: 10,
+              shadowColor: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR
+            }
           },
           data: eventMarkers.map((group) => {
             // Align marker explicitly to nearest price's TIME to ensure it sits ON the line vertex
@@ -300,13 +339,15 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
               description: group.description,
               count: group.count,
               events: group.events,
+              source: group.source,
             };
           }),
           z: 10,
+          cursor: 'pointer', // Show pointer cursor for events
         },
       ] as EChartsOption['series'],
     };
-  }, [pricePoints, eventMarkers]);
+  }, [pricePoints, eventMarkers, startDateIso, isToday]);
 
   return (
     <Box sx={styles.chartContainer}>
@@ -333,6 +374,9 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
             style={{ height: '100%', width: '100%' }}
             notMerge
             lazyUpdate
+            onEvents={{
+              click: onChartClick
+            }}
           />
         )}
       </Box>

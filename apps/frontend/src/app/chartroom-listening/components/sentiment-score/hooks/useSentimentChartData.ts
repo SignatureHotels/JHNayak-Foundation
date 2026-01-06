@@ -104,7 +104,7 @@ export const useSentimentChartData = ({
     } : undefined, [activeFilters, reactionFilter]);
 
     // Fetch filtered sentiment
-    const { data: filteredApiData, isLoading: isFilteredLoading } = useFilteredSentiment(
+    const { data: filteredApiData, isLoading: isFilteredLoading, isFetching: isFilteredFetching } = useFilteredSentiment(
         stockId,
         dates,
         apiFilters,
@@ -548,6 +548,8 @@ export const useSentimentChartData = ({
 
     const isLoading = isFilteredLoading || (isToday ? isRealtimeLoading : isEodLoading) || (isLoadingGlobalSentiment && !hasActiveFilters && !filteredApiData);
 
+    const isFetching = isFilteredFetching || isLoadingGlobalSentiment;
+
     return {
         transformedData,
         echartsSentimentData,
@@ -556,6 +558,7 @@ export const useSentimentChartData = ({
         sentimentRange,
         priceRange,
         isLoading,
+        isFetching,
         filteredChatMessages,
         startDate,
         endDate,
