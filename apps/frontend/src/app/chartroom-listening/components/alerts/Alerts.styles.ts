@@ -152,5 +152,17 @@ export const useAlertsCardStyles = () => {
       // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.4,
     },
+    alertFooter: {
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
+      width: '100%',
+      ...commonStyles.mt(0.5),
+    },
+    alertDate: {
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: '0.75rem',
+      lineHeight: 1.4,
+    },
   };
 };

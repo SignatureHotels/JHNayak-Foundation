@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { format } from 'date-fns';
 import {
   Box,
   Button,
@@ -11,7 +12,6 @@ import Icon from '@mdi/react';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import {
   reactionOptions,
-  featureOptions,
   timeOptions,
   FilterDropdownOption,
 } from '../../mock-data/filter-options';
@@ -27,6 +27,9 @@ interface FilterSectionProps {
   initialTimeFilter?: string;
   initialReactionFilter?: string;
   rsiValue?: number;
+  customDateRange?: { start: Date | null; end: Date | null };
+  onDateClick?: () => void;
+  onResetDate?: () => void;
 }
 
 const FilterSection = ({
@@ -38,18 +41,19 @@ const FilterSection = ({
   initialTimeFilter,
   initialReactionFilter,
   rsiValue,
+  customDateRange,
+  onDateClick,
+  onResetDate,
 }: FilterSectionProps) => {
   const styles = useFilterSectionStyles();
   const [reactionAnchor, setReactionAnchor] = useState<null | HTMLElement>(
     null
   );
-  const [featureAnchor, setFeatureAnchor] = useState<null | HTMLElement>(null);
   const [timeAnchor, setTimeAnchor] = useState<null | HTMLElement>(null);
 
   const [selectedReaction, setSelectedReaction] = useState<string>(
     initialReactionFilter || 'all'
   );
-  const [selectedFeature, setSelectedFeature] = useState<string>('all');
   const [selectedTime, setSelectedTime] = useState<string>(
     initialTimeFilter || 'last-week'
   );
@@ -71,9 +75,6 @@ const FilterSection = ({
     setReactionAnchor(event.currentTarget);
   };
 
-  const handleFeatureClick = (event: React.MouseEvent<HTMLElement>) => {
-    setFeatureAnchor(event.currentTarget);
-  };
 
   const handleTimeClick = (event: React.MouseEvent<HTMLElement>) => {
     setTimeAnchor(event.currentTarget);
@@ -83,9 +84,6 @@ const FilterSection = ({
     setReactionAnchor(null);
   };
 
-  const handleFeatureClose = () => {
-    setFeatureAnchor(null);
-  };
 
   const handleTimeClose = () => {
     setTimeAnchor(null);
@@ -97,10 +95,6 @@ const FilterSection = ({
     onReactionChange?.(optionId);
   };
 
-  const handleFeatureSelect = (optionId: string) => {
-    setSelectedFeature(optionId);
-    handleFeatureClose();
-  };
 
   const handleTimeSelect = (optionId: string) => {
     setSelectedTime(optionId);
@@ -159,51 +153,54 @@ const FilterSection = ({
 
             <Button
               sx={styles.dropdownButton}
-              onClick={handleFeatureClick}
-              endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
+              onClick={onDateClick}
             >
-              {getSelectedLabel(featureOptions, selectedFeature)}
+              {(customDateRange?.start && customDateRange?.end)
+                ? `${format(customDateRange.start, 'MMM d, yyyy')} - ${format(customDateRange.end, 'MMM d, yyyy')}`
+                : 'Date'
+              }
             </Button>
-            <Menu
-              anchorEl={featureAnchor}
-              open={Boolean(featureAnchor)}
-              onClose={handleFeatureClose}
-              sx={styles.menu}
-            >
-              {featureOptions.map((option) => (
-                <MenuItem
-                  key={option.id}
-                  onClick={() => handleFeatureSelect(option.id)}
-                  sx={styles.getMenuItem(selectedFeature === option.id)}
-                >
-                  {option.label}
-                </MenuItem>
-              ))}
-            </Menu>
 
-            <Button
-              sx={styles.dropdownButton}
-              onClick={handleTimeClick}
-              endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
-            >
-              {getSelectedLabel(timeOptions, selectedTime)}
-            </Button>
-            <Menu
-              anchorEl={timeAnchor}
-              open={Boolean(timeAnchor)}
-              onClose={handleTimeClose}
-              sx={styles.menu}
-            >
-              {timeOptions.map((option) => (
-                <MenuItem
-                  key={option.id}
-                  onClick={() => handleTimeSelect(option.id)}
-                  sx={styles.getMenuItem(selectedTime === option.id)}
+            {!(customDateRange?.start && customDateRange?.end) ? (
+              <>
+                <Button
+                  sx={styles.dropdownButton}
+                  onClick={handleTimeClick}
+                  endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
                 >
-                  {option.label}
-                </MenuItem>
-              ))}
-            </Menu>
+                  {getSelectedLabel(timeOptions, selectedTime)}
+                </Button>
+                <Menu
+                  anchorEl={timeAnchor}
+                  open={Boolean(timeAnchor)}
+                  onClose={handleTimeClose}
+                  sx={styles.menu}
+                >
+                  {timeOptions.filter(opt => opt.id !== 'custom').map((option) => (
+                    <MenuItem
+                      key={option.id}
+                      onClick={() => handleTimeSelect(option.id)}
+                      sx={styles.getMenuItem(selectedTime === option.id)}
+                    >
+                      {option.label}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </>
+            ) : (
+              <IconButton
+                onClick={onResetDate}
+                sx={{
+                  ml: 1,
+                  backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                  '&:hover': {
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  }
+                }}
+              >
+                <Icon path={COMPONENT_ICONS.REFRESH} size={0.8} color={themeColors.white} />
+              </IconButton>
+            )}
           </Box>
         </Box>
       </Box>
@@ -274,51 +271,54 @@ const FilterSection = ({
 
           <Button
             sx={styles.dropdownButton}
-            onClick={handleFeatureClick}
-            endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
+            onClick={onDateClick}
           >
-            {getSelectedLabel(featureOptions, selectedFeature)}
+            {(customDateRange?.start && customDateRange?.end)
+              ? `${format(customDateRange.start, 'MMM d, yyyy')} - ${format(customDateRange.end, 'MMM d, yyyy')}`
+              : 'Date'
+            }
           </Button>
-          <Menu
-            anchorEl={featureAnchor}
-            open={Boolean(featureAnchor)}
-            onClose={handleFeatureClose}
-            sx={styles.menu}
-          >
-            {featureOptions.map((option) => (
-              <MenuItem
-                key={option.id}
-                onClick={() => handleFeatureSelect(option.id)}
-                sx={styles.getMenuItem(selectedFeature === option.id)}
-              >
-                {option.label}
-              </MenuItem>
-            ))}
-          </Menu>
 
-          <Button
-            sx={styles.dropdownButton}
-            onClick={handleTimeClick}
-            endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
-          >
-            {getSelectedLabel(timeOptions, selectedTime)}
-          </Button>
-          <Menu
-            anchorEl={timeAnchor}
-            open={Boolean(timeAnchor)}
-            onClose={handleTimeClose}
-            sx={styles.menu}
-          >
-            {timeOptions.map((option) => (
-              <MenuItem
-                key={option.id}
-                onClick={() => handleTimeSelect(option.id)}
-                sx={styles.getMenuItem(selectedTime === option.id)}
+          {!(customDateRange?.start && customDateRange?.end) ? (
+            <>
+              <Button
+                sx={styles.dropdownButton}
+                onClick={handleTimeClick}
+                endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.75} />}
               >
-                {option.label}
-              </MenuItem>
-            ))}
-          </Menu>
+                {getSelectedLabel(timeOptions, selectedTime)}
+              </Button>
+              <Menu
+                anchorEl={timeAnchor}
+                open={Boolean(timeAnchor)}
+                onClose={handleTimeClose}
+                sx={styles.menu}
+              >
+                {timeOptions.filter(opt => opt.id !== 'custom').map((option) => (
+                  <MenuItem
+                    key={option.id}
+                    onClick={() => handleTimeSelect(option.id)}
+                    sx={styles.getMenuItem(selectedTime === option.id)}
+                  >
+                    {option.label}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </>
+          ) : (
+            <IconButton
+              onClick={onResetDate}
+              sx={{
+                ml: 1,
+                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                '&:hover': {
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                }
+              }}
+            >
+              <Icon path={COMPONENT_ICONS.REFRESH} size={0.8} color={themeColors.white} />
+            </IconButton>
+          )}
         </Box>
 
         {!hideFullscreen && (

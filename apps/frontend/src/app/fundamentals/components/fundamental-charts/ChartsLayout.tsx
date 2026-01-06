@@ -1,5 +1,5 @@
 import { useState, lazy, Suspense } from 'react';
-import React from 'react';
+
 import { Box, IconButton, CircularProgress } from '@mui/material';
 import Icon from '@mdi/react';
 import { themeColors } from '../../../../theme/palette';
@@ -80,7 +80,7 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
   const styles = useChartsLayoutStyles();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedChart, setSelectedChart] = useState<ChartType | null>(null);
-  const [selectedYear, setSelectedYear] = useState<number>(1);
+  const [selectedYear, setSelectedYear] = useState<number>(5);
   const [selectedRatioMetric, setSelectedRatioMetric] = useState<string>(
     ratioMetricOptions[0]
   );
@@ -92,7 +92,7 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
   const handleExpand = (chartType: ChartType) => {
     setSelectedChart(chartType);
     setModalOpen(true);
-    setSelectedYear(1); // Reset to 1 year when opening modal
+    setSelectedYear(5); // Reset to 5 years when opening modal
     if (chartType === 'ratio') {
       setSelectedRatioMetric(ratioMetricOptions[0]);
     }
@@ -107,7 +107,7 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
   const handleCloseModal = () => {
     setModalOpen(false);
     setSelectedChart(null);
-    setSelectedYear(1);
+    setSelectedYear(5);
   };
 
   const handleYearChange = (year: number) => {

@@ -8,9 +8,12 @@ import {
   Button,
   CircularProgress,
   Typography,
+  LinearProgress,
 } from '@mui/material';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import { format } from 'date-fns';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { CardLayout } from '../../../../components/card-layout';
 import ActiveChartBoxHeader from './ActiveChartBoxHeader';
 import ActiveChartBoxCard from './ActiveChartBoxCard';
@@ -35,6 +38,12 @@ interface ActiveChartBoxProps {
   stockId: number;
   startDate?: string;
   onLoadMore?: () => void;
+  reactionFilter?: string;
+  dateRange: { start: Date | null; end: Date | null };
+  onDateRangeChange: (range: { start: Date | null; end: Date | null }) => void;
+  timeFilter: string;
+  overrideMessages?: ChatroomStocksChatSentiments[] | null;
+  onClearOverrideMessages?: () => void;
 }
 
 const ActiveChartBox = ({
@@ -45,6 +54,12 @@ const ActiveChartBox = ({
   stockId,
   startDate,
   onLoadMore,
+  reactionFilter,
+  dateRange,
+  onDateRangeChange,
+  timeFilter,
+  overrideMessages,
+  onClearOverrideMessages
 }: ActiveChartBoxProps) => {
   const styles = useActiveChartBoxStyles();
 
@@ -58,111 +73,73 @@ const ActiveChartBox = ({
     | null;
 
   const [filter, setFilter] = useState<FilterType>(null);
-  const [dateRange, setDateRange] = useState<{
-    start?: Date | null;
-    end?: Date | null;
-  }>({});
+  const [localDateRange, setLocalDateRange] = useState<{ start: Date | null; end: Date | null }>({
+    start: dateRange.start,
+    end: dateRange.end
+  });
   const [isDateModalOpen, setDateModalOpen] = useState(false);
 
   // Pagination hook for main News Chat feed
   const {
     data: newsChatData = [],
     total: newsChatTotal,
-    isLoading: isNewsChatLoading,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
     isInitialLoading
   } = useChatroomStocksNewsChat(stockId);
 
-  const scrollFetchTriggeredRef = useRef(false);
-
-  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
-    // Only handle infinite scroll if we are NOT in a filtered view (bar filters or manual filters)
-    // Actually, we could support pagination for filtered views too if backend supported it.
-    // But for now, let's enable it whenever hasNextPage is true.
-    const target = event.currentTarget;
-    const distanceFromBottom =
-      target.scrollHeight - target.scrollTop - target.clientHeight;
-
-    if (
-      distanceFromBottom < 100 &&
-      hasNextPage &&
-      !isFetchingNextPage &&
-      !scrollFetchTriggeredRef.current
-    ) {
-      scrollFetchTriggeredRef.current = true;
-      fetchNextPage();
-    } else if (distanceFromBottom >= 150) {
-      scrollFetchTriggeredRef.current = false;
-    }
-  };
-
-  // Initialize dateRange from startDate prop if provided on mount
+  // Sync localDateRange when global dateRange change
   useEffect(() => {
-    if (startDate) {
-      const start = new Date(startDate);
-      if (!isNaN(start.getTime())) {
-        setDateRange({ start, end: new Date() });
-      }
-    } else {
-      const end = new Date();
-      const start = new Date();
-      start.setDate(end.getDate() - 7);
-      setDateRange({ start, end });
-    }
-  }, [startDate]);
+    setLocalDateRange(dateRange);
+  }, [dateRange]);
 
   // NEW: Filtered Sentiment Hook for optimized fetching when specific range/filters are active
   const dates = useMemo(() => {
-    if (!stockId || !dateRange.start || !dateRange.end) return [];
+    if (!stockId) return [];
+
+    let start: Date | null = null;
+    let end: Date | null = null;
+
+    if (dateRange.start && dateRange.end) {
+      start = dateRange.start;
+      end = dateRange.end;
+    } else if (startDate) {
+      start = new Date(startDate);
+      end = new Date();
+    }
+
+    if (!start || !end) return [];
 
     const dateArray: string[] = [];
-    const currentDate = new Date(dateRange.start);
-    const stopDate = new Date(dateRange.end);
+    const currentDate = new Date(start);
+    const stopDate = new Date(end);
 
     let safetyCounter = 0;
     while (currentDate <= stopDate && safetyCounter < 366) {
-      dateArray.push(new Date(currentDate).toISOString().split('T')[0]);
+      dateArray.push(format(currentDate, 'yyyy-MM-dd'));
       currentDate.setDate(currentDate.getDate() + 1);
       safetyCounter++;
     }
     return dateArray;
-  }, [stockId, dateRange.start, dateRange.end]);
+  }, [stockId, dateRange.start, dateRange.end, startDate]);
 
 
   const apiFilters = useMemo(() => activeFilters ? {
     source_names: activeFilters.chatRooms,
     platforms: activeFilters.platforms,
     influencers: activeFilters.influencers,
-    countries: activeFilters.countries
-  } : undefined, [activeFilters]);
+    countries: activeFilters.countries,
+    sentiment: reactionFilter !== 'all' ? reactionFilter : undefined,
+    engagement: (barFilterType === 'likes' || barFilterType === 'dislikes') ? barFilterType : undefined,
+  } : undefined, [activeFilters, reactionFilter, barFilterType]);
 
-  const { data: statsData, isLoading: isStatsLoading } = useFilteredSentiment(
+  const { data: filteredApiData, isLoading: isFilteredLoading, isFetching } = useFilteredSentiment(
     stockId,
     dates,
     apiFilters,
-    false // includeMessages = false
-  );
-
-  const messageDates = useMemo(() => {
-    if (barFilterDate) {
-      return [new Date(barFilterDate).toISOString().split('T')[0]];
-    }
-
-    if (dates.length <= 14) return dates;
-    return dates.slice(dates.length - 7);
-  }, [dates, barFilterDate]);
-
-  const { data: messagesData, isLoading: isMessagesLoading } = useFilteredSentiment(
-    stockId,
-    messageDates,
-    apiFilters,
     true // includeMessages = true
   );
-
-  const isFilteredLoading = isStatsLoading || isMessagesLoading;
-  const filteredApiData = messagesData;
 
   const handleFilterSelect = useCallback(
     (value: string) => {
@@ -173,6 +150,10 @@ const ActiveChartBox = ({
       switch (value) {
         case 'Date':
           setFilter('date');
+          setLocalDateRange(dateRange.start ? dateRange : {
+            start: startDate ? new Date(startDate) : new Date(new Date().setDate(new Date().getDate() - 7)),
+            end: new Date()
+          });
           setDateModalOpen(true);
           break;
         case 'Sentiment Negative':
@@ -194,24 +175,42 @@ const ActiveChartBox = ({
           setFilter(null);
       }
     },
-    [onClearBarFilter]
+    [onClearBarFilter, dateRange, startDate]
   );
 
-  const displayedMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
-    // If ANY filter is active (bar filter, date filter, manual dropdown filter), use filteredApiData logic.
-    // Otherwise, use the paginated newsChatData.
-    const isAnyFilterActive = barFilterDate || barFilterType || filter ||
-      (activeFilters && (
-        activeFilters.countries.length > 0 ||
-        activeFilters.platforms.length > 0 ||
-        activeFilters.chatRooms.length > 0 ||
-        activeFilters.influencers.length > 0 ||
-        activeFilters.searchQuery ||
-        (activeFilters.searchTags && activeFilters.searchTags.length > 0)
-      ));
+  // Optimize: Memoize base messages separately from filtering
+  const baseMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
+    // 0. Override messages (e.g. from Word Cloud selection)
+    if (overrideMessages && overrideMessages.length > 0) {
+      return overrideMessages;
+    }
 
-    if (!isAnyFilterActive) {
-      // Map NewsChat to Sentiments type (same mapping as before, for compatibility)
+    // If we have filtered API data (from date range or sidebar filters), use it
+    if (filteredApiData && filteredApiData.date_results) {
+      const items: ChatroomStocksChatSentiments[] = [];
+      filteredApiData.date_results.forEach((result) => {
+        if (result.messages) {
+          result.messages.forEach(msg => {
+            items.push({
+              ...msg,
+              stock_id: stockId,
+              source_url: msg.main_source_url,
+              message_text: typeof msg.message_text === 'string' ? msg.message_text : JSON.stringify(msg.message_text),
+              // Ensure we have properties needed for filtering
+              count_likes: msg.count_likes,
+              count_dislikes: msg.count_dislikes,
+              count_shares: 0, // Assuming 0 as it wasn't in FilteredSentimentMessage interface explicitly, check if needed
+              analyzed_at: msg.analyzed_at
+            } as unknown as ChatroomStocksChatSentiments);
+          });
+        }
+      });
+      return items;
+    }
+
+    // Fallback to default paginated newsChatData if no custom filters active
+    // Check if we SHOULD use newsChatData (i.e. if apiFilters was undefined)
+    if (!apiFilters && newsChatData) {
       return newsChatData.map(msg => ({
         message_id: msg.message_id,
         stock_id: stockId,
@@ -221,111 +220,51 @@ const ActiveChartBox = ({
         source_name: msg.source,
         count_likes: msg.likes_count,
         count_dislikes: msg.dislikes_count,
+        count_shares: 0
       } as ChatroomStocksChatSentiments));
     }
 
-    let items: ChatroomStocksChatSentiments[] = [];
+    return [];
+  }, [filteredApiData, newsChatData, stockId, apiFilters, overrideMessages]);
 
-    if (filteredApiData && filteredApiData.date_results) {
-      filteredApiData.date_results.forEach(result => {
-        if (result.messages) {
-          const mappedMessages = result.messages.map(msg => ({
-            ...msg,
-            stock_id: stockId,
-            source_url: msg.main_source_url,
-            message_text: typeof msg.message_text === 'string' ? msg.message_text : JSON.stringify(msg.message_text)
-          } as unknown as ChatroomStocksChatSentiments));
-          items.push(...mappedMessages);
-        }
-      });
-    }
+  const displayedMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
+    let items = [...baseMessages];
 
-    items.sort((a, b) => new Date(b.analyzed_at || '').getTime() - new Date(a.analyzed_at || '').getTime());
-
-    if (activeFilters) {
-      if (activeFilters.countries.length > 0) {
-        items = items.filter((m) =>
-          activeFilters.countries.includes(m.country || '')
-        );
-      }
-      if (activeFilters.platforms.length > 0) {
-        items = items.filter((m) =>
-          activeFilters.platforms.includes(m.platform || '')
-        );
-      }
-
-      const hasChatRooms = activeFilters.chatRooms.length > 0;
-      const hasInfluencers = activeFilters.influencers.length > 0;
-
-      if (hasChatRooms || hasInfluencers) {
-        items = items.filter(m => {
-          const roomMatch = hasChatRooms && activeFilters.chatRooms.some(
-            (room) =>
-              (m.source_url && m.source_url.includes(room)) ||
-              (m.source_name && m.source_name.includes(room))
-          );
-          const infMatch = hasInfluencers && activeFilters.influencers.includes(m.message_author || '');
-          return roomMatch || infMatch;
-        });
-      }
-    }
-
+    // Client-side filtering
+    // 1. Text Search / Tags
     if (activeFilters) {
       const { searchQuery, searchTags } = activeFilters;
-
       if (searchQuery) {
         const lowerQuery = searchQuery.toLowerCase();
         items = items.filter((m) => {
           let content = '';
           try {
-            if (m.message_text) {
-              if (typeof m.message_text === 'object') {
-                const parsed = m.message_text as { text_en?: string; lang?: string; content?: string };
-                content = parsed.text_en || parsed.content || '';
-              } else if (typeof m.message_text === 'string') {
-                const parsed = JSON.parse(m.message_text);
-                content = parsed.text_en || parsed.content || m.message_text;
-              }
-            }
-          } catch {
-            content = typeof m.message_text === 'string' ? m.message_text : '';
-          }
-          return content.toLowerCase().includes(lowerQuery) ||
-            (m.message_author || '').toLowerCase().includes(lowerQuery);
+            const txt = m.message_text as any;
+            content = typeof txt === 'string' ? txt : (txt?.text_en || txt?.content || JSON.stringify(txt));
+          } catch { content = ''; }
+          return content.toLowerCase().includes(lowerQuery) || (m.message_author || '').toLowerCase().includes(lowerQuery);
         });
       }
-
       if (searchTags && searchTags.length > 0) {
         items = items.filter(m => {
           let content = '';
           try {
-            if (m.message_text) {
-              if (typeof m.message_text === 'object') {
-                const parsed = m.message_text as { text_en?: string; lang?: string; content?: string };
-                content = parsed.text_en || parsed.content || '';
-              } else if (typeof m.message_text === 'string') {
-                const parsed = JSON.parse(m.message_text);
-                content = parsed.text_en || parsed.content || m.message_text;
-              }
-            }
-          } catch {
-            content = typeof m.message_text === 'string' ? m.message_text : '';
-          }
+            const txt = m.message_text as any;
+            content = typeof txt === 'string' ? txt : (txt?.text_en || txt?.content || JSON.stringify(txt));
+          } catch { content = ''; }
           const lowerContent = content.toLowerCase();
           return searchTags.some(tag => lowerContent.includes(tag.toLowerCase()));
         });
       }
     }
 
-    if (barFilterDate && barFilterType) {
-      const filterDate = new Date(barFilterDate);
-      filterDate.setHours(0, 0, 0, 0);
-
+    // 2. Bar Filter (Specific Date from Chart)
+    if (barFilterDate) {
+      const filterDateStr = format(barFilterDate, 'yyyy-MM-dd');
       items = items.filter((m) => {
         if (!m.analyzed_at) return false;
-        const messageDate = new Date(m.analyzed_at);
-        messageDate.setHours(0, 0, 0, 0);
-        return messageDate.getTime() === filterDate.getTime();
+        // Optimization: simple string compare if format matches, else Date obj
+        return m.analyzed_at.startsWith(filterDateStr);
       });
 
       if (barFilterType === 'likes') {
@@ -335,9 +274,14 @@ const ActiveChartBox = ({
         items = items.filter(m => (m.count_dislikes || 0) > 0);
         items.sort((a, b) => (b.count_dislikes || 0) - (a.count_dislikes || 0));
       }
+      // If 'all', we usually just sort by date or keep default
+      if (barFilterType === 'all') {
+        items.sort((a, b) => new Date(b.analyzed_at || '').getTime() - new Date(a.analyzed_at || '').getTime());
+      }
       return items;
     }
 
+    // 3. Manual Filter Dropdown
     if (filter === 'date' && dateRange.start && dateRange.end) {
       const start = dateRange.start.getTime();
       const end = dateRange.end.getTime();
@@ -348,56 +292,47 @@ const ActiveChartBox = ({
     }
 
     if (filter === 'sentiment-negative') {
-      items = items.filter((m) => {
-        const label = (m.llm_sentiment_label || '').toLowerCase();
-        return label.includes('negative');
-      });
+      items = items.filter((m) => (m.llm_sentiment_label || '').toLowerCase().includes('negative'));
     }
-
     if (filter === 'sentiment-positive') {
-      items = items.filter((m) => {
-        const label = (m.llm_sentiment_label || '').toLowerCase();
-        return label.includes('positive');
-      });
+      items = items.filter((m) => (m.llm_sentiment_label || '').toLowerCase().includes('positive'));
     }
-
     if (filter === 'likes') {
-      items = items
-        .filter((m) => (m.count_likes || 0) > 0)
-        .sort((a, b) => (b.count_likes || 0) - (a.count_likes || 0));
+      items = items.filter((m) => (m.count_likes || 0) > 0).sort((a, b) => (b.count_likes || 0) - (a.count_likes || 0));
     }
-
     if (filter === 'dislikes') {
-      items = items
-        .filter((m) => (m.count_dislikes || 0) > 0)
-        .sort((a, b) => (b.count_dislikes || 0) - (a.count_dislikes || 0));
+      items = items.filter((m) => (m.count_dislikes || 0) > 0).sort((a, b) => (b.count_dislikes || 0) - (a.count_dislikes || 0));
+    }
+    if (filter === 'reshares') {
+      items = items.filter((m) => (m.count_shares || 0) > 0).sort((a, b) => (b.count_shares || 0) - (a.count_shares || 0));
     }
 
-    if (filter === 'reshares') {
-      items = items
-        .filter((m) => (m.count_shares || 0) > 0)
-        .sort((a, b) => (b.count_shares || 0) - (a.count_shares || 0));
+    // Default Sort: Date Descending if no other sort applied
+    if (!filter && !barFilterType) {
+      items.sort((a, b) => new Date(b.analyzed_at || '').getTime() - new Date(a.analyzed_at || '').getTime());
     }
 
     return items;
-  }, [barFilterDate, barFilterType, filter, dateRange, activeFilters, filteredApiData, newsChatData, stockId]);
+  }, [baseMessages, activeFilters, barFilterDate, barFilterType, filter, dateRange]);
 
   const handleDateApply = () => {
-    if (!dateRange.start || !dateRange.end) return;
+    if (!localDateRange.start || !localDateRange.end) return;
+    onDateRangeChange(localDateRange);
     setFilter('date');
     setDateModalOpen(false);
   };
 
   const handleDateClear = () => {
-    setDateRange({});
+    onDateRangeChange({ start: null, end: null });
     setFilter(null);
     setDateModalOpen(false);
   };
 
   const calculatedTotal = useMemo(() => {
     // If no filter, show newsChatTotal. 
-    // Otherwise show total calculated from daily dates.
-    const isAnyFilterActive = barFilterDate || barFilterType || filter ||
+    const isAnyFilterActive = !!(barFilterDate || barFilterType || filter ||
+      timeFilter ||
+      (dateRange.start && dateRange.end) ||
       (activeFilters && (
         activeFilters.countries.length > 0 ||
         activeFilters.platforms.length > 0 ||
@@ -405,15 +340,52 @@ const ActiveChartBox = ({
         activeFilters.influencers.length > 0 ||
         activeFilters.searchQuery ||
         (activeFilters.searchTags && activeFilters.searchTags.length > 0)
-      ));
+      )));
 
     if (!isAnyFilterActive) return newsChatTotal;
 
-    if (!statsData || !statsData.date_results) return 0;
-    return statsData.date_results.reduce((acc, curr) => acc + (curr.total_messages || 0), 0);
-  }, [statsData, newsChatTotal, barFilterDate, barFilterType, filter, activeFilters]);
+    // If override messages (Word Cloud) are active, use their count
+    if (overrideMessages && overrideMessages.length > 0) {
+      return overrideMessages.length;
+    }
+
+    // If specific bar (date) is selected, use the filtered messages count directly
+    if (barFilterDate) {
+      return displayedMessages.length;
+    }
+
+    // For other filters (Date range, Platform), use the sum from stats API
+    if (!filteredApiData || !filteredApiData.date_results) return 0;
+    return filteredApiData.date_results.reduce((acc, curr) => acc + (curr.total_messages || 0), 0);
+  }, [filteredApiData, newsChatTotal, barFilterDate, barFilterType, filter, activeFilters, displayedMessages.length, timeFilter, dateRange]);
 
   const isLoadingFinal = isInitialLoading || (isFilteredLoading && displayedMessages.length === 0);
+
+  // --- Virtualization Setup ---
+  const parentRef = useRef<HTMLDivElement>(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: displayedMessages.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 150, // Estimate row height
+    overscan: 5,
+  });
+
+  const virtualItems = rowVirtualizer.getVirtualItems();
+
+  // Infinite scroll trigger
+  useEffect(() => {
+    const lastItem = virtualItems[virtualItems.length - 1];
+    if (!lastItem) return;
+
+    if (
+      lastItem.index >= displayedMessages.length - 1 &&
+      hasNextPage &&
+      !isFetchingNextPage
+    ) {
+      fetchNextPage();
+    }
+  }, [virtualItems, displayedMessages.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
     <CardLayout variant="black" sx={styles.container}>
@@ -422,9 +394,17 @@ const ActiveChartBox = ({
         onSelectFilter={handleFilterSelect}
         isBarFilterActive={!!(barFilterDate && barFilterType)}
         onClearBarFilter={onClearBarFilter}
+        isOverrideActive={!!(overrideMessages && overrideMessages.length > 0)}
+        onClearOverrideMessages={onClearOverrideMessages}
       />
 
-      <Box sx={{ ...styles.contentContainer, minHeight: '400px' }} onScroll={handleScroll}>
+      <Box
+        ref={parentRef}
+        sx={{ ...styles.contentContainer, minHeight: '400px' }}
+      >
+        {isFetching && !isLoadingFinal && (
+          <LinearProgress sx={{ width: '100%', position: 'absolute', top: 0, zIndex: 1 }} />
+        )}
         {isLoadingFinal ? (
           <Box sx={styles.loadingWrapper}>
             <CircularProgress
@@ -439,22 +419,48 @@ const ActiveChartBox = ({
         ) : displayedMessages.length === 0 ? (
           <Box sx={styles.emptyContainer}>No messages available</Box>
         ) : (
-          <>
-            {displayedMessages.map((message, index) => (
-              <ActiveChartBoxCard
-                key={message.message_id}
-                message={message}
-                isLast={index === displayedMessages.length - 1}
-              />
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
+          >
+            {virtualItems.map((virtualRow) => (
+              <div
+                key={virtualRow.key}
+                data-index={virtualRow.index}
+                ref={rowVirtualizer.measureElement}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  transform: `translateY(${virtualRow.start}px)`,
+                }}
+              >
+                <ActiveChartBoxCard
+                  message={displayedMessages[virtualRow.index]}
+                  isLast={virtualRow.index === displayedMessages.length - 1}
+                />
+              </div>
             ))}
             {isFetchingNextPage && (
-              <Box sx={{ p: 2, textAlign: 'center' }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  top: `${rowVirtualizer.getTotalSize()}px`,
+                  width: '100%',
+                  padding: '16px',
+                  textAlign: 'center'
+                }}
+              >
                 <Typography variant="body2" color="textSecondary">
                   Loading more...
                 </Typography>
-              </Box>
+              </div>
             )}
-          </>
+          </div>
         )}
       </Box>
 
@@ -471,9 +477,9 @@ const ActiveChartBox = ({
             <LocalizationProvider dateAdapter={AdapterDateFns}>
               <DatePicker
                 label="Start"
-                value={dateRange.start || null}
+                value={localDateRange.start}
                 onChange={(date: Date | null) =>
-                  setDateRange((prev) => ({ ...prev, start: date }))
+                  setLocalDateRange((prev) => ({ ...prev, start: date }))
                 }
                 slotProps={{
                   textField: {
@@ -484,9 +490,9 @@ const ActiveChartBox = ({
               />
               <DatePicker
                 label="End"
-                value={dateRange.end || null}
+                value={localDateRange.end}
                 onChange={(date: Date | null) =>
-                  setDateRange((prev) => ({ ...prev, end: date }))
+                  setLocalDateRange((prev) => ({ ...prev, end: date }))
                 }
                 slotProps={{
                   textField: {
@@ -504,7 +510,7 @@ const ActiveChartBox = ({
             <Button
               onClick={handleDateApply}
               variant="contained"
-              disabled={!dateRange.start || !dateRange.end}
+              disabled={!localDateRange.start || !localDateRange.end}
             >
               Apply
             </Button>

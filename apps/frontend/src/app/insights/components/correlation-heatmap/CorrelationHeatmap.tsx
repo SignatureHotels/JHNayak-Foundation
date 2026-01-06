@@ -14,8 +14,8 @@ interface CorrelationHeatmapProps {
 
 const CorrelationHeatmap = ({ stockId }: CorrelationHeatmapProps) => {
   const styles = useCorrelationHeatmapStyles();
-   const { ticker } = useStockFromTicker();
-   const { data = [], isLoading, isError } = useInstrumentCorrelationMatrixLatest(true);
+  const { ticker } = useStockFromTicker();
+  const { data = [], isLoading, isError } = useInstrumentCorrelationMatrixLatest(true);
 
   const prefix = ticker ? `${ticker}_` : '';
 
@@ -37,7 +37,7 @@ const CorrelationHeatmap = ({ stockId }: CorrelationHeatmapProps) => {
   });
   const labels = Array.from(labelsSet);
 
-  const valueMap = new Map<string, number>();
+  const valueMap = new Map<string, number | null>();
   filtered.forEach((item) => {
     if (!item.entity_a || !item.entity_b) return;
     const row = stripPrefix(item.entity_a);

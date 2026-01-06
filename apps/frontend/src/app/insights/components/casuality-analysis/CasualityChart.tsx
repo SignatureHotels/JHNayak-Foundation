@@ -7,19 +7,45 @@ import { themeColors } from '../../../../theme/palette';
 import { useCasualityChartStyles } from './CasualityChart.styles';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
+import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
+import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { subDays, startOfDay, format, isSameDay } from 'date-fns';
+import { Timeframe } from '../../utils/historical-price-transform';
+import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
 
 interface CasualityChartProps {
   stockId: number;
+  ticker?: string;
+  globalTimeframe: Timeframe;
 }
 
-const CasualityChart = ({ stockId }: CasualityChartProps) => {
+const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProps) => {
   const styles = useCasualityChartStyles();
 
-  const startDateIso = useMemo(
-    () => subDays(startOfDay(new Date()), 90).toISOString(),
-    []
-  );
+  const startDateIso = useMemo(() => {
+    let days = 90;
+    if (globalTimeframe === 'today') days = 0; // Today
+    else if (globalTimeframe === '1w') days = 7;
+    else if (globalTimeframe === '1m') days = 30;
+    else if (globalTimeframe === '6m') days = 180;
+    else if (globalTimeframe === '1y') days = 365;
+    else if (globalTimeframe === '5y') days = 1825;
+    else if (globalTimeframe === '10y') days = 3650;
+    return subDays(startOfDay(new Date()), days).toISOString();
+  }, [globalTimeframe]);
+
+  const isToday = globalTimeframe === 'today';
+
+  // Metadata for realtime transform
+  const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker && isToday);
+
+  // Realtime Prices
+  const symbols = useMemo(() => ticker ? [ticker] : [], [ticker]);
+  const {
+    data: realtimeBySymbol,
+    isLoading: realtimeLoading,
+    isError: realtimeError,
+  } = useRealtimePrices(symbols, !!ticker);
 
   const {
     data: priceHistory = [],
@@ -38,8 +64,22 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
   } = useStocksEvents(stockId, !!stockId);
 
   const pricePoints = useMemo(() => {
+    if (isToday) {
+      if (!metadata || !realtimeBySymbol) return [];
+      // transformRealtimeToChart returns PriceChartPoint[]
+      // We map it to { time, price } to match existing local structure
+      const realPoints = transformRealtimeToChart(realtimeBySymbol, metadata, 390); // 390 mins = trading day
+      return realPoints
+        .filter(p => typeof p.stock === 'number')
+        .map(p => ({
+          time: p.time,
+          price: p.stock as number
+        }))
+        .sort((a, b) => a.time.getTime() - b.time.getTime());
+    }
+
     const startObj = new Date(startDateIso);
-    return priceHistory
+    const historicalPoints = priceHistory
       .filter((p) => p.price_local_curr != null)
       .map((p) => {
         const dateStr = p.price_date ?? p.captured_at;
@@ -53,7 +93,27 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
       })
       .filter((p) => !Number.isNaN(p.time.getTime()) && p.time >= startObj)
       .sort((a, b) => a.time.getTime() - b.time.getTime());
-  }, [priceHistory, startDateIso]);
+
+    // Append Realtime Point to Historical Series if available and newer
+    if (!isToday && metadata && realtimeBySymbol) {
+      const realPoints = transformRealtimeToChart(realtimeBySymbol, metadata, 1);
+      const latestReal = realPoints[realPoints.length - 1];
+      const lastHist = historicalPoints[historicalPoints.length - 1];
+
+      if (latestReal && latestReal.stock !== undefined) {
+        const realTime = latestReal.time.getTime();
+        const lastHistTime = lastHist ? lastHist.time.getTime() : 0;
+        if (realTime > lastHistTime) {
+          historicalPoints.push({
+            time: latestReal.time,
+            price: latestReal.stock as number
+          });
+        }
+      }
+    }
+
+    return historicalPoints;
+  }, [priceHistory, startDateIso, isToday, metadata, realtimeBySymbol]);
 
   const eventMarkers = useMemo(() => {
     const startTs = new Date(startDateIso).getTime();
@@ -65,6 +125,7 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
         time: new Date(e.event_time as string),
         label: e.event_description || 'Event',
         description: e.event_description || '',
+        source: e.event_source,
       }))
       .filter((e) => e.time.getTime() >= startTs)
       .sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -74,6 +135,7 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
       time: Date;
       label: string;
       description: string;
+      source?: string;
       count: number;
       events: typeof rawEvents;
     }[] = [];
@@ -92,6 +154,7 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
           time: ev.time,
           label: ev.label,
           description: ev.description,
+          source: ev.source,
           count: 1,
           events: [ev],
         });
@@ -100,6 +163,20 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
 
     return grouped;
   }, [events, startDateIso]);
+
+  const onChartClick = (params: any) => {
+    if (params.componentType === 'series' && params.seriesName === 'Events') {
+      const data = params.data;
+      if (data && data.source) {
+        window.open(data.source, '_blank', 'noopener,noreferrer');
+      } else if (data && data.events && data.events.length > 0) {
+        // If grouped and clicked, try opening the first one or handle appropriately
+        // For now, we open the first one if the group specifically doesn't have a single source set
+        const firstSource = data.events[0].source;
+        if (firstSource) window.open(firstSource, '_blank', 'noopener,noreferrer');
+      }
+    }
+  };
 
   const chartOptions: EChartsOption = useMemo(() => {
     if (pricePoints.length === 0) return {};
@@ -134,6 +211,7 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
         textStyle: { color: themeColors.white },
         confine: false,
         appendToBody: true,
+        enterable: true, // Allow mouse to enter tooltip
         extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; backdrop-filter: blur(4px); max-width: 320px; white-space: normal; z-index: 9999;',
         formatter: (params: any) => {
           if (!Array.isArray(params)) return '';
@@ -152,11 +230,20 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
 
               if (data.events && data.events.length > 0) {
                 data.events.forEach((e: any) => {
-                  html += `<div style="margin-top:2px;color:#ddd;font-size:11px;">• ${e.label}</div>`;
+                  html += `<div style="margin-top:4px;color:#ddd;font-size:11px;">
+                    <div style="font-weight:600;margin-bottom:1px;">• ${e.label}</div>
+                    ${e.source ? `<a href="${e.source}" target="_blank" style="color:${ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR};text-decoration:underline;cursor:pointer;">Read Source</a>` : ''}
+                  </div>`;
                 });
               } else {
-                html += `<div style="margin-top:2px;color:#ddd;font-size:11px;">• ${data.label}</div>`;
+                html += `<div style="margin-top:4px;color:#ddd;font-size:11px;">
+                  <div>• ${data.label}</div>
+                  ${data.source ? `<a href="${data.source}" target="_blank" style="color:${ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR};text-decoration:underline;cursor:pointer;">Read Source</a>` : ''}
+                </div>`;
               }
+
+              // Note about clicking the dot
+              html += `<div style="margin-top:6px;font-size:10px;color:#aaa;font-style:italic;">(Click dot to open source)</div>`;
             }
           });
           return html;
@@ -168,7 +255,10 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
         min: startTime,
         axisLabel: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
-          formatter: (value: number) => format(new Date(value), 'MMM dd'),
+          formatter: (value: number) => {
+            const date = new Date(value);
+            return isToday ? format(date, 'HH:mm') : format(date, 'MMM dd');
+          },
           hideOverlap: true,
         },
         splitLine: {
@@ -214,6 +304,18 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
           itemStyle: {
             color: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
             opacity: 0.9,
+            // Add a border or slightly different style on hover to indicate interactiveness?
+            borderColor: '#fff',
+            borderWidth: 1,
+          },
+          emphasis: {
+            scale: 1.5,
+            itemStyle: {
+              borderColor: themeColors.white,
+              borderWidth: 2,
+              shadowBlur: 10,
+              shadowColor: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR
+            }
           },
           data: eventMarkers.map((group) => {
             // Align marker explicitly to nearest price's TIME to ensure it sits ON the line vertex
@@ -237,24 +339,26 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
               description: group.description,
               count: group.count,
               events: group.events,
+              source: group.source,
             };
           }),
           z: 10,
+          cursor: 'pointer', // Show pointer cursor for events
         },
       ] as EChartsOption['series'],
     };
-  }, [pricePoints, eventMarkers]);
+  }, [pricePoints, eventMarkers, startDateIso, isToday]);
 
   return (
     <Box sx={styles.chartContainer}>
       <Box sx={styles.chartWrapper}>
-        {priceLoading || eventsLoading ? (
+        {(isToday ? realtimeLoading : priceLoading) || eventsLoading ? (
           <Box
             sx={{ color: 'text.secondary', textAlign: 'center', width: '100%' }}
           >
             Loading chart...
           </Box>
-        ) : priceError || eventsError ? (
+        ) : (isToday ? realtimeError : priceError) || eventsError ? (
           <Box sx={{ color: 'error.main', textAlign: 'center', width: '100%' }}>
             Unable to load data
           </Box>
@@ -270,6 +374,9 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
             style={{ height: '100%', width: '100%' }}
             notMerge
             lazyUpdate
+            onEvents={{
+              click: onChartClick
+            }}
           />
         )}
       </Box>

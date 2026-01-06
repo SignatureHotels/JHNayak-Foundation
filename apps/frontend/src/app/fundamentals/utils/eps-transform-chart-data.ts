@@ -18,7 +18,7 @@ export const transformEpsChartData = (
     return null;
   }
 
-  // Filter data by selected period
+  // Filter data by selected period@
   const filteredData = apiData.filter((item) =>
     matchesPeriodFilter(item.period_type, item.period_label, selectedPeriod)
   );

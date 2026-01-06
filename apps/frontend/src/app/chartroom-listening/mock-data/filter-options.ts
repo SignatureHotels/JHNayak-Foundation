@@ -23,7 +23,7 @@ export const timeOptions: FilterDropdownOption[] = [
   { id: 'today', label: '1 Day' },
   { id: 'last-week', label: 'Last Week' },
   { id: 'last-month', label: 'Last Month' },
-  { id: 'last-3-months', label: 'Last 3 Months' },
-  { id: 'last-6-months', label: 'Last 6 Months' },
+  { id: 'last-2-months', label: 'Last 2 Months' },
+  { id: 'custom', label: 'Custom Range' },
 ];
 

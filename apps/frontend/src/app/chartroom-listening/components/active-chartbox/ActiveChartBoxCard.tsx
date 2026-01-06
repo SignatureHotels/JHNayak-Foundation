@@ -90,7 +90,21 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
 
   return (
     <>
-      <Box sx={styles.postContainer}>
+      <Box
+        sx={{
+          ...styles.postContainer,
+          cursor: message.source_url ? 'pointer' : 'default',
+          transition: 'background-color 0.2s',
+          '&:hover': {
+            backgroundColor: message.source_url ? 'rgba(255, 255, 255, 0.03)' : 'inherit'
+          }
+        }}
+        onClick={() => {
+          if (message.source_url) {
+            window.open(message.source_url, '_blank');
+          }
+        }}
+      >
         {/* User Info */}
         <Box sx={styles.userInfo}>
           <Avatar sx={styles.avatar}>{username.charAt(0).toUpperCase()}</Avatar>

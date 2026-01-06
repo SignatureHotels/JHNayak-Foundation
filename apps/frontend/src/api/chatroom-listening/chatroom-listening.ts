@@ -266,7 +266,8 @@ export const getFilteredSentiment = async (
     countries?: string[];
     main_source_urls?: string[];
   },
-  includeMessages: boolean = true // Default to true to maintain backward compatibility
+  includeMessages: boolean = true, // Default to true to maintain backward compatibility
+  includeKeywordSamples: boolean = true // Default to true for word cloud
 ): Promise<FilteredSentimentResponse> => {
   const response = await apiClient.post<FilteredSentimentResponse>(
     `/chatroom-listening/external/filtered-sentiment`,
@@ -274,7 +275,8 @@ export const getFilteredSentiment = async (
       stock_id: stockId,
       dates: dates,
       filters: filters,
-      include_messages: includeMessages
+      include_messages: includeMessages,
+      include_keyword_samples: includeKeywordSamples
     }
   );
   return response.data;
@@ -286,6 +288,53 @@ export const getStockMetadata = async (
 ): Promise<StockMetadataResponse> => {
   const response = await apiClient.get<StockMetadataResponse>(
     `/chatroom-listening/external/metadata/${stockId}`
+  );
+  return response.data;
+};
+
+// Search stock comments
+export const searchStockComments = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  text: string,
+  topK: number = 20
+): Promise<{
+  match_count: number;
+  results: {
+    message_id: string; // or number based on backend, assumed string from images usually
+    text: string;
+    similarity: number;
+    source: string;
+    // timestamp?
+    // User request image had minimal info. Assuming text and maybe source.
+    // Let's use 'any' for now to be safe until we see actual response or assume standard struct.
+    [key: string]: any;
+  }[];
+  csv_download_url: string; // The backend returns relative link likely
+}> => {
+  const response = await apiClient.post(
+    `/chatroom-listening/stock-comments/search`,
+    {
+      stock_id: stockId,
+      text: text,
+      top_k: topK
+    }
+  );
+  return response.data;
+};
+
+// Download CSV
+// We will construct the URL directly for the button usually, or fetch blob.
+// If we fetch blob:
+export const downloadStockCommentsCsv = async (
+  apiClient: AxiosInstance,
+  filename: string
+): Promise<Blob> => {
+  const response = await apiClient.get(
+    `/chatroom-listening/stock-comments/download/${filename}`,
+    {
+      responseType: 'blob'
+    }
   );
   return response.data;
 };

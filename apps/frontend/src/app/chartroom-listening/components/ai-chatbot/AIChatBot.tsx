@@ -4,7 +4,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import AIChartBotHeader from './AIChatBotHeader';
 import { useAIChartBotStyles } from './AIChatBot.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
-import { postChatSentiment } from '../../../../api/chatroom-listening/chatroom-listening';
+import { postChatSentiment, searchStockComments } from '../../../../api/chatroom-listening/chatroom-listening';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
 import apiClient from '../../../../utils/api-client';
 import AIChatBotContent from './AIChatBotContent';
@@ -17,7 +17,6 @@ const AIChartBot = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  // messagesEndRef moved to Content component
 
   // Fetch portfolio stocks to get stockId from ticker
   const { data: portfolioStocks } = usePortfolioStocksDetails(1);
@@ -53,27 +52,37 @@ const AIChartBot = () => {
     setIsLoading(true);
 
     try {
-      // Call AI API
-      const response = await postChatSentiment(apiClient, {
+      // Parallelize: Call AI Sentiment API AND Comment Search API (using user question)
+      const sentimentPromise = postChatSentiment(apiClient, {
         question: message,
         stock_id: stockId,
         user_mode: 'business',
       });
 
+      const commentsPromise = searchStockComments(apiClient, stockId, message, 20).catch(err => {
+        console.error('Parallel comment fetch failed', err);
+        return null;
+      });
+
+      const [sentimentResponse, commentsResponse] = await Promise.all([sentimentPromise, commentsPromise]);
+
       // Add AI response to chat
       const aiMessage: ChatMessage = {
         id: `ai-${Date.now()}`,
-        text: response?.answer || 'Hi, Ask me related to stock',
+        text: sentimentResponse?.answer || 'Hi, Ask me related to stock',
         sender: 'ai',
         timestamp: new Date().toLocaleTimeString('en-US', {
           hour: '2-digit',
           minute: '2-digit',
           hour12: true,
         }),
+        // Attach pre-fetched comments if available
+        relatedComments: commentsResponse?.results,
+        csvDownloadLink: commentsResponse?.csv_download_url
       };
 
       setMessages((prev) => [...prev, aiMessage]);
-    } catch (error: any) {
+    } catch (error) {
       setMessages((prev) => [
         ...prev,
         {
@@ -101,6 +110,7 @@ const AIChartBot = () => {
           isLoading={isLoading}
           onSend={handleSend}
           ticker={ticker}
+          stockId={stockId}
         />
       </CardLayout>
 

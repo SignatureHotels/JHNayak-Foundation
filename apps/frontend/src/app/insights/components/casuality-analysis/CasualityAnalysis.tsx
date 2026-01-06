@@ -7,12 +7,15 @@ import { useStocksUpcomingEvents } from '../../../../api-hooks/insights/useStock
 import { useStocksDriverAnalysis } from '../../../../api-hooks/insights/useStocksDriverAnalysis';
 import { UpcomingEventsCard, DriverAnalysisCard, CasualityChart } from './';
 import { useCasualityAnalysisStyles } from './CasualityAnalysis.styles';
+import { Timeframe } from '../../utils/historical-price-transform';
 
 interface CasualityAnalysisProps {
   stockId: number;
+  ticker?: string;
+  globalTimeframe: Timeframe;
 }
 
-const CasualityAnalysis = ({ stockId }: CasualityAnalysisProps) => {
+const CasualityAnalysis = ({ stockId, ticker, globalTimeframe }: CasualityAnalysisProps) => {
   const styles = useCasualityAnalysisStyles();
 
   const { data: upcomingEvents = [] } = useStocksUpcomingEvents(stockId, !!stockId);
@@ -42,7 +45,7 @@ const CasualityAnalysis = ({ stockId }: CasualityAnalysisProps) => {
       <Box sx={styles.contentWrapper}>
         {/* Left Section - Large wide box */}
         <CardLayout variant="black" sx={styles.leftSection}>
-          <CasualityChart stockId={stockId} />
+          <CasualityChart stockId={stockId} ticker={ticker} globalTimeframe={globalTimeframe} />
         </CardLayout>
 
         {/* Right Section - Two stacked boxes */}

@@ -1,6 +1,6 @@
 // utils/constants.ts
 import { alpha } from '@mui/material';
-import { mdiArrowLeft, mdiArrowRight, mdiFilter, mdiClose, mdiChevronDown, mdiChatOutline, mdiArrowUp, mdiArrowDown, mdiAlert, mdiTrendingUp, mdiContentCopy, mdiSend, mdiMagnify, mdiFullscreen } from '@mdi/js';
+import { mdiArrowLeft, mdiArrowRight, mdiFilter, mdiClose, mdiChevronDown, mdiChatOutline, mdiArrowUp, mdiArrowDown, mdiAlert, mdiTrendingUp, mdiContentCopy, mdiSend, mdiMagnify, mdiFullscreen, mdiRefresh } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
 
 export const COMPONENT_ICONS = {
@@ -18,6 +18,7 @@ export const COMPONENT_ICONS = {
   SEND: mdiSend,
   MAGNIFY: mdiMagnify,
   FULLSCREEN: mdiFullscreen,
+  REFRESH: mdiRefresh,
 } as const;
 
 export const COMPONENT_COLORS = {

@@ -25,6 +25,7 @@ interface ChartModalProps {
   onReactionChange: (reactionFilter: string) => void;
   activeFilters?: ChatRoomFilterState;
   rsiValue?: number;
+  customDateRange?: { start: Date | null; end: Date | null };
 }
 
 const ChartModal = ({
@@ -38,6 +39,7 @@ const ChartModal = ({
   onReactionChange,
   activeFilters,
   rsiValue,
+  customDateRange,
 }: ChartModalProps) => {
   const styles = useChartModalStyles();
 
@@ -73,6 +75,7 @@ const ChartModal = ({
             initialTimeFilter={timeFilter}
             initialReactionFilter={reactionFilter}
             rsiValue={rsiValue}
+            customDateRange={customDateRange}
           />
           <Box sx={styles.chartContainer}>
             <SentimentChart
@@ -82,6 +85,7 @@ const ChartModal = ({
               reactionFilter={reactionFilter}
               legendPosition="none"
               activeFilters={activeFilters}
+              customDateRange={customDateRange}
             />
           </Box>
         </CardLayout>

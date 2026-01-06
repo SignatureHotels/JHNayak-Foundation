@@ -11,6 +11,8 @@ interface ActiveChartBoxHeaderProps {
   onSelectFilter?: (value: string) => void;
   isBarFilterActive?: boolean;
   onClearBarFilter?: () => void;
+  isOverrideActive?: boolean;
+  onClearOverrideMessages?: () => void;
 }
 
 const ActiveChartBoxHeader = ({
@@ -19,6 +21,8 @@ const ActiveChartBoxHeader = ({
   onSelectFilter,
   isBarFilterActive = false,
   onClearBarFilter,
+  isOverrideActive = false,
+  onClearOverrideMessages
 }: ActiveChartBoxHeaderProps) => {
   const styles = useActiveChartBoxHeaderStyles();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -44,6 +48,15 @@ const ActiveChartBoxHeader = ({
     handleClose();
   };
 
+  const showClearButton = (isBarFilterActive && onClearBarFilter) || (isOverrideActive && onClearOverrideMessages);
+  const handleClear = () => {
+    if (isOverrideActive && onClearOverrideMessages) {
+      onClearOverrideMessages();
+    } else if (isBarFilterActive && onClearBarFilter) {
+      onClearBarFilter();
+    }
+  };
+
   return (
     <Box sx={styles.header}>
       <Box sx={styles.headerLeft}>
@@ -53,9 +66,9 @@ const ActiveChartBoxHeader = ({
         </Typography>
       </Box>
       <Box sx={styles.headerRight}>
-        {isBarFilterActive && onClearBarFilter && (
+        {showClearButton && (
           <Button
-            onClick={onClearBarFilter}
+            onClick={handleClear}
             size="small"
             sx={{
               color: themeColors.white,

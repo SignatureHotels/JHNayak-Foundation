@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useCallback, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 // Import getTimeRange
 import { getTimeRange } from './utils/dateFilters';
+import { WordCloudWord } from './mock-data/word-cloud';
 
 // Lazy load components
 const ChartRoomFilters = lazy(
@@ -28,6 +29,9 @@ const ChartRoomListeningPage = () => {
 
   // Scroll to top on mount
   useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
     window.scrollTo(0, 0);
   }, []);
 
@@ -60,6 +64,11 @@ const ChartRoomListeningPage = () => {
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
 
+  const [customDateRange, setCustomDateRange] = useState<{
+    start: Date | null;
+    end: Date | null;
+  }>({ start: null, end: null });
+
   // Fetch portfolio stocks to get stockId from ticker
   const { data: portfolioStocks } = usePortfolioStocksDetails(1);
 
@@ -79,6 +88,7 @@ const ChartRoomListeningPage = () => {
     const date = new Date(timestamp);
     if (!isNaN(date.getTime())) {
       setBarFilterState({ date, filterType: 'likes' });
+      setSelectedWordMessages(null); // Clear word cloud selection to avoid conflict
     }
   }, []);
 
@@ -87,6 +97,7 @@ const ChartRoomListeningPage = () => {
     const date = new Date(timestamp);
     if (!isNaN(date.getTime())) {
       setBarFilterState({ date, filterType: 'dislikes' });
+      setSelectedWordMessages(null); // Clear word cloud selection
     }
   }, []);
 
@@ -95,6 +106,7 @@ const ChartRoomListeningPage = () => {
     const date = new Date(timestamp);
     if (!isNaN(date.getTime())) {
       setBarFilterState({ date, filterType: 'all' });
+      setSelectedWordMessages(null); // Clear word cloud selection
     }
   }, []);
 
@@ -111,11 +123,16 @@ const ChartRoomListeningPage = () => {
 
   // Sync lookbackDate with timeFilter
   useEffect(() => {
-    const { startDate } = getTimeRange(timeFilter);
-    if (startDate) {
-      setLookbackDate(new Date(startDate));
+    if (timeFilter !== 'custom') {
+      const { startDate } = getTimeRange(timeFilter);
+      if (startDate) {
+        setLookbackDate(new Date(startDate));
+      }
+      setCustomDateRange({ start: null, end: null });
     }
   }, [timeFilter]);
+
+  const [reactionFilter, setReactionFilter] = useState<string>('all');
 
   const handleLoadMore = useCallback(() => {
     setLookbackDate((prev) => {
@@ -123,6 +140,42 @@ const ChartRoomListeningPage = () => {
       newDate.setDate(newDate.getDate() - 90);
       return newDate;
     });
+  }, []);
+
+  const [selectedWordMessages, setSelectedWordMessages] = useState<any[] | null>(null);
+
+  const activeChartBoxRef = useRef<HTMLDivElement>(null);
+
+  const handleWordClick = useCallback((word: WordCloudWord | string) => {
+    // If the word object has sample_messages, use them
+    if (typeof word !== 'string' && word.sample_messages && Array.isArray(word.sample_messages)) {
+      setSelectedWordMessages(word.sample_messages);
+
+      // Scroll to Active Chart Box
+      setTimeout(() => {
+        activeChartBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    } else {
+      // Fallback: just set search query if no messages attached (legacy behavior or no data)
+      const text = typeof word === 'string' ? word : word.text;
+      setActiveFilters(prev => ({
+        ...prev,
+        searchQuery: text
+      }));
+    }
+  }, []);
+
+  const handleClearOverrideMessages = useCallback(() => {
+    setSelectedWordMessages(null);
+  }, []);
+
+  const handleCustomDateChange = useCallback((range: { start: Date | null; end: Date | null }) => {
+    setCustomDateRange(range);
+    if (range.start && range.end) {
+      setTimeFilter('custom');
+    } else {
+      setTimeFilter('last-month');
+    }
   }, []);
 
   return (
@@ -153,6 +206,10 @@ const ChartRoomListeningPage = () => {
                         stockId={stockId}
                         timeFilter={timeFilter}
                         onTimeChange={setTimeFilter}
+                        reactionFilter={reactionFilter}
+                        onReactionChange={setReactionFilter}
+                        customDateRange={customDateRange}
+                        onCustomDateChange={handleCustomDateChange}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>
@@ -160,23 +217,39 @@ const ChartRoomListeningPage = () => {
                         stockId={stockId}
                         timeFilter={timeFilter}
                         activeFilters={activeFilters}
+                        reactionFilter={reactionFilter}
+                        barFilterDate={barFilterState.date}
+                        barFilterType={barFilterState.filterType}
+                        customDateRange={customDateRange}
+                        onWordClick={handleWordClick}
                       />
                     </Suspense>
                   </Box>
                   <Box sx={styles.rightColumn}>
+                    <Box ref={activeChartBoxRef}>
+                      <Suspense fallback={<LoadingFallbackComponents />}>
+                        <ActiveChartBox
+                          barFilterDate={barFilterState.date}
+                          barFilterType={barFilterState.filterType}
+                          onClearBarFilter={handleClearBarFilter}
+                          activeFilters={activeFilters}
+                          stockId={stockId}
+                          startDate={lookbackDate.toISOString()}
+                          onLoadMore={handleLoadMore}
+                          reactionFilter={reactionFilter}
+                          dateRange={customDateRange}
+                          onDateRangeChange={handleCustomDateChange}
+                          timeFilter={timeFilter}
+                          overrideMessages={selectedWordMessages}
+                          onClearOverrideMessages={handleClearOverrideMessages}
+                        />
+                      </Suspense>
+                    </Box>
                     <Suspense fallback={<LoadingFallbackComponents />}>
-                      <ActiveChartBox
-                        barFilterDate={barFilterState.date}
-                        barFilterType={barFilterState.filterType}
-                        onClearBarFilter={handleClearBarFilter}
-                        activeFilters={activeFilters}
-                        stockId={stockId}
-                        startDate={lookbackDate.toISOString()}
-                        onLoadMore={handleLoadMore}
+                      <Alerts
+                        timeFilter={timeFilter}
+                        customDateRange={customDateRange}
                       />
-                    </Suspense>
-                    <Suspense fallback={<LoadingFallbackComponents />}>
-                      <Alerts />
                     </Suspense>
                   </Box>
                 </Box>

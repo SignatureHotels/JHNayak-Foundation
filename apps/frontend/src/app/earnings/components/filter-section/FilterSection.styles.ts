@@ -129,6 +129,7 @@ export const useFilterSectionStyles = () => {
       ...commonStyles.paddingX(2),
       ...commonStyles.paddingY(1),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      fontSize: '0.75rem',
       textTransform: 'none' as const,
       minWidth: 'auto',
       '&:hover': {

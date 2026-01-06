@@ -34,26 +34,27 @@ export const filterStackedBarChartDataByYearRange = (
     return chartData;
   }
 
-  const currentYear = new Date().getFullYear();
-  const cutoffYear = currentYear - yearRange;
+  // Helper to extract year
+  const getYear = (label: string): number | null => {
+    if (label === 'TTM') return new Date().getFullYear();
+    const quarterMatch = label.match(/^(\d{4})-Q\d+$/);
+    const yearMatch = label.match(/^(\d{4})$/);
+    if (quarterMatch) return parseInt(quarterMatch[1], 10);
+    if (yearMatch) return parseInt(yearMatch[1], 10);
+    return null;
+  };
+
+  const years = chartData.chartData
+    .map((d) => getYear(d.month))
+    .filter((y): y is number => y !== null);
+
+  const maxYear = years.length > 0 ? Math.max(...years) : new Date().getFullYear();
+  const cutoffYear = maxYear - yearRange + 1;
 
   const filteredDataPoints = chartData.chartData.filter((point) => {
     if (point.month === 'TTM') return true;
-
-    const quarterMatch = point.month.match(/^(\d{4})-Q\d+$/);
-    const yearMatch = point.month.match(/^(\d{4})$/);
-
-    const year =
-      quarterMatch && quarterMatch[1]
-        ? parseInt(quarterMatch[1], 10)
-        : yearMatch && yearMatch[1]
-          ? parseInt(yearMatch[1], 10)
-          : null;
-
-    if (year === null) {
-      return true;
-    }
-
+    const year = getYear(point.month);
+    if (year === null) return true;
     return year >= cutoffYear;
   });
 
@@ -81,41 +82,31 @@ export const filterChartDataByYearRange = (
     return chartData;
   }
 
-  // Calculate cutoff year (current year - yearRange)
-  const currentYear = new Date().getFullYear();
-  const cutoffYear = currentYear - yearRange;
+  // Helper to extract year
+  const getYear = (label: string): number | null => {
+    if (label === 'TTM') return new Date().getFullYear();
+    const quarterMatch1 = label.match(/^(\d{4})-Q\d+$/);
+    const quarterMatch2 = label.match(/Q\d+\s+(\d{4})/);
+    const yearMatch = label.match(/^(\d{4})$/);
+
+    if (quarterMatch1) return parseInt(quarterMatch1[1], 10);
+    if (quarterMatch2) return parseInt(quarterMatch2[1], 10);
+    if (yearMatch) return parseInt(yearMatch[1], 10);
+    return null;
+  };
+
+  const years = chartData.chartData
+    .map((d) => getYear(d.month))
+    .filter((y): y is number => y !== null);
+
+  const maxYear = years.length > 0 ? Math.max(...years) : new Date().getFullYear();
+  const cutoffYear = maxYear - yearRange + 1;
 
   // Filter chart data points based on period label
   const filteredDataPoints = chartData.chartData.filter((point) => {
-    // Parse period label to extract year
-    // Handle formats: "2024-Q2", "2024", "TTM"
-    let year: number | null = null;
-
-    if (point.month === 'TTM') {
-      // TTM is always included (most recent data)
-      return true;
-    }
-
-    // Try to parse quarter format: "2024-Q2" or "Q4 2020"
-    const quarterMatch1 = point.month.match(/^(\d{4})-Q\d+$/); // "2024-Q2" format
-    const quarterMatch2 = point.month.match(/Q\d+\s+(\d{4})/); // "Q4 2020" format
-    if (quarterMatch1) {
-      year = parseInt(quarterMatch1[1], 10);
-    } else if (quarterMatch2) {
-      year = parseInt(quarterMatch2[1], 10);
-    } else {
-      // Try to parse year format: "2024" or "2023"
-      const yearMatch = point.month.match(/^(\d{4})$/);
-      if (yearMatch) {
-        year = parseInt(yearMatch[1], 10);
-      }
-    }
-
-    if (year === null) {
-      return true;
-    }
-
-    // Include if year is >= cutoff year
+    if (point.month === 'TTM') return true;
+    const year = getYear(point.month);
+    if (year === null) return true;
     return year >= cutoffYear;
   });
 
@@ -166,38 +157,28 @@ export const filterBarChartDataByYearRange = (
     return chartData;
   }
 
-  // Calculate cutoff year (current year - yearRange)
-  const currentYear = new Date().getFullYear();
-  const cutoffYear = currentYear - yearRange;
+  // Helper to extract year
+  const getYear = (label: string): number | null => {
+    if (label === 'TTM') return new Date().getFullYear();
+    const quarterMatch = label.match(/^(\d{4})-Q\d+$/);
+    const yearMatch = label.match(/^(\d{4})$/);
+    if (quarterMatch) return parseInt(quarterMatch[1], 10);
+    if (yearMatch) return parseInt(yearMatch[1], 10);
+    return null;
+  };
+
+  const years = chartData.chartData
+    .map((d) => getYear(d.quarter))
+    .filter((y): y is number => y !== null);
+
+  const maxYear = years.length > 0 ? Math.max(...years) : new Date().getFullYear();
+  const cutoffYear = maxYear - yearRange + 1;
 
   // Filter chart data points based on quarter label
   const filteredDataPoints = chartData.chartData.filter((point) => {
-    // Parse quarter label to extract year
-    // Handle formats: "2024-Q1", "2024", "TTM"
-    let year: number | null = null;
-
-    if (point.quarter === 'TTM') {
-      // TTM is always included (most recent data)
-      return true;
-    }
-
-    // Try to parse quarter format: "2024-Q1"
-    const quarterMatch = point.quarter.match(/^(\d{4})-Q\d+$/);
-    if (quarterMatch) {
-      year = parseInt(quarterMatch[1], 10);
-    } else {
-      // Try to parse year format: "2024" or "2023"
-      const yearMatch = point.quarter.match(/^(\d{4})$/);
-      if (yearMatch) {
-        year = parseInt(yearMatch[1], 10);
-      }
-    }
-
-    if (year === null) {
-      return true;
-    }
-
-    // Include if year is >= cutoff year
+    if (point.quarter === 'TTM') return true;
+    const year = getYear(point.quarter);
+    if (year === null) return true;
     return year >= cutoffYear;
   });
 
@@ -254,26 +235,30 @@ export const filterGroupedBarChartDataByYearRange = (
     return chartData;
   }
 
-  const currentYear = new Date().getFullYear();
-  const cutoffYear = currentYear - yearRange;
+  // Helper to extract year
+  const getYear = (label: string): number | null => {
+    if (label === 'TTM') return new Date().getFullYear();
+    const quarterMatch = label.match(/^(\d{4})-Q\d+$/);
+    const quarterMatch2 = label.match(/^Q\d+-(\d{4})$/);
+    const yearMatch = label.match(/^(\d{4})$/);
+
+    if (quarterMatch) return parseInt(quarterMatch[1], 10);
+    if (quarterMatch2) return parseInt(quarterMatch2[1], 10);
+    if (yearMatch) return parseInt(yearMatch[1], 10);
+    return null;
+  };
+
+  const years = chartData.chartData
+    .map((d) => getYear(d.quarter))
+    .filter((y): y is number => y !== null);
+
+  const maxYear = years.length > 0 ? Math.max(...years) : new Date().getFullYear();
+  const cutoffYear = maxYear - yearRange + 1;
 
   const filteredDataPoints = chartData.chartData.filter((point) => {
     if (point.quarter === 'TTM') return true;
-
-    const quarterMatch = point.quarter.match(/^(\d{4})-Q\d+$/);
-    const yearMatch = point.quarter.match(/^(\d{4})$/);
-
-    const year =
-      quarterMatch && quarterMatch[1]
-        ? parseInt(quarterMatch[1], 10)
-        : yearMatch && yearMatch[1]
-          ? parseInt(yearMatch[1], 10)
-          : null;
-
-    if (year === null) {
-      return true;
-    }
-
+    const year = getYear(point.quarter);
+    if (year === null) return true;
     return year >= cutoffYear;
   });
 
