@@ -4,9 +4,10 @@ import { useWordCloudContentStyles } from './WordCloud.styles';
 
 interface WordCloudContentProps {
   words: WordCloudWord[];
+  onWordClick?: (word: string) => void;
 }
 
-const WordCloudContent = ({ words }: WordCloudContentProps) => {
+const WordCloudContent = ({ words, onWordClick }: WordCloudContentProps) => {
   const styles = useWordCloudContentStyles();
 
   return (
@@ -17,7 +18,16 @@ const WordCloudContent = ({ words }: WordCloudContentProps) => {
             key={word.id}
             component="span"
             variant="body2"
-            sx={styles.getWord(word.size, word.color, word.fontSize)}
+            sx={{
+              ...styles.getWord(word.size, word.color, word.fontSize),
+              cursor: 'pointer',
+              transition: 'opacity 0.2s',
+              '&:hover': {
+                opacity: 0.8,
+                textDecoration: 'underline'
+              }
+            }}
+            onClick={() => onWordClick?.(word.text)}
           >
             {word.text}
           </Typography>

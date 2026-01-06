@@ -168,9 +168,11 @@ export const useWordCloudContentStyles = () => {
         fontSize: fontSizeValue,
         fontWeight,
         lineHeight: 1.2,
-        cursor: 'default',
-        whiteSpace: 'nowrap' as const,
+        textAlign: 'center' as const,
+        whiteSpace: 'normal' as const,
+        wordBreak: 'break-word' as const,
         display: 'inline-block' as const,
+        maxWidth: '100%',
         margin: 0,
         padding: 0,
       };

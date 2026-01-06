@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
+import { format } from 'date-fns';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
@@ -63,10 +64,19 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
         <Typography variant="body2" sx={styles.alertMessage}>
           {alertMessage}
         </Typography>
-        {alert.source && (
-          <Typography variant="body2" sx={styles.alertSource}>
-            {alert.source}
-          </Typography>
+        {(alert.source || alert.alert_date) && (
+          <Box sx={styles.alertFooter}>
+            {alert.source && (
+              <Typography variant="body2" sx={styles.alertSource}>
+                {alert.source}
+              </Typography>
+            )}
+            {alert.alert_date && (
+              <Typography variant="body2" sx={styles.alertDate}>
+                {format(new Date(alert.alert_date), 'MMM d, yyyy')}
+              </Typography>
+            )}
+          </Box>
         )}
       </Box>
     </Box>

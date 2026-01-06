@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { format } from 'date-fns';
 import { StocksSentimentAnalysis } from '@ef-workspace/shared-utility';
 import { getTimeRange } from '../../../utils/dateFilters';
 import { useStocksSentimentAnalysis } from '../../../../../api-hooks/chatroom-listening/useStocksSentimentAnalysis';
@@ -18,6 +19,7 @@ export interface UseSentimentChartDataProps {
         influencers: string[];
         chatRooms: string[];
     };
+    customDateRange?: { start: Date | null; end: Date | null };
 }
 
 export type PriceRow = {
@@ -31,11 +33,18 @@ export const useSentimentChartData = ({
     timeFilter,
     reactionFilter,
     activeFilters,
+    customDateRange,
 }: UseSentimentChartDataProps) => {
-    // Calculate time range based on filter
+    // Calculate time range based on filter or custom range
     const { startDate, endDate } = useMemo(() => {
+        if (customDateRange?.start && customDateRange?.end) {
+            return {
+                startDate: format(customDateRange.start, 'yyyy-MM-dd'),
+                endDate: format(customDateRange.end, 'yyyy-MM-dd')
+            };
+        }
         return getTimeRange(timeFilter);
-    }, [timeFilter]);
+    }, [timeFilter, customDateRange]);
 
     const isToday = timeFilter === 'today';
 
@@ -79,7 +88,7 @@ export const useSentimentChartData = ({
         const stopDate = new Date(endDate);
         let safetyCounter = 0;
         while (currentDate <= stopDate && safetyCounter < 366) {
-            dateArray.push(new Date(currentDate).toISOString().split('T')[0]);
+            dateArray.push(format(currentDate, 'yyyy-MM-dd'));
             currentDate.setDate(currentDate.getDate() + 1);
             safetyCounter++;
         }
@@ -90,8 +99,9 @@ export const useSentimentChartData = ({
         source_names: activeFilters.chatRooms,
         platforms: activeFilters.platforms,
         influencers: activeFilters.influencers,
-        countries: activeFilters.countries
-    } : undefined, [activeFilters]);
+        countries: activeFilters.countries,
+        sentiment: reactionFilter !== 'all' ? reactionFilter : undefined,
+    } : undefined, [activeFilters, reactionFilter]);
 
     // Fetch filtered sentiment
     const { data: filteredApiData, isLoading: isFilteredLoading } = useFilteredSentiment(
@@ -444,21 +454,20 @@ export const useSentimentChartData = ({
                 const monthDay = date.getDate();
                 return `${monthShort} ${monthDay}`;
             }
-            case 'last-3-months': {
-                const month3 = date.toLocaleString('en-US', { month: 'short' });
-                const day3 = date.getDate();
-                return `${month3} ${day3}`;
+            case 'last-2-months': {
+                const month2 = date.toLocaleString('en-US', { month: 'short' });
+                const day2 = date.getDate();
+                return `${month2} ${day2}`;
             }
-            case 'last-6-months': {
-                const month6 = date.toLocaleString('en-US', { month: 'short' });
-                const year6 = date.getFullYear();
-                const currentYear = new Date().getFullYear();
-                return year6 === currentYear ? month6 : `${month6} ${year6}`;
+            case 'custom': {
+                const monthD = date.toLocaleString('en-US', { month: 'short' });
+                const dayD = date.getDate();
+                return `${monthD} ${dayD}`;
             }
             default: {
-                const defaultHours = date.getHours().toString().padStart(2, '0');
-                const defaultMinutes = date.getMinutes().toString().padStart(2, '0');
-                return `${defaultHours}:${defaultMinutes}`;
+                const monthDef = date.toLocaleString('en-US', { month: 'short' });
+                const dayDef = date.getDate();
+                return `${monthDef} ${dayDef}`;
             }
         }
     };

@@ -5,6 +5,8 @@ import { LoadingFallbackComponents } from '../../components';
 import { InsightsHeader } from './components/insights-header';
 import { useInsightsPageStyles } from './InsightsPage.styles';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
+import { Timeframe } from './utils/historical-price-transform';
+import { useState } from 'react';
 
 // Lazy load components
 const StockInsights = lazy(
@@ -22,6 +24,8 @@ const InsightsPage = () => {
   // Get stockId from ticker in URL (or default to first stock)
   const { stockId, ticker, stockData } = useStockFromTicker();
 
+  const [globalTimeframe, setGlobalTimeframe] = useState<Timeframe>('1m');
+
   return (
     <Box sx={styles.pageContainer}>
       <CommonContainer>
@@ -33,21 +37,34 @@ const InsightsPage = () => {
                 <StockInsights
                   stockId={stockId}
                   ticker={ticker}
-                  stockData={stockData}
+                  stockData={
+                    stockData
+                      ? {
+                        ...stockData,
+                        sentiment_score:
+                          stockData.sentiment_score ?? undefined,
+                        sentiment_label:
+                          stockData.sentiment_label ?? undefined,
+                        volume_30d: stockData.volume_30d ?? undefined,
+                      }
+                      : stockData
+                  }
+                  globalTimeframe={globalTimeframe}
+                  onTimeframeChange={setGlobalTimeframe}
                 />
               </Suspense>
             </Box>
             <Box sx={styles.rightSidebar}>
               <Suspense fallback={<LoadingFallbackComponents />}>
-                <Alerts stockId={stockId} />
+                <Alerts stockId={stockId} globalTimeframe={globalTimeframe} />
               </Suspense>
               <Suspense fallback={<LoadingFallbackComponents />}>
-                <Events stockId={stockId} />
+                <Events stockId={stockId} globalTimeframe={globalTimeframe} />
               </Suspense>
             </Box>
           </Box>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <CasualityAnalysis stockId={stockId} />
+            <CasualityAnalysis stockId={stockId} ticker={ticker} globalTimeframe={globalTimeframe} />
           </Suspense>
           {/* <Suspense fallback={<LoadingFallbackComponents />}>
             <AISummary stockId={stockId} />

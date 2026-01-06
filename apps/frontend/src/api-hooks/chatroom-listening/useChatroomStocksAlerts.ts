@@ -31,8 +31,14 @@ export const useChatroomStocksAlerts = (stockId: number, limit = 100, enabled = 
     return data.pages.flatMap((page) => page.data);
   }, [data]);
 
+  const total = useMemo(() => {
+    if (!data || data.pages.length === 0) return 0;
+    return data.pages[0].total || 0;
+  }, [data]);
+
   return {
     data: alerts,
+    total,
     isLoading: enabled ? isLoading : false,
     error,
     fetchNextPage,

@@ -11,7 +11,7 @@ export const getTimeRange = (
 ): { startDate: string; endDate: string } => {
   // Capture the exact current moment (NOW) or use provided reference date
   const now = referenceDate || new Date();
-  
+
   // End date is the current moment (end of today)
   const endDate = new Date(now);
   endDate.setHours(23, 59, 59, 999);
@@ -38,15 +38,9 @@ export const getTimeRange = (
       startDate.setHours(0, 0, 0, 0);
       break;
     }
-    case 'last-3-months': {
-      // Last 90 days: Go back 90 days from NOW
-      startDate.setDate(now.getDate() - 90);
-      startDate.setHours(0, 0, 0, 0);
-      break;
-    }
-    case 'last-6-months': {
-      // Last 180 days: Go back 180 days from NOW
-      startDate.setDate(now.getDate() - 180);
+    case 'last-2-months': {
+      // Last 60 days: Go back 60 days from NOW
+      startDate.setDate(now.getDate() - 60);
       startDate.setHours(0, 0, 0, 0);
       break;
     }

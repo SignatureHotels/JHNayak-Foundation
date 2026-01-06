@@ -9,11 +9,15 @@ import { EventData } from '../../utils/types';
 import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
+import { Timeframe } from '../../utils/historical-price-transform';
+import { subDays, startOfDay, isAfter } from 'date-fns';
+
 interface EventsProps {
   stockId: number;
+  globalTimeframe: Timeframe;
 }
 
-const Events = ({ stockId }: EventsProps) => {
+const Events = ({ stockId, globalTimeframe }: EventsProps) => {
   const styles = useEventsStyles();
 
   const {
@@ -24,7 +28,21 @@ const Events = ({ stockId }: EventsProps) => {
     isFetchingNextPage,
   } = useStockNews(stockId);
 
+  // Calculate cutoff date first
+  const cutoff = useMemo(() => {
+    const today = startOfDay(new Date());
+    if (globalTimeframe === 'today') return today;
+    if (globalTimeframe === '1w') return subDays(today, 7);
+    if (globalTimeframe === '1m') return subDays(today, 30);
+    if (globalTimeframe === '6m') return subDays(today, 180);
+    if (globalTimeframe === '1y') return subDays(today, 365);
+    if (globalTimeframe === '5y') return subDays(today, 1825);
+    if (globalTimeframe === '10y') return subDays(today, 3650);
+    return null;
+  }, [globalTimeframe]);
+
   const filteredNews: EventData[] = useMemo(() => {
+
     return news
       .map((item) => {
         const dt = item.published_date ? new Date(item.published_date) : null;
@@ -45,12 +63,17 @@ const Events = ({ stockId }: EventsProps) => {
           url: item.url,
         };
       })
+      .filter((item) => {
+        if (!cutoff) return true;
+        if (!item.date) return false;
+        return isAfter(new Date(item.date), cutoff);
+      })
       .sort((a, b) => {
         const dateA = a.date ? new Date(a.date).getTime() : 0;
         const dateB = b.date ? new Date(b.date).getTime() : 0;
         return dateB - dateA;
       });
-  }, [news]);
+  }, [news, cutoff]);
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -69,11 +92,20 @@ const Events = ({ stockId }: EventsProps) => {
     const distanceFromBottom =
       target.scrollHeight - target.scrollTop - target.clientHeight;
 
+    let shouldFetchMore = hasNextPage && !isFetchingNextPage && !scrollFetchTriggeredRef.current;
+
+    // Strict cutoff check
+    if (news.length > 0 && cutoff) {
+      const lastRawDate = news[news.length - 1].published_date ? new Date(news[news.length - 1].published_date!) : null;
+      // If cutoff is AFTER lastRawDate (meaning lastRawDate is older than cutoff)
+      if (lastRawDate && isAfter(cutoff, lastRawDate)) {
+        shouldFetchMore = false;
+      }
+    }
+
     if (
       distanceFromBottom < 100 &&
-      hasNextPage &&
-      !isFetchingNextPage &&
-      !scrollFetchTriggeredRef.current
+      shouldFetchMore
     ) {
       scrollFetchTriggeredRef.current = true;
       fetchNextPage();
@@ -117,7 +149,14 @@ const Events = ({ stockId }: EventsProps) => {
                   const isLoaderRow =
                     virtualRow.index > filteredNews.length - 1;
                   const event = filteredNews[virtualRow.index];
-                  const showLoader = hasNextPage && isFetchingNextPage;
+                  // Hide loader if we passed cutoff
+                  let showLoader = hasNextPage && isFetchingNextPage;
+                  if (news.length > 0 && cutoff) {
+                    const lastRawDate = news[news.length - 1].published_date ? new Date(news[news.length - 1].published_date!) : null;
+                    if (lastRawDate && isAfter(cutoff, lastRawDate)) {
+                      showLoader = false;
+                    }
+                  }
 
                   return (
                     <div

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, Typography, CircularProgress } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import { themeColors } from '../../../../theme/palette';
@@ -27,6 +27,7 @@ interface SentimentChartProps {
     influencers: string[];
     chatRooms: string[];
   };
+  customDateRange?: { start: Date | null; end: Date | null };
 }
 
 const SentimentChart = ({
@@ -41,6 +42,7 @@ const SentimentChart = ({
   barFilterDate,
   barFilterType,
   activeFilters,
+  customDateRange,
 }: SentimentChartProps) => {
   const styles = useSentimentChartStyles();
 
@@ -54,7 +56,7 @@ const SentimentChart = ({
       setIsAnimating(false);
     }, 1200);
     return () => clearTimeout(timer);
-  }, [timeFilter, reactionFilter, stockId]);
+  }, [timeFilter, reactionFilter, stockId, customDateRange]);
 
   // Use Data Hook
   const {
@@ -76,6 +78,7 @@ const SentimentChart = ({
     timeFilter,
     reactionFilter,
     activeFilters,
+    customDateRange,
   });
 
   // Use Options Hook
@@ -268,4 +271,4 @@ const SentimentChart = ({
   );
 };
 
-export default SentimentChart;
+export default React.memo(SentimentChart);

@@ -16,6 +16,7 @@ export interface BaseGroupedBarChartProps {
   color?: string;
   currencyCode?: string;
   showHeaderValues?: boolean; // Show value and percentage change in header (default: false)
+  seriesColorMap?: Record<string, string>;
 }
 
 const BaseGroupedBarChart = ({
@@ -24,6 +25,7 @@ const BaseGroupedBarChart = ({
   color = themeColors.lightBlue,
   currencyCode,
   showHeaderValues = false,
+  seriesColorMap,
 }: BaseGroupedBarChartProps) => {
   const theme = useTheme();
   const styles = useBaseGroupedBarChartStyles();
@@ -58,8 +60,8 @@ const BaseGroupedBarChart = ({
         ? range * 0.1
         : Math.max(Math.abs(minValue), Math.abs(maxValue)) * 0.1 || 10;
 
-    // Allow negative values - don't force minimum to 0
-    yAxisMin = minValue - padding;
+    // Ensure Y-axis starts at 0 for positive values, but allow negative values if present
+    yAxisMin = minValue >= 0 ? 0 : minValue - padding;
     yAxisMax = maxValue + padding;
   }
 
@@ -116,32 +118,47 @@ const BaseGroupedBarChart = ({
   });
 
   // Create multiple series for grouped bars
-  const series = Array.from({ length: maxBars }).map((_, idx) => ({
-    type: 'bar' as const,
-    xKey: 'quarter',
-    yKey: `value${idx}`,
-    yName: seriesNames[idx],
-    fill: color,
-    stroke: color,
-    cornerRadius: 0,
-    label: {
-      enabled: false, // disable on-bar labels to avoid overlap
-    },
-    tooltip: {
-      enabled: true,
-      renderer: (params: { datum: Record<string, unknown> }) => {
-        const value = params.datum[`value${idx}`] as number;
-        const label = params.datum[`label${idx}`] as string;
-        return {
-          title: params.datum.quarter as string,
-          content: `${label ? `${label}: ` : ''}${formatWithUnitFixed(
-            value,
-            4
-          )}`,
-        };
+  const colorPalette = [
+    themeColors.lightBlue,
+    themeColors.green,
+    themeColors.warning,
+    themeColors.red,
+    themeColors.neutralFill,
+  ];
+
+  const series = Array.from({ length: maxBars }).map((_, idx) => {
+    const seriesName = seriesNames[idx];
+    const seriesColor =
+      seriesColorMap?.[seriesName] ||
+      seriesColorMap?.[seriesName.toLowerCase()] ||
+      colorPalette[idx % colorPalette.length];
+    return {
+      type: 'bar' as const,
+      xKey: 'quarter',
+      yKey: `value${idx}`,
+      yName: seriesNames[idx],
+      fill: seriesColor,
+      stroke: seriesColor,
+      cornerRadius: 0,
+      label: {
+        enabled: false, // disable on-bar labels to avoid overlap
       },
-    },
-  }));
+      tooltip: {
+        enabled: true,
+        renderer: (params: { datum: Record<string, unknown> }) => {
+          const value = params.datum[`value${idx}`] as number;
+          const label = params.datum[`label${idx}`] as string;
+          return {
+            title: params.datum.quarter as string,
+            content: `${label ? `${label}: ` : ''}${formatWithUnitFixed(
+              value,
+              4
+            )}`,
+          };
+        },
+      },
+    };
+  });
 
   const chartOptions: AgCartesianChartOptions = {
     data: transformedData,

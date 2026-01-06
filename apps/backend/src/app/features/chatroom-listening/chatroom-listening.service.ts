@@ -202,7 +202,17 @@ export class ChatroomListeningService {
 
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<ChatroomStocksNewsChat>`
-        SELECT * FROM ${sql.raw(
+        SELECT 
+          message_id, 
+          stock_id, 
+          username, 
+          message_text, 
+          message_time, 
+          source, 
+          likes_count, 
+          dislikes_count, 
+          shares_count 
+        FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_CHAT
       )} 
         WHERE stock_id = ${stockId} 
@@ -299,6 +309,7 @@ export class ChatroomListeningService {
       const response = await this.httpService.axiosRef.post(
         `${baseUrl}/sentiment/filtered-sentiment`,
         {
+
           stock_id: String(stockId),
           dates: dates,
           filters: filters,

@@ -60,6 +60,11 @@ const ChartRoomListeningPage = () => {
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
 
+  const [customDateRange, setCustomDateRange] = useState<{
+    start: Date | null;
+    end: Date | null;
+  }>({ start: null, end: null });
+
   // Fetch portfolio stocks to get stockId from ticker
   const { data: portfolioStocks } = usePortfolioStocksDetails(1);
 
@@ -111,11 +116,16 @@ const ChartRoomListeningPage = () => {
 
   // Sync lookbackDate with timeFilter
   useEffect(() => {
-    const { startDate } = getTimeRange(timeFilter);
-    if (startDate) {
-      setLookbackDate(new Date(startDate));
+    if (timeFilter !== 'custom') {
+      const { startDate } = getTimeRange(timeFilter);
+      if (startDate) {
+        setLookbackDate(new Date(startDate));
+      }
+      setCustomDateRange({ start: null, end: null });
     }
   }, [timeFilter]);
+
+  const [reactionFilter, setReactionFilter] = useState<string>('all');
 
   const handleLoadMore = useCallback(() => {
     setLookbackDate((prev) => {
@@ -123,6 +133,22 @@ const ChartRoomListeningPage = () => {
       newDate.setDate(newDate.getDate() - 90);
       return newDate;
     });
+  }, []);
+
+  const handleWordClick = useCallback((word: string) => {
+    setActiveFilters(prev => ({
+      ...prev,
+      searchQuery: word
+    }));
+  }, []);
+
+  const handleCustomDateChange = useCallback((range: { start: Date | null; end: Date | null }) => {
+    setCustomDateRange(range);
+    if (range.start && range.end) {
+      setTimeFilter('custom');
+    } else {
+      setTimeFilter('last-month');
+    }
   }, []);
 
   return (
@@ -153,6 +179,10 @@ const ChartRoomListeningPage = () => {
                         stockId={stockId}
                         timeFilter={timeFilter}
                         onTimeChange={setTimeFilter}
+                        reactionFilter={reactionFilter}
+                        onReactionChange={setReactionFilter}
+                        customDateRange={customDateRange}
+                        onCustomDateChange={handleCustomDateChange}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>
@@ -160,6 +190,11 @@ const ChartRoomListeningPage = () => {
                         stockId={stockId}
                         timeFilter={timeFilter}
                         activeFilters={activeFilters}
+                        reactionFilter={reactionFilter}
+                        barFilterDate={barFilterState.date}
+                        barFilterType={barFilterState.filterType}
+                        customDateRange={customDateRange}
+                        onWordClick={handleWordClick}
                       />
                     </Suspense>
                   </Box>
@@ -173,10 +208,17 @@ const ChartRoomListeningPage = () => {
                         stockId={stockId}
                         startDate={lookbackDate.toISOString()}
                         onLoadMore={handleLoadMore}
+                        reactionFilter={reactionFilter}
+                        dateRange={customDateRange}
+                        onDateRangeChange={handleCustomDateChange}
+                        timeFilter={timeFilter}
                       />
                     </Suspense>
                     <Suspense fallback={<LoadingFallbackComponents />}>
-                      <Alerts />
+                      <Alerts
+                        timeFilter={timeFilter}
+                        customDateRange={customDateRange}
+                      />
                     </Suspense>
                   </Box>
                 </Box>

@@ -99,6 +99,7 @@ export const useFilterSectionStyles = () => {
       textTransform: 'none' as const,
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       ...commonStyles.borderRadius(0.5),
+      fontSize: '0.75rem',
       padding: `${theme.spacing(0.75)} ${theme.spacing(1.5)}`,
       minWidth: 'auto',
       '&:hover': {

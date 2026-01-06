@@ -7,19 +7,45 @@ import { themeColors } from '../../../../theme/palette';
 import { useCasualityChartStyles } from './CasualityChart.styles';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
+import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
+import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { subDays, startOfDay, format, isSameDay } from 'date-fns';
+import { Timeframe } from '../../utils/historical-price-transform';
+import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
 
 interface CasualityChartProps {
   stockId: number;
+  ticker?: string;
+  globalTimeframe: Timeframe;
 }
 
-const CasualityChart = ({ stockId }: CasualityChartProps) => {
+const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProps) => {
   const styles = useCasualityChartStyles();
 
-  const startDateIso = useMemo(
-    () => subDays(startOfDay(new Date()), 90).toISOString(),
-    []
-  );
+  const startDateIso = useMemo(() => {
+    let days = 90;
+    if (globalTimeframe === 'today') days = 0; // Today
+    else if (globalTimeframe === '1w') days = 7;
+    else if (globalTimeframe === '1m') days = 30;
+    else if (globalTimeframe === '6m') days = 180;
+    else if (globalTimeframe === '1y') days = 365;
+    else if (globalTimeframe === '5y') days = 1825;
+    else if (globalTimeframe === '10y') days = 3650;
+    return subDays(startOfDay(new Date()), days).toISOString();
+  }, [globalTimeframe]);
+
+  const isToday = globalTimeframe === 'today';
+
+  // Metadata for realtime transform
+  const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker && isToday);
+
+  // Realtime Prices
+  const symbols = useMemo(() => ticker ? [ticker] : [], [ticker]);
+  const {
+    data: realtimeBySymbol,
+    isLoading: realtimeLoading,
+    isError: realtimeError,
+  } = useRealtimePrices(symbols, !!ticker);
 
   const {
     data: priceHistory = [],
@@ -38,8 +64,22 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
   } = useStocksEvents(stockId, !!stockId);
 
   const pricePoints = useMemo(() => {
+    if (isToday) {
+      if (!metadata || !realtimeBySymbol) return [];
+      // transformRealtimeToChart returns PriceChartPoint[]
+      // We map it to { time, price } to match existing local structure
+      const realPoints = transformRealtimeToChart(realtimeBySymbol, metadata, 390); // 390 mins = trading day
+      return realPoints
+        .filter(p => typeof p.stock === 'number')
+        .map(p => ({
+          time: p.time,
+          price: p.stock as number
+        }))
+        .sort((a, b) => a.time.getTime() - b.time.getTime());
+    }
+
     const startObj = new Date(startDateIso);
-    return priceHistory
+    const historicalPoints = priceHistory
       .filter((p) => p.price_local_curr != null)
       .map((p) => {
         const dateStr = p.price_date ?? p.captured_at;
@@ -53,7 +93,27 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
       })
       .filter((p) => !Number.isNaN(p.time.getTime()) && p.time >= startObj)
       .sort((a, b) => a.time.getTime() - b.time.getTime());
-  }, [priceHistory, startDateIso]);
+
+    // Append Realtime Point to Historical Series if available and newer
+    if (!isToday && metadata && realtimeBySymbol) {
+      const realPoints = transformRealtimeToChart(realtimeBySymbol, metadata, 1);
+      const latestReal = realPoints[realPoints.length - 1];
+      const lastHist = historicalPoints[historicalPoints.length - 1];
+
+      if (latestReal && latestReal.stock !== undefined) {
+        const realTime = latestReal.time.getTime();
+        const lastHistTime = lastHist ? lastHist.time.getTime() : 0;
+        if (realTime > lastHistTime) {
+          historicalPoints.push({
+            time: latestReal.time,
+            price: latestReal.stock as number
+          });
+        }
+      }
+    }
+
+    return historicalPoints;
+  }, [priceHistory, startDateIso, isToday, metadata, realtimeBySymbol]);
 
   const eventMarkers = useMemo(() => {
     const startTs = new Date(startDateIso).getTime();
@@ -168,7 +228,10 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
         min: startTime,
         axisLabel: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
-          formatter: (value: number) => format(new Date(value), 'MMM dd'),
+          formatter: (value: number) => {
+            const date = new Date(value);
+            return isToday ? format(date, 'HH:mm') : format(date, 'MMM dd');
+          },
           hideOverlap: true,
         },
         splitLine: {
@@ -248,13 +311,13 @@ const CasualityChart = ({ stockId }: CasualityChartProps) => {
   return (
     <Box sx={styles.chartContainer}>
       <Box sx={styles.chartWrapper}>
-        {priceLoading || eventsLoading ? (
+        {(isToday ? realtimeLoading : priceLoading) || eventsLoading ? (
           <Box
             sx={{ color: 'text.secondary', textAlign: 'center', width: '100%' }}
           >
             Loading chart...
           </Box>
-        ) : priceError || eventsError ? (
+        ) : (isToday ? realtimeError : priceError) || eventsError ? (
           <Box sx={{ color: 'error.main', textAlign: 'center', width: '100%' }}>
             Unable to load data
           </Box>

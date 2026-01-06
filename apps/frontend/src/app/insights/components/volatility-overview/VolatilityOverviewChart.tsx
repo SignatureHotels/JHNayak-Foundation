@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Box, useTheme } from '@mui/material';
+import { useMemo } from 'react';
+import { Box } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { format } from 'date-fns';
@@ -14,13 +14,17 @@ import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listen
 import { subDays, startOfDay } from 'date-fns';
 import { buildVolatilityChartPoints } from '../../utils/volatility-chart-transforms';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
+import { Timeframe } from '../../utils/historical-price-transform';
 
 import { useStocksPriceVolatility } from '../../../../api-hooks/insights/useStocksPriceVolatility';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
+import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
+import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
 
 interface VolatilityOverviewChartProps {
   stockId: number;
   ticker?: string;
+  globalTimeframe: Timeframe;
 }
 
 const CHART_STYLE = { width: '100%', height: '100%' };
@@ -28,19 +32,37 @@ const CHART_STYLE = { width: '100%', height: '100%' };
 const VolatilityOverviewChart = ({
   stockId,
   ticker,
+  globalTimeframe,
 }: VolatilityOverviewChartProps) => {
-  const theme = useTheme();
   const styles = useVolatilityOverviewChartStyles();
-  const [activePeriod, setActivePeriod] = useState<
-    '30D' | '60D' | '90D' | null
-  >('30D');
+  // Determine active volatility period and corresponding key based on global timeframe
+  const activeVolKey = useMemo(() => {
+    switch (globalTimeframe) {
+      case 'today':
+      case '1w':
+        // Fallback to 30D volatility since 7D is not available from backend
+        // The X-axis will still be limited to 7 days by historyStartDate
+        return 'volatility30Days';
+      case '1m':
+        return 'volatility30Days';
+      case '6m':
+        return 'volatility60Days';
+      default:
+        // 1y, 5y, 10y, max
+        return 'volatility90Days';
+    }
+  }, [globalTimeframe]);
 
-  const show30Days = activePeriod === '30D';
-  const show60Days = activePeriod === '60D';
-  const show90Days = activePeriod === '90D';
+  const activePeriod = useMemo((): '7D' | '30D' | '60D' | '90D' => {
+    // We map 7D view to 30D data, so we still ask for 30D periods from util
+    if (activeVolKey === 'volatility30Days') return '30D';
+    if (activeVolKey === 'volatility60Days') return '60D';
+    return '90D';
+  }, [activeVolKey]);
 
   // Metadata for symbol (optional ticker-based)
-  const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
+  const isToday = globalTimeframe === 'today';
+  const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker && (true)); // Always fetch meta as we might need it for local currency or realtime
 
   const localCurrency = chartMeta?.local_currency;
 
@@ -59,6 +81,13 @@ const VolatilityOverviewChart = ({
     !!ticker
   );
 
+  // Realtime Prices (fetch always to append latest point to historical)
+  const symbols = useMemo(() => ticker ? [ticker] : [], [ticker]);
+  const {
+    data: realtimeBySymbol,
+    isLoading: realtimeLoading,
+  } = useRealtimePrices(symbols, !!ticker);
+
   const latestRSI = useMemo(() => {
     if (!rsiData || rsiData.length === 0) return undefined;
     return rsiData[0].rsi;
@@ -73,36 +102,28 @@ const VolatilityOverviewChart = ({
     );
   }, [stocksVol, localCurrency]);
 
-  // Derive startDate for price history based on selected period (default 180 days)
+  // Derive startDate for price history based on global timeframe directly
   const historyStartDate = useMemo(() => {
-    const periodDaysMap: Record<'30D' | '60D' | '90D', number> = {
-      '30D': 30,
-      '60D': 60,
-      '90D': 90,
-    };
     const today = startOfDay(new Date());
-    const days =
-      activePeriod && periodDaysMap[activePeriod] !== undefined
-        ? periodDaysMap[activePeriod]
-        : 180;
+    let days = 30;
+
+    switch (globalTimeframe) {
+      case 'today': days = 1; break;
+      case '1w': days = 7; break;
+      case '1m': days = 30; break;
+      case '6m': days = 180; break;
+      case '1y': days = 365; break;
+      case '5y': days = 1825; break;
+      case '10y': days = 3650; break;
+      default: days = 180;
+    }
+
     const candidate = subDays(today, days);
     return Number.isNaN(candidate.getTime()) ? today : candidate;
-  }, [activePeriod]);
+  }, [globalTimeframe]);
 
 
 
-  // Calculate date range for API filter
-  const dateFilters = useMemo(() => {
-    let days = 30;
-    if (activePeriod === '60D') days = 60;
-    if (activePeriod === '90D') days = 90;
-    // Add 15 days buffer for chart start smoothness
-    const start = subDays(new Date(), days + 15);
-    return {
-      startDate: format(start, 'yyyy-MM-dd'),
-      endDate: format(new Date(), 'yyyy-MM-dd'),
-    };
-  }, [activePeriod]);
 
   // Stocks Price Data History (using stockId)
   const {
@@ -150,6 +171,44 @@ const VolatilityOverviewChart = ({
   // Build chart points combining price history and selected instrument vol period
   // Build chart points combining price history and selected instrument vol period
   const chartData = useMemo(() => {
+    if (isToday) {
+      if (!realtimeBySymbol || !chartMeta || !ticker) return [];
+      // Transform realtime
+      const realPoints = transformRealtimeToChart(realtimeBySymbol, chartMeta, 390);
+
+      // Find latest volatility value to project
+      let latestVol: number | null = null;
+      if (filteredStocksVol && filteredStocksVol.length > 0) {
+        // Assuming sorted or find latest
+        // The API usually returns sorted desc or we can sort
+        const sortedVol = [...filteredStocksVol].sort((a, b) => {
+          const dA = a.calc_date ? new Date(a.calc_date).getTime() : 0;
+          const dB = b.calc_date ? new Date(b.calc_date).getTime() : 0;
+          return dB - dA;
+        });
+        const latest = sortedVol[0];
+        if (latest && latest.volatility != null) {
+          latestVol = typeof latest.volatility === 'number' ? latest.volatility : parseFloat(String(latest.volatility));
+        }
+      }
+
+      return realPoints
+        .filter(p => typeof p.stock === 'number')
+        .map(p => {
+          // Return shape matching buildVolatilityChartPoints result
+          const point: any = {
+            time: p.time,
+            price: p.stock as number,
+          };
+          // Inject the active volatility key
+          if (latestVol !== null && !Number.isNaN(latestVol)) {
+            point[activeVolKey] = latestVol;
+          }
+          return point;
+        })
+        .sort((a, b) => a.time.getTime() - b.time.getTime());
+    }
+
     const periods = activePeriod ? [activePeriod] : [];
 
     const points = buildVolatilityChartPoints(
@@ -160,12 +219,45 @@ const VolatilityOverviewChart = ({
 
     // Filter points to match the active period explicitly
     // This ensures X-axis is "30 days" even if we fetched extra for buffer
-    return points.filter((p) => p.time.getTime() >= historyStartDate.getTime());
+    const historicalPoints = points.filter((p) => p.time.getTime() >= historyStartDate.getTime());
+
+    // Append Realtime Point if available and newer
+    if (realtimeBySymbol && chartMeta && ticker) {
+      const realAndMeta = transformRealtimeToChart(realtimeBySymbol, chartMeta, 1); // just need latest
+      const latestReal = realAndMeta[realAndMeta.length - 1];
+      const lastHist = historicalPoints[historicalPoints.length - 1];
+
+      if (latestReal && latestReal.stock !== undefined) {
+        const realTime = latestReal.time.getTime();
+        const lastHistTime = lastHist ? lastHist.time.getTime() : 0;
+        if (realTime > lastHistTime) {
+          // Project last volatility
+          const lastVol = lastHist ? lastHist[activeVolKey as keyof typeof lastHist] : null;
+
+          const newPoint: any = {
+            time: latestReal.time,
+            price: latestReal.stock as number,
+          };
+          if (lastVol !== null && lastVol !== undefined) {
+            newPoint[activeVolKey] = lastVol;
+          }
+          historicalPoints.push(newPoint);
+        }
+      }
+    }
+
+    return historicalPoints;
   }, [
     priceHistory,
     instrumentVolForChart,
     activePeriod,
     historyStartDate,
+    isToday,
+    realtimeBySymbol,
+    chartMeta,
+    ticker,
+    filteredStocksVol,
+    activeVolKey
   ]);
 
 
@@ -179,14 +271,8 @@ const VolatilityOverviewChart = ({
   const leftMin = minPrice - pricePad;
   const leftMax = maxPrice + pricePad;
 
-  const activeVolKeys: Array<
-    'volatility30Days' | 'volatility60Days' | 'volatility90Days'
-  > = [
-    show30Days ? 'volatility30Days' : null,
-    show60Days ? 'volatility60Days' : null,
-    show90Days ? 'volatility90Days' : null,
-  ].filter(Boolean) as Array<
-    'volatility30Days' | 'volatility60Days' | 'volatility90Days'
+  const activeVolKeys = [activeVolKey] as Array<
+    'volatility7Days' | 'volatility30Days' | 'volatility60Days' | 'volatility90Days'
   >;
 
   const volValues: number[] = [];
@@ -201,7 +287,7 @@ const VolatilityOverviewChart = ({
   const volPad = (volMax - volMin || Math.abs(volMax) || 1) * 0.05;
 
   const isLoading =
-    isLoadingInstVol || isLoadingPrice;
+    isLoadingInstVol || isLoadingPrice || (isToday ? realtimeLoading : false);
   const hasError = isErrorInstVol || isErrorPrice;
   const hasData = chartData.length > 0;
 
@@ -209,11 +295,11 @@ const VolatilityOverviewChart = ({
   // Build ECharts options
   // Build ECharts options
   const chartOptions = useMemo(() => {
-    // Determine color based on active period
+    // Determine color based on active period name
     let activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR; // Default
-    if (show60Days) {
+    if (activeVolKey === 'volatility60Days') {
       activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR;
-    } else if (show90Days) {
+    } else if (activeVolKey === 'volatility90Days') {
       activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR;
     }
 
@@ -282,7 +368,10 @@ const VolatilityOverviewChart = ({
         axisLabel: {
           color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
           hideOverlap: true,
-          formatter: (value: number) => format(new Date(value), 'MMM dd'),
+          formatter: (value: number) => {
+            const date = new Date(value);
+            return isToday ? format(date, 'HH:mm') : format(date, 'MMM dd');
+          },
         },
         splitLine: {
           show: true,
@@ -346,49 +435,41 @@ const VolatilityOverviewChart = ({
           z: 10,
         },
 
-        ...(show30Days || show60Days || show90Days
-          ? [
-            {
-              name: 'Volatility',
-              type: 'line',
-              smooth: true,
-              showSymbol: false,
-              connectNulls: true,
-              yAxisIndex: 1,
-              lineStyle: {
-                color: show30Days
-                  ? ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR
-                  : show60Days
-                    ? ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR
-                    : ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR,
-                width: 2,
-              },
-              areaStyle: {
-                opacity: 0.2,
-                color: {
-                  type: 'linear' as const,
-                  x: 0,
-                  y: 0,
-                  x2: 0,
-                  y2: 1,
-                  colorStops: [
-                    { offset: 0, color: `${activeColor}66` },
-                    { offset: 1, color: `${activeColor}00` },
-                  ],
-                },
-              },
-              data: chartData.map((p) => [
-                p.time.getTime(),
-                show30Days
-                  ? p.volatility30Days
-                  : show60Days
-                    ? p.volatility60Days
-                    : p.volatility90Days,
-              ]),
-              z: 1,
-            } as EChartsOption['series'],
-          ]
-          : []),
+        {
+          name: 'Volatility',
+          type: 'line',
+          smooth: true,
+          showSymbol: false,
+          connectNulls: true,
+          yAxisIndex: 1,
+          lineStyle: {
+            color: activeVolKey === 'volatility60Days'
+              ? ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR
+              : activeVolKey === 'volatility90Days'
+                ? ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR
+                : ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR,
+            width: 2,
+          },
+          areaStyle: {
+            opacity: 0.2,
+            color: {
+              type: 'linear' as const,
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                { offset: 0, color: `${activeColor}66` },
+                { offset: 1, color: `${activeColor}00` },
+              ],
+            },
+          },
+          data: chartData.map((p) => [
+            p.time.getTime(),
+            p[activeVolKey as keyof typeof p] as number,
+          ]),
+          z: 1,
+        } as EChartsOption['series'],
       ] as EChartsOption['series'],
     };
 
@@ -399,12 +480,7 @@ const VolatilityOverviewChart = ({
     leftMin,
     leftMax,
     volMin,
-    volMax,
-    volPad,
-    show30Days,
-    show60Days,
-    show90Days,
-    theme.typography.body2.fontSize,
+    activeVolKey,
   ]);
 
   return (
@@ -412,21 +488,7 @@ const VolatilityOverviewChart = ({
       <SectionHeader title={ChartLabels.VOLATILITY_OVERVIEW} innerHeader />
       <CardLayout variant="black" sx={styles.cardContainer}>
         <Box sx={styles.headerContainer}>
-          <VolatilityChartHeader
-            show30Days={show30Days}
-            show60Days={show60Days}
-            show90Days={show90Days}
-            on30DaysChange={(checked) =>
-              setActivePeriod(checked ? '30D' : null)
-            }
-            on60DaysChange={(checked) =>
-              setActivePeriod(checked ? '60D' : null)
-            }
-            on90DaysChange={(checked) =>
-              setActivePeriod(checked ? '90D' : null)
-            }
-            rsiValue={latestRSI}
-          />
+          <VolatilityChartHeader rsiValue={latestRSI} />
         </Box>
         <Box sx={styles.chartContainer}>
           {isLoading && (
@@ -468,9 +530,9 @@ const VolatilityOverviewChart = ({
           )}
         </Box>
         <VolatilityChartLegend
-          show30Days={show30Days}
-          show60Days={show60Days}
-          show90Days={show90Days}
+          show30Days={activeVolKey === 'volatility30Days'}
+          show60Days={activeVolKey === 'volatility60Days'}
+          show90Days={activeVolKey === 'volatility90Days'}
           showPrice
         />
       </CardLayout>

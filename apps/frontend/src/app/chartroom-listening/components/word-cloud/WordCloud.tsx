@@ -16,23 +16,50 @@ interface WordCloudProps {
     influencers: string[];
     chatRooms: string[];
   };
+  reactionFilter?: string;
+  barFilterDate?: Date | null;
+  barFilterType?: 'likes' | 'dislikes' | 'all' | null;
+  customDateRange?: { start: Date | null; end: Date | null };
+  onWordClick?: (word: string) => void;
 }
 
-const WordCloud = ({ stockId, timeFilter, activeFilters }: WordCloudProps) => {
+const WordCloud = ({
+  stockId,
+  timeFilter,
+  activeFilters,
+  reactionFilter,
+  barFilterDate,
+  barFilterType,
+  customDateRange,
+  onWordClick
+}: WordCloudProps) => {
   const styles = useWordCloudStyles();
 
-  // Calculate dates based on timeFilter
+  // Calculate dates based on timeFilter, barFilterDate, or customDateRange
   const dates = useMemo(() => {
-    const { startDate, endDate } = getTimeRange(timeFilter);
-    if (!startDate || !endDate) return [];
+    if (barFilterDate) {
+      return [barFilterDate.toISOString().split('T')[0]];
+    }
 
-    // Explicitly handle "today" to ensure we get a date string
-    // if timeFilter is today, startDate is today 00:00.
-    // We just need the YYYY-MM-DD strings.
+    let start: Date | null = null;
+    let end: Date | null = null;
+
+    if (customDateRange?.start && customDateRange?.end) {
+      start = customDateRange.start;
+      end = customDateRange.end;
+    } else {
+      const range = getTimeRange(timeFilter);
+      if (range.startDate && range.endDate) {
+        start = new Date(range.startDate);
+        end = new Date(range.endDate);
+      }
+    }
+
+    if (!start || !end) return [];
 
     const dateArray: string[] = [];
-    const currentDate = new Date(startDate);
-    const stopDate = new Date(endDate);
+    const currentDate = new Date(start);
+    const stopDate = new Date(end);
     let safetyCounter = 0;
     while (currentDate <= stopDate && safetyCounter < 366) {
       dateArray.push(new Date(currentDate).toISOString().split('T')[0]);
@@ -40,14 +67,16 @@ const WordCloud = ({ stockId, timeFilter, activeFilters }: WordCloudProps) => {
       safetyCounter++;
     }
     return dateArray;
-  }, [timeFilter]);
+  }, [timeFilter, barFilterDate, customDateRange]);
 
   const apiFilters = useMemo(() => activeFilters ? {
     source_names: activeFilters.chatRooms,
     platforms: activeFilters.platforms,
     influencers: activeFilters.influencers,
-    countries: activeFilters.countries
-  } : undefined, [activeFilters]);
+    countries: activeFilters.countries,
+    sentiment: reactionFilter !== 'all' ? reactionFilter : undefined,
+    engagement: (barFilterType === 'likes' || barFilterType === 'dislikes') ? barFilterType : undefined,
+  } : undefined, [activeFilters, reactionFilter, barFilterType]);
 
   // Fetch filtered sentiment (with includeMessages=false for perf)
   const {
@@ -153,7 +182,7 @@ const WordCloud = ({ stockId, timeFilter, activeFilters }: WordCloudProps) => {
         ) : wordCloudWords.length === 0 ? (
           <Box sx={styles.emptyContainer}>No word cloud data available</Box>
         ) : (
-          <WordCloudContent words={wordCloudWords} />
+          <WordCloudContent words={wordCloudWords} onWordClick={onWordClick} />
         )}
       </Box>
     </Box>

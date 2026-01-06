@@ -724,7 +724,8 @@ const FundamentalChart = ({
           (chartType === 'freeCashFlow' && freeCashFlowChartData && year)
           ? filterBarChartDataByYearRange(rawData as BarChartData, year)
           : (chartType === 'returnCapital' && returnOfCapitalChartData && year) ||
-            (chartType === 'share' && sharesOutstandingChartData && year)
+            (chartType === 'share' && sharesOutstandingChartData && year) ||
+            (chartType === 'ratio' && ratiosChartData && year)
             ? filterGroupedBarChartDataByYearRange(
               rawData as GroupedBarChartData,
               year
@@ -734,25 +735,23 @@ const FundamentalChart = ({
                 rawData as StackedBarChartData,
                 year
               )
-              : chartType === 'ratio' && ratiosChartData
+              : (chartType === 'valuation' && valuationChartData) ||
+                (chartType === 'price' && priceChartData) ||
+                (chartType === 'income' && netIncomeChartData) ||
+                (chartType === 'eps' && epsChartData) ||
+                (chartType === 'revenue' && revenueChartData) ||
+                (chartType === 'ebidta' && ebitdaChartData) ||
+                (chartType === 'returnCapital' && returnOfCapitalChartData) ||
+                (chartType === 'share' && sharesOutstandingChartData) ||
+                (chartType === 'cashDepth' && cashDebtChartData) ||
+                (chartType === 'ratio' && ratiosChartData) ||
+                (chartType === 'priceToEarning' && priceToEarningChartData) ||
+                (chartType === 'freeCashFlow' && freeCashFlowChartData) ||
+                (chartType === 'dividend' && dividendChartData)
                 ? rawData
-                : (chartType === 'valuation' && valuationChartData) ||
-                  (chartType === 'price' && priceChartData) ||
-                  (chartType === 'income' && netIncomeChartData) ||
-                  (chartType === 'eps' && epsChartData) ||
-                  (chartType === 'revenue' && revenueChartData) ||
-                  (chartType === 'ebidta' && ebitdaChartData) ||
-                  (chartType === 'returnCapital' && returnOfCapitalChartData) ||
-                  (chartType === 'share' && sharesOutstandingChartData) ||
-                  (chartType === 'cashDepth' && cashDebtChartData) ||
-                  (chartType === 'ratio' && ratiosChartData) ||
-                  (chartType === 'priceToEarning' && priceToEarningChartData) ||
-                  (chartType === 'freeCashFlow' && freeCashFlowChartData) ||
-                  (chartType === 'dividend' && dividendChartData)
-                  ? rawData
-                  : year && 'years' in rawData && rawData.years?.[year]
-                    ? { ...rawData, chartData: rawData.years[year] }
-                    : rawData;
+                : year && 'years' in rawData && rawData.years?.[year]
+                  ? { ...rawData, chartData: rawData.years[year] }
+                  : rawData;
 
   // Render the appropriate base chart component
   const chartNode = (() => {
@@ -787,6 +786,14 @@ const FundamentalChart = ({
           />
         );
       case 'groupedBar':
+        // Map metrics to specific colors to ensure consistency between grouped and single views
+        const ratioMetricColors = {
+          'gross margin': themeColors.lightBlue,
+          'operating margin': themeColors.green,
+          'profit margin': themeColors.warning,
+          'return on capital employed': themeColors.red,
+        };
+
         return (
           <BaseGroupedBarChart
             title={config.label}
@@ -794,6 +801,9 @@ const FundamentalChart = ({
             color={config.color}
             currencyCode={currencyCode}
             showHeaderValues={false}
+            seriesColorMap={
+              chartType === 'ratio' ? ratioMetricColors : undefined
+            }
           />
         );
       case 'stackedBar':

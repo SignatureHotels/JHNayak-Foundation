@@ -5,6 +5,7 @@ import { startOfDay } from 'date-fns';
 export interface VolatilityChartPoint {
   time: Date;
   price?: number;
+  volatility7Days?: number;
   volatility30Days?: number;
   volatility60Days?: number;
   volatility90Days?: number;
@@ -20,7 +21,7 @@ const toStartOfDay = (dateInput: string | Date | number): number => {
 export const buildVolatilityChartPoints = (
   volatilityData: StocksPriceVolatility[],
   priceHistory: StocksPriceDataHistory[],
-  includePeriods: Array<'30D' | '60D' | '90D'>
+  includePeriods: Array<'7D' | '30D' | '60D' | '90D'>
 ): VolatilityChartPoint[] => {
   const priceByDate = new Map<number, number>();
 
@@ -45,12 +46,12 @@ export const buildVolatilityChartPoints = (
 
   const volMap = new Map<
     number,
-    { time: number; vol30?: number; vol60?: number; vol90?: number }
+    { time: number; vol7?: number; vol30?: number; vol60?: number; vol90?: number }
   >();
 
   volatilityData.forEach((v) => {
     if (!v.calc_date) return;
-    const period = (v.period || '').trim().toUpperCase() as '30D' | '60D' | '90D';
+    const period = (v.period || '').trim().toUpperCase() as '7D' | '30D' | '60D' | '90D';
     if (includePeriods.length && !includePeriods.includes(period)) return;
 
     const time = toStartOfDay(v.calc_date);
@@ -65,7 +66,8 @@ export const buildVolatilityChartPoints = (
           : undefined;
 
     if (value !== undefined) {
-      if (period === '30D') existing.vol30 = value;
+      if (period === '7D') existing.vol7 = value;
+      else if (period === '30D') existing.vol30 = value;
       else if (period === '60D') existing.vol60 = value;
       else if (period === '90D') existing.vol90 = value;
     }
@@ -79,6 +81,7 @@ export const buildVolatilityChartPoints = (
     return {
       time: new Date(key),
       price,
+      volatility7Days: entry.vol7,
       volatility30Days: entry.vol30,
       volatility60Days: entry.vol60,
       volatility90Days: entry.vol90,
