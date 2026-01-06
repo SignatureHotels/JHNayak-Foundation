@@ -53,11 +53,8 @@ import {
   StocksFreeCashFlowMetricType,
   StocksPriceToEarningMetricType,
 } from '@ef-workspace/shared-utility';
-import {
-  transformHistoricalEodToFundamentalChart
-} from '../../utils/historical-eod-transform';
+import { transformHistoricalEodToFundamentalChart } from '../../utils/historical-eod-transform';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-
 
 export type ChartType =
   | 'price'
@@ -277,9 +274,7 @@ const FundamentalChart = ({
     ref: valuationRef,
   } = useStocksValuationTrendAnalysis(stockId, chartType === 'valuation');
 
-  const {
-    ref: priceRef,
-  } = useStocksPriceTrendAnalysis(stockId, false);
+  const { ref: priceRef } = useStocksPriceTrendAnalysis(stockId, false);
 
   // Fetch latest price data for header values (current price and percentage change)
   const {
@@ -380,14 +375,12 @@ const FundamentalChart = ({
   }, [chartType, valuationApiData, selectedPeriod]);
 
   // Fetch Historical EOD data for Price Chart
-  const {
-    data: historicalPriceBySymbol,
-    isLoading: isLoadingHistoricalPrice,
-  } = useHistoricalPriceEod(
-    ticker ? [ticker] : [],
-    3650, // Fetch ~10 years to support "5 Years" filter
-    chartType === 'price' && !!ticker
-  );
+  const { data: historicalPriceBySymbol, isLoading: isLoadingHistoricalPrice } =
+    useHistoricalPriceEod(
+      ticker ? [ticker] : [],
+      3650, // Fetch ~10 years to support "5 Years" filter
+      chartType === 'price' && !!ticker
+    );
 
   // Transform price API data to chart format
   const priceChartData = useMemo(() => {
@@ -403,7 +396,8 @@ const FundamentalChart = ({
         return {
           ...transformedData,
           currentPrice:
-            priceDataLatest.closing_price_local_curr || transformedData.currentPrice,
+            priceDataLatest.closing_price_local_curr ||
+            transformedData.currentPrice,
           priceChange:
             priceDataLatest.day_price_change_pct || transformedData.priceChange,
         };
@@ -412,7 +406,7 @@ const FundamentalChart = ({
       return transformedData;
     }
 
-    // Fallback to old API logic if new one fails or during transition? 
+    // Fallback to old API logic if new one fails or during transition?
     // Commented out to enforce switch.
     /*
     if (chartType === 'price' && priceApiData) {
@@ -426,7 +420,13 @@ const FundamentalChart = ({
     */
 
     return null;
-  }, [chartType, historicalPriceBySymbol, ticker, selectedPeriod, priceDataLatest]);
+  }, [
+    chartType,
+    historicalPriceBySymbol,
+    ticker,
+    selectedPeriod,
+    priceDataLatest,
+  ]);
 
   // Transform net income API data to chart format
   const netIncomeChartData = useMemo(() => {
@@ -762,14 +762,37 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as PriceChartData}
             color={config.color}
-            currencyCode={currencyCode}
+            currencyCode={
+              ['ratio', 'priceToEarning', 'returnCapital', 'share'].includes(
+                chartType
+              )
+                ? ''
+                : currencyCode
+            }
             yAxisDecimals={
-              chartType === 'eps' ? 1 : chartType === 'priceToEarning' || chartType === 'dividend' || chartType === 'valuation' ? 2 : 0
+              chartType === 'eps'
+                ? 1
+                : chartType === 'priceToEarning' ||
+                  chartType === 'dividend' ||
+                  chartType === 'valuation'
+                  ? 2
+                  : 0
             }
             showHeaderValues={chartType === 'price'}
-            forceAllXAxisTicks={['price', 'priceToEarning', 'eps', 'dividend'].includes(chartType)}
-            xAxisLabelInterval={chartType === 'price' && selectedPeriod === 'Quarterly' ? 2 : 1}
-            xAxisLabelRotation={['price', 'priceToEarning', 'eps', 'dividend'].includes(chartType) ? -45 : 0}
+            forceAllXAxisTicks={[
+              'price',
+              'priceToEarning',
+              'eps',
+              'dividend',
+            ].includes(chartType)}
+            xAxisLabelInterval={
+              chartType === 'price' && selectedPeriod === 'Quarterly' ? 2 : 1
+            }
+            xAxisLabelRotation={
+              ['price', 'priceToEarning', 'eps', 'dividend'].includes(chartType)
+                ? -45
+                : 0
+            }
           />
         );
       case 'bar':
@@ -778,7 +801,13 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as BarChartData}
             color={config.color}
-            currencyCode={currencyCode}
+            currencyCode={
+              ['ratio', 'priceToEarning', 'returnCapital', 'share'].includes(
+                chartType
+              )
+                ? ''
+                : currencyCode
+            }
             yAxisDecimals={
               chartType === 'revenue' && selectedPeriod === 'Annually' ? 1 : 0
             }
@@ -799,7 +828,13 @@ const FundamentalChart = ({
             title={config.label}
             data={finalChartData as GroupedBarChartData}
             color={config.color}
-            currencyCode={currencyCode}
+            currencyCode={
+              ['ratio', 'priceToEarning', 'returnCapital', 'share'].includes(
+                chartType
+              )
+                ? ''
+                : currencyCode
+            }
             showHeaderValues={false}
             seriesColorMap={
               chartType === 'ratio' ? ratioMetricColors : undefined
@@ -811,7 +846,13 @@ const FundamentalChart = ({
           <BaseStackedBarChart
             title={config.label}
             data={finalChartData as StackedBarChartData}
-            currencyCode={currencyCode}
+            currencyCode={
+              ['ratio', 'priceToEarning', 'returnCapital', 'share'].includes(
+                chartType
+              )
+                ? ''
+                : currencyCode
+            }
             cashColor={config.cashColor}
             debtColor={config.debtColor}
           />

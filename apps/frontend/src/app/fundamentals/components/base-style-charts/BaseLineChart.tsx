@@ -56,7 +56,13 @@ const BaseChart = ({
           {showHeaderValues && (
             <Box sx={styles.priceInfo}>
               <Typography variant="h5" sx={styles.priceValue}>
-                {formatCurrencyCompact(currentPrice, 1, true, true, currencyCode)}
+                {formatCurrencyCompact(
+                  currentPrice,
+                  1,
+                  true,
+                  true,
+                  currencyCode
+                )}
               </Typography>
               <Typography
                 variant="body2"
@@ -95,7 +101,10 @@ const BaseChart = ({
 
   // Add 10% padding above and below the data range
   const range = maxPrice - minPrice;
-  const padding = range > 0 ? range * 0.1 : Math.max(Math.abs(minPrice), Math.abs(maxPrice)) * 0.1;
+  const padding =
+    range > 0
+      ? range * 0.1
+      : Math.max(Math.abs(minPrice), Math.abs(maxPrice)) * 0.1;
 
   // Calculate Y-axis min and max, handling negative values properly
   let yAxisMin = minPrice - padding;
@@ -134,7 +143,7 @@ const BaseChart = ({
 
   // Use the maximum value to determine the unit for all labels
   const { divisor, unit } = determineUnit(yAxisMax);
-  const symbol = getCurrencySymbol(currencyCode);
+  const symbol = currencyCode === '' ? '' : getCurrencySymbol(currencyCode);
 
   // Create Y-axis formatter that uses the determined unit
   const formatYAxisLabel = (value: number): string => {
@@ -159,13 +168,16 @@ const BaseChart = ({
   const finalChartData =
     transformedChartData.length === 1
       ? [
-        { x: transformedChartData[0].x, y: transformedChartData[0].y },
-        { x: transformedChartData[0].x, y: transformedChartData[0].y },
-      ]
+          { x: transformedChartData[0].x, y: transformedChartData[0].y },
+          { x: transformedChartData[0].x, y: transformedChartData[0].y },
+        ]
       : transformedChartData;
 
   // Get the last label to apply custom formatting
-  const lastLabel = finalChartData.length > 0 ? finalChartData[finalChartData.length - 1].x : null;
+  const lastLabel =
+    finalChartData.length > 0
+      ? finalChartData[finalChartData.length - 1].x
+      : null;
 
   const chartOptions: AgCartesianChartOptions = {
     data: finalChartData,
@@ -203,7 +215,10 @@ const BaseChart = ({
           rotation: xAxisLabelRotation,
           avoidCollisions: !forceAllXAxisTicks,
           formatter: (params: { value: string; index: number }) => {
-            if (xAxisLabelInterval > 1 && params.index % xAxisLabelInterval !== 0) {
+            if (
+              xAxisLabelInterval > 1 &&
+              params.index % xAxisLabelInterval !== 0
+            ) {
               return '';
             }
             // Hack: Add trailing spaces to the last label to visually shift it to the left

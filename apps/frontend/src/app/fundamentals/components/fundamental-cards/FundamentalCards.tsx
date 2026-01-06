@@ -21,9 +21,9 @@ import { FundamentalCardData } from '../../utils/types';
 const getMetricValue = (
   data:
     | Array<{
-      metric_type?: string;
-      metric_value?: number;
-    }>
+        metric_type?: string;
+        metric_value?: number;
+      }>
     | undefined,
   metricType: string
 ): number | null => {
@@ -66,7 +66,10 @@ const FundamentalCards = () => {
   const valuationMetrics = useMemo(() => {
     if (!valuationData || valuationData.length === 0) {
       return [
-        { label: 'Market Cap', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
+        {
+          label: 'Market Cap',
+          value: formatCurrencyCompact(0, 1, true, true, localCurrency),
+        },
         { label: 'Price to Sales', value: '0' },
         { label: 'Price to book', value: '0' },
         { label: 'P/E Ratio', value: '0' },
@@ -81,7 +84,13 @@ const FundamentalCards = () => {
     return [
       {
         label: 'Market Cap',
-        value: formatCurrencyCompact(marketCap ?? 0, 1, true, true, localCurrency),
+        value: formatCurrencyCompact(
+          marketCap ?? 0,
+          1,
+          true,
+          true,
+          localCurrency
+        ),
       },
       {
         label: 'Price to Sales',
@@ -110,10 +119,22 @@ const FundamentalCards = () => {
       ];
     }
 
-    const freeCashFlowYield = getMetricValue(cashflowData, 'Free Cash Flow Yield');
-    const fcfPerSharePrice = getMetricValue(cashflowData, 'FCF Per Share / Price');
-    const sbcAdjFreeCashFlowYield = getMetricValue(cashflowData, 'SBC Adj. Free Cash Flow Yield');
-    const adjFcfPerSharePrice = getMetricValue(cashflowData, 'Adj. FCF Per Share / Price');
+    const freeCashFlowYield = getMetricValue(
+      cashflowData,
+      'Free Cash Flow Yield'
+    );
+    const fcfPerSharePrice = getMetricValue(
+      cashflowData,
+      'FCF Per Share / Price'
+    );
+    const sbcAdjFreeCashFlowYield = getMetricValue(
+      cashflowData,
+      'SBC Adj. Free Cash Flow Yield'
+    );
+    const adjFcfPerSharePrice = getMetricValue(
+      cashflowData,
+      'Adj. FCF Per Share / Price'
+    );
     const sbcImpact = getMetricValue(cashflowData, 'SBC Impact');
 
     return [
@@ -152,9 +173,18 @@ const FundamentalCards = () => {
     }
 
     const profitMargin = getMetricValue(marginGrowthData, 'Profit Margin');
-    const operatingMargin = getMetricValue(marginGrowthData, 'Operating Margin');
-    const earningsQuarterlyGrowth = getMetricValue(marginGrowthData, 'Quarterly Earning (YoY)');
-    const revenueGrowth = getMetricValue(marginGrowthData, 'Quarterly Revenue (YoY)');
+    const operatingMargin = getMetricValue(
+      marginGrowthData,
+      'Operating Margin'
+    );
+    const earningsQuarterlyGrowth = getMetricValue(
+      marginGrowthData,
+      'Quarterly Earning (YoY)'
+    );
+    const revenueGrowth = getMetricValue(
+      marginGrowthData,
+      'Quarterly Revenue (YoY)'
+    );
 
     return [
       {
@@ -180,10 +210,22 @@ const FundamentalCards = () => {
   const balanceMetrics = useMemo(() => {
     if (!balanceData || balanceData.length === 0) {
       return [
-        { label: 'Cash', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
-        { label: 'Debt', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
-        { label: 'Profit', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
-        { label: 'Net', value: formatCurrencyCompact(0, 1, true, true, localCurrency) },
+        {
+          label: 'Cash',
+          value: formatCurrencyCompact(0, 1, true, true, localCurrency),
+        },
+        {
+          label: 'Debt',
+          value: formatCurrencyCompact(0, 1, true, true, localCurrency),
+        },
+        {
+          label: 'Profit',
+          value: formatCurrencyCompact(0, 1, true, true, localCurrency),
+        },
+        {
+          label: 'Net',
+          value: formatCurrencyCompact(0, 1, true, true, localCurrency),
+        },
       ];
     }
 
@@ -203,11 +245,11 @@ const FundamentalCards = () => {
         value: formatCurrencyCompact(debt ?? 0, 1, true, true, localCurrency),
       },
       {
-        label: 'Profit',
+        label: 'Net Income',
         value: formatCurrencyCompact(profit ?? 0, 1, true, true, localCurrency),
       },
       {
-        label: 'Net',
+        label: 'Net Debt',
         value: formatCurrencyCompact(net ?? 0, 1, true, true, localCurrency),
       },
     ];
