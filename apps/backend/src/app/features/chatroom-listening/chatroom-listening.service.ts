@@ -291,7 +291,33 @@ export class ChatroomListeningService {
     return sentimentLatest.rows;
   }
 
-  // --- External API Integrations ---
+  // --- Caching Logic ---
+  private cache = new Map<string, { data: any; timestamp: number }>();
+  private CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+  private getCacheKey(prefix: string, ...args: any[]): string {
+    return `${prefix}:${JSON.stringify(args)}`;
+  }
+
+  private getFromCache(key: string): any | null {
+    const cached = this.cache.get(key);
+    if (!cached) return null;
+
+    if (Date.now() - cached.timestamp > this.CACHE_TTL) {
+      this.cache.delete(key);
+      return null;
+    }
+
+    return cached.data;
+  }
+
+  private setCache(key: string, data: any): void {
+    // Basic cleanup if cache gets too large (prevent memory leaks)
+    if (this.cache.size > 1000) {
+      this.cache.clear();
+    }
+    this.cache.set(key, { data, timestamp: Date.now() });
+  }
 
   async getFilteredSentiment(
     stockId: number,
@@ -300,6 +326,17 @@ export class ChatroomListeningService {
     includeMessages?: boolean,
     includeKeywordSamples?: boolean
   ): Promise<any> {
+
+    // Sort dates to ensure cache key consistency
+    const sortedDates = [...dates].sort();
+    const cacheKey = this.getCacheKey('filtered-sentiment', stockId, sortedDates, filters, includeMessages, includeKeywordSamples);
+
+    const cachedData = this.getFromCache(cacheKey);
+    if (cachedData) {
+      console.log(`[CACHE HIT] getFilteredSentiment for stock ${stockId}`);
+      return cachedData;
+    }
+
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
       console.error('CHATROOM_API_BASE_URL is not defined');
@@ -307,8 +344,9 @@ export class ChatroomListeningService {
     }
 
     const url = `${baseUrl}/sentiment/filtered-sentiment`;
-    console.log(`[ExternalAPI] Requesting: ${url}`, { stockId, dates, filters });
+    console.log(`[ExternalAPI] Requesting: ${url}`, { stockId, datesCount: dates.length });
 
+    const startTime = Date.now();
     try {
       const response = await this.httpService.axiosRef.post(
         url,
@@ -320,11 +358,20 @@ export class ChatroomListeningService {
           include_keyword_samples: includeKeywordSamples,
         }
       );
-      return response.data;
+
+      const duration = Date.now() - startTime;
+      console.log(`[ExternalAPI] Result: Success | Duration: ${duration}ms | URL: ${url}`);
+
+      const data = response.data;
+      this.setCache(cacheKey, data);
+      return data;
+
     } catch (error: any) {
+      const duration = Date.now() - startTime;
       console.error('[ExternalAPI] Error in getFilteredSentiment:', {
         message: error.message,
         status: error.response?.status,
+        duration: `${duration}ms`,
         data: JSON.stringify(error.response?.data),
         url: url
       });
@@ -333,6 +380,13 @@ export class ChatroomListeningService {
   }
 
   async getStockMetadata(stockId: number): Promise<any> {
+    const cacheKey = this.getCacheKey('stock-metadata', stockId);
+    const cachedData = this.getFromCache(cacheKey);
+    if (cachedData) {
+      console.log(`[CACHE HIT] getStockMetadata for stock ${stockId}`);
+      return cachedData;
+    }
+
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
       console.error('CHATROOM_API_BASE_URL is not defined');
@@ -349,7 +403,10 @@ export class ChatroomListeningService {
           stock_id: String(stockId),
         }
       );
-      return response.data;
+
+      const data = response.data;
+      this.setCache(cacheKey, data);
+      return data;
     } catch (error: any) {
       console.error('[ExternalAPI] Error in getStockMetadata:', {
         message: error.message,
@@ -371,6 +428,7 @@ export class ChatroomListeningService {
     const url = `${baseUrl}/stock-comments/search`;
     console.log(`[ExternalAPI] Requesting: ${url}`, { stockId, textLength: text?.length });
 
+    const startTime = Date.now();
     try {
       const response = await this.httpService.axiosRef.post(
         url,
@@ -380,11 +438,15 @@ export class ChatroomListeningService {
           top_k: topK
         }
       );
+      const duration = Date.now() - startTime;
+      console.log(`[ExternalAPI] searchStockComments completed in ${duration}ms`);
       return response.data;
     } catch (error: any) {
+      const duration = Date.now() - startTime;
       console.error('[ExternalAPI] Error in searchStockComments:', {
         message: error.message,
         status: error.response?.status,
+        duration: `${duration}ms`,
         data: JSON.stringify(error.response?.data),
         url: url
       });
