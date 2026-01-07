@@ -77,7 +77,7 @@ const ChartRoomFilters = ({
     ];
 
     const rooms = [
-      { id: 'all', label: 'All' }, // Add All option
+      // { id: 'all', label: 'All' }, // Add All option
       ...uniqueSources.map((s) => ({ id: s, label: s })),
       ...uniqueInfluencers.map((i) => ({ id: i, label: i })) // Add influencers to chat rooms
     ];
@@ -332,7 +332,10 @@ const ChartRoomFilters = ({
 
   return (
     <Box sx={styles.container}>
-      <FilterHeader onClear={handleClearFilters} />
+      <FilterHeader
+        onClear={handleClearFilters}
+        onRefresh={() => window.location.reload()}
+      />
 
       <Box sx={styles.scrollableContent}>
         <ActiveFilters

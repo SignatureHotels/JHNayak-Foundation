@@ -5,6 +5,7 @@ import {
     postGlobalChat,
     postStockChat,
 } from '../../api/research-copilot/research-copilot';
+import { searchStockComments } from '../../api/chatroom-listening/chatroom-listening';
 import { ChatMessage } from '@ef-workspace/shared-utility';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -29,21 +30,39 @@ export const useResearchCopilotChat = (
             setMessages((prev) => [...prev, userMsg]);
 
             // Determine which API to call
+            let chatPromise;
             if (mode === 'stock') {
                 if (!stockId) throw new Error('Stock ID is required for stock chat mode');
-                return postStockChat(apiClient, stockId, {
+                chatPromise = postStockChat(apiClient, stockId, {
                     question,
                     stock_id: stockId,
                     user_mode: 'business', // Default to business for now
                 });
             } else {
-                return postGlobalChat(apiClient, {
+                chatPromise = postGlobalChat(apiClient, {
                     question,
                     user_mode: 'business',
                 });
             }
+
+            // Fetch comments in parallel if in stock mode
+            let commentsPromise: Promise<any> = Promise.resolve(null);
+            if (mode === 'stock' && stockId) {
+                commentsPromise = searchStockComments(apiClient, stockId, question, 20).catch((err: any) => {
+                    console.error('Parallel comment fetch failed', err);
+                    return null;
+                });
+            }
+
+            const [chatData, commentsData] = await Promise.all([chatPromise, commentsPromise]);
+
+            return {
+                ...chatData,
+                relatedComments: commentsData?.results,
+                csvDownloadLink: commentsData?.csv_download_url,
+            };
         },
-        onSuccess: (data) => {
+        onSuccess: (data: any) => {
             // Add assistant response
             const assistantMsg: ChatMessage = {
                 id: uuidv4(),
@@ -51,6 +70,8 @@ export const useResearchCopilotChat = (
                 content: data.answer,
                 timestamp: new Date().toISOString(),
                 sources: data.sources,
+                relatedComments: data.relatedComments,
+                csvDownloadLink: data.csvDownloadLink,
             };
             setMessages((prev) => [...prev, assistantMsg]);
         },

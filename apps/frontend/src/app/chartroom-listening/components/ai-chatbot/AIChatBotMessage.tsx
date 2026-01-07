@@ -36,6 +36,15 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   const [showComments, setShowComments] = useState(false);
   const [relatedComments, setRelatedComments] = useState<StockComment[]>([]);
   const [csvDownloadLink, setCsvDownloadLink] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(5);
+
+  const handleSeeMore = () => {
+    setVisibleCount(prev => Math.min(prev + 5, relatedComments.length));
+  };
+
+  const handleSeeLess = () => {
+    setVisibleCount(5);
+  };
 
   // Use a ref to prevent double fetching in strict mode or re-renders
   const hasFetched = useRef(false);
@@ -299,8 +308,8 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                   </Box>
                 ) : relatedComments.length > 0 ? (
                   <>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, maxHeight: '200px', overflowY: 'auto', pr: 0.5 }}>
-                      {relatedComments.slice(0, 5).map((comment, idx) => (
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pr: 0.5 }}>
+                      {relatedComments.slice(0, visibleCount).map((comment, idx) => (
                         <Box key={idx} sx={{ p: 1, bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 1 }}>
                           <Typography variant="caption" sx={{ color: 'text.primary', display: 'block', mb: 0.5, fontSize: '0.75rem' }}>
                             {comment.text_en || comment.content}
@@ -321,10 +330,28 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                           </Typography>
                         </Box>
                       ))}
+
+                      {/* Pagination Controls */}
                       {relatedComments.length > 5 && (
-                        <Typography variant="caption" sx={{ textAlign: 'center', color: 'text.secondary', fontStyle: 'italic' }}>
-                          + {relatedComments.length - 5} more comments in CSV
-                        </Typography>
+                        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1, gap: 1 }}>
+                          {visibleCount < relatedComments.length ? (
+                            <Button
+                              size="small"
+                              onClick={handleSeeMore}
+                              sx={{ color: 'text.secondary', fontSize: '0.7rem', textTransform: 'none' }}
+                            >
+                              See More ({Math.min(5, relatedComments.length - visibleCount)} more)
+                            </Button>
+                          ) : (
+                            <Button
+                              size="small"
+                              onClick={handleSeeLess}
+                              sx={{ color: 'text.secondary', fontSize: '0.7rem', textTransform: 'none' }}
+                            >
+                              See Less
+                            </Button>
+                          )}
+                        </Box>
                       )}
                     </Box>
                     {csvDownloadLink && (

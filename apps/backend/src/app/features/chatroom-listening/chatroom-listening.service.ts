@@ -302,6 +302,7 @@ export class ChatroomListeningService {
   ): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
+      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
@@ -309,7 +310,6 @@ export class ChatroomListeningService {
       const response = await this.httpService.axiosRef.post(
         `${baseUrl}/sentiment/filtered-sentiment`,
         {
-
           stock_id: String(stockId),
           dates: dates,
           filters: filters,
@@ -318,7 +318,13 @@ export class ChatroomListeningService {
         }
       );
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[ExternalAPI] Error in getFilteredSentiment:', {
+        message: error.message,
+        status: error.response?.status,
+        data: JSON.stringify(error.response?.data),
+        url: `${baseUrl}/sentiment/filtered-sentiment`
+      });
       throw error;
     }
   }
@@ -326,6 +332,7 @@ export class ChatroomListeningService {
   async getStockMetadata(stockId: number): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
+      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
@@ -337,7 +344,13 @@ export class ChatroomListeningService {
         }
       );
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[ExternalAPI] Error in getStockMetadata:', {
+        message: error.message,
+        status: error.response?.status,
+        data: JSON.stringify(error.response?.data),
+        url: `${baseUrl}/sentiment/stock-metadata/metadata`
+      });
       throw error;
     }
   }
@@ -345,6 +358,7 @@ export class ChatroomListeningService {
   async searchStockComments(stockId: number, text: string, topK: number = 20): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
+      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
@@ -358,7 +372,13 @@ export class ChatroomListeningService {
         }
       );
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[ExternalAPI] Error in searchStockComments:', {
+        message: error.message,
+        status: error.response?.status,
+        data: JSON.stringify(error.response?.data),
+        url: `${baseUrl}/stock-comments/search`
+      });
       throw error;
     }
   }
@@ -366,6 +386,7 @@ export class ChatroomListeningService {
   async downloadStockCommentsCsv(filename: string): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
+      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
@@ -384,7 +405,13 @@ export class ChatroomListeningService {
         }
       );
       return response;
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[ExternalAPI] Error in downloadStockCommentsCsv:', {
+        message: error.message,
+        status: error.response?.status,
+        data: JSON.stringify(error.response?.data),
+        url: `${baseUrl}/stock-comments/download/${safeFilename}`
+      });
       throw error;
     }
   }

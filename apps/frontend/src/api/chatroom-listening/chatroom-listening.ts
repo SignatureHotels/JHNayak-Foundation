@@ -21,6 +21,7 @@ export interface FilteredSentimentMessage {
   platform: string;
   country: string;
   main_source_url: string;
+  source_url?: string;
   llm_sentiment_score: number;
   llm_sentiment_label: string;
   is_bullish: boolean;

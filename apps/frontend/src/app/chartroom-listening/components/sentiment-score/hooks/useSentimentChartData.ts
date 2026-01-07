@@ -96,7 +96,7 @@ export const useSentimentChartData = ({
     }, [startDate, endDate]);
 
     const apiFilters = useMemo(() => activeFilters ? {
-        source_names: activeFilters.chatRooms,
+        source_names: (activeFilters.chatRooms && activeFilters.chatRooms.length > 0) ? activeFilters.chatRooms : undefined,
         platforms: activeFilters.platforms,
         influencers: activeFilters.influencers,
         countries: activeFilters.countries,
