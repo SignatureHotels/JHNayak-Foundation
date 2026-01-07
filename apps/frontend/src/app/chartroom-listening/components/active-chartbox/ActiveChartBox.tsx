@@ -126,7 +126,7 @@ const ActiveChartBox = ({
 
 
   const apiFilters = useMemo(() => activeFilters ? {
-    source_names: activeFilters.chatRooms,
+    source_names: (activeFilters.chatRooms && activeFilters.chatRooms.length > 0) ? activeFilters.chatRooms : undefined,
     platforms: activeFilters.platforms,
     influencers: activeFilters.influencers,
     countries: activeFilters.countries,
@@ -194,7 +194,7 @@ const ActiveChartBox = ({
             items.push({
               ...msg,
               stock_id: stockId,
-              source_url: msg.main_source_url,
+              source_url: msg.source_url || msg.main_source_url,
               message_text: typeof msg.message_text === 'string' ? msg.message_text : JSON.stringify(msg.message_text),
               // Ensure we have properties needed for filtering
               count_likes: msg.count_likes,

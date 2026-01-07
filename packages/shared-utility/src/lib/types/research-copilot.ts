@@ -107,10 +107,28 @@ export interface ChatResponse {
     stock_id?: number;
 }
 
+// Comment Type for Chatroom Listening Integration
+export interface StockComment {
+    message_id: string;
+    text: string;
+    text_en?: string;
+    content?: string;
+    source?: string;
+    source_name?: string;
+    source_url?: string;
+    main_source_url?: string;
+    platform?: string;
+    similarity?: number;
+    similarity_score?: number;
+    [key: string]: any;
+}
+
 export interface ChatMessage {
     id: string;
     role: 'user' | 'assistant';
     content: string;
     timestamp: string;
     sources?: string[];
+    relatedComments?: StockComment[];
+    csvDownloadLink?: string;
 }

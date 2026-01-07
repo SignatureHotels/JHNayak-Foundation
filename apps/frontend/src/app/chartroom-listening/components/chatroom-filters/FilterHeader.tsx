@@ -5,9 +5,10 @@ import { useFilterHeaderStyles } from './ChatRoomFilters.styles';
 
 interface FilterHeaderProps {
   onClear: () => void;
+  onRefresh?: () => void;
 }
 
-const FilterHeader = ({ onClear }: FilterHeaderProps) => {
+const FilterHeader = ({ onClear, onRefresh }: FilterHeaderProps) => {
   const styles = useFilterHeaderStyles();
 
   return (
@@ -20,9 +21,23 @@ const FilterHeader = ({ onClear }: FilterHeaderProps) => {
           {COMPONENT_LABELS.FILTER}
         </Typography>
       </Box>
-      <Button sx={styles.clearButton} onClick={onClear}>
-        {COMPONENT_LABELS.CLEAR_FILTERS}
-      </Button>
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        <Button sx={styles.clearButton} onClick={onClear}>
+          {COMPONENT_LABELS.CLEAR_FILTERS}
+        </Button>
+        {onRefresh && (
+          <Button
+            sx={{
+              ...styles.clearButton,
+              minWidth: 'auto',
+              px: 1
+            }}
+            onClick={onRefresh}
+          >
+            <Icon path={COMPONENT_ICONS.REFRESH} size={0.8} />
+          </Button>
+        )}
+      </Box>
     </Box>
   );
 };

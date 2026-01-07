@@ -302,14 +302,17 @@ export class ChatroomListeningService {
   ): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
+      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
+    const url = `${baseUrl}/sentiment/filtered-sentiment`;
+    console.log(`[ExternalAPI] Requesting: ${url}`, { stockId, dates, filters });
+
     try {
       const response = await this.httpService.axiosRef.post(
-        `${baseUrl}/sentiment/filtered-sentiment`,
+        url,
         {
-
           stock_id: String(stockId),
           dates: dates,
           filters: filters,
@@ -318,7 +321,13 @@ export class ChatroomListeningService {
         }
       );
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[ExternalAPI] Error in getFilteredSentiment:', {
+        message: error.message,
+        status: error.response?.status,
+        data: JSON.stringify(error.response?.data),
+        url: url
+      });
       throw error;
     }
   }
@@ -326,18 +335,28 @@ export class ChatroomListeningService {
   async getStockMetadata(stockId: number): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
+      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
+    const url = `${baseUrl}/sentiment/stock-metadata/metadata`;
+    console.log(`[ExternalAPI] Requesting: ${url}`, { stockId });
+
     try {
       const response = await this.httpService.axiosRef.post(
-        `${baseUrl}/sentiment/stock-metadata/metadata`,
+        url,
         {
           stock_id: String(stockId),
         }
       );
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[ExternalAPI] Error in getStockMetadata:', {
+        message: error.message,
+        status: error.response?.status,
+        data: JSON.stringify(error.response?.data),
+        url: url
+      });
       throw error;
     }
   }
@@ -345,12 +364,16 @@ export class ChatroomListeningService {
   async searchStockComments(stockId: number, text: string, topK: number = 20): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
+      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
+    const url = `${baseUrl}/stock-comments/search`;
+    console.log(`[ExternalAPI] Requesting: ${url}`, { stockId, textLength: text?.length });
+
     try {
       const response = await this.httpService.axiosRef.post(
-        `${baseUrl}/stock-comments/search`,
+        url,
         {
           stock_id: stockId,
           text: text,
@@ -358,7 +381,13 @@ export class ChatroomListeningService {
         }
       );
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[ExternalAPI] Error in searchStockComments:', {
+        message: error.message,
+        status: error.response?.status,
+        data: JSON.stringify(error.response?.data),
+        url: url
+      });
       throw error;
     }
   }
@@ -366,11 +395,14 @@ export class ChatroomListeningService {
   async downloadStockCommentsCsv(filename: string): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
+      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
     // Sanitize filename to prevent directory traversal
     const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '');
+    const url = `${baseUrl}/stock-comments/download/${safeFilename}`;
+    console.log(`[ExternalAPI] Requesting: ${url}`);
 
     try {
       // We need to return the stream or blob depending on how the controller handles it.
@@ -378,13 +410,19 @@ export class ChatroomListeningService {
       // Ideally, stream is better for large files.
       // Keeping it simple as per download/csv pattern.
       const response = await this.httpService.axiosRef.get(
-        `${baseUrl}/stock-comments/download/${safeFilename}`,
+        url,
         {
           responseType: 'arraybuffer'
         }
       );
       return response;
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[ExternalAPI] Error in downloadStockCommentsCsv:', {
+        message: error.message,
+        status: error.response?.status,
+        data: JSON.stringify(error.response?.data),
+        url: url
+      });
       throw error;
     }
   }
