@@ -9,6 +9,7 @@ interface UseSentimentChartOptionsProps {
     transformedData: any[];
     echartsSentimentData: any[];
     echartsPriceData: any[];
+    echartsEventData?: any[]; // Added prop
     matchingTimestamps: Set<number>;
     sentimentRange: { min: number; max: number };
     priceRange: { min: number; max: number };
@@ -25,6 +26,7 @@ export const useSentimentChartOptions = ({
     transformedData,
     echartsSentimentData,
     echartsPriceData,
+    echartsEventData = [], // Default empty
     matchingTimestamps,
     sentimentRange,
     priceRange,
@@ -180,9 +182,12 @@ export const useSentimentChartOptions = ({
                 trigger: 'axis',
                 backgroundColor: themeColors.grey2 || '#1E1E1E',
                 borderColor: themeColors.grey3 || '#333333',
+                enterable: true, // Allow interaction with links
+                appendToBody: true, // Ensure tooltip isn't clipped
                 textStyle: {
                     color: themeColors.white,
                 },
+                extraCssText: 'max-width: 320px; white-space: normal; box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; z-index: 9999;',
                 axisPointer: {
                     type: 'line',
                     lineStyle: {
@@ -208,9 +213,6 @@ export const useSentimentChartOptions = ({
                             tooltipDate = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
                         } else {
                             tooltipDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                            // Add time if available/relevant, but for long ranges Date is simpler. 
-                            // If minute level data exists, maybe add time? 
-                            // For 6 months, day is enough usually, but let's stick to user request "Month Date"
                         }
                     }
 
@@ -228,6 +230,11 @@ export const useSentimentChartOptions = ({
                         (p: { seriesName?: string }) => p.seriesName === 'Comments'
                     ) as { value?: [number, number] } | undefined;
 
+                    const eventsParam = params.find(
+                        (p: { seriesName?: string }) => p.seriesName === 'Events'
+                    ) as { data?: any } | undefined;
+
+
                     if (sentimentParam?.value) {
                         content += `Sentiment Score: ${sentimentParam.value[1].toFixed(2)}<br/>`;
                     }
@@ -242,11 +249,37 @@ export const useSentimentChartOptions = ({
                     }
 
                     if (commentsParam?.value) {
-                        const time = commentsParam.value[0];
-                        // Note: Simplified logic for filtered counts to keep hook clean, relying on visual cues or total count
-                        // If complex filtering logic is needed here like in old component, we might need to pass more helpers
                         content += `Comments: ${commentsParam.value[1]}`;
                     }
+
+                    if (eventsParam && eventsParam.data) {
+                        const data = eventsParam.data;
+                        content += `<div style="margin-top:5px;border-top:1px solid rgba(255,255,255,0.1);padding-top:2px;font-style:italic;color:${themeColors.warning}">Events:</div>`;
+
+                        const getEventHtml = (label: string, source?: string) => `
+                           <div style="margin-top:4px;color:#ddd;font-size:11px;">
+                               <div style="font-weight:600;margin-bottom:2px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;line-height:1.4;">
+                                   • ${label}
+                               </div>
+                               ${source ? `<a href="${source}" target="_blank" style="color:${themeColors.warning};text-decoration:underline;cursor:pointer;display:block;margin-top:1px;">Read Source</a>` : ''}
+                           </div>
+                        `;
+
+                        if (data.events && data.events.length > 0) {
+                            // Limit to showing max 3 events to prevent endless tooltips
+                            const displayEvents = data.events.slice(0, 3);
+                            displayEvents.forEach((e: any) => {
+                                content += getEventHtml(e.label, e.source);
+                            });
+                            if (data.events.length > 3) {
+                                content += `<div style="margin-top:2px;font-size:10px;color:#aaa;">+${data.events.length - 3} more events</div>`;
+                            }
+                        } else {
+                            content += getEventHtml(data.label, data.source);
+                        }
+                        content += `<div style="margin-top:6px;font-size:10px;color:#aaa;font-style:italic;">(Click dot to open source)</div>`;
+                    }
+
                     return content || 'No data';
                 },
             },
@@ -322,6 +355,30 @@ export const useSentimentChartOptions = ({
                     progressive: 400,
                     progressiveThreshold: 3000,
                 },
+                {
+                    name: 'Events',
+                    type: 'scatter',
+                    symbolSize: 12,
+                    yAxisIndex: 1, // Use Price Axis (Right)
+                    itemStyle: {
+                        color: themeColors.warning, // Or a distinct color
+                        opacity: 0.9,
+                        borderColor: '#fff',
+                        borderWidth: 1,
+                    },
+                    emphasis: {
+                        scale: 1.5,
+                        itemStyle: {
+                            borderColor: themeColors.white,
+                            borderWidth: 2,
+                            shadowBlur: 10,
+                            shadowColor: themeColors.warning
+                        }
+                    },
+                    data: echartsEventData,
+                    z: 20, // High Z-Index for clicking
+                    cursor: 'pointer',
+                },
             ],
         };
     }, [
@@ -329,6 +386,7 @@ export const useSentimentChartOptions = ({
         echartsSentimentData,
         echartsPriceData,
         echartsCommentsData,
+        echartsEventData, // Dependency
         matchingTimestamps,
         sentimentRange,
         priceRange,

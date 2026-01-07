@@ -65,6 +65,8 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
     });
   };
 
+  const messageRef = useRef<HTMLDivElement>(null);
+
   // Pre-fetch related comments when an AI message mounts
   useEffect(() => {
     // If comments were pre-fetched by parent, use them
@@ -76,27 +78,40 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
       return;
     }
 
-    // Otherwise, fetch them if not already fetched
-    const fetchComments = async () => {
-      if (message.sender === 'ai' && !hasFetched.current && message.text) {
-        hasFetched.current = true;
-        try {
-          const targetStockId = stockId || 1;
-          const response = await searchComments({ stockId: targetStockId, text: message.text, topK: 20 });
+    // Lazy load: Fetch only when visible
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry.isIntersecting && message.sender === 'ai' && !hasFetched.current && message.text && message.text !== 'Thinking...') {
+          hasFetched.current = true;
+          const fetchComments = async () => {
+            try {
+              const targetStockId = stockId || 1;
+              const response = await searchComments({ stockId: targetStockId, text: message.text, topK: 20 });
 
-          if (response && response.results) {
-            setRelatedComments(response.results);
-            setCsvDownloadLink(response.csv_download_url);
-          }
-        } catch (error) {
-          console.error('Error pre-fetching comments:', error);
-          // Allow retry on click if failed? We'll reset hasFetched if we want retry logic.
-          hasFetched.current = false;
+              if (response && response.results) {
+                setRelatedComments(response.results);
+                setCsvDownloadLink(response.csv_download_url);
+              }
+            } catch (error) {
+              console.error('Error pre-fetching comments:', error);
+              hasFetched.current = false; // Allow retry if needed
+            }
+          };
+          fetchComments();
+          observer.disconnect(); // Only fetch once
         }
-      }
-    };
+      },
+      { threshold: 0.1 } // Trigger when 10% visible
+    );
 
-    fetchComments();
+    if (messageRef.current) {
+      observer.observe(messageRef.current);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
   }, [message.sender, message.text, stockId, searchComments, message.relatedComments, message.csvDownloadLink]);
 
   const handleShowRelatedComments = () => {
@@ -264,7 +279,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
       <>
         {content}
         {/* Show Related Comments Button logic only for AI messages */}
-        {message.sender === 'ai' && (
+        {message.sender === 'ai' && message.text !== 'Thinking...' && (
           <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Button
               variant="outlined"
@@ -385,7 +400,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   };
 
   return (
-    <Box sx={styles.getMessageWrapper(message.sender)}>
+    <Box ref={messageRef} sx={styles.getMessageWrapper(message.sender)}>
       <Box sx={styles.getMessageBubble(message.sender)}>
         {renderContent()}
         <Typography variant="body2" sx={styles.getTimestamp(message.sender)}>

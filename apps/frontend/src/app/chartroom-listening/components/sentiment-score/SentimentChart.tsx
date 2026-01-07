@@ -63,6 +63,7 @@ const SentimentChart = ({
     transformedData,
     echartsSentimentData,
     echartsPriceData,
+    echartsEventData, // Destructure
     matchingTimestamps,
     sentimentRange,
     priceRange,
@@ -87,6 +88,7 @@ const SentimentChart = ({
     transformedData,
     echartsSentimentData,
     echartsPriceData,
+    echartsEventData, // Pass to options
     matchingTimestamps,
     sentimentRange,
     priceRange,
@@ -102,6 +104,18 @@ const SentimentChart = ({
   const chartRef = useRef<ReactECharts>(null);
   const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
   const [selectedBarTime, setSelectedBarTime] = useState<string | null>(null);
+
+  const onChartClick = (params: any) => {
+    if (params.componentType === 'series' && params.seriesName === 'Events') {
+      const data = params.data;
+      if (data && data.source) {
+        window.open(data.source, '_blank', 'noopener,noreferrer');
+      } else if (data && data.events && data.events.length > 0) {
+        const firstSource = data.events[0].source;
+        if (firstSource) window.open(firstSource, '_blank', 'noopener,noreferrer');
+      }
+    }
+  };
 
   // Bar Data Calculation for Overlay (kept here as it's UI specific helper, but could be moved too)
   const echartsBarData = useMemo(() => {
@@ -133,7 +147,6 @@ const SentimentChart = ({
     }
     return bars;
   }, [sentimentDataPoints, sentimentRange]);
-
 
   if (isAnimating && isLoading) {
     return <ChartLoadingSkeleton isAnimating={isAnimating} />;
@@ -193,6 +206,9 @@ const SentimentChart = ({
             opts={{ renderer: 'svg', locale: 'en' }}
             notMerge={true}
             lazyUpdate={false}
+            onEvents={{
+              click: onChartClick
+            }}
           />
           <CommentsBarOverlay
             barData={echartsBarData}

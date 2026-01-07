@@ -175,7 +175,11 @@ const ActiveChartBox = ({
   const baseMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
     // 0. Override messages (e.g. from Word Cloud selection)
     if (overrideMessages && overrideMessages.length > 0) {
-      return overrideMessages;
+      return overrideMessages.map(msg => ({
+        ...msg,
+        // Ensure source_url is populated from available fields
+        source_url: msg.source_url || (msg as any).url || (msg as any).link || (msg as any).main_source_url,
+      }));
     }
 
     // If we have filtered API data (from date range or sidebar filters), use it
