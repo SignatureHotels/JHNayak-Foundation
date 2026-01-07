@@ -53,6 +53,7 @@ const Copilot = ({
         messages={messages}
         isLoading={isLoading}
         mode={mode}
+        stockId={stockId}
         onSend={sendMessage}
       />
       <CopilotInput onSend={sendMessage} isLoading={isLoading} />

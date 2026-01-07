@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import { themeColors } from '../../../../theme/palette';
 
@@ -77,7 +77,7 @@ const ChartRoomFilters = ({
     ];
 
     const rooms = [
-      // { id: 'all', label: 'All' }, // Add All option
+      { id: 'all', label: 'All' }, // Add All option
       ...uniqueSources.map((s) => ({ id: s, label: s })),
       ...uniqueInfluencers.map((i) => ({ id: i, label: i })) // Add influencers to chat rooms
     ];
@@ -94,6 +94,15 @@ const ChartRoomFilters = ({
   const [searchValue, setSearchValue] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [searchTags, setSearchTags] = useState<string[]>([]);
+  const hasInitialized = useRef(false);
+
+  // Initialize with All selected (Exclusive Mode)
+  useEffect(() => {
+    if (chatRoomOptions.length > 0 && selectedChatRooms.size === 0 && !hasInitialized.current) {
+      setSelectedChatRooms(new Set(['all']));
+      hasInitialized.current = true;
+    }
+  }, [chatRoomOptions]);
 
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
@@ -129,21 +138,25 @@ const ChartRoomFilters = ({
     // However, if we sent full lists, the backend likely does AND logic (Source IN list AND Author IN list), which restricts results.
     // So "All" -> No Filter is safer.
 
+    // Check if "All" is selected in Chat Rooms
     if (!selectedChatRooms.has('all')) {
       // Only specific filters selected
-      chatRoomOptions.forEach((option) => {
-        if (selectedChatRooms.has(option.id)) {
-          // 'all' case is handled by outer check, but safe to ignore here
-          if (option.id === 'all') return;
+      if (selectedChatRooms.size === 0) {
+        activeChatRooms.push('NONE');
+      } else {
+        chatRoomOptions.forEach((option) => {
+          if (selectedChatRooms.has(option.id)) {
+            if (option.id === 'all') return;
 
-          const label = option.label;
-          if (knownInfluencers.includes(label)) {
-            activeInfluencers.push(label);
-          } else {
-            activeChatRooms.push(label);
+            const label = option.label;
+            if (knownInfluencers.includes(label)) {
+              activeInfluencers.push(label);
+            } else {
+              activeChatRooms.push(label);
+            }
           }
-        }
-      });
+        });
+      }
     } else {
       // "All" is selected.
       // We do NOT populate activeChatRooms or activeInfluencers from this list,
@@ -204,31 +217,28 @@ const ChartRoomFilters = ({
 
       if (optionId === 'all') {
         if (newSet.has('all')) {
-          // If All is currently selected, deselect everything
+          // If All is checked, unchecking it -> No Data
           return new Set();
         } else {
-          // If All is not selected, select everything
-          return new Set(chatRoomOptions.map(o => o.id));
+          // If All is unchecked, checking it -> Select ONLY All (Exclusive)
+          return new Set(['all']);
         }
       } else {
         // Toggle individual option
+        if (newSet.has('all')) {
+          // If we are currently in "All" mode, switching to specific mode
+          // We clear 'all', and select the clicked item
+          return new Set([optionId]);
+        }
+
+        // Standard Toggle
         if (newSet.has(optionId)) {
           newSet.delete(optionId);
-          newSet.delete('all'); // If any item is unchecked, 'All' must be unchecked
         } else {
           newSet.add(optionId);
-
-          // Check if all other options are now selected
-          const allOtherOptionsSelected = chatRoomOptions
-            .filter(o => o.id !== 'all')
-            .every(o => newSet.has(o.id));
-
-          if (allOtherOptionsSelected) {
-            newSet.add('all');
-          }
         }
+        return newSet;
       }
-      return newSet;
     });
   };
 

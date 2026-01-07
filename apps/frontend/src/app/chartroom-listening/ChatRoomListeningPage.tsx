@@ -181,6 +181,11 @@ const ChartRoomListeningPage = () => {
     }
   }, []);
 
+  const handleFiltersChange = useCallback((newFilters: any) => {
+    setActiveFilters(newFilters);
+    setSelectedWordMessages(null); // Clear word cloud selection when filters change
+  }, []);
+
   return (
     <Box sx={styles.pageContainer}>
       <CommonContainer>
@@ -193,7 +198,7 @@ const ChartRoomListeningPage = () => {
               <>
                 <Suspense fallback={<LoadingFallbackComponents />}>
                   <ChartRoomFilters
-                    onFiltersChange={setActiveFilters}
+                    onFiltersChange={handleFiltersChange}
                     stockId={stockId}
                     startDate={lookbackDate.toISOString()}
                   />

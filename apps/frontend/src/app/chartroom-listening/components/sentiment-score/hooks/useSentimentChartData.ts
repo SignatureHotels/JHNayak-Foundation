@@ -6,7 +6,9 @@ import { useStocksSentimentAnalysis } from '../../../../../api-hooks/chatroom-li
 import { useRealtimePrices } from '../../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../../api-hooks/insights/useHistoricalPriceEod';
 import { useFilteredSentiment } from '../../../../../api-hooks/chatroom-listening/useFilteredSentiment';
+import { useStocksEvents } from '../../../../../api-hooks/insights/useStocksEvents';
 import { RealTimePriceRecord } from '../../../../../api/insights/insights';
+import { isSameDay } from 'date-fns';
 
 export interface UseSentimentChartDataProps {
     stockId: number;
@@ -546,7 +548,106 @@ export const useSentimentChartData = ({
         return { min: Math.max(0, Math.floor(min - padding)), max: Math.ceil(max + padding) };
     }, [chartData]);
 
-    const isLoading = isFilteredLoading || (isToday ? isRealtimeLoading : isEodLoading) || (isLoadingGlobalSentiment && !hasActiveFilters && !filteredApiData);
+    const {
+        data: events = [],
+        isLoading: eventsLoading,
+    } = useStocksEvents(stockId, !!stockId);
+
+    // Event Data Calculation
+    const echartsEventData = useMemo(() => {
+        if (!events || events.length === 0 || !startDate) return [];
+
+        const startTs = new Date(startDate).getTime();
+        const endTs = new Date(endDate).getTime();
+
+        // 1. Filter and sort raw events
+        const rawEvents = events
+            .filter((e) => e.event_time)
+            .map((e) => ({
+                time: new Date(e.event_time as string),
+                label: e.event_description || 'Event',
+                description: e.event_description || '',
+                source: e.event_source,
+            }))
+            .filter((e) => e.time.getTime() >= startTs && e.time.getTime() <= endTs + 86400000) // loose end buffer
+            .sort((a, b) => a.time.getTime() - b.time.getTime());
+
+        // 2. Group events by timestamp (or very close timestamp)
+        const grouped: {
+            time: Date;
+            label: string;
+            description: string;
+            source?: string;
+            count: number;
+            events: typeof rawEvents;
+        }[] = [];
+
+        rawEvents.forEach((ev) => {
+            const lastGroup = grouped[grouped.length - 1];
+            // Check if same time (within 1 min)
+            if (lastGroup && Math.abs(lastGroup.time.getTime() - ev.time.getTime()) < 60 * 1000) {
+                lastGroup.events.push(ev);
+                lastGroup.count += 1;
+                lastGroup.label = `${lastGroup.count} Events`;
+                lastGroup.description = 'Multiple events at this time';
+            } else {
+                grouped.push({
+                    time: ev.time,
+                    label: ev.label,
+                    description: ev.description,
+                    source: ev.source,
+                    count: 1,
+                    events: [ev],
+                });
+            }
+        });
+
+        // 3. Map to Price Coordinates
+        // This is crucial for "On Price Line" feature. We need to find the price point that matches this event's time.
+        // Since price points might not exist for every exact second, we match to Nearest Price Point.
+
+        return grouped.map((group) => {
+            // We need to look at 'chartData' (pre-transformation) or 'transformedData' to find price.
+            // transformedData has 'timeValue' and 'stockPrice'.
+
+            // Filter transformedData for valid prices
+            const validPricePoints = transformedData.filter(d => d.stockPrice !== null && d.stockPrice !== undefined);
+
+            if (validPricePoints.length === 0) return null;
+
+            let nearest = validPricePoints.find((p) => isSameDay(new Date(p.timeValue), group.time));
+
+            if (!nearest) {
+                // Fallback: find closest by time difference
+                nearest = validPricePoints.reduce((prev, curr) => {
+                    const prevDiff = Math.abs(prev.timeValue - group.time.getTime());
+                    const currDiff = Math.abs(curr.timeValue - group.time.getTime());
+                    return currDiff < prevDiff ? curr : prev;
+                });
+            }
+
+            // If the nearest point is too far away (e.g. > 24 hours), usually we shouldn't show it or show it on X axis?
+            // But for 'Events on Price', it must be on price.
+            // We'll trust the nearest logic for now.
+
+            const xVal = nearest ? nearest.timeValue : group.time.getTime();
+            const yVal = nearest ? nearest.stockPrice : 0; // If no price, 0 is bad, but fallback.
+
+            if (yVal === null || yVal === undefined) return null;
+
+            return {
+                value: [xVal, yVal] as [number, number],
+                label: group.label,
+                description: group.description,
+                count: group.count,
+                events: group.events,
+                source: group.source,
+            };
+        }).filter((item): item is NonNullable<typeof item> => item !== null);
+
+    }, [events, startDate, endDate, transformedData]); // transformedData dependency ensures we have price points
+
+    const isLoading = isFilteredLoading || (isToday ? isRealtimeLoading : isEodLoading) || (isLoadingGlobalSentiment && !hasActiveFilters && !filteredApiData) || eventsLoading;
 
     const isFetching = isFilteredFetching || isLoadingGlobalSentiment;
 
@@ -554,6 +655,7 @@ export const useSentimentChartData = ({
         transformedData,
         echartsSentimentData,
         echartsPriceData,
+        echartsEventData, // Export new data
         matchingTimestamps,
         sentimentRange,
         priceRange,
