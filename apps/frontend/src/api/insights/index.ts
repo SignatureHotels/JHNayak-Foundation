@@ -43,10 +43,10 @@ export const insightsQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getBenchmarkHistory(apiClient, benchmarkId),
   }),
-  instrumentCorrelationMatrixLatest: () => ({
-    queryKey: INSIGHTS_QUERY_KEYS.INSTRUMENT_CORRELATION_MATRIX_LATEST(),
+  instrumentCorrelationMatrixLatest: (ticker?: string) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.INSTRUMENT_CORRELATION_MATRIX_LATEST(ticker),
     queryFn: (apiClient: AxiosInstance) =>
-      getInstrumentCorrelationMatrixLatest(apiClient),
+      getInstrumentCorrelationMatrixLatest(apiClient, ticker),
   }),
   stockVsBenchmarkVolatility: (stockId: number) => ({
     queryKey: INSIGHTS_QUERY_KEYS.STOCK_VS_BENCHMARK_VOLATILITY(stockId),

@@ -194,11 +194,15 @@ export class InsightsService {
     return benchmarkHistoryData.rows;
   }
 
-  async getInstrumentCorrelationMatrixLatest(): Promise<InstrumentCorrelationMatrixLatest[]> {
+  async getInstrumentCorrelationMatrixLatest(ticker?: string): Promise<InstrumentCorrelationMatrixLatest[]> {
+    const whereClause = ticker
+      ? sql`WHERE entity_a LIKE ${ticker + '%'} AND entity_b LIKE ${ticker + '%'}`
+      : sql``;
+
     const correlationMatrixData = await this.queryEngine
       .executeSql<InstrumentCorrelationMatrixLatest>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_CORRELATION_MATRIX_LATEST
-      )} ORDER BY entity_a, entity_b, calculated_at DESC`;
+      )} ${whereClause} ORDER BY entity_a, entity_b, calculated_at DESC`;
 
     return correlationMatrixData.rows;
   }

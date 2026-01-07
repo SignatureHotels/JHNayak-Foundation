@@ -18,6 +18,7 @@ export class AiIntegrationController {
         @Param('stockId') stockId: number,
         @Body() payload: ChatRequestPayload
     ): Promise<ChatResponse> {
+        console.log(`[AiIntegrationController] postStockChat request received for stock ${stockId}`);
         return this.aiIntegrationService.postStockChat(stockId, payload);
     }
 
@@ -25,6 +26,7 @@ export class AiIntegrationController {
     async postChatSentiment(
         @Body() payload: ChatRequestPayload
     ): Promise<ChatResponse> {
+        console.log(`[AiIntegrationController] postChatSentiment request received`);
         return this.aiIntegrationService.postChatSentiment(payload);
     }
 }

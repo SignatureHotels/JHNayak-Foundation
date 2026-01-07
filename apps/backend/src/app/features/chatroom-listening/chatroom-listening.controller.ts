@@ -133,6 +133,7 @@ export class ChatroomListeningController {
   async searchStockComments(
     @Body() body: { stock_id: number; text: string; top_k?: number }
   ): Promise<any> {
+    console.log(`[ChatroomListening] searchStockComments request received for stock ${body.stock_id}`);
     return this.chatroomListeningService.searchStockComments(
       body.stock_id,
       body.text,

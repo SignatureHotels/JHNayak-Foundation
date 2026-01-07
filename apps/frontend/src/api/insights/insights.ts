@@ -58,10 +58,14 @@ export const getBenchmarkHistory = async (
 };
 
 export const getInstrumentCorrelationMatrixLatest = async (
-  apiClient: AxiosInstance
+  apiClient: AxiosInstance,
+  ticker?: string
 ): Promise<InstrumentCorrelationMatrixLatest[]> => {
   const response = await apiClient.get<InstrumentCorrelationMatrixLatest[]>(
-    `/insights/instrument-correlation-matrix-latest`
+    `/insights/instrument-correlation-matrix-latest`,
+    {
+      params: { ticker },
+    }
   );
   return response.data;
 };

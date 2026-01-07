@@ -6,6 +6,7 @@ import { useWordCloudStyles } from './WordCloud.styles';
 import { useFilteredSentiment } from '../../../../api-hooks/chatroom-listening/useFilteredSentiment';
 import { WordCloudWord } from '../../mock-data/word-cloud';
 import { getTimeRange } from '../../utils/dateFilters';
+import { generateDateArray } from '../../utils/dateUtils';
 
 interface WordCloudProps {
   stockId: number;
@@ -55,18 +56,7 @@ const WordCloud = ({
       }
     }
 
-    if (!start || !end) return [];
-
-    const dateArray: string[] = [];
-    const currentDate = new Date(start);
-    const stopDate = new Date(end);
-    let safetyCounter = 0;
-    while (currentDate <= stopDate && safetyCounter < 366) {
-      dateArray.push(new Date(currentDate).toISOString().split('T')[0]);
-      currentDate.setDate(currentDate.getDate() + 1);
-      safetyCounter++;
-    }
-    return dateArray;
+    return generateDateArray(start, end);
   }, [timeFilter, barFilterDate, customDateRange]);
 
   const apiFilters = useMemo(() => activeFilters ? {
@@ -78,7 +68,7 @@ const WordCloud = ({
     engagement: (barFilterType === 'likes' || barFilterType === 'dislikes') ? barFilterType : undefined,
   } : undefined, [activeFilters, reactionFilter, barFilterType]);
 
-  // Fetch filtered sentiment (with includeMessages=false for perf)
+  // Fetch filtered sentiment (aligned with ActiveChartBox for caching)
   const {
     data: filteredApiData,
     isLoading,
@@ -87,8 +77,8 @@ const WordCloud = ({
     stockId,
     dates,
     apiFilters,
-    true,
-    true
+    true, // includeMessages: true (Matches ActiveChartBox)
+    true  // includeKeywordSamples: true
   );
 
   const wordCloudData = filteredApiData?.wordcloud || [];

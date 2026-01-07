@@ -18,9 +18,10 @@ export const INSIGHTS_QUERY_KEYS = {
     'benchmark-history',
     benchmarkId,
   ],
-  INSTRUMENT_CORRELATION_MATRIX_LATEST: () => [
+  INSTRUMENT_CORRELATION_MATRIX_LATEST: (ticker?: string) => [
     'insights',
     'instrument-correlation-matrix-latest',
+    ticker || 'all',
   ],
   STOCK_VS_BENCHMARK_VOLATILITY: (stockId: number) => [
     'insights',

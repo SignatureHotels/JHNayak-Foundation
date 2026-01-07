@@ -70,18 +70,21 @@ const ChartRoomListeningPage = () => {
   }>({ start: null, end: null });
 
   // Fetch portfolio stocks to get stockId from ticker
-  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
+  const { data: portfolioStocks, isLoading: isPortfolioLoading } = usePortfolioStocksDetails(1);
 
   // Find stockId from ticker, default to 1 for testing
-  const stockId = useMemo<number>(() => {
-    if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
-      return 1; // Default stockId for testing
+  const stockId = useMemo<number | null>(() => {
+    if (!ticker) return 1; // Default to 1 if no ticker provided
+
+    if (!portfolioStocks || portfolioStocks.length === 0) {
+      // If loading, return null to wait. If not loading and no data, maybe default or error.
+      return isPortfolioLoading ? null : 1;
     }
     const stock = portfolioStocks.find(
       (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
     );
     return stock?.stock_id ?? 1; // Default to 1 if stock not found
-  }, [ticker, portfolioStocks]);
+  }, [ticker, portfolioStocks, isPortfolioLoading]);
 
   // Handle bar like click
   const handleBarLikeClick = useCallback((timestamp: string) => {
@@ -184,84 +187,91 @@ const ChartRoomListeningPage = () => {
         <Box sx={styles.contentContainer}>
           <SectionHeader />
           <Box sx={styles.mainContent}>
-            <Suspense fallback={<LoadingFallbackComponents />}>
-              <ChartRoomFilters
-                onFiltersChange={setActiveFilters}
-                stockId={stockId}
-                startDate={lookbackDate.toISOString()}
-              />
-            </Suspense>
-            <Box sx={styles.rightContent}>
-              <Box sx={styles.bottomRightContent}>
-                <Box sx={styles.topRow}>
-                  <Box sx={styles.leftColumn}>
-                    <Suspense fallback={<LoadingFallbackComponents />}>
-                      <SentimentScore
-                        onBarLikeClick={handleBarLikeClick}
-                        onBarDislikeClick={handleBarDislikeClick}
-                        onBarAllClick={handleBarAllClick}
-                        barFilterDate={barFilterState.date}
-                        barFilterType={barFilterState.filterType}
-                        activeFilters={activeFilters}
-                        stockId={stockId}
-                        timeFilter={timeFilter}
-                        onTimeChange={setTimeFilter}
-                        reactionFilter={reactionFilter}
-                        onReactionChange={setReactionFilter}
-                        customDateRange={customDateRange}
-                        onCustomDateChange={handleCustomDateChange}
-                      />
-                    </Suspense>
-                    <Suspense fallback={<LoadingFallbackComponents />}>
-                      <WordCloud
-                        stockId={stockId}
-                        timeFilter={timeFilter}
-                        activeFilters={activeFilters}
-                        reactionFilter={reactionFilter}
-                        barFilterDate={barFilterState.date}
-                        barFilterType={barFilterState.filterType}
-                        customDateRange={customDateRange}
-                        onWordClick={handleWordClick}
-                      />
-                    </Suspense>
-                  </Box>
-                  <Box sx={styles.rightColumn}>
-                    <Box ref={activeChartBoxRef}>
-                      <Suspense fallback={<LoadingFallbackComponents />}>
-                        <ActiveChartBox
-                          barFilterDate={barFilterState.date}
-                          barFilterType={barFilterState.filterType}
-                          onClearBarFilter={handleClearBarFilter}
-                          activeFilters={activeFilters}
-                          stockId={stockId}
-                          startDate={lookbackDate.toISOString()}
-                          onLoadMore={handleLoadMore}
-                          reactionFilter={reactionFilter}
-                          dateRange={customDateRange}
-                          onDateRangeChange={handleCustomDateChange}
-                          timeFilter={timeFilter}
-                          overrideMessages={selectedWordMessages}
-                          onClearOverrideMessages={handleClearOverrideMessages}
-                        />
-                      </Suspense>
+            {!stockId ? (
+              <LoadingFallbackComponents />
+            ) : (
+              <>
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <ChartRoomFilters
+                    onFiltersChange={setActiveFilters}
+                    stockId={stockId}
+                    startDate={lookbackDate.toISOString()}
+                  />
+                </Suspense>
+                <Box sx={styles.rightContent}>
+                  <Box sx={styles.bottomRightContent}>
+                    <Box sx={styles.topRow}>
+                      <Box sx={styles.leftColumn}>
+                        <Suspense fallback={<LoadingFallbackComponents />}>
+                          <SentimentScore
+                            onBarLikeClick={handleBarLikeClick}
+                            onBarDislikeClick={handleBarDislikeClick}
+                            onBarAllClick={handleBarAllClick}
+                            barFilterDate={barFilterState.date}
+                            barFilterType={barFilterState.filterType}
+                            activeFilters={activeFilters}
+                            stockId={stockId}
+                            timeFilter={timeFilter}
+                            onTimeChange={setTimeFilter}
+                            reactionFilter={reactionFilter}
+                            onReactionChange={setReactionFilter}
+                            customDateRange={customDateRange}
+                            onCustomDateChange={handleCustomDateChange}
+                          />
+                        </Suspense>
+                        <Suspense fallback={<LoadingFallbackComponents />}>
+                          <WordCloud
+                            stockId={stockId}
+                            timeFilter={timeFilter}
+                            activeFilters={activeFilters}
+                            reactionFilter={reactionFilter}
+                            barFilterDate={barFilterState.date}
+                            barFilterType={barFilterState.filterType}
+                            customDateRange={customDateRange}
+                            onWordClick={handleWordClick}
+                          />
+                        </Suspense>
+                      </Box>
+                      <Box sx={styles.rightColumn}>
+                        <Box ref={activeChartBoxRef}>
+                          <Suspense fallback={<LoadingFallbackComponents />}>
+                            <ActiveChartBox
+                              barFilterDate={barFilterState.date}
+                              barFilterType={barFilterState.filterType}
+                              onClearBarFilter={handleClearBarFilter}
+                              activeFilters={activeFilters}
+                              stockId={stockId}
+                              startDate={lookbackDate.toISOString()}
+                              onLoadMore={handleLoadMore}
+                              reactionFilter={reactionFilter}
+                              dateRange={customDateRange}
+                              onDateRangeChange={handleCustomDateChange}
+                              timeFilter={timeFilter}
+                              overrideMessages={selectedWordMessages}
+                              onClearOverrideMessages={handleClearOverrideMessages}
+                            />
+                          </Suspense>
+                        </Box>
+                        <Suspense fallback={<LoadingFallbackComponents />}>
+                          <Alerts
+                            timeFilter={timeFilter}
+                            customDateRange={customDateRange}
+                          />
+                        </Suspense>
+                      </Box>
                     </Box>
                     <Suspense fallback={<LoadingFallbackComponents />}>
-                      <Alerts
-                        timeFilter={timeFilter}
-                        customDateRange={customDateRange}
-                      />
+                      <AIChartBot />
                     </Suspense>
                   </Box>
                 </Box>
-                <Suspense fallback={<LoadingFallbackComponents />}>
-                  <AIChartBot />
-                </Suspense>
-              </Box>
-            </Box>
+              </>
+            )}
           </Box>
         </Box>
-      </CommonContainer>
-    </Box>
+
+      </CommonContainer >
+    </Box >
   );
 };
 

@@ -34,10 +34,10 @@ export const useHeatmapRowStyles = () => {
   return {
     row: {
       display: 'grid',
-      gridTemplateColumns: `${theme.spacing(10)} repeat(4, 1fr)`,
+      gridTemplateColumns: `${theme.spacing(10)} repeat(5, 1fr)`,
       gap: theme.spacing(0.5),
       [theme.breakpoints.down('md')]: {
-        gridTemplateColumns: `${theme.spacing(8)} repeat(4, 1fr)`,
+        gridTemplateColumns: `${theme.spacing(8)} repeat(5, 1fr)`,
         gap: theme.spacing(0.25),
       },
     },
@@ -63,7 +63,7 @@ export const useHeatmapCellStyles = () => {
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
       ...commonStyles.borderRadius(0.5),
-      minHeight: theme.spacing(7.5),
+      minHeight: theme.spacing(5),
       backgroundColor,
     }),
     cellValue: {
@@ -80,11 +80,11 @@ export const useColumnLabelsStyles = () => {
   return {
     columnLabelsContainer: {
       display: 'grid',
-      gridTemplateColumns: `${theme.spacing(10)} repeat(4, 1fr)`,
+      gridTemplateColumns: `${theme.spacing(10)} repeat(5, 1fr)`,
       gap: theme.spacing(0.5),
       ...commonStyles.mt(1),
       [theme.breakpoints.down('md')]: {
-        gridTemplateColumns: `${theme.spacing(8)} repeat(4, 1fr)`,
+        gridTemplateColumns: `${theme.spacing(8)} repeat(5, 1fr)`,
         gap: theme.spacing(0.25),
       },
     },

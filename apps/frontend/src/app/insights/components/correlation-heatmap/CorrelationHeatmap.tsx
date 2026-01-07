@@ -15,7 +15,10 @@ interface CorrelationHeatmapProps {
 const CorrelationHeatmap = ({ stockId }: CorrelationHeatmapProps) => {
   const styles = useCorrelationHeatmapStyles();
   const { ticker } = useStockFromTicker();
-  const { data = [], isLoading, isError } = useInstrumentCorrelationMatrixLatest(true);
+  const { data = [], isLoading, isError } = useInstrumentCorrelationMatrixLatest(
+    true,
+    ticker || undefined
+  );
 
   const prefix = ticker ? `${ticker}_` : '';
 

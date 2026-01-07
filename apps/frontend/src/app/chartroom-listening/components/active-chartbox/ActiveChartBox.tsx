@@ -12,8 +12,10 @@ import {
 } from '@mui/material';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { format } from 'date-fns';
+import { formatDate } from '../../../../utils/formater/formatDate';
+
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { generateDateArray } from '../../utils/dateUtils';
 import { CardLayout } from '../../../../components/card-layout';
 import ActiveChartBoxHeader from './ActiveChartBoxHeader';
 import ActiveChartBoxCard from './ActiveChartBoxCard';
@@ -111,17 +113,7 @@ const ActiveChartBox = ({
 
     if (!start || !end) return [];
 
-    const dateArray: string[] = [];
-    const currentDate = new Date(start);
-    const stopDate = new Date(end);
-
-    let safetyCounter = 0;
-    while (currentDate <= stopDate && safetyCounter < 366) {
-      dateArray.push(format(currentDate, 'yyyy-MM-dd'));
-      currentDate.setDate(currentDate.getDate() + 1);
-      safetyCounter++;
-    }
-    return dateArray;
+    return generateDateArray(start, end);
   }, [stockId, dateRange.start, dateRange.end, startDate]);
 
 
@@ -138,7 +130,8 @@ const ActiveChartBox = ({
     stockId,
     dates,
     apiFilters,
-    true // includeMessages = true
+    true, // includeMessages = true
+    true // includeKeywordSamples = true (Matches WordCloud)
   );
 
   const handleFilterSelect = useCallback(
@@ -260,7 +253,7 @@ const ActiveChartBox = ({
 
     // 2. Bar Filter (Specific Date from Chart)
     if (barFilterDate) {
-      const filterDateStr = format(barFilterDate, 'yyyy-MM-dd');
+      const filterDateStr = formatDate(barFilterDate, 'yyyy-MM-dd');
       items = items.filter((m) => {
         if (!m.analyzed_at) return false;
         // Optimization: simple string compare if format matches, else Date obj

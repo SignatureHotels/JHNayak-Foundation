@@ -49,8 +49,10 @@ export class InsightsController {
   }
 
   @Get('instrument-correlation-matrix-latest')
-  async getInstrumentCorrelationMatrixLatest(): Promise<InstrumentCorrelationMatrixLatest[]> {
-    return this.insightsService.getInstrumentCorrelationMatrixLatest();
+  async getInstrumentCorrelationMatrixLatest(
+    @Query('ticker') ticker?: string
+  ): Promise<InstrumentCorrelationMatrixLatest[]> {
+    return this.insightsService.getInstrumentCorrelationMatrixLatest(ticker);
   }
 
   @Get('stock-vs-benchmark-volatility/:stockId')
