@@ -184,10 +184,12 @@ export const useSentimentChartOptions = ({
                 borderColor: themeColors.grey3 || '#333333',
                 enterable: true, // Allow interaction with links
                 appendToBody: true, // Ensure tooltip isn't clipped
+                hideDelay: 800, // Give user more time to move cursor into tooltip
+                confine: true, // Keep tooltip within chart area to prevent cutoff
                 textStyle: {
                     color: themeColors.white,
                 },
-                extraCssText: 'max-width: 320px; white-space: normal; box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; z-index: 9999;',
+                extraCssText: 'max-width: 320px; white-space: normal; box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; z-index: 9999; pointer-events: auto;',
                 axisPointer: {
                     type: 'line',
                     lineStyle: {

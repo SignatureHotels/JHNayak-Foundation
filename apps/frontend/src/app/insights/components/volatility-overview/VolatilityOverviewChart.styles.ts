@@ -72,42 +72,35 @@ export const useVolatilityChartHeaderStyles = () => {
       color: themeColors.red,
       // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
     },
-    buttonGroup: {
+    periodButtonContainer: {
+      marginLeft: 'auto',
       display: 'flex',
-      flexDirection: 'row' as const,
       gap: theme.spacing(1),
-      flexWrap: 'wrap' as const,
-      [theme.breakpoints.down('md')]: {
-        width: '100%',
-        justifyContent: 'flex-start',
+    },
+    periodButton: {
+      textTransform: 'none' as const,
+      fontSize: '0.75rem',
+      padding: theme.spacing(0.5, 1.5),
+      borderRadius: theme.spacing(0.5),
+      minWidth: 'unset',
+      color: themeColors.white,
+      backgroundColor: 'transparent',
+      border: '1px solid rgba(255,255,255,0.2)',
+      fontWeight: 400,
+      transition: 'all 0.2s ease-in-out',
+      '&:hover': {
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        borderColor: 'rgba(255,255,255,0.3)',
       },
     },
-    button: {
-      textTransform: 'none' as const,
-      borderRadius: 999,
-      padding: theme.spacing(0.75, 2.5),
-      minWidth: theme.spacing(14),
-      borderColor: 'transparent',
-      color: themeColors.white,
-      backgroundColor: themeColors.grey1,
-      boxShadow: 'none',
+    periodButtonActive: {
+      color: themeColors.black,
+      backgroundColor: themeColors.white,
+      borderColor: themeColors.white,
+      fontWeight: 600,
       '&:hover': {
-        backgroundColor: alpha(themeColors.grey1, 0.8),
-        boxShadow: 'none',
-      },
-    },
-    buttonActive: {
-      textTransform: 'none' as const,
-      borderRadius: 999,
-      padding: theme.spacing(0.75, 2.5),
-      minWidth: theme.spacing(14),
-      borderColor: 'transparent',
-      color: themeColors.white,
-      backgroundColor: '#00bcd4',
-      boxShadow: 'none',
-      '&:hover': {
-        backgroundColor: alpha('#00bcd4', 0.9),
-        boxShadow: 'none',
+        backgroundColor: alpha(themeColors.white, 0.9),
+        borderColor: themeColors.white,
       },
     },
   };

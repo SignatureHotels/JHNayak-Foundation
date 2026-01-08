@@ -156,6 +156,26 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
             />
           </CardLayout>
         ))}
+        {/* Render Funding Sources Analysis as a full-width chart */}
+        <Box sx={{ gridColumn: '1 / -1', width: '100%' }}>
+          <CardLayout variant="black" sx={styles.chartCard}>
+            <IconButton
+              sx={styles.expandButton}
+              onClick={() => handleExpand('fundingSources')}
+              size="small"
+            >
+              <Icon
+                path={COMPONENT_ICONS.EXPAND}
+                size={0.9}
+                color={themeColors.white}
+              />
+            </IconButton>
+            <FundamentalChart
+              chartType="fundingSources"
+              selectedPeriod={selectedPeriod}
+            />
+          </CardLayout>
+        </Box>
       </Box>
       {selectedChartConfig &&
         (selectedChart === 'revenueBySegment' ? (
@@ -213,7 +233,7 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
             }
             onFreeCashFlowMetricChange={
               selectedChart === 'freeCashFlow'
-                ? (metric) => setSelectedFreeCashFlowMetric(metric)
+                ? (metric) => setSelectedFreeCashFlowMetric(metric as StocksFreeCashFlowMetricType)
                 : undefined
             }
             priceToEarningMetrics={
@@ -228,13 +248,29 @@ const ChartsLayout = ({ selectedPeriod }: ChartsLayoutProps) => {
             }
             onPriceToEarningMetricChange={
               selectedChart === 'priceToEarning'
-                ? (metric) => setSelectedPriceToEarningMetric(metric)
+                ? (metric) => setSelectedPriceToEarningMetric(metric as StocksPriceToEarningMetricType)
                 : undefined
             }
           >
             {renderChartWithYear()}
           </ChartModal>
         ))}
+      {(selectedChart === 'fundingSources') && (
+        <ChartModal
+          open={modalOpen}
+          onClose={handleCloseModal}
+          title="Funding Sources Analysis"
+          selectedYear={selectedYear}
+          onYearChange={handleYearChange}
+          hideYearFilter={true}
+        >
+          <FundamentalChart
+            chartType="fundingSources"
+            selectedPeriod={selectedPeriod}
+            year={selectedYear}
+          />
+        </ChartModal>
+      )}
     </>
   );
 };

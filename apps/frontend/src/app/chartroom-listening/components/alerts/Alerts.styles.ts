@@ -10,7 +10,8 @@ export const useAlertsStyles = () => {
   return {
     container: {
       ...commonStyles.flexColumnGap(0),
-      width: theme.spacing(42.375), // 339px / 8 = 42.375
+      width: '100%',
+      // Maintain fixed height relative logic or adjust
       height: theme.spacing(50.125), // 401px / 8 = 50.125
       ...commonStyles.backgroundColor(themeColors.black),
       minHeight: 0,
@@ -26,11 +27,9 @@ export const useAlertsStyles = () => {
         flexDirection: 'column',
       },
       [theme.breakpoints.down('xl')]: {
-        width: theme.spacing(38),
         height: theme.spacing(50.125),
       },
       [theme.breakpoints.down('lg')]: {
-        width: '100%',
         height: theme.spacing(45),
       },
       [theme.breakpoints.down('md')]: {
@@ -163,6 +162,18 @@ export const useAlertsCardStyles = () => {
       color: COMPONENT_COLORS.TEXT_WHITE_70,
       fontSize: '0.75rem',
       lineHeight: 1.4,
+    },
+    alertSeverity: {
+      fontWeight: 600,
+      fontSize: '0.75rem',
+      lineHeight: 1.2,
+      marginBottom: theme.spacing(0.5),
+      display: 'inline-block',
+      textTransform: 'capitalize' as const,
+      '&::before': {
+        content: '"• "',
+        marginRight: '4px',
+      },
     },
   };
 };

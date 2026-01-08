@@ -9,7 +9,7 @@ export const useSentimentScoreStyles = () => {
   return {
     container: {
       width: '100%',
-      maxWidth: theme.spacing(110), // 880px / 8 = 110
+      // maxWidth: theme.spacing(110), // Removed to allow full width
       ...commonStyles.flexColumnGap(0),
       [theme.breakpoints.down('lg')]: {
         maxWidth: '100%',

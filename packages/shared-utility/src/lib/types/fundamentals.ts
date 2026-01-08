@@ -823,7 +823,38 @@ export const StocksPriceDataLatestSchema = {
   },
 } as const;
 
-export type StocksPriceDataLatest = FromSchema<
-  typeof StocksPriceDataLatestSchema
+export const StocksFundingSourcesAnalysisSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    ticker: {
+      type: 'string',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    metric_category: {
+      type: 'string',
+    },
+    metric_type: {
+      type: 'string',
+    },
+    price: {
+      type: 'number',
+    },
+    period_type: {
+      type: 'string',
+    },
+    period_label: {
+      type: 'string',
+    },
+    captured_date: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type StocksFundingSourcesAnalysis = FromSchema<
+  typeof StocksFundingSourcesAnalysisSchema
 >;
 

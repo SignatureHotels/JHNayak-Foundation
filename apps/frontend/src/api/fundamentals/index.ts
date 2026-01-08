@@ -23,6 +23,7 @@ import {
   getStocksCashDebtTrendAnalysis,
   getStocksReturnOfCapitalTrendAnalysis,
   getStocksPriceDataLatest,
+  getStocksFundingSourcesAnalysis,
 } from './fundamentals';
 import { FUNDAMENTALS_QUERY_KEYS } from './query-constants';
 
@@ -150,6 +151,11 @@ export const fundamentalsQueries = {
     queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_PRICE_DATA_LATEST(stockId),
     queryFn: (apiClient: AxiosInstance) =>
       getStocksPriceDataLatest(apiClient, stockId),
+  }),
+  fundingSourcesAnalysis: (stockId: number) => ({
+    queryKey: FUNDAMENTALS_QUERY_KEYS.STOCKS_FUNDING_SOURCES_ANALYSIS(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksFundingSourcesAnalysis(apiClient, stockId),
   }),
 };
 

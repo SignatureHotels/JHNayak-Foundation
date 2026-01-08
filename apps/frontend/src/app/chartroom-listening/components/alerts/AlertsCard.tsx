@@ -51,6 +51,18 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
   // Use description from API, fallback to empty string
   const alertMessage = alert.description || '';
 
+  // Determine severity color
+  const getSeverityColor = (severity?: string) => {
+    const sev = (severity || '').toLowerCase();
+    if (sev === 'high' || sev === 'critical') return themeColors.red;
+    if (sev === 'medium') return themeColors.warning; // or orange
+    if (sev === 'low') return themeColors.green;
+    return themeColors.textSecondary;
+  };
+
+  const severityColor = getSeverityColor(alert.severity);
+  const severityText = alert.severity || 'Medium'; // Default to Medium if missing
+
   return (
     <Box sx={styles.alertItem}>
       <Box sx={styles.alertIconCircle}>
@@ -61,6 +73,15 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
         />
       </Box>
       <Box sx={styles.alertContent}>
+        <Typography
+          variant="caption"
+          sx={{
+            ...styles.alertSeverity,
+            color: severityColor,
+          }}
+        >
+          {severityText}
+        </Typography>
         <Typography variant="body2" sx={styles.alertMessage}>
           {alertMessage}
         </Typography>

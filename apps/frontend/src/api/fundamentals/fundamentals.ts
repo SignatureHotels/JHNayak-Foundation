@@ -23,6 +23,7 @@ import {
   StocksCashDebtTrendAnalysis,
   StocksReturnOfCapitalTrendAnalysis,
   StocksPriceDataLatest,
+  StocksFundingSourcesAnalysis,
 } from '@ef-workspace/shared-utility';
 
 export const getStocksFundamentalsValuation = async (
@@ -263,6 +264,16 @@ export const getStocksPriceDataLatest = async (
 ): Promise<StocksPriceDataLatest | null> => {
   const response = await apiClient.get<StocksPriceDataLatest | null>(
     `/fundamentals/price-data-latest/${stockId}`
+  );
+  return response.data;
+};
+
+export const getStocksFundingSourcesAnalysis = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<StocksFundingSourcesAnalysis[]> => {
+  const response = await apiClient.get<StocksFundingSourcesAnalysis[]>(
+    `/fundamentals/funding-sources-analysis/${stockId}`
   );
   return response.data;
 };

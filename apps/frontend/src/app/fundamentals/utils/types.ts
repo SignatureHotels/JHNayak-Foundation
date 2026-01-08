@@ -129,3 +129,19 @@ export interface CompanyProfileData {
   piotroskiRating: string;
   description: string;
 }
+
+export interface CombinationChartDataPoint {
+  quarter: string;
+  lineValue: number | null; // Value for the line series (e.g., Free Cash Flow)
+  barValues: number[]; // Values for the bar series
+  barLabels: string[]; // Labels for the bar series
+}
+
+export interface CombinationChartData {
+  currentValue: number;
+  valueChange: number;
+  chartData: CombinationChartDataPoint[];
+  years?: {
+    [year: number]: CombinationChartDataPoint[];
+  };
+}

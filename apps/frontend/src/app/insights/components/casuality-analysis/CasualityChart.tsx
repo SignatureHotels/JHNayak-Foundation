@@ -209,10 +209,11 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
         backgroundColor: themeColors.black,
         borderColor: alpha(themeColors.white, 0.1),
         textStyle: { color: themeColors.white },
-        confine: false,
+        confine: true,
         appendToBody: true,
         enterable: true, // Allow mouse to enter tooltip
-        extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; backdrop-filter: blur(4px); max-width: 320px; white-space: normal; z-index: 9999;',
+        hideDelay: 800, // Give user more time to move cursor into tooltip
+        extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; backdrop-filter: blur(4px); max-width: 320px; white-space: normal; z-index: 9999; pointer-events: auto;',
         formatter: (params: any) => {
           if (!Array.isArray(params)) return '';
           const date = new Date(params[0].axisValue);

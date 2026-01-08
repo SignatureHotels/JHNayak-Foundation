@@ -29,6 +29,7 @@ interface ChartModalProps {
   priceToEarningMetrics?: Array<{ label: string; value: string }>;
   selectedPriceToEarningMetric?: string;
   onPriceToEarningMetricChange?: (metric: string) => void;
+  hideYearFilter?: boolean;
 }
 
 const ChartModal = ({
@@ -47,6 +48,7 @@ const ChartModal = ({
   priceToEarningMetrics,
   selectedPriceToEarningMetric,
   onPriceToEarningMetricChange,
+  hideYearFilter = false,
 }: ChartModalProps) => {
   const styles = useChartModalStyles();
   const years = [1, 2, 3, 4, 5];
@@ -134,7 +136,7 @@ const ChartModal = ({
                 );
               })}
             </Box>
-          ) : (
+          ) : !hideYearFilter ? (
             <FormControl size="small">
               <Select
                 value={selectedYear}
@@ -148,7 +150,7 @@ const ChartModal = ({
                 ))}
               </Select>
             </FormControl>
-          )}
+          ) : null}
           <IconButton onClick={onClose} sx={styles.closeButton} size="small">
             <Icon
               path={COMPONENT_ICONS.CLOSE}
@@ -159,7 +161,7 @@ const ChartModal = ({
         </Box>
         <Box sx={styles.chartContainer}>{children}</Box>
       </DialogContent>
-    </Dialog>
+    </Dialog >
   );
 };
 

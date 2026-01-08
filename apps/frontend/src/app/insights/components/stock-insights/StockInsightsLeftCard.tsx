@@ -68,7 +68,10 @@ const StockInsightsLeftCard = ({
   const mostRecentRealtime = useMemo(() => {
     if (!stockSymbol) return undefined;
     const arr = realtimeBySymbol?.[stockSymbol];
-    return arr && arr.length > 0 ? arr[arr.length - 1] : undefined;
+    if (!arr || arr.length === 0) return undefined;
+
+    // Sort by date to ensure we get the true latest
+    return [...arr].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
   }, [realtimeBySymbol, stockSymbol]);
 
   const latestEod = useMemo(() => {
@@ -95,7 +98,9 @@ const StockInsightsLeftCard = ({
   const fallbackChangeValue = stocksDetails?.day_price_change_local_curr || 0;
 
   // We rely on the EOD/History endpoint (which provides today's snapshot) or fallback
-  const displayPrice = livePrice ?? eodPrice ?? fallbackPrice;
+  // User request: Prioritize EOD Price (Historical Close) > Realtime > Fallback
+  // This ensures consistency with the Chart's historical view and Right Card.
+  const displayPrice = eodPrice ?? livePrice ?? fallbackPrice;
 
   // Use "change" from EOD hook (which includes today's data) or fallback
   // Prefer fallback if EOD change is exactly 0 and fallback is non-zero (safeguard for market data delays)
