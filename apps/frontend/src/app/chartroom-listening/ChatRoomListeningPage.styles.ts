@@ -116,9 +116,14 @@ export const useChartRoomListeningStyles = () => {
       ...commonStyles.flexColumnGap(3),
       display: 'flex',
       flexDirection: 'column',
-      alignItems: 'flex-end',
+      alignItems: 'stretch', // Ensure children fill the width
+      width: theme.spacing(42.375), // Fixed width from ActiveChartBox/Alerts
+      flexShrink: 0,
+      [theme.breakpoints.down('xl')]: {
+        width: theme.spacing(38),
+      },
       [theme.breakpoints.down('lg')]: {
-        alignItems: 'flex-start',
+        alignItems: 'stretch',
         width: '100%',
         ...commonStyles.flexColumnGap(2),
       },

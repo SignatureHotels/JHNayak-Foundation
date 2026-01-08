@@ -10,8 +10,10 @@ export const useActiveChartBoxStyles = () => {
   return {
     container: {
       ...commonStyles.flexColumnGap(0),
-      width: theme.spacing(42.375), // 339px / 8 = 42.375
-      height: theme.spacing(60.125), // 401px / 8 = 50.125
+      width: '100%',
+      // Height handling: Fixed height on desktop, flexible on mobile if needed?
+      // Keeping fixed height for scrollable internal content consistent
+      height: theme.spacing(60.125),
       ...commonStyles.backgroundColor(themeColors.black),
       minHeight: 0,
       padding: 0,
@@ -26,11 +28,9 @@ export const useActiveChartBoxStyles = () => {
         flexDirection: 'column',
       },
       [theme.breakpoints.down('xl')]: {
-        width: theme.spacing(38),
         height: theme.spacing(60.125),
       },
       [theme.breakpoints.down('lg')]: {
-        width: '100%',
         height: theme.spacing(50),
       },
       [theme.breakpoints.down('md')]: {

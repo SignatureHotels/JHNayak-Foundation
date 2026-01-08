@@ -7,11 +7,13 @@ import {
   GroupedBarChartData,
   StackedBarChartData,
   RevenueBySegmentData,
+  CombinationChartData,
 } from '../../utils/types';
 import BaseChart from '../base-style-charts/BaseLineChart';
 import BaseBarCharts from '../base-style-charts/BaseBarCharts';
 import BaseGroupedBarChart from '../base-style-charts/BaseGroupedBarChart';
 import BaseStackedBarChart from '../base-style-charts/BaseStackedBarChart';
+import BaseCombinationChart from '../base-style-charts/BaseCombinationChart';
 import BaseRevenueBySegmentChart from '../revenue-by-segment/BaseRevenueBySegmentChart';
 import { FilterPeriod } from '../../utils/period-mapping';
 import {
@@ -54,7 +56,9 @@ import {
   StocksPriceToEarningMetricType,
 } from '@ef-workspace/shared-utility';
 import { transformHistoricalEodToFundamentalChart } from '../../utils/historical-eod-transform';
+import { transformFundingSourcesChartData } from '../../utils/funding-sources-transform-chart-data';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { useStocksFundingSourcesAnalysis } from '../../../../api-hooks/fundamentals/useStocksFundingSourcesAnalysis';
 
 export type ChartType =
   | 'price'
@@ -70,14 +74,17 @@ export type ChartType =
   | 'share'
   | 'ratio'
   | 'priceToEarning'
-  | 'dividend';
+  | 'priceToEarning'
+  | 'dividend'
+  | 'fundingSources';
 
 type ChartBaseType =
   | 'line'
   | 'bar'
   | 'groupedBar'
   | 'stackedBar'
-  | 'revenueBySegment';
+  | 'revenueBySegment'
+  | 'combination';
 
 interface ChartConfig {
   label: string;
@@ -234,6 +241,20 @@ const chartConfigs: Record<ChartType, ChartConfig> = {
       currentPrice: 0,
       priceChange: 0,
       chartData: [],
+      defaultData: {
+        currentPrice: 0,
+        priceChange: 0,
+        chartData: [],
+      },
+    },
+  },
+  fundingSources: {
+    label: 'Funding Sources',
+    baseType: 'combination',
+    defaultData: {
+      currentValue: 0,
+      valueChange: 0,
+      chartData: [],
     },
   },
 };
@@ -246,7 +267,8 @@ interface FundamentalChartProps {
   | BarChartData
   | GroupedBarChartData
   | StackedBarChartData
-  | RevenueBySegmentData;
+  | RevenueBySegmentData
+  | CombinationChartData;
   year?: number;
   ratioMetric?: string;
   freeCashFlowMetric?: StocksFreeCashFlowMetricType;
@@ -365,6 +387,12 @@ const FundamentalChart = ({
     isLoading: isLoadingDividend,
     ref: dividendRef,
   } = useStocksDividendTrendAnalysis(stockId, chartType === 'dividend');
+
+  const {
+    data: fundingSourcesApiData,
+    isLoading: isLoadingFundingSources,
+    ref: fundingSourcesRef,
+  } = useStocksFundingSourcesAnalysis(stockId, chartType === 'fundingSources');
 
   // Transform valuation API data to chart format
   const valuationChartData = useMemo(() => {
@@ -563,6 +591,13 @@ const FundamentalChart = ({
     return null;
   }, [chartType, dividendApiData, selectedPeriod]);
 
+  const fundingSourcesChartData = useMemo(() => {
+    if (chartType === 'fundingSources' && fundingSourcesApiData) {
+      return transformFundingSourcesChartData(fundingSourcesApiData, selectedPeriod);
+    }
+    return null;
+  }, [chartType, fundingSourcesApiData, selectedPeriod]);
+
   // Merge refs from the active chart (used for in-view lazy loading)
   const mergedRef = useCallback(
     (node: Element | null) => {
@@ -589,6 +624,8 @@ const FundamentalChart = ({
       if (chartType === 'revenueBySegment' && revenueBySegmentRef)
         refs.push(revenueBySegmentRef);
       if (chartType === 'dividend' && dividendRef) refs.push(dividendRef);
+      if (chartType === 'fundingSources' && fundingSourcesRef)
+        refs.push(fundingSourcesRef);
 
       refs.forEach((refFn) => {
         if (typeof refFn === 'function') {
@@ -613,6 +650,7 @@ const FundamentalChart = ({
       priceToEarningRef,
       revenueBySegmentRef,
       dividendRef,
+      fundingSourcesRef,
     ]
   );
 
@@ -703,6 +741,12 @@ const FundamentalChart = ({
       : isLoadingDividend
         ? config.defaultData
         : config.defaultData;
+  } else if (chartType === 'fundingSources') {
+    rawData = fundingSourcesChartData
+      ? (fundingSourcesChartData as CombinationChartData)
+      : isLoadingFundingSources
+        ? config.defaultData
+        : config.defaultData;
   } else if (!rawData) {
     rawData = config.defaultData;
   }
@@ -747,7 +791,8 @@ const FundamentalChart = ({
                 (chartType === 'ratio' && ratiosChartData) ||
                 (chartType === 'priceToEarning' && priceToEarningChartData) ||
                 (chartType === 'freeCashFlow' && freeCashFlowChartData) ||
-                (chartType === 'dividend' && dividendChartData)
+                (chartType === 'dividend' && dividendChartData) ||
+                (chartType === 'fundingSources' && fundingSourcesChartData)
                 ? rawData
                 : year && 'years' in rawData && rawData.years?.[year]
                   ? { ...rawData, chartData: rawData.years[year] }
@@ -862,6 +907,14 @@ const FundamentalChart = ({
           <BaseRevenueBySegmentChart
             title={config.label}
             data={finalChartData as RevenueBySegmentData}
+          />
+        );
+      case 'combination':
+        return (
+          <BaseCombinationChart
+            title={config.label}
+            data={finalChartData as CombinationChartData}
+            currencyCode={currencyCode}
           />
         );
       default:

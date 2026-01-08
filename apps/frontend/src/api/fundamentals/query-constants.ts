@@ -114,5 +114,10 @@ export const FUNDAMENTALS_QUERY_KEYS = {
     'price-data-latest',
     stockId,
   ],
+  STOCKS_FUNDING_SOURCES_ANALYSIS: (stockId: number) => [
+    'fundamentals',
+    'funding-sources-analysis',
+    stockId,
+  ],
 };
 

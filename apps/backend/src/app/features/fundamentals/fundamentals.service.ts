@@ -23,6 +23,7 @@ import {
   StocksCashDebtTrendAnalysis,
   StocksReturnOfCapitalTrendAnalysis,
   StocksPriceDataLatest,
+  StocksFundingSourcesAnalysis,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -30,7 +31,7 @@ import { sql } from 'drizzle-orm';
 
 @Injectable()
 export class FundamentalsService {
-  constructor(private readonly queryEngine: QueryEngine) {}
+  constructor(private readonly queryEngine: QueryEngine) { }
 
   private checkStockId(stockId: number) {
     if (!stockId) {
@@ -45,8 +46,8 @@ export class FundamentalsService {
 
     const valuationData = await this.queryEngine
       .executeSql<StocksFundamentalsValuation>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_VALUATION
-    )} WHERE stock_id = ${stockId} ORDER BY metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_VALUATION
+      )} WHERE stock_id = ${stockId} ORDER BY metric_type`;
 
     return valuationData.rows;
   }
@@ -58,8 +59,8 @@ export class FundamentalsService {
 
     const cashflowData = await this.queryEngine
       .executeSql<StocksFundamentalsCashflow>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_CASHFLOW
-    )} WHERE stock_id = ${stockId} ORDER BY metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_CASHFLOW
+      )} WHERE stock_id = ${stockId} ORDER BY metric_type`;
 
     return cashflowData.rows;
   }
@@ -71,8 +72,8 @@ export class FundamentalsService {
 
     const marginGrowthData = await this.queryEngine
       .executeSql<StocksFundamentalsMarginGrowth>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_MARGIN_GROWTH
-    )} WHERE stock_id = ${stockId} ORDER BY metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_MARGIN_GROWTH
+      )} WHERE stock_id = ${stockId} ORDER BY metric_type`;
 
     return marginGrowthData.rows;
   }
@@ -84,8 +85,8 @@ export class FundamentalsService {
 
     const balanceData = await this.queryEngine
       .executeSql<StocksFundamentalsBalance>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_BALANCE
-    )} WHERE stock_id = ${stockId} ORDER BY metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_BALANCE
+      )} WHERE stock_id = ${stockId} ORDER BY metric_type`;
 
     return balanceData.rows;
   }
@@ -97,8 +98,8 @@ export class FundamentalsService {
 
     const priceTrendData = await this.queryEngine
       .executeSql<StocksPriceTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return priceTrendData.rows;
   }
@@ -110,8 +111,8 @@ export class FundamentalsService {
 
     const valuationTrendData = await this.queryEngine
       .executeSql<StocksValuationTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_VALUATION_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_VALUATION_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return valuationTrendData.rows;
   }
@@ -123,8 +124,8 @@ export class FundamentalsService {
 
     const revenueTrendData = await this.queryEngine
       .executeSql<StocksRevenueTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_REVENUE_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_REVENUE_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return revenueTrendData.rows;
   }
@@ -136,8 +137,8 @@ export class FundamentalsService {
 
     const sharesOutstandingTrendData = await this.queryEngine
       .executeSql<StocksSharesOutstandingTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_SHARES_OUTSTANDING_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_SHARES_OUTSTANDING_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return sharesOutstandingTrendData.rows;
   }
@@ -149,8 +150,8 @@ export class FundamentalsService {
 
     const ratiosTrendData = await this.queryEngine
       .executeSql<StocksRatiosTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_RATIOS_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_RATIOS_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return ratiosTrendData.rows;
   }
@@ -162,8 +163,8 @@ export class FundamentalsService {
 
     const dividendTrendData = await this.queryEngine
       .executeSql<StocksDividendTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DIVIDEND_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DIVIDEND_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return dividendTrendData.rows;
   }
@@ -175,8 +176,8 @@ export class FundamentalsService {
 
     const earningsOutlookData = await this.queryEngine
       .executeSql<StocksEarningsOutlook>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EARNINGS_OUTLOOK
-    )} WHERE stock_id = ${stockId} ORDER BY period, recorded_at DESC`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EARNINGS_OUTLOOK
+      )} WHERE stock_id = ${stockId} ORDER BY period, recorded_at DESC`;
 
     return earningsOutlookData.rows;
   }
@@ -188,8 +189,8 @@ export class FundamentalsService {
 
     const insiderTradingData = await this.queryEngine
       .executeSql<CompanyInsiderTrading>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_COMPANY_INSIDER_TRADING
-    )} WHERE stock_id = ${stockId} ORDER BY trade_date DESC, insider_name`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_COMPANY_INSIDER_TRADING
+      )} WHERE stock_id = ${stockId} ORDER BY trade_date DESC, insider_name`;
 
     return insiderTradingData.rows;
   }
@@ -199,8 +200,8 @@ export class FundamentalsService {
 
     const companyProfileData = await this.queryEngine
       .executeSql<CompanyProfile>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_COMPANY_PROFILE
-    )} WHERE stock_id = ${stockId} ORDER BY recorded_at DESC LIMIT 1`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_COMPANY_PROFILE
+      )} WHERE stock_id = ${stockId} ORDER BY recorded_at DESC LIMIT 1`;
 
     return companyProfileData.rows[0] || null;
   }
@@ -212,8 +213,8 @@ export class FundamentalsService {
 
     const aiAnalysisData = await this.queryEngine
       .executeSql<StocksFundamentalsAiAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_AI_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY generated_at DESC, analysis_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTALS_AI_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY generated_at DESC, analysis_type`;
 
     return aiAnalysisData.rows;
   }
@@ -225,8 +226,8 @@ export class FundamentalsService {
 
     const priceToEarningTrendData = await this.queryEngine
       .executeSql<StocksPriceToEarningTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_TO_EARNING_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_TO_EARNING_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return priceToEarningTrendData.rows;
   }
@@ -238,8 +239,8 @@ export class FundamentalsService {
 
     const revenueBySegmentTrendData = await this.queryEngine
       .executeSql<StocksRevenueBySegmentTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_REVENUE_BY_SEGMENT_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, revenue_segment`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_REVENUE_BY_SEGMENT_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, revenue_segment`;
 
     return revenueBySegmentTrendData.rows;
   }
@@ -251,8 +252,8 @@ export class FundamentalsService {
 
     const freeCashFlowTrendData = await this.queryEngine
       .executeSql<StocksFreeCashFlowTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FREE_CASH_FLOW_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FREE_CASH_FLOW_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return freeCashFlowTrendData.rows;
   }
@@ -264,8 +265,8 @@ export class FundamentalsService {
 
     const ebitdaTrendData = await this.queryEngine
       .executeSql<StocksEbitdaTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EBITDA_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EBITDA_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return ebitdaTrendData.rows;
   }
@@ -277,8 +278,8 @@ export class FundamentalsService {
 
     const netIncomeTrendData = await this.queryEngine
       .executeSql<StocksNetIncomeTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_NET_INCOME_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_NET_INCOME_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return netIncomeTrendData.rows;
   }
@@ -290,8 +291,8 @@ export class FundamentalsService {
 
     const epsTrendData = await this.queryEngine
       .executeSql<StocksEpsTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EPS_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EPS_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return epsTrendData.rows;
   }
@@ -303,8 +304,8 @@ export class FundamentalsService {
 
     const cashDebtTrendData = await this.queryEngine
       .executeSql<StocksCashDebtTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_CASH_DEBT_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_CASH_DEBT_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return cashDebtTrendData.rows;
   }
@@ -316,8 +317,8 @@ export class FundamentalsService {
 
     const returnOfCapitalTrendData = await this.queryEngine
       .executeSql<StocksReturnOfCapitalTrendAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_RETURN_OF_CAPITAL_TREND_ANALYSIS
-    )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_RETURN_OF_CAPITAL_TREND_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
 
     return returnOfCapitalTrendData.rows;
   }
@@ -329,10 +330,23 @@ export class FundamentalsService {
 
     const priceDataLatest = await this.queryEngine
       .executeSql<StocksPriceDataLatest>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_LATEST
-    )} WHERE stock_id = ${stockId} LIMIT 1`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_LATEST
+      )} WHERE stock_id = ${stockId} LIMIT 1`;
 
     return priceDataLatest.rows[0] || null;
+  }
+
+  async getStocksFundingSourcesAnalysis(
+    stockId: number
+  ): Promise<StocksFundingSourcesAnalysis[]> {
+    this.checkStockId(stockId);
+
+    const fundingSourcesData = await this.queryEngine
+      .executeSql<StocksFundingSourcesAnalysis>`SELECT * FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDING_SOURCES_ANALYSIS
+      )} WHERE stock_id = ${stockId} ORDER BY captured_date DESC, metric_type`;
+
+    return fundingSourcesData.rows;
   }
 }
 

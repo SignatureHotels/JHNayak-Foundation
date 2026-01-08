@@ -6,6 +6,10 @@ import { formatCurrency } from '../../../../utils';
 import { useStockInsightsRightCardStyles } from './StockInsights.styles';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 
+import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
+import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { useMemo } from 'react';
+
 interface StockInsightsRightCardProps {
   stockId: number;
   ticker?: string;
@@ -18,8 +22,39 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
   // Fetch stock details using ticker
   const { data: stocksDetails, isLoading } = useStocksDetails(ticker || '', !!ticker);
 
+  // Chart metadata (symbols, currency)
+  const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
+  const stockSymbol = chartMeta?.stock_ticker;
+
+  // Realtime (intraday) prices for live header
+  // Historical EOD for consistent "Closing Price" display
+  // We fetch a small range (e.g. 5 days) to ensure we get the latest close
+  const symbols = useMemo(() => stockSymbol ? [stockSymbol] : [], [stockSymbol]);
+  const { data: historicalData } = useHistoricalPriceEod(
+    symbols,
+    5,
+    !!stockSymbol
+  );
+
+  const latestEodPrice = useMemo(() => {
+    if (!stockSymbol) return undefined;
+    const arr = historicalData?.[stockSymbol];
+    if (!arr || arr.length === 0) return undefined;
+
+    // Data from hook is usually sorted or we can trust the last one from backend for EOD
+    // But safety sort just in case
+    // Note: EOD record uses .date (string)
+    const sorted = [...arr].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    return sorted.pop();
+  }, [historicalData, stockSymbol]);
+
+
   // Use API data
-  const lastPriceLocal = stocksDetails?.last_price_local_curr || 0;
+  // Prioritize Historical EOD > Details Last Price
+  const eodPrice = latestEodPrice?.close;
+  const detailsPrice = stocksDetails?.last_price_local_curr || 0;
+  const lastPriceLocal = eodPrice ?? detailsPrice;
+
   const lastPriceUsd = stocksDetails?.last_price_usd || 0;
   const localCurrency = stocksDetails?.local_currency || 'HKD';
 

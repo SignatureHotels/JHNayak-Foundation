@@ -72,11 +72,12 @@ const InsightsChart = ({
   const isHistorical = timeframe !== 'today';
 
   /* ===================== REALTIME ===================== */
+  /* ===================== REALTIME ===================== */
   const {
     data: realtimeBySymbol,
     isLoading: priceLoading,
     isError: priceError,
-  } = useRealtimePrices(symbols, symbols.length > 0 && isToday);
+  } = useRealtimePrices(symbols, symbols.length > 0);
 
   /* ===================== HISTORICAL ===================== */
   /* ===================== HISTORICAL ===================== */

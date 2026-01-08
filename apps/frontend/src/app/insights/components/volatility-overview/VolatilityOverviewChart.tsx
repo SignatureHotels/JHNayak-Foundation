@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
@@ -35,30 +35,21 @@ const VolatilityOverviewChart = ({
   globalTimeframe,
 }: VolatilityOverviewChartProps) => {
   const styles = useVolatilityOverviewChartStyles();
-  // Determine active volatility period and corresponding key based on global timeframe
-  const activeVolKey = useMemo(() => {
-    switch (globalTimeframe) {
-      case 'today':
-      case '1w':
-        // Fallback to 30D volatility since 7D is not available from backend
-        // The X-axis will still be limited to 7 days by historyStartDate
-        return 'volatility30Days';
-      case '1m':
-        return 'volatility30Days';
-      case '6m':
-        return 'volatility60Days';
-      default:
-        // 1y, 5y, 10y, max
-        return 'volatility90Days';
-    }
-  }, [globalTimeframe]);
 
-  const activePeriod = useMemo((): '7D' | '30D' | '60D' | '90D' => {
-    // We map 7D view to 30D data, so we still ask for 30D periods from util
-    if (activeVolKey === 'volatility30Days') return '30D';
-    if (activeVolKey === 'volatility60Days') return '60D';
-    return '90D';
-  }, [activeVolKey]);
+  // State for manually selected volatility period
+  const [selectedPeriod, setSelectedPeriod] = useState<'30D' | '60D' | '90D'>('30D');
+
+  // Map selected period string to chart data key
+  const activeVolKey = useMemo(() => {
+    switch (selectedPeriod) {
+      case '30D': return 'volatility30Days';
+      case '60D': return 'volatility60Days';
+      default: return 'volatility90Days';
+    }
+  }, [selectedPeriod]);
+
+  // Pass active period to data transform logic
+  const activePeriod = selectedPeriod;
 
   // Metadata for symbol (optional ticker-based)
   const isToday = globalTimeframe === 'today';
@@ -488,7 +479,11 @@ const VolatilityOverviewChart = ({
       <SectionHeader title={ChartLabels.VOLATILITY_OVERVIEW} innerHeader />
       <CardLayout variant="black" sx={styles.cardContainer}>
         <Box sx={styles.headerContainer}>
-          <VolatilityChartHeader rsiValue={latestRSI} />
+          <VolatilityChartHeader
+            rsiValue={latestRSI}
+            selectedPeriod={selectedPeriod}
+            onPeriodChange={setSelectedPeriod}
+          />
         </Box>
         <Box sx={styles.chartContainer}>
           {isLoading && (
@@ -530,9 +525,9 @@ const VolatilityOverviewChart = ({
           )}
         </Box>
         <VolatilityChartLegend
-          show30Days={activeVolKey === 'volatility30Days'}
-          show60Days={activeVolKey === 'volatility60Days'}
-          show90Days={activeVolKey === 'volatility90Days'}
+          show30Days={selectedPeriod === '30D'}
+          show60Days={selectedPeriod === '60D'}
+          show90Days={selectedPeriod === '90D'}
           showPrice
         />
       </CardLayout>

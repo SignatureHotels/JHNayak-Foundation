@@ -10,7 +10,7 @@ export const useWordCloudStyles = () => {
     container: {
       ...commonStyles.flexColumnGap(0),
       width: '100%',
-      maxWidth: theme.spacing(110), // 880px / 8 = 110
+      // maxWidth: theme.spacing(110), // Removed to allow full width in column
       ...commonStyles.backgroundColor(themeColors.black),
       height: theme.spacing(35.625), // 261px / 8 = 32.625
       padding: 0,
@@ -18,7 +18,6 @@ export const useWordCloudStyles = () => {
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       boxSizing: 'border-box' as const,
       [theme.breakpoints.down('lg')]: {
-        maxWidth: '100%',
         height: 'auto',
         minHeight: theme.spacing(28),
       },
