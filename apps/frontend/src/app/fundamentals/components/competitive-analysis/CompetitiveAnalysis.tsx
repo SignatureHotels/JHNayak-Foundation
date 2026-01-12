@@ -23,10 +23,11 @@ const CompetitiveAnalysis = () => {
   const points = useMemo(() => {
     if (!aiAnalysisData || !Array.isArray(aiAnalysisData)) return [];
 
-    // 1. Filter for 'Quality' type (Competitive Analysis) first
-    const qualityEntriesAll = aiAnalysisData.filter((item) =>
-      item.analysis_type?.toUpperCase().includes('QUALITY')
-    );
+    // 1. Filter for 'Quality' or 'Competitive' type
+    const qualityEntriesAll = aiAnalysisData.filter((item) => {
+      const type = item.analysis_type?.toUpperCase() || '';
+      return type.includes('QUALITY') || type.includes('COMPETITIVE');
+    });
 
     if (qualityEntriesAll.length === 0) return [];
 
@@ -108,6 +109,7 @@ const CompetitiveAnalysis = () => {
   return (
     <CardLayout variant="black" sx={styles.container}>
       <Box sx={styles.content}>
+
         <Box sx={styles.header}>
           <Typography variant="h5" sx={styles.title}>
             Quality Analysis

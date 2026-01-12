@@ -269,7 +269,7 @@ export class InsightsService {
     const stocksDetailsData = await this.queryEngine
       .executeSql<StocksDetails>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-      )} WHERE ticker = ${ticker} LIMIT 1`;
+      )} WHERE ticker LIKE ${'%' + ticker} LIMIT 1`;
 
     return stocksDetailsData.rows[0] || null;
   }
