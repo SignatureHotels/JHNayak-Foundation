@@ -13,7 +13,8 @@ import { useLoginStyles } from './Login.styles';
 import CardLayout from '../card-layout/CardLayout';
 import {
   useLogin,
-  useSignup,
+  useSignupInit,
+  useSignupComplete,
   useForgotPassword,
   useResetPassword,
 } from '../../api-hooks/auth/useAuth';
@@ -39,13 +40,16 @@ const Login = () => {
 
   // Hooks
   const loginMutation = useLogin();
-  const signupMutation = useSignup();
+  const signupInitMutation = useSignupInit();
+  const signupCompleteMutation = useSignupComplete();
   const forgotPasswordMutation = useForgotPassword();
   const resetPasswordMutation = useResetPassword();
 
   const handleTogglePassword = () => setShowPassword(!showPassword);
   const handleToggleConfirmPassword = () =>
     setShowConfirmPassword(!showConfirmPassword);
+
+  const [signupStep, setSignupStep] = useState(1); // 1: Details, 2: OTP & Password
 
   const handleSignIn = () => {
     setErrorMsg(null);
@@ -68,10 +72,30 @@ const Login = () => {
     );
   };
 
-  const handleSignUp = () => {
+  const handleSignupInit = () => {
     setErrorMsg(null);
-    if (!email || !password || !firstName || !lastName) {
-      setErrorMsg('All fields are required');
+    if (!email || !firstName || !lastName) {
+      setErrorMsg('Name and Email are required');
+      return;
+    }
+    signupInitMutation.mutate(
+      { email, first_name: firstName, last_name: lastName },
+      {
+        onSuccess: (data) => {
+          alert(data.message || 'OTP sent to your email.');
+          setSignupStep(2);
+        },
+        onError: (err: any) => {
+          setErrorMsg(err.response?.data?.message || 'Signup initiation failed');
+        },
+      }
+    );
+  };
+
+  const handleSignupComplete = () => {
+    setErrorMsg(null);
+    if (!otp || !password) {
+      setErrorMsg('OTP and Password are required');
       return;
     }
     if (password !== confirmPassword) {
@@ -79,12 +103,16 @@ const Login = () => {
       return;
     }
 
-    signupMutation.mutate(
-      { email, password, first_name: firstName, last_name: lastName },
+    signupCompleteMutation.mutate(
+      { email, otp, password, first_name: firstName, last_name: lastName },
       {
         onSuccess: () => {
-          alert('Account created! Please sign in.');
+          alert('Account created successfully! Please sign in.');
           setMode('signin');
+          setSignupStep(1);
+          setOtp('');
+          setPassword('');
+          setConfirmPassword('');
         },
         onError: (err: any) => {
           setErrorMsg(err.response?.data?.message || 'Signup failed');
@@ -134,7 +162,8 @@ const Login = () => {
 
   const isLoading =
     loginMutation.isPending ||
-    signupMutation.isPending ||
+    signupInitMutation.isPending ||
+    signupCompleteMutation.isPending ||
     forgotPasswordMutation.isPending ||
     resetPasswordMutation.isPending;
 
@@ -150,7 +179,8 @@ const Login = () => {
           </Typography>
           <Typography sx={styles.subtitle}>
             {mode === 'signin' && 'Please login to continue to your account.'}
-            {mode === 'signup' && 'Enter the details to create account.'}
+            {mode === 'signup' && signupStep === 1 && 'Enter details to verify email.'}
+            {mode === 'signup' && signupStep === 2 && 'Enter OTP and set password.'}
             {mode === 'forgot' && 'Enter email to receive OTP.'}
             {mode === 'otp' && 'Enter OTP and new password.'}
           </Typography>
@@ -167,7 +197,7 @@ const Login = () => {
           sx={styles.form}
           onSubmit={(e) => e.preventDefault()}
         >
-          {mode === 'signup' && (
+          {mode === 'signup' && signupStep === 1 && (
             <Box sx={{ display: 'flex', gap: 2 }}>
               <Box sx={styles.inputGroup}>
                 <Typography sx={styles.inputLabel}>First Name</Typography>
@@ -198,7 +228,8 @@ const Login = () => {
             </Box>
           )}
 
-          {(mode === 'signin' || mode === 'signup' || mode === 'forgot') && (
+          {/* Email Field - Visible in Signin, Signup (Step 1), Forgot, OTP(readonly) */}
+          {(mode === 'signin' || (mode === 'signup' && signupStep === 1) || mode === 'forgot' || mode === 'otp') && (
             <Box sx={styles.inputGroup}>
               <Typography sx={styles.inputLabel}>Email</Typography>
               <Box sx={styles.inputWrapper}>
@@ -208,46 +239,35 @@ const Login = () => {
                   type="email"
                   placeholder="bernailab@gmail.com"
                   value={email}
+                  readOnly={mode === 'otp' || (mode === 'signup' && signupStep === 2)} // Readonly in OTP modes
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </Box>
             </Box>
           )}
 
-          {mode === 'otp' && (
-            <>
-              <Box sx={styles.inputGroup}>
-                <Typography sx={styles.inputLabel}>Email</Typography>
-                <Box sx={styles.inputWrapper}>
-                  <Box
-                    component="input"
-                    sx={styles.input}
-                    type="email"
-                    value={email}
-                    readOnly
-                  />
-                </Box>
+          {/* OTP Field - Visible in Signup (Step 2) or Reset Password (OTP mode) */}
+          {(mode === 'otp' || (mode === 'signup' && signupStep === 2)) && (
+            <Box sx={styles.inputGroup}>
+              <Typography sx={styles.inputLabel}>OTP</Typography>
+              <Box sx={styles.inputWrapper}>
+                <Box
+                  component="input"
+                  sx={styles.input}
+                  type="text"
+                  placeholder="Enter OTP"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                />
               </Box>
-              <Box sx={styles.inputGroup}>
-                <Typography sx={styles.inputLabel}>OTP</Typography>
-                <Box sx={styles.inputWrapper}>
-                  <Box
-                    component="input"
-                    sx={styles.input}
-                    type="text"
-                    placeholder="Enter OTP"
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                  />
-                </Box>
-              </Box>
-            </>
+            </Box>
           )}
 
-          {(mode === 'signin' || mode === 'signup' || mode === 'otp') && (
+          {/* Password Fields - Signin, Signup (Step 2), OTP(Reset) */}
+          {(mode === 'signin' || (mode === 'signup' && signupStep === 2) || mode === 'otp') && (
             <Box sx={styles.inputGroup}>
               <Typography sx={styles.inputLabel}>
-                {mode === 'otp' ? 'New Password' : 'Password'}
+                {(mode === 'otp' || (mode === 'signup' && signupStep === 2)) ? 'New Password' : 'Password'}
               </Typography>
               <Box sx={styles.inputWrapper}>
                 <Box
@@ -273,7 +293,8 @@ const Login = () => {
             </Box>
           )}
 
-          {mode === 'signup' && (
+          {/* Confirm Password - Signup (Step 2) Only */}
+          {mode === 'signup' && signupStep === 2 && (
             <Box sx={styles.inputGroup}>
               <Typography sx={styles.inputLabel}>Confirm Password</Typography>
               <Box sx={styles.inputWrapper}>
@@ -329,16 +350,39 @@ const Login = () => {
             </Button>
           )}
 
-          {mode === 'signup' && (
+          {mode === 'signup' && signupStep === 1 && (
             <Button
               sx={styles.submitButtonPrimary}
               fullWidth
-              onClick={handleSignUp}
+              onClick={handleSignupInit}
+              disabled={isLoading}
+            >
+              {isLoading ? <CircularProgress size={24} /> : 'Verify Email (Send OTP)'}
+            </Button>
+          )}
+
+          {mode === 'signup' && signupStep === 2 && (
+            <Button
+              sx={styles.submitButtonPrimary}
+              fullWidth
+              onClick={handleSignupComplete}
               disabled={isLoading}
             >
               {isLoading ? <CircularProgress size={24} /> : 'Create Account'}
             </Button>
           )}
+
+          {mode === 'signup' && signupStep === 2 && (
+            <Button
+              sx={{ ...styles.submitButtonPrimary, mt: 1, bgcolor: 'transparent', border: '1px solid rgba(255,255,255,0.2)' }}
+              fullWidth
+              onClick={() => setSignupStep(1)}
+              disabled={isLoading}
+            >
+              Back
+            </Button>
+          )}
+
 
           {mode === 'forgot' && (
             <Button
@@ -370,7 +414,7 @@ const Login = () => {
               <Box
                 component="span"
                 sx={styles.linkText}
-                onClick={() => setMode('signup')}
+                onClick={() => { setMode('signup'); setSignupStep(1); }}
               >
                 Sign Up
               </Box>

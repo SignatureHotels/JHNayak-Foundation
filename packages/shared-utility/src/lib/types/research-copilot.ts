@@ -98,7 +98,7 @@ export type ReportSharing = FromSchema<typeof ReportSharingSchema>;
 export interface ChatRequestPayload {
     question: string;
     stock_id?: number;
-    user_mode: 'business' | 'technical';
+    username?: string;
 }
 
 export interface ChatResponse {

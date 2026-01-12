@@ -1,14 +1,19 @@
 import { Body, Controller, Post, Get, HttpCode, HttpStatus, Headers, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { LoginRequest, SignupRequest, ResetPasswordRequest, ForgotPasswordRequest } from '@ef-workspace/shared-utility';
+import type { LoginRequest, SignupInitRequest, SignupCompleteRequest, ResetPasswordRequest, ForgotPasswordRequest } from '@ef-workspace/shared-utility';
 
 @Controller('auth')
 export class AuthController {
     constructor(private readonly authService: AuthService) { }
 
-    @Post('signup')
-    async signup(@Body() body: SignupRequest) {
-        return this.authService.signup(body);
+    @Post('signup-init')
+    async signupInit(@Body() body: SignupInitRequest) {
+        return this.authService.initiateSignup(body);
+    }
+
+    @Post('signup-complete')
+    async signupComplete(@Body() body: SignupCompleteRequest) {
+        return this.authService.completeSignup(body);
     }
 
     @Post('login')

@@ -4,6 +4,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import AIChartBotHeader from './AIChatBotHeader';
 import { useAIChartBotStyles } from './AIChatBot.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { postChatSentiment, searchStockComments } from '../../../../api/chatroom-listening/chatroom-listening';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
 import apiClient from '../../../../utils/api-client';
@@ -20,6 +21,7 @@ const AIChartBot = () => {
 
   // Fetch portfolio stocks to get stockId from ticker
   const { data: portfolioStocks } = usePortfolioStocksDetails(1);
+  const { data: user } = useProfile();
 
   // Find stockId from ticker, default to 1 for testing
   const stockId = useMemo<number>(() => {
@@ -56,7 +58,7 @@ const AIChartBot = () => {
       const sentimentPromise = postChatSentiment(apiClient, {
         question: message,
         stock_id: stockId,
-        user_mode: 'business',
+        username: user?.email,
       });
 
       const commentsPromise = searchStockComments(apiClient, stockId, message, 20).catch(err => {

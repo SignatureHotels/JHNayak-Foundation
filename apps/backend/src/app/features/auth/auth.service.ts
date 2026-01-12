@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { QueryEngine } from '../../common/query-engine';
 import { MailService } from '../../mail/mail.service';
 import * as bcrypt from 'bcrypt';
-import { LoginRequest, SignupRequest, ResetPasswordRequest, LoginResponse, SignupResponse } from '@ef-workspace/shared-utility';
+import { LoginRequest, SignupInitRequest, SignupCompleteRequest, ResetPasswordRequest, LoginResponse, SignupResponse } from '@ef-workspace/shared-utility';
 
 @Injectable()
 export class AuthService {
@@ -14,10 +14,63 @@ export class AuthService {
         private mailService: MailService
     ) { }
 
-    async signup(payload: SignupRequest): Promise<SignupResponse> {
-        const { email, password, first_name, last_name } = payload;
+    async initiateSignup(payload: SignupInitRequest): Promise<SignupResponse> {
+        const { email } = payload;
+        const allowedDomains = ['equitiesfirst.com', 'buysideresearch.net', 'bernailab.com'];
+        const domain = email.split('@')[1];
+
+        if (!domain || !allowedDomains.includes(domain.toLowerCase())) {
+            throw new BadRequestException('Email domain not allowed. Access restricted to approved domains.');
+        }
 
         // Check if user exists
+        const existingUser = await this.queryEngine.executeSql`
+      SELECT user_id FROM ingest_db.users WHERE email = ${email}
+    `;
+
+        if (existingUser.rows.length > 0) {
+            throw new BadRequestException('User already exists');
+        }
+
+        // Generate OTP
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const expires = Date.now() + 10 * 60 * 1000; // 10 mins
+
+        // Store OTP with prefix to distinguish from password reset
+        AuthService.otpStore.set(`signup_${email}`, { otp, expires });
+
+        try {
+            await this.mailService.sendUserEmail(
+                email,
+                'Account Verification OTP',
+                `Your OTP for account creation is: ${otp}`
+            );
+        } catch (error) {
+            AuthService.otpStore.delete(`signup_${email}`);
+            throw new BadRequestException('Failed to send OTP email. Please try again.');
+        }
+
+        return {
+            success: true,
+            message: 'OTP sent successfully to your email'
+        };
+    }
+
+    async completeSignup(payload: SignupCompleteRequest): Promise<SignupResponse> {
+        const { email, password, first_name, last_name, otp } = payload;
+
+        // Verify OTP
+        const stored = AuthService.otpStore.get(`signup_${email}`);
+        if (!stored || stored.otp !== otp) {
+            throw new BadRequestException('Invalid OTP');
+        }
+
+        if (Date.now() > stored.expires) {
+            AuthService.otpStore.delete(`signup_${email}`);
+            throw new BadRequestException('OTP expired');
+        }
+
+        // Double check user existence to be safe
         const existingUser = await this.queryEngine.executeSql`
       SELECT user_id FROM ingest_db.users WHERE email = ${email}
     `;
@@ -33,6 +86,9 @@ export class AuthService {
       VALUES (${first_name}, ${last_name}, ${email}, ${hashedPassword}, NOW())
       RETURNING user_id, email
     `;
+
+        // Clear OTP after successful creation
+        AuthService.otpStore.delete(`signup_${email}`);
 
         const newUser = result.rows[0] as any;
         return {

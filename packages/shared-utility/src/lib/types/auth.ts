@@ -29,6 +29,20 @@ export interface SignupResponse {
     };
 }
 
+export interface SignupInitRequest {
+    email: string;
+    first_name: string;
+    last_name: string;
+}
+
+export interface SignupCompleteRequest {
+    email: string;
+    otp: string;
+    password?: string;
+    first_name: string;
+    last_name: string;
+}
+
 export interface ForgotPasswordRequest {
     email: string;
 }

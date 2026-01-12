@@ -24,9 +24,11 @@ const RiskAnalysis = () => {
     if (!aiAnalysisData || !Array.isArray(aiAnalysisData)) return [];
 
     // 1. Filter for 'Risk' type first
-    const riskEntriesAll = aiAnalysisData.filter((item) =>
-      item.analysis_type?.toUpperCase().includes('RISK')
-    );
+    // 1. Filter for 'Risk' type first
+    const riskEntriesAll = aiAnalysisData.filter((item) => {
+      const type = item.analysis_type?.toUpperCase() || '';
+      return type.includes('RISK');
+    });
 
     if (riskEntriesAll.length === 0) return [];
 

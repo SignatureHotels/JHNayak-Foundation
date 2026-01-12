@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useProfile } from '../auth/useAuth';
 import { useMutation } from '@tanstack/react-query';
 import apiClient from '../../utils/api-client';
 import {
@@ -15,7 +16,7 @@ export const useResearchCopilotChat = (
     mode: ChatMode,
     stockId?: number
 ) => {
-
+    const { data: user } = useProfile();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
 
     const { mutate: sendMessage, isPending: isLoading } = useMutation({
@@ -36,12 +37,12 @@ export const useResearchCopilotChat = (
                 chatPromise = postStockChat(apiClient, stockId, {
                     question,
                     stock_id: stockId,
-                    user_mode: 'business', // Default to business for now
+                    username: user?.email,
                 });
             } else {
                 chatPromise = postGlobalChat(apiClient, {
                     question,
-                    user_mode: 'business',
+                    username: user?.email,
                 });
             }
 
