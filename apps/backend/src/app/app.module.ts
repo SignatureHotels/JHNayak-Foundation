@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PortfolioModule } from './features/portfolio/portfolio.module';
@@ -15,6 +15,7 @@ import { AuthModule } from './features/auth/auth.module';
 import { Level } from 'pino';
 import { AppLoggerModule } from './common/logger/logger.module';
 import { ConfigModule } from '@nestjs/config';
+import AuthMiddleware from './middlewares/auth.middleware';
 
 @Module({
   imports: [
@@ -42,9 +43,13 @@ import { ConfigModule } from '@nestjs/config';
     ValuationModule,
     TranscriptsModule,
     AuthModule,
-    ReportsModule
+    ReportsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(AuthMiddleware).forRoutes('*');
+  }
+}
