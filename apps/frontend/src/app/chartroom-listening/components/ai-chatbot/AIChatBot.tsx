@@ -80,7 +80,8 @@ const AIChartBot = () => {
         }),
         // Attach pre-fetched comments if available
         relatedComments: commentsResponse?.results,
-        csvDownloadLink: commentsResponse?.csv_download_url
+        csvDownloadLink: commentsResponse?.csv_download_url,
+        causality_analysis: sentimentResponse?.causality_analysis
       };
 
       setMessages((prev) => [...prev, aiMessage]);

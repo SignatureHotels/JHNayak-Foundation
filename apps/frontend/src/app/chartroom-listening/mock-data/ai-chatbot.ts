@@ -5,6 +5,7 @@ export interface ChatMessage {
   timestamp: string;
   relatedComments?: any[]; // Using any[] to match existing usage, ideally should be typed
   csvDownloadLink?: string;
+  causality_analysis?: string;
 }
 
 export const chatMessages: ChatMessage[] = [

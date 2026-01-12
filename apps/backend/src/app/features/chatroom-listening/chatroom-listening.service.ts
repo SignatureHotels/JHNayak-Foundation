@@ -356,7 +356,8 @@ export class ChatroomListeningService {
           filters: filters,
           include_messages: includeMessages,
           include_keyword_samples: includeKeywordSamples,
-        }
+        },
+        { timeout: 300000 } // 5 minutes timeout
       );
 
       const duration = Date.now() - startTime;
@@ -436,7 +437,8 @@ export class ChatroomListeningService {
           stock_id: stockId,
           text: text,
           top_k: topK
-        }
+        },
+        { timeout: 300000 } // 5 minutes timeout
       );
       const duration = Date.now() - startTime;
       console.log(`[ExternalAPI] searchStockComments completed in ${duration}ms`);

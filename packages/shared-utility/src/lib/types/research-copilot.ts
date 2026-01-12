@@ -105,6 +105,7 @@ export interface ChatResponse {
     answer: string;
     sources?: string[];
     stock_id?: number;
+    causality_analysis?: string;
 }
 
 // Comment Type for Chatroom Listening Integration
