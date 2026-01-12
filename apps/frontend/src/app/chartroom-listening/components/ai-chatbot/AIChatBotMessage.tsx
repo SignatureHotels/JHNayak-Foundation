@@ -47,8 +47,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
     setVisibleCount(5);
   };
 
-  // Use a ref to prevent double fetching in strict mode or re-renders
-  const hasFetched = useRef(false);
+
 
   // Helper to parse bold text (**text**)
   const renderFormattedText = (text: string) => {
@@ -68,52 +67,16 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
 
   const messageRef = useRef<HTMLDivElement>(null);
 
-  // Pre-fetch related comments when an AI message mounts
+  // Pre-fetch related comments when an AI message mounts (Only if passed from parent)
   useEffect(() => {
-    // If comments were pre-fetched by parent, use them
+    // If comments were pre-fetched by parent (e.g. historical messages), use them
     if (message.relatedComments && message.relatedComments.length > 0) {
       setRelatedComments(message.relatedComments);
       if (message.csvDownloadLink) {
         setCsvDownloadLink(message.csvDownloadLink);
       }
-      return;
     }
-
-    // Lazy load: Fetch only when visible
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry.isIntersecting && message.sender === 'ai' && !hasFetched.current && message.text && message.text !== 'Thinking...') {
-          hasFetched.current = true;
-          const fetchComments = async () => {
-            try {
-              const targetStockId = stockId || 1;
-              const response = await searchComments({ stockId: targetStockId, text: message.text, topK: 20 });
-
-              if (response && response.results) {
-                setRelatedComments(response.results);
-                setCsvDownloadLink(response.csv_download_url);
-              }
-            } catch (error) {
-              console.error('Error pre-fetching comments:', error);
-              hasFetched.current = false; // Allow retry if needed
-            }
-          };
-          fetchComments();
-          observer.disconnect(); // Only fetch once
-        }
-      },
-      { threshold: 0.1 } // Trigger when 10% visible
-    );
-
-    if (messageRef.current) {
-      observer.observe(messageRef.current);
-    }
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [message.sender, message.text, stockId, searchComments, message.relatedComments, message.csvDownloadLink]);
+  }, [message.relatedComments, message.csvDownloadLink]);
 
   const handleShowRelatedComments = () => {
     // Just toggle visibility. Data should be pre-fetching or fetched.

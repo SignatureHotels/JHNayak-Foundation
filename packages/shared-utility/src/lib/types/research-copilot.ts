@@ -132,4 +132,5 @@ export interface ChatMessage {
     sources?: string[];
     relatedComments?: StockComment[];
     csvDownloadLink?: string;
+    causality_analysis?: string;
 }

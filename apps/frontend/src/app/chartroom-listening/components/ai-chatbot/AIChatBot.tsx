@@ -54,19 +54,12 @@ const AIChartBot = () => {
     setIsLoading(true);
 
     try {
-      // Parallelize: Call AI Sentiment API AND Comment Search API (using user question)
-      const sentimentPromise = postChatSentiment(apiClient, {
+      // Call AI Sentiment API Only
+      const sentimentResponse = await postChatSentiment(apiClient, {
         question: message,
         stock_id: stockId,
         username: user?.email,
       });
-
-      const commentsPromise = searchStockComments(apiClient, stockId, message, 20).catch(err => {
-        console.error('Parallel comment fetch failed', err);
-        return null;
-      });
-
-      const [sentimentResponse, commentsResponse] = await Promise.all([sentimentPromise, commentsPromise]);
 
       // Add AI response to chat
       const aiMessage: ChatMessage = {
@@ -78,9 +71,7 @@ const AIChartBot = () => {
           minute: '2-digit',
           hour12: true,
         }),
-        // Attach pre-fetched comments if available
-        relatedComments: commentsResponse?.results,
-        csvDownloadLink: commentsResponse?.csv_download_url,
+        // relatedComments will be fetched on demand by AIChatBotMessage
         causality_analysis: sentimentResponse?.causality_analysis
       };
 

@@ -31,37 +31,22 @@ export const useResearchCopilotChat = (
             setMessages((prev) => [...prev, userMsg]);
 
             // Determine which API to call
-            let chatPromise;
+            let chatResponse;
             if (mode === 'stock') {
                 if (!stockId) throw new Error('Stock ID is required for stock chat mode');
-                chatPromise = postStockChat(apiClient, stockId, {
+                chatResponse = await postStockChat(apiClient, stockId, {
                     question,
                     stock_id: stockId,
                     username: user?.email,
                 });
             } else {
-                chatPromise = postGlobalChat(apiClient, {
+                chatResponse = await postGlobalChat(apiClient, {
                     question,
                     username: user?.email,
                 });
             }
 
-            // Fetch comments in parallel if in stock mode
-            let commentsPromise: Promise<any> = Promise.resolve(null);
-            if (mode === 'stock' && stockId) {
-                commentsPromise = searchStockComments(apiClient, stockId, question, 20).catch((err: any) => {
-                    console.error('Parallel comment fetch failed', err);
-                    return null;
-                });
-            }
-
-            const [chatData, commentsData] = await Promise.all([chatPromise, commentsPromise]);
-
-            return {
-                ...chatData,
-                relatedComments: commentsData?.results,
-                csvDownloadLink: commentsData?.csv_download_url,
-            };
+            return chatResponse;
         },
         onSuccess: (data: any) => {
             // Add assistant response
@@ -71,8 +56,8 @@ export const useResearchCopilotChat = (
                 content: data.answer,
                 timestamp: new Date().toISOString(),
                 sources: data.sources,
-                relatedComments: data.relatedComments,
-                csvDownloadLink: data.csvDownloadLink,
+                // Comments are now lazy loaded by the UI component
+                causality_analysis: data.causality_analysis,
             };
             setMessages((prev) => [...prev, assistantMsg]);
         },
