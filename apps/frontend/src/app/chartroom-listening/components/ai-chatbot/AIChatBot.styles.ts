@@ -261,6 +261,37 @@ export const useAIChartBotMessageStyles = () => {
     boldText: {
       fontWeight: 'bold',
       color: themeColors.white,
-    }
+    },
+    // Causality Analysis Dropdown Styles
+    causalityContainer: {
+      marginTop: theme.spacing(2),
+      backgroundColor: themeColors.black,
+      borderRadius: theme.spacing(1),
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      overflow: 'hidden',
+    },
+    causalityHeader: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing(1.5, 2),
+      cursor: 'pointer',
+      backgroundColor: alpha(themeColors.white, 0.05),
+      transition: 'background-color 0.2s',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.1),
+      },
+    },
+    causalityTitle: {
+      color: themeColors.green, // using green since primary not available
+      fontWeight: 600,
+      fontSize: '0.9rem',
+    },
+    causalityContent: {
+      padding: theme.spacing(2),
+      color: themeColors.white,
+      borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      backgroundColor: themeColors.black,
+    },
   };
 };

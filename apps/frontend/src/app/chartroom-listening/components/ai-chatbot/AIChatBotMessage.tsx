@@ -5,7 +5,7 @@ import { ChatMessage } from '../../mock-data/ai-chatbot';
 import { useAIChartBotMessageStyles } from './AIChatBot.styles';
 import { useStockComments } from '../../../../api-hooks/chatroom-listening/useStockComments';
 import Icon from '@mdi/react';
-import { mdiDownload, mdiCommentTextMultipleOutline } from '@mdi/js';
+import { mdiDownload, mdiCommentTextMultipleOutline, mdiChevronDown } from '@mdi/js';
 
 // Define Comment interface locally or import if available
 interface StockComment {
@@ -37,6 +37,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   const [relatedComments, setRelatedComments] = useState<StockComment[]>([]);
   const [csvDownloadLink, setCsvDownloadLink] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(5);
+  const [showCausality, setShowCausality] = useState(false);
 
   const handleSeeMore = () => {
     setVisibleCount(prev => Math.min(prev + 5, relatedComments.length));
@@ -278,6 +279,37 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
     return (
       <>
         {content}
+
+        {/* Causality Analysis Section */}
+        {message.causality_analysis && (
+          <Box sx={styles.causalityContainer}>
+            <Box
+              sx={styles.causalityHeader}
+              onClick={() => setShowCausality(!showCausality)}
+            >
+              <Typography sx={styles.causalityTitle}>
+                Causality Analysis
+              </Typography>
+              <Icon
+                path={mdiChevronDown}
+                size={1}
+                style={{
+                  transform: showCausality ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.3s',
+                  color: 'rgba(255,255,255,0.7)'
+                }}
+              />
+            </Box>
+            <Collapse in={showCausality}>
+              <Box sx={styles.causalityContent}>
+                <Typography variant="body2" sx={styles.getMessageText('ai')}>
+                  {renderFormattedText(message.causality_analysis)}
+                </Typography>
+              </Box>
+            </Collapse>
+          </Box>
+        )}
+
         {/* Show Related Comments Button logic only for AI messages */}
         {message.sender === 'ai' && message.text !== 'Thinking...' && (
           <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -305,7 +337,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
               <Box sx={{
                 mt: 1,
                 p: 1.5,
-                bgcolor: 'rgba(255, 255, 255, 0.03)',
+                bgcolor: 'black', // Changed to black as requested
                 borderRadius: 1,
                 border: '1px solid rgba(255, 255, 255, 0.1)'
               }}>
