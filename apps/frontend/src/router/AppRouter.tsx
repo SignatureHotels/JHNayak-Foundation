@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router';
 import { AppLayout } from '../layouts/AppLayout';
 import { LoadingFallbackPage } from '../components';
 import ProtectedRoute from './ProtectedRoute';
+import PublicRoute from './PublicRoute';
 
 const PortfolioPage = lazy(() => import('../app/portfolio/PortfolioPage'));
 const InsightsPage = lazy(() => import('../app/insights'));
@@ -18,19 +19,23 @@ const ReportsPage = lazy(() => import('../app/reports'));
 const FundamentalsPage = lazy(() => import('../app/fundamentals'));
 const NotFoundPage = lazy(() => import('../app/not-found/NotFoundPage'));
 const Login = lazy(() => import('../components/login/Login'));
-const ProfileSettings = lazy(() => import('../components/profile-settings/ProfileSettings'));
+const ProfileSettings = lazy(
+  () => import('../components/profile-settings/ProfileSettings')
+);
 
 export const AppRouter = () => {
   return (
     <Routes>
-      <Route
-        path="/login"
-        element={
-          <Suspense fallback={<LoadingFallbackPage />}>
-            <Login />
-          </Suspense>
-        }
-      />
+      <Route element={<PublicRoute />}>
+        <Route
+          path="/login"
+          element={
+            <Suspense fallback={<LoadingFallbackPage />}>
+              <Login />
+            </Suspense>
+          }
+        />
+      </Route>
       {/* Root redirect to portfolio */}
       <Route index element={<Navigate to="/portfolio" replace />} />
 
