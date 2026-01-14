@@ -188,6 +188,12 @@ export class ChatroomListeningService {
       WHERE stock_id = ${stockId} 
       ORDER BY message_time DESC`;
 
+    console.log('[DEBUG] Fetched chat interactions count:', chatInteractions.rows.length);
+    if (chatInteractions.rows.length > 0) {
+      console.log('[DEBUG] Sample row metadata:',
+        JSON.stringify(chatInteractions.rows.filter(r => r.sender_type === 'AI')[0]?.metadata || 'No AI rows'));
+    }
+
     return chatInteractions.rows;
   }
 

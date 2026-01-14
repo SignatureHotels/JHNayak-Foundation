@@ -265,14 +265,21 @@ const ChartRoomListeningPage = () => {
                         </Suspense>
                       </Box>
                     </Box>
-                    <Suspense fallback={<LoadingFallbackComponents />}>
-                      <AIChartBot />
-                    </Suspense>
+
                   </Box>
                 </Box>
               </>
             )}
+
           </Box>
+          {/* Full Width Chatbot Section */}
+          {stockId && (
+            <Box sx={{ marginTop: 3, width: '100%' }}>
+              <Suspense fallback={<LoadingFallbackComponents />}>
+                <AIChartBot />
+              </Suspense>
+            </Box>
+          )}
         </Box>
 
       </CommonContainer >

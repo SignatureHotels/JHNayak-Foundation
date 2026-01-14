@@ -105,8 +105,21 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
   const sentimentValue = cellType === 'sentiment' ? (value as number) ?? 0 : 0;
 
-  // For volume, convert number to display level, or use string value directly if provided (e.g. from flag_description)
-  // We use our overridden `displayValueForProcessing` here
+  // For volume, use flag_description if available (e.g. "High", "Medium", "Low")
+  // Otherwise fallback to volume_30d calculation
+  // We use our overridden `displayValueForProcessing` here which might have been set in the override block
+  // But wait, displayValueForProcessing was set from volume_30d. Let's fix the logic flow.
+
+  // Logic for Volume cell
+  if (cellType === 'volume') {
+    if (data?.flag_description) {
+      // Use the flag description directly (Medium, High, Low)
+      displayValueForProcessing = data.flag_description;
+    } else if (data?.volume_30d) {
+      displayValueForProcessing = data.volume_30d;
+    }
+  }
+
   const volumeValue =
     cellType === 'volume'
       ? typeof displayValueForProcessing === 'string'

@@ -234,6 +234,10 @@ export const ChatroomAiChatInteractionsSchema = {
       type: 'string',
       nullable: true,
     },
+    metadata: {
+      type: 'object',
+      nullable: true,
+    },
   },
 } as const;
 
