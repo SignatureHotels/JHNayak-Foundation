@@ -7,6 +7,8 @@ import { useGlobalSearchOverlayStyles } from './GlobalSearchOverlay.styles';
 import { RecommendationCard } from './components/RecommendationCard';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 
+import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
+
 interface GlobalSearchOverlayProps {
     onClose: () => void;
     searchQuery?: string;
@@ -55,6 +57,18 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
         return sorted;
     }, [stockDetails, searchQuery]);
 
+    // Extract unique tickers for EOD data fetching
+    const allTickers = useMemo(() => {
+        return uniqueStocks.map(s => s.ticker || '').filter(Boolean);
+    }, [uniqueStocks]);
+
+    // Fetch EOD data for consistency
+    const { data: eodDataMap = {} } = useHistoricalPriceEod(
+        allTickers,
+        7,
+        allTickers.length > 0
+    );
+
     const handleSelectTicker = (ticker: string) => {
         const isStockAnalysis = location.pathname.startsWith('/stock-analysis');
         const targetPath = isStockAnalysis ? location.pathname : '/stock-analysis/insights';
@@ -73,6 +87,27 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
             // Fallback if currency code is invalid
             return `${currency} ${price.toFixed(2)}`;
         }
+    };
+
+    const getDisplayChangePercent = (stock: any) => {
+        const ticker = stock.ticker;
+        if (!ticker || !eodDataMap[ticker]) return stock.day_price_change_pct || 0;
+
+        const eodRecords = eodDataMap[ticker];
+        const latestEod = [...eodRecords].sort(
+            (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+        )[0];
+
+        if (!latestEod || typeof latestEod.changePercent !== 'number') {
+            return stock.day_price_change_pct || 0;
+        }
+
+        const eodChangePct = latestEod.changePercent;
+        const fallbackChangePct = stock.day_price_change_pct || 0;
+
+        return (eodChangePct !== 0 || fallbackChangePct === 0)
+            ? eodChangePct
+            : fallbackChangePct;
     };
 
     return (
@@ -101,7 +136,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
                                 ticker={stock.ticker || ''}
                                 name={stock.company_name || ''}
                                 price={formatPrice(stock.last_price_local_curr, stock.local_currency || 'USD')}
-                                changePercent={stock.day_price_change_pct || 0}
+                                changePercent={getDisplayChangePercent(stock)}
                                 onClick={() => handleSelectTicker(stock.ticker || '')}
                             />
                         ))

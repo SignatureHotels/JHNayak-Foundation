@@ -18,6 +18,7 @@ import Icon from '@mdi/react';
 import { mdiCompareHorizontal } from '@mdi/js';
 import { useStocksGridStyles } from './StocksGrid.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { StockData, FilterOptions } from '../../utils/types';
 
@@ -243,22 +244,66 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
     });
   }, [apiData, propData]);
 
+  // Extract all unique tickers for EOD data fetching
+  const allTickers = useMemo(() => {
+    return Array.from(new Set(baseStocksData.map(s => s.ticker || '').filter(Boolean)));
+  }, [baseStocksData]);
+
+  // Fetch EOD data for all tickers to get consistent "Day Change%" with StockInsightsLeftCard
+  const { data: eodDataMap = {} } = useHistoricalPriceEod(
+    allTickers,
+    7, // Fetch last 7 days to ensure we get the latest close
+    allTickers.length > 0
+  );
+
   // Apply filters to stocks data and maintain stock_id ascending order
+  // Also merge in the latest EOD data for price change consistency
   const stocksData = useMemo<PortfolioStocksDetails[]>(() => {
     if (!baseStocksData || baseStocksData.length === 0) {
       return [];
     }
 
-    // If no filters are selected, return all data (already sorted by stock_id)
+    // Merge EOD data into the base data
+    const mergedData = baseStocksData.map(stock => {
+      const ticker = stock.ticker;
+      if (!ticker || !eodDataMap[ticker] || eodDataMap[ticker].length === 0) {
+        return stock;
+      }
+
+      // Get latest EOD record
+      const eodRecords = eodDataMap[ticker];
+      const latestEod = [...eodRecords].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      )[0];
+
+      if (!latestEod || typeof latestEod.changePercent !== 'number') {
+        return stock;
+      }
+
+      // Override day_price_change_pct with EOD data if meaningful
+      // logic mirrors StockInsightsLeftCard: use EOD unless 0 and fallback is non-zero
+      const eodChangePct = latestEod.changePercent;
+      const fallbackChangePct = stock.day_price_change_pct || 0;
+
+      const displayChangePct = (eodChangePct !== 0 || fallbackChangePct === 0)
+        ? eodChangePct
+        : fallbackChangePct;
+
+      return {
+        ...stock,
+        day_price_change_pct: displayChangePct
+      };
+    });
+
+    // If no filters are selected, use the merged data
     const hasActiveFilters =
       filters.sectors.length > 0 ||
       filters.sentiments.length > 0 ||
       filters.marketCaps.length > 0;
 
-    // Filter the data if active filters exist, otherwise use base data
     const filteredData = !hasActiveFilters
-      ? baseStocksData
-      : baseStocksData.filter((stock) => {
+      ? mergedData
+      : mergedData.filter((stock) => {
         // Filter by sector
         if (filters.sectors.length > 0) {
           const stockSector = stock.sector;
@@ -276,18 +321,6 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
           if (!filters.sentiments.includes(sentimentCategory)) {
             return false;
           }
-        }
-
-        // Filter by market cap (if market_cap field exists in data)
-        // Note: PortfolioStocksDetails doesn't have market_cap field currently
-        // This filter will work once market cap data is available in the API
-        if (filters.marketCaps.length > 0) {
-          // For now, if market cap filter is selected but no market cap data available, skip this filter
-          // TODO: Add market cap filtering when market_cap field is available in PortfolioStocksDetails
-          // const stockMarketCap = (stock as any).market_cap_category_name;
-          // if (!stockMarketCap || !filters.marketCaps.includes(stockMarketCap)) {
-          //   return false;
-          // }
         }
 
         return true;
@@ -311,7 +344,7 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
     }
 
     return sortedDetails;
-  }, [baseStocksData, filters]);
+  }, [baseStocksData, filters, eodDataMap]);
 
   // Extract available sectors from data
   const availableSectors = useMemo(() => {
