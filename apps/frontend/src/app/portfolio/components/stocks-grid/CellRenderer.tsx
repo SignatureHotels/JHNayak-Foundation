@@ -181,7 +181,10 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
           size={1}
           color={priceStyles.iconColor}
         />
-        <Typography variant="body1" color={priceStyles.textColor}>
+        <Typography
+          variant="body1"
+          color={isPositive ? priceStyles.textColor : '#FF5252'}
+        >
           {formattedValue}
         </Typography>
       </Box>
