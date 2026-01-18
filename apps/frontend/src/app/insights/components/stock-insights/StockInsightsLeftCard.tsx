@@ -137,11 +137,23 @@ const StockInsightsLeftCard = ({
           {localCurrency} {formatAmount(displayPrice, 2)}
         </Typography>
         <Box sx={styles.priceChanges}>
-          <Typography variant="body2" sx={styles.priceChange}>
+          <Typography
+            variant="body2"
+            sx={{
+              ...styles.priceChange,
+              color: displayChangeValue < 0 ? '#FF5252' : styles.priceChange.color
+            }}
+          >
             {displayChangeValue >= 0 ? '+' : ''}
             {formatNumber(displayChangeValue, 2)}
           </Typography>
-          <Typography variant="body2" sx={styles.priceChange}>
+          <Typography
+            variant="body2"
+            sx={{
+              ...styles.priceChange,
+              color: displayChangePct < 0 ? '#FF5252' : styles.priceChange.color
+            }}
+          >
             {formatPercentageChange(displayChangePct)}
           </Typography>
         </Box>

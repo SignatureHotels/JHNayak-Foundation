@@ -90,7 +90,9 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
   // Logic for Volume cell
   // Only use raw volume data, remove flag-based overrides
   if (cellType === 'volume') {
-    if (data?.volume_30d) {
+    if (data?.flag_description && data?.flag_type === 'Volume Spike') {
+      displayValueForProcessing = data.flag_description;
+    } else if (data?.volume_30d) {
       displayValueForProcessing = data.volume_30d;
     }
   }
@@ -192,7 +194,10 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
           size={1}
           color={priceStyles.iconColor}
         />
-        <Typography variant="body1" color={priceStyles.textColor}>
+        <Typography
+          variant="body1"
+          color={isPositive ? priceStyles.textColor : '#FF5252'}
+        >
           {formattedValue}
         </Typography>
       </Box>

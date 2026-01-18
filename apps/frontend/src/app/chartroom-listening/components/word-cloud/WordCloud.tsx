@@ -106,21 +106,20 @@ const WordCloud = ({
       }
     });
 
-    return uniqueData.map((item: any, index: number) => {
-      // Safe mapping
+    // 1. Map to objects with correct weight
+    const mappedWords = uniqueData.map((item: any, index: number) => {
       let text = 'Unknown';
       let weight = 0;
       let sample_messages: any[] = [];
 
       if (typeof item === 'string') {
         text = item;
-        // If input is just a list of strings (no weights), assign a RANDOM fake weight
-        // to simulate a word cloud distribution.
-        weight = Math.floor(Math.random() * 100) + 1;
+        weight = 1; // Default
       } else {
         text = item.text || item.keyword || item.word || 'Unknown';
-        weight = typeof item.weight === 'number' ? item.weight : (item.count || 0);
         sample_messages = item.sample_messages || [];
+        // Use sample_messages length as the weight
+        weight = sample_messages.length > 0 ? sample_messages.length : (item.count || item.weight || 1);
       }
 
       return {
@@ -128,36 +127,46 @@ const WordCloud = ({
         text: text,
         weight: weight,
         originalText: text,
-        sample_messages // Pass sample messages
+        sample_messages
+      };
+    });
+
+    // 2. Determine min and max weights for scaling
+    const weights = mappedWords.map(w => w.weight);
+    const maxWeight = Math.max(...weights);
+    const minWeight = Math.min(...weights);
+
+    // 3. Assign sizes based on weight relative to min/max
+    return mappedWords.map((word, index) => {
+      const minFontSize = 14;
+      const maxFontSize = 32;
+
+      let normalizedWeight = 0;
+      if (maxWeight > minWeight) {
+        normalizedWeight = (word.weight - minWeight) / (maxWeight - minWeight);
+      } else {
+        // If all weights are equal, show effectively as medium/large
+        normalizedWeight = 0.5;
+      }
+
+      // Linear scale for font size
+      const fontSize = Math.round(
+        minFontSize + (maxFontSize - minFontSize) * normalizedWeight
+      );
+
+      let size: 'large' | 'medium' | 'small' = 'small';
+      if (fontSize >= 26) size = 'large';
+      else if (fontSize >= 20) size = 'medium';
+
+      const colorIndex = index % availableColors.length;
+
+      return {
+        ...word,
+        size,
+        fontSize,
+        color: availableColors[colorIndex]
       };
     })
-      .sort((a, b) => b.weight - a.weight) // Sort by weight first to determine rank-based size
-      .map((word, index, all) => {
-        const totalWords = all.length;
-
-        // Calculate size based on rank
-        const rankRatio = 1 - index / totalWords;
-        const minFontSize = 14;
-        const maxFontSize = 32;
-        const fontSize = Math.round(
-          minFontSize + (maxFontSize - minFontSize) * Math.pow(rankRatio, 0.7)
-        );
-
-        let size: 'large' | 'medium' | 'small' = 'small';
-        if (fontSize >= 26) size = 'large';
-        else if (fontSize >= 20) size = 'medium';
-
-        // Assign color based on original index (or could be random too)
-        // Let's keep it sequential based on rank for some order, shuffle will mix it up anyway
-        const colorIndex = index % availableColors.length;
-
-        return {
-          ...word,
-          size,
-          fontSize, // Assigned based on "fake" or real weight rank
-          color: availableColors[colorIndex]
-        };
-      })
       // FINAL STEP: SHUFFLE for "Zig Zag" random placement
       .map(value => ({ value, sort: Math.random() }))
       .sort((a, b) => a.sort - b.sort)

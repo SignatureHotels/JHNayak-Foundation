@@ -94,10 +94,8 @@ export const transformVolatilityData = (
     return null;
   }
 
-  // 2. Extract stock and benchmark (HSI) data
-  // The user wants exactly two bars: Stock and HSI
+  // 2. Extract stock and benchmark data
   const stockInfo = periodData[0];
-  const hsiBenchmark = periodData.find(d => d.benchmark_symbol === '^HSI' || d.benchmark_symbol === 'HSI');
 
   if (!stockInfo) {
     return null;
@@ -106,37 +104,41 @@ export const transformVolatilityData = (
   // 3. Transform to component format
   const transformed: VolatilityBenchmarkData[] = [];
 
-  // Determine max volatility for scaling (stock and HSI)
-  const volValues = [stockInfo.stock_volatility ?? 0];
-  if (hsiBenchmark) volValues.push(hsiBenchmark.benchmark_volatility ?? 0);
+  // Determine max volatility for scaling
+  // Use the benchmark info from the same row since the API returns joined data
+  const benchmarkSymbol = stockInfo.benchmark_symbol || 'Benchmark';
+  const benchmarkVol = stockInfo.benchmark_volatility ?? 0;
+  const stockVol = stockInfo.stock_volatility ?? 0;
+
+  const volValues = [stockVol, benchmarkVol];
   const maxVolatility = Math.max(...volValues);
 
   // Add Stock bar
   transformed.push({
     name: stockName || stockInfo.stock_symbol || 'Stock',
-    volatility: stockInfo.stock_volatility ?? 0,
+    volatility: stockVol,
     maxVolatility,
     multiplier: stockInfo.relative_ratio ?? undefined,
   });
 
-  // Add HSI bar if available
-  if (hsiBenchmark) {
+  // Add Benchmark bar if available
+  if (benchmarkVol > 0) {
     transformed.push({
-      name: 'HSI',
-      volatility: hsiBenchmark.benchmark_volatility ?? 0,
+      name: benchmarkSymbol,
+      volatility: benchmarkVol,
       maxVolatility,
     });
   }
 
   // 4. Generate description
-  const benchmarksForDescription = hsiBenchmark ? [{
-    name: 'HSI',
+  const benchmarksForDescription = benchmarkVol > 0 ? [{
+    name: benchmarkSymbol,
     multiplier: stockInfo.relative_ratio ?? 0,
   }] : [];
 
   const description = generateDescription(
     stockName || stockInfo.stock_symbol || 'Stock',
-    stockInfo.stock_volatility ?? 0,
+    stockVol,
     benchmarksForDescription,
     '30D'
   );
