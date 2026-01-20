@@ -65,7 +65,9 @@ export const useAIChartBotStyles = () => {
       flexDirection: 'column' as const,
     },
     sidebarHeader: {
-      padding: theme.spacing(2),
+      padding: theme.spacing(1, 2),
+      height: theme.spacing(7), // Standardized height (56px)
+      boxSizing: 'border-box' as const,
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
       color: themeColors.white,
       fontWeight: 600,
@@ -112,13 +114,17 @@ export const useAIChartBotStyles = () => {
     },
     newChatButton: {
       fontSize: '0.8rem',
+      fontWeight: 500,
+      fontFamily: theme.typography.fontFamily,
       padding: theme.spacing(0.5, 1),
       border: `1px solid ${alpha(themeColors.white, 0.2)}`,
       borderRadius: '4px',
       cursor: 'pointer',
+      transition: 'all 0.2s',
       '&:hover': {
         borderColor: themeColors.lightBlue,
-        color: themeColors.lightBlue
+        color: themeColors.lightBlue,
+        backgroundColor: alpha(themeColors.lightBlue, 0.05)
       }
     }
   };
@@ -132,16 +138,23 @@ export const useAIChartBotHeaderStyles = () => {
     header: {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
-      padding: theme.spacing(2, 3),
+      padding: theme.spacing(1, 3),
+      height: theme.spacing(7), // Standardized height (56px)
+      boxSizing: 'border-box' as const,
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      position: 'relative' as const,
     },
     headerTitle: {
       color: themeColors.white,
-      // fontSize and fontWeight handled by Typography variant="h6"
-      lineHeight: 1.5,
+      textAlign: 'center' as const,
       flex: 1,
+      // Ensure it stays in center even with absolute button on right
+      marginRight: theme.spacing(4),
+      marginLeft: theme.spacing(4),
     },
     fullscreenButton: {
+      position: 'absolute' as const,
+      right: theme.spacing(2),
       color: themeColors.white,
       padding: theme.spacing(0.5),
       '&:hover': {
@@ -166,8 +179,8 @@ export const useAIChartBotModalStyles = () => {
       backgroundColor: 'transparent',
       boxShadow: 'none',
       backgroundImage: 'none',
-      height: '80vh',
-      maxHeight: '800px',
+      height: '90vh',
+      maxHeight: '900px',
     },
     container: {
       ...commonStyles.flexColumnGap(0),

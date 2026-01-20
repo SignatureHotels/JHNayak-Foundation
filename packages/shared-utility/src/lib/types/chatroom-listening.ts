@@ -238,6 +238,14 @@ export const ChatroomAiChatInteractionsSchema = {
       type: 'object',
       nullable: true,
     },
+    session_id: {
+      type: 'string',
+      nullable: true,
+    },
+    conversation: {
+      type: 'object',
+      nullable: true,
+    },
   },
 } as const;
 

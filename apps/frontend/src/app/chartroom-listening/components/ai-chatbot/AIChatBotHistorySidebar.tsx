@@ -2,6 +2,7 @@ import { Box, Typography } from '@mui/material';
 import { useAIChartBotStyles } from './AIChatBot.styles';
 import { ChatroomAiChatInteractions } from '@ef-workspace/shared-utility';
 import { format } from 'date-fns';
+import { getSafeDate } from '../../../../utils';
 
 interface AIChatBotHistorySidebarProps {
     history: ChatroomAiChatInteractions[];
@@ -31,12 +32,16 @@ const AIChatBotHistorySidebar = ({
                 </Box>
             </Box>
             <Box sx={styles.sidebarList}>
-                {history.filter(item => item.sender_type === 'user').map((item) => (
+                {history.map((item) => (
                     <Box
                         key={item.chat_id}
                         sx={{
                             ...styles.sidebarItem,
-                            ...(currentId === String(item.chat_id) ? styles.sidebarItemActive : {})
+                            ...(currentId === item.session_id ? {
+                                ...styles.sidebarItemActive,
+                                backgroundColor: 'rgba(255, 255, 255, 0.1)', // Explicit background for active
+                                borderLeft: '3px solid #00AF8E'
+                            } : {})
                         }}
                         onClick={() => onSelect(item)}
                     >
@@ -54,7 +59,7 @@ const AIChatBotHistorySidebar = ({
                             {item.message_text}
                         </Typography>
                         <Typography variant="caption" sx={styles.sidebarItemTime}>
-                            {item.message_time ? format(new Date(item.message_time), 'MMM d, h:mm a') : ''}
+                            {item.message_time ? format(getSafeDate(item.message_time), 'MMM d, h:mm a') : ''}
                         </Typography>
                     </Box>
                 ))}

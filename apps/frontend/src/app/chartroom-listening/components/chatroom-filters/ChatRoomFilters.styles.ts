@@ -10,7 +10,7 @@ export const useChartRoomFiltersStyles = () => {
     container: {
       ...commonStyles.flexColumnGap(2),
       width: theme.spacing(28.75), // 230px / 8 = 28.75
-      maxHeight: theme.spacing(87.5), // 700px / 8 = 87.5
+      maxHeight: theme.spacing(107.5), // 700px / 8 = 87.5
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,

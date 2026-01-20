@@ -9,6 +9,7 @@ import { mdiCommentTextMultipleOutline, mdiDownload, mdiChevronDown } from '@mdi
 import { downloadStockCommentsCsv } from '../../../../api/chatroom-listening/chatroom-listening';
 import apiClient from '../../../../utils/api-client';
 import { useStockComments } from '../../../../api-hooks/chatroom-listening/useStockComments';
+import DynamicLoadingMessage from './DynamicLoadingMessage';
 
 interface CopilotMessageProps {
     message: ChatMessage;
@@ -42,11 +43,12 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
 
     // ... Existing render helpers (renderFormattedText, renderContent) ...
     // Helper to parse bold text (**text**)
-    const renderFormattedText = (text: string) => {
+    const renderFormattedText = (text: any) => {
         if (!text) return null;
-        const parts = text.split(/(\*\*.*?\*\*)/g);
+        const safeText = String(text);
+        const parts = safeText.split(/(\*\*.*?\*\*)/g);
         return parts.map((part, index) => {
-            if (part.startsWith('**') && part.endsWith('**')) {
+            if (part && part.startsWith('**') && part.endsWith('**')) {
                 return (
                     <Box component="span" key={index} sx={styles.boldText}>
                         {part.slice(2, -2)}
@@ -58,17 +60,13 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
     };
 
     // Helper to render causality content with proper structure
-    const renderCausalityContent = (text: string) => {
+    const renderCausalityContent = (text: any) => {
         if (!text) return null;
+        const safeText = String(text);
 
         // 1. Pre-process to ensure newlines exist for headers and list items
-        // Replace "### " or "#### " not preceded by newline with "\n### "
-        let processed = text.replace(/([^\n])(#{3,}\s)/g, '$1\n$2');
-        // Replace "1. ", "2. " etc that are not preceded by newline (and look like list items)
-        // We look for "Space Digit Dot Space" and assume it's a list item if it follows text
+        let processed = safeText.replace(/([^\n])(#{3,}\s)/g, '$1\n$2');
         processed = processed.replace(/([^\n])(\s\d+\.\s)/g, '$1\n$2');
-
-        // Also split on "- " bullets if they exist inline
         processed = processed.replace(/([^\n])(\s-\s)/g, '$1\n$2');
 
         const lines = processed.split('\n').filter(l => l.trim());
@@ -364,7 +362,15 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
 
                                     {isSearching && relatedComments.length === 0 ? (
                                         <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
-                                            <CircularProgress size={20} />
+                                            <DynamicLoadingMessage
+                                                messages={[
+                                                    'Searching for related contexts...',
+                                                    'Filtering relevant discussions...',
+                                                    'Fetching market sentiment details...'
+                                                ]}
+                                                variant="caption"
+                                                sx={{ color: 'text.secondary' }}
+                                            />
                                         </Box>
                                     ) : relatedComments.length > 0 ? (
                                         <Box sx={{ maxHeight: '300px', overflowY: 'auto', pr: 1, mr: -1 }}>

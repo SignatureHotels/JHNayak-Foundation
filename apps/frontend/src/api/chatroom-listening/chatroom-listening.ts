@@ -182,10 +182,17 @@ export const getChatroomStocksAlerts = async (
 
 export const getChatroomAiChatInteractions = async (
   apiClient: AxiosInstance,
-  stockId: number
-): Promise<ChatroomAiChatInteractions[]> => {
-  const response = await apiClient.get<ChatroomAiChatInteractions[]>(
-    `/chatroom-listening/ai-chat-interactions/${stockId}`
+  stockId: number,
+  limit?: number,
+  offset?: number,
+  sessionId?: string,
+  username?: string
+): Promise<PaginatedResponse<ChatroomAiChatInteractions>> => {
+  const response = await apiClient.get<PaginatedResponse<ChatroomAiChatInteractions>>(
+    `/chatroom-listening/ai-chat-interactions/${stockId}`,
+    {
+      params: { limit, offset, session_id: sessionId, username }
+    }
   );
   return response.data;
 };

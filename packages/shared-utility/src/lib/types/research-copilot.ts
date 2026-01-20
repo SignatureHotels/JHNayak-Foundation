@@ -99,6 +99,8 @@ export interface ChatRequestPayload {
     question: string;
     stock_id?: number;
     username?: string;
+    session_id?: string;
+    chat_time?: string;
 }
 
 export interface ChatResponse {
@@ -133,4 +135,25 @@ export interface ChatMessage {
     relatedComments?: StockComment[];
     csvDownloadLink?: string;
     causality_analysis?: string;
+}
+
+export interface StockCopilotChatHistory extends Record<string, any> {
+    chat_id: string;
+    user_id: string;
+    session_id: string;
+    conversation: any; // JSONB
+    stock_id: number;
+    message_time: string;
+    context?: any;
+    metadata?: any;
+}
+
+export interface PortfolioCopilotChatHistory extends Record<string, any> {
+    chat_id: string;
+    user_id: string;
+    session_id: string;
+    conversation: any; // JSONB
+    message_time: string;
+    context?: any;
+    metadata?: any;
 }

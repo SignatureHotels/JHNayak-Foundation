@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { Box, Typography, IconButton } from '@mui/material';
+import { lazy, Suspense, useState } from 'react';
+import { Box, Typography, IconButton, Button } from '@mui/material';
 import { LoadingFallbackComponents } from '../../../../components';
 import Icon from '@mdi/react';
 import {
@@ -8,10 +8,12 @@ import {
 } from '../../utils/constants';
 import { useResearchSummaryStyles } from './ResearchSummary.styles';
 import { formatCurrency } from '../../../../utils';
-import { PortfolioExecutiveSummaryJSON, StockInsightsAiSummaryJSON } from '@ef-workspace/shared-utility';
+import { PortfolioExecutiveSummaryJSON, StockInsightsAiSummaryJSON, ChatMessage } from '@ef-workspace/shared-utility';
 
 // Lazy load GrowthChart (at the bottom of the component)
 const GrowthChart = lazy(() => import('./GrowthChart'));
+// Lazy load ShareReport
+const ShareReport = lazy(() => import('../share-report/ShareReport'));
 
 interface ResearchSummaryProps {
   mode: 'global' | 'stock';
@@ -21,6 +23,9 @@ interface ResearchSummaryProps {
   isExpanded?: boolean;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
+  // New props for Share/Download
+  messages?: ChatMessage[];
+  onDownload?: () => void;
 }
 
 const ResearchSummary = ({
@@ -31,9 +36,11 @@ const ResearchSummary = ({
   isExpanded,
   onZoomIn,
   onZoomOut,
+  messages = [],
+  onDownload,
 }: ResearchSummaryProps) => {
   const styles = useResearchSummaryStyles();
-
+  const [shareModalOpen, setShareModalOpen] = useState(false);
 
   // Helper to determine if we have the structured JSON (Portfolio or Stock)
   const structuredSummary = executiveSummary as (PortfolioExecutiveSummaryJSON | StockInsightsAiSummaryJSON);
@@ -55,6 +62,24 @@ const ResearchSummary = ({
   return (
     <Box sx={styles.root}>
       <Box sx={styles.iconGroup}>
+        {/* Moved Share and Download Buttons Here */}
+        <Box sx={{ display: 'flex', alignItems: 'center', mr: 2 }}>
+          <Typography
+            variant="body2"
+            sx={styles.shareText}
+            onClick={() => setShareModalOpen(true)}
+          >
+            Share Report
+          </Typography>
+          <Button
+            variant="contained"
+            sx={styles.downloadButton}
+            onClick={onDownload}
+          >
+            Download Report
+          </Button>
+        </Box>
+
         <IconButton size="small" sx={styles.iconButton} onClick={onZoomIn}>
           <Icon
             path={COMPONENT_ICONS.ZOOM_IN}
@@ -241,7 +266,21 @@ const ResearchSummary = ({
           </Suspense>
         )}
       </Box>
-    </Box>
+      {
+        shareModalOpen && (
+          <Suspense fallback={<LoadingFallbackComponents />}>
+            <ShareReport
+              open={shareModalOpen}
+              onClose={() => setShareModalOpen(false)}
+              messages={messages}
+              executiveSummary={executiveSummary}
+              stockId={stockId}
+              mode={mode}
+            />
+          </Suspense>
+        )
+      }
+    </Box >
   );
 };
 

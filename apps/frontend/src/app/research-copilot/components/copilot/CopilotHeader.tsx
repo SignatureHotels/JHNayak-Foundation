@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Typography,
@@ -12,12 +12,12 @@ import { LoadingFallbackComponents } from '../../../../components';
 import { ICONS } from '../../utils/constants';
 import { useCopilotHeaderStyles } from './Copilot.styles';
 
-// Lazy load modals
-const ShareReport = lazy(() => import('../share-report/ShareReport'));
-const Download = lazy(() => import('../download/Download'));
-
 
 import { ChatMessage, CompanyExecutiveSummary, StockInsightsAiSummaryJSON } from '@ef-workspace/shared-utility';
+
+import { mdiClose } from '@mdi/js';
+import { Popover } from '@mui/material';
+import CopilotHistorySidebar, { SidebarHistoryItem } from './CopilotHistorySidebar';
 
 interface CopilotHeaderProps {
   onExpand?: () => void;
@@ -30,41 +30,57 @@ interface CopilotHeaderProps {
   executiveSummary?: CompanyExecutiveSummary | StockInsightsAiSummaryJSON;
   stockId?: number;
   mode?: 'global' | 'stock';
+
+  // History Props for dropdown
+  history?: SidebarHistoryItem[];
+  onSelectHistory?: (item: SidebarHistoryItem) => void;
+  onNewChat?: () => void;
+  sessionId?: string;
+
+  // New refinement props
+  showHistoryButton?: boolean;
+  isModal?: boolean;
 }
 
-const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut, messages, executiveSummary, stockId, mode }: CopilotHeaderProps) => {
+const CopilotHeader = ({
+  onExpand,
+  isExpanded,
+  onDownload,
+  onZoomIn,
+  onZoomOut,
+  messages,
+  executiveSummary,
+  stockId,
+  mode,
+  history = [],
+  onSelectHistory,
+  onNewChat,
+  sessionId,
+  showHistoryButton = true,
+  isModal = false,
+}: CopilotHeaderProps) => {
   const styles = useCopilotHeaderStyles();
-  const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
+  const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
 
-  const rightComponent = (
-    <Stack direction="row" sx={styles.rightComponentStack}>
-      <Typography
-        variant="body2"
-        sx={styles.shareText}
-        onClick={() => setShareModalOpen(true)}
-      >
-        Share Report
-      </Typography>
-      <Button
-        variant="contained"
-        sx={styles.downloadButton}
-        onClick={onDownload || (() => setDownloadModalOpen(true))}
-      >
-        Download Report
-      </Button>
-    </Stack>
-  );
+  const handleOpenHistory = (event: React.MouseEvent<HTMLButtonElement>) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleCloseHistory = () => {
+    setAnchorEl(null);
+  };
+
+  const isHistoryOpen = Boolean(anchorEl);
+
+  const expandIcon = isModal ? mdiClose : (isExpanded ? ICONS.fullscreenExit : ICONS.fullscreen);
 
   return (
-    <>
-      <Box sx={styles.container}>
-        <SectionHeader
-          title="Research Copilot"
-          rightComponent={rightComponent}
-          innerHeader
-        />
-        <Box sx={styles.promptHeaderContainer}>
+    <Box sx={styles.container}>
+      {isModal ? (
+        <Box sx={{ ...styles.promptHeaderContainer, position: 'relative' }}>
+          <Typography variant="h6" sx={styles.modalTitle}>
+            {mode === 'global' ? 'Portfolio Copilot' : 'Research Copilot'}
+          </Typography>
           <Typography variant="body1" sx={styles.promptTitle}>
             Enter Your Prompt
           </Typography>
@@ -75,48 +91,93 @@ const CopilotHeader = ({ onExpand, isExpanded, onDownload, onZoomIn, onZoomOut, 
             <IconButton size="small" sx={styles.iconButton} onClick={onZoomOut}>
               <Icon path={ICONS.zoomOut} size={1} color={styles.iconColor} />
             </IconButton>
-            {/* <IconButton size="small" sx={styles.iconButton}>
-              <Icon
-                path={ICONS.fitToScreen}
-                size={1}
-                color={styles.iconColor}
-              />
-            </IconButton> */}
             <IconButton
               size="small"
               sx={styles.iconButton}
               onClick={onExpand}
             >
-              <Icon
-                path={isExpanded ? ICONS.fullscreenExit : ICONS.fullscreen}
-                size={1}
-                color={styles.iconColor}
-              />
+              <Icon path={expandIcon} size={1} color={styles.iconColor} />
             </IconButton>
           </Stack>
         </Box>
-      </Box>
-      {shareModalOpen && (
-        <Suspense fallback={<LoadingFallbackComponents />}>
-          <ShareReport
-            open={shareModalOpen}
-            onClose={() => setShareModalOpen(false)}
-            messages={messages}
-            executiveSummary={executiveSummary}
-            stockId={stockId}
-            mode={mode}
+      ) : (
+        <>
+          <SectionHeader
+            title={mode === 'global' ? 'Portfolio Copilot' : 'Research Copilot'}
+            innerHeader
+            rightComponent={
+              showHistoryButton && (
+                <Stack direction="row" sx={styles.rightComponentStack}>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    onClick={handleOpenHistory}
+                    sx={styles.historyButton}
+                  >
+                    Chat History
+                  </Button>
+                  <Popover
+                    open={isHistoryOpen}
+                    anchorEl={anchorEl}
+                    onClose={handleCloseHistory}
+                    anchorOrigin={{
+                      vertical: 'bottom',
+                      horizontal: 'right',
+                    }}
+                    transformOrigin={{
+                      vertical: 'top',
+                      horizontal: 'right',
+                    }}
+                    PaperProps={{
+                      sx: styles.popoverPaper
+                    }}
+                  >
+                    <Box sx={styles.popoverContent}>
+                      <CopilotHistorySidebar
+                        history={history}
+                        onSelect={(item) => {
+                          onSelectHistory?.(item);
+                          handleCloseHistory();
+                        }}
+                        onNewChat={() => {
+                          onNewChat?.();
+                          handleCloseHistory();
+                        }}
+                        currentId={sessionId}
+                      />
+                    </Box>
+                  </Popover>
+                </Stack>
+              )
+            }
           />
-        </Suspense>
+          <Box sx={{ ...styles.promptHeaderContainer, justifyContent: 'flex-start' }}>
+            <Typography variant="body1" sx={{ ...styles.promptTitle, textAlign: 'left' }}>
+              Enter Your Prompt
+            </Typography>
+            <Stack direction="row" sx={styles.iconButtonsStack}>
+              <IconButton size="small" sx={styles.iconButton} onClick={onZoomIn}>
+                <Icon path={ICONS.zoomIn} size={1} color={styles.iconColor} />
+              </IconButton>
+              <IconButton size="small" sx={styles.iconButton} onClick={onZoomOut}>
+                <Icon path={ICONS.zoomOut} size={1} color={styles.iconColor} />
+              </IconButton>
+              <IconButton
+                size="small"
+                sx={styles.iconButton}
+                onClick={onExpand}
+              >
+                <Icon
+                  path={expandIcon}
+                  size={1}
+                  color={styles.iconColor}
+                />
+              </IconButton>
+            </Stack>
+          </Box>
+        </>
       )}
-      {downloadModalOpen && (
-        <Suspense fallback={<LoadingFallbackComponents />}>
-          <Download
-            open={downloadModalOpen}
-            onClose={() => setDownloadModalOpen(false)}
-          />
-        </Suspense>
-      )}
-    </>
+    </Box>
   );
 };
 

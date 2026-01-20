@@ -27,6 +27,24 @@ export const useResearchSummaryStyles = () => {
       },
     },
     iconColor: themeColors.white,
+    shareText: {
+      color: themeColors.white,
+      cursor: 'pointer',
+      marginRight: theme.spacing(2),
+      fontSize: '0.875rem',
+    },
+    downloadButton: {
+      ...commonStyles.backgroundColor(themeColors.grey1),
+      color: themeColors.textSecondary,
+      textTransform: 'none' as const,
+      marginRight: theme.spacing(1),
+      height: theme.spacing(4),
+      padding: theme.spacing(0, 2),
+      '&:hover': {
+        ...commonStyles.backgroundColor(themeColors.black),
+        opacity: 0.9,
+      },
+    },
     header: {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexJustifyBetween,

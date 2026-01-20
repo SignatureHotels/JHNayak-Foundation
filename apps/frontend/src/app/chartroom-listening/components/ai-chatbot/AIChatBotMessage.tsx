@@ -1,6 +1,6 @@
 
 import { useState, useEffect, useRef } from 'react';
-import { Box, Typography, Button, Collapse, CircularProgress, Divider } from '@mui/material';
+import { Box, Typography, Button, Collapse, Divider } from '@mui/material';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
 import { useAIChartBotMessageStyles } from './AIChatBot.styles';
 import { useStockComments } from '../../../../api-hooks/chatroom-listening/useStockComments';
@@ -28,6 +28,34 @@ interface AIChartBotMessageProps {
   stockId?: number;
 }
 
+const ThinkingText = () => {
+  const [text, setText] = useState('Searching related comments...');
+
+  useEffect(() => {
+    const messages = [
+      'Searching related comments...',
+      'Analyzing relevance...',
+      'Formatting sources...'
+    ];
+    let currentIndex = 0;
+    const interval = setInterval(() => {
+      if (currentIndex < messages.length - 1) {
+        currentIndex++;
+        setText(messages[currentIndex]);
+      } else {
+        clearInterval(interval);
+      }
+    }, 2000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <Typography variant="caption" sx={{ color: '#00af8e', fontStyle: 'italic' }}>
+      {text}
+    </Typography>
+  );
+};
+
 const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   const styles = useAIChartBotMessageStyles();
   const { searchComments, downloadCsv, isSearching } = useStockComments();
@@ -52,7 +80,9 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   // Helper to parse bold text (**text**)
   const renderFormattedText = (text: string) => {
     if (!text) return null;
-    const parts = text.split(/(\*\*.*?\*\*)/g);
+    // Ensure text is a string to prevent "split is not a function" error
+    const safeText = String(text);
+    const parts = safeText.split(/(\*\*.*?\*\*)/g);
     return parts.map((part, index) => {
       if (part && part.startsWith('**') && part.endsWith('**')) {
         return (
@@ -274,7 +304,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
         )}
 
         {/* Show Related Comments Button logic only for AI messages */}
-        {message.sender === 'ai' && message.text !== 'Thinking...' && (
+        {message.sender === 'ai' && message.id !== 'loading' && (
           <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Button
               variant="outlined"
@@ -314,7 +344,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
 
                 {isSearching ? (
                   <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
-                    <CircularProgress size={20} sx={{ color: '#00af8e' }} />
+                    <ThinkingText />
                   </Box>
                 ) : relatedComments.length > 0 ? (
                   <>
