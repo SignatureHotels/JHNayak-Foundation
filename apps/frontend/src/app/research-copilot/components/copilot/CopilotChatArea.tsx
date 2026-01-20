@@ -21,21 +21,35 @@ const CopilotChatArea = ({
   onSend,
 }: CopilotChatAreaProps) => {
   const styles = useCopilotChatAreaStyles();
+  const containerRef = useRef<HTMLDivElement>(null);
   const lastMessageRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
     if (isLoading) {
-      // While loading, we want to see the loading indicator at the bottom
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      // While loading, scroll to bottom
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: 'smooth'
+      });
     } else if (messages.length > 0) {
       const lastMessage = messages[messages.length - 1];
       if (lastMessage.role === 'assistant' && lastMessageRef.current) {
-        // If the last message is from the assistant, scroll to its TOP
-        lastMessageRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // Scroll to the top of the last assistant message
+        const messageTop = lastMessageRef.current.offsetTop;
+        container.scrollTo({
+          top: messageTop,
+          behavior: 'smooth'
+        });
       } else {
-        // If it's from the user or we're loading a general list, scroll to bottom
-        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        // Scroll to bottom
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: 'smooth'
+        });
       }
     }
   }, [messages, isLoading]);
@@ -58,7 +72,7 @@ const CopilotChatArea = ({
   const suggestedQuestions = mode === 'stock' ? stockQuestions : globalQuestions;
 
   return (
-    <Box sx={styles.root}>
+    <Box sx={styles.root} ref={containerRef}>
       {messages.length === 0 && (
         <Box
           sx={{

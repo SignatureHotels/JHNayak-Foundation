@@ -45,7 +45,7 @@ const AppLayoutContent = () => {
   const { sidebarWidth } = useSidebar();
 
   return (
-    <Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <Box sx={styles.navbar}>
         <Navbar />
       </Box>
@@ -53,7 +53,7 @@ const AppLayoutContent = () => {
         <NavigationTab />
       </Box>
       {isStockAnalysis && <SideBar />}
-      <Box sx={styles.content(isStockAnalysis ? sidebarWidth : 0)}>
+      <Box sx={{ ...styles.content(isStockAnalysis ? sidebarWidth : 0), flex: 1 }}>
         <Outlet />
       </Box>
       <Footer />

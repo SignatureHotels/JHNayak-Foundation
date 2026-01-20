@@ -11,10 +11,10 @@ export const useAnalyticsCopilotPageStyles = () => {
     pageContainer: {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.backgroundColor(themeColors.grey1),
-      height: '100vh',
+      height: '80vh',
       overflow: 'hidden',
-      ...commonStyles.paddingTop(1),
-      ...commonStyles.paddingBottom(1),
+      ...commonStyles.paddingTop(0),
+      ...commonStyles.paddingBottom(2),
     },
     contentContainer: {
       ...commonStyles.flexColumnGap(0),
@@ -44,8 +44,9 @@ export const useAnalyticsCopilotPageStyles = () => {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.padding(2),
       boxSizing: 'border-box' as const,
-      height: '100%',
+      height: '98%',
       overflow: 'hidden',
+
     },
     rightContainer: {
       width: `calc((100% - ${gap}) / 2)`,
@@ -55,8 +56,9 @@ export const useAnalyticsCopilotPageStyles = () => {
       ...commonStyles.flexColumnGap(0),
       ...commonStyles.padding(2),
       boxSizing: 'border-box' as const,
-      height: '100%',
+      height: '98%',
       overflow: 'hidden',
+
     },
     componentWrapper: {
       ...commonStyles.flexColumnGap(0),

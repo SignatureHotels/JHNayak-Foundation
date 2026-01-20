@@ -201,6 +201,7 @@ export const useCopilotChatAreaStyles = () => {
       flex: 1,
       height: '100%',
       minHeight: 0, // Important for flex child scrolling
+      position: 'relative', // Ensure children's offsetTop is relative to this container
       ...commonStyles.backgroundColor(themeColors.black),
       ...commonStyles.borderRadius(1),
       paddingTop: 0,
