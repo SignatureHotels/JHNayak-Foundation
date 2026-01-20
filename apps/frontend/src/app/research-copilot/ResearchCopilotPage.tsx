@@ -137,7 +137,7 @@ const ResearchCopilotPage = () => {
   }
 
   return (
-    <CommonContainer paddingBottom={2}>
+    <CommonContainer paddingBottom={2} hFull>
       <Box sx={styles.container}>
         <Box sx={styles.content}>
           <Box sx={{ ...styles.leftContainer(layoutMode), fontSize: `${zoomLevel}%` }}>

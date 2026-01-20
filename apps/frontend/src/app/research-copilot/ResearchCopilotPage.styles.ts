@@ -1,21 +1,18 @@
 import { useTheme, alpha } from '@mui/material';
-import { useCommonStyles } from '../../assets/styles/commonStyles';
 import { themeColors } from '../../theme/palette';
 
 export type LayoutMode = 'split' | 'summary-expanded' | 'copilot-expanded';
 
 export const useResearchCopilotPageStyles = () => {
   const theme = useTheme();
-  const commonStyles = useCommonStyles();
 
   return {
     /** Page container */
     container: {
-      ...commonStyles.mt(2),
       display: 'flex',
       flexDirection: 'column' as const,
-      height: 'calc(100vh - 310px)',
-      minHeight: 600,
+      height: 'calc(100vh - 340px)',
+      minHeight: 620,
       overflow: 'hidden',
       boxSizing: 'border-box' as const,
     },
@@ -48,6 +45,7 @@ export const useResearchCopilotPageStyles = () => {
       backgroundColor: themeColors.grey1,
       border: `1px solid ${alpha(themeColors.white, 0.12)}`,
       borderRadius: theme.spacing(2),
+      marginBottom: theme.spacing(2),
     }),
 
     /** Vertical divider (not used with gap) */
@@ -66,6 +64,7 @@ export const useResearchCopilotPageStyles = () => {
       backgroundColor: themeColors.black,
       border: `1px solid ${alpha(themeColors.white, 0.12)}`,
       borderRadius: theme.spacing(2),
+      marginBottom: theme.spacing(2),
     }),
   };
 };
