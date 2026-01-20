@@ -3,6 +3,7 @@ import { useCopilotChatAreaStyles } from './Copilot.styles';
 import { ChatMessage } from '@ef-workspace/shared-utility';
 import { useEffect, useRef } from 'react';
 import CopilotMessage from './CopilotMessage';
+import DynamicLoadingMessage from './DynamicLoadingMessage';
 
 interface CopilotChatAreaProps {
   messages: ChatMessage[];
@@ -20,11 +21,22 @@ const CopilotChatArea = ({
   onSend,
 }: CopilotChatAreaProps) => {
   const styles = useCopilotChatAreaStyles();
+  const lastMessageRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (bottomRef.current) {
-      bottomRef.current.scrollIntoView({ behavior: 'smooth' });
+    if (isLoading) {
+      // While loading, we want to see the loading indicator at the bottom
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    } else if (messages.length > 0) {
+      const lastMessage = messages[messages.length - 1];
+      if (lastMessage.role === 'assistant' && lastMessageRef.current) {
+        // If the last message is from the assistant, scroll to its TOP
+        lastMessageRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        // If it's from the user or we're loading a general list, scroll to bottom
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }
     }
   }, [messages, isLoading]);
 
@@ -86,8 +98,13 @@ const CopilotChatArea = ({
         </Box>
       )}
 
-      {messages.map((msg) => (
-        <CopilotMessage key={msg.id} message={msg} stockId={stockId} />
+      {messages.map((msg, idx) => (
+        <Box
+          key={msg.id}
+          ref={idx === messages.length - 1 ? lastMessageRef : null}
+        >
+          <CopilotMessage message={msg} stockId={stockId} />
+        </Box>
       ))}
 
       {isLoading && (
@@ -98,9 +115,15 @@ const CopilotChatArea = ({
             </Typography>
           </Stack>
           <Box sx={styles.promptBox('assistant')}>
-            <Typography variant="body1" sx={styles.promptText}>
-              Thinking...
-            </Typography>
+            <DynamicLoadingMessage
+              messages={[
+                'Analyzing Request...',
+                'Scanning Market Data...',
+                'Checking Sentiment Trends...',
+                'Synthesizing Insights...'
+              ]}
+              sx={styles.promptText}
+            />
           </Box>
         </Box>
       )}

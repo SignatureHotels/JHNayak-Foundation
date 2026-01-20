@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ResearchCopilotService } from './research-copilot.service';
 import {
     CompanyExecutiveSummary,
@@ -53,5 +53,28 @@ export class ResearchCopilotController {
         @Param('reportId') reportId: number
     ): Promise<ReportSharing[]> {
         return this.service.getReportSharing(reportId);
+    }
+
+    @Get('history/:stockId')
+    async getStockChatHistory(
+        @Param('stockId') stockId: number,
+        @Query('limit') limit?: number,
+        @Query('offset') offset?: number,
+        @Query('sessionId') sessionId?: string,
+        @Query('username') username?: string
+    ): Promise<import('@ef-workspace/shared-utility').StockCopilotChatHistory[]> {
+        return this.service.getStockChatHistory(stockId, limit, offset, sessionId, username);
+    }
+
+    @Get('history/portfolio/global')
+    async getPortfolioChatHistory(
+        @Query('limit') limit?: number,
+        @Query('offset') offset?: number,
+        @Query('sessionId') sessionId?: string,
+        @Query('username') username?: string
+    ): Promise<
+        import('@ef-workspace/shared-utility').PortfolioCopilotChatHistory[]
+    > {
+        return this.service.getPortfolioChatHistory(limit, offset, sessionId, username);
     }
 }

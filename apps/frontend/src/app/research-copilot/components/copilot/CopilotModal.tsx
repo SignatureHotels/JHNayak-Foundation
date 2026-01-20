@@ -30,6 +30,10 @@ interface CopilotModalProps {
     executiveSummary?: CompanyExecutiveSummary | StockInsightsAiSummaryJSON;
     stockId?: number;
     mode?: 'global' | 'stock';
+    sessionId?: string;
+    onLoadConversation?: (messages: ChatMessage[], sessionId: string) => void;
+    onNewChat?: () => void;
+    refetchHistory?: () => void;
 }
 
 const CopilotModal = ({
@@ -44,7 +48,11 @@ const CopilotModal = ({
     zoomLevel = 100,
     executiveSummary,
     stockId,
-    mode = 'global'
+    mode = 'global',
+    sessionId,
+    onLoadConversation,
+    onNewChat,
+    refetchHistory
 }: CopilotModalProps) => {
 
     return (
@@ -82,6 +90,13 @@ const CopilotModal = ({
                         onZoomOut={onZoomOut}
                         flexHeight={true} // Enable 100% height
                         executiveSummary={executiveSummary}
+                        sidebarMode="fixed"
+                        sidebarPosition="left"
+                        sessionId={sessionId}
+                        onLoadConversation={onLoadConversation}
+                        isModal={true}
+                        refetchHistory={refetchHistory}
+                        onNewChat={onNewChat}
                     />
                 </CardLayout>
             </DialogContent>

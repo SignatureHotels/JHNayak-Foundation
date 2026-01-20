@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { ChatRequestPayload, ChatResponse } from '@ef-workspace/shared-utility';
+import { QueryEngine } from '../../common/query-engine';
 
 @Injectable()
 export class AiIntegrationService {
@@ -11,7 +12,8 @@ export class AiIntegrationService {
 
     constructor(
         private readonly httpService: HttpService,
-        private readonly configService: ConfigService
+        private readonly configService: ConfigService,
+        private readonly queryEngine: QueryEngine
     ) {
         this.baseUrl = this.configService.get<string>('CHATBOT_API_URL') || '';
         if (!this.baseUrl) {
@@ -85,6 +87,18 @@ export class AiIntegrationService {
             );
             const duration = Date.now() - startTime;
             this.logger.log(`[ExternalAI] postChatSentiment completed in ${duration}ms`);
+
+            // Persistence is handled automatically by external system
+            const responseData = data as any;
+            // Ensure we return the full metadata structure expected by frontend
+            return {
+                answer: responseData.answer,
+                causality_analysis: responseData.causality_analysis,
+                source_urls: responseData.source_urls || responseData.sources,
+                main_source_urls: responseData.main_source_urls,
+                sentiment_analysis: responseData.sentiment_analysis
+            };
+
             return data;
         } catch (error: any) {
             const duration = Date.now() - startTime;

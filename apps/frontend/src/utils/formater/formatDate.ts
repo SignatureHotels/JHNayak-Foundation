@@ -1,6 +1,20 @@
 import { format, formatDistanceToNow, isToday, isYesterday } from 'date-fns';
 
 /**
+ * Robustly handle string dates without timezone info (assume UTC)
+ * @param d - The date to format
+ * @returns Date object
+ */
+export const getSafeDate = (d: Date | string | null | undefined): Date => {
+  if (!d) return new Date();
+  if (d instanceof Date) return d;
+  const hasTimezone = d.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(d);
+  if (hasTimezone) return new Date(d);
+  // Convert 'YYYY-MM-DD HH:MM:SS' to ISO and append Z
+  return new Date(`${d.replace(' ', 'T')}Z`);
+};
+
+/**
  * Formats a date according to the specified format
  * @param date - The date to format
  * @param dateFormat - The format string (default: 'MMM d, yyyy')
@@ -14,7 +28,7 @@ export const formatDate = (
     return '';
   }
 
-  const dateObj = typeof date === 'string' ? new Date(date) : date;
+  const dateObj = getSafeDate(date);
 
   if (isNaN(dateObj.getTime())) {
     return '';
@@ -57,7 +71,7 @@ export const formatTimeAgo = (date: Date | string | null | undefined): string =>
     return 'Just now';
   }
 
-  const dateObj = typeof date === 'string' ? new Date(date) : date;
+  const dateObj = getSafeDate(date);
 
   if (isNaN(dateObj.getTime())) {
     return 'Just now';

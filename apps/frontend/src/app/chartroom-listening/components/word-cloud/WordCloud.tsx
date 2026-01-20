@@ -174,7 +174,10 @@ const WordCloud = ({
   }, [wordCloudData]);
 
   const handleCopy = () => {
-    // Copy functionality can be implemented here
+    if (wordCloudWords.length > 0) {
+      const textToCopy = wordCloudWords.map(w => w.text).join(', ');
+      navigator.clipboard.writeText(textToCopy);
+    }
   };
 
   return (

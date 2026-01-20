@@ -73,4 +73,65 @@ export class ResearchCopilotService {
 
         return result.rows;
     }
+
+    async getStockChatHistory(
+        stockId: number,
+        limit?: number,
+        offset?: number,
+        sessionId?: string,
+        username?: string
+    ): Promise<import('@ef-workspace/shared-utility').StockCopilotChatHistory[]> {
+        const defaultLimit = limit || 500;
+        const defaultOffset = offset || 0;
+
+        let query = `SELECT * FROM semantic_db.vw_stock_copilot_chat_history WHERE stock_id = ${stockId}`;
+
+        // Add user filter if provided (Case-insensitive)
+        if (username) {
+            query += ` AND LOWER(user_id) = LOWER('${username}')`;
+        }
+
+        // Add session filter if provided
+        if (sessionId) {
+            query += ` AND session_id = '${sessionId}'`;
+        }
+
+        query += ` ORDER BY message_time DESC LIMIT ${defaultLimit} OFFSET ${defaultOffset}`;
+
+        const result = await this.queryEngine
+            .executeSql<import('@ef-workspace/shared-utility').StockCopilotChatHistory>`${sql.raw(query)}`;
+
+        return result.rows;
+    }
+
+    async getPortfolioChatHistory(
+        limit?: number,
+        offset?: number,
+        sessionId?: string,
+        username?: string
+    ): Promise<
+        import('@ef-workspace/shared-utility').PortfolioCopilotChatHistory[]
+    > {
+        const defaultLimit = limit || 500;
+        const defaultOffset = offset || 0;
+
+        let query = `SELECT * FROM semantic_db.vw_portfolio_copilot_chat_history WHERE 1=1`;
+
+        // Add user filter if provided (Case-insensitive)
+        if (username) {
+            query += ` AND LOWER(user_id) = LOWER('${username}')`;
+        }
+
+        // Add session filter if provided
+        if (sessionId) {
+            query += ` AND session_id = '${sessionId}'`;
+        }
+
+        query += ` ORDER BY message_time DESC LIMIT ${defaultLimit} OFFSET ${defaultOffset}`;
+
+        const result = await this.queryEngine
+            .executeSql<import('@ef-workspace/shared-utility').PortfolioCopilotChatHistory>`${sql.raw(query)}`;
+
+        return result.rows;
+    }
 }

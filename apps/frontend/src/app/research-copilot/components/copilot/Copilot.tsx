@@ -1,9 +1,13 @@
-import { Stack } from '@mui/material';
+import { Stack, Box } from '@mui/material';
+import { useMemo, useCallback } from 'react';
 import { CopilotHeader, CopilotChatArea, CopilotInput } from './';
+import CopilotHistorySidebar, { SidebarHistoryItem } from './CopilotHistorySidebar';
 import { useCopilotStyles } from './Copilot.styles';
 import { ChatMode } from '../../../../api-hooks/research-copilot/useResearchCopilotChat';
 import { ChatMessage, ChatResponse, CompanyExecutiveSummary } from '@ef-workspace/shared-utility';
 import { UseMutateFunction } from '@tanstack/react-query';
+import { useResearchCopilotHistory } from '../../../../api-hooks/research-copilot/useResearchCopilotHistory';
+import { getSafeDate } from '../../../../utils';
 
 interface CopilotProps {
   mode?: ChatMode;
@@ -18,6 +22,13 @@ interface CopilotProps {
   onZoomOut?: () => void;
   flexHeight?: boolean;
   executiveSummary?: CompanyExecutiveSummary;
+  sidebarMode?: 'overlay' | 'fixed';
+  sidebarPosition?: 'left' | 'right';
+  sessionId?: string;
+  onLoadConversation?: (messages: ChatMessage[], sessionId: string) => void;
+  onNewChat?: () => void;
+  refetchHistory?: () => void;
+  isModal?: boolean;
 }
 
 const Copilot = ({
@@ -33,11 +44,182 @@ const Copilot = ({
   onZoomOut,
   flexHeight = false,
   executiveSummary,
+  sidebarMode = 'overlay',
+  sidebarPosition = 'right',
+  sessionId,
+  onLoadConversation,
+  onNewChat,
+  isModal = false,
 }: CopilotProps) => {
   const styles = useCopilotStyles(flexHeight);
 
+  // Fetch History for sidebar (limit 500 to get comprehensive list)
+  const { data: historyData } = useResearchCopilotHistory(mode, stockId, 500, 0);
+
+  // Sync internal refetch with prop refetch if needed, but usually we just want to expose the internal one
+  // or use the prop one. Since Copilot is the source of truth for history list, we use the local hook.
+
+  // Map history to sidebar items (Grouped by Session)
+  const sidebarHistory: SidebarHistoryItem[] = useMemo(() => {
+    if (!historyData || !Array.isArray(historyData)) return [];
+
+    // Group items by session_id
+    const sessionMap = new Map<string, any[]>();
+    historyData.forEach((item: any) => {
+      const sId = item.session_id || 'unknown';
+      if (!sessionMap.has(sId)) {
+        sessionMap.set(sId, []);
+      }
+      sessionMap.get(sId)?.push(item);
+    });
+
+    const sessions: SidebarHistoryItem[] = [];
+
+    sessionMap.forEach((items, sessionId) => {
+      // Sort items in session to find first/last
+      const sortedItems = [...items].sort((a, b) => getSafeDate(a.message_time).getTime() - getSafeDate(b.message_time).getTime());
+      const firstItem = sortedItems[0];
+      const latestItem = sortedItems[sortedItems.length - 1];
+
+      let text = 'New Chat';
+
+      // 1. Try to get title from metadata of any item in session
+      const itemWithHeading = items.find(i => i.metadata?.chat_heading?.text);
+      if (itemWithHeading) {
+        text = itemWithHeading.metadata.chat_heading.text;
+      } else {
+        // 2. Fallback to parsing first message's question
+        try {
+          const conv = typeof firstItem.conversation === 'string' ? JSON.parse(firstItem.conversation) : firstItem.conversation;
+          const msgObj = Array.isArray(conv) ? conv[0] : conv;
+          if (msgObj) {
+            const q = msgObj.question?.text || msgObj.question || msgObj.content;
+            if (q && typeof q === 'string') text = q;
+            else if (q && q.text) text = q.text;
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      sessions.push({
+        id: sessionId, // Use sessionId as the unique ID for the sidebar list
+        text: text,
+        timestamp: latestItem.message_time,
+        session_id: sessionId,
+        originalItem: items // Store all s for this session
+      });
+    });
+
+    // Sort sessions by latest message time
+    return sessions.sort((a, b) => getSafeDate(b.timestamp).getTime() - getSafeDate(a.timestamp).getTime());
+  }, [historyData]);
+
+  // Handle history item selection
+  const handleHistorySelect = useCallback((item: SidebarHistoryItem) => {
+    const sessionItems = item.originalItem;
+    if (!Array.isArray(sessionItems) || !onLoadConversation) {
+      console.warn('Invalid session items or missing onLoadConversation');
+      return;
+    }
+
+    try {
+      const loadedMessages: ChatMessage[] = [];
+
+      // Sort session items chronologically
+      const sortedItems = [...sessionItems].sort((a, b) => {
+        const timeA = getSafeDate(a.message_time).getTime();
+        const timeB = getSafeDate(b.message_time).getTime();
+        return timeA - timeB;
+      });
+
+      const extractValue = (val: any) => {
+        if (typeof val === 'string') return val;
+        if (!val) return '';
+        return val.text || val.content || val.answer || val.response || val.question || '';
+      };
+
+      const extractTimestamp = (val: any, fallback: string) => {
+        if (val?.timestamp) return val.timestamp;
+        return fallback;
+      };
+
+      sortedItems.forEach((originalItem: any) => {
+        let conv = originalItem.conversation;
+        if (typeof conv === 'string') {
+          try { conv = JSON.parse(conv); } catch (e) {
+            console.error('Failed to parse conversation string:', e);
+            return;
+          }
+        }
+
+        const processEntry = (msgItem: any, idx: number) => {
+          // Robustly identify question and answer text
+          // Support various structures: {question: {text: ""}, answer: {text: ""}} or {role: "user", content: ""}
+          const qText = extractValue(msgItem.question || (msgItem.role === 'user' ? msgItem.content || msgItem.text : null));
+          const aText = extractValue(msgItem.answer || msgItem.response || (msgItem.role === 'assistant' || msgItem.role === 'ai' ? msgItem.content || msgItem.text : null));
+
+          if (qText) {
+            loadedMessages.push({
+              id: `${originalItem.chat_id || sessionId}-user-${idx}`,
+              role: 'user',
+              content: qText,
+              timestamp: extractTimestamp(msgItem.question, originalItem.message_time),
+            });
+          }
+
+          if (aText) {
+            loadedMessages.push({
+              id: `${originalItem.chat_id || sessionId}-assistant-${idx}`,
+              role: 'assistant',
+              content: aText,
+              timestamp: extractTimestamp(msgItem.answer || msgItem.response, originalItem.message_time),
+              sources: msgItem.sources || msgItem.answer?.sources || msgItem.response?.sources || originalItem.metadata?.sources,
+              causality_analysis: msgItem.causality_analysis || msgItem.answer?.causality_analysis || msgItem.response?.causality_analysis || originalItem.metadata?.causality_analysis,
+            });
+          }
+        };
+
+        if (Array.isArray(conv)) {
+          conv.forEach((entry, i) => processEntry(entry, i));
+        } else if (conv && typeof conv === 'object') {
+          processEntry(conv, 0);
+        }
+      });
+
+
+      if (loadedMessages.length > 0) {
+        onLoadConversation(loadedMessages, item.session_id || '');
+      } else {
+        console.warn('No messages extracted from the session items');
+      }
+    } catch (e) {
+      console.error('Error during handleHistorySelect:', e);
+    }
+  }, [onLoadConversation, sessionId]);
+
+  // Handle new chat
+  const handleNewChat = useCallback(() => {
+    if (onNewChat) {
+      onNewChat();
+    }
+  }, [onNewChat]);
+
+  // Sidebar Component for internal use (Fixed mode)
+  const renderSidebar = () => (
+    <Box sx={styles.sidebarContainer(sidebarMode, sidebarPosition)}>
+      <CopilotHistorySidebar
+        history={sidebarHistory}
+        onSelect={handleHistorySelect}
+        onNewChat={handleNewChat}
+        currentId={sessionId}
+      />
+    </Box>
+  );
+
   return (
     <Stack direction="column" sx={styles.container}>
+      {/* Header with History Dropdown */}
       <CopilotHeader
         onExpand={onExpand}
         isExpanded={isExpanded}
@@ -48,15 +230,32 @@ const Copilot = ({
         executiveSummary={executiveSummary}
         stockId={stockId}
         mode={mode}
+        history={sidebarHistory}
+        onSelectHistory={handleHistorySelect}
+        onNewChat={handleNewChat}
+        sessionId={sessionId}
+        showHistoryButton={sidebarMode !== 'fixed'}
+        isModal={isModal}
       />
-      <CopilotChatArea
-        messages={messages}
-        isLoading={isLoading}
-        mode={mode}
-        stockId={stockId}
-        onSend={sendMessage}
-      />
-      <CopilotInput onSend={sendMessage} isLoading={isLoading} />
+
+      <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden', position: 'relative', flexDirection: 'row' }}>
+        {/* Left Sidebar (Fixed) - Only for non-overlay modes if still needed */}
+        {sidebarMode === 'fixed' && sidebarPosition === 'left' && renderSidebar()}
+
+        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, height: '100%', overflow: 'hidden' }}>
+          <CopilotChatArea
+            messages={messages}
+            isLoading={isLoading}
+            mode={mode}
+            stockId={stockId}
+            onSend={sendMessage}
+          />
+          <CopilotInput onSend={sendMessage} isLoading={isLoading} />
+        </Box>
+
+        {/* Right Sidebar (Fixed) */}
+        {sidebarMode === 'fixed' && sidebarPosition === 'right' && renderSidebar()}
+      </Box>
     </Stack>
   );
 };

@@ -4,12 +4,12 @@ import { Box } from '@mui/material';
 import { LoadingFallbackComponents } from '../../components';
 import { useResearchCopilotPageStyles, LayoutMode } from './ResearchCopilotPage.styles';
 import { useResearchCopilotChat } from '../../api-hooks/research-copilot/useResearchCopilotChat';
+import { useResearchCopilotHistory } from '../../api-hooks/research-copilot/useResearchCopilotHistory';
 import { useCompanyExecutiveSummary } from '../../api-hooks/research-copilot/useCompanyExecutiveSummary';
 import { usePortfolioAiAnalysis } from '../../api-hooks/portfolio/usePortfolioAiAnalysis';
 import { useStocksInsightsAiSummary } from '../../api-hooks/insights/useStocksInsightsAiSummary';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 
-// Lazy load main components
 // Lazy load main components
 const ResearchSummary = lazy(
   () => import('./components/research-summary/ResearchSummary')
@@ -25,11 +25,18 @@ const ResearchCopilotPage = () => {
   const [zoomLevel, setZoomLevel] = useState(100);
   const { ticker, stockId, isLoading: isLoadingStock } = useStockFromTicker(1);
   const mode = ticker ? 'stock' : 'global';
+  const effectiveStockId = mode === 'stock' ? stockId : undefined;
+
+
+
+  // Fetch history for refetching after message sends
+  const { refetch: refetchHistory } = useResearchCopilotHistory(mode, effectiveStockId, 500, 0);
 
   // Lifted Chat State (for Report Generation)
-  const { messages, sendMessage, isLoading } = useResearchCopilotChat(
+  const { messages, sendMessage, isLoading, sessionId, loadConversation, startNewChat } = useResearchCopilotChat(
     mode,
-    stockId
+    effectiveStockId,
+    refetchHistory
   );
 
   // Fetch Executive Summary based on mode
@@ -143,6 +150,8 @@ const ResearchCopilotPage = () => {
                 isExpanded={layoutMode === 'summary-expanded'}
                 onZoomIn={handleZoomIn}
                 onZoomOut={handleZoomOut}
+                messages={messages}
+                onDownload={handleDownloadReport}
               />
             </Suspense>
           </Box>
@@ -150,16 +159,19 @@ const ResearchCopilotPage = () => {
             <Suspense fallback={<LoadingFallbackComponents />}>
               <Copilot
                 mode={mode}
-                stockId={stockId}
+                stockId={effectiveStockId}
                 messages={messages}
                 sendMessage={sendMessage}
                 isLoading={isLoading}
                 onExpand={() => handleExpand('copilot')}
                 isExpanded={false} // Initially not expanded in on-page view
-                onDownload={handleDownloadReport}
                 executiveSummary={executiveSummary}
                 onZoomIn={handleZoomIn}
                 onZoomOut={handleZoomOut}
+                sessionId={sessionId}
+                onLoadConversation={loadConversation}
+                onNewChat={startNewChat}
+                refetchHistory={refetchHistory}
               />
             </Suspense>
           </Box>
@@ -179,8 +191,12 @@ const ResearchCopilotPage = () => {
           onZoomOut={handleZoomOut}
           zoomLevel={zoomLevel}
           executiveSummary={executiveSummary}
-          stockId={stockId}
+          stockId={effectiveStockId}
           mode={mode}
+          sessionId={sessionId}
+          onLoadConversation={loadConversation}
+          onNewChat={startNewChat}
+          refetchHistory={refetchHistory}
         />
       </Suspense>
     </CommonContainer>

@@ -7,6 +7,8 @@ import AIChartBotHeader from './AIChatBotHeader';
 import { useAIChartBotModalStyles } from './AIChatBot.styles';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
 import { themeColors } from '../../../../theme/palette';
+import { ChatroomAiChatInteractions } from '@ef-workspace/shared-utility';
+import AIChatBotHistorySidebar from './AIChatBotHistorySidebar';
 
 interface AIChatBotModalProps {
     open: boolean;
@@ -15,6 +17,11 @@ interface AIChatBotModalProps {
     isLoading: boolean;
     onSend: (message: string) => void;
     ticker: string;
+    stockId: number;
+    history?: ChatroomAiChatInteractions[];
+    activeChatId?: string;
+    onHistorySelect?: (interaction: ChatroomAiChatInteractions) => void;
+    onNewChat?: () => void;
 }
 
 const AIChatBotModal = ({
@@ -24,6 +31,11 @@ const AIChatBotModal = ({
     isLoading,
     onSend,
     ticker,
+    stockId,
+    history = [],
+    activeChatId,
+    onHistorySelect,
+    onNewChat
 }: AIChatBotModalProps) => {
     const styles = useAIChartBotModalStyles();
 
@@ -31,7 +43,7 @@ const AIChatBotModal = ({
         <Dialog
             open={open}
             onClose={onClose}
-            maxWidth="md"
+            maxWidth="xl"
             fullWidth
             sx={styles.dialog}
             PaperProps={{
@@ -39,21 +51,33 @@ const AIChatBotModal = ({
             }}
         >
             <CardLayout variant="black" sx={styles.container}>
-                {/* Header with Close Button instead of Fullscreen */}
-                <Box sx={styles.header}>
-                    <AIChartBotHeader />
-                    <IconButton onClick={onClose} sx={styles.closeButton}>
-                        <Icon path={COMPONENT_ICONS.CLOSE} size={1} color={themeColors.white} />
-                    </IconButton>
-                </Box>
-
-                {/* Reusing Content */}
-                <AIChartBotContent
-                    messages={messages}
-                    isLoading={isLoading}
-                    onSend={onSend}
-                    ticker={ticker}
+                {/* Sidebar */}
+                <AIChatBotHistorySidebar
+                    history={history}
+                    onSelect={onHistorySelect || (() => { })}
+                    currentId={activeChatId}
+                    onNewChat={onNewChat || (() => { })}
                 />
+
+                {/* Main Content Area */}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                    {/* Header with Close Button instead of Fullscreen */}
+                    <Box sx={styles.header}>
+                        <AIChartBotHeader />
+                        <IconButton onClick={onClose} sx={styles.closeButton}>
+                            <Icon path={COMPONENT_ICONS.CLOSE} size={1} color={themeColors.white} />
+                        </IconButton>
+                    </Box>
+
+                    {/* Reusing Content */}
+                    <AIChartBotContent
+                        messages={messages}
+                        isLoading={isLoading}
+                        onSend={onSend}
+                        ticker={ticker}
+                        stockId={stockId}
+                    />
+                </div>
             </CardLayout>
         </Dialog>
     );

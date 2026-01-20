@@ -1,15 +1,39 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
+import { v4 as uuidv4 } from 'uuid';
 import { CardLayout } from '../../../../components/card-layout';
 import AIChartBotHeader from './AIChatBotHeader';
 import { useAIChartBotStyles } from './AIChatBot.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
-import { postChatSentiment, searchStockComments } from '../../../../api/chatroom-listening/chatroom-listening';
+import { postChatSentiment } from '../../../../api/chatroom-listening/chatroom-listening';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
 import apiClient from '../../../../utils/api-client';
 import AIChatBotContent from './AIChatBotContent';
 import AIChatBotModal from './AIChatBotModal';
+import AIChatBotHistorySidebar from './AIChatBotHistorySidebar';
+import { ChatroomAiChatInteractions } from '@ef-workspace/shared-utility';
+import { getSafeDate } from '../../../../utils';
+import { useChatroomAiChatInteractions } from '../../../../api-hooks/chatroom-listening/useChatroomAiChatInteractions';
+
+const SESSION_PAGE_SIZE = 20;
+
+const extractCausalityFromText = (text: string) => {
+  // Regex to match "Need Analysis: True" anywhere in the text, handling markdown/whitespace/newlines
+  // This captures the split point.
+  const regex = /[\r\n]*(\*\*|\s)*Need Analysis:\s*True(\*\*|\s)*[-–]?\s*/i;
+  const match = text.match(regex);
+
+  if (match && match.index !== undefined) {
+    const cleanText = text.substring(0, match.index).trim();
+    const causality = text.substring(match.index + match[0].length).trim();
+    return {
+      cleanText,
+      causality
+    };
+  }
+  return { cleanText: text, causality: null };
+};
 
 const AIChartBot = () => {
   const styles = useAIChartBotStyles();
@@ -18,6 +42,8 @@ const AIChartBot = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [activeSessionId, setActiveSessionId] = useState<string | undefined>(undefined);
+  const [pageLimit, setPageLimit] = useState(SESSION_PAGE_SIZE);
 
   // Fetch portfolio stocks to get stockId from ticker
   const { data: portfolioStocks } = usePortfolioStocksDetails(1);
@@ -34,19 +60,234 @@ const AIChartBot = () => {
     return stock?.stock_id ?? 1; // Default to 1 if stock not found
   }, [ticker, portfolioStocks]);
 
+  // Sidebar Query (Fetch latest 500 to ensure we have a good history list)
+  const { data: chatHistory, refetch: refetchHistory } = useChatroomAiChatInteractions(
+    stockId,
+    500,
+    0,
+    undefined,
+    user?.email || undefined
+  );
+
+  // Active Session Query (Paginated)
+  const { data: sessionData, refetch: refetchSession, isFetching: isFetchingSession } = useChatroomAiChatInteractions(
+    stockId,
+    pageLimit,
+    0, // Always fetch from offset 0 (latest) down to limit
+    activeSessionId,
+    user?.email || undefined
+  );
+
+  // Helper to parse history items into messages
+  const parseHistoryItems = (items: ChatroomAiChatInteractions[]) => {
+    // Convert session history items to chronological chat messages (Oldest First)
+    // We reverse items first (which is DESC) to be ASC
+    const sortedHistory = [...items].reverse();
+
+    return sortedHistory.flatMap((item: ChatroomAiChatInteractions) => {
+      // Ensure the timestamp is correctly interpreted as UTC if it lacks timezone info
+      const date = getSafeDate(item.message_time);
+      const timestamp = date.toLocaleTimeString('en-US', {
+        hour: '2-digit', minute: '2-digit', hour12: true
+      });
+
+      // Handle User Message (Explicit row)
+      if (item.sender_type === 'user') {
+        return [{
+          id: `hist-user-${item.chat_id}`,
+          text: item.message_text || '',
+          sender: 'user',
+          timestamp: timestamp
+        } as ChatMessage];
+      }
+
+      // Handle AI Message (potentially containing Question and Causality)
+      const msgs: ChatMessage[] = [];
+      let aiText = item.message_text || '';
+      let questionText = '';
+      let metadata = item.metadata;
+      if (typeof metadata === 'string') {
+        try {
+          metadata = JSON.parse(metadata);
+        } catch (e) {
+          console.warn('Failed to parse metadata string', e);
+          metadata = {};
+        }
+      }
+      const metadataObj = metadata as any;
+      let causalityAnalysis = metadataObj?.causality_analysis;
+
+      // Fallback/Augment from conversation JSON
+      let conv = (item as any).conversation;
+
+      // Parse if string
+      if (typeof conv === 'string') {
+        try {
+          conv = JSON.parse(conv);
+        } catch (e) {
+          console.warn('Failed to parse conversation string', e);
+          conv = null;
+        }
+      }
+
+      if (conv) {
+        try {
+          const convObj = Array.isArray(conv) && conv.length > 0 ? conv[0] : conv;
+
+          if (convObj) {
+            // Extract Answer Text
+            if (!aiText) {
+              if (convObj.answer?.text) aiText = String(convObj.answer.text);
+              else if (convObj.response) aiText = String(convObj.response); // Fallback based on sample
+              else if (typeof convObj.answer === 'string') aiText = String(convObj.answer);
+            }
+
+            // Clean text if causality is embedded
+            if (aiText) {
+              const extracted = extractCausalityFromText(aiText);
+              aiText = extracted.cleanText;
+              if (extracted.causality && !causalityAnalysis) {
+                causalityAnalysis = extracted.causality;
+              }
+            }
+
+            // Extract Question Text
+            if (convObj.question) {
+              if (typeof convObj.question === 'string') {
+                questionText = convObj.question;
+              } else if (convObj.question?.text) {
+                questionText = String(convObj.question.text);
+              }
+            }
+
+            // Extract Causality Analysis
+            if (!causalityAnalysis) {
+              if (convObj.causality_analysis) {
+                causalityAnalysis = convObj.causality_analysis;
+              } else if (typeof convObj.answer === 'object' && convObj.answer?.causality_analysis) {
+                causalityAnalysis = convObj.answer.causality_analysis;
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Failed to parse conversation JSON', e);
+        }
+      }
+
+      // Add synthesized question
+      if (questionText) {
+        msgs.push({
+          id: `hist-q-${item.chat_id}`,
+          text: questionText,
+          sender: 'user',
+          timestamp: timestamp
+        });
+      }
+
+      // Add AI Message
+      msgs.push({
+        id: `hist-ai-${item.chat_id}`,
+        text: aiText,
+        sender: 'ai',
+        timestamp: timestamp,
+        causality_analysis: causalityAnalysis,
+        sources: metadataObj?.source_urls || metadataObj?.sources
+      });
+
+      return msgs;
+    });
+  };
+
+  // Sync session data to messages
+  useEffect(() => {
+    if (activeSessionId && sessionData?.data) {
+      const parsed = parseHistoryItems(sessionData.data);
+      setMessages(parsed);
+    }
+  }, [activeSessionId, sessionData]);
+
+
+  const uniqueSessions = useMemo(() => {
+    const historyData = chatHistory?.data || [];
+    if (historyData.length === 0) return [];
+
+    // Group by session ID
+    const sessions = new Map<string, any[]>();
+
+    historyData.forEach(item => {
+      if (item.session_id) {
+        if (!sessions.has(item.session_id)) {
+          sessions.set(item.session_id, []);
+        }
+        sessions.get(item.session_id)?.push(item);
+      }
+    });
+
+    // Create unique session items
+    const sessionItems: ChatroomAiChatInteractions[] = [];
+
+    sessions.forEach((items, sessionId) => {
+      // 1. Try to find AI message with chat_heading
+      const aiMessageWithHeading = items.find(
+        (i) => {
+          let meta = i.metadata;
+          if (typeof meta === 'string') {
+            try { meta = JSON.parse(meta); } catch { return false; }
+          }
+          return (meta as any)?.chat_heading?.text;
+        }
+      );
+
+      // 2. Fallback to first user message
+      const firstUserMessage = items
+        .filter(i => i.sender_type === 'user')
+        .sort((a, b) => getSafeDate(a.message_time).getTime() - getSafeDate(b.message_time).getTime())[0];
+
+      // 3. Fallback to any message
+      const filebackMessage = items[0];
+
+      // Construct the display item
+      let chatHeading = '';
+      if (aiMessageWithHeading) {
+        let meta = aiMessageWithHeading.metadata;
+        if (typeof meta === 'string') {
+          try { meta = JSON.parse(meta); } catch { }
+        }
+        chatHeading = (meta as any)?.chat_heading?.text || '';
+      }
+
+      const displayItem: ChatroomAiChatInteractions = {
+        ...filebackMessage,
+        session_id: sessionId,
+        message_text: chatHeading || firstUserMessage?.message_text || 'New Chat',
+        message_time: firstUserMessage?.message_time || filebackMessage?.message_time,
+        sender_type: 'user' // Force to 'user' for sidebar
+      };
+
+      sessionItems.push(displayItem);
+    });
+
+    // Sort by latest message time
+    return sessionItems.sort((a, b) => getSafeDate(b.message_time).getTime() - getSafeDate(a.message_time).getTime());
+  }, [chatHistory]);
 
   const handleSend = async (message: string) => {
     if (!message.trim() || isLoading) return;
 
-    // Add user message to chat
+    // Generate session ID if not exists
+    let currentSessionId = activeSessionId;
+    if (!currentSessionId) {
+      currentSessionId = uuidv4();
+      setActiveSessionId(currentSessionId);
+    }
+
+    // Add user message locally (Optimistic)
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
       text: message,
       sender: 'user',
       timestamp: new Date().toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
+        hour: '2-digit', minute: '2-digit', hour12: true,
       }),
     };
 
@@ -54,28 +295,41 @@ const AIChartBot = () => {
     setIsLoading(true);
 
     try {
-      // Call AI Sentiment API Only
       const sentimentResponse = await postChatSentiment(apiClient, {
         question: message,
         stock_id: stockId,
-        username: user?.email,
+        username: user?.email || undefined,
+        session_id: currentSessionId,
+        chat_time: new Date().toISOString()
       });
 
-      // Add AI response to chat
+      let answerText = sentimentResponse?.answer || 'Hi, Ask me related to stock';
+      let causalityText = sentimentResponse?.causality_analysis;
+
+      // Check if embedded in text
+      const extracted = extractCausalityFromText(answerText);
+      answerText = extracted.cleanText;
+      if (extracted.causality && !causalityText) {
+        causalityText = extracted.causality;
+      }
+
+      // We rely on refetch to get the AI response in correct format,
+      // but for UX speed, we can construct it optimistically too.
       const aiMessage: ChatMessage = {
         id: `ai-${Date.now()}`,
-        text: sentimentResponse?.answer || 'Hi, Ask me related to stock',
+        text: answerText,
         sender: 'ai',
-        timestamp: new Date().toLocaleTimeString('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: true,
-        }),
-        // relatedComments will be fetched on demand by AIChatBotMessage
-        causality_analysis: sentimentResponse?.causality_analysis
+        timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+        causality_analysis: causalityText
       };
 
+      // Append optimistic result
       setMessages((prev) => [...prev, aiMessage]);
+
+      // Refresh Data
+      if (refetchSession) refetchSession();
+      if (refetchHistory) refetchHistory();
+
     } catch (error) {
       setMessages((prev) => [
         ...prev,
@@ -83,11 +337,7 @@ const AIChartBot = () => {
           id: `error-${Date.now()}`,
           text: 'Sorry, I encountered an error. Please try again later.',
           sender: 'ai',
-          timestamp: new Date().toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: true,
-          }),
+          timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
         },
       ]);
     } finally {
@@ -95,17 +345,52 @@ const AIChartBot = () => {
     }
   };
 
+  const handleHistorySelect = (interaction: ChatroomAiChatInteractions) => {
+    const selectedSessionId = interaction.session_id;
+    if (!selectedSessionId) return;
+    if (selectedSessionId === activeSessionId) return;
+
+    // Switch session
+    setActiveSessionId(selectedSessionId);
+    setPageLimit(SESSION_PAGE_SIZE); // Reset pagination
+    setMessages([]); // Clear while loading
+  };
+
+  const handleLoadMore = () => {
+    if (!isFetchingSession && sessionData?.data && sessionData.hasNextPage) {
+      setPageLimit(prev => prev + SESSION_PAGE_SIZE);
+    }
+  };
+
+  const handleNewChat = () => {
+    setActiveSessionId(undefined);
+    setMessages([]);
+    setPageLimit(SESSION_PAGE_SIZE);
+  };
+
+  const hasMoreMessages = sessionData?.hasNextPage || false;
+
   return (
     <>
       <CardLayout variant="black" sx={styles.container}>
-        <AIChartBotHeader onFullscreenClick={() => setIsFullscreen(true)} />
-        <AIChatBotContent
-          messages={messages}
-          isLoading={isLoading}
-          onSend={handleSend}
-          ticker={ticker}
-          stockId={stockId}
+        <AIChatBotHistorySidebar
+          history={uniqueSessions}
+          onSelect={handleHistorySelect}
+          currentId={activeSessionId}
+          onNewChat={handleNewChat}
         />
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <AIChartBotHeader onFullscreenClick={() => setIsFullscreen(true)} />
+          <AIChatBotContent
+            messages={messages}
+            isLoading={isLoading}
+            onSend={handleSend}
+            ticker={ticker}
+            stockId={stockId}
+            onLoadMore={handleLoadMore}
+            hasMore={hasMoreMessages}
+          />
+        </div>
       </CardLayout>
 
       <AIChatBotModal
@@ -115,6 +400,11 @@ const AIChartBot = () => {
         isLoading={isLoading}
         onSend={handleSend}
         ticker={ticker}
+        stockId={stockId}
+        history={uniqueSessions}
+        activeChatId={activeSessionId}
+        onHistorySelect={handleHistorySelect}
+        onNewChat={handleNewChat}
       />
     </>
   );

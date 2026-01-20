@@ -14,6 +14,8 @@ import {
   mdiContentCopy,
   mdiFullscreenExit,
   mdiCheck,
+  mdiChevronLeft,
+  mdiChevronRight,
 } from '@mdi/js';
 import { themeColors } from '../../../theme/palette';
 
@@ -40,6 +42,8 @@ export const ICONS = {
   excel: mdiMicrosoftExcel,
   copy: mdiContentCopy,
   check: mdiCheck,
+  chevronLeft: mdiChevronLeft,
+  chevronRight: mdiChevronRight,
 };
 
 export const COMPONENT_ICONS = {

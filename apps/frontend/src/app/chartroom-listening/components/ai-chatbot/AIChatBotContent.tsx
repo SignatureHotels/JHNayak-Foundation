@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { Box, Typography, alpha } from '@mui/material';
 import AIChartBotMessage from './AIChatBotMessage';
 import AIChartBotInput from './AIChatBotInput';
@@ -12,6 +12,8 @@ interface AIChatBotContentProps {
     onSend: (message: string) => void;
     ticker: string;
     stockId: number;
+    onLoadMore?: () => void;
+    hasMore?: boolean;
 }
 
 const AIChatBotContent = ({
@@ -20,14 +22,27 @@ const AIChatBotContent = ({
     onSend,
     ticker,
     stockId,
+    onLoadMore,
+    hasMore,
 }: AIChatBotContentProps) => {
     const styles = useAIChartBotStyles();
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const lastMessageRef = useRef<HTMLDivElement>(null);
 
-    // Auto-scroll to bottom when new messages arrive
+    // Auto-scroll logic
     useEffect(() => {
-        if (messages.length > 0 || isLoading) {
+        if (isLoading) {
+            // While loading (Thinking), scroll to the bottom to see the indicator
             messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        } else if (messages.length > 0) {
+            const lastMessage = messages[messages.length - 1];
+            if (lastMessage.sender === 'ai') {
+                // When an AI response arrives, scroll to the top of it
+                lastMessageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                // When user sends a message, scroll to bottom
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }
         }
     }, [messages, isLoading]);
 
@@ -39,9 +54,67 @@ const AIChatBotContent = ({
         'Is discussion increasing or fading?',
     ];
 
+    // Dynamic Loading Text Logic
+    const [loadingText, setLoadingText] = useState('Analyzing Request...');
+
+    useEffect(() => {
+        if (!isLoading) {
+            setLoadingText('Analyzing Request...');
+            return;
+        }
+
+        const messages = [
+            'Analyzing Request...',
+            'Scanning Market Data...',
+            'Checking Sentiment Trends...',
+            'Synthesizing Insights...'
+        ];
+
+        let currentIndex = 0;
+        const interval = setInterval(() => {
+            if (currentIndex < messages.length - 1) {
+                currentIndex++;
+                setLoadingText(messages[currentIndex]);
+            } else {
+                clearInterval(interval);
+            }
+        }, 5000); // Change every 5 seconds
+
+        return () => clearInterval(interval);
+    }, [isLoading]);
+
+    // Infinite Scroll Logic
+    const observerTarget = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries[0].isIntersecting && hasMore && onLoadMore && !isLoading) {
+                    onLoadMore();
+                }
+            },
+            { threshold: 0.1 }
+        );
+
+        if (observerTarget.current) {
+            observer.observe(observerTarget.current);
+        }
+
+        return () => observer.disconnect();
+    }, [hasMore, onLoadMore, isLoading]);
+
     return (
         <>
             <Box sx={styles.messagesContainer}>
+                {/* Sentinel for infinite scroll */}
+                {hasMore && (
+                    <Box ref={observerTarget} sx={{ display: 'flex', justifyContent: 'center', p: 1, minHeight: '20px' }}>
+                        <Typography variant="caption" sx={{ color: alpha(themeColors.white, 0.5) }}>
+                            Loading history...
+                        </Typography>
+                    </Box>
+                )}
+
                 {messages.length === 0 && !isLoading && (
                     <Box
                         sx={{
@@ -103,14 +176,16 @@ const AIChatBotContent = ({
                         </Box>
                     </Box>
                 )}
-                {messages.map((msg) => (
-                    <AIChartBotMessage key={msg.id} message={msg} stockId={stockId} />
+                {messages.map((msg, index) => (
+                    <Box key={msg.id} ref={index === messages.length - 1 ? lastMessageRef : null}>
+                        <AIChartBotMessage message={msg} stockId={stockId} />
+                    </Box>
                 ))}
                 {isLoading && (
                     <AIChartBotMessage
                         message={{
                             id: 'loading',
-                            text: 'Thinking...',
+                            text: loadingText,
                             sender: 'ai',
                             timestamp: '',
                         }}

@@ -5,10 +5,12 @@ import { LoadingFallbackComponents } from '../../components';
 import Header from './components/AnalyticsHeader';
 import { useAnalyticsCopilotPageStyles } from './AnalyticsCopilotPage.styles';
 import { useResearchCopilotChat } from '../../api-hooks/research-copilot/useResearchCopilotChat';
+import { useResearchCopilotHistory } from '../../api-hooks/research-copilot/useResearchCopilotHistory';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 import { useStocksInsightsAiSummary } from '../../api-hooks/insights/useStocksInsightsAiSummary';
 import { useCompanyExecutiveSummary } from '../../api-hooks/research-copilot/useCompanyExecutiveSummary';
 import { usePortfolioAiAnalysis } from '../../api-hooks/portfolio/usePortfolioAiAnalysis';
+import { useProfile } from '../../api-hooks/auth/useAuth';
 
 // Lazy load main components
 const ResearchSummary = lazy(
@@ -24,14 +26,22 @@ const CopilotModal = lazy(
 
 const AnalyticsCopilotPage = () => {
   const styles = useAnalyticsCopilotPageStyles();
+  const { data: user } = useProfile();
   // Use robust ticker-to-stockId resolution
   const { ticker, stockId, isLoading: isLoadingStock } = useStockFromTicker(1);
   const mode = ticker ? 'stock' : 'global';
+  const effectiveStockId = mode === 'stock' ? stockId : undefined;
+
+
+
+  // Fetch history for refetching after message sends
+  const { refetch: refetchHistory } = useResearchCopilotHistory(mode, effectiveStockId, 500, 0);
 
   // Use the chat hook to get messages and handlers
-  const { messages, sendMessage, isLoading } = useResearchCopilotChat(
+  const { messages, sendMessage, isLoading, sessionId, loadConversation, startNewChat } = useResearchCopilotChat(
     mode,
-    stockId
+    effectiveStockId,
+    refetchHistory
   );
 
   // Fetch summaries based on mode
@@ -139,6 +149,8 @@ const AnalyticsCopilotPage = () => {
                       executiveSummary={executiveSummary}
                       onZoomIn={handleZoomIn}
                       onZoomOut={handleZoomOut}
+                      messages={messages}
+                      onDownload={handleDownloadReport}
                     />
                   </Suspense>
                 </Box>
@@ -153,10 +165,13 @@ const AnalyticsCopilotPage = () => {
                       sendMessage={sendMessage}
                       isLoading={isLoading}
                       onExpand={handleExpand}
-                      onDownload={handleDownloadReport}
                       executiveSummary={executiveSummary}
                       onZoomIn={handleZoomIn}
                       onZoomOut={handleZoomOut}
+                      sessionId={sessionId}
+                      onLoadConversation={loadConversation}
+                      onNewChat={startNewChat}
+                      refetchHistory={refetchHistory}
                     />
                   </Suspense>
                 </Box>
@@ -181,6 +196,10 @@ const AnalyticsCopilotPage = () => {
           executiveSummary={executiveSummary}
           stockId={stockId}
           mode={mode}
+          sessionId={sessionId}
+          onLoadConversation={loadConversation}
+          onNewChat={startNewChat}
+          refetchHistory={refetchHistory}
         />
       </Suspense>
     </Box>

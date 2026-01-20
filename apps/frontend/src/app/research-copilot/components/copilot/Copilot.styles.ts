@@ -3,6 +3,7 @@ import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
 export const useCopilotStyles = (flexHeight = false) => {
+  const theme = useTheme();
   const commonStyles = useCommonStyles();
   return {
     container: {
@@ -10,6 +11,83 @@ export const useCopilotStyles = (flexHeight = false) => {
       width: '100%',
       height: '100%',
       minHeight: 0,
+      position: 'relative', // Ensure overlay is positioned relative to this
+    },
+    sidebarContainer: (mode: 'overlay' | 'fixed', position: 'left' | 'right') => ({
+      width: '300px',
+      ...commonStyles.backgroundColor(themeColors.black),
+      borderLeft: position === 'right' && mode === 'fixed' ? `1px solid ${alpha(themeColors.white, 0.1)}` : 'none',
+      borderRight: position === 'left' && mode === 'fixed' ? `1px solid ${alpha(themeColors.white, 0.1)}` : 'none',
+      display: 'flex',
+      flexDirection: 'column' as const,
+      ...commonStyles.padding(2),
+      ...(mode === 'fixed' && {
+        height: '100%',
+      }),
+      ...(mode === 'overlay' && {
+        position: 'absolute' as const,
+        top: '50px', // Offset from header
+        right: '10px',
+        height: 'auto',
+        maxHeight: '600px',
+        zIndex: 10,
+        boxShadow: '-4px 4px 10px rgba(0,0,0,0.5)',
+        borderRadius: '8px',
+        border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      }),
+    }),
+    sidebarHeader: {
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexJustifyBetween,
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.mb(2),
+      ...commonStyles.mt(2),
+    },
+    newChatButton: {
+      fontSize: '0.75rem',
+      fontWeight: 500,
+      fontFamily: theme.typography.fontFamily,
+      color: themeColors.lightBlue,
+      cursor: 'pointer',
+      padding: '4px 8px',
+      border: `1px solid ${themeColors.lightBlue}`,
+      borderRadius: '4px',
+      transition: 'all 0.2s',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.1),
+      },
+    },
+    sidebarList: {
+      flex: 1,
+      overflowY: 'auto' as const,
+      ...commonStyles.flexColumnGap(1),
+      '&::-webkit-scrollbar': {
+        width: '6px',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        backgroundColor: alpha(themeColors.white, 0.2),
+        borderRadius: '3px',
+      },
+    },
+    sidebarItem: {
+      ...commonStyles.padding(1.5),
+      borderRadius: '8px',
+      cursor: 'pointer',
+      transition: 'all 0.2s',
+      border: `1px solid ${alpha(themeColors.white, 0.05)}`,
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+    },
+    sidebarItemActive: {
+      backgroundColor: alpha(themeColors.white, 0.1),
+      borderLeft: `3px solid ${themeColors.lightBlue}`,
+    },
+    sidebarItemTime: {
+      color: themeColors.textSecondary,
+      marginTop: theme.spacing(0.5),
+      display: 'block',
+      fontSize: '0.75rem',
     },
   };
 };
@@ -19,7 +97,7 @@ export const useCopilotHeaderStyles = () => {
   return {
     container: {
       ...commonStyles.backgroundColor(themeColors.black),
-      ...commonStyles.padding(2),
+      ...commonStyles.padding(0),
       ...commonStyles.borderRadius(1),
     },
     rightComponentStack: {
@@ -42,18 +120,33 @@ export const useCopilotHeaderStyles = () => {
     },
     promptHeaderContainer: {
       position: 'relative' as const,
-      ...commonStyles.mt(2),
+      display: 'flex',
+      alignItems: 'center',
+      ...commonStyles.mt(1),
       ...commonStyles.mb(1),
+      width: '100%',
+      minHeight: '40px',
     },
     promptTitle: {
       color: themeColors.white,
+      position: 'absolute' as const,
+      left: '50%',
+      transform: 'translateX(-50%)',
+      whiteSpace: 'nowrap' as const,
+      zIndex: 1,
       // fontSize, fontFamily, and fontWeight handled by Typography variant="body1"
+    },
+    modalTitle: {
+      color: themeColors.white,
+      fontWeight: 'bold',
+      fontSize: '1rem',
+      zIndex: 2,
     },
     iconButtonsStack: {
       ...commonStyles.flexRowGap(1),
       position: 'absolute' as const,
       right: 0,
-      top: 0,
+      zIndex: 3,
     },
     iconButton: {
       color: themeColors.white,
@@ -63,6 +156,40 @@ export const useCopilotHeaderStyles = () => {
     },
     iconColor: themeColors.white,
     downloadIconColor: themeColors.lightBlue,
+    historyButton: {
+      textTransform: 'none' as const,
+      color: themeColors.white,
+      borderColor: alpha(themeColors.white, 0.2),
+      fontSize: '0.75rem',
+      '&:hover': {
+        borderColor: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+    },
+    popoverPaper: {
+      backgroundColor: themeColors.black,
+      backgroundImage: 'none',
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      borderRadius: '8px',
+      marginTop: '8px',
+      boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
+      width: '320px',
+      overflow: 'hidden',
+    },
+    popoverContent: {
+      maxHeight: '400px',
+      minHeight: '200px',
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden',
+      '&::-webkit-scrollbar': {
+        width: '6px',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        backgroundColor: alpha(themeColors.white, 0.2),
+        borderRadius: '3px',
+      },
+    },
   };
 };
 
@@ -187,7 +314,7 @@ export const useCopilotInputStyles = () => {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       width: '100%',
-      ...commonStyles.mb(3),
+      ...commonStyles.mb(0.5), // Reduced from 3 to move lower
     },
     inputContainer: {
       ...commonStyles.flexRowGap(1),

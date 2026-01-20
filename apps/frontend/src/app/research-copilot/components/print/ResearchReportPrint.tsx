@@ -245,22 +245,7 @@ const ResearchReportPrint = ({ messages, executiveSummary, mode = 'stock' }: Res
                 );
             })()}
 
-            {/* Copilot Chat History Section */}
-            <div style={styles.section}>
-                <div style={styles.sectionTitle}>Copilot Conversation History</div>
-                {messages.length === 0 ? (
-                    <div style={{ fontStyle: 'italic', color: '#666' }}>No conversation history recorded for this report.</div>
-                ) : (
-                    <div style={styles.chatContainer}>
-                        {messages.map((msg) => (
-                            <div key={msg.id} style={styles.chatMessage}>
-                                <div style={styles.role}>{msg.role === 'user' ? 'CLIENT' : 'ARGUS AI'}</div>
-                                <div style={styles.content}>{msg.content}</div>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
+
 
             <div style={{ marginTop: '50px', borderTop: '1px solid #eee', paddingTop: '20px', textAlign: 'center', fontSize: '11px', color: '#999' }}>
                 This report is for informational purposes only. © {new Date().getFullYear()} Equities First.

@@ -95,9 +95,13 @@ export class ChatroomListeningController {
 
   @Get('ai-chat-interactions/:stockId')
   async getChatroomAiChatInteractions(
-    @Param('stockId') stockId: number
-  ): Promise<ChatroomAiChatInteractions[]> {
-    return this.chatroomListeningService.getChatroomAiChatInteractions(stockId);
+    @Param('stockId') stockId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+    @Query('session_id') sessionId?: string,
+    @Query('username') username?: string
+  ): Promise<PaginatedResponse<ChatroomAiChatInteractions>> {
+    return this.chatroomListeningService.getChatroomAiChatInteractions(stockId, limit, offset, sessionId, username);
   }
 
   @Get('stocks-news-chat/:stockId')

@@ -22,7 +22,7 @@ export const useAIChartBotStyles = () => {
       '& > div': {
         height: '100%',
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: 'row', // Changed to row for Sidebar + Content layout
       },
       [theme.breakpoints.down('lg')]: {
         height: theme.spacing(60),
@@ -54,6 +54,79 @@ export const useAIChartBotStyles = () => {
         backgroundColor: 'rgba(255, 255, 255, 0.3)',
       },
     },
+    // Sidebar Styles
+    sidebarContainer: {
+      width: '260px',
+      minWidth: '260px',
+      height: '100%',
+      borderRight: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      backgroundColor: alpha(themeColors.black, 0.5),
+      display: 'flex',
+      flexDirection: 'column' as const,
+    },
+    sidebarHeader: {
+      padding: theme.spacing(1, 2),
+      height: theme.spacing(7), // Standardized height (56px)
+      boxSizing: 'border-box' as const,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      color: themeColors.white,
+      fontWeight: 600,
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    sidebarList: {
+      flex: 1,
+      overflowY: 'auto' as const,
+      padding: theme.spacing(1),
+      display: 'flex',
+      flexDirection: 'column' as const,
+      gap: theme.spacing(0.5),
+      '&::-webkit-scrollbar': {
+        width: '4px',
+      },
+      '&::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+        borderRadius: '2px',
+      },
+    },
+    sidebarItem: {
+      padding: theme.spacing(1.5),
+      borderRadius: theme.spacing(1),
+      cursor: 'pointer',
+      transition: 'background-color 0.2s',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+    },
+    sidebarItemActive: {
+      backgroundColor: alpha(themeColors.lightBlue, 0.1),
+      border: `1px solid ${alpha(themeColors.lightBlue, 0.2)}`,
+    },
+    sidebarItemTime: {
+      fontSize: '0.75rem',
+      color: alpha(themeColors.white, 0.5),
+      marginTop: theme.spacing(0.5),
+      display: 'block'
+    },
+    newChatButton: {
+      fontSize: '0.8rem',
+      fontWeight: 500,
+      fontFamily: theme.typography.fontFamily,
+      padding: theme.spacing(0.5, 1),
+      border: `1px solid ${alpha(themeColors.white, 0.2)}`,
+      borderRadius: '4px',
+      cursor: 'pointer',
+      transition: 'all 0.2s',
+      '&:hover': {
+        borderColor: themeColors.lightBlue,
+        color: themeColors.lightBlue,
+        backgroundColor: alpha(themeColors.lightBlue, 0.05)
+      }
+    }
   };
 };
 
@@ -65,16 +138,23 @@ export const useAIChartBotHeaderStyles = () => {
     header: {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
-      padding: theme.spacing(2, 3),
+      padding: theme.spacing(1, 3),
+      height: theme.spacing(7), // Standardized height (56px)
+      boxSizing: 'border-box' as const,
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      position: 'relative' as const,
     },
     headerTitle: {
       color: themeColors.white,
-      // fontSize and fontWeight handled by Typography variant="h6"
-      lineHeight: 1.5,
+      textAlign: 'center' as const,
       flex: 1,
+      // Ensure it stays in center even with absolute button on right
+      marginRight: theme.spacing(4),
+      marginLeft: theme.spacing(4),
     },
     fullscreenButton: {
+      position: 'absolute' as const,
+      right: theme.spacing(2),
       color: themeColors.white,
       padding: theme.spacing(0.5),
       '&:hover': {
@@ -99,8 +179,8 @@ export const useAIChartBotModalStyles = () => {
       backgroundColor: 'transparent',
       boxShadow: 'none',
       backgroundImage: 'none',
-      height: '80vh',
-      maxHeight: '800px',
+      height: '90vh',
+      maxHeight: '900px',
     },
     container: {
       ...commonStyles.flexColumnGap(0),
@@ -114,7 +194,7 @@ export const useAIChartBotModalStyles = () => {
       '& > div': {
         height: '100%',
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: 'row',
       },
     },
     header: {
@@ -196,9 +276,11 @@ export const useAIChartBotMessageStyles = () => {
 
   return {
     getMessageWrapper: (sender: 'user' | 'ai') => ({
-      ...commonStyles.flexColumnGap(0),
-      alignItems: sender === 'user' ? ('flex-end' as const) : ('flex-start' as const),
+      display: 'flex',
+      flexDirection: 'column',
       width: '100%',
+      alignItems: sender === 'user' ? 'flex-end' : 'flex-start',
+      gap: 0,
     }),
     getMessageBubble: (sender: 'user' | 'ai') => ({
       maxWidth: '75%',
@@ -293,5 +375,6 @@ export const useAIChartBotMessageStyles = () => {
       borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
       backgroundColor: themeColors.black,
     },
+    // Sidebar Styles - Moved to useAIChartBotStyles
   };
 };

@@ -27,6 +27,7 @@ export {
   formatTimeAgo,
   formatShortDate,
   formatLongDate,
+  getSafeDate,
 } from './formater/formatDate';
 
 // Time formatting
