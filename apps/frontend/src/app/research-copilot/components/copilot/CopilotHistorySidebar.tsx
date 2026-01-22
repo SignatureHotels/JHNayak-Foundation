@@ -1,5 +1,9 @@
-import { Box, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Box, Typography, IconButton, Popover, Modal, Button } from '@mui/material';
+import Icon from '@mdi/react';
+import { mdiDotsVertical, mdiDeleteOutline } from '@mdi/js';
 import { useCopilotStyles } from './Copilot.styles';
+import { useDeleteResearchCopilotSession } from '../../../../api-hooks/research-copilot/useResearchCopilotHistory';
 import { format } from 'date-fns';
 import { getSafeDate } from '../../../../utils';
 
@@ -25,6 +29,42 @@ const CopilotHistorySidebar = ({
     onNewChat
 }: CopilotHistorySidebarProps) => {
     const styles = useCopilotStyles();
+    const { mutate: deleteSession } = useDeleteResearchCopilotSession();
+
+    // Menu state
+    const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement | null>(null);
+    const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+    const [selectedSessionText, setSelectedSessionText] = useState<string | null>(null);
+
+    // Modal state
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+    const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, sessionId: string, sessionText: string) => {
+        event.stopPropagation();
+        setMenuAnchorEl(event.currentTarget);
+        setSelectedSessionId(sessionId);
+        setSelectedSessionText(sessionText);
+    };
+
+    const handleMenuClose = () => {
+        setMenuAnchorEl(null);
+    };
+
+    const handleDeleteClick = () => {
+        handleMenuClose();
+        setIsDeleteModalOpen(true);
+    };
+
+    const confirmDelete = () => {
+        if (selectedSessionId) {
+            deleteSession(selectedSessionId);
+            // If deleting the currently active session, start a new chat
+            if (currentId === selectedSessionId) {
+                onNewChat();
+            }
+        }
+        setIsDeleteModalOpen(false);
+    };
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
@@ -42,12 +82,23 @@ const CopilotHistorySidebar = ({
                 {history.map((item) => (
                     <Box
                         key={item.id}
+                        className="sidebar-item"
                         sx={{
                             ...styles.sidebarItem,
                             ...(currentId === item.id ? styles.sidebarItemActive : {})
                         }}
                         onClick={() => onSelect(item)}
                     >
+                        <Box sx={styles.sidebarItemActions} className="sidebar-item-actions">
+                            <IconButton
+                                size="small"
+                                sx={styles.actionButton}
+                                onClick={(e) => handleMenuOpen(e, item.id, item.text)}
+                            >
+                                <Icon path={mdiDotsVertical} size={0.8} />
+                            </IconButton>
+                        </Box>
+
                         <Typography
                             variant="body2"
                             sx={{
@@ -56,7 +107,8 @@ const CopilotHistorySidebar = ({
                                 WebkitLineClamp: 2,
                                 WebkitBoxOrient: 'vertical',
                                 overflow: 'hidden',
-                                fontSize: '0.85rem'
+                                fontSize: '0.85rem',
+                                paddingRight: '24px' // Space for three dots
                             }}
                         >
                             {item.text}
@@ -67,6 +119,66 @@ const CopilotHistorySidebar = ({
                     </Box>
                 ))}
             </Box>
+
+            {/* Actions Menu */}
+            <Popover
+                open={Boolean(menuAnchorEl)}
+                anchorEl={menuAnchorEl}
+                onClose={handleMenuClose}
+                anchorOrigin={{
+                    vertical: 'bottom',
+                    horizontal: 'right',
+                }}
+                transformOrigin={{
+                    vertical: 'top',
+                    horizontal: 'right',
+                }}
+                PaperProps={{
+                    sx: {
+                        backgroundColor: '#1E1E1E',
+                        backgroundImage: 'none',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+                    }
+                }}
+            >
+                <Box sx={styles.deleteMenuButton} onClick={handleDeleteClick}>
+                    <Icon path={mdiDeleteOutline} size={0.7} className="delete-icon" />
+                    <Typography variant="body2">Delete</Typography>
+                </Box>
+            </Popover>
+
+            {/* Delete Confirmation Modal */}
+            <Modal
+                open={isDeleteModalOpen}
+                onClose={() => setIsDeleteModalOpen(false)}
+                aria-labelledby="delete-chat-modal"
+            >
+                <Box sx={styles.confirmationModal}>
+                    <Typography variant="h6" sx={styles.modalHeader}>
+                        Delete chat?
+                    </Typography>
+                    <Typography variant="body2" sx={styles.modalBody}>
+                        This will delete <strong>{selectedSessionText}</strong>.
+                    </Typography>
+                    <Box sx={styles.modalFooter}>
+                        <Button
+                            variant="outlined"
+                            onClick={() => setIsDeleteModalOpen(false)}
+                            sx={styles.cancelButton}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="contained"
+                            onClick={confirmDelete}
+                            sx={styles.deleteButton}
+                        >
+                            Delete
+                        </Button>
+                    </Box>
+                </Box>
+            </Modal>
         </Box>
     );
 };

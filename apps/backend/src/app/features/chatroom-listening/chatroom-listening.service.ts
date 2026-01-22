@@ -11,7 +11,7 @@ import {
   StocksSentimentLatest,
   PaginatedResponse,
 } from '@ef-workspace/shared-utility';
-import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
+import { SCHEMA_NAMES, TABLE_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { sql } from 'drizzle-orm';
 
@@ -521,6 +521,13 @@ export class ChatroomListeningService {
       });
       throw error;
     }
+  }
+
+  async deleteChatroomAiChatInteraction(sessionId: string): Promise<void> {
+    await this.queryEngine.executeSql`
+      DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].CHATROOM_AI_CHAT_INTERACTIONS)} 
+      WHERE session_id = ${sessionId}
+    `;
   }
 }
 

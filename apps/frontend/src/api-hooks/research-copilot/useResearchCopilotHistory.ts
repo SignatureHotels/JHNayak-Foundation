@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import apiClient from '../../utils/api-client';
 import { StockCopilotChatHistory, PortfolioCopilotChatHistory } from '@ef-workspace/shared-utility';
 import { useProfile } from '../auth/useAuth';
@@ -60,4 +60,21 @@ export const useResearchCopilotHistory = (
     });
 
     return query; // Return entire query object with refetch capability
+};
+
+export const useDeleteResearchCopilotSession = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (sessionId: string) => {
+            await apiClient.delete(`/research-copilot/history/${sessionId}`);
+        },
+        onSuccess: () => {
+            // Invalidate the history query to refresh the list
+            queryClient.invalidateQueries({ queryKey: ['research-copilot-history'] });
+        },
+        onError: (error) => {
+            console.error('Failed to delete chat session:', error);
+        }
+    });
 };

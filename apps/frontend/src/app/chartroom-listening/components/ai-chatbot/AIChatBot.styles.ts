@@ -97,9 +97,47 @@ export const useAIChartBotStyles = () => {
       padding: theme.spacing(1.5),
       borderRadius: theme.spacing(1),
       cursor: 'pointer',
-      transition: 'background-color 0.2s',
+      transition: 'all 0.2s',
+      position: 'relative' as const,
+      border: `1px solid ${alpha(themeColors.white, 0.05)}`,
       '&:hover': {
         backgroundColor: alpha(themeColors.white, 0.05),
+      },
+      '&:hover .sidebar-item-actions': {
+        opacity: 1,
+      },
+    },
+    sidebarItemActions: {
+      position: 'absolute' as const,
+      right: theme.spacing(1),
+      top: theme.spacing(1),
+      opacity: 0,
+      transition: 'opacity 0.2s',
+      zIndex: 2,
+    },
+    actionButton: {
+      padding: '4px',
+      color: themeColors.textSecondary,
+      '&:hover': {
+        color: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.1),
+      },
+    },
+    deleteMenuButton: {
+      color: themeColors.white,
+      backgroundColor: '#1E1E1E',
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1),
+      cursor: 'pointer',
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(1),
+      transition: 'background-color 0.2s',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.1),
+      },
+      '& .delete-icon': {
+        color: '#FF4D4F',
       },
     },
     sidebarItemActive: {
@@ -126,7 +164,59 @@ export const useAIChartBotStyles = () => {
         color: themeColors.lightBlue,
         backgroundColor: alpha(themeColors.lightBlue, 0.05)
       }
-    }
+    },
+    confirmationModal: {
+      position: 'absolute' as const,
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+      width: 440,
+      backgroundColor: '#212121', // ChatGPT feel
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      borderRadius: '16px',
+      boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+      ...commonStyles.padding(3),
+      outline: 'none',
+    },
+    modalHeader: {
+      ...commonStyles.mb(2),
+      color: themeColors.white,
+      fontWeight: 600,
+      fontSize: '1.25rem',
+    },
+    modalBody: {
+      ...commonStyles.mb(4),
+      color: alpha(themeColors.white, 0.7),
+      fontSize: '0.875rem',
+      lineHeight: 1.5,
+    },
+    modalFooter: {
+      display: 'flex',
+      justifyContent: 'flex-end',
+      gap: theme.spacing(2),
+    },
+    cancelButton: {
+      color: themeColors.white,
+      textTransform: 'none' as const,
+      borderRadius: '8px',
+      padding: '8px 20px',
+      borderColor: alpha(themeColors.white, 0.2),
+      '&:hover': {
+        borderColor: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+    },
+    deleteButton: {
+      backgroundColor: '#D32F2F', // Deep red
+      color: themeColors.white,
+      textTransform: 'none' as const,
+      borderRadius: '8px',
+      padding: '8px 20px',
+      fontWeight: 600,
+      '&:hover': {
+        backgroundColor: '#B71C1C',
+      },
+    },
   };
 };
 

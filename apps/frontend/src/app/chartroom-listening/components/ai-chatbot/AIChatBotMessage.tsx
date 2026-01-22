@@ -4,6 +4,7 @@ import { Box, Typography, Button, Collapse, Divider } from '@mui/material';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
 import { useAIChartBotMessageStyles } from './AIChatBot.styles';
 import { useStockComments } from '../../../../api-hooks/chatroom-listening/useStockComments';
+import DynamicLoadingMessage from '../../../research-copilot/components/copilot/DynamicLoadingMessage';
 import Icon from '@mdi/react';
 import { mdiDownload, mdiCommentTextMultipleOutline, mdiChevronDown } from '@mdi/js';
 
@@ -29,30 +30,18 @@ interface AIChartBotMessageProps {
 }
 
 const ThinkingText = () => {
-  const [text, setText] = useState('Searching related comments...');
-
-  useEffect(() => {
-    const messages = [
-      'Searching related comments...',
-      'Analyzing relevance...',
-      'Formatting sources...'
-    ];
-    let currentIndex = 0;
-    const interval = setInterval(() => {
-      if (currentIndex < messages.length - 1) {
-        currentIndex++;
-        setText(messages[currentIndex]);
-      } else {
-        clearInterval(interval);
-      }
-    }, 2000);
-    return () => clearInterval(interval);
-  }, []);
-
   return (
-    <Typography variant="caption" sx={{ color: '#00af8e', fontStyle: 'italic' }}>
-      {text}
-    </Typography>
+    <Box sx={{ color: '#00af8e', fontStyle: 'italic' }}>
+      <DynamicLoadingMessage
+        messages={[
+          'Searching related comments...',
+          'Analyzing relevance...',
+          'Formatting sources...'
+        ]}
+        variant="caption"
+        interval={2000}
+      />
+    </Box>
   );
 };
 
@@ -162,6 +151,21 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
         <Typography variant="body2" sx={styles.getMessageText(message.sender)}>
           {renderFormattedText(text)}
         </Typography>
+      );
+    }
+
+    if (message.isCustomLoading) {
+      return (
+        <DynamicLoadingMessage
+          messages={[
+            'Analyzing Request...',
+            'Scanning Market Data...',
+            'Checking Sentiment Trends...',
+            'Synthesizing Insights...'
+          ]}
+          variant="body2"
+          sx={styles.getMessageText('ai')}
+        />
       );
     }
 

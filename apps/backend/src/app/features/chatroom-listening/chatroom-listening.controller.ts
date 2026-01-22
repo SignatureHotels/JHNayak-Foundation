@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, Res } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, Res, Delete } from '@nestjs/common';
 import type { Response } from 'express';
 import { ChatroomListeningService } from './chatroom-listening.service';
 import {
@@ -158,5 +158,12 @@ export class ChatroomListeningController {
     });
 
     res.send(result.data);
+  }
+
+  @Delete('ai-chat-interactions/:sessionId')
+  async deleteChatroomAiChatInteraction(
+    @Param('sessionId') sessionId: string
+  ): Promise<void> {
+    return this.chatroomListeningService.deleteChatroomAiChatInteraction(sessionId);
   }
 }

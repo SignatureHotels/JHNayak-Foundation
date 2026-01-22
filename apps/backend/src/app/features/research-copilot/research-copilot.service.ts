@@ -9,6 +9,7 @@ import {
     ReportSharing,
 } from '@ef-workspace/shared-utility';
 import { sql } from 'drizzle-orm';
+import { SCHEMA_NAMES, TABLE_NAMES } from '../../common/database/constants';
 
 @Injectable()
 export class ResearchCopilotService {
@@ -133,5 +134,18 @@ export class ResearchCopilotService {
             .executeSql<import('@ef-workspace/shared-utility').PortfolioCopilotChatHistory>`${sql.raw(query)}`;
 
         return result.rows;
+    }
+
+    async deleteChatSession(sessionId: string): Promise<void> {
+        // Delete from base tables as views might have permission restrictions or not be auto-deletable
+        await this.queryEngine.executeSql`
+            DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCK_COPILOT_CHAT_HISTORY)} 
+            WHERE session_id = ${sessionId}
+        `;
+
+        await this.queryEngine.executeSql`
+            DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_COPILOT_CHAT_HISTORY)} 
+            WHERE session_id = ${sessionId}
+        `;
     }
 }

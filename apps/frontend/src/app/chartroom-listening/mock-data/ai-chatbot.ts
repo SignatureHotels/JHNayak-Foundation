@@ -7,6 +7,7 @@ export interface ChatMessage {
   csvDownloadLink?: string;
   causality_analysis?: string;
   sources?: string[];
+  isCustomLoading?: boolean;
 }
 
 export const chatMessages: ChatMessage[] = [

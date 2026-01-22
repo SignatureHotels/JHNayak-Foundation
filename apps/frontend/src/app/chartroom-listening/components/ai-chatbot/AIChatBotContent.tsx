@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect } from 'react';
 import { Box, Typography, alpha } from '@mui/material';
 import AIChartBotMessage from './AIChatBotMessage';
 import AIChartBotInput from './AIChatBotInput';
@@ -54,34 +54,6 @@ const AIChatBotContent = ({
         'Is discussion increasing or fading?',
     ];
 
-    // Dynamic Loading Text Logic
-    const [loadingText, setLoadingText] = useState('Analyzing Request...');
-
-    useEffect(() => {
-        if (!isLoading) {
-            setLoadingText('Analyzing Request...');
-            return;
-        }
-
-        const messages = [
-            'Analyzing Request...',
-            'Scanning Market Data...',
-            'Checking Sentiment Trends...',
-            'Synthesizing Insights...'
-        ];
-
-        let currentIndex = 0;
-        const interval = setInterval(() => {
-            if (currentIndex < messages.length - 1) {
-                currentIndex++;
-                setLoadingText(messages[currentIndex]);
-            } else {
-                clearInterval(interval);
-            }
-        }, 5000); // Change every 5 seconds
-
-        return () => clearInterval(interval);
-    }, [isLoading]);
 
     // Infinite Scroll Logic
     const observerTarget = useRef<HTMLDivElement>(null);
@@ -185,9 +157,10 @@ const AIChatBotContent = ({
                     <AIChartBotMessage
                         message={{
                             id: 'loading',
-                            text: loadingText,
+                            text: '', // Text will be handled by DynamicLoadingMessage
                             sender: 'ai',
                             timestamp: '',
+                            isCustomLoading: true // Flag to render DynamicLoadingMessage
                         }}
                     />
                 )}

@@ -1,14 +1,17 @@
-import { useMemo } from 'react';
-import { Box, Typography, Avatar } from '@mui/material';
+import { useState, useMemo } from 'react';
+import { Box, Typography, Avatar, IconButton, Popover, Modal, Button, alpha } from '@mui/material';
 import Icon from '@mdi/react';
+import { mdiDotsVertical, mdiArrowExpandAll, mdiClose } from '@mdi/js';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
 import { useActiveChartBoxCardStyles } from './ActiveChartBox.styles';
+import { useToast } from '../../../../providers/ToastProvider';
 
 interface ActiveChartBoxCardProps {
   message: ChatroomStocksChatSentiments;
   isLast: boolean;
+  isModal?: boolean;
 }
 
 // Parse message_text to extract English text only
@@ -70,8 +73,38 @@ const formatMessageTime = (messageTime: string): string => {
   }
 };
 
-const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
+const ActiveChartBoxCard = ({ message, isLast, isModal = false }: ActiveChartBoxCardProps) => {
   const styles = useActiveChartBoxCardStyles();
+  const { showToast } = useToast();
+
+  const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
+  const [isExpandModalOpen, setExpandModalOpen] = useState(false);
+
+  const handleMenuOpen = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleMenuClose = (event?: unknown, reason?: 'backdropClick' | 'escapeKeyDown') => {
+    if (event && (event as React.MouseEvent).stopPropagation) {
+      (event as React.MouseEvent).stopPropagation();
+    }
+    setAnchorEl(null);
+  };
+
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const textToCopy = `${englishText}\n\nSource: ${message.source_url || message.source_name || 'N/A'}`;
+    navigator.clipboard.writeText(textToCopy);
+    showToast('Comment and link copied to clipboard', 'success');
+    handleMenuClose();
+  };
+
+  const handleExpand = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setExpandModalOpen(true);
+    handleMenuClose();
+  };
 
   // Extract English text from message_text
   const englishText = useMemo(() => {
@@ -109,25 +142,59 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
         <Box sx={styles.userInfo}>
           <Avatar sx={styles.avatar}>{username.charAt(0).toUpperCase()}</Avatar>
           <Box sx={styles.userDetails}>
-            <Typography variant="body2" sx={styles.username}>
+            <Typography variant="body2" sx={{
+              ...styles.username,
+              fontSize: isModal ? '0.95rem' : '0.875rem',
+            }}>
               {username}
             </Typography>
           </Box>
-          <Typography variant="body2" sx={styles.timestamp}>
-            {formattedTime}
-          </Typography>
+          <Box className="card-actions" sx={styles.cardActionsContainer}>
+            <IconButton
+              size="small"
+              sx={styles.actionButton}
+              onClick={handleMenuOpen}
+            >
+              <Icon path={mdiDotsVertical} size={0.8} />
+            </IconButton>
+          </Box>
         </Box>
 
         {/* Post Content */}
         <Box sx={styles.postContent}>
-          <Typography variant="body2" sx={styles.headline}>
+          <Typography variant="body2" sx={{
+            ...styles.headline,
+            fontSize: isModal ? '1rem' : '0.875rem',
+            lineHeight: isModal ? 1.6 : 1.4,
+          }}>
             {englishText}
           </Typography>
-          {message.source_name && (
-            <Typography variant="body2" sx={styles.source}>
-              {message.source_name}
-            </Typography>
-          )}
+          <Box sx={styles.sourceContainer}>
+            {message.source_name && (
+              <Typography variant="body2" sx={{
+                ...styles.source,
+                fontSize: isModal ? '0.8rem' : '0.75rem',
+              }}>
+                {message.source_name}
+              </Typography>
+            )}
+            {message.source_name && formattedTime && (
+              <Typography variant="body2" sx={{
+                ...styles.timestamp,
+                fontSize: isModal ? '0.8rem' : '0.75rem',
+              }}>
+                •
+              </Typography>
+            )}
+            {formattedTime && (
+              <Typography variant="body2" sx={{
+                ...styles.timestamp,
+                fontSize: isModal ? '0.8rem' : '0.75rem',
+              }}>
+                {formattedTime}
+              </Typography>
+            )}
+          </Box>
         </Box>
 
         {/* Engagement Metrics */}
@@ -138,7 +205,10 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
               size={0.9}
               color={themeColors.green}
             />
-            <Typography variant="body2" sx={styles.upvoteCount}>
+            <Typography variant="body2" sx={{
+              ...styles.upvoteCount,
+              fontSize: isModal ? '0.95rem' : '0.875rem',
+            }}>
               {message.count_likes ?? 0}
             </Typography>
           </Box>
@@ -148,13 +218,117 @@ const ActiveChartBoxCard = ({ message, isLast }: ActiveChartBoxCardProps) => {
               size={0.9}
               color={themeColors.white}
             />
-            <Typography variant="body2" sx={styles.downvoteCount}>
+            <Typography variant="body2" sx={{
+              ...styles.downvoteCount,
+              fontSize: isModal ? '0.95rem' : '0.875rem',
+            }}>
               {message.count_dislikes ?? 0}
             </Typography>
           </Box>
         </Box>
       </Box>
       {!isLast && <Box sx={styles.separatorLine} />}
+
+      {/* Action Menu Popover */}
+      <Popover
+        open={Boolean(anchorEl)}
+        anchorEl={anchorEl}
+        onClose={handleMenuClose}
+        anchorOrigin={{
+          vertical: 'bottom',
+          horizontal: 'right',
+        }}
+        transformOrigin={{
+          vertical: 'top',
+          horizontal: 'right',
+        }}
+        PaperProps={{
+          sx: styles.menuPaper
+        }}
+      >
+        <Box sx={styles.menuAction} onClick={handleExpand}>
+          <Icon path={mdiArrowExpandAll} size={0.7} />
+          <Typography variant="body2">Expand</Typography>
+        </Box>
+        <Box sx={styles.menuAction} onClick={handleCopy}>
+          <Icon path={COMPONENT_ICONS.COPY} size={0.7} />
+          <Typography variant="body2">Copy</Typography>
+        </Box>
+      </Popover>
+
+      {/* Expand Modal */}
+      <Modal
+        open={isExpandModalOpen}
+        onClose={() => setExpandModalOpen(false)}
+        aria-labelledby="expand-comment-modal"
+      >
+        <Box sx={styles.expandModal}>
+          <Box sx={styles.modalHeader}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Comment Details</Typography>
+            <IconButton
+              size="small"
+              onClick={() => setExpandModalOpen(false)}
+              sx={{ color: alpha(themeColors.white, 0.7) }}
+            >
+              <Icon path={mdiClose} size={0.8} />
+            </IconButton>
+          </Box>
+
+          <Box sx={styles.modalBody}>
+            {/* User Details in Modal */}
+            <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', mb: 1 }}>
+              <Avatar sx={styles.avatar}>{username.charAt(0).toUpperCase()}</Avatar>
+              <Box>
+                <Typography variant="body2" sx={{ color: themeColors.white, fontWeight: 500 }}>
+                  {username}
+                </Typography>
+                <Typography variant="caption" sx={{ color: alpha(themeColors.white, 0.5), fontSize: '0.75rem' }}>
+                  {message.source_name ? `${message.source_name} • ` : ''}{formattedTime}
+                </Typography>
+              </Box>
+            </Box>
+
+            <Typography sx={styles.modalComment}>
+              {englishText}
+            </Typography>
+
+            {/* Engagement in Modal */}
+            <Box sx={{ display: 'flex', gap: 3, mt: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Icon path={COMPONENT_ICONS.ARROW_UP} size={0.9} color={themeColors.green} />
+                <Typography variant="body2" sx={{ color: themeColors.green }}>
+                  {message.count_likes ?? 0}
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Icon path={COMPONENT_ICONS.ARROW_DOWN} size={0.9} color={themeColors.white} />
+                <Typography variant="body2" sx={{ color: themeColors.white }}>
+                  {message.count_dislikes ?? 0}
+                </Typography>
+              </Box>
+            </Box>
+
+            {message.source_url && (
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="caption" sx={{ color: alpha(themeColors.white, 0.5), display: 'block', mb: 0.5 }}>
+                  Original Source:
+                </Typography>
+                <a
+                  href={message.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: 'inherit', textDecoration: 'none' }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Typography sx={styles.modalLink}>
+                    {message.source_url}
+                  </Typography>
+                </a>
+              </Box>
+            )}
+          </Box>
+        </Box>
+      </Modal>
     </>
   );
 };

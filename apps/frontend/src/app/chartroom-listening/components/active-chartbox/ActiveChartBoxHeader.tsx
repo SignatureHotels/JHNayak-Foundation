@@ -1,5 +1,6 @@
-import { Box, Typography, Button, Menu, MenuItem } from '@mui/material';
+import { Box, Typography, Button, Menu, MenuItem, IconButton, useTheme } from '@mui/material';
 import Icon from '@mdi/react';
+import { mdiFullscreen } from '@mdi/js';
 import { useState, MouseEvent } from 'react';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
@@ -13,6 +14,8 @@ interface ActiveChartBoxHeaderProps {
   onClearBarFilter?: () => void;
   isOverrideActive?: boolean;
   onClearOverrideMessages?: () => void;
+  onFullscreen?: () => void;
+  isModal?: boolean;
 }
 
 const ActiveChartBoxHeader = ({
@@ -22,9 +25,12 @@ const ActiveChartBoxHeader = ({
   isBarFilterActive = false,
   onClearBarFilter,
   isOverrideActive = false,
-  onClearOverrideMessages
+  onClearOverrideMessages,
+  onFullscreen,
+  isModal = false
 }: ActiveChartBoxHeaderProps) => {
   const styles = useActiveChartBoxHeaderStyles();
+  const theme = useTheme();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
 
@@ -58,11 +64,23 @@ const ActiveChartBoxHeader = ({
   };
 
   return (
-    <Box sx={styles.header}>
+    <Box sx={{
+      ...styles.header,
+      borderBottom: isModal ? 'none' : styles.header.borderBottom,
+    }}>
       <Box sx={styles.headerLeft}>
-        <Icon path={COMPONENT_ICONS.CHAT} size={1} color={themeColors.white} />
-        <Typography variant="body2" sx={styles.headerTitle}>
-          {COMPONENT_LABELS.ACTIVE_CHATBOX}
+        {!isModal && (
+          <Icon path={COMPONENT_ICONS.CHAT} size={1} color={themeColors.white} />
+        )}
+        <Typography 
+          variant="body2" 
+          sx={{
+            ...styles.headerTitle,
+            fontSize: isModal ? '1.05rem' : '0.875rem',
+            fontWeight: isModal ? 600 : 500,
+          }}
+        >
+          {isModal ? 'Active Chatbox' : COMPONENT_LABELS.ACTIVE_CHATBOX}
         </Typography>
       </Box>
       <Box sx={styles.headerRight}>
@@ -73,9 +91,10 @@ const ActiveChartBoxHeader = ({
             sx={{
               color: themeColors.white,
               minWidth: 'auto',
-              padding: '4px 8px',
-              marginRight: 1,
-              fontSize: '0.75rem',
+              padding: '4px 6px',
+              marginRight: 0.5,
+              fontSize: isModal ? '0.75rem' : '0.65rem',
+              fontWeight: isModal ? 500 : 400,
               '&:hover': {
                 backgroundColor: 'rgba(255, 255, 255, 0.1)',
               },
@@ -85,14 +104,37 @@ const ActiveChartBoxHeader = ({
           </Button>
         )}
         <Button
-          sx={styles.dropdownButton}
+          sx={{
+            ...styles.dropdownButton,
+            fontSize: isModal ? '0.9rem' : '0.75rem',
+            fontWeight: isModal ? 500 : 500,
+            padding: isModal ? theme.spacing(0.5, 1) : theme.spacing(0.4, 0.8),
+          }}
           aria-haspopup="true"
           aria-expanded={open ? 'true' : undefined}
           onClick={handleOpen}
-          endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.8} />}
+          endIcon={<Icon path={COMPONENT_ICONS.CHEVRON_DOWN} size={0.7} />}
         >
           {displayedCount ?? totalComments} {COMPONENT_LABELS.COMMENTS}
         </Button>
+        {onFullscreen && (
+          <IconButton
+            onClick={onFullscreen}
+            size="small"
+            sx={{
+              color: themeColors.white,
+              padding: '4px 8px',
+              marginLeft: -0.5,
+              marginRight: 0.8,
+              '&:hover': {
+                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              },
+            }}
+            aria-label="fullscreen"
+          >
+            <Icon path={mdiFullscreen} size={0.75} />
+          </IconButton>
+        )}
         <Menu
           anchorEl={anchorEl}
           open={open}

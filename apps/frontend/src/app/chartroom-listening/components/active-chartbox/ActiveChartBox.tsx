@@ -19,6 +19,7 @@ import { generateDateArray } from '../../utils/dateUtils';
 import { CardLayout } from '../../../../components/card-layout';
 import ActiveChartBoxHeader from './ActiveChartBoxHeader';
 import ActiveChartBoxCard from './ActiveChartBoxCard';
+import ChatboxModal from './ChatboxModal';
 import { useActiveChartBoxStyles } from './ActiveChartBox.styles';
 import { themeColors } from '../../../../theme/palette';
 import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
@@ -80,6 +81,7 @@ const ActiveChartBox = ({
     end: dateRange.end
   });
   const [isDateModalOpen, setDateModalOpen] = useState(false);
+  const [isFullscreenModalOpen, setFullscreenModalOpen] = useState(false);
 
   // Pagination hook for main News Chat feed
   const {
@@ -393,6 +395,7 @@ const ActiveChartBox = ({
         onClearBarFilter={onClearBarFilter}
         isOverrideActive={!!(overrideMessages && overrideMessages.length > 0)}
         onClearOverrideMessages={onClearOverrideMessages}
+        onFullscreen={() => setFullscreenModalOpen(true)}
       />
 
       <Box
@@ -514,6 +517,21 @@ const ActiveChartBox = ({
           </DialogActions>
         </CardLayout>
       </Dialog>
+
+      {/* Fullscreen Modal */}
+      <ChatboxModal
+        isOpen={isFullscreenModalOpen}
+        onClose={() => setFullscreenModalOpen(false)}
+        messages={displayedMessages}
+        isLoading={isLoadingFinal}
+        onSelectFilter={handleFilterSelect}
+        totalComments={calculatedTotal}
+        displayedCount={displayedMessages.length}
+        isBarFilterActive={!!(barFilterDate && barFilterType)}
+        onClearBarFilter={onClearBarFilter}
+        isOverrideActive={!!(overrideMessages && overrideMessages.length > 0)}
+        onClearOverrideMessages={onClearOverrideMessages}
+      />
     </CardLayout>
   );
 };
