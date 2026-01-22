@@ -140,29 +140,33 @@ export const useActiveChartBoxHeaderStyles = () => {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexJustifyBetween,
       ...commonStyles.flexAlignCenter,
-      padding: theme.spacing(1.5, 2),
+      padding: theme.spacing(1, 1.5),
       borderBottom: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      width: '100%',
     },
     headerLeft: {
-      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexRowGap(0.75),
       ...commonStyles.flexAlignCenter,
     },
     headerTitle: {
       color: themeColors.white,
-      // fontSize and fontWeight handled by Typography variant="body2"
-      lineHeight: 1.5,
+      fontSize: '0.875rem',
+      fontWeight: 500,
+      lineHeight: 1.4,
     },
     headerRight: {
-      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexRowGap(0.85),
       ...commonStyles.flexAlignCenter,
     },
     dropdownButton: {
       color: themeColors.white,
       textTransform: 'none' as const,
-      padding: theme.spacing(0.5, 1),
-      minWidth: theme.spacing(10),
+      padding: theme.spacing(0.4, 0.8),
+      minWidth: theme.spacing(9),
+      fontSize: '0.75rem',
+      fontWeight: 500,
       border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
-      borderRadius: theme.spacing(1),
+      borderRadius: theme.spacing(0.75),
       '&:hover': {
         borderColor: themeColors.white,
         backgroundColor: alpha(themeColors.white, 0.05),
@@ -191,6 +195,95 @@ export const useActiveChartBoxCardStyles = () => {
     postContainer: {
       ...commonStyles.flexColumnGap(1),
       padding: theme.spacing(1.5, 2),
+      position: 'relative' as const,
+      '&:hover .card-actions': {
+        opacity: 1,
+      },
+    },
+    cardActionsContainer: {
+      position: 'absolute' as const,
+      top: theme.spacing(1),
+      right: theme.spacing(1),
+      opacity: 0,
+      transition: 'opacity 0.2s',
+      zIndex: 2,
+    },
+    actionButton: {
+      padding: '4px',
+      color: alpha(themeColors.white, 0.7),
+      '&:hover': {
+        color: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.1),
+      },
+    },
+    menuPaper: {
+      backgroundColor: '#1E1E1E',
+      backgroundImage: 'none',
+      border: '1px solid rgba(255, 255, 255, 0.1)',
+      boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+      minWidth: 120,
+    },
+    menuAction: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(1),
+      padding: theme.spacing(1, 1.5),
+      cursor: 'pointer',
+      transition: 'background-color 0.2s',
+      color: alpha(themeColors.white, 0.8),
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.1),
+        color: themeColors.white,
+      },
+    },
+    expandModal: {
+      position: 'absolute' as const,
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+      width: '90%',
+      maxWidth: 600,
+      backgroundColor: themeColors.black,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      borderRadius: '16px',
+      boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
+      display: 'flex',
+      flexDirection: 'column' as const,
+      outline: 'none',
+      maxHeight: '80vh',
+    },
+    modalHeader: {
+      padding: theme.spacing(2, 3),
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      color: themeColors.white,
+    },
+    modalBody: {
+      padding: theme.spacing(3),
+      overflowY: 'auto' as const,
+      color: themeColors.white,
+      lineHeight: 1.6,
+      display: 'flex',
+      flexDirection: 'column' as const,
+      gap: theme.spacing(2),
+    },
+    modalComment: {
+      color: themeColors.white,
+      fontSize: '1.2rem', // 20px for better readability in the modal
+      fontWeight: 400,
+      lineHeight: 1.6,
+      whiteSpace: 'pre-wrap' as const,
+    },
+    modalLink: {
+      color: themeColors.lightBlue,
+      textDecoration: 'none',
+      fontSize: '0.875rem',
+      wordBreak: 'break-all' as const,
+      '&:hover': {
+        textDecoration: 'underline',
+      },
     },
     userInfo: {
       ...commonStyles.flexRowGap(1),
@@ -217,10 +310,9 @@ export const useActiveChartBoxCardStyles = () => {
       lineHeight: 1.4,
     },
     timestamp: {
-      color: COMPONENT_COLORS.TEXT_WHITE_70,
-      // fontSize and fontWeight handled by Typography variant="body2"
+      color: alpha(themeColors.white, 0.5),
+      fontSize: '0.75rem',
       lineHeight: 1.4,
-      marginLeft: 'auto',
     },
     postContent: {
       ...commonStyles.flexColumnGap(0.5),
@@ -232,11 +324,16 @@ export const useActiveChartBoxCardStyles = () => {
       // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.4,
     },
+    sourceContainer: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(0.5),
+      marginTop: theme.spacing(0.25),
+    },
     source: {
-      color: COMPONENT_COLORS.TEXT_WHITE_70,
-      // fontSize and fontWeight handled by Typography variant="body2"
+      color: alpha(themeColors.white, 0.5),
+      fontSize: '0.75rem',
       lineHeight: 1.4,
-      ...commonStyles.mt(0.25),
     },
     engagementContainer: {
       ...commonStyles.flexRowGap(1.5),

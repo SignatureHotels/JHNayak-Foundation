@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, Delete } from '@nestjs/common';
 import { ResearchCopilotService } from './research-copilot.service';
 import {
     CompanyExecutiveSummary,
@@ -76,5 +76,12 @@ export class ResearchCopilotController {
         import('@ef-workspace/shared-utility').PortfolioCopilotChatHistory[]
     > {
         return this.service.getPortfolioChatHistory(limit, offset, sessionId, username);
+    }
+
+    @Delete('history/:sessionId')
+    async deleteChatSession(
+        @Param('sessionId') sessionId: string
+    ): Promise<void> {
+        return this.service.deleteChatSession(sessionId);
     }
 }
