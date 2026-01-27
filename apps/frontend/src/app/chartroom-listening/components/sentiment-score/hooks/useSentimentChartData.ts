@@ -27,6 +27,7 @@ export interface UseSentimentChartDataProps {
 export type PriceRow = {
     captured_at?: string | null;
     price_usd?: number | string | null;
+    stock_id?: number;
 };
 
 export const useSentimentChartData = ({
@@ -57,9 +58,21 @@ export const useSentimentChartData = ({
         'last-6-months': 180,
     };
 
-    // Realtime price for today
+    // Check if the current range includes "Today"
+    const isTodayIncluded = useMemo(() => {
+        if (!startDate || !endDate) return false;
+        const now = new Date();
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+
+        // Simple string compare or date object compare
+        // "end" is usually today or future for 'last-x' filters
+        return now >= start && now <= new Date(end.getTime() + 86400000); // Add buffer for exact time match
+    }, [startDate, endDate]);
+
+    // Enable realtime fetch if isToday OR range includes today
     const { data: realtimeBySymbol, isLoading: isRealtimeLoading } =
-        useRealtimePrices(ticker ? [ticker] : [], Boolean(ticker) && isToday);
+        useRealtimePrices(ticker ? [ticker] : [], Boolean(ticker) && (isToday || isTodayIncluded));
 
     // Historical EOD for non-today ranges
     const { data: eodBySymbol = {}, isLoading: isEodLoading } =
@@ -152,16 +165,42 @@ export const useSentimentChartData = ({
             }
         } else {
             const eod = eodBySymbol[ticker || ''];
+            let combined: PriceRow[] = [];
+
             if (Array.isArray(eod) && eod.length > 0) {
-                return eod.map((row) => ({
+                combined = eod.map((row) => ({
                     stock_id: stockId,
                     price_usd: row.close,
                     captured_at: `${row.date}T00:00:00Z`,
                 }));
             }
+
+            // If range includes today, append the LAST known realtime price to show "fresh" data
+            // This fixes the "lag" where it only showed yesterday's close
+            if (isTodayIncluded && realtimeBySymbol?.[ticker || '']) {
+                const rt = realtimeBySymbol[ticker || ''] || [];
+                if (rt.length > 0) {
+                    // Sort to get latest
+                    const latest = [...rt].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
+                    if (latest) {
+                        // Check if latest RT is newer than last EOD
+                        const lastEodTime = combined.length > 0 ? new Date(combined[combined.length - 1].captured_at!).getTime() : 0;
+                        const latestRtTime = new Date(latest.date).getTime();
+
+                        if (latestRtTime > lastEodTime) {
+                            combined.push({
+                                stock_id: stockId,
+                                price_usd: latest.close,
+                                captured_at: latest.date,
+                            });
+                        }
+                    }
+                }
+            }
+            return combined;
         }
         return [];
-    }, [isToday, ticker, realtimeBySymbol, eodBySymbol, stockId]);
+    }, [isToday, ticker, realtimeBySymbol, eodBySymbol, stockId, isTodayIncluded]);
 
     // Main Chart Data Merge & Aggregation Logic
     const chartData = useMemo(() => {
@@ -264,30 +303,12 @@ export const useSentimentChartData = ({
             }));
         }
 
-        const availablePriceDates = priceDataToUse
-            .map(p => p.captured_at ? new Date(p.captured_at).toDateString() : null)
-            .filter((d): d is string => d !== null);
+
 
         const validPrice = priceDataToUse.filter((item: PriceRow) => {
             if (!item.captured_at || item.price_usd === null || item.price_usd === undefined) return false;
             const capturedDate = new Date(item.captured_at);
             if (isNaN(capturedDate.getTime())) return false;
-            if (isToday) {
-                if (availablePriceDates.length > 0) {
-                    const timestamps = priceDataToUse
-                        .map(p => p.captured_at ? new Date(p.captured_at).getTime() : 0)
-                        .filter(t => t > 0);
-                    if (timestamps.length > 0) {
-                        const maxTimestamp = Math.max(...timestamps);
-                        const latestDate = new Date(maxTimestamp);
-                        latestDate.setHours(0, 0, 0, 0);
-                        const itemDate = new Date(capturedDate);
-                        itemDate.setHours(0, 0, 0, 0);
-                        return itemDate.getTime() === latestDate.getTime();
-                    }
-                }
-                return true;
-            }
             return capturedDate >= startDateObj && capturedDate <= endDateObj;
         });
 

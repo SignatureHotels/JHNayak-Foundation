@@ -68,8 +68,12 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
       if (!metadata || !realtimeBySymbol) return [];
       // transformRealtimeToChart returns PriceChartPoint[]
       // We map it to { time, price } to match existing local structure
-      const realPoints = transformRealtimeToChart(realtimeBySymbol, metadata, 390); // 390 mins = trading day
-      return realPoints
+      const realPoints = transformRealtimeToChart(realtimeBySymbol, metadata, 0); // 0 = no limit
+
+      const startOfToday = startOfDay(new Date());
+      const filteredRealPoints = realPoints.filter(p => p.time >= startOfToday);
+
+      return filteredRealPoints
         .filter(p => typeof p.stock === 'number')
         .map(p => ({
           time: p.time,
@@ -217,7 +221,8 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
         formatter: (params: any) => {
           if (!Array.isArray(params)) return '';
           const date = new Date(params[0].axisValue);
-          const dateStr = format(date, 'MMM dd, yyyy');
+          const dateFormat = isToday ? 'MMM dd, HH:mm' : 'MMM dd, yyyy';
+          const dateStr = format(date, dateFormat);
           let html = `<div style="font-weight:bold;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.2);padding-bottom:3px;">${dateStr}</div>`;
 
           params.forEach((p) => {
@@ -253,7 +258,7 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
       xAxis: {
         type: 'time',
         boundaryGap: ['0%', '0%'],
-        min: startTime,
+        min: isToday ? new Date().setHours(8, 30, 0, 0) : startTime,
         axisLabel: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
           formatter: (value: number) => {

@@ -165,7 +165,11 @@ const VolatilityOverviewChart = ({
     if (isToday) {
       if (!realtimeBySymbol || !chartMeta || !ticker) return [];
       // Transform realtime
-      const realPoints = transformRealtimeToChart(realtimeBySymbol, chartMeta, 390);
+      const realPoints = transformRealtimeToChart(realtimeBySymbol, chartMeta, 0);
+
+      // Filter for strictly today to avoid showing yesterday's data
+      const startOfToday = startOfDay(new Date());
+      const filteredRealPoints = realPoints.filter(p => p.time >= startOfToday);
 
       // Find latest volatility value to project
       let latestVol: number | null = null;
@@ -183,7 +187,7 @@ const VolatilityOverviewChart = ({
         }
       }
 
-      return realPoints
+      return filteredRealPoints
         .filter(p => typeof p.stock === 'number')
         .map(p => {
           // Return shape matching buildVolatilityChartPoints result
@@ -336,7 +340,8 @@ const VolatilityOverviewChart = ({
             value?: [number, number | null | undefined];
           }>;
           const dateVal = typed[0]?.value?.[0];
-          const date = dateVal ? format(new Date(dateVal), 'MMM dd') : '';
+          const dateFormat = isToday ? 'MMM dd, HH:mm' : 'MMM dd, yyyy';
+          const date = dateVal ? format(new Date(dateVal), dateFormat) : '';
           const lines = typed
             .map((p) => {
               const val = p.value?.[1];
@@ -355,7 +360,7 @@ const VolatilityOverviewChart = ({
       xAxis: {
         type: 'time',                 // 🔥 KEY FIX
         boundaryGap: ['0%', '0%'],
-        min: historyStartDate.getTime(),
+        min: isToday ? new Date().setHours(8, 30, 0, 0) : historyStartDate.getTime(),
         axisLabel: {
           color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
           hideOverlap: true,

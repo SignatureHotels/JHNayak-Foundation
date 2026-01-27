@@ -8,6 +8,7 @@ import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetail
 
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useMemo } from 'react';
 
 interface StockInsightsRightCardProps {
@@ -27,6 +28,20 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
   const stockSymbol = chartMeta?.stock_ticker;
 
   // Realtime (intraday) prices for live header
+  const { data: realtimeBySymbol } = useRealtimePrices(
+    stockSymbol ? [stockSymbol] : [],
+    !!stockSymbol
+  );
+
+  const mostRecentRealtime = useMemo(() => {
+    if (!stockSymbol) return undefined;
+    const arr = realtimeBySymbol?.[stockSymbol];
+    if (!arr || arr.length === 0) return undefined;
+
+    // Sort by date to ensure we get the true latest
+    return [...arr].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
+  }, [realtimeBySymbol, stockSymbol]);
+
   // Historical EOD for consistent "Closing Price" display
   // We fetch a small range (e.g. 5 days) to ensure we get the latest close
   const symbols = useMemo(() => stockSymbol ? [stockSymbol] : [], [stockSymbol]);
@@ -50,10 +65,11 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
 
 
   // Use API data
-  // Prioritize Historical EOD > Details Last Price
+  // Prioritize Realtime > Historical EOD > Details Last Price
   const eodPrice = latestEodPrice?.close;
+  const livePrice = mostRecentRealtime?.close;
   const detailsPrice = stocksDetails?.last_price_local_curr || 0;
-  const lastPriceLocal = eodPrice ?? detailsPrice;
+  const lastPriceLocal = livePrice ?? eodPrice ?? detailsPrice;
 
   const lastPriceUsd = stocksDetails?.last_price_usd || 0;
   const localCurrency = stocksDetails?.local_currency || 'HKD';

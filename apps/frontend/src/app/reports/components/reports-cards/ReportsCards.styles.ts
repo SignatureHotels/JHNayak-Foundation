@@ -202,5 +202,74 @@ export const useReportCategoryCardStyles = () => {
       textOverflow: 'ellipsis',
       whiteSpace: 'nowrap' as const,
     },
+    subItemActions: {
+      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexAlignCenter,
+      opacity: 0,
+      transition: 'opacity 0.2s ease',
+      '.sub-item:hover &': {
+        opacity: 1,
+      },
+    },
+    actionButton: {
+      color: alpha(themeColors.white, 0.7),
+      padding: 0.5,
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.1),
+        color: themeColors.white,
+      },
+    },
+    deleteMenuButton: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(1),
+      cursor: 'pointer',
+      color: themeColors.red,
+      transition: 'background-color 0.2s ease',
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+    },
+    confirmationModal: {
+      position: 'absolute' as const,
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+      width: 400,
+      backgroundColor: '#1E1E1E',
+      border: '1px solid rgba(255, 255, 255, 0.1)',
+      boxShadow: 24,
+      p: 4,
+      borderRadius: 2,
+      ...commonStyles.flexColumnGap(3),
+    },
+    modalHeader: {
+      color: themeColors.white,
+      fontWeight: 'bold',
+    },
+    modalBody: {
+      color: alpha(themeColors.white, 0.7),
+    },
+    modalFooter: {
+      ...commonStyles.flexRowGap(2),
+      justifyContent: 'flex-end',
+      marginTop: 2,
+    },
+    cancelButton: {
+      color: themeColors.white,
+      borderColor: alpha(themeColors.white, 0.3),
+      '&:hover': {
+        borderColor: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.05),
+      },
+    },
+    deleteButton: {
+      backgroundColor: themeColors.red,
+      color: themeColors.white,
+      '&:hover': {
+        backgroundColor: alpha(themeColors.red, 0.8),
+      },
+    },
   };
 };

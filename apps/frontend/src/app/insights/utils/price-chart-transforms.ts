@@ -25,7 +25,7 @@ type HistoricalSeries = Array<{
 }>;
 
 const parseDate = (value: string): Date =>
-  new Date(value.replace(' ', 'T') + 'Z');
+  new Date(value.replace(' ', 'T'));
 const parseEodDate = (value: string): Date => new Date(`${value}T00:00:00Z`);
 
 const buildSeriesMap = (
@@ -186,15 +186,15 @@ export const transformHistoricalEodToChart = (
         typeof r.close === 'number'
           ? r.close
           : typeof r.close === 'string'
-          ? parseFloat(r.close)
-          : NaN;
+            ? parseFloat(r.close)
+            : NaN;
       const volumeVal =
         r.volume != null
           ? typeof r.volume === 'number'
             ? r.volume
             : typeof r.volume === 'string'
-            ? parseFloat(r.volume)
-            : NaN
+              ? parseFloat(r.volume)
+              : NaN
           : NaN;
       if (!Number.isNaN(closeVal))
         map.set(d.getTime(), {

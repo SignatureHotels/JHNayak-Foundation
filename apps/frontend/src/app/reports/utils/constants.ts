@@ -23,6 +23,8 @@ export const COMPONENT_COLORS = {
   ICON_ORANGE: '#FF9800', // Specific icon color
   ICON_PINK: themeColors.red, // Using theme red
   ICON_PURPLE: '#9C27B0', // Specific icon color
+  GRADIENT_PRIMARY: `linear-gradient(90deg, ${themeColors.lightBlue} 0%, ${themeColors.primaryButtonBackground} 100%)`,
+  BG_DISABLED: themeColors.disabledButtonBackground,
 } as const;
 
 export const COMPONENT_LABELS = {

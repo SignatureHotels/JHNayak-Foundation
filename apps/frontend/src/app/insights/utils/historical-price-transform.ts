@@ -115,7 +115,9 @@ export const downsamplePoints = (
   timeframe: Timeframe,
   startDate?: Date
 ): PriceChartPoint[] => {
-  if (timeframe === 'today') return points;
+  if (timeframe === 'today') {
+    return downsampleWithBuckets(points, 300);
+  }
 
   const maxPoints = MAX_POINTS[timeframe] ?? 200;
   return downsampleWithBuckets(points, maxPoints);

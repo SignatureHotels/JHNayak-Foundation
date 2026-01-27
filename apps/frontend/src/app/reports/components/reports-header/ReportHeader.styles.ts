@@ -58,6 +58,24 @@ export const useReportHeaderStyles = () => {
       minWidth: theme.spacing(35),
       maxWidth: theme.spacing(43.75),
     },
+    generateButton: {
+      background: COMPONENT_COLORS.GRADIENT_PRIMARY,
+      color: themeColors.white,
+      textTransform: 'none',
+      fontWeight: 600,
+      fontSize: '0.875rem',
+      padding: '6px 16px',
+      borderRadius: '20px',
+      marginLeft: theme.spacing(2),
+      '&:hover': {
+        background: COMPONENT_COLORS.GRADIENT_PRIMARY,
+        opacity: 0.9,
+      },
+      '&.Mui-disabled': {
+        background: COMPONENT_COLORS.BG_DISABLED,
+        color: themeColors.white,
+      },
+    },
   };
 };
 

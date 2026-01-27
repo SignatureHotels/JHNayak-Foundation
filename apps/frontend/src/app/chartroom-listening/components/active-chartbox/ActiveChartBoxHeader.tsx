@@ -41,6 +41,7 @@ const ActiveChartBoxHeader = ({
     'Likes',
     'Dislikes',
     'Reshares',
+
   ];
 
   const handleOpen = (event: MouseEvent<HTMLButtonElement>) => {
@@ -72,8 +73,8 @@ const ActiveChartBoxHeader = ({
         {!isModal && (
           <Icon path={COMPONENT_ICONS.CHAT} size={1} color={themeColors.white} />
         )}
-        <Typography 
-          variant="body2" 
+        <Typography
+          variant="body2"
           sx={{
             ...styles.headerTitle,
             fontSize: isModal ? '1.05rem' : '0.875rem',

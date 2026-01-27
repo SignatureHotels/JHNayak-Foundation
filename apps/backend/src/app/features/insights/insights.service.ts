@@ -340,16 +340,38 @@ export class InsightsService {
 
       // 2. Standard FMP
       const url = baseUrl1Min;
+
+      // Calculate date range for the last 48 hours to optimize fetch size
+      // FMP accepts YYYY-MM-DD
+      const now = new Date();
+      const twoDaysAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+      const to = now.toISOString().split('T')[0];
+      const from = twoDaysAgo.toISOString().split('T')[0];
+
       let params: any = {
         symbol,
         apikey: apiKey,
+        from,
+        to,
       };
 
       try {
         const response = await axios.get(url, { params });
+
+        // Filter to last 48 hours to minimize payload size
+        // FMP 1min endpoint can return large datasets otherwise
+        const cutoffTime = twoDaysAgo.getTime();
+        const data = Array.isArray(response.data) ? response.data : [];
+        const filteredData = data.filter((item: any) => {
+          if (!item.date) return false;
+          // Treat date loosely; 48h buffer is large enough for timezone diffs
+          const itemTime = new Date(item.date).getTime();
+          return itemTime >= cutoffTime;
+        });
+
         return {
           symbol,
-          data: response.data,
+          data: filteredData,
         };
       } catch (error) {
         return {

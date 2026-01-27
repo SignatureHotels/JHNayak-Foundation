@@ -362,3 +362,108 @@ export const useActiveChartBoxCardStyles = () => {
     },
   };
 };
+
+export const useChatboxModalStyles = () => {
+  const theme = useTheme();
+
+  return {
+    overlay: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalContainer: {
+      position: 'relative' as const,
+      width: '95%',
+      height: '95vh',
+      maxWidth: '1200px',
+      backgroundColor: themeColors.black,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      borderRadius: '8px',
+      display: 'flex',
+      flexDirection: 'column' as const,
+      boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
+      outline: 'none',
+    },
+    headerWrapper: {
+      flexShrink: 0,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    },
+    headerInner: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: theme.spacing(1.2, 2),
+      gap: theme.spacing(1),
+    },
+    leftHeader: {
+      flexShrink: 0
+    },
+    searchContainer: {
+      display: 'flex',
+      alignItems: 'center',
+      backgroundColor: alpha(themeColors.white, 0.05),
+      borderRadius: '6px',
+      padding: '4px 12px',
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      width: '100%',
+      maxWidth: '400px',
+      transition: 'border-color 0.2s',
+      margin: '0 auto', // Center if in flex column, but here flex row with space-between/center
+      '&:focus-within': {
+        borderColor: alpha(themeColors.white, 0.3)
+      }
+    },
+    searchInput: {
+      color: themeColors.white,
+      fontSize: '0.875rem',
+      width: '100%',
+      '& input::placeholder': {
+        color: alpha(themeColors.white, 0.5),
+        opacity: 1
+      }
+    },
+    closeButton: {
+      color: alpha(themeColors.white, 0.7),
+      padding: '6px 8px',
+      flexShrink: 0,
+      '&:hover': {
+        color: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.1),
+      },
+    },
+    contentWrapper: {
+      flex: 1,
+      overflowY: 'auto' as const,
+      overflowX: 'hidden' as const,
+      '&::-webkit-scrollbar': {
+        width: '8px',
+      },
+      '&::-webkit-scrollbar-track': {
+        background: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        borderRadius: '4px',
+      },
+      '&::-webkit-scrollbar-thumb:hover': {
+        backgroundColor: 'rgba(255, 255, 255, 0.3)',
+      },
+    },
+    loadingContainer: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: '100%',
+      minHeight: '300px',
+    },
+    emptyContainer: {
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      height: '100%',
+      minHeight: '300px',
+      color: alpha(themeColors.white, 0.5),
+    },
+  };
+};

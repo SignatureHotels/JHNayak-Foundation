@@ -97,10 +97,9 @@ const StockInsightsLeftCard = ({
   const fallbackChangePct = stocksDetails?.day_price_change_pct || 0;
   const fallbackChangeValue = stocksDetails?.day_price_change_local_curr || 0;
 
-  // We rely on the EOD/History endpoint (which provides today's snapshot) or fallback
-  // User request: Prioritize EOD Price (Historical Close) > Realtime > Fallback
-  // This ensures consistency with the Chart's historical view and Right Card.
-  const displayPrice = eodPrice ?? livePrice ?? fallbackPrice;
+  // User request: Prioritize Realtime Price > EOD Price (Historical Close) > Fallback
+  // This ensures consistency with the Chart's live view.
+  const displayPrice = livePrice ?? eodPrice ?? fallbackPrice;
 
   // Use "change" from EOD hook (which includes today's data) or fallback
   // Prefer fallback if EOD change is exactly 0 and fallback is non-zero (safeguard for market data delays)
