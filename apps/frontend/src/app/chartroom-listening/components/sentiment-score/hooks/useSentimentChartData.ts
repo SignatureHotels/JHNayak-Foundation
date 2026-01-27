@@ -272,22 +272,6 @@ export const useSentimentChartData = ({
             if (!item.captured_at || item.price_usd === null || item.price_usd === undefined) return false;
             const capturedDate = new Date(item.captured_at);
             if (isNaN(capturedDate.getTime())) return false;
-            if (isToday) {
-                if (availablePriceDates.length > 0) {
-                    const timestamps = priceDataToUse
-                        .map(p => p.captured_at ? new Date(p.captured_at).getTime() : 0)
-                        .filter(t => t > 0);
-                    if (timestamps.length > 0) {
-                        const maxTimestamp = Math.max(...timestamps);
-                        const latestDate = new Date(maxTimestamp);
-                        latestDate.setHours(0, 0, 0, 0);
-                        const itemDate = new Date(capturedDate);
-                        itemDate.setHours(0, 0, 0, 0);
-                        return itemDate.getTime() === latestDate.getTime();
-                    }
-                }
-                return true;
-            }
             return capturedDate >= startDateObj && capturedDate <= endDateObj;
         });
 
