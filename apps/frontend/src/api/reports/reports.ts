@@ -23,6 +23,27 @@ export const getCompanyReportSections = async (
     return data;
 };
 
+export const generateReport = async (
+    apiClient: AxiosInstance,
+    stockId: number,
+    forceRefresh?: boolean,
+    reportDate?: string
+) => {
+    const { data } = await apiClient.post<{ job_id: string; status: string; message: string; websocket_url: string }>(
+        '/reports/generate',
+        { stock_id: stockId, force_refresh: forceRefresh, report_date: reportDate }
+    );
+    return data;
+};
+
+export const getJobIdStatus = async (
+    apiClient: AxiosInstance,
+    jobId: string
+) => {
+    const { data } = await apiClient.get<any>(`/reports/job/${jobId}`);
+    return data;
+};
+
 export const getPdfUrl = async (
     apiClient: AxiosInstance,
     path: string
@@ -30,5 +51,13 @@ export const getPdfUrl = async (
     const { data } = await apiClient.get<{ pdf_url: string }>('/reports/pdf-url', {
         params: { path, t: Date.now() },
     });
+    return data;
+};
+
+export const deleteReport = async (
+    apiClient: AxiosInstance,
+    reportId: number
+) => {
+    const { data } = await apiClient.delete<{ success: boolean }>(`/reports/${reportId}`);
     return data;
 };

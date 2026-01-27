@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query, InternalServerErrorException, Header } from '@nestjs/common';
+import { Controller, Get, Param, Query, InternalServerErrorException, Header, Post, Body, Delete } from '@nestjs/common';
 import { ReportsService } from './reports.service';
 import { ReportsPdfService } from './reports-pdf.service';
 import { CompanyReport, CompanyReportSection } from '@ef-workspace/shared-utility';
@@ -9,6 +9,27 @@ export class ReportsController {
         private readonly reportsService: ReportsService,
         private readonly reportsPdfService: ReportsPdfService
     ) { }
+
+    @Post('generate')
+    async generateReport(
+        @Body() body: { stock_id: number; force_refresh?: boolean; report_date?: string }
+    ) {
+        return this.reportsService.generateReport(body.stock_id, body.force_refresh, body.report_date);
+    }
+
+    @Get('job/:jobId')
+    async getJobStatus(
+        @Param('jobId') jobId: string
+    ) {
+        return this.reportsService.getJobStatus(jobId);
+    }
+
+    @Delete(':reportId')
+    async deleteReport(
+        @Param('reportId') reportId: number
+    ) {
+        return this.reportsService.deleteReport(reportId);
+    }
 
     @Get('pdf-url')
     @Header('Cache-Control', 'no-store')

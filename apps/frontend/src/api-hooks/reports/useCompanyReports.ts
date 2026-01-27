@@ -1,7 +1,9 @@
 import { REPORTS_QUERY_KEYS } from '../../api/reports';
-import { getCompanyReports, getCompanyReportSections, getPdfUrl } from '../../api/reports/reports';
+import { getCompanyReports, getCompanyReportSections, getPdfUrl, deleteReport } from '../../api/reports/reports';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { CompanyReport, CompanyReportSection } from '@ef-workspace/shared-utility';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useApiClient } from '../../providers/ApiClientProvider';
 
 export const useCompanyReports = (
     ticker: string,
@@ -48,4 +50,21 @@ export const useReportPdfUrl = (
             staleTime: 0, // Force fresh signature every time we re-request
         }
     );
+};
+
+export const useDeleteCompanyReport = () => {
+    const apiClient = useApiClient();
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: async (reportId: number) => {
+            if (!apiClient) {
+                throw new Error('API client cannot be empty');
+            }
+            return deleteReport(apiClient, reportId);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['reports'] });
+        },
+    });
 };

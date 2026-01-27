@@ -31,7 +31,7 @@ export const useDeleteChatroomAiChatInteraction = () => {
     },
     onSuccess: () => {
       // Invalidate the chat interactions query to refresh the list
-      queryClient.invalidateQueries({ queryKey: ['ai-chat-interactions'] });
+      queryClient.invalidateQueries({ queryKey: ['chatroom-ai-chat-interactions'] });
     },
     onError: (error) => {
       console.error('Failed to delete chat interaction:', error);

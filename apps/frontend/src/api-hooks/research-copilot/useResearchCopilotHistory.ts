@@ -48,7 +48,7 @@ export const useResearchCopilotHistory = (
     const activeUsername = username || user?.email;
 
     const query = useQuery({
-        queryKey: ['research-copilot-history', mode, stockId, limit, offset, sessionId, activeUsername],
+        queryKey: ['research-copilot-chat-history', mode, stockId, limit, offset, sessionId, activeUsername],
         queryFn: () => {
             if (mode === 'stock' && stockId) {
                 return fetchStockChatHistory(stockId, activeUsername, limit, offset, sessionId);
@@ -71,7 +71,7 @@ export const useDeleteResearchCopilotSession = () => {
         },
         onSuccess: () => {
             // Invalidate the history query to refresh the list
-            queryClient.invalidateQueries({ queryKey: ['research-copilot-history'] });
+            queryClient.invalidateQueries({ queryKey: ['research-copilot-chat-history'] });
         },
         onError: (error) => {
             console.error('Failed to delete chat session:', error);

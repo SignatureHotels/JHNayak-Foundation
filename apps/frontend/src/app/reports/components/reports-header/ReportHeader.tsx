@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Box, Typography, ClickAwayListener } from '@mui/material';
+import { useState, useEffect } from 'react';
+import { Box, Typography, ClickAwayListener, Button, CircularProgress } from '@mui/material';
 import { useSearchParams } from 'react-router';
 import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
@@ -12,6 +12,9 @@ import { themeColors } from '../../../../theme/palette';
 import { useReportHeaderStyles } from './ReportHeader.styles';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import GlobalSearchOverlay from '../../../../components/global-search-overlay/GlobalSearchOverlay';
+import { useGenerateReport, useReportJobStatus } from '../../../../api-hooks/reports/useGenerateReport';
+import { useQueryClient } from '@tanstack/react-query';
+import { REPORTS_QUERY_KEYS } from '../../../../api/reports';
 
 const ReportHeader = () => {
   const styles = useReportHeaderStyles();
@@ -20,11 +23,46 @@ const ReportHeader = () => {
   const ticker = searchParams.get('ticker') || '';
   const { data: stockDetails } = useStocksDetails(ticker);
   const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
+  const queryClient = useQueryClient();
+
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [isPolling, setIsPolling] = useState(false);
+
+  const { mutate: triggerGenerate, isPending: isGenerating } = useGenerateReport();
+  const { data: jobStatus, isError: isJobError } = useReportJobStatus(jobId || '', isPolling);
 
   const handleSearch = () => {
     // Handle search logic
-    // TODO: Implement search functionality
   };
+
+  const handleGenerateReport = () => {
+    if (!stockDetails?.stock_id) return;
+
+    triggerGenerate(
+      { stockId: stockDetails.stock_id, forceRefresh: true },
+      {
+        onSuccess: (data) => {
+          if (data.job_id) {
+            setJobId(data.job_id);
+            setIsPolling(true);
+          }
+        },
+      }
+    );
+  };
+
+  // Monitor job status to stop polling and refresh data
+  useEffect(() => {
+    if (jobStatus?.status === 'complete' || jobStatus?.status === 'completed' || jobStatus?.status === 'failed' || isJobError) {
+      setIsPolling(false);
+      if (jobStatus?.status === 'complete' || jobStatus?.status === 'completed') {
+        // Invalidate the reports query to fetch the new list without a full page reload
+        queryClient.invalidateQueries({ queryKey: REPORTS_QUERY_KEYS.REPORTS(ticker) });
+      }
+    }
+  }, [jobStatus, isJobError, ticker, jobId, queryClient]);
+
+  const isProcessing = isGenerating || (isPolling && (jobStatus?.status === 'pending' || jobStatus?.status === 'processing'));
 
   return (
     <CardLayout variant="black" marginBottom={3} sx={styles.container}>
@@ -35,9 +73,20 @@ const ReportHeader = () => {
 
         <Box sx={styles.centerWrapper}>
           {stockDetails?.company_name && (
-            <Typography sx={styles.title}>
-              {stockDetails.company_name}
-            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center' }}>
+              <Typography sx={styles.title}>
+                {stockDetails.company_name}
+              </Typography>
+              <Button
+                variant="contained"
+                onClick={handleGenerateReport}
+                disabled={isProcessing}
+                sx={styles.generateButton}
+                startIcon={isProcessing ? <CircularProgress size={16} color="inherit" /> : null}
+              >
+                {isProcessing ? 'Generating...' : 'Generate Report'}
+              </Button>
+            </Box>
           )}
         </Box>
 

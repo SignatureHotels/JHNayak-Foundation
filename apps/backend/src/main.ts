@@ -45,10 +45,10 @@ async function bootstrap() {
       strictTransportSecurity:
         process.env.NODE_ENV === 'production'
           ? {
-              maxAge: 31536000, // 1 year in seconds
-              includeSubDomains: true,
-              preload: true,
-            }
+            maxAge: 31536000, // 1 year in seconds
+            includeSubDomains: true,
+            preload: true,
+          }
           : undefined,
       // The "No Copying My House" Guard: Prevents clickjacking.
       xFrameOptions: { action: 'deny' },
