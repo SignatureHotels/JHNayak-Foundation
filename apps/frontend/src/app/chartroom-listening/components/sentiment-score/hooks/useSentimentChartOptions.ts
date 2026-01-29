@@ -311,20 +311,8 @@ export const useSentimentChartOptions = ({
                 {
                     name: 'Stock Price',
                     type: 'line',
-                    data: echartsPriceData.map((original: any) => {
-                        const [time] = original;
-                        const isMatching = matchingTimestamps.has(time);
-                        return {
-                            value: original,
-                            symbol: isMatching ? 'circle' : 'none',
-                            symbolSize: isMatching ? 14 : 0,
-                            itemStyle: isMatching ? {
-                                color: themeColors.warning,
-                                borderColor: themeColors.white,
-                                borderWidth: 2
-                            } : undefined
-                        };
-                    }),
+                    data: echartsPriceData,
+                    showSymbol: false,
                     yAxisIndex: 1,
                     lineStyle: {
                         color: themeColors.white,

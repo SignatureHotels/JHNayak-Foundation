@@ -146,53 +146,110 @@ export class ChatroomListeningService {
 
     console.log(`[ChatroomListening] Filtering alerts startDate: ${startDate}, endDate: ${endDate}, inputTypes: ${JSON.stringify(alertTypes)}, finalTypes: ${typesToFilter.join(', ')}`);
 
-    // Build WHERE conditions dynamically
-    const conditions = [sql`stock_id = ${stockId}`];
+    // We will build two separate queries and combined them with UNION ALL
+    const queries: any[] = [];
 
-    // Handle View-Specific Logic
-    // If user wants 'NEWS', we exclude 'Top Influencer' items which are technically news but conceptually alerts
-    // If user wants 'CHATROOM' (Alerts), we include 'Top Influencer' items
+    // --- 1. News Query (from vw_portfolio_stocks_market_news) ---
+    // Only if 'NEWS' is requested
+    if (typesToFilter.includes('NEWS')) {
+      const newsConditions = [sql`stock_id = ${stockId}`];
 
-    if (typesToFilter.length === 1 && typesToFilter.includes('NEWS')) {
-      // View: News Only -> Clean News (No Top Influencer)
-      conditions.push(sql`alert_type = 'NEWS' AND description NOT LIKE 'Top Influencer%'`);
-    } else if (typesToFilter.length === 1 && typesToFilter.includes('CHATROOM')) {
-      // View: Alerts Only -> Chatroom Alerts + Top Influencer News
-      conditions.push(sql`(alert_type = 'CHATROOM' OR (alert_type = 'NEWS' AND description LIKE 'Top Influencer%'))`);
-    } else {
-      // View: All (or mixed) -> Just regular filtering
-      // Safely construct IN clause
-      const inValues = typesToFilter.map(t => `'${t.replace(/'/g, "''")}'`).join(', ');
-      conditions.push(sql`alert_type IN (${sql.raw(inValues)})`);
+      if (startDate) {
+        newsConditions.push(sql`published_date >= ${startDate}::timestamp`);
+      }
+      if (endDate) {
+        newsConditions.push(sql`published_date <= ${endDate}::timestamp`);
+      }
+
+      const newsWhere = sql.join(newsConditions, sql` AND `);
+
+      const newsQuery = sql`
+        SELECT 
+          portfolio_id,
+          news_id as alert_id,
+          stock_id,
+          stock_symbol,
+          'NEWS' as alert_type, -- Hardcoded as NEWS
+          headline as description, -- Map headline to description
+          source,
+          published_date as alert_date, -- Map published_date to alert_date
+          'Medium' as severity, -- Default
+          url,
+          'Active' as status, -- Default
+          created_at
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS)}
+        WHERE ${newsWhere}
+      `;
+      queries.push(newsQuery);
     }
 
-    if (startDate) {
-      console.log(`[ChatroomListening] Filtering alerts startDate: ${startDate}`);
-      conditions.push(sql`alert_date >= ${startDate}::timestamp`);
+    // --- 2. Alerts Query (from vw_portfolio_stocks_market_alerts) ---
+    // Only if 'CHATROOM' is requested (which covers 'Alerts')
+    if (typesToFilter.includes('CHATROOM')) {
+      const alertsConditions = [sql`stock_id = ${stockId}`];
+
+      // Logic: Include 'CHATROOM' type alerts OR 'Top Influencer' descriptions (which are technically marked as NEWS in this table currently but we treat them as Alerts for UI)
+      alertsConditions.push(sql`(alert_type = 'CHATROOM' OR (alert_type = 'NEWS' AND description LIKE 'Top Influencer%'))`);
+
+      if (startDate) {
+        alertsConditions.push(sql`alert_date >= ${startDate}::timestamp`);
+      }
+      if (endDate) {
+        alertsConditions.push(sql`alert_date <= ${endDate}::timestamp`);
+      }
+
+      const alertsWhere = sql.join(alertsConditions, sql` AND `);
+
+      const alertsQuery = sql`
+        SELECT 
+          portfolio_id,
+          alert_id,
+          stock_id,
+          stock_symbol,
+          alert_type,
+          description,
+          source,
+          alert_date,
+          severity,
+          url,
+          status,
+          created_at
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS)}
+        WHERE ${alertsWhere}
+      `;
+      queries.push(alertsQuery);
     }
 
-    if (endDate) {
-      console.log(`[ChatroomListening] Filtering alerts endDate: ${endDate}`);
-      conditions.push(sql`alert_date <= ${endDate}::timestamp`);
+    if (queries.length === 0) {
+      return {
+        data: [],
+        total: 0,
+        page: 1,
+        limit: Number(limit),
+        hasNextPage: false,
+      };
     }
 
-    const whereClause = sql.join(conditions, sql` AND `);
+    // Combine queries with UNION ALL
+    const combinedQuery = queries.length > 1
+      ? sql`(${queries[0]}) UNION ALL (${queries[1]})`
+      : queries[0];
+
+    // Final Query with Order, Limit, Offset
+    const finalQuery = sql`
+      SELECT * FROM (${combinedQuery}) as combined_results
+      ORDER BY alert_date DESC, created_at DESC
+      LIMIT ${limit} OFFSET ${offset}
+    `;
+
+    // Count Query
+    const countQuery = sql`
+      SELECT COUNT(*) as count FROM (${combinedQuery}) as combined_results
+    `;
 
     const [rows, countResult] = await Promise.all([
-      this.queryEngine.executeSql<ChatroomStocksAlerts>`
-        SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-      )} 
-        WHERE ${whereClause}
-        ORDER BY alert_date DESC, created_at DESC
-        LIMIT ${limit} OFFSET ${offset}
-      `,
-      this.queryEngine.executeSql<{ count: string }>`
-        SELECT COUNT(*) as count FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-      )} 
-        WHERE ${whereClause}
-      `,
+      this.queryEngine.executeSql<ChatroomStocksAlerts>`${finalQuery}`,
+      this.queryEngine.executeSql<{ count: string }>`${countQuery}`,
     ]);
 
     const total = parseInt(countResult.rows[0]?.count || '0', 10);

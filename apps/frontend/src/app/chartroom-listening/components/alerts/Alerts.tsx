@@ -87,12 +87,14 @@ const Alerts = ({
         {isInitialLoading ? (
           <Box sx={styles.loadingContainer}>Loading alerts...</Box>
         ) : filteredAndSortedAlerts.length === 0 ? (
-          <Box sx={styles.emptyContainer}>No alerts available</Box>
+          <Box sx={styles.emptyContainer}>
+            {selectedView === 'news' ? 'No news available' : 'No alerts available'}
+          </Box>
         ) : (
           <>
             {filteredAndSortedAlerts.map((alert) => (
               <AlertsCard
-                key={alert.alert_id}
+                key={`${alert.alert_id}-${alert.alert_type}`}
                 alert={alert}
                 onInfluencerClick={onInfluencerClick}
                 isSelected={alert.alert_id === selectedAlertId}
