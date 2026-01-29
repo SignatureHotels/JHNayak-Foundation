@@ -1,5 +1,5 @@
 import { useRef, useEffect } from 'react';
-import { Box, Typography, alpha } from '@mui/material';
+import { Box, Typography, alpha, CircularProgress } from '@mui/material';
 import AIChartBotMessage from './AIChatBotMessage';
 import AIChartBotInput from './AIChatBotInput';
 import { useAIChartBotStyles } from './AIChatBot.styles';
@@ -14,6 +14,7 @@ interface AIChatBotContentProps {
     stockId: number;
     onLoadMore?: () => void;
     hasMore?: boolean;
+    isSwitchingSession?: boolean;
 }
 
 const AIChatBotContent = ({
@@ -24,6 +25,7 @@ const AIChatBotContent = ({
     stockId,
     onLoadMore,
     hasMore,
+    isSwitchingSession,
 }: AIChatBotContentProps) => {
     const styles = useAIChartBotStyles();
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -78,6 +80,20 @@ const AIChatBotContent = ({
     return (
         <>
             <Box sx={styles.messagesContainer}>
+                {isSwitchingSession && (
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            height: '100%',
+                            width: '100%',
+                        }}
+                    >
+                        <CircularProgress size={40} sx={{ color: '#00af8e' }} />
+                    </Box>
+                )}
+
                 {/* Sentinel for infinite scroll */}
                 {hasMore && (
                     <Box ref={observerTarget} sx={{ display: 'flex', justifyContent: 'center', p: 1, minHeight: '20px' }}>
@@ -87,7 +103,7 @@ const AIChatBotContent = ({
                     </Box>
                 )}
 
-                {messages.length === 0 && !isLoading && (
+                {messages.length === 0 && !isLoading && !isSwitchingSession && (
                     <Box
                         sx={{
                             display: 'flex',
@@ -148,7 +164,7 @@ const AIChatBotContent = ({
                         </Box>
                     </Box>
                 )}
-                {messages.map((msg, index) => (
+                {!isSwitchingSession && messages.map((msg, index) => (
                     <Box key={msg.id} ref={index === messages.length - 1 ? lastMessageRef : null}>
                         <AIChartBotMessage message={msg} stockId={stockId} />
                     </Box>

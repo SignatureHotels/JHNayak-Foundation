@@ -21,6 +21,7 @@ interface StockComment {
   platform?: string;
   similarity?: number;
   similarity_score?: number;
+  relevance_score?: number;
   [key: string]: any;
 }
 
@@ -47,7 +48,7 @@ const ThinkingText = () => {
 
 const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   const styles = useAIChartBotMessageStyles();
-  const { searchComments, downloadCsv, isSearching } = useStockComments();
+  const { searchCommentsV2, downloadCsv, isSearchingV2 } = useStockComments();
 
   // State for related comments
   const [showComments, setShowComments] = useState(false);
@@ -98,22 +99,30 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   }, [message.relatedComments, message.csvDownloadLink]);
 
   const handleShowRelatedComments = () => {
-    // Just toggle visibility. Data should be pre-fetching or fetched.
-    // If failed/not fetched, we could trigger fetch here again if needed, 
-    // but useEffect handles the primary flow.
-    // For robustness, if empty and not searching, we could try again.
-    if (!showComments && relatedComments.length === 0 && !isSearching) {
-      // Trigger manual fetch if pre-fetch failed or missed
+    // Just toggle visibility. Data should be fetched only when user clicks.
+    if (!showComments && relatedComments.length === 0 && !isSearchingV2) {
+      const chatDataFilename = message.chat_data_filename;
+
+      if (!chatDataFilename) {
+        console.warn('No chat_data_filename available for search-v2');
+        setShowComments(true);
+        return;
+      }
+
       const fetchCommentsManual = async () => {
         try {
-          const targetStockId = stockId || 1;
-          const response = await searchComments({ stockId: targetStockId, text: message.text, topK: 20 });
+          const response = await searchCommentsV2(chatDataFilename);
           if (response && response.results) {
-            setRelatedComments(response.results);
+            // Filter out comments with Unknown source as requested by user
+            const filteredResults = response.results.filter((c: StockComment) => {
+              const source = c.source_name || c.source || c.platform || 'Unknown';
+              return source.toLowerCase() !== 'unknown';
+            });
+            setRelatedComments(filteredResults);
             setCsvDownloadLink(response.csv_download_url);
           }
         } catch (err) {
-          console.error("Manual fetch error", err);
+          console.error("Manual fetch error (search-v2)", err);
         }
       };
       fetchCommentsManual();
@@ -346,7 +355,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
 
                 <Divider sx={{ mb: 1.5, borderColor: 'rgba(255, 255, 255, 0.1)' }} />
 
-                {isSearching ? (
+                {isSearchingV2 ? (
                   <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
                     <ThinkingText />
                   </Box>
@@ -370,7 +379,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                                 {comment.source_name || comment.platform || 'Unknown'}
                               </a>
                             </span>
-                            <span>Sim: {((comment.similarity_score || 0) * 100).toFixed(1)}%</span>
+                            <span>Sim: {((comment.similarity_score ?? comment.relevance_score ?? 0) * 100).toFixed(1)}%</span>
                           </Typography>
                         </Box>
                       ))}
@@ -417,7 +426,9 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                   </>
                 ) : (
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-                    No related comments found.
+                    {message.chat_data_filename
+                      ? "No related comments found for this query."
+                      : "Reference data not available for this session message."}
                   </Typography>
                 )}
               </Box>

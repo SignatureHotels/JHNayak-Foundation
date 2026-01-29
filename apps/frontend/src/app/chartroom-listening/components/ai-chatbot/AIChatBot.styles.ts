@@ -9,26 +9,21 @@ export const useAIChartBotStyles = () => {
 
   return {
     container: {
-      ...commonStyles.flexColumnGap(0),
+      display: 'flex',
+      flexDirection: 'column' as const,
       width: '100%',
-      height: theme.spacing(70), // Fixed height (approx 560px) to force inner scrolling
-      ...commonStyles.backgroundColor(themeColors.black),
+      height: theme.spacing(70),
+      backgroundColor: themeColors.black,
       padding: 0,
-      ...commonStyles.borderRadius(1.5),
+      borderRadius: theme.spacing(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       boxSizing: 'border-box' as const,
       overflow: 'hidden',
-      // Fix for FadeWrapper's inner Box blocking flex layout
-      '& > div': {
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'row', // Changed to row for Sidebar + Content layout
-      },
       [theme.breakpoints.down('lg')]: {
         height: theme.spacing(60),
       },
       [theme.breakpoints.down('md')]: {
-        height: 'auto', // Allow native behavior on mobile if needed, or fix it too
+        height: 'auto',
         minHeight: theme.spacing(50),
       },
     },
@@ -217,6 +212,35 @@ export const useAIChartBotStyles = () => {
         backgroundColor: '#B71C1C',
       },
     },
+    mainWrapper: {
+      display: 'flex',
+      flexDirection: 'row' as const,
+      height: '100%',
+      width: '100%',
+      overflow: 'hidden',
+      position: 'relative' as const,
+    },
+    loadingOverlay: {
+      position: 'absolute' as const,
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: alpha(themeColors.black, 0.4),
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 10,
+      backdropFilter: 'blur(2px)',
+    },
+    contentWrapper: {
+      flex: 1,
+      display: 'flex',
+      flexDirection: 'column' as const,
+      position: 'relative' as const,
+      minWidth: 0, // CRITICAL: Prevent flex item from overflowing parent
+      overflow: 'hidden',
+    },
   };
 };
 
@@ -273,19 +297,36 @@ export const useAIChartBotModalStyles = () => {
       maxHeight: '900px',
     },
     container: {
-      ...commonStyles.flexColumnGap(0),
+      display: 'flex',
+      flexDirection: 'column' as const,
       width: '100%',
       height: '100%',
-      ...commonStyles.backgroundColor(themeColors.black),
+      backgroundColor: themeColors.black,
       padding: 0,
-      ...commonStyles.borderRadius(1.5),
+      borderRadius: theme.spacing(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       overflow: 'hidden',
-      '& > div': {
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'row',
-      },
+    },
+    mainWrapper: {
+      display: 'flex',
+      flexDirection: 'row' as const,
+      height: '100%',
+      width: '100%',
+      overflow: 'hidden',
+      position: 'relative' as const,
+    },
+    loadingOverlay: {
+      position: 'absolute' as const,
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: alpha(themeColors.black, 0.4),
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 10,
+      backdropFilter: 'blur(2px)',
     },
     header: {
       position: 'relative' as const,

@@ -76,8 +76,10 @@ export const useResearchCopilotChat = (
                 role: 'assistant',
                 content: data.answer,
                 timestamp: new Date().toISOString(),
-                sources: data.sources,
+                sources: data.source_urls || data.sources,
+                main_source_urls: data.main_source_urls,
                 causality_analysis: data.causality_analysis,
+                chat_data_filename: data.chat_data_filename,
             };
             setMessages((prev) => [...prev, assistantMsg]);
 

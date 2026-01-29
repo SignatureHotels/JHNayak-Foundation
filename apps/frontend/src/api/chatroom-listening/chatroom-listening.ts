@@ -169,13 +169,21 @@ export const getChatroomStocksAlerts = async (
   apiClient: AxiosInstance,
   stockId: number,
   limit?: number,
-  offset?: number
+  offset?: number,
+  filters?: {
+    startDate?: string;
+    endDate?: string;
+    alertType?: string;
+  }
 ): Promise<PaginatedResponse<ChatroomStocksAlerts>> => {
+  const params: any = { limit, offset };
+  if (filters?.startDate) params.startDate = filters.startDate;
+  if (filters?.endDate) params.endDate = filters.endDate;
+  if (filters?.alertType) params.alertType = filters.alertType;
+
   const response = await apiClient.get<PaginatedResponse<ChatroomStocksAlerts>>(
     `/chatroom-listening/stocks-alerts/${stockId}`,
-    {
-      params: { limit, offset },
-    }
+    { params }
   );
   return response.data;
 };
@@ -326,6 +334,24 @@ export const searchStockComments = async (
       stock_id: stockId,
       text: text,
       top_k: topK
+    }
+  );
+  return response.data;
+};
+
+// Search stock comments V2 using filename
+export const searchStockCommentsV2 = async (
+  apiClient: AxiosInstance,
+  filename: string
+): Promise<{
+  total_found: number;
+  results: any[];
+  csv_download_url: string;
+}> => {
+  const response = await apiClient.post(
+    `/chatroom-listening/stock-comments/search-v2`,
+    {
+      filename: filename
     }
   );
   return response.data;

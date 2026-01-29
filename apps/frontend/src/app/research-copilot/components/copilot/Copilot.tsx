@@ -144,6 +144,29 @@ const Copilot = ({
         return fallback;
       };
 
+      // Robust extraction of chat_data_filename (Deep Recursive)
+      const findChatDataFilename = (obj: any): string | undefined => {
+        if (!obj || typeof obj !== 'object') return undefined;
+        if (obj.chat_data_filename && typeof obj.chat_data_filename === 'string') return obj.chat_data_filename;
+        if (Array.isArray(obj)) {
+          for (const item of obj) {
+            const found = findChatDataFilename(item);
+            if (found) return found;
+          }
+        } else {
+          for (const key in obj) {
+            if (Object.prototype.hasOwnProperty.call(obj, key)) {
+              const val = obj[key];
+              if (val && typeof val === 'object') {
+                const found = findChatDataFilename(val);
+                if (found) return found;
+              }
+            }
+          }
+        }
+        return undefined;
+      };
+
       sortedItems.forEach((originalItem: any) => {
         let conv = originalItem.conversation;
         if (typeof conv === 'string') {
@@ -169,13 +192,21 @@ const Copilot = ({
           }
 
           if (aText) {
+            // Find chat_data_filename from many possible locations
+            const chatDataFilename = findChatDataFilename(msgItem) ||
+              findChatDataFilename(msgItem.answer) ||
+              findChatDataFilename(msgItem.response) ||
+              findChatDataFilename(originalItem.metadata);
+
             loadedMessages.push({
               id: `${originalItem.chat_id || sessionId}-assistant-${idx}`,
               role: 'assistant',
               content: aText,
               timestamp: extractTimestamp(msgItem.answer || msgItem.response, originalItem.message_time),
               sources: msgItem.sources || msgItem.answer?.sources || msgItem.response?.sources || originalItem.metadata?.sources,
+              main_source_urls: msgItem.main_source_urls || msgItem.answer?.main_source_urls || originalItem.metadata?.main_source_urls,
               causality_analysis: msgItem.causality_analysis || msgItem.answer?.causality_analysis || msgItem.response?.causality_analysis || originalItem.metadata?.causality_analysis,
+              chat_data_filename: chatDataFilename
             });
           }
         };

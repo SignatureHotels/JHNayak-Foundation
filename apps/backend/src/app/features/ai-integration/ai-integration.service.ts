@@ -40,7 +40,16 @@ export class AiIntegrationService {
             );
             const duration = Date.now() - startTime;
             this.logger.log(`[ExternalAI] postGlobalChat completed in ${duration}ms`);
-            return data;
+
+            const responseData = data as any;
+            return {
+                answer: responseData.answer,
+                causality_analysis: responseData.causality_analysis,
+                source_urls: responseData.source_urls || responseData.sources,
+                main_source_urls: responseData.main_source_urls,
+                sentiment_analysis: responseData.sentiment_analysis,
+                chat_data_filename: responseData.chat_data_filename
+            };
         } catch (error: any) {
             const duration = Date.now() - startTime;
             this.logger.error(`Error in postGlobalChat after ${duration}ms: ${error.message}`, error.stack);
@@ -64,7 +73,16 @@ export class AiIntegrationService {
             );
             const duration = Date.now() - startTime;
             this.logger.log(`[ExternalAI] postStockChat completed in ${duration}ms`);
-            return data;
+
+            const responseData = data as any;
+            return {
+                answer: responseData.answer,
+                causality_analysis: responseData.causality_analysis,
+                source_urls: responseData.source_urls || responseData.sources,
+                main_source_urls: responseData.main_source_urls,
+                sentiment_analysis: responseData.sentiment_analysis,
+                chat_data_filename: responseData.chat_data_filename
+            };
         } catch (error: any) {
             const duration = Date.now() - startTime;
             this.logger.error(
@@ -96,7 +114,8 @@ export class AiIntegrationService {
                 causality_analysis: responseData.causality_analysis,
                 source_urls: responseData.source_urls || responseData.sources,
                 main_source_urls: responseData.main_source_urls,
-                sentiment_analysis: responseData.sentiment_analysis
+                sentiment_analysis: responseData.sentiment_analysis,
+                chat_data_filename: responseData.chat_data_filename
             };
 
             return data;

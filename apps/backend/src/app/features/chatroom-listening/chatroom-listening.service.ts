@@ -129,33 +129,69 @@ export class ChatroomListeningService {
   async getChatroomStocksAlerts(
     stockId: number,
     limit = 250,
-    offset = 0
+    offset = 0,
+    startDate?: string,
+    endDate?: string,
+    alertTypes?: string[]
   ): Promise<PaginatedResponse<ChatroomStocksAlerts>> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
+    // Default to 'CHATROOM' and 'NEWS' if no types specified
+    let typesToFilter: string[] = ['CHATROOM', 'NEWS'];
+    if (alertTypes && Array.isArray(alertTypes) && alertTypes.length > 0) {
+      typesToFilter = alertTypes;
+    }
+
+    console.log(`[ChatroomListening] Filtering alerts startDate: ${startDate}, endDate: ${endDate}, inputTypes: ${JSON.stringify(alertTypes)}, finalTypes: ${typesToFilter.join(', ')}`);
+
+    // Build WHERE conditions dynamically
+    const conditions = [sql`stock_id = ${stockId}`];
+
+    // Handle View-Specific Logic
+    // If user wants 'NEWS', we exclude 'Top Influencer' items which are technically news but conceptually alerts
+    // If user wants 'CHATROOM' (Alerts), we include 'Top Influencer' items
+
+    if (typesToFilter.length === 1 && typesToFilter.includes('NEWS')) {
+      // View: News Only -> Clean News (No Top Influencer)
+      conditions.push(sql`alert_type = 'NEWS' AND description NOT LIKE 'Top Influencer%'`);
+    } else if (typesToFilter.length === 1 && typesToFilter.includes('CHATROOM')) {
+      // View: Alerts Only -> Chatroom Alerts + Top Influencer News
+      conditions.push(sql`(alert_type = 'CHATROOM' OR (alert_type = 'NEWS' AND description LIKE 'Top Influencer%'))`);
+    } else {
+      // View: All (or mixed) -> Just regular filtering
+      // Safely construct IN clause
+      const inValues = typesToFilter.map(t => `'${t.replace(/'/g, "''")}'`).join(', ');
+      conditions.push(sql`alert_type IN (${sql.raw(inValues)})`);
+    }
+
+    if (startDate) {
+      console.log(`[ChatroomListening] Filtering alerts startDate: ${startDate}`);
+      conditions.push(sql`alert_date >= ${startDate}::timestamp`);
+    }
+
+    if (endDate) {
+      console.log(`[ChatroomListening] Filtering alerts endDate: ${endDate}`);
+      conditions.push(sql`alert_date <= ${endDate}::timestamp`);
+    }
+
+    const whereClause = sql.join(conditions, sql` AND `);
+
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<ChatroomStocksAlerts>`
         SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_ALERTS
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
       )} 
-        WHERE stock_id = ${stockId} AND alert_type = 'CHATROOM'
-        ORDER BY 
-          CASE 
-            WHEN severity = 'HIGH' THEN 1 
-            WHEN severity = 'MEDIUM' THEN 2 
-            WHEN severity = 'LOW' THEN 3 
-            ELSE 4 
-          END,
-          alert_date DESC, created_at DESC
+        WHERE ${whereClause}
+        ORDER BY alert_date DESC, created_at DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
       this.queryEngine.executeSql<{ count: string }>`
         SELECT COUNT(*) as count FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_ALERTS
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
       )} 
-        WHERE stock_id = ${stockId} AND alert_type = 'CHATROOM'
+        WHERE ${whereClause}
       `,
     ]);
 
@@ -478,6 +514,43 @@ export class ChatroomListeningService {
     } catch (error: any) {
       const duration = Date.now() - startTime;
       console.error('[ExternalAPI] Error in searchStockComments:', {
+        message: error.message,
+        status: error.response?.status,
+        duration: `${duration}ms`,
+        data: JSON.stringify(error.response?.data),
+        url: url
+      });
+      throw error;
+    }
+  }
+
+  async searchStockCommentsV2(filename: string): Promise<any> {
+    const baseUrl = process.env.CHATROOM_API_BASE_URL;
+    if (!baseUrl) {
+      console.error('CHATROOM_API_BASE_URL is not defined');
+      throw new Error('CHATROOM_API_BASE_URL is not defined');
+    }
+
+    const url = `${baseUrl}/stock-comments/search-v2`;
+
+    const startTime = Date.now();
+    try {
+      const response = await this.httpService.axiosRef.post(
+        url,
+        {
+          filename: filename
+        },
+        {
+          timeout: 300000,
+          headers: {
+            'ngrok-skip-browser-warning': 'true'
+          }
+        }
+      );
+      return response.data;
+    } catch (error: any) {
+      const duration = Date.now() - startTime;
+      console.error('[ExternalAPI] Error in searchStockCommentsV2:', {
         message: error.message,
         status: error.response?.status,
         duration: `${duration}ms`,

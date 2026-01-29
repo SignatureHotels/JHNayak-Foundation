@@ -106,8 +106,12 @@ export interface ChatRequestPayload {
 export interface ChatResponse {
     answer: string;
     sources?: string[];
+    source_urls?: string[];
+    main_source_urls?: string[];
     stock_id?: number;
     causality_analysis?: string;
+    chat_data_filename?: string;
+    sentiment_analysis?: any;
 }
 
 // Comment Type for Chatroom Listening Integration
@@ -123,6 +127,7 @@ export interface StockComment {
     platform?: string;
     similarity?: number;
     similarity_score?: number;
+    relevance_score?: number;
     [key: string]: any;
 }
 
@@ -132,9 +137,11 @@ export interface ChatMessage {
     content: string;
     timestamp: string;
     sources?: string[];
+    main_source_urls?: string[];
     relatedComments?: StockComment[];
     csvDownloadLink?: string;
     causality_analysis?: string;
+    chat_data_filename?: string;
 }
 
 export interface StockCopilotChatHistory extends Record<string, any> {

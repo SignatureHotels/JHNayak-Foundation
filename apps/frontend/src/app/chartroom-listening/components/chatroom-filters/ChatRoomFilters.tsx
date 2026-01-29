@@ -23,6 +23,7 @@ interface ChartRoomFiltersProps {
   onFiltersChange?: (filters: ChatRoomFilterState) => void;
   stockId: number;
   startDate?: string;
+  externalSearchQuery?: string;
 }
 
 import { useStockMetadata } from '../../../../api-hooks/chatroom-listening/useStockMetadata';
@@ -31,6 +32,7 @@ const ChartRoomFilters = ({
   onFiltersChange,
   stockId,
   startDate,
+  externalSearchQuery,
 }: ChartRoomFiltersProps) => {
   const styles = useChartRoomFiltersStyles();
   /* eslint-enable react-hooks/exhaustive-deps */
@@ -103,6 +105,14 @@ const ChartRoomFilters = ({
       hasInitialized.current = true;
     }
   }, [chatRoomOptions]);
+
+  // NEW: Sync internal search state with externalSearchQuery
+  useEffect(() => {
+    if (externalSearchQuery !== undefined) {
+      setSearchValue(externalSearchQuery);
+      setAppliedSearch(externalSearchQuery);
+    }
+  }, [externalSearchQuery]);
 
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {

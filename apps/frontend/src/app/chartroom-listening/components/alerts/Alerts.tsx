@@ -1,24 +1,32 @@
-import { useMemo, useRef } from 'react';
+import { useRef, useMemo, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useSearchParams } from 'react-router';
-import { isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { CardLayout } from '../../../../components/card-layout';
 import AlertsHeader from './AlertsHeader';
 import AlertsCard from './AlertsCard';
 import { useAlertsStyles } from './Alerts.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
-import { useChatroomStocksAlerts } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
-import { getTimeRange } from '../../utils/dateFilters';
+import { useChatroomStocksAlerts, AlertsViewType } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
 
 interface AlertsProps {
   timeFilter: string;
   customDateRange?: { start: Date | null; end: Date | null };
+  onInfluencerClick?: (name: string) => void;
+  selectedAlertId?: number | null;
+  onAlertSelect?: (id: number | null) => void;
 }
 
-const Alerts = ({ timeFilter, customDateRange }: AlertsProps) => {
+const Alerts = ({
+  timeFilter,
+  customDateRange,
+  onInfluencerClick,
+  selectedAlertId,
+  onAlertSelect
+}: AlertsProps) => {
   const styles = useAlertsStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
+  const [selectedView, setSelectedView] = useState<AlertsViewType>('news'); // Default to 'news' as requested
 
   // Fetch portfolio stocks to get stockId from ticker
   const { data: portfolioStocks } = usePortfolioStocksDetails(1);
@@ -34,44 +42,18 @@ const Alerts = ({ timeFilter, customDateRange }: AlertsProps) => {
     return stock?.stock_id ?? 1; // Default to 1 if stock not found
   }, [ticker, portfolioStocks]);
 
-  // Fetch alerts with infinite query
+  // Fetch alerts with infinite query - Pass filters to hook
   const {
     data: alerts = [],
-    total: _totalAlertsCount, // Prepend underscore to indicate unused
+    total: _totalAlertsCount,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
     isInitialLoading
-  } = useChatroomStocksAlerts(stockId);
+  } = useChatroomStocksAlerts(stockId, 100, true, timeFilter, customDateRange, selectedView);
 
-  // Filter and sort alerts by date in descending order (most recent first)
-  const filteredAndSortedAlerts = useMemo(() => {
-    let start: Date;
-    let end: Date;
-
-    if (timeFilter === 'custom' && customDateRange?.start && customDateRange?.end) {
-      start = startOfDay(customDateRange.start);
-      end = endOfDay(customDateRange.end);
-    } else {
-      const range = getTimeRange(timeFilter);
-      start = new Date(range.startDate);
-      end = new Date(range.endDate);
-    }
-
-    return [...alerts]
-      .filter((alert) => {
-        if (!alert.alert_date) return false;
-        const alertDate = new Date(alert.alert_date);
-        return isWithinInterval(alertDate, { start, end });
-      })
-      .sort((a, b) => {
-        const dateA = a.alert_date ? new Date(a.alert_date).getTime() : 0;
-        const dateB = b.alert_date ? new Date(b.alert_date).getTime() : 0;
-        return dateB - dateA;
-      });
-  }, [alerts, timeFilter, customDateRange]);
-
-  const totalFilteredAlerts = filteredAndSortedAlerts.length;
+  // Alerts are now already filtered by the backend
+  const filteredAndSortedAlerts = alerts;
 
   const scrollFetchTriggeredRef = useRef(false);
 
@@ -95,7 +77,11 @@ const Alerts = ({ timeFilter, customDateRange }: AlertsProps) => {
 
   return (
     <CardLayout variant="black" sx={styles.container}>
-      <AlertsHeader totalAlerts={totalFilteredAlerts} />
+      <AlertsHeader
+        totalAlerts={_totalAlertsCount}
+        selectedView={selectedView}
+        onViewChange={setSelectedView}
+      />
 
       <Box sx={styles.alertsContainer} onScroll={handleScroll}>
         {isInitialLoading ? (
@@ -105,7 +91,13 @@ const Alerts = ({ timeFilter, customDateRange }: AlertsProps) => {
         ) : (
           <>
             {filteredAndSortedAlerts.map((alert) => (
-              <AlertsCard key={alert.alert_id} alert={alert} />
+              <AlertsCard
+                key={alert.alert_id}
+                alert={alert}
+                onInfluencerClick={onInfluencerClick}
+                isSelected={alert.alert_id === selectedAlertId}
+                onClick={() => onAlertSelect && onAlertSelect(alert.alert_id ?? null)}
+              />
             ))}
             {isFetchingNextPage && (
               <Box sx={{ p: 2, textAlign: 'center' }}>

@@ -97,10 +97,40 @@ export const useAlertsHeaderStyles = () => {
       width: theme.spacing(2.5),
       height: theme.spacing(2.5),
     },
+    headerTitleContainer: {
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
+      cursor: 'pointer',
+    },
     headerTitle: {
       color: themeColors.white,
-      // fontSize and fontWeight handled by Typography variant="body2"
+      fontWeight: 600,
       lineHeight: 1.5,
+    },
+    dropdownIcon: {
+      display: 'flex',
+      alignItems: 'center',
+    },
+    menuPaper: {
+      backgroundColor: themeColors.black,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      marginTop: theme.spacing(0.5),
+      '& .MuiMenuItem-root': {
+        fontSize: '0.875rem',
+        padding: theme.spacing(1, 2),
+        color: COMPONENT_COLORS.TEXT_WHITE_70,
+        '&:hover': {
+          backgroundColor: 'rgba(255, 255, 255, 0.05)',
+          color: themeColors.white,
+        },
+        '&.Mui-selected': {
+          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+          color: themeColors.white,
+          '&:hover': {
+            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+          },
+        },
+      },
     },
     headerRight: {
       ...commonStyles.flexRowGap(1),
@@ -127,6 +157,12 @@ export const useAlertsCardStyles = () => {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignStart,
       padding: theme.spacing(1.5, 2),
+      borderLeft: '4px solid transparent', // Default transparent border
+      transition: 'all 0.2s ease',
+    },
+    selectedAlertItem: {
+      borderLeft: `4px solid ${themeColors.green}`,
+      backgroundColor: 'rgba(255, 255, 255, 0.05)',
     },
     alertIconCircle: {
       ...commonStyles.flexAlignCenter,

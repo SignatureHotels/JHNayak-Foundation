@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
+import { Box, CircularProgress } from '@mui/material';
 import { useSearchParams } from 'react-router';
 import { v4 as uuidv4 } from 'uuid';
-import { CardLayout } from '../../../../components/card-layout';
 import AIChartBotHeader from './AIChatBotHeader';
 import { useAIChartBotStyles } from './AIChatBot.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
@@ -41,9 +41,11 @@ const AIChartBot = () => {
   const ticker = searchParams.get('ticker') || '';
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSwitchingSession, setIsSwitchingSession] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | undefined>(undefined);
   const [pageLimit, setPageLimit] = useState(SESSION_PAGE_SIZE);
+
 
   // Fetch portfolio stocks to get stockId from ticker
   const { data: portfolioStocks } = usePortfolioStocksDetails(1);
@@ -80,6 +82,34 @@ const AIChartBot = () => {
 
   // Helper to parse history items into messages
   const parseHistoryItems = (items: ChatroomAiChatInteractions[]) => {
+    // Robust extraction of chat_data_filename helper (Deep Recursive)
+    const findChatDataFilename = (obj: any): string | undefined => {
+      if (!obj || typeof obj !== 'object') return undefined;
+
+      // 1. Direct check
+      if (obj.chat_data_filename && typeof obj.chat_data_filename === 'string') {
+        return obj.chat_data_filename;
+      }
+
+      // 2. Deep search through all keys (including arrays)
+      if (Array.isArray(obj)) {
+        for (const item of obj) {
+          const found = findChatDataFilename(item);
+          if (found) return found;
+        }
+      } else {
+        for (const key in obj) {
+          if (Object.prototype.hasOwnProperty.call(obj, key)) {
+            const val = obj[key];
+            if (val && typeof val === 'object') {
+              const found = findChatDataFilename(val);
+              if (found) return found;
+            }
+          }
+        }
+      }
+      return undefined;
+    };
     // Convert session history items to chronological chat messages (Oldest First)
     // We reverse items first (which is DESC) to be ASC
     const sortedHistory = [...items].reverse();
@@ -113,7 +143,11 @@ const AIChartBot = () => {
           console.warn('Failed to parse metadata string', e);
           metadata = {};
         }
+      } else if (metadata && typeof metadata !== 'object') {
+        // Handle cases where it might be some other raw format
+        metadata = {};
       }
+
       const metadataObj = metadata as any;
       let causalityAnalysis = metadataObj?.causality_analysis;
 
@@ -184,6 +218,8 @@ const AIChartBot = () => {
         });
       }
 
+      const chatDataFilename = findChatDataFilename(metadataObj) || findChatDataFilename(conv);
+
       // Add AI Message
       msgs.push({
         id: `hist-ai-${item.chat_id}`,
@@ -191,7 +227,8 @@ const AIChartBot = () => {
         sender: 'ai',
         timestamp: timestamp,
         causality_analysis: causalityAnalysis,
-        sources: metadataObj?.source_urls || metadataObj?.sources
+        sources: metadataObj?.source_urls || metadataObj?.sources,
+        chat_data_filename: chatDataFilename
       });
 
       return msgs;
@@ -203,6 +240,7 @@ const AIChartBot = () => {
     if (activeSessionId && sessionData?.data) {
       const parsed = parseHistoryItems(sessionData.data);
       setMessages(parsed);
+      setIsSwitchingSession(false);
     }
   }, [activeSessionId, sessionData]);
 
@@ -253,7 +291,8 @@ const AIChartBot = () => {
         if (typeof meta === 'string') {
           try { meta = JSON.parse(meta); } catch { }
         }
-        chatHeading = (meta as any)?.chat_heading?.text || '';
+        // Handle both nested .text and direct string versions
+        chatHeading = (meta as any)?.chat_heading?.text || (meta as any)?.chat_heading || '';
       }
 
       const displayItem: ChatroomAiChatInteractions = {
@@ -324,7 +363,12 @@ const AIChartBot = () => {
       };
 
       // Append optimistic result
-      setMessages((prev) => [...prev, aiMessage]);
+      const finalAiMessage: ChatMessage = {
+        ...aiMessage,
+        chat_data_filename: (sentimentResponse as any)?.chat_data_filename
+      };
+
+      setMessages((prev) => [...prev, finalAiMessage]);
 
       // Refresh Data
       if (refetchSession) refetchSession();
@@ -351,6 +395,7 @@ const AIChartBot = () => {
     if (selectedSessionId === activeSessionId) return;
 
     // Switch session
+    setIsSwitchingSession(true);
     setActiveSessionId(selectedSessionId);
     setPageLimit(SESSION_PAGE_SIZE); // Reset pagination
     setMessages([]); // Clear while loading
@@ -372,32 +417,41 @@ const AIChartBot = () => {
 
   return (
     <>
-      <CardLayout variant="black" sx={styles.container}>
-        <AIChatBotHistorySidebar
-          history={uniqueSessions}
-          onSelect={handleHistorySelect}
-          currentId={activeSessionId}
-          onNewChat={handleNewChat}
-        />
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <AIChartBotHeader onFullscreenClick={() => setIsFullscreen(true)} />
-          <AIChatBotContent
-            messages={messages}
-            isLoading={isLoading}
-            onSend={handleSend}
-            ticker={ticker}
-            stockId={stockId}
-            onLoadMore={handleLoadMore}
-            hasMore={hasMoreMessages}
+      <Box sx={styles.container}>
+        <Box sx={styles.mainWrapper}>
+          <AIChatBotHistorySidebar
+            history={uniqueSessions}
+            onSelect={handleHistorySelect}
+            currentId={activeSessionId}
+            onNewChat={handleNewChat}
           />
-        </div>
-      </CardLayout>
+          <Box sx={styles.contentWrapper}>
+            <AIChartBotHeader onFullscreenClick={() => setIsFullscreen(true)} />
+            <AIChatBotContent
+              messages={messages}
+              isLoading={isLoading}
+              isSwitchingSession={isSwitchingSession}
+              onSend={handleSend}
+              ticker={ticker}
+              stockId={stockId}
+              onLoadMore={handleLoadMore}
+              hasMore={hasMoreMessages}
+            />
+            {isSwitchingSession && (
+              <Box sx={styles.loadingOverlay}>
+                <CircularProgress size={40} sx={{ color: '#00af8e' }} />
+              </Box>
+            )}
+          </Box>
+        </Box>
+      </Box>
 
       <AIChatBotModal
         open={isFullscreen}
         onClose={() => setIsFullscreen(false)}
         messages={messages}
         isLoading={isLoading}
+        isSwitchingSession={isSwitchingSession}
         onSend={handleSend}
         ticker={ticker}
         stockId={stockId}
@@ -408,6 +462,6 @@ const AIChartBot = () => {
       />
     </>
   );
-};
+}
 
 export default AIChartBot;
