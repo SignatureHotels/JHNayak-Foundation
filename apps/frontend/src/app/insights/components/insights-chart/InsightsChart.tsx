@@ -143,7 +143,23 @@ const InsightsChart = ({
     const allPoints =
       timeframe === 'today'
         ? realtimeBySymbol
-          ? transformRealtimeToChart(realtimeBySymbol, metadata, 0)
+          ? (() => {
+            // Optimization: Pre-filter raw data to only include today's points BEFORE transformation
+            const startOfToday = startOfDay(new Date());
+            const filteredRawData: typeof realtimeBySymbol = {}; // Use same type structure
+
+            Object.entries(realtimeBySymbol).forEach(([ticker, records]) => {
+              // Ensure records is an array before filtering
+              if (Array.isArray(records)) {
+                filteredRawData[ticker] = records.filter(r => {
+                  const rDate = new Date(r.date.replace(' ', 'T'));
+                  return rDate >= startOfToday;
+                });
+              }
+            });
+
+            return transformRealtimeToChart(filteredRawData, metadata, 0);
+          })()
           : []
         : transformHistoricalEodToChart(historicalData, metadata, startDate);
 
@@ -266,7 +282,7 @@ const InsightsChart = ({
           .map((p) => [p.time.getTime(), p.stock]),
       yAxisIndex: 0,
       symbol: 'none',
-      smooth: true,
+      smooth: 0.35,
       animation: true,
       animationDuration: 1000,
       animationEasing: 'cubicOut',

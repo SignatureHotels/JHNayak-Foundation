@@ -344,7 +344,7 @@ export class InsightsService {
       // Calculate date range for the last 48 hours to optimize fetch size
       // FMP accepts YYYY-MM-DD
       const now = new Date();
-      const twoDaysAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+      const twoDaysAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
       const to = now.toISOString().split('T')[0];
       const from = twoDaysAgo.toISOString().split('T')[0];
 
