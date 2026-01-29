@@ -52,10 +52,10 @@ export const useSentimentChartData = ({
     const isToday = timeFilter === 'today';
 
     const eodDaysLookup: Record<string, number> = {
-        'last-week': 7,
-        'last-month': 30,
-        'last-3-months': 90,
-        'last-6-months': 180,
+        'last-week': 14,
+        'last-month': 60,
+        'last-3-months': 120,
+        'last-6-months': 220,
     };
 
     // Check if the current range includes "Today"
@@ -215,6 +215,29 @@ export const useSentimentChartData = ({
         const startDateObj = new Date(startDate);
         const endDateObj = new Date(endDate);
 
+        // Capture the last known price BEFORE the start date to initialize the line
+        let initialPrice: number | null = null;
+        if (priceDataToUse.length > 0) {
+            // Sort just to be safe, though usually sorted by API
+            const sortedParams = [...priceDataToUse].sort((a, b) => {
+                const tA = a.captured_at ? new Date(a.captured_at).getTime() : 0;
+                const tB = b.captured_at ? new Date(b.captured_at).getTime() : 0;
+                return tA - tB;
+            });
+
+            // Find last price strictly before startDateObj
+            const prevData = sortedParams.filter(item => {
+                if (!item.captured_at || item.price_usd === null) return false;
+                const d = new Date(item.captured_at);
+                return d < startDateObj;
+            });
+
+            if (prevData.length > 0) {
+                const last = prevData[prevData.length - 1];
+                initialPrice = typeof last.price_usd === 'string' ? parseFloat(last.price_usd) : (last.price_usd || null);
+            }
+        }
+
         let sourceData: any[] = [];
         // let useSource = 'none';
 
@@ -329,7 +352,23 @@ export const useSentimentChartData = ({
             }
         };
 
+        // Initialize dataMap with all buckets to ensure continuous timeline (Gap Filling)
         const bucketSize = getBucketSize();
+
+        let iterTime = startDateObj.getTime();
+        const endTime = endDateObj.getTime();
+
+        // Align iterTime to the first bucket
+        iterTime = Math.floor(iterTime / bucketSize) * bucketSize;
+
+        while (iterTime <= endTime + bucketSize) { // Add one buffer bucket to ensure end coverage
+            const timestamp = new Date(iterTime).toISOString();
+            if (!dataMap.has(timestamp)) {
+                dataMap.set(timestamp, { timestamp });
+            }
+            iterTime += bucketSize;
+        }
+
         const aggregatedSentimentMap = new Map<number, { sum: number; count: number; timestamp: string; label: string; totalMessages: number }>();
 
         // Relaxed filter for counting purposes - we want to count aggregated messages even if sentiment is null?
@@ -382,27 +421,44 @@ export const useSentimentChartData = ({
 
         aggregatedSentiment.forEach((item: StocksSentimentAnalysis) => {
             if (!item.analyzed_at) return;
+            // Align sentiment timestamp to bucket as well to match pre-filled map
+            const time = new Date(item.analyzed_at).getTime();
+            // Just use the timestamp from the bucket logic which is already aligned
             const timestamp = item.analyzed_at;
+
             const existing = dataMap.get(timestamp);
             if (existing) {
                 existing.sentiment = item;
             } else {
+                // Should exist due to pre-fill, but safety check
                 dataMap.set(timestamp, { timestamp, sentiment: item });
             }
         });
 
         validPrice.forEach((item: PriceRow) => {
             if (!item.captured_at) return;
+            // For price, we might need to snap to bucket if we want perfect alignment
+            // But for now, let's try direct map. If EOD matches bucket (midnight), it works.
             const timestamp = item.captured_at;
-            const existing = dataMap.get(timestamp);
-            if (existing) {
-                existing.price = item;
+            let targetEntry = dataMap.get(timestamp);
+
+            // Logic: If exact timestamp not found, try to find the bucket it belongs to (for RT data mixing with buckets)
+            if (!targetEntry) {
+                const time = new Date(timestamp).getTime();
+                const bucketTime = Math.floor(time / bucketSize) * bucketSize;
+                const bucketTimestamp = new Date(bucketTime).toISOString();
+                targetEntry = dataMap.get(bucketTimestamp);
+            }
+
+            if (targetEntry) {
+                targetEntry.price = item;
             } else {
+                // If distinct point needed (e.g. today Realtime), just add it
                 dataMap.set(timestamp, { timestamp, price: item });
             }
         });
 
-        return Array.from(dataMap.values())
+        const sortedData = Array.from(dataMap.values())
             .map((data) => {
                 let sentimentScore: number | null = null;
                 if (data.sentiment?.sentiment_score !== undefined && data.sentiment.sentiment_score !== null) {
@@ -441,6 +497,18 @@ export const useSentimentChartData = ({
                 };
             })
             .sort((a, b) => a.time.getTime() - b.time.getTime());
+
+        // Forward Fill Price Logic
+        let lastKnownPrice: number | null = initialPrice;
+        return sortedData.map(d => {
+            if (d.stockPrice !== null && d.stockPrice !== undefined) {
+                lastKnownPrice = d.stockPrice;
+            } else if (lastKnownPrice !== null) {
+                // Forward fill: Use last known price for missing data points to create horizontal line
+                return { ...d, stockPrice: lastKnownPrice };
+            }
+            return d;
+        });
     }, [
         stockId,
         priceDataToUse,

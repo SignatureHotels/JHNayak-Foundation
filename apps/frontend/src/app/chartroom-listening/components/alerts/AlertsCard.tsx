@@ -130,15 +130,17 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
         />
       </Box>
       <Box sx={styles.alertContent}>
-        <Typography
-          variant="caption"
-          sx={{
-            ...styles.alertSeverity,
-            color: severityColor,
-          }}
-        >
-          {severityText}
-        </Typography>
+        {alert.alert_type !== 'NEWS' && (
+          <Typography
+            variant="caption"
+            sx={{
+              ...styles.alertSeverity,
+              color: severityColor,
+            }}
+          >
+            {severityText}
+          </Typography>
+        )}
         <Typography variant="body2" sx={styles.alertMessage}>
           {alertMessage}
         </Typography>

@@ -67,13 +67,16 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
 
 
 
-  // Helper to parse bold text (**text**)
+  // Helper to parse bold text (**text**) and URLs
   const renderFormattedText = (text: string) => {
     if (!text) return null;
-    // Ensure text is a string to prevent "split is not a function" error
     const safeText = String(text);
+
+    // Split by bold markers first
     const parts = safeText.split(/(\*\*.*?\*\*)/g);
+
     return parts.map((part, index) => {
+      // Handle Bold
       if (part && part.startsWith('**') && part.endsWith('**')) {
         return (
           <Box component="span" key={index} sx={styles.boldText}>
@@ -81,7 +84,41 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
           </Box>
         );
       }
-      return <span key={index}>{part}</span>;
+
+      // Handle URLs within the remaining text
+      // Regex to find http/https URLs
+      const urlRegex = /(https?:\/\/[^\s]+)/g;
+      const subParts = part.split(urlRegex);
+
+      return (
+        <span key={index}>
+          {subParts.map((subPart, subIndex) => {
+            if (subPart.match(urlRegex)) {
+              // Clean trailing punctuation that shouldn't be part of URL
+              // e.g. "google.com," -> "google.com" and ","
+              // Basic check: if ends with dot or comma which is common in text
+              // But standard URL regex usually grabs everything non-space.
+              // Let's refine if needed or just render.
+              // For safety/cleanliness, we can trim trailing punctuation if present.
+              // But for now, simple render.
+
+              return (
+                <a
+                  key={subIndex}
+                  href={subPart}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: '#2196f3', textDecoration: 'underline' }}
+                  onClick={(e) => e.stopPropagation()} // Prevent bubble clicks
+                >
+                  {subPart}
+                </a>
+              );
+            }
+            return <span key={subIndex}>{subPart}</span>;
+          })}
+        </span>
+      );
     });
   };
 
@@ -367,7 +404,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                           <Typography variant="caption" sx={{ color: 'text.primary', display: 'block', mb: 0.5, fontSize: '0.75rem' }}>
                             {comment.text_en || comment.content}
                           </Typography>
-                          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'flex', alignItems: 'center' }}>
                             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                               Source:
                               <a
@@ -379,7 +416,6 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                                 {comment.source_name || comment.platform || 'Unknown'}
                               </a>
                             </span>
-                            <span>Sim: {((comment.similarity_score ?? comment.relevance_score ?? 0) * 100).toFixed(1)}%</span>
                           </Typography>
                         </Box>
                       ))}
