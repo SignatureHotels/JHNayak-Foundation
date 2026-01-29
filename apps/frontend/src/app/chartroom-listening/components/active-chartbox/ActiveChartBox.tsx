@@ -47,6 +47,7 @@ interface ActiveChartBoxProps {
   timeFilter: string;
   overrideMessages?: ChatroomStocksChatSentiments[] | null;
   onClearOverrideMessages?: () => void;
+  onFiltersChange?: (filters: any) => void;
 }
 
 const ActiveChartBox = ({
@@ -62,7 +63,8 @@ const ActiveChartBox = ({
   onDateRangeChange,
   timeFilter,
   overrideMessages,
-  onClearOverrideMessages
+  onClearOverrideMessages,
+  onFiltersChange,
 }: ActiveChartBoxProps) => {
   const styles = useActiveChartBoxStyles();
 
@@ -327,36 +329,55 @@ const ActiveChartBox = ({
     setDateModalOpen(false);
   };
 
+  const handleClearSearch = useCallback(() => {
+    if (onFiltersChange && activeFilters) {
+      onFiltersChange({
+        ...activeFilters,
+        searchQuery: '',
+      });
+    }
+  }, [onFiltersChange, activeFilters]);
+
   const calculatedTotal = useMemo(() => {
-    // If no filter, show newsChatTotal. 
-    const isAnyFilterActive = !!(barFilterDate || barFilterType || filter ||
+    // If override messages (Word Cloud) are active, use their count
+    if (overrideMessages && overrideMessages.length > 0) {
+      return overrideMessages.length;
+    }
+
+    // If client-side search or tags are active, use the filtered messages count
+    if (activeFilters?.searchQuery || (activeFilters?.searchTags && activeFilters.searchTags.length > 0)) {
+      return displayedMessages.length;
+    }
+
+    // If a manual client-side filter (dropdown) is active (except 'date' which is partially server-side handled via dateRange),
+    // use the displayed count.
+    if (filter && filter !== 'date') {
+      return displayedMessages.length;
+    }
+
+    // If specific bar (date) is selected from chart, use the filtered messages count directly
+    if (barFilterDate) {
+      return displayedMessages.length;
+    }
+
+    // Check if any category filters are active (Country, Platform, etc.)
+    const isAnyCategoryFilterActive = !!(
       timeFilter ||
       (dateRange.start && dateRange.end) ||
       (activeFilters && (
         activeFilters.countries.length > 0 ||
         activeFilters.platforms.length > 0 ||
         activeFilters.chatRooms.length > 0 ||
-        activeFilters.influencers.length > 0 ||
-        activeFilters.searchQuery ||
-        (activeFilters.searchTags && activeFilters.searchTags.length > 0)
-      )));
+        activeFilters.influencers.length > 0
+      ))
+    );
 
-    if (!isAnyFilterActive) return newsChatTotal;
+    if (!isAnyCategoryFilterActive) return newsChatTotal;
 
-    // If override messages (Word Cloud) are active, use their count
-    if (overrideMessages && overrideMessages.length > 0) {
-      return overrideMessages.length;
-    }
-
-    // If specific bar (date) is selected, use the filtered messages count directly
-    if (barFilterDate) {
-      return displayedMessages.length;
-    }
-
-    // For other filters (Date range, Platform), use the sum from stats API
+    // For server-supported filters (Date range, Platform, etc.), use the sum from stats API
     if (!filteredApiData || !filteredApiData.date_results) return 0;
     return filteredApiData.date_results.reduce((acc, curr) => acc + (curr.total_messages || 0), 0);
-  }, [filteredApiData, newsChatTotal, barFilterDate, barFilterType, filter, activeFilters, displayedMessages.length, timeFilter, dateRange]);
+  }, [filteredApiData, newsChatTotal, barFilterDate, filter, activeFilters, displayedMessages.length, timeFilter, dateRange, overrideMessages]);
 
   const isLoadingFinal = isInitialLoading || (isFilteredLoading && displayedMessages.length === 0);
 
@@ -395,6 +416,8 @@ const ActiveChartBox = ({
         onClearBarFilter={onClearBarFilter}
         isOverrideActive={!!(overrideMessages && overrideMessages.length > 0)}
         onClearOverrideMessages={onClearOverrideMessages}
+        isSearchActive={!!activeFilters?.searchQuery}
+        onClearSearch={handleClearSearch}
         onFullscreen={() => setFullscreenModalOpen(true)}
       />
 
@@ -523,6 +546,7 @@ const ActiveChartBox = ({
         isOpen={isFullscreenModalOpen}
         onClose={() => setFullscreenModalOpen(false)}
         messages={displayedMessages}
+        initialSearchQuery={activeFilters?.searchQuery}
         isLoading={isLoadingFinal}
         onSelectFilter={handleFilterSelect}
         totalComments={calculatedTotal}

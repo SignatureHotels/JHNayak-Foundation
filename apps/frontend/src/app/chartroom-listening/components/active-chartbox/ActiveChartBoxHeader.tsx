@@ -14,6 +14,8 @@ interface ActiveChartBoxHeaderProps {
   onClearBarFilter?: () => void;
   isOverrideActive?: boolean;
   onClearOverrideMessages?: () => void;
+  isSearchActive?: boolean;
+  onClearSearch?: () => void;
   onFullscreen?: () => void;
   isModal?: boolean;
 }
@@ -26,6 +28,8 @@ const ActiveChartBoxHeader = ({
   onClearBarFilter,
   isOverrideActive = false,
   onClearOverrideMessages,
+  isSearchActive = false,
+  onClearSearch,
   onFullscreen,
   isModal = false
 }: ActiveChartBoxHeaderProps) => {
@@ -55,9 +59,11 @@ const ActiveChartBoxHeader = ({
     handleClose();
   };
 
-  const showClearButton = (isBarFilterActive && onClearBarFilter) || (isOverrideActive && onClearOverrideMessages);
+  const showClearButton = (isBarFilterActive && onClearBarFilter) || (isOverrideActive && onClearOverrideMessages) || (isSearchActive && onClearSearch);
   const handleClear = () => {
-    if (isOverrideActive && onClearOverrideMessages) {
+    if (isSearchActive && onClearSearch) {
+      onClearSearch();
+    } else if (isOverrideActive && onClearOverrideMessages) {
       onClearOverrideMessages();
     } else if (isBarFilterActive && onClearBarFilter) {
       onClearBarFilter();
@@ -110,6 +116,7 @@ const ActiveChartBoxHeader = ({
             fontSize: isModal ? '0.9rem' : '0.75rem',
             fontWeight: isModal ? 500 : 500,
             padding: isModal ? theme.spacing(0.5, 1) : theme.spacing(0.4, 0.8),
+            marginLeft: 'auto',
           }}
           aria-haspopup="true"
           aria-expanded={open ? 'true' : undefined}

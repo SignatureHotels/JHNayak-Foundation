@@ -1,21 +1,25 @@
 import { useMemo } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, Tooltip } from '@mui/material';
 import { format } from 'date-fns';
 import Icon from '@mdi/react';
+import { mdiNewspaperVariantOutline } from '@mdi/js';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { ChatroomStocksAlerts } from '@ef-workspace/shared-utility';
 import { useAlertsCardStyles } from './Alerts.styles';
 
 interface AlertsCardProps {
-  alert: ChatroomStocksAlerts;
+  alert: ChatroomStocksAlerts & { url?: string };
+  onInfluencerClick?: (name: string) => void;
+  isSelected?: boolean;
+  onClick?: () => void;
 }
 
 // Determine icon type based on alert_type or severity
 const getIconType = (
   alertType?: string,
   severity?: string
-): 'exclamation' | 'trending' => {
+): 'exclamation' | 'trending' | 'news' => {
   const type = (alertType || '').toLowerCase();
   const sev = (severity || '').toLowerCase();
 
@@ -31,25 +35,59 @@ const getIconType = (
     return 'exclamation';
   }
 
+  if (type === 'news') {
+    return 'news';
+  }
+
   // Default to trending for other alerts
   return 'trending';
 };
 
-const AlertsCard = ({ alert }: AlertsCardProps) => {
+const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCardProps) => {
   const styles = useAlertsCardStyles();
 
   const iconType = useMemo(() => {
     return getIconType(alert.alert_type, alert.severity);
   }, [alert.alert_type, alert.severity]);
 
-  const getIconPath = (type: 'exclamation' | 'trending') => {
-    return type === 'exclamation'
-      ? COMPONENT_ICONS.ALERT
-      : COMPONENT_ICONS.TRENDING_UP;
+  const getIconPath = (type: 'exclamation' | 'trending' | 'news') => {
+    if (type === 'exclamation') return COMPONENT_ICONS.ALERT;
+    if (type === 'news') return mdiNewspaperVariantOutline;
+    return COMPONENT_ICONS.TRENDING_UP;
   };
 
   // Use description from API, fallback to empty string
   const alertMessage = alert.description || '';
+
+  // Detect Top Influencer alerts and extract name
+  const influencerMatch = useMemo(() => {
+    if (!alertMessage.startsWith('Top Influencer')) return null;
+    const match = alertMessage.match(/^Top Influencer '(.+?)'/);
+    if (match) {
+      // Return name, stripping trailing dot if present
+      return match[1].replace(/\.$/, '');
+    }
+    return null;
+  }, [alertMessage]);
+
+  /* isClickable is used for cursor style */
+  const isClickable = !!(alert.url || (influencerMatch && onInfluencerClick));
+
+  const handleClick = (e: React.MouseEvent) => {
+    // Only select if it's an influencer alert
+    if (influencerMatch && onClick) {
+      onClick();
+    }
+
+    if (influencerMatch && onInfluencerClick) {
+      // If it's a link (news), let the default behavior (opening link) happen unless we want to override.
+      // For Top Influencer, we usually don't have a URL, so we trigger the callback.
+      if (!alert.url) {
+        e.preventDefault();
+        onInfluencerClick(influencerMatch);
+      }
+    }
+  };
 
   // Determine severity color
   const getSeverityColor = (severity?: string) => {
@@ -63,8 +101,27 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
   const severityColor = getSeverityColor(alert.severity);
   const severityText = alert.severity || 'Medium'; // Default to Medium if missing
 
-  return (
-    <Box sx={styles.alertItem}>
+  const cardContent = (
+    <Box
+      component={alert.url ? 'a' : 'div'}
+      href={alert.url}
+      target={alert.url ? '_blank' : undefined}
+      rel={alert.url ? 'noopener noreferrer' : undefined}
+      onClick={handleClick}
+      sx={{
+        ...styles.alertItem,
+        ...(isSelected && styles.selectedAlertItem),
+        textDecoration: 'none',
+        cursor: isClickable ? 'pointer' : 'default', // Only pointer if actionable
+        transition: 'background-color 0.2s',
+        '&:hover': {
+          backgroundColor:
+            isSelected || isClickable
+              ? 'rgba(255, 255, 255, 0.08)'
+              : 'transparent', // Hover effect only if selectable/clickable
+        },
+      }}
+    >
       <Box sx={styles.alertIconCircle}>
         <Icon
           path={getIconPath(iconType)}
@@ -101,6 +158,19 @@ const AlertsCard = ({ alert }: AlertsCardProps) => {
         )}
       </Box>
     </Box>
+  );
+
+  return influencerMatch ? (
+    <Tooltip
+      title="See related comments in Active Chatbox by clicking"
+      placement="left"
+      arrow
+      disableInteractive
+    >
+      {cardContent}
+    </Tooltip>
+  ) : (
+    cardContent
   );
 };
 

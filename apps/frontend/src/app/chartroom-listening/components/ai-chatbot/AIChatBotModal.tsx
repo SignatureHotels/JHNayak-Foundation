@@ -1,7 +1,6 @@
-import { Dialog, Box, IconButton, useTheme } from '@mui/material';
+import { Dialog, Box, IconButton, CircularProgress } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS } from '../../utils/constants';
-import { CardLayout } from '../../../../components/card-layout';
 import AIChartBotContent from './AIChatBotContent';
 import AIChartBotHeader from './AIChatBotHeader';
 import { useAIChartBotModalStyles } from './AIChatBot.styles';
@@ -22,6 +21,7 @@ interface AIChatBotModalProps {
     activeChatId?: string;
     onHistorySelect?: (interaction: ChatroomAiChatInteractions) => void;
     onNewChat?: () => void;
+    isSwitchingSession?: boolean;
 }
 
 const AIChatBotModal = ({
@@ -35,7 +35,8 @@ const AIChatBotModal = ({
     history = [],
     activeChatId,
     onHistorySelect,
-    onNewChat
+    onNewChat,
+    isSwitchingSession
 }: AIChatBotModalProps) => {
     const styles = useAIChartBotModalStyles();
 
@@ -50,35 +51,43 @@ const AIChatBotModal = ({
                 sx: styles.dialogPaper,
             }}
         >
-            <CardLayout variant="black" sx={styles.container}>
-                {/* Sidebar */}
-                <AIChatBotHistorySidebar
-                    history={history}
-                    onSelect={onHistorySelect || (() => { })}
-                    currentId={activeChatId}
-                    onNewChat={onNewChat || (() => { })}
-                />
-
-                {/* Main Content Area */}
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                    {/* Header with Close Button instead of Fullscreen */}
-                    <Box sx={styles.header}>
-                        <AIChartBotHeader />
-                        <IconButton onClick={onClose} sx={styles.closeButton}>
-                            <Icon path={COMPONENT_ICONS.CLOSE} size={1} color={themeColors.white} />
-                        </IconButton>
-                    </Box>
-
-                    {/* Reusing Content */}
-                    <AIChartBotContent
-                        messages={messages}
-                        isLoading={isLoading}
-                        onSend={onSend}
-                        ticker={ticker}
-                        stockId={stockId}
+            <Box sx={styles.container}>
+                <Box sx={styles.mainWrapper}>
+                    {/* Sidebar */}
+                    <AIChatBotHistorySidebar
+                        history={history}
+                        onSelect={onHistorySelect || (() => { })}
+                        currentId={activeChatId}
+                        onNewChat={onNewChat || (() => { })}
                     />
-                </div>
-            </CardLayout>
+
+                    {/* Main Content Area */}
+                    <Box style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+                        {/* Header with Close Button instead of Fullscreen */}
+                        <Box sx={styles.header}>
+                            <AIChartBotHeader />
+                            <IconButton onClick={onClose} sx={styles.closeButton}>
+                                <Icon path={COMPONENT_ICONS.CLOSE} size={1} color={themeColors.white} />
+                            </IconButton>
+                        </Box>
+
+                        {/* Reusing Content */}
+                        <AIChartBotContent
+                            messages={messages}
+                            isLoading={isLoading}
+                            isSwitchingSession={isSwitchingSession}
+                            onSend={onSend}
+                            ticker={ticker}
+                            stockId={stockId}
+                        />
+                        {isSwitchingSession && (
+                            <Box sx={styles.loadingOverlay}>
+                                <CircularProgress size={40} sx={{ color: '#00af8e' }} />
+                            </Box>
+                        )}
+                    </Box>
+                </Box>
+            </Box>
         </Dialog>
     );
 };

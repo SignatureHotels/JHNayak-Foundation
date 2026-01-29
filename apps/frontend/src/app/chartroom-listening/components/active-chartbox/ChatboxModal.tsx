@@ -21,6 +21,7 @@ interface ChatboxModalProps {
   isOverrideActive?: boolean;
   onClearOverrideMessages?: () => void;
   isModal?: boolean;
+  initialSearchQuery?: string;
 }
 
 const ChatboxModal = ({
@@ -36,11 +37,19 @@ const ChatboxModal = ({
   isOverrideActive = false,
   onClearOverrideMessages,
   isModal = true,
+  initialSearchQuery,
 }: ChatboxModalProps) => {
   const theme = useTheme();
   // Search State
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+
+  // NEW: Sync with initialSearchQuery when modal opens
+  useEffect(() => {
+    if (isOpen && initialSearchQuery !== undefined) {
+      setSearchQuery(initialSearchQuery);
+    }
+  }, [isOpen, initialSearchQuery]);
 
   // Debounce search query
   useEffect(() => {

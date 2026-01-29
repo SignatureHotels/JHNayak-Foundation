@@ -88,9 +88,14 @@ export class ChatroomListeningController {
   async getChatroomStocksAlerts(
     @Param('stockId') stockId: number,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('alertType') alertType?: string
   ): Promise<PaginatedResponse<ChatroomStocksAlerts>> {
-    return this.chatroomListeningService.getChatroomStocksAlerts(stockId, limit, offset);
+    // Ensure alertType is passed as string or undefined
+    const types = alertType ? [alertType] : undefined;
+    return this.chatroomListeningService.getChatroomStocksAlerts(stockId, limit, offset, startDate, endDate, types);
   }
 
   @Get('ai-chat-interactions/:stockId')
@@ -142,6 +147,16 @@ export class ChatroomListeningController {
       body.stock_id,
       body.text,
       body.top_k
+    );
+  }
+
+  @Post('stock-comments/search-v2')
+  async searchStockCommentsV2(
+    @Body() body: { filename: string }
+  ): Promise<any> {
+    console.log(`[ChatroomListening] searchStockCommentsV2 request received for file ${body.filename}`);
+    return this.chatroomListeningService.searchStockCommentsV2(
+      body.filename
     );
   }
 

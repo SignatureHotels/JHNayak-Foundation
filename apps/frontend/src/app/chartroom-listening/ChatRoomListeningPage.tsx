@@ -146,10 +146,12 @@ const ChartRoomListeningPage = () => {
   }, []);
 
   const [selectedWordMessages, setSelectedWordMessages] = useState<any[] | null>(null);
+  const [selectedAlertId, setSelectedAlertId] = useState<number | null>(null);
 
   const activeChartBoxRef = useRef<HTMLDivElement>(null);
 
   const handleWordClick = useCallback((word: WordCloudWord | string) => {
+    // ... (existing helper logic same as before, no changes needed here but including for context if needed, truncating for brevity)
     // If the word object has sample_messages, use them
     if (typeof word !== 'string' && word.sample_messages && Array.isArray(word.sample_messages)) {
       setSelectedWordMessages(word.sample_messages);
@@ -181,9 +183,30 @@ const ChartRoomListeningPage = () => {
     }
   }, []);
 
+  const handleInfluencerClick = useCallback((name: string) => {
+    setActiveFilters((prev) => ({
+      ...prev,
+      searchQuery: name,
+    }));
+    setSelectedWordMessages(null);
+
+    // Scroll to Active Chart Box
+    setTimeout(() => {
+      activeChartBoxRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 100);
+  }, []);
+
   const handleFiltersChange = useCallback((newFilters: any) => {
     setActiveFilters(newFilters);
     setSelectedWordMessages(null); // Clear word cloud selection when filters change
+
+    // Clear alert selection if search query is cleared
+    if (!newFilters.searchQuery) {
+      setSelectedAlertId(null);
+    }
   }, []);
 
   return (
@@ -254,6 +277,7 @@ const ChartRoomListeningPage = () => {
                               timeFilter={timeFilter}
                               overrideMessages={selectedWordMessages}
                               onClearOverrideMessages={handleClearOverrideMessages}
+                              onFiltersChange={handleFiltersChange}
                             />
                           </Suspense>
                         </Box>
@@ -261,6 +285,9 @@ const ChartRoomListeningPage = () => {
                           <Alerts
                             timeFilter={timeFilter}
                             customDateRange={customDateRange}
+                            onInfluencerClick={handleInfluencerClick}
+                            selectedAlertId={selectedAlertId}
+                            onAlertSelect={setSelectedAlertId}
                           />
                         </Suspense>
                       </Box>

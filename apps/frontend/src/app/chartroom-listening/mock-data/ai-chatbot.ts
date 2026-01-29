@@ -8,6 +8,7 @@ export interface ChatMessage {
   causality_analysis?: string;
   sources?: string[];
   isCustomLoading?: boolean;
+  chat_data_filename?: string;
 }
 
 export const chatMessages: ChatMessage[] = [

@@ -18,7 +18,7 @@ interface CopilotMessageProps {
 
 const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
     const styles = useCopilotChatAreaStyles();
-    const { searchComments, isSearching } = useStockComments();
+    const { searchCommentsV2, isSearchingV2 } = useStockComments();
 
     const [showComments, setShowComments] = useState(false);
     const [showCausality, setShowCausality] = useState(false);
@@ -28,6 +28,36 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
 
     const hasFetched = useRef(false);
     const messageRef = useRef<HTMLDivElement>(null);
+
+    const isLoadingComments = isSearchingV2;
+
+    const handleShowRelatedComments = () => {
+        if (!showComments && relatedComments.length === 0 && !isLoadingComments) {
+            const chatDataFilename = message.chat_data_filename;
+
+            if (chatDataFilename) {
+                // Use Search V2
+                const fetchV2 = async () => {
+                    try {
+                        const response = await searchCommentsV2(chatDataFilename);
+                        if (response && response.results) {
+                            // Filter out comments with Unknown source as requested by user
+                            const filteredResults = response.results.filter((c: StockComment) => {
+                                const source = c.source_name || c.source || c.platform || 'Unknown';
+                                return source.toLowerCase() !== 'unknown';
+                            });
+                            setRelatedComments(filteredResults);
+                            setCsvDownloadLink(response.csv_download_url);
+                        }
+                    } catch (err) {
+                        console.error("Copilot search-v2 fetch error", err);
+                    }
+                };
+                fetchV2();
+            }
+        }
+        setShowComments(!showComments);
+    };
 
     // Lazy Load Comments
     useEffect(() => {
@@ -41,7 +71,6 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
     }, [message.relatedComments, message.csvDownloadLink]);
 
 
-    // ... Existing render helpers (renderFormattedText, renderContent) ...
     // Helper to parse bold text (**text**)
     const renderFormattedText = (text: any) => {
         if (!text) return null;
@@ -274,7 +303,7 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                                 Causality Analysis
                             </Typography>
                             <Icon
-                                path={mdiChevronDown} // Note: Ensure mdiChevronDown is imported
+                                path={mdiChevronDown}
                                 size={1}
                                 style={{
                                     transform: showCausality ? 'rotate(180deg)' : 'rotate(0deg)',
@@ -299,29 +328,7 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                                 variant="outlined"
                                 size="small"
                                 startIcon={<Icon path={mdiCommentTextMultipleOutline} size={0.7} />}
-                                onClick={() => {
-                                    if (!showComments && relatedComments.length === 0 && !isSearching) {
-                                        // Manual fetch
-                                        const fetchFn = async () => {
-                                            try {
-                                                const targetStockId = stockId || 1;
-                                                const response = await searchComments({
-                                                    stockId: targetStockId,
-                                                    text: message.content,
-                                                    topK: 20
-                                                });
-                                                if (response && response.results) {
-                                                    setRelatedComments(response.results);
-                                                    setCsvDownloadLink(response.csv_download_url);
-                                                }
-                                            } catch (e) {
-                                                console.error("Manual copilot fetch error", e);
-                                            }
-                                        };
-                                        fetchFn();
-                                    }
-                                    setShowComments(!showComments);
-                                }}
+                                onClick={handleShowRelatedComments}
                                 sx={{
                                     textTransform: 'none',
                                     color: 'rgba(255,255,255,0.7)',
@@ -360,7 +367,7 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                                     </Box>
                                     <Divider sx={{ mb: 1.5, borderColor: 'rgba(255,255,255,0.1)' }} />
 
-                                    {isSearching && relatedComments.length === 0 ? (
+                                    {isLoadingComments && relatedComments.length === 0 ? (
                                         <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
                                             <DynamicLoadingMessage
                                                 messages={[
@@ -393,7 +400,7 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                                                             ) : (
                                                                 <span>{c.source_name || c.source || 'Unknown'}</span>
                                                             )}
-                                                            <span>Sim: {((c.similarity_score || 0) * 100).toFixed(0)}%</span>
+                                                            <span>Sim: {((c.similarity_score ?? c.relevance_score ?? 0) * 100).toFixed(1)}%</span>
                                                         </Typography>
                                                     </Box>
                                                 ))}
@@ -423,7 +430,7 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                                         </Box>
                                     ) : (
                                         <Typography variant="caption" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-                                            No related comments found.
+                                            {!message.chat_data_filename ? "Reference data not available for this session message" : "No related comments found for this query"}
                                         </Typography>
                                     )}
                                 </Box>
@@ -431,7 +438,6 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                         </Box>
                     </>
                 )}
-
             </Box>
         </Box>
     );
