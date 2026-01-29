@@ -361,7 +361,7 @@ export const useSentimentChartData = ({
         // Align iterTime to the first bucket
         iterTime = Math.floor(iterTime / bucketSize) * bucketSize;
 
-        while (iterTime <= endTime + bucketSize) { // Add one buffer bucket to ensure end coverage
+        while (iterTime <= endTime) {
             const timestamp = new Date(iterTime).toISOString();
             if (!dataMap.has(timestamp)) {
                 dataMap.set(timestamp, { timestamp });
@@ -498,17 +498,9 @@ export const useSentimentChartData = ({
             })
             .sort((a, b) => a.time.getTime() - b.time.getTime());
 
-        // Forward Fill Price Logic
-        let lastKnownPrice: number | null = initialPrice;
-        return sortedData.map(d => {
-            if (d.stockPrice !== null && d.stockPrice !== undefined) {
-                lastKnownPrice = d.stockPrice;
-            } else if (lastKnownPrice !== null) {
-                // Forward fill: Use last known price for missing data points to create horizontal line
-                return { ...d, stockPrice: lastKnownPrice };
-            }
-            return d;
-        });
+        // Forward Fill Logic Removed to allow ECharts to interpolate smoothly
+        // We return null for missing values, and ECharts 'connectNulls: true' will draw the line.
+        return sortedData;
     }, [
         stockId,
         priceDataToUse,

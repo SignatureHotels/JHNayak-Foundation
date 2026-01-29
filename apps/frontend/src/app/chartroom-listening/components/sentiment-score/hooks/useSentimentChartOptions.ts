@@ -314,10 +314,12 @@ export const useSentimentChartOptions = ({
                     data: echartsPriceData,
                     showSymbol: false,
                     yAxisIndex: 1,
+                    connectNulls: true,
                     lineStyle: {
                         color: themeColors.white,
                         width: 2,
                     },
+                    z: 5,
                     smooth: true,
                     animation: true,
                     animationDuration: 2500,
