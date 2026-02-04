@@ -30,98 +30,67 @@ export class AiIntegrationService {
         };
     }
 
-    async postGlobalChat(payload: ChatRequestPayload): Promise<ChatResponse> {
-        const url = `${this.baseUrl}/rag/chat/global`;
-        const startTime = Date.now();
-        this.logger.log(`Calling Endpoint: ${url} with payload: ${JSON.stringify(payload)}`);
-        try {
-            const { data } = await firstValueFrom(
-                this.httpService.post<ChatResponse>(url, payload, { headers: this.getHeaders() })
-            );
-            const duration = Date.now() - startTime;
-            this.logger.log(`[ExternalAI] postGlobalChat completed in ${duration}ms`);
+    // Old chat methods removed
 
-            const responseData = data as any;
-            return {
-                answer: responseData.answer,
-                causality_analysis: responseData.causality_analysis,
-                source_urls: responseData.source_urls || responseData.sources,
-                main_source_urls: responseData.main_source_urls,
-                sentiment_analysis: responseData.sentiment_analysis,
-                chat_data_filename: responseData.chat_data_filename
-            };
+
+    async postChatSentiment(
+        payload: ChatRequestPayload
+    ): Promise<any> {
+        // Strip /api/v1 from the end to get the root URL
+        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '');
+        const url = `${rootUrl}/chat/stream`;
+
+        this.logger.log(`[ExternalAI] Requesting stream from: ${url}`);
+
+        try {
+            const response = await this.httpService.axiosRef.post(url, payload, {
+                headers: {
+                    ...this.getHeaders(),
+                    Accept: 'text/event-stream',
+                },
+                responseType: 'stream',
+            });
+            return response.data;
         } catch (error: any) {
-            const duration = Date.now() - startTime;
-            this.logger.error(`Error in postGlobalChat after ${duration}ms: ${error.message}`, error.stack);
+            this.logger.error(`Error in postChatSentiment: ${error.message}`, error.stack);
+
             if (error.response) {
-                this.logger.error(`External API Response: ${JSON.stringify(error.response.data)}`);
+                // Async logging of stream data
+                if (error.response.data && typeof error.response.data.on === 'function') {
+                    error.response.data.on('data', (chunk: Buffer) => {
+                        this.logger.error(`External API Error Body (Stream Chunk): ${chunk.toString()}`);
+                    });
+                } else {
+                    try {
+                        const util = require('util');
+                        this.logger.error(`External API Error Body: ${util.inspect(error.response.data, { depth: 2 })}`);
+                    } catch (e) {
+                        this.logger.error(`External API Error Body (inspection failed): ${e}`);
+                    }
+                }
+                this.logger.error(`External API Status: ${error.response.status}`);
             }
             throw error;
         }
     }
 
-    async postStockChat(
-        stockId: number,
-        payload: ChatRequestPayload
-    ): Promise<ChatResponse> {
-        const url = `${this.baseUrl}/rag/chat/stock`;
+    async getChatData(filename: string): Promise<any> {
+        // Chat data endpoint is also at the root
+        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '');
+        const url = `${rootUrl}/chat/data/${filename}`;
+
+        this.logger.log(`[ExternalAI] Requesting chat data from: ${url}`);
         const startTime = Date.now();
-        this.logger.log(`[ExternalAI] Requesting postStockChat for stock ${stockId}`);
         try {
             const { data } = await firstValueFrom(
-                this.httpService.post<ChatResponse>(url, payload, { headers: this.getHeaders() })
+                this.httpService.get(url, { headers: this.getHeaders() })
             );
             const duration = Date.now() - startTime;
-            this.logger.log(`[ExternalAI] postStockChat completed in ${duration}ms`);
-
-            const responseData = data as any;
-            return {
-                answer: responseData.answer,
-                causality_analysis: responseData.causality_analysis,
-                source_urls: responseData.source_urls || responseData.sources,
-                main_source_urls: responseData.main_source_urls,
-                sentiment_analysis: responseData.sentiment_analysis,
-                chat_data_filename: responseData.chat_data_filename
-            };
-        } catch (error: any) {
-            const duration = Date.now() - startTime;
-            this.logger.error(
-                `Error in postStockChat for stock ${stockId} after ${duration}ms: ${error.message}`,
-                error.stack
-            );
-            throw error;
-        }
-    }
-
-    async postChatSentiment(
-        payload: ChatRequestPayload
-    ): Promise<ChatResponse> {
-        const url = `${this.baseUrl}/rag/chat/sentiment`;
-        const startTime = Date.now();
-        this.logger.log(`[ExternalAI] Requesting postChatSentiment`);
-        try {
-            const { data } = await firstValueFrom(
-                this.httpService.post<ChatResponse>(url, payload, { headers: this.getHeaders() })
-            );
-            const duration = Date.now() - startTime;
-            this.logger.log(`[ExternalAI] postChatSentiment completed in ${duration}ms`);
-
-            // Persistence is handled automatically by external system
-            const responseData = data as any;
-            // Ensure we return the full metadata structure expected by frontend
-            return {
-                answer: responseData.answer,
-                causality_analysis: responseData.causality_analysis,
-                source_urls: responseData.source_urls || responseData.sources,
-                main_source_urls: responseData.main_source_urls,
-                sentiment_analysis: responseData.sentiment_analysis,
-                chat_data_filename: responseData.chat_data_filename
-            };
-
+            this.logger.log(`[ExternalAI] getChatData completed in ${duration}ms`);
             return data;
         } catch (error: any) {
             const duration = Date.now() - startTime;
-            this.logger.error(`Error in postChatSentiment after ${duration}ms: ${error.message}`, error.stack);
+            this.logger.error(`Error in getChatData after ${duration}ms: ${error.message}`, error.stack);
             throw error;
         }
     }

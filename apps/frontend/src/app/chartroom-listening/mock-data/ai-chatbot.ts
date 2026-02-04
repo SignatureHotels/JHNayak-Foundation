@@ -8,6 +8,7 @@ export interface ChatMessage {
   causality_analysis?: string;
   sources?: string[];
   isCustomLoading?: boolean;
+  loadingStatusText?: string;
   chat_data_filename?: string;
 }
 

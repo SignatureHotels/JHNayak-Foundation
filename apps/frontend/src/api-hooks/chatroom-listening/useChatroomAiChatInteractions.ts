@@ -9,9 +9,10 @@ export const useChatroomAiChatInteractions = (
   limit?: number,
   offset?: number,
   sessionId?: string,
-  username?: string
+  username?: string,
+  chatbot_mode?: string
 ) => {
-  const query = chatroomListeningQueries.aiChatInteractions(stockId, limit, offset, sessionId, username);
+  const query = chatroomListeningQueries.aiChatInteractions(stockId, limit, offset, sessionId, username, chatbot_mode);
   return useApiQuery<PaginatedResponse<ChatroomAiChatInteractions>>(
     query.queryKey,
     query.queryFn,

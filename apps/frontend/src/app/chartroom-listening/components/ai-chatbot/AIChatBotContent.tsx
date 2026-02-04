@@ -169,14 +169,17 @@ const AIChatBotContent = ({
                         <AIChartBotMessage message={msg} stockId={stockId} />
                     </Box>
                 ))}
-                {isLoading && (
+
+
+                {isLoading && (!messages.length || !messages[messages.length - 1].isCustomLoading) && (
                     <AIChartBotMessage
                         message={{
                             id: 'loading',
                             text: '', // Text will be handled by DynamicLoadingMessage
                             sender: 'ai',
                             timestamp: '',
-                            isCustomLoading: true // Flag to render DynamicLoadingMessage
+                            isCustomLoading: true, // Flag to render DynamicLoadingMessage
+                            loadingStatusText: 'Processing...'
                         }}
                     />
                 )}

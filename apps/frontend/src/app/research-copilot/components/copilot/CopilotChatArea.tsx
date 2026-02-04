@@ -121,26 +121,7 @@ const CopilotChatArea = ({
         </Box>
       ))}
 
-      {isLoading && (
-        <Box key="loading" sx={styles.messageContainer('assistant')}>
-          <Stack direction="row" sx={styles.actionsStack('assistant')}>
-            <Typography variant="subtitle2" color="text.secondary">
-              Argus AI
-            </Typography>
-          </Stack>
-          <Box sx={styles.promptBox('assistant')}>
-            <DynamicLoadingMessage
-              messages={[
-                'Analyzing Request...',
-                'Scanning Market Data...',
-                'Checking Sentiment Trends...',
-                'Synthesizing Insights...'
-              ]}
-              sx={styles.promptText}
-            />
-          </Box>
-        </Box>
-      )}
+
       <div ref={bottomRef} />
     </Box>
   );
