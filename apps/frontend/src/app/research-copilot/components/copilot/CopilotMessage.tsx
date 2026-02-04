@@ -436,7 +436,7 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                                                 {relatedComments.slice(0, visibleCount).map((c, i) => (
                                                     <Box key={i} sx={{ p: 1, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 1 }}>
                                                         <Typography variant="body2" sx={{ fontSize: '0.8rem', mb: 0.5, color: '#fff' }}>
-                                                            {c.text_en || c.text}
+                                                            {c.text_en || c.text || (typeof c.message_text === 'object' ? (c.message_text as any).text_en || (c.message_text as any).content : c.message_text)}
                                                         </Typography>
                                                         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center' }}>
                                                             {c.source_url || c.main_source_url ? (

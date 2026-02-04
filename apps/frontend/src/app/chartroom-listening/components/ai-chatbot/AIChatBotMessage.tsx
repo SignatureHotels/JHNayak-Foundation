@@ -404,7 +404,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                       {relatedComments.slice(0, visibleCount).map((comment, idx) => (
                         <Box key={idx} sx={{ p: 1, bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 1 }}>
                           <Typography variant="caption" sx={{ color: 'text.primary', display: 'block', mb: 0.5, fontSize: '0.75rem' }}>
-                            {comment.text_en || comment.content}
+                            {comment.text_en || comment.content || (typeof comment.message_text === 'object' ? (comment.message_text as any).text_en || (comment.message_text as any).content : comment.message_text)}
                           </Typography>
                           <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'flex', alignItems: 'center' }}>
                             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>

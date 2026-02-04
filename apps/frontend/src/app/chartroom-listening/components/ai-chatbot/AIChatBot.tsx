@@ -241,7 +241,15 @@ const AIChartBot = () => {
   useEffect(() => {
     if (activeSessionId && sessionData?.data && !isLoading) {
       const parsed = parseHistoryItems(sessionData.data);
-      setMessages(parsed);
+
+      // Only update messages if:
+      // 1. We have valid data (parsed.length > 0)
+      // 2. OR we are explicitly switching sessions (so we trust the DB state, even if empty)
+      // This prevents the "New Chat" glitch where stale empty DB data wipes out the live chat state.
+      if (parsed.length > 0 || isSwitchingSession) {
+        setMessages(parsed);
+      }
+
       setIsSwitchingSession(false);
     }
   }, [activeSessionId, sessionData, isLoading]);
@@ -424,9 +432,11 @@ const AIChartBot = () => {
         }
       }
 
-      // Refresh Data (Background)
-      if (refetchSession) refetchSession();
-      if (refetchHistory) refetchHistory();
+      // Refresh Data (Background) with a slight delay to allow DB persistence/replication
+      setTimeout(() => {
+        if (refetchSession) refetchSession();
+        if (refetchHistory) refetchHistory();
+      }, 1500);
 
     } catch (error) {
       console.error('Streaming error', error);

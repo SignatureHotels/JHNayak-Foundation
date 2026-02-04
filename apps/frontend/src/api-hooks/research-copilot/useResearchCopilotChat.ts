@@ -193,9 +193,11 @@ export const useResearchCopilotChat = (
             if (data.session_id && !sessionId) {
                 setSessionId(data.session_id);
             }
-            // Refetch history to update sidebar
+            // Refetch history to update sidebar with a slight delay for DB persistence
             if (refetchHistory) {
-                refetchHistory();
+                setTimeout(() => {
+                    refetchHistory();
+                }, 1500);
             }
         },
         onError: (error) => {
