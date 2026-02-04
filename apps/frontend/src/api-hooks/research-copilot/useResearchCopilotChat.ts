@@ -72,11 +72,12 @@ export const useResearchCopilotChat = (
                 baseURL,
                 {
                     question,
-                    stock_id: mode === 'stock' ? stockId : undefined,
                     username: user?.email || undefined,
                     session_id: activeSessionId,
                     chat_time: new Date().toISOString(),
-                    chatbot_mode: mode === 'global' ? 'portfolio' : mode // Map 'global' -> 'portfolio', 'stock' -> 'stock'
+                    // Explicitly handle modes to ensure correct history storage
+                    chatbot_mode: mode,
+                    ...(mode === 'stock' ? { stock_id: stockId } : {})
                 },
                 (event: any) => { // Using 'event' instead of 'chunk' to match backend semantics
 
@@ -130,7 +131,11 @@ export const useResearchCopilotChat = (
                                     if (finalPayload.source_urls) updatedMsg.sources = finalPayload.source_urls;
                                     if (finalPayload.main_source_urls) updatedMsg.main_source_urls = finalPayload.main_source_urls;
                                     if (finalPayload.causality_analysis) updatedMsg.causality_analysis = finalPayload.causality_analysis;
-                                    if (finalPayload.chat_data_filename) updatedMsg.chat_data_filename = finalPayload.chat_data_filename;
+                                    if (finalPayload.chat_data_filename || finalPayload.final_answer_file) {
+                                        const rawPath = finalPayload.chat_data_filename || finalPayload.final_answer_file;
+                                        // Ensure we only save the basename, stripping any directory path
+                                        updatedMsg.chat_data_filename = rawPath.split('/').pop() || rawPath;
+                                    }
 
                                     // Update finalData for onSuccess
                                     finalData = { ...finalData, ...finalPayload, answer: finalAnswer };

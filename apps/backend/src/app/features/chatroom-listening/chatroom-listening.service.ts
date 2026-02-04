@@ -286,7 +286,7 @@ export class ChatroomListeningService {
       conditions.push(sql`session_id = ${sessionId}`);
     }
     if (username) {
-      conditions.push(sql`user_id = ${username}`);
+      conditions.push(sql`LOWER(user_id) = LOWER(${username})`);
     }
     const whereClause = sql.join(conditions, sql` AND `);
 

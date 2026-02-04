@@ -141,7 +141,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
       const chatDataFilename = message.chat_data_filename;
 
       if (!chatDataFilename) {
-
+        console.warn('No chat_data_filename available for getChatData');
         setShowComments(true);
         return;
       }
@@ -149,7 +149,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
       const fetchCommentsManual = async () => {
         try {
           const response = await getChatData(chatDataFilename) as any;
-
+          console.log('[AIChatBotMessage] Response from getChatData:', response);
 
           if (response && response.results) {
             // Filter out comments with Unknown source as requested by user
@@ -161,7 +161,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
               // If source is empty, we decide to SHOW it for now to debug, or maybe valid comments have no source.
               return source.toLowerCase() !== 'unknown';
             });
-
+            console.log(`[AIChatBotMessage] Filtered ${response.results.length} -> ${filteredResults.length} comments`);
             setRelatedComments(filteredResults);
             setCsvDownloadLink(response.csv_download_url);
           }

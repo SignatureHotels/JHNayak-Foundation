@@ -141,7 +141,7 @@ const AIChartBot = () => {
         try {
           metadata = JSON.parse(metadata);
         } catch (e) {
-
+          console.warn('Failed to parse metadata string', e);
           metadata = {};
         }
       } else if (metadata && typeof metadata !== 'object') {
@@ -160,7 +160,7 @@ const AIChartBot = () => {
         try {
           conv = JSON.parse(conv);
         } catch (e) {
-
+          console.warn('Failed to parse conversation string', e);
           conv = null;
         }
       }
@@ -205,7 +205,7 @@ const AIChartBot = () => {
             }
           }
         } catch (e) {
-
+          console.warn('Failed to parse conversation JSON', e);
         }
       }
 
@@ -220,7 +220,7 @@ const AIChartBot = () => {
       }
 
       const chatDataFilename = findChatDataFilename(metadataObj) || findChatDataFilename(conv);
-
+      console.log(`[AIChatBot debug] Item ${item.chat_id} -> filename: ${chatDataFilename}`);
 
       // Add AI Message
       msgs.push({
@@ -361,7 +361,7 @@ const AIChartBot = () => {
       };
 
       for await (const event of streamChatSentiment(streamRequest)) {
-
+        console.log('Received event:', event); // Debug
 
         // Handle generic status updates from ANY relevant event type
         // Check for answer/message in event, event.data, or event.payload
@@ -374,10 +374,10 @@ const AIChartBot = () => {
           event.payload?.message;
 
         if (statusText) {
-
+          console.log('Updating status to:', statusText); // Debug
           setMessages((prev) => {
             const target = prev.find(m => m.id === tempAiMsgId);
-
+            console.log('Update target found:', !!target, 'TempID:', tempAiMsgId, 'All IDs:', prev.map(m => m.id));
             return prev.map(m => m.id === tempAiMsgId ? { ...m, loadingStatusText: statusText } : m)
           });
         }
