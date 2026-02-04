@@ -141,7 +141,7 @@ const AIChartBot = () => {
         try {
           metadata = JSON.parse(metadata);
         } catch (e) {
-
+          console.warn('Failed to parse metadata string', e);
           metadata = {};
         }
       } else if (metadata && typeof metadata !== 'object') {
@@ -160,7 +160,7 @@ const AIChartBot = () => {
         try {
           conv = JSON.parse(conv);
         } catch (e) {
-
+          console.warn('Failed to parse conversation string', e);
           conv = null;
         }
       }
@@ -205,7 +205,7 @@ const AIChartBot = () => {
             }
           }
         } catch (e) {
-
+          console.warn('Failed to parse conversation JSON', e);
         }
       }
 
@@ -220,7 +220,7 @@ const AIChartBot = () => {
       }
 
       const chatDataFilename = findChatDataFilename(metadataObj) || findChatDataFilename(conv);
-
+      console.log(`[AIChatBot debug] Item ${item.chat_id} -> filename: ${chatDataFilename}`);
 
       // Add AI Message
       msgs.push({
@@ -241,7 +241,15 @@ const AIChartBot = () => {
   useEffect(() => {
     if (activeSessionId && sessionData?.data && !isLoading) {
       const parsed = parseHistoryItems(sessionData.data);
-      setMessages(parsed);
+
+      // Only update messages if:
+      // 1. We have valid data (parsed.length > 0)
+      // 2. OR we are explicitly switching sessions (so we trust the DB state, even if empty)
+      // This prevents the "New Chat" glitch where stale empty DB data wipes out the live chat state.
+      if (parsed.length > 0 || isSwitchingSession) {
+        setMessages(parsed);
+      }
+
       setIsSwitchingSession(false);
     }
   }, [activeSessionId, sessionData, isLoading]);
@@ -361,7 +369,7 @@ const AIChartBot = () => {
       };
 
       for await (const event of streamChatSentiment(streamRequest)) {
-
+        console.log('Received event:', event); // Debug
 
         // Handle generic status updates from ANY relevant event type
         // Check for answer/message in event, event.data, or event.payload
@@ -374,10 +382,10 @@ const AIChartBot = () => {
           event.payload?.message;
 
         if (statusText) {
-
+          console.log('Updating status to:', statusText); // Debug
           setMessages((prev) => {
             const target = prev.find(m => m.id === tempAiMsgId);
-
+            console.log('Update target found:', !!target, 'TempID:', tempAiMsgId, 'All IDs:', prev.map(m => m.id));
             return prev.map(m => m.id === tempAiMsgId ? { ...m, loadingStatusText: statusText } : m)
           });
         }
@@ -424,9 +432,11 @@ const AIChartBot = () => {
         }
       }
 
-      // Refresh Data (Background)
-      if (refetchSession) refetchSession();
-      if (refetchHistory) refetchHistory();
+      // Refresh Data (Background) with a slight delay to allow DB persistence/replication
+      setTimeout(() => {
+        if (refetchSession) refetchSession();
+        if (refetchHistory) refetchHistory();
+      }, 1500);
 
     } catch (error) {
       console.error('Streaming error', error);

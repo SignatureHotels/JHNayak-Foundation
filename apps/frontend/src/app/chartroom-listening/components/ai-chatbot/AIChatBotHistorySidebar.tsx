@@ -74,7 +74,7 @@ const AIChatBotHistorySidebar = ({
             <Box sx={styles.sidebarList}>
                 {history.map((item) => (
                     <Box
-                        key={item.chat_id}
+                        key={item.session_id}
                         className="sidebar-item"
                         sx={{
                             ...styles.sidebarItem,

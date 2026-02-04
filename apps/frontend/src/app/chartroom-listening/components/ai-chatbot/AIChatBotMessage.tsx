@@ -141,7 +141,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
       const chatDataFilename = message.chat_data_filename;
 
       if (!chatDataFilename) {
-
+        console.warn('No chat_data_filename available for getChatData');
         setShowComments(true);
         return;
       }
@@ -149,7 +149,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
       const fetchCommentsManual = async () => {
         try {
           const response = await getChatData(chatDataFilename) as any;
-
+          console.log('[AIChatBotMessage] Response from getChatData:', response);
 
           if (response && response.results) {
             // Filter out comments with Unknown source as requested by user
@@ -161,7 +161,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
               // If source is empty, we decide to SHOW it for now to debug, or maybe valid comments have no source.
               return source.toLowerCase() !== 'unknown';
             });
-
+            console.log(`[AIChatBotMessage] Filtered ${response.results.length} -> ${filteredResults.length} comments`);
             setRelatedComments(filteredResults);
             setCsvDownloadLink(response.csv_download_url);
           }
@@ -404,7 +404,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                       {relatedComments.slice(0, visibleCount).map((comment, idx) => (
                         <Box key={idx} sx={{ p: 1, bgcolor: 'rgba(255,255,255,0.05)', borderRadius: 1 }}>
                           <Typography variant="caption" sx={{ color: 'text.primary', display: 'block', mb: 0.5, fontSize: '0.75rem' }}>
-                            {comment.text_en || comment.content}
+                            {comment.text_en || comment.content || (typeof comment.message_text === 'object' ? (comment.message_text as any).text_en || (comment.message_text as any).content : comment.message_text)}
                           </Typography>
                           <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'flex', alignItems: 'center' }}>
                             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
