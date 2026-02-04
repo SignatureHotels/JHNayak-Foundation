@@ -72,25 +72,70 @@ export const getReportSharing = async (
     return response.data;
 };
 
-export const postGlobalChat = async (
-    apiClient: AxiosInstance,
-    payload: ChatRequestPayload
-): Promise<ChatResponse> => {
-    const response = await apiClient.post<ChatResponse>(
-        `/ai-integration/chat/global`,
-        payload
-    );
-    return response.data;
+// Unified Stream Chat
+export const streamResearchChat = async (
+    baseUrl: string, // pass base url from client
+    payload: ChatRequestPayload,
+    onChunk: (chunk: Partial<ChatResponse>) => void,
+    token?: string | null
+): Promise<void> => {
+    // Strip trailing slash if present
+    const rootUrl = baseUrl.replace(/\/api\/v1\/?$/, '');
+    const url = `${rootUrl}/ai-integration/chat/stream`;
+
+    const headers: HeadersInit = {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+    };
+
+    if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error('Response body is null');
+
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            // Keep the last line in the buffer if it's incomplete
+            buffer = lines.pop() || '';
+
+            for (const line of lines) {
+                if (line.trim().startsWith('data: ')) {
+                    const dataStr = line.replace('data: ', '').trim();
+                    if (dataStr === '[DONE]') return;
+
+                    try {
+                        const parsed = JSON.parse(dataStr);
+                        onChunk(parsed);
+                    } catch (e) {
+                        console.warn('Failed to parse SSE chunk', e);
+                    }
+                }
+            }
+        }
+    } catch (error) {
+        console.error('Stream Error:', error);
+        throw error;
+    }
 };
 
-export const postStockChat = async (
-    apiClient: AxiosInstance,
-    stockId: number,
-    payload: ChatRequestPayload
-): Promise<ChatResponse> => {
-    const response = await apiClient.post<ChatResponse>(
-        `/ai-integration/chat/stock/${stockId}`,
-        payload
-    );
-    return response.data;
-};
+// Deprecated functions removed. Use streamResearchChat instead.

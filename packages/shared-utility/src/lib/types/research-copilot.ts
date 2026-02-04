@@ -101,6 +101,7 @@ export interface ChatRequestPayload {
     username?: string;
     session_id?: string;
     chat_time?: string;
+    chatbot_mode?: string;
 }
 
 export interface ChatResponse {

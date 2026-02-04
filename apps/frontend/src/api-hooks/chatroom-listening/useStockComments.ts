@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useApiClient } from '../../providers/ApiClientProvider';
-import { searchStockComments, searchStockCommentsV2, downloadStockCommentsCsv } from '../../api/chatroom-listening/chatroom-listening';
+import { searchStockComments, getChatDataFile, downloadStockCommentsCsv } from '../../api/chatroom-listening/chatroom-listening';
 
 export const useStockComments = () => {
     const apiClient = useApiClient();
@@ -12,10 +12,10 @@ export const useStockComments = () => {
         }
     });
 
-    const searchV2Mutation = useMutation({
+    const getChatDataMutation = useMutation({
         mutationFn: (filename: string) => {
             if (!apiClient) throw new Error('API client not available');
-            return searchStockCommentsV2(apiClient, filename);
+            return getChatDataFile(apiClient, filename);
         }
     });
 
@@ -30,8 +30,8 @@ export const useStockComments = () => {
         searchComments: searchMutation.mutateAsync,
         isSearching: searchMutation.isPending,
         commentsData: searchMutation.data,
-        searchCommentsV2: searchV2Mutation.mutateAsync,
-        isSearchingV2: searchV2Mutation.isPending,
+        getChatData: getChatDataMutation.mutateAsync,
+        isFetchingChatData: getChatDataMutation.isPending,
         downloadCsv: downloadMutation.mutateAsync,
         isDownloading: downloadMutation.isPending,
         resetSearch: searchMutation.reset,

@@ -1,4 +1,3 @@
-
 import { Box, Typography, Stack, Button, Collapse, Divider, CircularProgress } from '@mui/material';
 import { formatTimeAgo } from '../../../../utils';
 import { useCopilotChatAreaStyles } from './Copilot.styles';
@@ -9,16 +8,18 @@ import { mdiCommentTextMultipleOutline, mdiDownload, mdiChevronDown } from '@mdi
 import { downloadStockCommentsCsv } from '../../../../api/chatroom-listening/chatroom-listening';
 import apiClient from '../../../../utils/api-client';
 import { useStockComments } from '../../../../api-hooks/chatroom-listening/useStockComments';
+import { ExtendedChatMessage } from '../../../../api-hooks/research-copilot/useResearchCopilotChat';
 import DynamicLoadingMessage from './DynamicLoadingMessage';
 
 interface CopilotMessageProps {
-    message: ChatMessage;
+    message: ExtendedChatMessage;
     stockId?: number;
 }
 
 const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
     const styles = useCopilotChatAreaStyles();
-    const { searchCommentsV2, isSearchingV2 } = useStockComments();
+    // Updated hook usage to match new API names
+    const { getChatData, isFetchingChatData } = useStockComments();
 
     const [showComments, setShowComments] = useState(false);
     const [showCausality, setShowCausality] = useState(false);
@@ -29,31 +30,36 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
     const hasFetched = useRef(false);
     const messageRef = useRef<HTMLDivElement>(null);
 
-    const isLoadingComments = isSearchingV2;
+    const isLoadingComments = isFetchingChatData;
 
     const handleShowRelatedComments = () => {
         if (!showComments && relatedComments.length === 0 && !isLoadingComments) {
             const chatDataFilename = message.chat_data_filename;
 
             if (chatDataFilename) {
-                // Use Search V2
-                const fetchV2 = async () => {
+                // Use new getChatData
+                const fetchComments = async () => {
                     try {
-                        const response = await searchCommentsV2(chatDataFilename);
+                        console.log('[CopilotMessage] Fetching chat data for:', chatDataFilename);
+                        const response = await getChatData(chatDataFilename) as any;
+                        console.log('[CopilotMessage] Response:', response);
+
                         if (response && response.results) {
                             // Filter out comments with Unknown source as requested by user
                             const filteredResults = response.results.filter((c: StockComment) => {
-                                const source = c.source_name || c.source || c.platform || 'Unknown';
+                                const source = c.source_name || c.source || c.platform || '';
+                                // Relaxed filter: show unknown for now if needed, or keep strict. 
+                                // Matching AIChatBot logic:
                                 return source.toLowerCase() !== 'unknown';
                             });
                             setRelatedComments(filteredResults);
                             setCsvDownloadLink(response.csv_download_url);
                         }
                     } catch (err) {
-                        console.error("Copilot search-v2 fetch error", err);
+                        console.error("Copilot getChatData fetch error", err);
                     }
                 };
-                fetchV2();
+                fetchComments();
             }
         }
         setShowComments(!showComments);
@@ -172,6 +178,20 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
 
     const renderBody = () => {
         const msg = message;
+
+        // Render Loading State
+        if (msg.role === 'assistant' && msg.isCustomLoading) {
+            return (
+                <Box sx={{ mt: 1, mb: 1 }}>
+                    <DynamicLoadingMessage
+                        messages={[msg.loadingStatusText || 'Thinking...']}
+                        interval={3000}
+                        sx={{ color: '#fff' }}
+                    />
+                </Box>
+            );
+        }
+
         if (msg.role === 'user') {
             return (
                 <Typography variant="body1" sx={styles.promptText}>
@@ -352,7 +372,7 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                 )}
 
                 {/* Render Related Comments if available */}
-                {message.role === 'assistant' && message.content !== 'Thinking...' && (
+                {message.role === 'assistant' && !message.isCustomLoading && message.content !== 'Thinking...' && (
                     <>
                         <Box sx={{ mt: 2 }}>
                             <Button

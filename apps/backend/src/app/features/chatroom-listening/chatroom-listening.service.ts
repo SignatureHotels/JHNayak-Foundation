@@ -581,42 +581,7 @@ export class ChatroomListeningService {
     }
   }
 
-  async searchStockCommentsV2(filename: string): Promise<any> {
-    const baseUrl = process.env.CHATROOM_API_BASE_URL;
-    if (!baseUrl) {
-      console.error('CHATROOM_API_BASE_URL is not defined');
-      throw new Error('CHATROOM_API_BASE_URL is not defined');
-    }
 
-    const url = `${baseUrl}/stock-comments/search-v2`;
-
-    const startTime = Date.now();
-    try {
-      const response = await this.httpService.axiosRef.post(
-        url,
-        {
-          filename: filename
-        },
-        {
-          timeout: 300000,
-          headers: {
-            'ngrok-skip-browser-warning': 'true'
-          }
-        }
-      );
-      return response.data;
-    } catch (error: any) {
-      const duration = Date.now() - startTime;
-      console.error('[ExternalAPI] Error in searchStockCommentsV2:', {
-        message: error.message,
-        status: error.response?.status,
-        duration: `${duration}ms`,
-        data: JSON.stringify(error.response?.data),
-        url: url
-      });
-      throw error;
-    }
-  }
 
   async downloadStockCommentsCsv(filename: string): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;

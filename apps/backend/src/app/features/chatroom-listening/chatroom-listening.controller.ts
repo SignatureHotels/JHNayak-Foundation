@@ -150,15 +150,7 @@ export class ChatroomListeningController {
     );
   }
 
-  @Post('stock-comments/search-v2')
-  async searchStockCommentsV2(
-    @Body() body: { filename: string }
-  ): Promise<any> {
-    console.log(`[ChatroomListening] searchStockCommentsV2 request received for file ${body.filename}`);
-    return this.chatroomListeningService.searchStockCommentsV2(
-      body.filename
-    );
-  }
+
 
   @Get('stock-comments/download/:filename')
   async downloadStockCommentsCsv(

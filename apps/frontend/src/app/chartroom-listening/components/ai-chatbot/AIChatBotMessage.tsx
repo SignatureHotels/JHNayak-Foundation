@@ -48,7 +48,7 @@ const ThinkingText = () => {
 
 const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   const styles = useAIChartBotMessageStyles();
-  const { searchCommentsV2, downloadCsv, isSearchingV2 } = useStockComments();
+  const { getChatData, downloadCsv, isFetchingChatData } = useStockComments();
 
   // State for related comments
   const [showComments, setShowComments] = useState(false);
@@ -137,29 +137,36 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
 
   const handleShowRelatedComments = () => {
     // Just toggle visibility. Data should be fetched only when user clicks.
-    if (!showComments && relatedComments.length === 0 && !isSearchingV2) {
+    if (!showComments && relatedComments.length === 0 && !isFetchingChatData) {
       const chatDataFilename = message.chat_data_filename;
 
       if (!chatDataFilename) {
-        console.warn('No chat_data_filename available for search-v2');
+
         setShowComments(true);
         return;
       }
 
       const fetchCommentsManual = async () => {
         try {
-          const response = await searchCommentsV2(chatDataFilename);
+          const response = await getChatData(chatDataFilename) as any;
+
+
           if (response && response.results) {
             // Filter out comments with Unknown source as requested by user
+            // Updating logic: If source is missing, we might want to keep it or inspecting it. 
+            // Previous logic: returned false if source was 'unknown'.
             const filteredResults = response.results.filter((c: StockComment) => {
-              const source = c.source_name || c.source || c.platform || 'Unknown';
+              const source = c.source_name || c.source || c.platform || '';
+              // If source is strictly 'unknown', filter it out. 
+              // If source is empty, we decide to SHOW it for now to debug, or maybe valid comments have no source.
               return source.toLowerCase() !== 'unknown';
             });
+
             setRelatedComments(filteredResults);
             setCsvDownloadLink(response.csv_download_url);
           }
         } catch (err) {
-          console.error("Manual fetch error (search-v2)", err);
+          console.error("Manual fetch error (getChatData)", err);
         }
       };
       fetchCommentsManual();
@@ -203,12 +210,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
     if (message.isCustomLoading) {
       return (
         <DynamicLoadingMessage
-          messages={[
-            'Analyzing Request...',
-            'Scanning Market Data...',
-            'Checking Sentiment Trends...',
-            'Synthesizing Insights...'
-          ]}
+          messages={[message.loadingStatusText || 'Processing...']}
           variant="body2"
           sx={styles.getMessageText('ai')}
         />
@@ -392,7 +394,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
 
                 <Divider sx={{ mb: 1.5, borderColor: 'rgba(255, 255, 255, 0.1)' }} />
 
-                {isSearchingV2 ? (
+                {isFetchingChatData ? (
                   <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
                     <ThinkingText />
                   </Box>

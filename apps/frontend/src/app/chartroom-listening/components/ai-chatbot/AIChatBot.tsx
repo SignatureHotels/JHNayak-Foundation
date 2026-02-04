@@ -6,9 +6,8 @@ import AIChartBotHeader from './AIChatBotHeader';
 import { useAIChartBotStyles } from './AIChatBot.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
-import { postChatSentiment } from '../../../../api/chatroom-listening/chatroom-listening';
+import { streamChatSentiment } from '../../../../api/chatroom-listening/chatroom-listening';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
-import apiClient from '../../../../utils/api-client';
 import AIChatBotContent from './AIChatBotContent';
 import AIChatBotModal from './AIChatBotModal';
 import AIChatBotHistorySidebar from './AIChatBotHistorySidebar';
@@ -68,7 +67,8 @@ const AIChartBot = () => {
     500,
     0,
     undefined,
-    user?.email || undefined
+    user?.email || undefined,
+    'chatroom'
   );
 
   // Active Session Query (Paginated)
@@ -77,7 +77,8 @@ const AIChartBot = () => {
     pageLimit,
     0, // Always fetch from offset 0 (latest) down to limit
     activeSessionId,
-    user?.email || undefined
+    user?.email || undefined,
+    'chatroom'
   );
 
   // Helper to parse history items into messages
@@ -140,7 +141,7 @@ const AIChartBot = () => {
         try {
           metadata = JSON.parse(metadata);
         } catch (e) {
-          console.warn('Failed to parse metadata string', e);
+
           metadata = {};
         }
       } else if (metadata && typeof metadata !== 'object') {
@@ -159,7 +160,7 @@ const AIChartBot = () => {
         try {
           conv = JSON.parse(conv);
         } catch (e) {
-          console.warn('Failed to parse conversation string', e);
+
           conv = null;
         }
       }
@@ -204,7 +205,7 @@ const AIChartBot = () => {
             }
           }
         } catch (e) {
-          console.warn('Failed to parse conversation JSON', e);
+
         }
       }
 
@@ -219,6 +220,7 @@ const AIChartBot = () => {
       }
 
       const chatDataFilename = findChatDataFilename(metadataObj) || findChatDataFilename(conv);
+
 
       // Add AI Message
       msgs.push({
@@ -237,12 +239,12 @@ const AIChartBot = () => {
 
   // Sync session data to messages
   useEffect(() => {
-    if (activeSessionId && sessionData?.data) {
+    if (activeSessionId && sessionData?.data && !isLoading) {
       const parsed = parseHistoryItems(sessionData.data);
       setMessages(parsed);
       setIsSwitchingSession(false);
     }
-  }, [activeSessionId, sessionData]);
+  }, [activeSessionId, sessionData, isLoading]);
 
 
   const uniqueSessions = useMemo(() => {
@@ -333,57 +335,123 @@ const AIChartBot = () => {
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
 
+    // Use streaming API
     try {
-      const sentimentResponse = await postChatSentiment(apiClient, {
+      // Create a temporary message for streaming response
+      const tempAiMsgId = `ai-${uuidv4()}`;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: tempAiMsgId,
+          text: '',
+          sender: 'ai',
+          timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+          isCustomLoading: true, // Start with custom loading state
+          loadingStatusText: 'processing...'
+        }
+      ]);
+
+      const streamRequest = {
         question: message,
         stock_id: stockId,
         username: user?.email || undefined,
         session_id: currentSessionId,
-        chat_time: new Date().toISOString()
-      });
+        chat_time: new Date().toISOString(),
+        chatbot_mode: 'chatroom'
+      };
 
-      let answerText = sentimentResponse?.answer || 'Hi, Ask me related to stock';
-      let causalityText = sentimentResponse?.causality_analysis;
+      for await (const event of streamChatSentiment(streamRequest)) {
 
-      // Check if embedded in text
-      const extracted = extractCausalityFromText(answerText);
-      answerText = extracted.cleanText;
-      if (extracted.causality && !causalityText) {
-        causalityText = extracted.causality;
+
+        // Handle generic status updates from ANY relevant event type
+        // Check for answer/message in event, event.data, or event.payload
+        const statusText =
+          event.answer ||
+          event.data?.answer ||
+          event.payload?.answer ||
+          event.message ||
+          event.data?.message ||
+          event.payload?.message;
+
+        if (statusText) {
+
+          setMessages((prev) => {
+            const target = prev.find(m => m.id === tempAiMsgId);
+
+            return prev.map(m => m.id === tempAiMsgId ? { ...m, loadingStatusText: statusText } : m)
+          });
+        }
+
+        // Handle intermediate steps (continue loop)
+        if (event.event_type === 'intermediate_data' || event.event_type === 'start' || event.event_type === 'step_complete') {
+          continue;
+        }
+
+        // Handle Final Answer (Wait for answer_creation_complete or final)
+        if (
+          event.data_type === 'answer_creation_complete' ||
+          event.event === 'final' ||
+          event.event_type === 'final' ||
+          event.type === 'final'
+        ) {
+          const finalData = event.data || event.payload || event;
+
+          let answerText = finalData.final_answer || finalData.answer || 'I could not generate an answer.';
+          let causalityText = finalData.causality_analysis;
+
+          // Check if embedded in text (legacy support)
+          const extracted = extractCausalityFromText(answerText);
+          answerText = extracted.cleanText;
+          if (extracted.causality && !causalityText) {
+            causalityText = extracted.causality;
+          }
+
+          const finalAiMessage: ChatMessage = {
+            id: tempAiMsgId,
+            text: answerText,
+            sender: 'ai',
+            timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+            causality_analysis: causalityText,
+            chat_data_filename: finalData.chat_data_filename || finalData.final_answer_file,
+            isCustomLoading: false // Stop loading
+          };
+
+          // Update the specific message in place
+          setMessages((prev) => prev.map(m => m.id === tempAiMsgId ? finalAiMessage : m));
+
+          // Break loop as we have the final answer, unless we want to consume trailing events
+          break;
+        }
       }
 
-      // We rely on refetch to get the AI response in correct format,
-      // but for UX speed, we can construct it optimistically too.
-      const aiMessage: ChatMessage = {
-        id: `ai-${Date.now()}`,
-        text: answerText,
-        sender: 'ai',
-        timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
-        causality_analysis: causalityText
-      };
-
-      // Append optimistic result
-      const finalAiMessage: ChatMessage = {
-        ...aiMessage,
-        chat_data_filename: (sentimentResponse as any)?.chat_data_filename
-      };
-
-      setMessages((prev) => [...prev, finalAiMessage]);
-
-      // Refresh Data
+      // Refresh Data (Background)
       if (refetchSession) refetchSession();
       if (refetchHistory) refetchHistory();
 
     } catch (error) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `error-${Date.now()}`,
-          text: 'Sorry, I encountered an error. Please try again later.',
-          sender: 'ai',
-          timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
-        },
-      ]);
+      console.error('Streaming error', error);
+      // Remove loading state and show error
+      setMessages((prev) => {
+        // Find if we have a pending loading message to convert to error, or add new one
+        const hasPending = prev.some(m => m.isCustomLoading);
+        if (hasPending) {
+          return prev.map(m => m.isCustomLoading ? {
+            ...m,
+            text: 'Sorry, I encountered an error during streaming. Please try again.',
+            isCustomLoading: false
+          } : m);
+        }
+        return [
+          ...prev,
+          {
+            id: `error-${Date.now()}`,
+            text: 'Sorry, I encountered an error. Please try again later.',
+            sender: 'ai',
+            timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+          },
+        ];
+      });
+
     } finally {
       setIsLoading(false);
     }

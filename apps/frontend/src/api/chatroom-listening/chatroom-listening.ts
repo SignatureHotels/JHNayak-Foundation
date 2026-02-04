@@ -11,6 +11,7 @@ import {
   StocksSentimentLatest,
   PaginatedResponse,
 } from '@ef-workspace/shared-utility';
+import apiClient from '../../utils/api-client';
 
 export interface FilteredSentimentMessage {
   message_id: number;
@@ -194,12 +195,13 @@ export const getChatroomAiChatInteractions = async (
   limit?: number,
   offset?: number,
   sessionId?: string,
-  username?: string
+  username?: string,
+  chatbot_mode?: string
 ): Promise<PaginatedResponse<ChatroomAiChatInteractions>> => {
   const response = await apiClient.get<PaginatedResponse<ChatroomAiChatInteractions>>(
     `/chatroom-listening/ai-chat-interactions/${stockId}`,
     {
-      params: { limit, offset, session_id: sessionId, username }
+      params: { limit, offset, session_id: sessionId, username, chatbot_mode }
     }
   );
   return response.data;
@@ -263,10 +265,63 @@ export const postChatSentiment = async (
   request: ChatRequestPayload
 ): Promise<ChatResponse> => {
   const response = await apiClient.post<ChatResponse>(
-    `/ai-integration/chat/sentiment`,
+    `/ai-integration/chat/stream`,
     request
   );
   return response.data;
+};
+
+export const streamChatSentiment = async function* (
+  request: ChatRequestPayload
+): AsyncGenerator<any, void, unknown> {
+  const baseUrl = apiClient.defaults.baseURL || '/api'; // Fallback to /api if not set, though it usually is
+  // Using fetch because axios doesn't support streaming seamlessly in browser
+  const response = await fetch(`${baseUrl}/ai-integration/chat/stream`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(localStorage.getItem('token') ? { 'Authorization': `Bearer ${localStorage.getItem('token')}` } : {})
+    },
+    body: JSON.stringify(request)
+  });
+
+  if (!response.body) throw new Error('ReadableStream not supported');
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith(':')) continue;
+
+        // console.log('Line:', trimmed); // Debug
+
+        if (trimmed.startsWith('data:')) {
+          try {
+            const jsonStr = trimmed.replace(/^data:\s*/, '');
+            // console.log('Parsing:', jsonStr); // Debug
+            const json = JSON.parse(jsonStr);
+            console.log('Yielding:', json); // Debug
+            yield json;
+          } catch (e) {
+            console.warn('Failed to parse SSE data', e);
+          }
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
 };
 
 // --- External API Integrations ---
@@ -339,8 +394,8 @@ export const searchStockComments = async (
   return response.data;
 };
 
-// Search stock comments V2 using filename
-export const searchStockCommentsV2 = async (
+// Get chat data file (comments)
+export const getChatDataFile = async (
   apiClient: AxiosInstance,
   filename: string
 ): Promise<{
@@ -348,13 +403,89 @@ export const searchStockCommentsV2 = async (
   results: any[];
   csv_download_url: string;
 }> => {
-  const response = await apiClient.post(
-    `/chatroom-listening/stock-comments/search-v2`,
-    {
-      filename: filename
-    }
+  const response = await apiClient.get(
+    `/ai-integration/chat/data/${filename}`
   );
-  return response.data;
+
+  console.log('[API] getChatDataFile raw response:', response.data);
+
+  // Map the new response structure
+  let results: any[] = [];
+
+  // Logic to handle the provided JSON structure
+  // Structure: response.data.data.retrieved_data.sql_results -> array of objects -> results array
+  if (response.data?.data?.retrieved_data?.sql_results) {
+    const sqlResults = response.data.data.retrieved_data.sql_results;
+
+    // Heuristic: Find the result set that looks most like comments.
+    // 1. Must be an array with items.
+    // 2. Items should ideally have 'message_text'.
+    // 3. Among candidates, prefer the one with the most items (usually the main retrieval).
+
+    let bestCandidate: any = null;
+    let maxLen = -1;
+
+    // First pass: Look for result sets containing 'message_text'
+    for (const res of sqlResults) {
+      if (Array.isArray(res.results) && res.results.length > 0) {
+        const sample = res.results[0];
+        // Check signature of a comment
+        if (sample.message_text !== undefined) {
+          if (res.results.length > maxLen) {
+            maxLen = res.results.length;
+            bestCandidate = res;
+          }
+        }
+      }
+    }
+
+    // Second pass: If no message_text found, fallback to 'RANK' category
+    if (!bestCandidate) {
+      const rankResult = sqlResults.find((r: any) => r.query_category === 'RANK' && Array.isArray(r.results) && r.results.length > 0);
+      if (rankResult) bestCandidate = rankResult;
+    }
+
+    // Third pass: Fallback to any SELECT with data
+    if (!bestCandidate) {
+      bestCandidate = sqlResults.find((r: any) => r.query_category === 'SELECT' && Array.isArray(r.results) && r.results.length > 0);
+    }
+
+    if (bestCandidate && Array.isArray(bestCandidate.results)) {
+      console.log(`[API] Selected result set from query_id: ${bestCandidate.query_id}, count: ${bestCandidate.results.length}`);
+
+      results = bestCandidate.results.map((item: any) => {
+        // message_text is often a JSON string, we need to parse it for the UI to see 'content' or 'text_en'
+        let parsedText = {};
+        if (item.message_text && typeof item.message_text === 'string') {
+          try {
+            parsedText = JSON.parse(item.message_text);
+          } catch (e) {
+            // Only warn if it looks like json but failed? Or just silent.
+            // Some text might be just string.
+          }
+        }
+        // Merge parsed text fields into the main object
+        return {
+          ...item,
+          ...parsedText
+        };
+      });
+    }
+  } else if (Array.isArray(response.data)) {
+    results = response.data;
+  } else if (response.data && Array.isArray(response.data.data)) {
+    results = response.data.data;
+  } else if (response.data && Array.isArray(response.data.results)) {
+    results = response.data.results;
+  }
+
+  console.log(`[API] Extracted ${results.length} comments`);
+
+  return {
+    total_found: results.length,
+    results: results,
+    csv_download_url: ''
+  };
 };
 
 // Download CSV
