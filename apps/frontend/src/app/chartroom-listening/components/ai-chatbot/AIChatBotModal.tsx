@@ -22,6 +22,7 @@ interface AIChatBotModalProps {
     onHistorySelect?: (interaction: ChatroomAiChatInteractions) => void;
     onNewChat?: () => void;
     isSwitchingSession?: boolean;
+    onRefreshSession?: () => void;
 }
 
 const AIChatBotModal = ({
@@ -36,7 +37,8 @@ const AIChatBotModal = ({
     activeChatId,
     onHistorySelect,
     onNewChat,
-    isSwitchingSession
+    isSwitchingSession,
+    onRefreshSession
 }: AIChatBotModalProps) => {
     const styles = useAIChartBotModalStyles();
 
@@ -79,6 +81,7 @@ const AIChatBotModal = ({
                             onSend={onSend}
                             ticker={ticker}
                             stockId={stockId}
+                            onRefreshSession={onRefreshSession}
                         />
                         {isSwitchingSession && (
                             <Box sx={styles.loadingOverlay}>

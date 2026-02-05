@@ -3,7 +3,6 @@ import { useCopilotChatAreaStyles } from './Copilot.styles';
 import { ChatMessage } from '@ef-workspace/shared-utility';
 import { useEffect, useRef } from 'react';
 import CopilotMessage from './CopilotMessage';
-import DynamicLoadingMessage from './DynamicLoadingMessage';
 
 interface CopilotChatAreaProps {
   messages: ChatMessage[];
@@ -11,6 +10,7 @@ interface CopilotChatAreaProps {
   mode?: 'global' | 'stock';
   stockId?: number; // Add stockId prop
   onSend?: (message: string) => void;
+  onRefreshSession?: () => void;
 }
 
 const CopilotChatArea = ({
@@ -19,6 +19,7 @@ const CopilotChatArea = ({
   mode = 'global',
   stockId,
   onSend,
+  onRefreshSession,
 }: CopilotChatAreaProps) => {
   const styles = useCopilotChatAreaStyles();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -117,7 +118,11 @@ const CopilotChatArea = ({
           key={msg.id}
           ref={idx === messages.length - 1 ? lastMessageRef : null}
         >
-          <CopilotMessage message={msg} stockId={stockId} />
+          <CopilotMessage
+            message={msg}
+            stockId={stockId}
+            onRefreshSession={onRefreshSession}
+          />
         </Box>
       ))}
 

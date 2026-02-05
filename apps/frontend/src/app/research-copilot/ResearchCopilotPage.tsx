@@ -33,7 +33,7 @@ const ResearchCopilotPage = () => {
   const { refetch: refetchHistory } = useResearchCopilotHistory(mode, effectiveStockId, 500, 0);
 
   // Lifted Chat State (for Report Generation)
-  const { messages, sendMessage, isLoading, sessionId, loadConversation, startNewChat } = useResearchCopilotChat(
+  const { messages, sendMessage, isLoading, sessionId, loadConversation, startNewChat, refreshSession } = useResearchCopilotChat(
     mode,
     effectiveStockId,
     refetchHistory
@@ -172,6 +172,7 @@ const ResearchCopilotPage = () => {
                 onLoadConversation={loadConversation}
                 onNewChat={startNewChat}
                 refetchHistory={refetchHistory}
+                refreshSession={refreshSession}
               />
             </Suspense>
           </Box>
@@ -197,6 +198,7 @@ const ResearchCopilotPage = () => {
           onLoadConversation={loadConversation}
           onNewChat={startNewChat}
           refetchHistory={refetchHistory}
+          refreshSession={refreshSession}
         />
       </Suspense>
     </CommonContainer>

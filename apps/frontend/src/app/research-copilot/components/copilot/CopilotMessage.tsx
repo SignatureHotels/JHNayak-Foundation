@@ -1,93 +1,140 @@
-import { Box, Typography, Stack, Button, Collapse, Divider, CircularProgress } from '@mui/material';
+
+import { Box, Typography, Stack, Button, Collapse, Divider } from '@mui/material';
 import { formatTimeAgo } from '../../../../utils';
 import { useCopilotChatAreaStyles } from './Copilot.styles';
-import { ChatMessage, StockComment } from '@ef-workspace/shared-utility';
+import { StockComment } from '@ef-workspace/shared-utility';
 import { useEffect, useRef, useState } from 'react';
 import Icon from '@mdi/react';
 import { mdiCommentTextMultipleOutline, mdiDownload, mdiChevronDown } from '@mdi/js';
 import { downloadStockCommentsCsv } from '../../../../api/chatroom-listening/chatroom-listening';
 import apiClient from '../../../../utils/api-client';
-import { useStockComments } from '../../../../api-hooks/chatroom-listening/useStockComments';
 import { ExtendedChatMessage } from '../../../../api-hooks/research-copilot/useResearchCopilotChat';
 import DynamicLoadingMessage from './DynamicLoadingMessage';
 
 interface CopilotMessageProps {
     message: ExtendedChatMessage;
     stockId?: number;
+    onRefreshSession?: () => void;
 }
 
-const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
+const ThinkingText = () => {
+    return (
+        <Box sx={{ color: '#00af8e', fontStyle: 'italic' }}>
+            <DynamicLoadingMessage
+                messages={[
+                    'Waiting for reference data...',
+                    'Metadata is being generated...',
+                    'Almost there...'
+                ]}
+                variant="caption"
+                interval={3000}
+            />
+        </Box>
+    );
+};
+
+const CopilotMessage = ({ message, stockId, onRefreshSession }: CopilotMessageProps) => {
     const styles = useCopilotChatAreaStyles();
-    // Updated hook usage to match new API names
-    const { getChatData, isFetchingChatData } = useStockComments();
 
     const [showComments, setShowComments] = useState(false);
     const [showCausality, setShowCausality] = useState(false);
     const [relatedComments, setRelatedComments] = useState<StockComment[]>([]);
     const [csvDownloadLink, setCsvDownloadLink] = useState<string | null>(null);
     const [visibleCount, setVisibleCount] = useState(5);
+    const [isWaitingForMetadata, setIsWaitingForMetadata] = useState(false);
 
-    const hasFetched = useRef(false);
     const messageRef = useRef<HTMLDivElement>(null);
 
-    const isLoadingComments = isFetchingChatData;
-
-    const handleShowRelatedComments = () => {
-        if (!showComments && relatedComments.length === 0 && !isLoadingComments) {
-            const chatDataFilename = message.chat_data_filename;
-
-            if (chatDataFilename) {
-                // Use new getChatData
-                const fetchComments = async () => {
-                    try {
-                        console.log('[CopilotMessage] Fetching chat data for:', chatDataFilename);
-                        const response = await getChatData(chatDataFilename) as any;
-                        console.log('[CopilotMessage] Response:', response);
-
-                        if (response && response.results) {
-                            // Filter out comments with Unknown source as requested by user
-                            const filteredResults = response.results.filter((c: StockComment) => {
-                                const source = c.source_name || c.source || c.platform || '';
-                                // Relaxed filter: show unknown for now if needed, or keep strict. 
-                                // Matching AIChatBot logic:
-                                return source.toLowerCase() !== 'unknown';
-                            });
-                            setRelatedComments(filteredResults);
-                            setCsvDownloadLink(response.csv_download_url);
-                        }
-                    } catch (err) {
-                        console.error("Copilot getChatData fetch error", err);
-                    }
-                };
-                fetchComments();
-            }
-        }
-        setShowComments(!showComments);
-    };
-
-    // Lazy Load Comments
+    // Track mounting
     useEffect(() => {
-        // If comments already provided (pre-fetched), use them
+        console.log(`[CopilotMessage] Mounted msgId: ${message.id}`);
+        return () => console.log(`[CopilotMessage] Unmounted msgId: ${message.id}`);
+    }, []);
+
+    // Sync related comments when they arrive via props
+    useEffect(() => {
         if (message.relatedComments && message.relatedComments.length > 0) {
-            setRelatedComments(message.relatedComments);
+            console.log('[CopilotMessage] New comments received via props:', message.relatedComments.length);
+            const filteredResults = (message.relatedComments as StockComment[]).filter((c: StockComment) => {
+                const source = c.source_name || c.source || c.platform || '';
+                return source.toLowerCase() !== 'unknown';
+            });
+            setRelatedComments(filteredResults);
+            setIsWaitingForMetadata(false); // Stop waiting
             if (message.csvDownloadLink) {
                 setCsvDownloadLink(message.csvDownloadLink);
             }
         }
     }, [message.relatedComments, message.csvDownloadLink]);
 
+    // Polling logic when waiting
+    useEffect(() => {
+        let interval: any;
+        let timeout: any;
 
-    // Helper to parse bold text (**text**)
+        if (isWaitingForMetadata && onRefreshSession) {
+            console.log('[CopilotMessage] Starting polling interval...');
+            // Poll every 5 seconds
+            interval = setInterval(() => {
+                console.log('[CopilotMessage] Polling for metadata refresh...');
+                onRefreshSession();
+            }, 5000);
+
+            // Stop polling after 120 seconds (2 minutes)
+            timeout = setTimeout(() => {
+                console.log('[CopilotMessage] Polling timeout reached (120s). Stopping wait.');
+                setIsWaitingForMetadata(false);
+            }, 120000);
+        }
+        return () => {
+            if (interval) {
+                console.log('[CopilotMessage] Clearing polling interval');
+                clearInterval(interval);
+            }
+            if (timeout) {
+                clearTimeout(timeout);
+            }
+        };
+    }, [isWaitingForMetadata, onRefreshSession]);
+
+    const handleShowRelatedComments = () => {
+        console.log('[CopilotMessage] handleShowRelatedComments clicked. Current state:', {
+            showComments,
+            relatedCommentsEmpty: relatedComments.length === 0,
+            hasPropComments: !!(message.relatedComments && message.relatedComments.length > 0),
+            hasRefreshCallback: !!onRefreshSession
+        });
+
+        if (!showComments && relatedComments.length === 0) {
+            if (message.relatedComments && message.relatedComments.length > 0) {
+                console.log('[CopilotMessage] Using comments from props');
+                const filteredResults = (message.relatedComments as StockComment[]).filter((c: StockComment) => {
+                    const source = c.source_name || c.source || c.platform || '';
+                    return source.toLowerCase() !== 'unknown';
+                }).sort((a, b) => {
+                    const dateA = a.analyzed_at ? new Date(a.analyzed_at).getTime() : 0;
+                    const dateB = b.analyzed_at ? new Date(b.analyzed_at).getTime() : 0;
+                    return dateB - dateA; // Descending order
+                });
+                setRelatedComments(filteredResults);
+            } else if (onRefreshSession) {
+                console.log('[CopilotMessage] Setting isWaitingForMetadata = true and calling refresh');
+                setIsWaitingForMetadata(true);
+                onRefreshSession();
+            } else {
+                console.warn('[CopilotMessage] No comments and NO refresh callback available!');
+            }
+        }
+        setShowComments(!showComments);
+    };
+
     // Helper to parse bold text (**text**) and URLs
     const renderFormattedText = (text: any) => {
         if (!text) return null;
         const safeText = String(text);
-
-        // Split by bold markers first
         const parts = safeText.split(/(\*\*.*?\*\*)/g);
 
         return parts.map((part, index) => {
-            // Handle Bold
             if (part && part.startsWith('**') && part.endsWith('**')) {
                 return (
                     <Box component="span" key={index} sx={styles.boldText}>
@@ -96,8 +143,6 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                 );
             }
 
-            // Handle URLs within the remaining text
-            // Regex to find http/https URLs
             const urlRegex = /(https?:\/\/[^\s]+)/g;
             const subParts = part.split(urlRegex);
 
@@ -112,7 +157,7 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     style={{ color: '#2196f3', textDecoration: 'underline' }}
-                                    onClick={(e) => e.stopPropagation()} // Prevent bubble clicks
+                                    onClick={(e) => e.stopPropagation()}
                                 >
                                     {subPart}
                                 </a>
@@ -125,36 +170,30 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
         });
     };
 
-    // Helper to render causality content with proper structure
     const renderCausalityContent = (text: any) => {
         if (!text) return null;
         const safeText = String(text);
-
-        // 1. Pre-process to ensure newlines exist for headers and list items
         let processed = safeText.replace(/([^\n])(#{3,}\s)/g, '$1\n$2');
         processed = processed.replace(/([^\n])(\s\d+\.\s)/g, '$1\n$2');
-        processed = processed.replace(/([^\n])(\s-\s)/g, '$1\n$2');
+        processed = processed.replace(/([^\n])(\s\s)/g, '$1\n$2');
 
         const lines = processed.split('\n').filter(l => l.trim());
 
         return lines.map((line, idx) => {
             const trimmed = line.trim();
             if (trimmed.startsWith('### ')) {
-                // H3 style
                 return (
                     <Typography key={idx} variant="subtitle1" sx={{ color: '#00af8e', fontWeight: 600, mt: 1.5, mb: 0.5 }}>
                         {renderFormattedText(trimmed.replace(/^###\s+/, ''))}
                     </Typography>
                 );
             } else if (trimmed.startsWith('#### ')) {
-                // H4 style
                 return (
                     <Typography key={idx} variant="subtitle2" sx={{ color: '#fff', fontWeight: 600, mt: 1, mb: 0.5 }}>
                         {renderFormattedText(trimmed.replace(/^####\s+/, ''))}
                     </Typography>
                 );
             } else if (/^\d+\.\s/.test(trimmed)) {
-                // Numbered list item
                 return (
                     <Box key={idx} sx={{ display: 'flex', gap: 1, mt: 0.5, mb: 0.5, pl: 1 }}>
                         <Typography variant="body2" sx={{ color: 'text.secondary', minWidth: '15px' }}>
@@ -166,7 +205,6 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                     </Box>
                 );
             } else {
-                // Standard paragraph
                 return (
                     <Typography key={idx} variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.5, mb: 0.5 }}>
                         {renderFormattedText(trimmed)}
@@ -177,14 +215,11 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
     };
 
     const renderBody = () => {
-        const msg = message;
-
-        // Render Loading State
-        if (msg.role === 'assistant' && msg.isCustomLoading) {
+        if (message.role === 'assistant' && message.isCustomLoading) {
             return (
                 <Box sx={{ mt: 1, mb: 1 }}>
                     <DynamicLoadingMessage
-                        messages={[msg.loadingStatusText || 'Thinking...']}
+                        messages={[message.loadingStatusText || 'Thinking...']}
                         interval={3000}
                         sx={{ color: '#fff' }}
                     />
@@ -192,15 +227,15 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
             );
         }
 
-        if (msg.role === 'user') {
+        if (message.role === 'user') {
             return (
                 <Typography variant="body1" sx={styles.promptText}>
-                    {renderFormattedText(msg.content)}
+                    {renderFormattedText(message.content)}
                 </Typography>
             );
         }
 
-        const content = msg.content || '';
+        const content = message.content || '';
         const lines = content.split('\n').filter((l) => l.trim());
         const points: { number: string; title: string; explanation: string }[] = [];
         let summary = '';
@@ -243,9 +278,7 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
 
         if (currentPoint) points.push(currentPoint);
 
-        const hasStructure = points.length > 0 || !!intro || !!summary;
-
-        if (!hasStructure) {
+        if (points.length === 0 && !summary && !intro) {
             return (
                 <Typography variant="body1" sx={styles.promptText}>
                     {renderFormattedText(content)}
@@ -288,15 +321,12 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
         );
     };
 
-    // handlers for comments block
     const handleDownload = async () => {
         if (!csvDownloadLink) return;
         try {
             const filename = csvDownloadLink.split('/').pop();
             if (!filename) return;
-
             const response = await downloadStockCommentsCsv(apiClient, filename);
-
             const url = window.URL.createObjectURL(new Blob([response]));
             const link = document.createElement('a');
             link.href = url;
@@ -311,7 +341,6 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
 
     const handleSeeMore = () => setVisibleCount(prev => Math.min(prev + 5, relatedComments.length));
     const handleSeeLess = () => setVisibleCount(5);
-
 
     return (
         <Box ref={messageRef} sx={styles.messageContainer(message.role)}>
@@ -329,7 +358,6 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
             <Box sx={styles.promptBox(message.role)}>
                 {renderBody()}
 
-                {/* Causality Analysis Section */}
                 {message.causality_analysis && (
                     <Box sx={{
                         mt: 2,
@@ -371,74 +399,55 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                     </Box>
                 )}
 
-                {/* Render Related Comments if available */}
                 {message.role === 'assistant' && !message.isCustomLoading && message.content !== 'Thinking...' && (
-                    <>
-                        <Box sx={{ mt: 2 }}>
-                            <Button
-                                variant="outlined"
-                                size="small"
-                                startIcon={<Icon path={mdiCommentTextMultipleOutline} size={0.7} />}
-                                onClick={handleShowRelatedComments}
-                                sx={{
-                                    textTransform: 'none',
-                                    color: 'rgba(255,255,255,0.7)',
-                                    borderColor: 'rgba(255,255,255,0.2)',
-                                    fontSize: '0.75rem',
-                                    '&:hover': {
-                                        borderColor: 'rgba(255,255,255,0.5)',
-                                        bgcolor: 'rgba(255,255,255,0.05)'
-                                    }
-                                }}
-                            >
-                                {showComments ? 'Hide Related Comments' : 'Show Related Comments'}
-                            </Button>
-                            <Collapse in={showComments}>
-                                <Box sx={{
-                                    mt: 1.5,
-                                    p: 2,
-                                    bgcolor: 'rgba(0,0,0,0.2)',
-                                    borderRadius: 1,
-                                    border: '1px solid rgba(255,255,255,0.1)'
-                                }}>
-                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                                        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-                                            Related Comments ({relatedComments.length})
-                                        </Typography>
-                                        {csvDownloadLink && (
-                                            <Button
-                                                size="small"
-                                                startIcon={<Icon path={mdiDownload} size={0.6} />}
-                                                onClick={handleDownload}
-                                                sx={{ fontSize: '0.7rem', color: 'primary.main', textTransform: 'none', minWidth: 'auto', p: 0.5 }}
-                                            >
-                                                Download CSV
-                                            </Button>
-                                        )}
-                                    </Box>
-                                    <Divider sx={{ mb: 1.5, borderColor: 'rgba(255,255,255,0.1)' }} />
+                    <Box sx={{ mt: 2 }}>
+                        <Button
+                            variant="outlined"
+                            size="small"
+                            startIcon={<Icon path={mdiCommentTextMultipleOutline} size={0.7} />}
+                            onClick={handleShowRelatedComments}
+                            sx={{
+                                textTransform: 'none',
+                                color: 'rgba(255,255,255,0.7)',
+                                borderColor: 'rgba(255,255,255,0.2)',
+                                fontSize: '0.75rem',
+                                '&:hover': {
+                                    borderColor: 'rgba(255,255,255,0.5)',
+                                    bgcolor: 'rgba(255,255,255,0.05)'
+                                }
+                            }}
+                        >
+                            {showComments ? 'Hide Related Comments' : 'Show Related Comments'}
+                        </Button>
+                        <Collapse in={showComments}>
+                            <Box sx={{
+                                mt: 1,
+                                p: 1.5,
+                                bgcolor: 'black',
+                                borderRadius: 1,
+                                border: '1px solid rgba(255, 255, 255, 0.1)'
+                            }}>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                                        Related Comments
+                                    </Typography>
+                                </Box>
+                                <Divider sx={{ mb: 1.5, borderColor: 'rgba(255, 255, 255, 0.1)' }} />
 
-                                    {isLoadingComments && relatedComments.length === 0 ? (
-                                        <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
-                                            <DynamicLoadingMessage
-                                                messages={[
-                                                    'Searching for related contexts...',
-                                                    'Filtering relevant discussions...',
-                                                    'Fetching market sentiment details...'
-                                                ]}
-                                                variant="caption"
-                                                sx={{ color: 'text.secondary' }}
-                                            />
-                                        </Box>
-                                    ) : relatedComments.length > 0 ? (
-                                        <Box sx={{ maxHeight: '300px', overflowY: 'auto', pr: 1, mr: -1 }}>
-                                            <Stack spacing={1.5}>
-                                                {relatedComments.slice(0, visibleCount).map((c, i) => (
-                                                    <Box key={i} sx={{ p: 1, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 1 }}>
-                                                        <Typography variant="body2" sx={{ fontSize: '0.8rem', mb: 0.5, color: '#fff' }}>
-                                                            {c.text_en || c.text || (typeof c.message_text === 'object' ? (c.message_text as any).text_en || (c.message_text as any).content : c.message_text)}
-                                                        </Typography>
-                                                        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center' }}>
+                                {isWaitingForMetadata ? (
+                                    <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
+                                        <ThinkingText />
+                                    </Box>
+                                ) : relatedComments.length > 0 ? (
+                                    <Box sx={{ maxHeight: '300px', overflowY: 'auto', pr: 1, mr: -1 }}>
+                                        <Stack spacing={1.5}>
+                                            {relatedComments.slice(0, visibleCount).map((c, i) => (
+                                                <Box key={i} sx={{ p: 1, bgcolor: 'rgba(255,255,255,0.03)', borderRadius: 1 }}>
+                                                    <Typography variant="body2" sx={{ fontSize: '0.8rem', mb: 0.5, color: '#fff' }}>
+                                                        {c.text_en || c.text || (typeof c.message_text === 'object' ? (c.message_text as any).text_en || (c.message_text as any).content : c.message_text)}
+                                                    </Typography>
+                                                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                                                        <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                                                             {c.source_url || c.main_source_url ? (
                                                                 <a
                                                                     href={c.source_url || c.main_source_url}
@@ -451,42 +460,59 @@ const CopilotMessage = ({ message, stockId }: CopilotMessageProps) => {
                                                             ) : (
                                                                 <span>{c.source_name || c.source || 'Unknown'}</span>
                                                             )}
-                                                        </Typography>
-                                                    </Box>
-                                                ))}
-                                            </Stack>
-
-                                            {relatedComments.length > 5 && (
-                                                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2, gap: 1 }}>
-                                                    {visibleCount < relatedComments.length ? (
-                                                        <Button
-                                                            size="small"
-                                                            onClick={handleSeeMore}
-                                                            sx={{ color: 'text.secondary', fontSize: '0.7rem', textTransform: 'none' }}
-                                                        >
-                                                            See More ({Math.min(5, relatedComments.length - visibleCount)} more)
-                                                        </Button>
-                                                    ) : (
-                                                        <Button
-                                                            size="small"
-                                                            onClick={handleSeeLess}
-                                                            sx={{ color: 'text.secondary', fontSize: '0.7rem', textTransform: 'none' }}
-                                                        >
-                                                            See Less
-                                                        </Button>
-                                                    )}
+                                                        </span>
+                                                        {c.analyzed_at && (
+                                                            <span style={{ color: 'rgba(255,255,255,0.5)' }}>
+                                                                {new Date(c.analyzed_at).toLocaleString()}
+                                                            </span>
+                                                        )}
+                                                    </Typography>
                                                 </Box>
-                                            )}
-                                        </Box>
-                                    ) : (
-                                        <Typography variant="caption" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-                                            {!message.chat_data_filename ? "Reference data not available for this session message" : "No related comments found for this query"}
-                                        </Typography>
-                                    )}
-                                </Box>
-                            </Collapse>
-                        </Box>
-                    </>
+                                            ))}
+                                        </Stack>
+
+                                        {relatedComments.length > 5 && (
+                                            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2, gap: 1 }}>
+                                                {visibleCount < relatedComments.length ? (
+                                                    <Button
+                                                        size="small"
+                                                        onClick={handleSeeMore}
+                                                        sx={{ color: 'text.secondary', fontSize: '0.7rem', textTransform: 'none' }}
+                                                    >
+                                                        See More ({Math.min(5, relatedComments.length - visibleCount)} more)
+                                                    </Button>
+                                                ) : (
+                                                    <Button
+                                                        size="small"
+                                                        onClick={handleSeeLess}
+                                                        sx={{ color: 'text.secondary', fontSize: '0.7rem', textTransform: 'none' }}
+                                                    >
+                                                        See Less
+                                                    </Button>
+                                                )}
+                                            </Box>
+                                        )}
+                                        {csvDownloadLink && (
+                                            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
+                                                <Button
+                                                    size="small"
+                                                    startIcon={<Icon path={mdiDownload} size={0.7} />}
+                                                    onClick={handleDownload}
+                                                    sx={{ textTransform: 'none', fontSize: '0.7rem', color: '#2196f3' }}
+                                                >
+                                                    Download CSV
+                                                </Button>
+                                            </Box>
+                                        )}
+                                    </Box>
+                                ) : (
+                                    <Typography variant="caption" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+                                        {message.chat_data_filename ? "No related comments found for this query." : "Reference data not available for this session message."}
+                                    </Typography>
+                                )}
+                            </Box>
+                        </Collapse>
+                    </Box>
                 )}
             </Box>
         </Box>

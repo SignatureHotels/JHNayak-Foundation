@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useProfile } from '../auth/useAuth';
 import { useMutation } from '@tanstack/react-query';
 import apiClient from '../../utils/api-client';
@@ -11,6 +11,8 @@ export type ChatMode = 'global' | 'stock';
 export type ExtendedChatMessage = ChatMessage & {
     loadingStatusText?: string;
     isCustomLoading?: boolean;
+    relatedComments?: any[];
+    csvDownloadLink?: string;
 };
 
 export const useResearchCopilotChat = (
@@ -131,6 +133,9 @@ export const useResearchCopilotChat = (
                                     if (finalPayload.source_urls) updatedMsg.sources = finalPayload.source_urls;
                                     if (finalPayload.main_source_urls) updatedMsg.main_source_urls = finalPayload.main_source_urls;
                                     if (finalPayload.causality_analysis) updatedMsg.causality_analysis = finalPayload.causality_analysis;
+                                    if (finalPayload.relevant_messages) updatedMsg.relatedComments = finalPayload.relevant_messages;
+                                    if (finalPayload.csv_download_url) updatedMsg.csvDownloadLink = finalPayload.csv_download_url;
+
                                     if (finalPayload.chat_data_filename || finalPayload.final_answer_file) {
                                         const rawPath = finalPayload.chat_data_filename || finalPayload.final_answer_file;
                                         // Ensure we only save the basename, stripping any directory path
@@ -224,6 +229,78 @@ export const useResearchCopilotChat = (
         setSessionId(newSessionId);
     };
 
+    // Method to refresh the current session's messages (specifically for metadata polling)
+    const refreshSession = useCallback(async () => {
+        if (!sessionId) {
+            console.log('[useResearchCopilotChat] refreshSession skipped: no sessionId');
+            return;
+        }
+
+        try {
+            const activeUsername = user?.email;
+            if (!activeUsername) return;
+
+            console.log(`[useResearchCopilotChat] Refreshing session: ${sessionId} (mode: ${mode})`);
+            let history: any[] = [];
+            if (mode === 'stock' && stockId) {
+                const response = await apiClient.get(`/research-copilot/history/${stockId}?username=${activeUsername}&sessionId=${sessionId}`);
+                history = response.data;
+            } else {
+                const response = await apiClient.get(`/research-copilot/history/portfolio/global?username=${activeUsername}&sessionId=${sessionId}`);
+                history = response.data;
+            }
+
+            if (!history || history.length === 0) {
+                console.log('[useResearchCopilotChat] refreshSession: No history found for session');
+                return;
+            }
+
+            console.log('[useResearchCopilotChat] refreshSession history received:', history.length, 'records');
+
+            // Since refreshSession is called by polling, we want to update the metadata of existing messages.
+            setMessages(prev => {
+                return prev.map(msg => {
+                    // Look through ALL history entries for this session to find this message's metadata
+                    const matchingHistoryItems = history.filter(h => h.session_id === sessionId);
+
+                    for (const historyItem of matchingHistoryItems) {
+                        let conv = historyItem.conversation;
+                        if (typeof conv === 'string') {
+                            try { conv = JSON.parse(conv); } catch (e) { continue; }
+                        }
+
+                        if (Array.isArray(conv)) {
+                            const match = conv.find((c: any) => {
+                                const answerText = String(c.answer?.text || c.answer || c.response?.text || c.response || c.content || '').trim();
+                                const msgContent = String(msg.content || '').trim();
+                                return answerText === msgContent || (answerText && msgContent && (answerText.includes(msgContent) || msgContent.includes(answerText)));
+                            });
+
+                            if (match) {
+                                const metadata = match.metadata || historyItem.metadata || {};
+                                const relevantMessages = metadata.relevant_messages || match.relevant_messages;
+
+                                if (relevantMessages && relevantMessages.length > 0) {
+                                    console.log('[useResearchCopilotChat] Found metadata for:', msg.content.substring(0, 30));
+                                    return {
+                                        ...msg,
+                                        relatedComments: relevantMessages,
+                                        csvDownloadLink: metadata.csv_download_url || match.csv_download_url || msg.csvDownloadLink,
+                                        chat_data_filename: metadata.chat_data_filename || match.chat_data_filename || msg.chat_data_filename
+                                    };
+                                }
+                            }
+                        }
+                    }
+                    return msg;
+                });
+            });
+
+        } catch (e) {
+            console.error('[useResearchCopilotChat] Failed to refresh session:', e);
+        }
+    }, [sessionId, user, mode, stockId]);
+
     return {
         messages,
         sendMessage,
@@ -231,7 +308,7 @@ export const useResearchCopilotChat = (
         sessionId,
         loadConversation,
         startNewChat,
+        refreshSession,
         setMessages, // Expose for direct updates if needed
     };
 };
-

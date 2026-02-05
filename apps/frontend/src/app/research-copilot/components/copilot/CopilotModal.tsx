@@ -34,6 +34,7 @@ interface CopilotModalProps {
     onLoadConversation?: (messages: ChatMessage[], sessionId: string) => void;
     onNewChat?: () => void;
     refetchHistory?: () => void;
+    refreshSession?: () => void;
 }
 
 const CopilotModal = ({
@@ -52,7 +53,8 @@ const CopilotModal = ({
     sessionId,
     onLoadConversation,
     onNewChat,
-    refetchHistory
+    refetchHistory,
+    refreshSession
 }: CopilotModalProps) => {
 
     return (
@@ -97,6 +99,7 @@ const CopilotModal = ({
                         isModal={true}
                         refetchHistory={refetchHistory}
                         onNewChat={onNewChat}
+                        refreshSession={refreshSession}
                     />
                 </CardLayout>
             </DialogContent>

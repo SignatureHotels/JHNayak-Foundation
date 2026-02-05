@@ -15,6 +15,7 @@ interface AIChatBotContentProps {
     onLoadMore?: () => void;
     hasMore?: boolean;
     isSwitchingSession?: boolean;
+    onRefreshSession?: () => void;
 }
 
 const AIChatBotContent = ({
@@ -26,6 +27,7 @@ const AIChatBotContent = ({
     onLoadMore,
     hasMore,
     isSwitchingSession,
+    onRefreshSession,
 }: AIChatBotContentProps) => {
     const styles = useAIChartBotStyles();
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -166,7 +168,11 @@ const AIChatBotContent = ({
                 )}
                 {!isSwitchingSession && messages.map((msg, index) => (
                     <Box key={msg.id} ref={index === messages.length - 1 ? lastMessageRef : null}>
-                        <AIChartBotMessage message={msg} stockId={stockId} />
+                        <AIChartBotMessage
+                            message={msg}
+                            stockId={stockId}
+                            onRefreshSession={onRefreshSession}
+                        />
                     </Box>
                 ))}
 
