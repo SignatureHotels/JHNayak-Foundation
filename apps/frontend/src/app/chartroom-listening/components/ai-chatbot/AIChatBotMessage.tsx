@@ -28,6 +28,7 @@ interface StockComment {
 interface AIChartBotMessageProps {
   message: ChatMessage;
   stockId?: number;
+  onRefreshSession?: () => void;
 }
 
 const ThinkingText = () => {
@@ -35,20 +36,20 @@ const ThinkingText = () => {
     <Box sx={{ color: '#00af8e', fontStyle: 'italic' }}>
       <DynamicLoadingMessage
         messages={[
-          'Searching related comments...',
-          'Analyzing relevance...',
-          'Formatting sources...'
+          'Waiting for reference data...',
+          'Metadata is being generated...',
+          'Almost there...'
         ]}
         variant="caption"
-        interval={2000}
+        interval={3000}
       />
     </Box>
   );
 };
 
-const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
+const AIChartBotMessage = ({ message, stockId, onRefreshSession }: AIChartBotMessageProps) => {
   const styles = useAIChartBotMessageStyles();
-  const { getChatData, downloadCsv, isFetchingChatData } = useStockComments();
+  const { downloadCsv } = useStockComments();
 
   // State for related comments
   const [showComments, setShowComments] = useState(false);
@@ -56,6 +57,50 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   const [csvDownloadLink, setCsvDownloadLink] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(5);
   const [showCausality, setShowCausality] = useState(false);
+  const [isWaitingForMetadata, setIsWaitingForMetadata] = useState(false);
+
+  // Sync related comments when they arrive via props
+  useEffect(() => {
+    if (message.relatedComments && message.relatedComments.length > 0) {
+      const filteredResults = (message.relatedComments as StockComment[]).filter((c: StockComment) => {
+        const source = c.source_name || c.source || c.platform || '';
+        return source.toLowerCase() !== 'unknown';
+      }).sort((a, b) => {
+        const dateA = a.analyzed_at ? new Date(a.analyzed_at).getTime() : 0;
+        const dateB = b.analyzed_at ? new Date(b.analyzed_at).getTime() : 0;
+        return dateB - dateA; // Descending order
+      });
+      setRelatedComments(filteredResults);
+      setIsWaitingForMetadata(false); // Stop waiting
+      if (message.csvDownloadLink) {
+        setCsvDownloadLink(message.csvDownloadLink);
+      }
+    }
+  }, [message.relatedComments, message.csvDownloadLink]);
+
+  // Polling logic when waiting
+  useEffect(() => {
+    let interval: any;
+    let timeout: any;
+
+    if (isWaitingForMetadata && onRefreshSession) {
+      // Poll every 5 seconds
+      interval = setInterval(() => {
+        console.log('[AIChatBotMessage] Polling for metadata refresh...');
+        onRefreshSession();
+      }, 5000);
+
+      // Stop polling after 120 seconds (2 minutes)
+      timeout = setTimeout(() => {
+        console.log('[AIChatBotMessage] Polling timeout reached (120s). Stopping wait.');
+        setIsWaitingForMetadata(false);
+      }, 120000);
+    }
+    return () => {
+      clearInterval(interval);
+      if (timeout) clearTimeout(timeout);
+    };
+  }, [isWaitingForMetadata, onRefreshSession]);
 
   const handleSeeMore = () => {
     setVisibleCount(prev => Math.min(prev + 5, relatedComments.length));
@@ -64,8 +109,6 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   const handleSeeLess = () => {
     setVisibleCount(5);
   };
-
-
 
   // Helper to parse bold text (**text**) and URLs
   const renderFormattedText = (text: string) => {
@@ -86,7 +129,6 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
       }
 
       // Handle URLs within the remaining text
-      // Regex to find http/https URLs
       const urlRegex = /(https?:\/\/[^\s]+)/g;
       const subParts = part.split(urlRegex);
 
@@ -94,14 +136,6 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
         <span key={index}>
           {subParts.map((subPart, subIndex) => {
             if (subPart.match(urlRegex)) {
-              // Clean trailing punctuation that shouldn't be part of URL
-              // e.g. "google.com," -> "google.com" and ","
-              // Basic check: if ends with dot or comma which is common in text
-              // But standard URL regex usually grabs everything non-space.
-              // Let's refine if needed or just render.
-              // For safety/cleanliness, we can trim trailing punctuation if present.
-              // But for now, simple render.
-
               return (
                 <a
                   key={subIndex}
@@ -109,7 +143,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: '#2196f3', textDecoration: 'underline' }}
-                  onClick={(e) => e.stopPropagation()} // Prevent bubble clicks
+                  onClick={(e) => e.stopPropagation()}
                 >
                   {subPart}
                 </a>
@@ -124,52 +158,17 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
 
   const messageRef = useRef<HTMLDivElement>(null);
 
-  // Pre-fetch related comments when an AI message mounts (Only if passed from parent)
-  useEffect(() => {
-    // If comments were pre-fetched by parent (e.g. historical messages), use them
-    if (message.relatedComments && message.relatedComments.length > 0) {
-      setRelatedComments(message.relatedComments);
-      if (message.csvDownloadLink) {
-        setCsvDownloadLink(message.csvDownloadLink);
-      }
-    }
-  }, [message.relatedComments, message.csvDownloadLink]);
-
   const handleShowRelatedComments = () => {
-    // Just toggle visibility. Data should be fetched only when user clicks.
-    if (!showComments && relatedComments.length === 0 && !isFetchingChatData) {
-      const chatDataFilename = message.chat_data_filename;
-
-      if (!chatDataFilename) {
-        console.warn('No chat_data_filename available for getChatData');
-        setShowComments(true);
-        return;
+    if (!showComments && relatedComments.length === 0) {
+      if (message.relatedComments && message.relatedComments.length > 0) {
+        const filteredResults = (message.relatedComments as StockComment[]).filter((c: StockComment) => {
+          const source = c.source_name || c.source || c.platform || '';
+          return source.toLowerCase() !== 'unknown';
+        });
+        setRelatedComments(filteredResults);
+      } else if (onRefreshSession) {
+        setIsWaitingForMetadata(true);
       }
-
-      const fetchCommentsManual = async () => {
-        try {
-          const response = await getChatData(chatDataFilename) as any;
-          console.log('[AIChatBotMessage] Response from getChatData:', response);
-
-          if (response && response.results) {
-            // Filter out comments with Unknown source as requested by user
-            // Updating logic: If source is missing, we might want to keep it or inspecting it. 
-            // Previous logic: returned false if source was 'unknown'.
-            const filteredResults = response.results.filter((c: StockComment) => {
-              const source = c.source_name || c.source || c.platform || '';
-              // If source is strictly 'unknown', filter it out. 
-              // If source is empty, we decide to SHOW it for now to debug, or maybe valid comments have no source.
-              return source.toLowerCase() !== 'unknown';
-            });
-            console.log(`[AIChatBotMessage] Filtered ${response.results.length} -> ${filteredResults.length} comments`);
-            setRelatedComments(filteredResults);
-            setCsvDownloadLink(response.csv_download_url);
-          }
-        } catch (err) {
-          console.error("Manual fetch error (getChatData)", err);
-        }
-      };
-      fetchCommentsManual();
     }
     setShowComments(!showComments);
   };
@@ -177,13 +176,9 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
   const handleDownloadCsv = async () => {
     if (!csvDownloadLink) return;
     try {
-      // Extract filename from the link if it's a full URL or just use the last segment
       const filename = csvDownloadLink.split('/').pop();
       if (!filename) return;
-
       const blob = await downloadCsv(filename);
-
-      // Create download link
       const url = window.URL.createObjectURL(blob as Blob);
       const link = document.createElement('a');
       link.href = url;
@@ -232,7 +227,6 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
       const pointMatch = line.match(/^(\d+)\.\s*(.*)/);
 
       if (pointMatch) {
-        // Start of a new point
         if (currentPoint) {
           points.push(currentPoint);
         }
@@ -242,7 +236,6 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
           explanation: '',
         };
       } else if (currentPoint) {
-        // Inside a point - check if it's summary or explanation
         const trimmed = line.trim();
         if (
           trimmed.startsWith('Overall') ||
@@ -256,41 +249,32 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
           currentPoint.explanation += line + '\n';
         }
       } else if (!currentPoint && !summary) {
-        // Intro text before any points
         intro += line + '\n';
       } else {
-        // Append to summary
         summary += line + '\n';
       }
     });
 
-    // Push the last point if strictly processing points
     if (currentPoint) {
       points.push(currentPoint);
     }
 
-    // If no structure detected (no points), render as plain text block
-    let content;
+    let innerContent;
     if (points.length === 0 && !summary && !intro) {
-      content = (
+      innerContent = (
         <Typography variant="body2" sx={styles.getMessageText('ai')}>
           {renderFormattedText(text || 'No response content available.')}
         </Typography>
       );
     } else {
-      content = (
+      innerContent = (
         <Box>
-          {/* Intro Section */}
           {intro && (
-            <Typography
-              variant="body2"
-              sx={{ ...styles.getMessageText('ai'), mb: 1.5 }}
-            >
+            <Typography variant="body2" sx={{ ...styles.getMessageText('ai'), mb: 1.5 }}>
               {renderFormattedText(intro)}
             </Typography>
           )}
 
-          {/* Points Section */}
           {points.map((point, idx) => (
             <Box key={idx} sx={styles.pointContainer}>
               <Box sx={styles.pointHeader}>
@@ -309,7 +293,6 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
             </Box>
           ))}
 
-          {/* Summary Section */}
           {summary && (
             <Box sx={styles.summaryContainer}>
               <Typography variant="body2" sx={styles.getMessageText('ai')}>
@@ -323,18 +306,12 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
 
     return (
       <>
-        {content}
+        {innerContent}
 
-        {/* Causality Analysis Section */}
         {message.causality_analysis && (
           <Box sx={styles.causalityContainer}>
-            <Box
-              sx={styles.causalityHeader}
-              onClick={() => setShowCausality(!showCausality)}
-            >
-              <Typography sx={styles.causalityTitle}>
-                Causality Analysis
-              </Typography>
+            <Box sx={styles.causalityHeader} onClick={() => setShowCausality(!showCausality)}>
+              <Typography sx={styles.causalityTitle}>Causality Analysis</Typography>
               <Icon
                 path={mdiChevronDown}
                 size={1}
@@ -355,7 +332,6 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
           </Box>
         )}
 
-        {/* Show Related Comments Button logic only for AI messages */}
         {message.sender === 'ai' && message.id !== 'loading' && (
           <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Button
@@ -382,7 +358,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
               <Box sx={{
                 mt: 1,
                 p: 1.5,
-                bgcolor: 'black', // Changed to black as requested
+                bgcolor: 'black',
                 borderRadius: 1,
                 border: '1px solid rgba(255, 255, 255, 0.1)'
               }}>
@@ -394,7 +370,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
 
                 <Divider sx={{ mb: 1.5, borderColor: 'rgba(255, 255, 255, 0.1)' }} />
 
-                {isFetchingChatData ? (
+                {isWaitingForMetadata ? (
                   <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
                     <ThinkingText />
                   </Box>
@@ -406,7 +382,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                           <Typography variant="caption" sx={{ color: 'text.primary', display: 'block', mb: 0.5, fontSize: '0.75rem' }}>
                             {comment.text_en || comment.content || (typeof comment.message_text === 'object' ? (comment.message_text as any).text_en || (comment.message_text as any).content : comment.message_text)}
                           </Typography>
-                          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'flex', alignItems: 'center' }}>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                               Source:
                               <a
@@ -418,11 +394,15 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                                 {comment.source_name || comment.platform || 'Unknown'}
                               </a>
                             </span>
+                            {comment.analyzed_at && (
+                              <span style={{ color: '#888' }}>
+                                {new Date(comment.analyzed_at).toLocaleString()}
+                              </span>
+                            )}
                           </Typography>
                         </Box>
                       ))}
 
-                      {/* Pagination Controls */}
                       {relatedComments.length > 5 && (
                         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1, gap: 1 }}>
                           {visibleCount < relatedComments.length ? (
@@ -451,11 +431,7 @@ const AIChartBotMessage = ({ message, stockId }: AIChartBotMessageProps) => {
                           size="small"
                           startIcon={<Icon path={mdiDownload} size={0.7} />}
                           onClick={handleDownloadCsv}
-                          sx={{
-                            textTransform: 'none',
-                            fontSize: '0.7rem',
-                            color: '#2196f3'
-                          }}
+                          sx={{ textTransform: 'none', fontSize: '0.7rem', color: '#2196f3' }}
                         >
                           Download CSV
                         </Button>

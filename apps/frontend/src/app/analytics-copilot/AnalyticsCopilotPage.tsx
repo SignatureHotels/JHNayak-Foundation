@@ -38,7 +38,7 @@ const AnalyticsCopilotPage = () => {
   const { refetch: refetchHistory } = useResearchCopilotHistory(mode, effectiveStockId, 500, 0);
 
   // Use the chat hook to get messages and handlers
-  const { messages, sendMessage, isLoading, sessionId, loadConversation, startNewChat } = useResearchCopilotChat(
+  const { messages, sendMessage, isLoading, sessionId, loadConversation, startNewChat, refreshSession } = useResearchCopilotChat(
     mode,
     effectiveStockId,
     refetchHistory
@@ -172,6 +172,7 @@ const AnalyticsCopilotPage = () => {
                       onLoadConversation={loadConversation}
                       onNewChat={startNewChat}
                       refetchHistory={refetchHistory}
+                      refreshSession={refreshSession}
                     />
                   </Suspense>
                 </Box>
@@ -200,6 +201,7 @@ const AnalyticsCopilotPage = () => {
           onLoadConversation={loadConversation}
           onNewChat={startNewChat}
           refetchHistory={refetchHistory}
+          refreshSession={refreshSession}
         />
       </Suspense>
     </Box>

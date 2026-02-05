@@ -222,6 +222,17 @@ const AIChartBot = () => {
       const chatDataFilename = findChatDataFilename(metadataObj) || findChatDataFilename(conv);
       console.log(`[AIChatBot debug] Item ${item.chat_id} -> filename: ${chatDataFilename}`);
 
+      // Extract relevant_messages from metadata or conversation (merged into metadataObj in some cases)
+      // Since convObj is scoped inside the 'if(conv)' block, we should extract it there or use conv directly
+      let relevantMessages = metadataObj?.relevant_messages;
+      if (!relevantMessages && conv) {
+        try {
+          const convParsed = typeof conv === 'string' ? JSON.parse(conv) : conv;
+          const convObjInner = Array.isArray(convParsed) && convParsed.length > 0 ? convParsed[0] : convParsed;
+          relevantMessages = convParsed?.relevant_messages || convObjInner?.relevant_messages;
+        } catch (e) { /* ignore */ }
+      }
+
       // Add AI Message
       msgs.push({
         id: `hist-ai-${item.chat_id}`,
@@ -230,7 +241,8 @@ const AIChartBot = () => {
         timestamp: timestamp,
         causality_analysis: causalityAnalysis,
         sources: metadataObj?.source_urls || metadataObj?.sources,
-        chat_data_filename: chatDataFilename
+        chat_data_filename: chatDataFilename,
+        relatedComments: relevantMessages
       });
 
       return msgs;
@@ -421,6 +433,7 @@ const AIChartBot = () => {
             timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
             causality_analysis: causalityText,
             chat_data_filename: finalData.chat_data_filename || finalData.final_answer_file,
+            relatedComments: finalData.relevant_messages,
             isCustomLoading: false // Stop loading
           };
 
@@ -514,6 +527,7 @@ const AIChartBot = () => {
               stockId={stockId}
               onLoadMore={handleLoadMore}
               hasMore={hasMoreMessages}
+              onRefreshSession={() => refetchSession?.()}
             />
             {isSwitchingSession && (
               <Box sx={styles.loadingOverlay}>
@@ -537,6 +551,7 @@ const AIChartBot = () => {
         activeChatId={activeSessionId}
         onHistorySelect={handleHistorySelect}
         onNewChat={handleNewChat}
+        onRefreshSession={() => refetchSession?.()}
       />
     </>
   );

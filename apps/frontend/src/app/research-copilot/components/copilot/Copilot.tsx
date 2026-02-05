@@ -28,6 +28,7 @@ interface CopilotProps {
   onLoadConversation?: (messages: ChatMessage[], sessionId: string) => void;
   onNewChat?: () => void;
   refetchHistory?: () => void;
+  refreshSession?: () => void;
   isModal?: boolean;
 }
 
@@ -49,6 +50,7 @@ const Copilot = ({
   sessionId,
   onLoadConversation,
   onNewChat,
+  refreshSession,
   isModal = false,
 }: CopilotProps) => {
   const styles = useCopilotStyles(flexHeight);
@@ -206,8 +208,10 @@ const Copilot = ({
               sources: msgItem.sources || msgItem.answer?.sources || msgItem.response?.sources || originalItem.metadata?.sources,
               main_source_urls: msgItem.main_source_urls || msgItem.answer?.main_source_urls || originalItem.metadata?.main_source_urls,
               causality_analysis: msgItem.causality_analysis || msgItem.answer?.causality_analysis || msgItem.response?.causality_analysis || originalItem.metadata?.causality_analysis,
-              chat_data_filename: chatDataFilename
-            });
+              chat_data_filename: chatDataFilename,
+              relatedComments: msgItem.relevant_messages || msgItem.answer?.relevant_messages || originalItem.metadata?.relevant_messages,
+              csvDownloadLink: msgItem.csv_download_url || msgItem.answer?.csv_download_url || originalItem.metadata?.csv_download_url
+            } as any);
           }
         };
 
@@ -280,6 +284,7 @@ const Copilot = ({
             mode={mode}
             stockId={stockId}
             onSend={sendMessage}
+            onRefreshSession={refreshSession}
           />
           <CopilotInput onSend={sendMessage} isLoading={isLoading} />
         </Box>
