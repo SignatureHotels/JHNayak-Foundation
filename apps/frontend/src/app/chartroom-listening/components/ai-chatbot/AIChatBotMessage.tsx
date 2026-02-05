@@ -86,7 +86,7 @@ const AIChartBotMessage = ({ message, stockId, onRefreshSession }: AIChartBotMes
     if (isWaitingForMetadata && onRefreshSession) {
       // Poll every 5 seconds
       interval = setInterval(() => {
-        console.log('[AIChatBotMessage] Polling for metadata refresh...');
+
         onRefreshSession();
       }, 5000);
 
