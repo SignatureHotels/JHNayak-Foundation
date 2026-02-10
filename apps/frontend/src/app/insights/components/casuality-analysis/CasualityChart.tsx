@@ -11,7 +11,9 @@ import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockCh
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { subDays, startOfDay, format, isSameDay } from 'date-fns';
 import { Timeframe } from '../../utils/historical-price-transform';
+
 import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
+import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 
 interface CasualityChartProps {
   stockId: number;
@@ -228,7 +230,11 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
           params.forEach((p) => {
             if (p.seriesName === 'Price') {
               const val = p.value[1];
-              html += `<div>Price: ${Number(val).toFixed(2)}</div>`;
+              html += `<div>Price: ${formatCurrency(
+                Number(val),
+                2,
+                metadata?.local_currency
+              )}</div>`;
             } else if (p.seriesName === 'Events') {
               const data = p.data as any;
               // Add a distinct header for events
@@ -288,6 +294,8 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
         },
         axisLabel: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
+          formatter: (v: number) =>
+            formatCurrency(v, 2, metadata?.local_currency),
         },
       },
       series: [

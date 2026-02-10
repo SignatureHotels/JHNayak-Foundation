@@ -9,6 +9,7 @@ import { useFilteredSentiment } from '../../../../../api-hooks/chatroom-listenin
 import { useStocksEvents } from '../../../../../api-hooks/insights/useStocksEvents';
 import { RealTimePriceRecord } from '../../../../../api/insights/insights';
 import { isSameDay } from 'date-fns';
+import { useStockChartMetadata } from '../../../../../api-hooks/insights/useStockChartMetadata';
 
 export interface UseSentimentChartDataProps {
     stockId: number;
@@ -94,6 +95,10 @@ export const useSentimentChartData = ({
 
     const { data: globalSentimentData = [], isLoading: isLoadingGlobalSentiment } =
         useStocksSentimentAnalysis(stockId, sentimentFilters);
+
+    // Fetch metadata for currency
+    const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker);
+    const currencyCode = metadata?.local_currency;
 
     // Generate dates for filtered API
     const dates = useMemo(() => {
@@ -746,6 +751,7 @@ export const useSentimentChartData = ({
         startDate,
         endDate,
         sentimentDataPoints,
-        formatTimeLabel
+        formatTimeLabel,
+        currencyCode // Export currency code
     };
 };
