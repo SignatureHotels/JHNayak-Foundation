@@ -73,7 +73,8 @@ const SentimentChart = ({
     startDate,
     endDate,
     sentimentDataPoints,
-    formatTimeLabel
+    formatTimeLabel,
+    currencyCode
   } = useSentimentChartData({
     stockId,
     ticker,
@@ -98,7 +99,8 @@ const SentimentChart = ({
     timeFilter,
     barFilterDate,
     barFilterType,
-    formatTimeLabel
+    formatTimeLabel,
+    currencyCode // Pass currency code
   });
 
   const chartRef = useRef<ReactECharts>(null);

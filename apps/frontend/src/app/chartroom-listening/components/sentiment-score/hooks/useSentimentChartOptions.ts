@@ -20,6 +20,7 @@ interface UseSentimentChartOptionsProps {
     barFilterDate?: Date | null;
     barFilterType?: 'likes' | 'dislikes' | 'all' | null;
     formatTimeLabel: (timestamp: string, filter: string) => string;
+    currencyCode?: string;
 }
 
 export const useSentimentChartOptions = ({
@@ -36,7 +37,8 @@ export const useSentimentChartOptions = ({
     timeFilter,
     barFilterDate,
     barFilterType,
-    formatTimeLabel
+    formatTimeLabel,
+    currencyCode
 }: UseSentimentChartOptionsProps) => {
 
     // Derived comments data from transformedData directly (since messages are not fully loaded)
@@ -137,12 +139,12 @@ export const useSentimentChartOptions = ({
                     axisLabel: {
                         color: alpha(themeColors.white, 0.7),
                         fontSize: 12,
-                        formatter: (value: number) => formatCurrency(value, 0),
+                        formatter: (value: number) => formatCurrency(value, 2, currencyCode),
                     },
                     axisPointer: {
                         label: {
                             formatter: (params: any) => {
-                                return formatCurrency(params.value, 0);
+                                return formatCurrency(params.value, 2, currencyCode);
                             }
                         }
                     },
@@ -242,7 +244,7 @@ export const useSentimentChartOptions = ({
                     }
 
                     if (priceParam?.value) {
-                        content += `Stock Price: ${formatCurrency(priceParam.value[1])}<br/>`;
+                        content += `Stock Price: ${formatCurrency(priceParam.value[1], 2, currencyCode)}<br/>`;
                         if (priceParam.value[2] !== null) {
                             const change = priceParam.value[2];
                             const color = change >= 0 ? themeColors.green : themeColors.red;

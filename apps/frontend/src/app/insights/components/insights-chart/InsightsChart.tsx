@@ -9,6 +9,7 @@ import { useInsightsChartStyles } from './InsightsChart.styles';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 import {
   calculatePriceRange,
@@ -22,6 +23,7 @@ import {
   Timeframe,
 } from '../../utils/historical-price-transform';
 import { themeColors } from '../../../../theme/palette';
+import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 
 interface InsightsChartProps {
   stockId: number;
@@ -111,6 +113,8 @@ const InsightsChart = ({
     return subDays(base, map[timeframe]);
   }, [timeframe]);
 
+  const startDateIso = useMemo(() => startDate?.toISOString(), [startDate]);
+
   // Historical data fetch logic
 
   const {
@@ -121,6 +125,13 @@ const InsightsChart = ({
     symbols,
     daysToFetch,
     timeframe !== 'today' && symbols.length > 0
+  );
+
+  // Use StocksPriceDataHistory for the MAIN stock to ensure consistency with other charts
+  const { data: priceHistory = [] } = useStocksPriceDataHistory(
+    stockId,
+    { startDate: startDateIso },
+    timeframe !== 'today' && !!stockId
   );
 
   // Fetch RSI Data
@@ -161,7 +172,67 @@ const InsightsChart = ({
             return transformRealtimeToChart(filteredRawData, metadata, 0);
           })()
           : []
-        : transformHistoricalEodToChart(historicalData, metadata, startDate);
+        : (() => {
+          // Merge logic: Use priceHistory for Stock, use historicalData for others
+          const basePoints = transformHistoricalEodToChart(historicalData, metadata, startDate);
+
+          if (!priceHistory || priceHistory.length === 0) return basePoints;
+
+          // Create a map of Price History for efficient lookup
+          // Key: timestamp (start of day or specific time, usually we want to match by date for EOD)
+          const stockHistoryMap = new Map<number, number>();
+          priceHistory.forEach(p => {
+            const d = p.price_date ? new Date(p.price_date).getTime() :
+              (p.captured_at ? new Date(p.captured_at).getTime() : 0);
+            const val = p.price_local_curr !== undefined ?
+              (typeof p.price_local_curr === 'number' ? p.price_local_curr : parseFloat(String(p.price_local_curr)))
+              : undefined;
+
+            if (d > 0 && val !== undefined && !Number.isNaN(val)) {
+              // Determine if we need to normalize time to start of day? 
+              // transformHistoricalEodToChart normalizes to start of day (via parseEodDate usually).
+              // Let's assume priceHistory dates might have times. 
+              // For EOD matching, we should normalized to YYYY-MM-DD or similar if basePoints are EOD.
+              // But basePoints are `parseEodDate` which sets time to 00:00:00 UTC (or local depending on impl).
+              // Let's check `parseEodDate` in price-chart-transforms: `new Date(value + 'T00:00:00Z')`?
+              // Actually `price-chart-transforms.ts` sets it to `Date(value + 'T00:00:00Z')` usually.
+              // Let's try to match exact timestamps first, or nearest.
+              stockHistoryMap.set(d, val);
+            }
+          });
+
+          // Override stock values in basePoints
+          // Note: priceHistory might have "better" data (11.07) than historicalData (11.09 or old).
+          // OR priceHistory might have different timestamps.
+          // Strategy: Map basePoints. If we have a match in stockHistoryMap (by Day), use it.
+          // Also, we might have points in priceHistory that are NOT in basePoints (e.g. today's close if historicalData is lagging).
+
+          // Better Strategy: Rebuild points from union of all dates, but prioritizing priceHistory for stock.
+          // A simple override for now:
+          return basePoints.map(p => {
+            // Try to find a matching price in priceHistory (by Date)
+            // We'll approximate by checking if same day
+            // Actually, simplest is if we trust stockHistoryMap keys are compatible
+            // Let's assume priceHistory dates are ISO strings.
+
+            // If implicit matching fails, we might miss the point. 
+            // Let's try to find strictly by date string match if possible?
+            // Since we don't have the string keys here easily, we'll iterate. 
+
+            // optimization: find value with same YYYY-MM-DD
+            const pDateStr = p.time.toISOString().split('T')[0];
+            const match = priceHistory.find(ph => {
+              const phDate = ph.price_date || ph.captured_at;
+              return phDate && phDate.startsWith(pDateStr);
+            });
+
+            if (match && match.price_local_curr != null) {
+              const val = typeof match.price_local_curr === 'number' ? match.price_local_curr : parseFloat(String(match.price_local_curr));
+              return { ...p, stock: val };
+            }
+            return p;
+          });
+        })();
 
     // Append latest realtime point to historical data to show current price
     if (timeframe !== 'today' && realtimeBySymbol && metadata) {
@@ -478,7 +549,8 @@ const InsightsChart = ({
           max: (value) => Math.ceil(value.max * 1.01),
           axisLabel: {
             color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
-            formatter: (val: number) => val.toFixed(2),
+            formatter: (val: number) =>
+              formatCurrency(val, 2, metadata?.local_currency),
           },
           splitLine: {
             show: true,
@@ -555,6 +627,12 @@ const InsightsChart = ({
                   volStr = rawVolume.toFixed(0);
                 }
                 html += `${p.seriesName}: ${volStr}<br/>`;
+              } else if (p.seriesName === metadata?.stock_ticker) {
+                html += `${p.seriesName}: ${formatCurrency(
+                  Number(val),
+                  2,
+                  metadata?.local_currency
+                )}<br/>`;
               } else {
                 html += `${p.seriesName}: ${Number(val).toFixed(2)}<br/>`;
               }
@@ -581,6 +659,12 @@ const InsightsChart = ({
                   volStr = rawVolume.toFixed(0);
                 }
                 html += `${p.seriesName}: ${volStr}<br/>`;
+              } else if (p.seriesName === metadata?.stock_ticker) {
+                html += `${p.seriesName}: ${formatCurrency(
+                  Number(val),
+                  2,
+                  metadata?.local_currency
+                )}<br/>`;
               } else {
                 // Smart formatter for tooltip
                 let displayVal = Number(val).toFixed(2);

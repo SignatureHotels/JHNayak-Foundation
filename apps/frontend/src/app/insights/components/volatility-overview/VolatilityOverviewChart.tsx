@@ -12,6 +12,7 @@ import { VolatilityChartHeader, VolatilityChartLegend } from './';
 import { useVolatilityOverviewChartStyles } from './VolatilityOverviewChart.styles';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { subDays, startOfDay } from 'date-fns';
+import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 import { buildVolatilityChartPoints } from '../../utils/volatility-chart-transforms';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { Timeframe } from '../../utils/historical-price-transform';
@@ -347,7 +348,11 @@ const VolatilityOverviewChart = ({
               const val = p.value?.[1];
               if (val === null || val === undefined) return null;
               if (p.seriesName === 'Price') {
-                return `Price: ${Number(val).toFixed(2)}`;
+                return `Price: ${formatCurrency(
+                  Number(val),
+                  2,
+                  localCurrency
+                )}`;
               }
               return `${p.seriesName}: ${formatPercentageFromDecimal(Number(val))}`;
             })
@@ -387,7 +392,7 @@ const VolatilityOverviewChart = ({
           splitNumber: 4,
           axisLabel: {
             color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
-            formatter: (v: number) => v.toFixed(1),
+            formatter: (v: number) => formatCurrency(v, 2, localCurrency),
           },
           splitLine: {
             lineStyle: {
