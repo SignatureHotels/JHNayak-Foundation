@@ -11,11 +11,13 @@ export interface PriceChartPoint {
   forex?: number;
   marketIndex?: number;
   volume?: number;
+  afterMarketVolume?: number; // After-market volume (separate from regular volume)
   stockChange?: number;
   peerChange?: number;
   benchmarkChange?: number;
   forexChange?: number;
   marketIndexChange?: number;
+  isAfterMarket?: boolean; // Flag to indicate after-market data
 }
 
 type HistoricalSeries = Array<{

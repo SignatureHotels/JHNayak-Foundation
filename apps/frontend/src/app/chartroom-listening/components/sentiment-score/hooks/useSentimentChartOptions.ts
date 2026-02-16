@@ -220,15 +220,16 @@ export const useSentimentChartOptions = ({
                         }
                     }
 
-                    let content = `<div style="font-weight:bold;margin-bottom:5px;">${tooltipDate}</div>`;
-
                     const sentimentParam = params.find(
                         (p: { seriesName?: string }) => p.seriesName === 'Sentiment Score'
                     ) as { value?: [number, number] } | undefined;
 
                     const priceParam = params.find(
                         (p: { seriesName?: string }) => p.seriesName === 'Stock Price'
-                    ) as { value?: [number, number, number | null, 'high' | 'low' | null] } | undefined;
+                    ) as { value?: [number, number, number | null, 'high' | 'low' | null, boolean] } | undefined;
+
+                    const isAM = priceParam?.value?.[4];
+                    let content = `<div style="font-weight:bold;margin-bottom:5px;">${tooltipDate}${isAM ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>' : ''}</div>`;
 
                     const commentsParam = params.find(
                         (p: { seriesName?: string }) => p.seriesName === 'Comments'

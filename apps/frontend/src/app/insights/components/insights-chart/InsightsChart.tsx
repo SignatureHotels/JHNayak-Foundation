@@ -8,6 +8,7 @@ import { ChartHeader, ChartLegend } from './';
 import { useInsightsChartStyles } from './InsightsChart.styles';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
+import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
@@ -43,11 +44,9 @@ const InsightsChart = ({
 }: InsightsChartProps) => {
   const styles = useInsightsChartStyles();
 
-  // const [timeframe, setTimeframe] = useState<Timeframe>('1m');
   const [showForex, setShowForex] = useState(false);
   const [showHSI, setShowHSI] = useState(false);
   const [showPeer, setShowPeer] = useState(false);
-  // const [showMarketIndex, setShowMarketIndex] = useState(false);
 
   /* ===================== METADATA ===================== */
   const {
@@ -74,14 +73,14 @@ const InsightsChart = ({
   const isHistorical = timeframe !== 'today';
 
   /* ===================== REALTIME ===================== */
-  /* ===================== REALTIME ===================== */
   const {
     data: realtimeBySymbol,
-    isLoading: priceLoading,
-    isError: priceError,
-  } = useRealtimePrices(symbols, symbols.length > 0);
+    isLoading: realtimeLoading,
+    isError: realtimeError,
+  } = useRealtimePrices(symbols, !!ticker);
 
-  /* ===================== HISTORICAL ===================== */
+  const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
+
   /* ===================== HISTORICAL ===================== */
   const daysToFetch = useMemo(() => {
     if (timeframe === 'today') return undefined;
@@ -128,7 +127,10 @@ const InsightsChart = ({
   );
 
   // Use StocksPriceDataHistory for the MAIN stock to ensure consistency with other charts
-  const { data: priceHistory = [] } = useStocksPriceDataHistory(
+  const {
+    data: priceHistory = [],
+    isLoading: priceHistoryLoading
+  } = useStocksPriceDataHistory(
     stockId,
     { startDate: startDateIso },
     timeframe !== 'today' && !!stockId
@@ -173,6 +175,12 @@ const InsightsChart = ({
           })()
           : []
         : (() => {
+          console.log('[DataFlow] Historical path - Data availability:', {
+            hasHistoricalData: !!historicalData && Object.keys(historicalData).length > 0,
+            hasPriceHistory: !!priceHistory && priceHistory.length > 0,
+            hasAfterMarket: !!afterMarketData && afterMarketData.length > 0,
+            timeframe
+          });
           // Merge logic: Use priceHistory for Stock, use historicalData for others
           const basePoints = transformHistoricalEodToChart(historicalData, metadata, startDate);
 
@@ -189,36 +197,12 @@ const InsightsChart = ({
               : undefined;
 
             if (d > 0 && val !== undefined && !Number.isNaN(val)) {
-              // Determine if we need to normalize time to start of day? 
-              // transformHistoricalEodToChart normalizes to start of day (via parseEodDate usually).
-              // Let's assume priceHistory dates might have times. 
-              // For EOD matching, we should normalized to YYYY-MM-DD or similar if basePoints are EOD.
-              // But basePoints are `parseEodDate` which sets time to 00:00:00 UTC (or local depending on impl).
-              // Let's check `parseEodDate` in price-chart-transforms: `new Date(value + 'T00:00:00Z')`?
-              // Actually `price-chart-transforms.ts` sets it to `Date(value + 'T00:00:00Z')` usually.
-              // Let's try to match exact timestamps first, or nearest.
               stockHistoryMap.set(d, val);
             }
           });
 
           // Override stock values in basePoints
-          // Note: priceHistory might have "better" data (11.07) than historicalData (11.09 or old).
-          // OR priceHistory might have different timestamps.
-          // Strategy: Map basePoints. If we have a match in stockHistoryMap (by Day), use it.
-          // Also, we might have points in priceHistory that are NOT in basePoints (e.g. today's close if historicalData is lagging).
-
-          // Better Strategy: Rebuild points from union of all dates, but prioritizing priceHistory for stock.
-          // A simple override for now:
           return basePoints.map(p => {
-            // Try to find a matching price in priceHistory (by Date)
-            // We'll approximate by checking if same day
-            // Actually, simplest is if we trust stockHistoryMap keys are compatible
-            // Let's assume priceHistory dates are ISO strings.
-
-            // If implicit matching fails, we might miss the point. 
-            // Let's try to find strictly by date string match if possible?
-            // Since we don't have the string keys here easily, we'll iterate. 
-
             // optimization: find value with same YYYY-MM-DD
             const pDateStr = p.time.toISOString().split('T')[0];
             const match = priceHistory.find(ph => {
@@ -244,10 +228,118 @@ const InsightsChart = ({
         const realTime = latestReal.time.getTime();
         const lastHistTime = lastHist ? lastHist.time.getTime() : 0;
 
-        if (realTime > lastHistTime) {
+        if (lastHist) {
+          const isSameDay = format(lastHist.time, 'yyyy-MM-dd') === format(latestReal.time, 'yyyy-MM-dd');
+
+          if (isSameDay) {
+            // Merge: Update price to latest, keep max volume/latest time
+            lastHist.stock = latestReal.stock;
+            lastHist.time = latestReal.time; // Update timestamp to latest
+            // Keep the larger volume (Historical EOD usually has accumulated volume, Realtime 1min has small volume)
+            // But if Realtime is valid accumulated (unlikely) or we just started the day, take max.
+            lastHist.volume = Math.max(lastHist.volume || 0, latestReal.volume || 0);
+
+            // Update other overlays if present
+            if (latestReal.peer !== undefined) lastHist.peer = latestReal.peer;
+            if (latestReal.benchmark !== undefined) lastHist.benchmark = latestReal.benchmark;
+            if (latestReal.forex !== undefined) lastHist.forex = latestReal.forex;
+
+          } else if (realTime > lastHistTime) {
+            allPoints.push(latestReal);
+          }
+        } else {
           allPoints.push(latestReal);
         }
       }
+    }
+
+    // Append/Update After-Market Data
+    if (!isToday && Array.isArray(afterMarketData) && afterMarketData.length > 0) {
+      console.log('[AfterMarket] Processing after-market data:', {
+        count: afterMarketData.length,
+        hasHistoricalData: !!historicalData && Object.keys(historicalData).length > 0,
+        currentPointsCount: allPoints.length,
+        timeframe
+      });
+
+      const sortedAfterMarket = [...afterMarketData].sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
+
+      // Create a map of after-market data by date for efficient lookup
+      const afterMarketMap = new Map<string, typeof sortedAfterMarket[0]>();
+      sortedAfterMarket.forEach(am => {
+        const dateKey = format(new Date(am.date), 'yyyy-MM-dd');
+        afterMarketMap.set(dateKey, am);
+      });
+
+      // First pass: Update existing historical points with after-market data
+      let updatedCount = 0;
+      allPoints.forEach((point) => {
+        const pointDateKey = format(point.time, 'yyyy-MM-dd');
+        const amData = afterMarketMap.get(pointDateKey);
+
+        if (amData) {
+          console.log('[AfterMarket] Updating historical point:', {
+            date: pointDateKey,
+            oldPrice: point.stock,
+            newPrice: amData.off_market_price,
+            oldVolume: point.volume,
+            newVolume: amData.off_market_volume
+          });
+
+          // Update with after-market data
+          const amTime = new Date(amData.date);
+          amTime.setHours(23, 59, 59, 999); // End of day
+
+          point.time = amTime;
+          point.stock = amData.off_market_price;
+          point.afterMarketVolume = amData.off_market_volume; // Store separately for stacked bars
+          point.isAfterMarket = true;
+
+          updatedCount++;
+          // Remove from map so we know it's been processed
+          afterMarketMap.delete(pointDateKey);
+        }
+      });
+
+      console.log('[AfterMarket] Updated existing points:', updatedCount);
+
+      // Second pass: Append any remaining after-market data that doesn't have historical points
+      if (afterMarketMap.size > 0) {
+        const lastHistTime = allPoints.length > 0 ? allPoints[allPoints.length - 1].time.getTime() : 0;
+
+        afterMarketMap.forEach((amData, dateKey) => {
+          const amTime = new Date(amData.date);
+          amTime.setHours(23, 59, 59, 999);
+          const amTimestamp = amTime.getTime();
+
+          // Only append if this date is AFTER the last historical point
+          if (amTimestamp > lastHistTime) {
+            console.log('[AfterMarket] Appending new point (no historical data for this date):', {
+              date: dateKey,
+              price: amData.off_market_price,
+              volume: amData.off_market_volume
+            });
+
+            allPoints.push({
+              time: amTime,
+              stock: amData.off_market_price,
+              volume: amData.off_market_volume,
+              isAfterMarket: true,
+            });
+          } else {
+            console.log('[AfterMarket] SKIPPED - Date is older than last historical point:', {
+              date: dateKey,
+              amTimestamp,
+              lastHistTime,
+              diff: amTimestamp - lastHistTime
+            });
+          }
+        });
+      }
+
+      console.log('[AfterMarket] Final points count:', allPoints.length);
     }
 
     // Filter "today" data to only show today's data (remove stale previous day data)
@@ -270,16 +362,20 @@ const InsightsChart = ({
     realtimeBySymbol,
     historicalData,
     startDate,
+    afterMarketData, // Added afterMarketData to dependencies
     showPeer,
     showHSI,
     showForex,
+    priceHistory
   ]);
 
   useEffect(() => {
-    if (timeframe === 'today' && !priceLoading && chartPoints.length === 0) {
+    // If not declared, default to empty
+    // realtimeLoading replaces priceLoading from prev code
+    if (timeframe === 'today' && !realtimeLoading && chartPoints.length === 0) {
       onTimeframeChange('1w');
     }
-  }, [timeframe, priceLoading, chartPoints.length, onTimeframeChange]);
+  }, [timeframe, realtimeLoading, chartPoints.length, onTimeframeChange]);
 
   /* ===================== AXES ===================== */
   const timeRange = useMemo(() => {
@@ -359,19 +455,16 @@ const InsightsChart = ({
       animationEasing: 'cubicOut',
       lineStyle: {
         width: 2,
-        color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR, // Note: This seems to be using Market Index color for Price? Should be unrelated.
+        color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
       },
       itemStyle: {
-        color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR, // Changing this to a distinct Price color or Theme Primary
+        color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
       },
       connectNulls: true, // Connect lines over gaps if desired
     },
   ];
 
-  // Fix Price Color to use a specific distinct color (e.g. White or Theme Primary)
-  // Assuming 'Price' should probably be Primary/White and not share Purple with Market Index if Market Index is Purple.
-  // Code above uses MARKET_INDEX_COLOR for Price. Let's fix that too.
-  (series[0] as any).lineStyle!.color = COMPONENT_COLORS.PRICE_WHITE; // Or a standard primary color
+  (series[0] as any).lineStyle!.color = COMPONENT_COLORS.PRICE_WHITE;
   (series[0] as any).itemStyle = { color: COMPONENT_COLORS.PRICE_WHITE };
 
   if (showForex) {
@@ -455,40 +548,35 @@ const InsightsChart = ({
     });
   }
 
-  // if (showMarketIndex) {
-  //   series.push({
-  //     name: 'Market Index (' + (marketIndexTicker || '') + ')',
-  //     type: 'line',
-  //     data: isHistorical
-  //       ? chartPoints.map((p, i) => [i, typeof p.marketIndex === 'number' ? p.marketIndex : null])
-  //       : chartPoints
-  //         .filter((p) => typeof p.marketIndex === 'number')
-  //         .map((p) => [p.time.getTime(), p.marketIndex]),
-  //     yAxisIndex: 1,
-  //     symbol: 'none',
-  //     smooth: true,
-  //     animation: true,
-  //     animationDuration: 1000,
-  //     animationEasing: 'cubicOut',
-  //     lineStyle: {
-  //       width: 2,
-  //       color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
-  //     },
-  //     itemStyle: { color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR },
-  //     connectNulls: true,
-  //   });
-  // }
+
 
   if (volumeRange) {
+    // Regular Market Volume (bottom of stack)
     series.push({
-      name: 'Volume',
+      name: 'Regular Volume',
       type: 'bar',
+      stack: 'volume', // Stacking key
       data: isHistorical
         ? chartPoints.map((p, i) => [i, (p.volume || 0) / 1000000])
         : chartPoints.map((p) => [p.time.getTime(), (p.volume || 0) / 1000000]),
       yAxisIndex: 2,
       itemStyle: {
-        color: alpha(themeColors.white, 0.6),
+        color: alpha(themeColors.white, 0.6), // Blue for regular volume
+      },
+      barWidth: isHistorical ? '60%' : '20%',
+    });
+
+    // After-Market Volume (top of stack)
+    series.push({
+      name: 'After-Market Volume',
+      type: 'bar',
+      stack: 'volume', // Same stacking key
+      data: isHistorical
+        ? chartPoints.map((p, i) => [i, (p.afterMarketVolume || 0) / 1000000])
+        : chartPoints.map((p) => [p.time.getTime(), (p.afterMarketVolume || 0) / 1000000]),
+      yAxisIndex: 2,
+      itemStyle: {
+        color: 'rgba(255, 165, 0, 0.6)', // Orange for after-market volume
       },
       barWidth: isHistorical ? '60%' : '20%',
     });
@@ -612,21 +700,15 @@ const InsightsChart = ({
             if (!Array.isArray(params)) return '';
             const index = params[0].dataIndex;
             const dateLabel = categories[index];
-            let html = `<strong>${dateLabel}</strong><br/>`;
+            const dataPoint = chartPoints[index];
+            const isAM = dataPoint?.isAfterMarket;
+            let html = `<strong>${dateLabel}${isAM ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>' : ''}</strong><br/>`;
             params.forEach((p) => {
               const val = p.value[1];
               if (val == null) return;
-              if (p.seriesName === 'Volume') {
-                const rawVolume = val * 1000000;
-                let volStr = '';
-                if (rawVolume >= 1000000) {
-                  volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
-                } else if (rawVolume >= 1000) {
-                  volStr = `${(rawVolume / 1000).toFixed(2)}K`;
-                } else {
-                  volStr = rawVolume.toFixed(0);
-                }
-                html += `${p.seriesName}: ${volStr}<br/>`;
+              if (p.seriesName === 'Regular Volume' || p.seriesName === 'After-Market Volume') {
+                // Skip rendering individual volume series - we'll show total below
+                return;
               } else if (p.seriesName === metadata?.stock_ticker) {
                 html += `${p.seriesName}: ${formatCurrency(
                   Number(val),
@@ -637,6 +719,29 @@ const InsightsChart = ({
                 html += `${p.seriesName}: ${Number(val).toFixed(2)}<br/>`;
               }
             });
+
+            // Show volume breakdown with total
+            const regularVol = (dataPoint.volume || 0);
+            const afterMarketVol = (dataPoint.afterMarketVolume || 0);
+            const totalVol = regularVol + afterMarketVol;
+
+            if (totalVol > 0) {
+              // Format volume
+              const formatVol = (vol: number) => {
+                if (vol >= 1000000) return `${(vol / 1000000).toFixed(2)}M`;
+                if (vol >= 1000) return `${(vol / 1000).toFixed(2)}K`;
+                return vol.toFixed(0);
+              };
+
+              if (afterMarketVol > 0) {
+                html += `<strong>Volume:</strong><br/>`;
+                html += `&nbsp;&nbsp;Regular: ${formatVol(regularVol)}<br/>`;
+                html += `&nbsp;&nbsp;<span style="color: #FFA500;">After-Market</span>: ${formatVol(afterMarketVol)}<br/>`;
+                html += `&nbsp;&nbsp;Total: ${formatVol(totalVol)}<br/>`;
+              } else {
+                html += `Volume: ${formatVol(regularVol)}<br/>`;
+              }
+            }
             return html;
           }
           : (params: any) => {
@@ -644,21 +749,16 @@ const InsightsChart = ({
               return '';
             const date = new Date(params[0].axisValue);
             const dateLabel = format(date, 'MMM dd, HH:mm');
-            let html = `<strong>${dateLabel}</strong><br/>`;
+            // Find the corresponding data point to check if it's after-market
+            const dataPoint = chartPoints.find(p => p.time.getTime() === date.getTime());
+            const isAM = dataPoint?.isAfterMarket;
+            let html = `<strong>${dateLabel}${isAM ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>' : ''}</strong><br/>`;
             params.forEach((p) => {
               const val = p.value[1];
               if (val == null) return;
-              if (p.seriesName === 'Volume') {
-                const rawVolume = val * 1000000;
-                let volStr = '';
-                if (rawVolume >= 1000000) {
-                  volStr = `${(rawVolume / 1000000).toFixed(2)}M`;
-                } else if (rawVolume >= 1000) {
-                  volStr = `${(rawVolume / 1000).toFixed(2)}K`;
-                } else {
-                  volStr = rawVolume.toFixed(0);
-                }
-                html += `${p.seriesName}: ${volStr}<br/>`;
+              if (p.seriesName === 'Regular Volume' || p.seriesName === 'After-Market Volume') {
+                // Skip rendering individual volume series - we'll show total below
+                return;
               } else if (p.seriesName === metadata?.stock_ticker) {
                 html += `${p.seriesName}: ${formatCurrency(
                   Number(val),
@@ -674,6 +774,33 @@ const InsightsChart = ({
                 html += `${p.seriesName}: ${displayVal}<br/>`;
               }
             });
+
+            // Show volume breakdown with total (for intraday)
+            const dataIndex = params.findIndex(p => p.seriesName === metadata?.stock_ticker);
+            if (dataIndex >= 0 && dataIndex < chartPoints.length) {
+              const dataPoint = chartPoints[dataIndex];
+              const regularVol = (dataPoint.volume || 0);
+              const afterMarketVol = (dataPoint.afterMarketVolume || 0);
+              const totalVol = regularVol + afterMarketVol;
+
+              if (totalVol > 0) {
+                // Format volume
+                const formatVol = (vol: number) => {
+                  if (vol >= 1000000) return `${(vol / 1000000).toFixed(2)}M`;
+                  if (vol >= 1000) return `${(vol / 1000).toFixed(2)}K`;
+                  return vol.toFixed(0);
+                };
+
+                if (afterMarketVol > 0) {
+                  html += `<strong>Volume:</strong><br/>`;
+                  html += `&nbsp;&nbsp;Regular: ${formatVol(regularVol)}<br/>`;
+                  html += `&nbsp;&nbsp;<span style="color: #FFA500;">After-Market</span>: ${formatVol(afterMarketVol)}<br/>`;
+                  html += `&nbsp;&nbsp;Total: ${formatVol(totalVol)}<br/>`;
+                } else {
+                  html += `Volume: ${formatVol(regularVol)}<br/>`;
+                }
+              }
+            }
             return html;
           },
       },
@@ -692,8 +819,9 @@ const InsightsChart = ({
     ]
   );
 
-  const isLoading = metaLoading || (isToday ? priceLoading : historicalLoading);
-  const hasError = metaError || (isToday ? priceError : historicalError);
+  /* ===================== LOADING STATE ===================== */
+  const isLoading = metaLoading || (isToday ? realtimeLoading : (historicalLoading || priceHistoryLoading));
+  const hasError = metaError || (isToday ? realtimeError : historicalError);
 
   return (
     <CardLayout variant="black" sx={styles.cardContainer}>

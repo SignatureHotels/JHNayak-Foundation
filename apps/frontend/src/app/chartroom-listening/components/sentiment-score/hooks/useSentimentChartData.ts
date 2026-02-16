@@ -10,6 +10,7 @@ import { useStocksEvents } from '../../../../../api-hooks/insights/useStocksEven
 import { RealTimePriceRecord } from '../../../../../api/insights/insights';
 import { isSameDay } from 'date-fns';
 import { useStockChartMetadata } from '../../../../../api-hooks/insights/useStockChartMetadata';
+import { useAfterMarketData } from '../../../../../api-hooks/insights/useAfterMarketData';
 
 export interface UseSentimentChartDataProps {
     stockId: number;
@@ -99,6 +100,9 @@ export const useSentimentChartData = ({
     // Fetch metadata for currency
     const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker);
     const currencyCode = metadata?.local_currency;
+
+    // After-Market data for price line
+    const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
 
     // Generate dates for filtered API
     const dates = useMemo(() => {
@@ -206,6 +210,18 @@ export const useSentimentChartData = ({
         }
         return [];
     }, [isToday, ticker, realtimeBySymbol, eodBySymbol, stockId, isTodayIncluded]);
+
+    // Track After-Market flags in a more persistent way during chartData construction
+    const afterMarketMap = useMemo(() => {
+        const amMap = new Map<string, any>();
+        if (!isToday && Array.isArray(afterMarketData)) {
+            afterMarketData.forEach(am => {
+                const dateKey = format(new Date(am.date), 'yyyy-MM-dd');
+                amMap.set(dateKey, am);
+            });
+        }
+        return amMap;
+    }, [isToday, afterMarketData]);
 
     // Main Chart Data Merge & Aggregation Logic
     const chartData = useMemo(() => {
@@ -492,6 +508,16 @@ export const useSentimentChartData = ({
                 // Get pre-aggregated comment count (using helper property we added to aggregatedSentiment)
                 const commentCount = (data.sentiment as any)?.total_messages || 0;
 
+                // Check After-Market status
+                const dateKey = format(new Date(data.timestamp), 'yyyy-MM-dd');
+                const amData = afterMarketMap.get(dateKey);
+                let isAfterMarket = false;
+                if (amData && stockPrice !== null) {
+                    // Update price to off-market price
+                    stockPrice = amData.off_market_price;
+                    isAfterMarket = true;
+                }
+
                 return {
                     timestamp: data.timestamp,
                     time: new Date(data.timestamp),
@@ -499,12 +525,40 @@ export const useSentimentChartData = ({
                     stockPrice,
                     epsType,
                     commentCount,
+                    isAfterMarket,
                 };
             })
             .sort((a, b) => a.time.getTime() - b.time.getTime());
 
-        // Forward Fill Logic Removed to allow ECharts to interpolate smoothly
-        // We return null for missing values, and ECharts 'connectNulls: true' will draw the line.
+        // Second pass: Append remaining After-Market data that didn't match an existing bucket
+        if (!isToday && afterMarketMap.size > 0) {
+            const lastDataTime = sortedData.length > 0 ? sortedData[sortedData.length - 1].time.getTime() : 0;
+            const remainingAM: any[] = [];
+
+            afterMarketMap.forEach((amData) => {
+                const amTime = new Date(amData.date);
+                amTime.setHours(23, 59, 59, 999);
+                const amTimestamp = amTime.getTime();
+
+                if (amTimestamp > lastDataTime) {
+                    remainingAM.push({
+                        timestamp: amTime.toISOString(),
+                        time: amTime,
+                        sentimentScore: null,
+                        stockPrice: amData.off_market_price,
+                        epsType: null,
+                        commentCount: 0,
+                        isAfterMarket: true,
+                    });
+                }
+            });
+
+            if (remainingAM.length > 0) {
+                sortedData.push(...remainingAM);
+                sortedData.sort((a, b) => a.time.getTime() - b.time.getTime());
+            }
+        }
+
         return sortedData;
     }, [
         stockId,
@@ -585,7 +639,8 @@ export const useSentimentChartData = ({
         stockPrice: d.stockPrice,
         priceChangePercent: d.priceChangePercent,
         epsType: d.epsType,
-        commentCount: d.commentCount // Pass through
+        commentCount: d.commentCount,
+        isAfterMarket: d.isAfterMarket,
     }));
 
     const sentimentDataPoints = useMemo(() => {
@@ -606,8 +661,9 @@ export const useSentimentChartData = ({
                 d.stockPrice,
                 d.priceChangePercent ?? null,
                 d.epsType ?? null,
-            ] as [number, number, number | null, 'high' | 'low' | null];
-        }).filter((d): d is [number, number, number | null, 'high' | 'low' | null] => d !== null);
+                d.isAfterMarket ?? false,
+            ] as [number, number, number | null, 'high' | 'low' | null, boolean];
+        }).filter((d): d is [number, number, number | null, 'high' | 'low' | null, boolean] => d !== null);
     }, [transformedData]);
 
     const matchingTimestamps = useMemo(() => {
