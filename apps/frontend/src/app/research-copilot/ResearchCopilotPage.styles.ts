@@ -38,6 +38,7 @@ export const useResearchCopilotPageStyles = () => {
     /** LEFT panel */
     leftContainer: (mode: LayoutMode) => ({
       flex: 1,
+      minWidth: 0,
       display: mode === 'copilot-expanded' ? 'none' : 'flex',
       flexDirection: 'column' as const,
       padding: theme.spacing(2),
@@ -57,6 +58,7 @@ export const useResearchCopilotPageStyles = () => {
     /** RIGHT panel */
     rightContainer: (mode: LayoutMode) => ({
       flex: 1,
+      minWidth: 0,
       display: mode === 'summary-expanded' ? 'none' : 'flex',
       flexDirection: 'column' as const,
       padding: theme.spacing(2),
