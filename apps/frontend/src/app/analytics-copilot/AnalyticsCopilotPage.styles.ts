@@ -5,7 +5,7 @@ import { themeColors } from '../../theme/palette';
 export const useAnalyticsCopilotPageStyles = () => {
   const theme = useTheme();
   const commonStyles = useCommonStyles();
-  const gap = theme.spacing(2);
+  // const gap = theme.spacing(2);
 
   return {
     pageContainer: {
@@ -14,7 +14,7 @@ export const useAnalyticsCopilotPageStyles = () => {
       height: '80vh',
       overflow: 'hidden',
       ...commonStyles.paddingTop(0),
-      ...commonStyles.paddingBottom(2),
+      ...commonStyles.paddingBottom(1),
     },
     contentContainer: {
       ...commonStyles.flexColumnGap(0),
@@ -37,7 +37,8 @@ export const useAnalyticsCopilotPageStyles = () => {
       minHeight: 0,
     },
     leftContainer: {
-      width: `calc((100% - ${gap}) / 2)`,
+      flex: 1,
+      minWidth: 0,
       ...commonStyles.backgroundColor(themeColors.grey1),
       ...commonStyles.borderRadius(2),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
@@ -49,7 +50,8 @@ export const useAnalyticsCopilotPageStyles = () => {
 
     },
     rightContainer: {
-      width: `calc((100% - ${gap}) / 2)`,
+      flex: 1,
+      minWidth: 0,
       backgroundColor: themeColors.black,
       ...commonStyles.borderRadius(2),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
