@@ -20,6 +20,7 @@ import { Timeframe } from '../../utils/historical-price-transform';
 import { useStocksPriceVolatility } from '../../../../api-hooks/insights/useStocksPriceVolatility';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
+import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
 import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
 
 interface VolatilityOverviewChartProps {
@@ -79,6 +80,8 @@ const VolatilityOverviewChart = ({
     data: realtimeBySymbol,
     isLoading: realtimeLoading,
   } = useRealtimePrices(symbols, !!ticker);
+
+  const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
 
   const latestRSI = useMemo(() => {
     if (!rsiData || rsiData.length === 0) return undefined;
@@ -219,26 +222,95 @@ const VolatilityOverviewChart = ({
 
     // Append Realtime Point if available and newer
     if (realtimeBySymbol && chartMeta && ticker) {
-      const realAndMeta = transformRealtimeToChart(realtimeBySymbol, chartMeta, 1); // just need latest
-      const latestReal = realAndMeta[realAndMeta.length - 1];
-      const lastHist = historicalPoints[historicalPoints.length - 1];
+      const rawRecords = realtimeBySymbol[ticker];
+      if (Array.isArray(rawRecords) && rawRecords.length > 0) {
+        const latestRecord = [...rawRecords].sort((a, b) =>
+          new Date(a.date).getTime() - new Date(b.date).getTime()
+        ).pop();
 
-      if (latestReal && latestReal.stock !== undefined) {
-        const realTime = latestReal.time.getTime();
-        const lastHistTime = lastHist ? lastHist.time.getTime() : 0;
-        if (realTime > lastHistTime) {
-          // Project last volatility
-          const lastVol = lastHist ? lastHist[activeVolKey as keyof typeof lastHist] : null;
+        if (latestRecord) {
+          const latestRealTime = new Date(latestRecord.date.replace(' ', 'T'));
+          const lastHist = historicalPoints[historicalPoints.length - 1];
 
-          const newPoint: any = {
-            time: latestReal.time,
-            price: latestReal.stock as number,
-          };
-          if (lastVol !== null && lastVol !== undefined) {
-            newPoint[activeVolKey] = lastVol;
+          if (lastHist) {
+            const isSameDay = format(lastHist.time, 'yyyy-MM-dd') === format(latestRealTime, 'yyyy-MM-dd');
+
+            if (isSameDay) {
+              lastHist.time = latestRealTime;
+              lastHist.price = latestRecord.close;
+            } else if (latestRealTime.getTime() > lastHist.time.getTime()) {
+              const lastVol = (lastHist as any)[activeVolKey];
+              const newPoint: any = {
+                time: latestRealTime,
+                price: latestRecord.close,
+              };
+              if (lastVol != null) newPoint[activeVolKey] = lastVol;
+              historicalPoints.push(newPoint);
+            }
+          } else {
+            historicalPoints.push({
+              time: latestRealTime,
+              price: latestRecord.close,
+            } as any);
           }
-          historicalPoints.push(newPoint);
         }
+      }
+    }
+
+    // Append/Update After-Market Data
+    if (!isToday && Array.isArray(afterMarketData) && afterMarketData.length > 0) {
+      const sortedAfterMarket = [...afterMarketData].sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
+
+      // Create a map of after-market data by date for efficient lookup
+      const afterMarketMap = new Map<string, typeof sortedAfterMarket[0]>();
+      sortedAfterMarket.forEach(am => {
+        const dateKey = format(new Date(am.date), 'yyyy-MM-dd');
+        afterMarketMap.set(dateKey, am);
+      });
+
+      // First pass: Update existing historical points with after-market data
+      historicalPoints.forEach((point) => {
+        const pointDateKey = format(point.time, 'yyyy-MM-dd');
+        const amData = afterMarketMap.get(pointDateKey);
+
+        if (amData) {
+          // Update with after-market data
+          const amTime = new Date(amData.date);
+          amTime.setHours(23, 59, 59, 999); // End of day
+
+          point.time = amTime;
+          point.price = amData.off_market_price;
+          (point as any).afterMarketVolume = amData.off_market_volume;
+          (point as any).isAfterMarket = true;
+          afterMarketMap.delete(pointDateKey);
+        }
+      });
+
+      // Second pass: Append remaining
+      if (afterMarketMap.size > 0) {
+        const lastHistTime = historicalPoints.length > 0 ? historicalPoints[historicalPoints.length - 1].time.getTime() : 0;
+
+        afterMarketMap.forEach((amData, dateKey) => {
+          const amTime = new Date(amData.date);
+          amTime.setHours(23, 59, 59, 999);
+          const amTimestamp = amTime.getTime();
+
+          if (amTimestamp > lastHistTime) {
+            const lastPoint = historicalPoints[historicalPoints.length - 1];
+            const lastVol = lastPoint ? (lastPoint as any)[activeVolKey] : null;
+
+            const newPoint: any = {
+              time: amTime,
+              price: amData.off_market_price,
+              isAfterMarket: true,
+              afterMarketVolume: amData.off_market_volume,
+            };
+            if (lastVol != null) newPoint[activeVolKey] = lastVol;
+            historicalPoints.push(newPoint);
+          }
+        });
       }
     }
 
@@ -251,6 +323,7 @@ const VolatilityOverviewChart = ({
     isToday,
     realtimeBySymbol,
     chartMeta,
+    afterMarketData,
     ticker,
     filteredStocksVol,
     activeVolKey
@@ -342,7 +415,13 @@ const VolatilityOverviewChart = ({
           }>;
           const dateVal = typed[0]?.value?.[0];
           const dateFormat = isToday ? 'MMM dd, HH:mm' : 'MMM dd, yyyy';
+          const matchDate = dateVal ? new Date(dateVal) : null;
+          const dataPoint = matchDate ? chartData.find(p => p.time.getTime() === matchDate.getTime()) : null;
+          const isAM = (dataPoint as any)?.isAfterMarket;
+
           const date = dateVal ? format(new Date(dateVal), dateFormat) : '';
+          const htmlHeader = `<strong>${date}${isAM ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>' : ''}</strong>`;
+
           const lines = typed
             .map((p) => {
               const val = p.value?.[1];
@@ -358,7 +437,7 @@ const VolatilityOverviewChart = ({
             })
             .filter(Boolean)
             .join('<br/>');
-          return `${date}<br/>${lines}`;
+          return `${htmlHeader}<br/>${lines}`;
         },
       },
 

@@ -138,4 +138,18 @@ export const streamResearchChat = async (
     }
 };
 
-// Deprecated functions removed. Use streamResearchChat instead.
+// Authenticated PDF fetching
+export const getStockReportPdf = async (
+    apiClient: AxiosInstance,
+    stockId: number,
+    date: string
+): Promise<Blob> => {
+    const response = await apiClient.get(
+        `/research-copilot/get-report`,
+        {
+            params: { stockId, date },
+            responseType: 'blob',
+        }
+    );
+    return response.data;
+};

@@ -13,7 +13,7 @@ function shouldSkipAuth(req: Request) {
 
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
   use(req: Request, res: Response, next: NextFunction) {
     if (shouldSkipAuth(req)) {

@@ -11,6 +11,8 @@ import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistori
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useMemo } from 'react';
 
+import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
+
 interface StockInsightsRightCardProps {
   stockId: number;
   ticker?: string;
@@ -21,7 +23,7 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
   const styles = useStockInsightsRightCardStyles();
 
   // Fetch stock details using ticker
-  const { data: stocksDetails, isLoading } = useStocksDetails(ticker || '', !!ticker);
+  const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
 
   // Chart metadata (symbols, currency)
   const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
@@ -33,6 +35,9 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
     !!stockSymbol
   );
 
+  // After-market prices
+  const { data: afterMarketData } = useAfterMarketData(stockId, !!stockId);
+
   const mostRecentRealtime = useMemo(() => {
     if (!stockSymbol) return undefined;
     const arr = realtimeBySymbol?.[stockSymbol];
@@ -41,6 +46,12 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
     // Sort by date to ensure we get the true latest
     return [...arr].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
   }, [realtimeBySymbol, stockSymbol]);
+
+  const mostRecentAfterMarket = useMemo(() => {
+    if (!afterMarketData || afterMarketData.length === 0) return undefined;
+    // Sort by date to ensure we get the true latest
+    return [...afterMarketData].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
+  }, [afterMarketData]);
 
   // Historical EOD for consistent "Closing Price" display
   // We fetch a small range (e.g. 5 days) to ensure we get the latest close
@@ -65,11 +76,12 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
 
 
   // Use API data
-  // Prioritize Realtime > Historical EOD > Details Last Price
+  // Prioritize Realtime > AfterMarket > Historical EOD > Details Last Price
   const eodPrice = latestEodPrice?.close;
+  const afterMarketPrice = mostRecentAfterMarket?.off_market_price;
   const livePrice = mostRecentRealtime?.close;
   const detailsPrice = stocksDetails?.last_price_local_curr || 0;
-  const lastPriceLocal = livePrice ?? eodPrice ?? detailsPrice;
+  const lastPriceLocal = livePrice ?? afterMarketPrice ?? eodPrice ?? detailsPrice;
 
   const lastPriceUsd = stocksDetails?.last_price_usd || 0;
   const localCurrency = stocksDetails?.local_currency || 'HKD';
@@ -81,7 +93,7 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
           <Typography variant="body2" sx={styles.currencyLabel}>
             {localCurrency}
           </Typography>
-          <Typography variant="body2" sx={styles.currencyValueRed}>{formatCurrency(lastPriceLocal)}</Typography>
+          <Typography variant="body2" sx={styles.currencyValueRed}>{formatCurrency(lastPriceLocal, 2, localCurrency)}</Typography>
         </Box>
         <Box sx={styles.currencyRow}>
           <Typography variant="body2" sx={styles.currencyLabel}>

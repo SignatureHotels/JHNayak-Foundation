@@ -130,6 +130,21 @@ export const useResearchSummaryStyles = () => {
       // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
       color: themeColors.black,
     },
+    pdfContainer: {
+      width: '100%',
+      height: '100%',
+      flex: 1,
+      ...commonStyles.mt(2),
+      borderRadius: theme.spacing(1),
+      overflow: 'hidden',
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+    },
+    pdfIframe: {
+      width: '100%',
+      height: '100%',
+      border: 'none',
+      backgroundColor: themeColors.white,
+    },
   };
 };
 

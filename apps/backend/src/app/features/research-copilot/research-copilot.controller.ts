@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query, Delete } from '@nestjs/common';
+import { Controller, Get, Param, Query, Delete, ParseIntPipe, Res } from '@nestjs/common';
 import { ResearchCopilotService } from './research-copilot.service';
 import {
     CompanyExecutiveSummary,
@@ -8,6 +8,7 @@ import {
     ResearchReport,
     ReportSharing,
 } from '@ef-workspace/shared-utility';
+import type { Response } from 'express';
 
 @Controller('research-copilot')
 export class ResearchCopilotController {
@@ -83,5 +84,37 @@ export class ResearchCopilotController {
         @Param('sessionId') sessionId: string
     ): Promise<void> {
         return this.service.deleteChatSession(sessionId);
+    }
+
+    @Get('get-report')
+    async getStockReport(
+        @Query('stockId', ParseIntPipe) stockId: number,
+        @Query('date') date: string,
+        @Res() res: Response
+    ) {
+        try {
+            const streamResponse = await this.service.getStockReportStream(stockId, date);
+
+            // Set headers for PDF display
+            res.setHeader('Content-Type', 'application/pdf');
+            res.setHeader('Content-Disposition', 'inline; filename="report.pdf"');
+
+            // Handle errors on the stream to prevent process crashes
+            streamResponse.data.on('error', (err: Error) => {
+                console.error('Stream error:', err);
+                if (!res.headersSent) {
+                    res.status(500).send('Error in stream');
+                }
+                res.end();
+            });
+
+            // Pipe the data from axios stream to the client response
+            streamResponse.data.pipe(res);
+        } catch (error) {
+            console.error('Error in getStockReport controller:', error);
+            if (!res.headersSent) {
+                res.status(500).send('Error fetching report');
+            }
+        }
     }
 }

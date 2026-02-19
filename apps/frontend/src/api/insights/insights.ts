@@ -278,3 +278,19 @@ export const getTechnicalIndicatorRSI = async (
   );
   return response.data;
 };
+
+export type AfterMarketDataRecord = {
+  date: string;
+  off_market_price: number;
+  off_market_volume: number;
+};
+
+export const getAfterMarketData = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<AfterMarketDataRecord[]> => {
+  const response = await apiClient.get<AfterMarketDataRecord[]>(
+    `/insights/after-market/${stockId}`
+  );
+  return response.data;
+};

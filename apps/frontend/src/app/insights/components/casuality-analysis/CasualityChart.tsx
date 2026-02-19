@@ -9,6 +9,7 @@ import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listen
 import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
+import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
 import { subDays, startOfDay, format, isSameDay } from 'date-fns';
 import { Timeframe } from '../../utils/historical-price-transform';
 
@@ -37,9 +38,8 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
   }, [globalTimeframe]);
 
   const isToday = globalTimeframe === 'today';
-
-  // Metadata for realtime transform
-  const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker && isToday);
+  // Metadata for realtime transform and currency
+  const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker);
 
   // Realtime Prices
   const symbols = useMemo(() => ticker ? [ticker] : [], [ticker]);
@@ -48,6 +48,8 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
     isLoading: realtimeLoading,
     isError: realtimeError,
   } = useRealtimePrices(symbols, !!ticker);
+
+  const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
 
   const {
     data: priceHistory = [],
@@ -109,7 +111,24 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
       if (latestReal && latestReal.stock !== undefined) {
         const realTime = latestReal.time.getTime();
         const lastHistTime = lastHist ? lastHist.time.getTime() : 0;
-        if (realTime > lastHistTime) {
+
+        if (lastHist) {
+          // Check if same day
+          const isSameDay = format(lastHist.time, 'yyyy-MM-dd') === format(latestReal.time, 'yyyy-MM-dd');
+
+          if (isSameDay) {
+            // Update existing point
+            lastHist.time = latestReal.time;
+            lastHist.price = latestReal.stock as number;
+          } else if (realTime > lastHistTime) {
+            // New day, append
+            historicalPoints.push({
+              time: latestReal.time,
+              price: latestReal.stock as number
+            });
+          }
+        } else if (realTime > lastHistTime) {
+          // No history, append
           historicalPoints.push({
             time: latestReal.time,
             price: latestReal.stock as number
@@ -118,8 +137,60 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
       }
     }
 
+    // Append/Update After-Market Data
+    if (!isToday && Array.isArray(afterMarketData) && afterMarketData.length > 0) {
+      const sortedAfterMarket = [...afterMarketData].sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
+
+      // Create a map of after-market data by date for efficient lookup
+      const afterMarketMap = new Map<string, typeof sortedAfterMarket[0]>();
+      sortedAfterMarket.forEach(am => {
+        const dateKey = format(new Date(am.date), 'yyyy-MM-dd');
+        afterMarketMap.set(dateKey, am);
+      });
+
+      // First pass: Update existing historical points with after-market data
+      historicalPoints.forEach((point) => {
+        const pointDateKey = format(point.time, 'yyyy-MM-dd');
+        const amData = afterMarketMap.get(pointDateKey);
+
+        if (amData) {
+          // Update with after-market data
+          const amTime = new Date(amData.date);
+          amTime.setHours(23, 59, 59, 999); // End of day
+
+          point.time = amTime;
+          point.price = amData.off_market_price;
+          (point as any).isAfterMarket = true;
+          (point as any).afterMarketVolume = amData.off_market_volume;
+          afterMarketMap.delete(pointDateKey);
+        }
+      });
+
+      // Second pass: Append remaining
+      if (afterMarketMap.size > 0) {
+        const lastHistTime = historicalPoints.length > 0 ? historicalPoints[historicalPoints.length - 1].time.getTime() : 0;
+
+        afterMarketMap.forEach((amData, dateKey) => {
+          const amTime = new Date(amData.date);
+          amTime.setHours(23, 59, 59, 999);
+          const amTimestamp = amTime.getTime();
+
+          if (amTimestamp > lastHistTime) {
+            historicalPoints.push({
+              time: amTime,
+              price: amData.off_market_price,
+              isAfterMarket: true,
+              afterMarketVolume: amData.off_market_volume,
+            } as any);
+          }
+        });
+      }
+    }
+
     return historicalPoints;
-  }, [priceHistory, startDateIso, isToday, metadata, realtimeBySymbol]);
+  }, [priceHistory, startDateIso, isToday, metadata, realtimeBySymbol, afterMarketData]);
 
   const eventMarkers = useMemo(() => {
     const startTs = new Date(startDateIso).getTime();
@@ -225,7 +296,12 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
           const date = new Date(params[0].axisValue);
           const dateFormat = isToday ? 'MMM dd, HH:mm' : 'MMM dd, yyyy';
           const dateStr = format(date, dateFormat);
-          let html = `<div style="font-weight:bold;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.2);padding-bottom:3px;">${dateStr}</div>`;
+
+          // Find the corresponding data point to check if it's after-market
+          const dataPoint = pricePoints.find(p => p.time.getTime() === date.getTime());
+          const isAM = (dataPoint as any)?.isAfterMarket;
+
+          let html = `<div style="font-weight:bold;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.2);padding-bottom:3px;">${dateStr}${isAM ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>' : ''}</div>`;
 
           params.forEach((p) => {
             if (p.seriesName === 'Price') {

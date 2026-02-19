@@ -10,6 +10,7 @@ import {
 } from '@ef-workspace/shared-utility';
 import { sql } from 'drizzle-orm';
 import { SCHEMA_NAMES, TABLE_NAMES } from '../../common/database/constants';
+import axios from 'axios';
 
 @Injectable()
 export class ResearchCopilotService {
@@ -147,5 +148,44 @@ export class ResearchCopilotService {
             DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_COPILOT_CHAT_HISTORY)} 
             WHERE session_id = ${sessionId}
         `;
+    }
+
+    async getStockReportStream(stockId: number, date: string) {
+        const baseUrl = process.env.EXECUTIVE_SUMMARY_STOCK_REPORT;
+
+        if (!baseUrl) {
+            throw new Error(
+                'EXECUTIVE_SUMMARY_STOCK_REPORT environment variable is not defined'
+            );
+        }
+
+        // Remove trailing slash if any
+        const cleanBaseUrl = baseUrl.replace(/\/$/, '');
+
+        // Strip /api/v1 if present to hit the root /get-report as per user feedback
+        const rootUrl = cleanBaseUrl.replace(/\/api\/v1$/, '');
+        const url = `${rootUrl}/get-report`;
+
+        try {
+            const response = await axios.get(url, {
+                params: {
+                    date: date,
+                    stock_id: stockId,
+                },
+                headers: {
+                    // Critical for ngrok: bypasses the warning page when calling via API
+                    'ngrok-skip-browser-warning': 'true',
+                },
+                responseType: 'stream',
+                timeout: 60000, // 60 seconds timeout
+            });
+            return response;
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            console.error(
+                `Error fetching stock report stream for stock ${stockId}: ${errorMessage}`
+            );
+            throw error;
+        }
     }
 }

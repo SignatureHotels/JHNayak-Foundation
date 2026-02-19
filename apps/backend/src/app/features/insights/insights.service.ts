@@ -754,5 +754,20 @@ export class InsightsService {
       return [];
     }
   }
+  async getAfterMarketData(stockId: number) {
+    this.checkStockId(stockId);
+
+    const baseUrl = process.env.AFTER_MARKET_STOCK_PRICE_URL || 'https://chere-tartish-narratively.ngrok-free.dev';
+    const url = `${baseUrl}/after-market/${stockId}`;
+
+    try {
+      const response = await axios.get(url);
+      // Extract the data array from the nested response structure
+      return response.data?.data || [];
+    } catch (error) {
+      console.error(`Error fetching after-market data for stock ${stockId}:`, error);
+      return [];
+    }
+  }
 }
 

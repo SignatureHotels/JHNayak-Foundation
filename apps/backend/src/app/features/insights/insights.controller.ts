@@ -170,5 +170,12 @@ export class InsightsController {
       periodNumber
     );
   }
+
+  @Get('after-market/:stockId')
+  async getAfterMarketData(
+    @Param('stockId', ParseIntPipe) stockId: number
+  ) {
+    return this.insightsService.getAfterMarketData(stockId);
+  }
 }
 
