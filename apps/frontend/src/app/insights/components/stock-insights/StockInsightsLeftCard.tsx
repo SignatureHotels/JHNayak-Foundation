@@ -14,6 +14,8 @@ import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockCh
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 
+import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
+
 interface StockInsightsLeftCardProps {
   stockId: number;
   ticker?: string;
@@ -41,6 +43,9 @@ const StockInsightsLeftCard = ({
     stockSymbol ? [stockSymbol] : [],
     !!stockSymbol
   );
+
+  // After-market prices
+  const { data: afterMarketData } = useAfterMarketData(stockId, !!stockId);
 
   // Latest EOD (fallback) for price/change%
   const { data: eodBySymbol = {} } = useHistoricalPriceEod(
@@ -74,6 +79,12 @@ const StockInsightsLeftCard = ({
     return [...arr].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
   }, [realtimeBySymbol, stockSymbol]);
 
+  const mostRecentAfterMarket = useMemo(() => {
+    if (!afterMarketData || afterMarketData.length === 0) return undefined;
+    // Sort by date to ensure we get the true latest
+    return [...afterMarketData].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
+  }, [afterMarketData]);
+
   const latestEod = useMemo(() => {
     if (!stockSymbol) return undefined;
     const arr = eodBySymbol[stockSymbol];
@@ -85,7 +96,9 @@ const StockInsightsLeftCard = ({
   }, [eodBySymbol, stockSymbol]);
 
   const livePrice = mostRecentRealtime?.close;
+  const afterMarketPrice = mostRecentAfterMarket?.off_market_price;
   const eodPrice = latestEod?.close ?? undefined;
+
   const eodChangeValue =
     typeof latestEod?.change === 'number' ? latestEod.change : undefined;
   const eodChangePct =
@@ -97,19 +110,31 @@ const StockInsightsLeftCard = ({
   const fallbackChangePct = stocksDetails?.day_price_change_pct || 0;
   const fallbackChangeValue = stocksDetails?.day_price_change_local_curr || 0;
 
-  // User request: Prioritize Realtime Price > EOD Price (Historical Close) > Fallback
+  // User request: Prioritize Realtime Price > AfterMarket Price > EOD Price (Historical Close) > Fallback
   // This ensures consistency with the Chart's live view.
-  const displayPrice = livePrice ?? eodPrice ?? fallbackPrice;
+  const displayPrice = livePrice ?? afterMarketPrice ?? eodPrice ?? fallbackPrice;
 
-  // Use "change" from EOD hook (which includes today's data) or fallback
-  // Prefer fallback if EOD change is exactly 0 and fallback is non-zero (safeguard for market data delays)
-  const displayChangeValue = (eodChangeValue !== undefined && (eodChangeValue !== 0 || fallbackChangeValue === 0))
-    ? eodChangeValue
-    : fallbackChangeValue;
+  // Change logic:
+  // If we have After-Market data and it's for same day as EOD (or newer), use it to calculate change relative to EOD open or previous close
+  // For simplicity and consistency with header cards in other projects:
+  // We prioritize EOD change if available, but if AfterMarket is latest, we could show AfterMarket change.
+  // However, the user screenshot shows "Feb 13 [After Market]" with price 25,350.00 and tooltip showing 25,350.00.
+  // The header KRW 25,150.00 matches the white line? No, KRW 25,150.00 is in the top header.
+  // Wait, in the screenshot, the header shows KRW 25,150.00 while the chart tooltip shows 25,350.00 [After Market].
+  // This means the header is NOT yet updated with After-Market. 
+  // User wants it to match.
 
-  const displayChangePct = (eodChangePct !== undefined && (eodChangePct !== 0 || fallbackChangePct === 0))
-    ? eodChangePct
-    : fallbackChangePct;
+  const displayChangeValue = (afterMarketPrice !== undefined && eodPrice !== undefined)
+    ? (afterMarketPrice - eodPrice) + (eodChangeValue ?? 0) // Accumulate aftermarket change on top of EOD change for the day
+    : (eodChangeValue !== undefined && (eodChangeValue !== 0 || fallbackChangeValue === 0))
+      ? eodChangeValue
+      : fallbackChangeValue;
+
+  const displayChangePct = (afterMarketPrice !== undefined && eodPrice !== undefined && eodPrice !== 0)
+    ? ((afterMarketPrice - eodPrice + (eodChangeValue ?? 0)) / (eodPrice - (eodChangeValue ?? 0))) * 100
+    : (eodChangePct !== undefined && (eodChangePct !== 0 || fallbackChangePct === 0))
+      ? eodChangePct
+      : fallbackChangePct;
 
   const localCurrency =
     stocksDetails?.local_currency || chartMeta?.local_currency || 'HKD';

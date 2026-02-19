@@ -6,7 +6,10 @@ import {
     getUserPrompts,
     getResearchReports,
     getReportSharing,
+    getStockReportPdf,
 } from './research-copilot';
+
+export { getStockReportPdf };
 import { RESEARCH_COPILOT_QUERY_KEYS } from './query-constants';
 
 export const researchCopilotQueries = {

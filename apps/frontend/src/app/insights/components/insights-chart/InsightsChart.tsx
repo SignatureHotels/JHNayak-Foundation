@@ -220,35 +220,41 @@ const InsightsChart = ({
 
     // Append latest realtime point to historical data to show current price
     if (timeframe !== 'today' && realtimeBySymbol && metadata) {
-      const realPoints = transformRealtimeToChart(realtimeBySymbol, metadata, 1);
-      const latestReal = realPoints[realPoints.length - 1];
-      const lastHist = allPoints[allPoints.length - 1];
+      const stockTicker = metadata.stock_ticker;
+      const rawRecords = realtimeBySymbol[stockTicker];
 
-      if (latestReal && latestReal.stock !== undefined) {
-        const realTime = latestReal.time.getTime();
-        const lastHistTime = lastHist ? lastHist.time.getTime() : 0;
+      if (Array.isArray(rawRecords) && rawRecords.length > 0) {
+        // Find the absolute latest record for the MAIN stock
+        const latestRecord = [...rawRecords].sort((a, b) =>
+          new Date(a.date).getTime() - new Date(b.date).getTime()
+        ).pop();
 
-        if (lastHist) {
-          const isSameDay = format(lastHist.time, 'yyyy-MM-dd') === format(latestReal.time, 'yyyy-MM-dd');
+        if (latestRecord) {
+          const latestRealTime = new Date(latestRecord.date.replace(' ', 'T'));
+          const lastHist = allPoints[allPoints.length - 1];
 
-          if (isSameDay) {
-            // Merge: Update price to latest, keep max volume/latest time
-            lastHist.stock = latestReal.stock;
-            lastHist.time = latestReal.time; // Update timestamp to latest
-            // Keep the larger volume (Historical EOD usually has accumulated volume, Realtime 1min has small volume)
-            // But if Realtime is valid accumulated (unlikely) or we just started the day, take max.
-            lastHist.volume = Math.max(lastHist.volume || 0, latestReal.volume || 0);
+          if (lastHist) {
+            const isSameDay = format(lastHist.time, 'yyyy-MM-dd') === format(latestRealTime, 'yyyy-MM-dd');
 
-            // Update other overlays if present
-            if (latestReal.peer !== undefined) lastHist.peer = latestReal.peer;
-            if (latestReal.benchmark !== undefined) lastHist.benchmark = latestReal.benchmark;
-            if (latestReal.forex !== undefined) lastHist.forex = latestReal.forex;
-
-          } else if (realTime > lastHistTime) {
-            allPoints.push(latestReal);
+            if (isSameDay) {
+              // Merge: Update price to latest
+              lastHist.stock = latestRecord.close;
+              lastHist.time = latestRealTime;
+              lastHist.volume = Math.max(lastHist.volume || 0, latestRecord.volume || 0);
+            } else if (latestRealTime.getTime() > lastHist.time.getTime()) {
+              allPoints.push({
+                time: latestRealTime,
+                stock: latestRecord.close,
+                volume: latestRecord.volume,
+              });
+            }
+          } else {
+            allPoints.push({
+              time: latestRealTime,
+              stock: latestRecord.close,
+              volume: latestRecord.volume,
+            });
           }
-        } else {
-          allPoints.push(latestReal);
         }
       }
     }

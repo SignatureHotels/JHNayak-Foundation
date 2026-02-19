@@ -222,41 +222,37 @@ const VolatilityOverviewChart = ({
 
     // Append Realtime Point if available and newer
     if (realtimeBySymbol && chartMeta && ticker) {
-      const realPoints = transformRealtimeToChart(realtimeBySymbol, chartMeta, 1);
-      const latestReal = realPoints[realPoints.length - 1];
-      const lastHist = historicalPoints[historicalPoints.length - 1];
+      const rawRecords = realtimeBySymbol[ticker];
+      if (Array.isArray(rawRecords) && rawRecords.length > 0) {
+        const latestRecord = [...rawRecords].sort((a, b) =>
+          new Date(a.date).getTime() - new Date(b.date).getTime()
+        ).pop();
 
-      if (latestReal && latestReal.stock !== undefined) {
-        const realTime = latestReal.time.getTime();
-        const lastHistTime = lastHist ? lastHist.time.getTime() : 0;
+        if (latestRecord) {
+          const latestRealTime = new Date(latestRecord.date.replace(' ', 'T'));
+          const lastHist = historicalPoints[historicalPoints.length - 1];
 
-        if (lastHist) {
-          const isSameDay = format(lastHist.time, 'yyyy-MM-dd') === format(latestReal.time, 'yyyy-MM-dd');
+          if (lastHist) {
+            const isSameDay = format(lastHist.time, 'yyyy-MM-dd') === format(latestRealTime, 'yyyy-MM-dd');
 
-          if (isSameDay) {
-            // Update the existing historical point
-            lastHist.time = latestReal.time;
-            lastHist.price = latestReal.stock;
-            // Volatility remains the same (projected from last known value if present)
-          } else if (realTime > lastHistTime) {
-            // New day, append new point
-            const lastVol = lastHist ? (lastHist as any)[activeVolKey] : null;
-            const newPoint: any = {
-              time: latestReal.time,
-              price: latestReal.stock as number,
-            };
-            if (lastVol !== null && lastVol !== undefined) {
-              newPoint[activeVolKey] = lastVol;
+            if (isSameDay) {
+              lastHist.time = latestRealTime;
+              lastHist.price = latestRecord.close;
+            } else if (latestRealTime.getTime() > lastHist.time.getTime()) {
+              const lastVol = (lastHist as any)[activeVolKey];
+              const newPoint: any = {
+                time: latestRealTime,
+                price: latestRecord.close,
+              };
+              if (lastVol != null) newPoint[activeVolKey] = lastVol;
+              historicalPoints.push(newPoint);
             }
-            historicalPoints.push(newPoint);
+          } else {
+            historicalPoints.push({
+              time: latestRealTime,
+              price: latestRecord.close,
+            } as any);
           }
-        } else if (realTime > lastHistTime) {
-          // No history, just append
-          const newPoint: any = {
-            time: latestReal.time,
-            price: latestReal.stock as number,
-          };
-          historicalPoints.push(newPoint);
         }
       }
     }

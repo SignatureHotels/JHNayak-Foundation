@@ -13,6 +13,8 @@ import {
 import Icon from '@mdi/react';
 import { ICONS } from '../../utils/constants';
 import { shareReportViaEmail } from '../../../../api/research-copilot/share-report';
+import { getStockReportPdf } from '../../../../api/research-copilot';
+import { useApiClient } from '../../../../providers/ApiClientProvider';
 import { ChatMessage } from '@ef-workspace/shared-utility';
 import ResearchReportPrint from '../print/ResearchReportPrint';
 import { generatePdfBlob } from '../../../../utils/pdf-generator';
@@ -42,6 +44,7 @@ const ShareEmailModal = ({
     mode = 'stock'
 }: ShareEmailModalProps) => {
     const styles = useShareEmailModalStyles();
+    const apiClient = useApiClient();
     const [email, setEmail] = useState('');
     const [subject, setSubject] = useState(`Research Report: ${stockName}`);
     const [message, setMessage] = useState('Please find the attached research report.');
@@ -95,7 +98,20 @@ const ShareEmailModal = ({
         setError(null);
         try {
             let file: Blob | undefined;
-            if (printRef.current) {
+
+            if (mode === 'stock' && stockId) {
+                try {
+                    setLoadingStatus('Fetching official report...');
+                    const today = new Date().toISOString().split('T')[0];
+                    file = await getStockReportPdf(apiClient, stockId, today);
+                } catch (pdfErr) {
+                    console.warn('Failed to fetch official PDF, falling back to generated view:', pdfErr);
+                    setLoadingStatus('Generating fallback PDF...');
+                    if (printRef.current) {
+                        file = await generatePdfBlob(printRef.current);
+                    }
+                }
+            } else if (printRef.current) {
                 file = await generatePdfBlob(printRef.current);
             }
 
@@ -110,78 +126,80 @@ const ShareEmailModal = ({
                 ? ((structuredSummary as any).portfolio_name || (structuredSummary as any).company_name)
                 : stockName;
 
-            // Generate Full Summary HTML for Email
-            let summaryContentHtml = '';
-            if (isStructured) {
-                summaryContentHtml = structuredSummary.sections.map(section => `
-                    <div style="margin-bottom: 20px;">
-                        <div style="font-weight: bold; font-size: 13px; color: #1a237e; text-transform: uppercase; margin-bottom: 8px; border-bottom: 1px solid #eee; padding-bottom: 4px;">
-                            ${section.section}
+            // Only generate summary content for global mode or as fallback
+            let summaryHtml = '';
+            if (mode !== 'stock') {
+                // Generate Full Summary HTML for Email
+                let summaryContentHtml = '';
+                if (isStructured) {
+                    summaryContentHtml = structuredSummary.sections.map(section => `
+                        <div style="margin-bottom: 20px;">
+                            <div style="font-weight: bold; font-size: 13px; color: #1a237e; text-transform: uppercase; margin-bottom: 8px; border-bottom: 1px solid #eee; padding-bottom: 4px;">
+                                ${section.section}
+                            </div>
+                            ${[
+                            section.summary,
+                            section.business_description,
+                            section.competitive_positioning,
+                            section.analyst_view,
+                            section.industry_environment,
+                            section.macro_considerations,
+                            section.revenue_analysis,
+                            section.profitability,
+                            section.cash_flow,
+                            section.valuation_analysis,
+                            section.valuation_framework,
+                            section.primary_risk,
+                            section.conclusion
+                        ].filter(Boolean).map(text => `<p style="margin-bottom: 10px; line-height: 1.5;">${formatMessageContent(text || '')}</p>`).join('')}
+    
+                            ${section.metrics && Object.keys(section.metrics).length > 0 ? `
+                                <ul style="margin: 10px 0; padding-left: 20px; font-size: 12px; color: #555;">
+                                    ${Object.entries(section.metrics).map(([key, val]) => `
+                                        <li style="margin-bottom: 4px;"><strong>${key.replace(/_/g, ' ')}:</strong> ${String(val)}</li>
+                                    `).join('')}
+                                </ul>
+                            ` : ''}
                         </div>
-                        ${[
-                        section.summary,
-                        section.business_description,
-                        section.competitive_positioning,
-                        section.analyst_view,
-                        section.industry_environment,
-                        section.macro_considerations,
-                        section.revenue_analysis,
-                        section.profitability,
-                        section.cash_flow,
-                        section.valuation_analysis,
-                        section.valuation_framework,
-                        section.primary_risk,
-                        section.conclusion
-                    ].filter(Boolean).map(text => `<p style="margin-bottom: 10px; line-height: 1.5;">${formatMessageContent(text || '')}</p>`).join('')}
+                    `).join('');
+                } else if (executiveSummary) {
+                    const narrative = (executiveSummary as CompanyExecutiveSummary).narrative;
+                    const metrics = [
+                        { label: 'Total revenue', value: formatCurrency((executiveSummary as CompanyExecutiveSummary).total_revenue || 0) },
+                        { label: 'Gross profit', value: formatCurrency((executiveSummary as CompanyExecutiveSummary).gross_profit || 0) },
+                        { label: 'Operating income', value: formatCurrency((executiveSummary as CompanyExecutiveSummary).operating_income || 0) },
+                        { label: 'Net income', value: formatCurrency((executiveSummary as CompanyExecutiveSummary).net_income || 0) },
+                    ];
+                    summaryContentHtml = `
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            ${metrics.map(m => `<li style="margin-bottom: 5px;"><strong>${m.label}:</strong> ${m.value}</li>`).join('')}
+                        </ul>
+                        <div style="line-height: 1.6;">${formatMessageContent(narrative || '')}</div>
+                    `;
+                }
 
-                        ${section.metrics && Object.keys(section.metrics).length > 0 ? `
-                            <ul style="margin: 10px 0; padding-left: 20px; font-size: 12px; color: #555;">
-                                ${Object.entries(section.metrics).map(([key, val]) => `
-                                    <li style="margin-bottom: 4px;"><strong>${key.replace(/_/g, ' ')}:</strong> ${String(val)}</li>
-                                `).join('')}
-                            </ul>
-                        ` : ''}
-                    </div>
-                `).join('');
-            } else if (executiveSummary) {
-                const narrative = (executiveSummary as CompanyExecutiveSummary).narrative;
-                const metrics = [
-                    { label: 'Total revenue', value: formatCurrency((executiveSummary as CompanyExecutiveSummary).total_revenue || 0) },
-                    { label: 'Gross profit', value: formatCurrency((executiveSummary as CompanyExecutiveSummary).gross_profit || 0) },
-                    { label: 'Operating income', value: formatCurrency((executiveSummary as CompanyExecutiveSummary).operating_income || 0) },
-                    { label: 'Net income', value: formatCurrency((executiveSummary as CompanyExecutiveSummary).net_income || 0) },
-                ];
-                summaryContentHtml = `
-                    <ul style="margin: 10px 0; padding-left: 20px;">
-                        ${metrics.map(m => `<li style="margin-bottom: 5px;"><strong>${m.label}:</strong> ${m.value}</li>`).join('')}
-                    </ul>
-                    <div style="line-height: 1.6;">${formatMessageContent(narrative || '')}</div>
-                `;
-            }
-
-            // Growth Data for Email Body
-            const growthHtml = revenueGrowth && revenueGrowth.length > 0 ? `
-                <div style="margin-top: 30px; padding-top: 15px; border-top: 2px solid #1a237e;">
-                    <div style="font-weight: bold; font-size: 15px; color: #1a237e; margin-bottom: 15px;">Historical Performance Growth:</div>
-                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 13px; border: 1px solid #ddd;">
-                        <tr style="background-color: #1a237e; color: #ffffff;">
-                            <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Fiscal Year</th>
-                            <th style="padding: 10px; border: 1px solid #ddd; text-align: right;">Growth (M)</th>
-                        </tr>
-                        ${revenueGrowth.map(item => `
-                            <tr>
-                                <td style="padding: 10px; border: 1px solid #ddd; font-weight: bold;">${item.fiscal_year}</td>
-                                <td style="padding: 10px; border: 1px solid #ddd; text-align: right; color: ${item.growth_million >= 0 ? '#2e7d32' : '#c62828'}; font-weight: bold;">
-                                    ${formatNumber(item.growth_million)}M
-                                </td>
+                // Growth Data for Email Body
+                const growthHtml = revenueGrowth && revenueGrowth.length > 0 ? `
+                    <div style="margin-top: 30px; padding-top: 15px; border-top: 2px solid #1a237e;">
+                        <div style="font-weight: bold; font-size: 15px; color: #1a237e; margin-bottom: 15px;">Historical Performance Growth:</div>
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 13px; border: 1px solid #ddd;">
+                            <tr style="background-color: #1a237e; color: #ffffff;">
+                                <th style="padding: 10px; border: 1px solid #ddd; text-align: left;">Fiscal Year</th>
+                                <th style="padding: 10px; border: 1px solid #ddd; text-align: right;">Growth (M)</th>
                             </tr>
-                        `).join('')}
-                    </table>
-                </div>
-            ` : '';
+                            ${revenueGrowth.map(item => `
+                                <tr>
+                                    <td style="padding: 10px; border: 1px solid #ddd; font-weight: bold;">${item.fiscal_year}</td>
+                                    <td style="padding: 10px; border: 1px solid #ddd; text-align: right; color: ${item.growth_million >= 0 ? '#2e7d32' : '#c62828'}; font-weight: bold;">
+                                        ${formatNumber(item.growth_million)}M
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </table>
+                    </div>
+                ` : '';
 
-            // Generate Executive Summary HTML style as a Copilot Message
-            const summaryHtml = `
+                summaryHtml = `
                     <div style="margin-bottom: 25px; font-family: 'Segoe UI', Arial, sans-serif; color: #333; background-color: #fff; padding: 20px; border: 1px solid #eee; border-radius: 8px;">
                         <div style="font-weight: bold; font-size: 16px; color: #1a237e; margin-bottom: 15px; border-bottom: 2px solid #1a237e; padding-bottom: 8px;">
                             EXECUTIVE SUMMARY: ${summaryTitle}
@@ -192,6 +210,7 @@ const ShareEmailModal = ({
                         ${growthHtml}
                     </div>
                 `;
+            }
 
             // Wrap in a nice container for the email
             const fullHtml = `
@@ -202,7 +221,16 @@ const ShareEmailModal = ({
                     <div style="background-color: #ffffff; padding: 30px; border-radius: 0 0 8px 8px; border: 1px solid #ddd; border-top: none;">
                         ${message ? `<p style="font-size: 16px; color: #555; margin-bottom: 25px; border-left: 4px solid #1a237e; padding-left: 15px; font-style: italic;">"${message}"</p>` : ''}
                         
-                        ${summaryHtml}
+                        ${mode === 'stock' ? `
+                            <div style="margin-bottom: 25px; padding: 20px; background-color: #f0f4f8; border-radius: 8px; text-align: center;">
+                                <p style="font-size: 16px; color: #1a237e; font-weight: 500;">
+                                    Official Research Report Attached
+                                </p>
+                                <p style="font-size: 14px; color: #666;">
+                                    Please find the full PDF analysis for ${summaryTitle} as an attachment to this email.
+                                </p>
+                            </div>
+                        ` : summaryHtml}
 
                         <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #eee; font-size: 12px; color: #888; text-align: center;">
                             This report was generated by Argus AI Research Copilot on ${new Date().toLocaleDateString()}.<br/>
