@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, useMemo } from 'react';
 import { Box, Typography, IconButton, Button } from '@mui/material';
 import { LoadingFallbackComponents } from '../../../../components';
 import Icon from '@mdi/react';
@@ -15,8 +15,8 @@ const GrowthChart = lazy(() => import('./GrowthChart'));
 // Lazy load ShareReport
 const ShareReport = lazy(() => import('../share-report/ShareReport'));
 
-// import { format } from 'date-fns';
-// import { useStockReportPdf } from '../../../../api-hooks/research-copilot/useStockReportPdf';
+import { format } from 'date-fns';
+import { useStockReportPdf } from '../../../../api-hooks/research-copilot/useStockReportPdf';
 
 interface ResearchSummaryProps {
   mode: 'global' | 'stock';
@@ -44,7 +44,7 @@ const ResearchSummary = ({
 }: ResearchSummaryProps) => {
   const styles = useResearchSummaryStyles();
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [viewMode] = useState<'text' | 'pdf'>('text');
+  const [viewMode] = useState<'text' | 'pdf'>(mode === 'stock' ? 'pdf' : 'text');
 
   // Helper to determine if we have the structured JSON (Portfolio or Stock)
   const structuredSummary = executiveSummary as (PortfolioExecutiveSummaryJSON | StockInsightsAiSummaryJSON);
@@ -62,17 +62,16 @@ const ResearchSummary = ({
     ]
   } : null;
 
-  // const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
-  /*
+  const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), []);
+
   const { pdfUrl, isLoading: isPdfLoading } = useStockReportPdf(
     mode === 'stock' ? stockId : undefined,
     todayStr
   );
-  */
 
   const handleDownload = () => {
-    if (mode === 'stock' && false /* pdfUrl */) {
-      // window.open(pdfUrl, '_blank');
+    if (mode === 'stock' && pdfUrl) {
+      window.open(pdfUrl, '_blank');
     } else if (onDownload) {
       onDownload();
     }
@@ -156,34 +155,33 @@ const ResearchSummary = ({
         </IconButton>
       </Box>
 
-      <Box sx={styles.header}>
+      {/* <Box sx={styles.header}>
         <Typography variant="h5" sx={styles.headerTitle}>
           {isStructuredJson
             ? ((structuredSummary as any).portfolio_name || (structuredSummary as any).company_name)
             : stockDisplaySummary?.id}. {COMPONENT_LABELS.EXECUTIVE_SUMMARY}
         </Typography>
-      </Box>
+      </Box> */}
 
       <Box sx={styles.content}>
         {viewMode === 'pdf' ? (
-          // <Box sx={styles.pdfContainer}>
-          //   {isPdfLoading ? (
-          //     <LoadingFallbackComponents minHeight="100%" />
-          //   ) : pdfUrl ? (
-          //     <iframe
-          //       src={pdfUrl}
-          //       style={styles.pdfIframe as any}
-          //       title="Stock Research Report"
-          //     />
-          //   ) : (
-          //     <Box sx={{ p: 4, textAlign: 'center' }}>
-          //       <Typography variant="body1">
-          //         Report not available for this date.
-          //       </Typography>
-          //     </Box>
-          //   )}
-          // </Box>
-          null
+          <Box sx={styles.pdfContainer}>
+            {isPdfLoading ? (
+              <LoadingFallbackComponents minHeight="100%" />
+            ) : pdfUrl ? (
+              <iframe
+                src={`${pdfUrl}#pagemode=none`}
+                style={styles.pdfIframe as any}
+                title="Stock Research Report"
+              />
+            ) : (
+              <Box sx={{ p: 4, textAlign: 'center' }}>
+                <Typography variant="body1">
+                  Report not available for this date.
+                </Typography>
+              </Box>
+            )}
+          </Box>
         ) : (
           <>
             {isStructuredJson ? (

@@ -134,7 +134,7 @@ export const useResearchSummaryStyles = () => {
       width: '100%',
       height: '100%',
       flex: 1,
-      ...commonStyles.mt(2),
+      ...commonStyles.mt(1),
       borderRadius: theme.spacing(1),
       overflow: 'hidden',
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
