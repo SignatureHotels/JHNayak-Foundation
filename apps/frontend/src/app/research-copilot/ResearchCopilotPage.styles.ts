@@ -46,7 +46,7 @@ export const useResearchCopilotPageStyles = () => {
       backgroundColor: themeColors.grey1,
       border: `1px solid ${alpha(themeColors.white, 0.12)}`,
       borderRadius: theme.spacing(2),
-      marginBottom: theme.spacing(2),
+      marginBottom: theme.spacing(0.5),
     }),
 
     /** Vertical divider (not used with gap) */
@@ -66,7 +66,7 @@ export const useResearchCopilotPageStyles = () => {
       backgroundColor: themeColors.black,
       border: `1px solid ${alpha(themeColors.white, 0.12)}`,
       borderRadius: theme.spacing(2),
-      marginBottom: theme.spacing(2),
+      marginBottom: theme.spacing(0.5),
     }),
   };
 };

@@ -135,7 +135,7 @@ const AnalyticsCopilotPage = () => {
 
   return (
     <Box sx={styles.pageContainer}>
-      <CommonContainer>
+      <CommonContainer hFull>
         <Box sx={styles.contentContainer}>
           <Header />
           <Box sx={styles.container}>

@@ -21,39 +21,64 @@ export const useHeaderStyles = () => {
       alignItems: 'center',
       justifyContent: 'space-between',
       width: '100%',
+      [theme.breakpoints.down('sm')]: {
+        flexDirection: 'column',
+        gap: theme.spacing(2),
+        alignItems: 'flex-start',
+      },
     },
     leftWrapper: {
       flex: 1,
       display: 'flex',
       justifyContent: 'flex-start',
       alignItems: 'center',
+      [theme.breakpoints.down('sm')]: {
+        display: 'none', // Hide "RESEARCH COPILOT" title on mobile
+      },
     },
     centerWrapper: {
       display: 'flex',
       justifyContent: 'center',
       alignItems: 'center',
+      [theme.breakpoints.down('sm')]: {
+        justifyContent: 'flex-start',
+        width: '100%',
+      },
     },
     rightWrapper: {
       flex: 1,
       display: 'flex',
       justifyContent: 'flex-end',
       alignItems: 'center',
+      [theme.breakpoints.down('sm')]: {
+        width: '100%',
+      },
     },
     title: {
       color: themeColors.white,
       // fontSize, fontFamily, and fontWeight handled by Typography variant="h4"
       lineHeight: 1.25,
+      [theme.breakpoints.down('md')]: {
+        fontSize: '1.5rem',
+      },
     },
     rightSection: {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       width: '100%',
       justifyContent: 'flex-end',
+      [theme.breakpoints.down('sm')]: {
+        justifyContent: 'flex-start',
+      },
     },
     searchFieldWrapper: {
       minWidth: theme.spacing(35),
       maxWidth: theme.spacing(50),
       width: '100%',
+      [theme.breakpoints.down('sm')]: {
+        minWidth: 'unset',
+        maxWidth: '100%',
+      },
     },
   };
 };
