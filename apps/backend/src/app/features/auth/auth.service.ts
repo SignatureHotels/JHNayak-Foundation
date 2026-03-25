@@ -2,8 +2,10 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
-  Logger,
+  Inject,
 } from '@nestjs/common';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { BaseService } from '../../common/base.service';
 import { JwtService } from '@nestjs/jwt';
 import { QueryEngine } from '../../common/query-engine';
 import { MailService } from '../../mail/mail.service';
@@ -18,12 +20,15 @@ import {
 } from '@ef-workspace/shared-utility';
 
 @Injectable()
-export class AuthService {
+export class AuthService extends BaseService {
   constructor(
+    @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private queryEngine: QueryEngine,
     private jwtService: JwtService,
     private mailService: MailService
-  ) {}
+  ) {
+    super(database);
+  }
 
   async initiateSignup(payload: SignupInitRequest): Promise<SignupResponse> {
     const { email } = payload;
@@ -137,7 +142,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const payloadJwt = { email: user.email, sub: user.user_id };
+    const payloadJwt = { email: user.email, sub: user.user_id, role: user.role };
 
     return {
       access_token: this.jwtService.sign(payloadJwt, { expiresIn: '24h' }),
@@ -146,13 +151,14 @@ export class AuthService {
         email: user.email,
         first_name: user.first_name,
         last_name: user.last_name,
+        role: user.role,
       },
     };
   }
 
   async getProfile(userId: number) {
     const result = await this.queryEngine.executeSql`
-      SELECT user_id, first_name, last_name, email, created_at 
+      SELECT user_id, first_name, last_name, email, role, created_at 
       FROM ingest_db.users 
       WHERE user_id = ${userId}
     `;

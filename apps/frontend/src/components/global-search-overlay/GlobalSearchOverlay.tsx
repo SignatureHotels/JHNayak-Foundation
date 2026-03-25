@@ -5,7 +5,8 @@ import Icon from '@mdi/react';
 import { mdiTrendingUp } from '@mdi/js';
 import { useGlobalSearchOverlayStyles } from './GlobalSearchOverlay.styles';
 import { RecommendationCard } from './components/RecommendationCard';
-import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useGlobalWatchlist } from '../../api-hooks/portfolio/useGlobalWatchlist';
+import { useProfile } from '../../api-hooks/auth/useAuth';
 
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
 
@@ -20,7 +21,8 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
     const location = useLocation();
 
     // Fetch real stock details (using portfolio 1 as default source for recommendations)
-    const { data: stockDetails, isLoading } = usePortfolioStocksDetails(1);
+    const { data: profile } = useProfile();
+    const { data: stockDetails, isLoading } = useGlobalWatchlist(profile?.user_id || 0);
 
     const uniqueStocks = useMemo(() => {
         if (!stockDetails) return [];

@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { useSearchParams } from 'react-router';
 // import reportSummaryImage from '../../../../assets/reportsummary.png'; // Removing static image
 import { useReportSummaryStyles } from './ReportSummary.styles';
+import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useCompanyReports, useReportPdfUrl } from '../../../../api-hooks/reports/useCompanyReports';
 import { LoadingFallbackComponents } from '../../../../components';
 
@@ -10,7 +11,7 @@ const ReportSummary = () => {
   const styles = useReportSummaryStyles();
   const [searchParams] = useSearchParams();
   const reportId = searchParams.get('reportId');
-  const ticker = searchParams.get('ticker') || '';
+  const { ticker } = useStockFromTicker();
 
   // Get report details to find the file_url
   const { data: reports, isLoading: isReportsLoading } = useCompanyReports(ticker, undefined, undefined, !!ticker);

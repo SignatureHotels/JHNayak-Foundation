@@ -4,7 +4,6 @@ import { useSearchParams } from 'react-router';
 import { v4 as uuidv4 } from 'uuid';
 import AIChartBotHeader from './AIChatBotHeader';
 import { useAIChartBotStyles } from './AIChatBot.styles';
-import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { streamChatSentiment } from '../../../../api/chatroom-listening/chatroom-listening';
 import { ChatMessage } from '../../mock-data/ai-chatbot';
@@ -14,6 +13,10 @@ import AIChatBotHistorySidebar from './AIChatBotHistorySidebar';
 import { ChatroomAiChatInteractions } from '@ef-workspace/shared-utility';
 import { getSafeDate } from '../../../../utils';
 import { useChatroomAiChatInteractions } from '../../../../api-hooks/chatroom-listening/useChatroomAiChatInteractions';
+
+interface AIChatBotProps {
+  stockId: number;
+}
 
 const SESSION_PAGE_SIZE = 20;
 
@@ -34,7 +37,7 @@ const extractCausalityFromText = (text: string) => {
   return { cleanText: text, causality: null };
 };
 
-const AIChartBot = () => {
+const AIChartBot = ({ stockId }: AIChatBotProps) => {
   const styles = useAIChartBotStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
@@ -46,20 +49,7 @@ const AIChartBot = () => {
   const [pageLimit, setPageLimit] = useState(SESSION_PAGE_SIZE);
 
 
-  // Fetch portfolio stocks to get stockId from ticker
-  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
   const { data: user } = useProfile();
-
-  // Find stockId from ticker, default to 1 for testing
-  const stockId = useMemo<number>(() => {
-    if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
-      return 1; // Default stockId for testing
-    }
-    const stock = portfolioStocks.find(
-      (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
-    );
-    return stock?.stock_id ?? 1; // Default to 1 if stock not found
-  }, [ticker, portfolioStocks]);
 
   // Sidebar Query (Fetch latest 500 to ensure we have a good history list)
   const { data: chatHistory, refetch: refetchHistory } = useChatroomAiChatInteractions(

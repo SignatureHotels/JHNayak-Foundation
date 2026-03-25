@@ -15,15 +15,25 @@ import {
 import { CommonGrid } from '../../../../components/common-grid';
 import { Box, Button, Typography } from '@mui/material';
 import Icon from '@mdi/react';
-import { mdiCompareHorizontal } from '@mdi/js';
+import { mdiCompareHorizontal, mdiPlus } from '@mdi/js';
 import { useStocksGridStyles } from './StocksGrid.styles';
+import AddStocks from '../add-stocks/AddStocks';
+import DeleteStock from '../add-stocks/DeleteStock';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { useUpdatePortfolio } from '../../../../api-hooks/portfolio/useUpdatePortfolio';
+import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockAction';
+import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
+import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { StockData, FilterOptions } from '../../utils/types';
 
 interface StocksGridProps {
+  viewMode: 'market' | 'portfolio';
+  selectedCountry?: string;
   data?: PortfolioStocksDetails[];
+  title?: string;
+  onIngestionTriggered?: (jobId: number) => void;
 }
 
 const CompareStocksModal = lazy(
@@ -64,8 +74,11 @@ const getColumnDefs = (
   styles: ReturnType<typeof useStocksGridStyles>,
   CompanyCellRendererComponent: React.ComponentType<
     ICellRendererParams<PortfolioStocksDetails>
-  >
-): ColDef<PortfolioStocksDetails>[] => [
+  >,
+  viewMode: 'market' | 'portfolio',
+  activeTab: 'country' | 'watchlist'
+): ColDef<PortfolioStocksDetails>[] => {
+  const cols: ColDef<PortfolioStocksDetails>[] = [
     {
       field: 'ticker',
       headerName: 'Ticker',
@@ -88,11 +101,9 @@ const getColumnDefs = (
       headerName: 'Qty',
       flex: 1,
       minWidth: 40,
-      hide: false,
       cellStyle: styles.numericCell,
       headerStyle: styles.numericHeader,
       cellRenderer: EditableQuantityCell,
-      editable: false, // We handle editing through the custom cell renderer
     },
     {
       field: 'last_price_usd',
@@ -145,7 +156,6 @@ const getColumnDefs = (
       headerName: 'Sentiment',
       flex: 1,
       minWidth: 60,
-      hide: false,
       cellStyle: styles.centeredCell,
       headerStyle: styles.centeredHeader,
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
@@ -161,13 +171,57 @@ const getColumnDefs = (
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
         <CellRenderer {...params} cellType="flag" />
       ),
-      minWidth: 210,
+      minWidth: 150,
+    },
+    {
+      field: 'priority',
+      headerName: 'Priority',
+      width: 100,
+      minWidth: 100,
+      maxWidth: 120,
+      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
+        <CellRenderer {...params} cellType="priority" viewMode={viewMode} />
+      ),
+      cellStyle: styles.centeredCell,
+      headerStyle: styles.centeredHeader,
+    },
+    {
+      headerName: 'Action',
+      flex: 1,
+      minWidth: 100,
+      cellStyle: styles.centeredCell,
+      headerStyle: styles.centeredHeader,
+      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
+        <CellRenderer {...params} cellType="action" viewMode={viewMode} />
+      ),
     },
   ];
 
-const StocksGrid = ({ data: propData }: StocksGridProps) => {
+  return cols;
+};
+
+const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngestionTriggered }: StocksGridProps) => {
   const styles = useStocksGridStyles();
-  const columnDefs = getColumnDefs(styles, CompanyCellRenderer);
+  const { data: profile } = useProfile();
+
+  // State Declarations
+  const [filters, setFilters] = useState<FilterOptions>({
+    sectors: [],
+    sentiments: [],
+    marketCaps: [],
+  });
+  const [activeTab, setActiveTab] = useState<'country' | 'watchlist'>('country');
+  const [addStocksModalOpen, setAddStocksModalOpen] = useState(false);
+  const [deleteStockModalOpen, setDeleteStockModalOpen] = useState(false);
+  const [stockToDelete, setStockToDelete] = useState<(PortfolioStocksDetails & { isGlobal?: boolean }) | null>(null);
+  const [selectedRowsCount, setSelectedRowsCount] = useState(0);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [selectedStocks, setSelectedStocks] = useState<PortfolioStocksDetails[]>([]);
+
+  const columnDefs = useMemo(
+    () => getColumnDefs(styles, CompanyCellRenderer, viewMode, activeTab),
+    [styles, viewMode, activeTab]
+  );
 
   // Fetch real data from API using API types directly
   // Disable internal fetch if propData is provided to prevent double-fetching and flickering
@@ -175,17 +229,16 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
     data: apiData,
     isLoading: apiLoading,
     error,
-  } = usePortfolioStocksDetails(1, { enabled: !propData });
+  } = usePortfolioStocksDetails(profile?.user_id || 0, { enabled: !propData });
+
+  // Fetch Global Watchlist for Market mode (Aggregated across all portfolios)
+  const {
+    data: globalWatchlistData = [],
+    isLoading: isGlobalWatchlistLoading
+  } = useGlobalWatchlist(profile?.user_id || 0, selectedCountry);
 
   // Only use isLoading if we are actually fetching
-  const isLoading = !propData && apiLoading;
-
-  // Filter state - will be used for filtering functionality
-  const [filters, setFilters] = useState<FilterOptions>({
-    sectors: [],
-    sentiments: [],
-    marketCaps: [],
-  });
+  const isLoading = !propData && (apiLoading || isGlobalWatchlistLoading);
 
   // Helper function to convert sentiment_score to sentiment category
   const getSentimentCategory = (
@@ -295,15 +348,27 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
       };
     });
 
-    // If no filters are selected, use the merged data
+    // Apply tab filtering
+    let tabFilteredData = mergedData;
+    if (activeTab === 'watchlist') {
+      // If we are in market mode, use the globalWatchlistData
+      // Backend already filters by action='Active' and country
+      if (viewMode === 'market') {
+        tabFilteredData = globalWatchlistData;
+      } else {
+        tabFilteredData = mergedData.filter(stock => stock.action === 'Active');
+      }
+    }
+
+    // If no filters are selected, use the tab-filtered data
     const hasActiveFilters =
       filters.sectors.length > 0 ||
       filters.sentiments.length > 0 ||
       filters.marketCaps.length > 0;
 
     const filteredData = !hasActiveFilters
-      ? mergedData
-      : mergedData.filter((stock) => {
+      ? tabFilteredData
+      : tabFilteredData.filter((stock) => {
         // Filter by sector
         if (filters.sectors.length > 0) {
           const stockSector = stock.sector;
@@ -344,7 +409,7 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
     }
 
     return sortedDetails;
-  }, [baseStocksData, filters, eodDataMap]);
+  }, [baseStocksData, filters, eodDataMap, activeTab]);
 
   // Extract available sectors from data
   const availableSectors = useMemo(() => {
@@ -361,11 +426,53 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
   }, [baseStocksData]);
 
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
-  const [selectedRowsCount, setSelectedRowsCount] = useState(0);
-  const [compareModalOpen, setCompareModalOpen] = useState(false);
-  const [selectedStocks, setSelectedStocks] = useState<
-    PortfolioStocksDetails[]
-  >([]);
+
+  const { mutate: updatePortfolio } = useUpdatePortfolio();
+  const { mutate: updateAction } = useUpdatePortfolioStockAction();
+
+  const onSelectionChanged = () => {
+    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
+    setSelectedRowsCount(selectedRows.length);
+  };
+
+  const handleCompare = () => {
+    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
+    if (selectedRows.length < 2) {
+      return;
+    }
+    setSelectedStocks(selectedRows);
+    setCompareModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setCompareModalOpen(false);
+    setSelectedStocks([]);
+  };
+
+  const handleAddStocks = (stocks: string[], portfolioId: number, name: string) => {
+    updatePortfolio({
+      id: portfolioId,
+      request: { name, tickers: stocks }
+    });
+    setAddStocksModalOpen(false);
+  };
+
+  const handleDeleteStock = (stock: PortfolioStocksDetails, isGlobal?: boolean) => {
+    setStockToDelete({ ...stock, isGlobal });
+    setDeleteStockModalOpen(true);
+  };
+
+  const confirmDeleteStock = () => {
+    if (stockToDelete && stockToDelete.stock_id) {
+      updateAction({
+        portfolioId: stockToDelete.portfolio_id || 0,
+        stockId: stockToDelete.stock_id,
+        request: { action: 'Delete' },
+        isGlobal: stockToDelete.isGlobal
+      });
+      setDeleteStockModalOpen(false);
+    }
+  };
 
   // Clear grid selections and refresh when filters are reset
   useEffect(() => {
@@ -381,31 +488,11 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
     }
   }, [filters]);
 
-  const onSelectionChanged = () => {
-    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
-    setSelectedRowsCount(selectedRows.length);
-  };
-
-  const handleCompare = () => {
-    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
-    if (selectedRows.length < 2) {
-      // You can show a toast/alert here
-      return;
-    }
-    setSelectedStocks(selectedRows);
-    setCompareModalOpen(true);
-  };
-
-  const handleCloseModal = () => {
-    setCompareModalOpen(false);
-    setSelectedStocks([]);
-  };
-
   if (isLoading) {
     return (
       <CardLayout variant="grey" sx={styles.cardLayout}>
         <Box sx={styles.headerContainer}>
-          <SectionHeader title="Stocks" innerHeader />
+          <SectionHeader title={title || "Stocks"} innerHeader />
         </Box>
         <Box sx={styles.loadingContainer}>
           <LoadingFallbackComponents />
@@ -418,7 +505,7 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
     return (
       <CardLayout variant="grey" sx={styles.cardLayout}>
         <Box sx={styles.headerContainer}>
-          <SectionHeader title="Stocks" innerHeader />
+          <SectionHeader title={title || "Stocks"} innerHeader />
         </Box>
         <Box sx={styles.errorContainer}>
           <Typography variant="body2" color="error">
@@ -431,43 +518,96 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
 
   return (
     <CardLayout variant="grey" sx={styles.cardLayout}>
-      <Box sx={styles.headerContainer}>
-        <SectionHeader
-          title="Stocks"
-          innerHeader
-          rightComponent={
-            <Box sx={styles.headerActions}>
-              <FilterStocks
-                onFilterChange={setFilters}
-                availableSectors={availableSectors}
+      <Box sx={{ ...styles.headerContainer, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', gap: 3 }}>
+          <Typography
+            variant="h6"
+            sx={{
+              cursor: 'pointer',
+              color: activeTab === 'country' ? themeColors.lightBlue : themeColors.textSecondary,
+              position: 'relative',
+              '&::after': activeTab === 'country' ? {
+                content: '""',
+                position: 'absolute',
+                bottom: -8,
+                left: 0,
+                width: '100%',
+                height: 2,
+                backgroundColor: themeColors.lightBlue,
+              } : {},
+            }}
+            onClick={() => setActiveTab('country')}
+          >
+            {title || "Stocks"}
+          </Typography>
+          <Typography
+            variant="h6"
+            sx={{
+              cursor: 'pointer',
+              color: activeTab === 'watchlist' ? themeColors.lightBlue : themeColors.textSecondary,
+              position: 'relative',
+              '&::after': activeTab === 'watchlist' ? {
+                content: '""',
+                position: 'absolute',
+                bottom: -8,
+                left: 0,
+                width: '100%',
+                height: 2,
+                backgroundColor: themeColors.lightBlue,
+              } : {},
+            }}
+            onClick={() => setActiveTab('watchlist')}
+          >
+            Watchlist Stocks
+          </Typography>
+        </Box>
+        <Box sx={styles.headerActions}>
+          <Button
+            startIcon={<Icon path={mdiPlus} size={1} />}
+            variant="contained"
+            color="primary"
+            size="small"
+            onClick={() => setAddStocksModalOpen(true)}
+            sx={{ textTransform: 'none' }}
+          >
+            Add Stocks
+          </Button>
+          <FilterStocks
+            onFilterChange={setFilters}
+            availableSectors={availableSectors}
+          />
+          <Button
+            startIcon={
+              <Icon
+                path={mdiCompareHorizontal}
+                size={1}
+                color={themeColors.textSecondary}
               />
-              <Button
-                startIcon={
-                  <Icon
-                    path={mdiCompareHorizontal}
-                    size={1}
-                    color={themeColors.textSecondary}
-                  />
-                }
-                sx={styles.compareButton}
-                variant="contained"
-                color="fairButton"
-                size="small"
-                onClick={handleCompare}
-                disabled={selectedRowsCount < 2}
-              >
-                Compare Stocks
-              </Button>
-            </Box>
-          }
-        />
+            }
+            sx={styles.compareButton}
+            variant="contained"
+            color="fairButton"
+            size="small"
+            onClick={handleCompare}
+            disabled={selectedRowsCount < 2}
+          >
+            Compare Stocks
+          </Button>
+        </Box>
       </Box>
       <CommonGrid
         ref={gridRef}
         rowModelType="clientSide"
         rowData={stocksData}
         columnDefs={columnDefs}
-        gridContainerStyle={{ width: '100%' }}
+        getRowClass={(params) => {
+          const p = params.data?.priority;
+          if (p === 1) return 'priority-low';
+          if (p === 2) return 'priority-medium';
+          if (p === 3) return 'priority-high';
+          return undefined;
+        }}
+        gridContainerStyle={styles.gridContainerStyle}
         customStyles={styles.agGridCustomStyles}
         rowSelection={{
           mode: 'multiRow',
@@ -476,7 +616,7 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
           headerCheckbox: true,
         }}
         onSelectionChanged={onSelectionChanged}
-        domLayout="autoHeight"
+        context={{ onDeleteStock: handleDeleteStock }}
       />
       {compareModalOpen && selectedStocks.length > 0 && (
         <Suspense fallback={<LoadingFallbackComponents />}>
@@ -499,6 +639,20 @@ const StocksGrid = ({ data: propData }: StocksGridProps) => {
           />
         </Suspense>
       )}
+      {addStocksModalOpen && (
+        <AddStocks
+          open={addStocksModalOpen}
+          onClose={() => setAddStocksModalOpen(false)}
+          onAdd={handleAddStocks}
+          onIngestionTriggered={onIngestionTriggered}
+        />
+      )}
+      <DeleteStock
+        open={deleteStockModalOpen}
+        onClose={() => setDeleteStockModalOpen(false)}
+        onDelete={confirmDeleteStock}
+        stockTicker={stockToDelete?.ticker || ''}
+      />
     </CardLayout>
   );
 };

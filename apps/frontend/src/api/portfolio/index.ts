@@ -3,6 +3,7 @@ import {
   getPortfolioSectorWiseAllocation,
   getPortfolioNews,
   getPortfolioSummary,
+  getMarketSummary,
   getPortfolioAlerts,
   getPortfolioUpcomingEarnings,
   getPortfolioBenchmarkDrawdownValueTrend,
@@ -14,9 +15,14 @@ import {
   updatePortfolioStockQuantity,
   getStockFlags,
   getUserPortfolios,
+  createPortfolio,
+  getTickerSearch,
 } from './portfolio';
 import { PORTFOLIO_QUERY_KEYS } from './query-constants';
-import { UpdatePortfolioStockQuantityRequest } from '@ef-workspace/shared-utility';
+import {
+  UpdatePortfolioStockQuantityRequest,
+  CreatePortfolioRequest,
+} from '@ef-workspace/shared-utility';
 
 export const portfolioQueries = {
   userPortfolios: (userId: number) => ({
@@ -42,6 +48,11 @@ export const portfolioQueries = {
     queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_SUMMARY(portfolioId),
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioSummary(apiClient, portfolioId),
+  }),
+  marketSummary: (countryName: string) => ({
+    queryKey: PORTFOLIO_QUERY_KEYS.MARKET_SUMMARY(countryName),
+    queryFn: (apiClient: AxiosInstance) =>
+      getMarketSummary(apiClient, countryName),
   }),
   alerts: (portfolioId: number, limit?: number, offset?: number) => ({
     queryKey: [
@@ -105,5 +116,13 @@ export const portfolioQueries = {
   stockFlags: (stockId: number) => ({
     queryKey: PORTFOLIO_QUERY_KEYS.STOCKS_FLAGS(stockId),
     queryFn: (apiClient: AxiosInstance) => getStockFlags(apiClient, stockId),
+  }),
+  createPortfolio: (request: CreatePortfolioRequest) => ({
+    queryKey: ['create-portfolio'],
+    mutationFn: (apiClient: AxiosInstance) => createPortfolio(apiClient, request),
+  }),
+  tickerSearch: (query?: string, limit?: number, offset?: number) => ({
+    queryKey: [...PORTFOLIO_QUERY_KEYS.TICKER_SEARCH(), query, limit, offset],
+    queryFn: (apiClient: AxiosInstance) => getTickerSearch(apiClient, query, limit, offset),
   }),
 };

@@ -1,0 +1,333 @@
+import { useState, useEffect } from 'react';
+import { Box, Typography, Button, IconButton, Alert, Snackbar, MenuItem, Select, CircularProgress } from '@mui/material';
+import Icon from '@mdi/react';
+import { mdiAccountPlus, mdiAccount, mdiEmail, mdiLockOutline, mdiEye, mdiEyeOff, mdiAccountEdit } from '@mdi/js';
+import { useProfileSettingsStyles } from './ProfileSettings.styles';
+import { useAdminAddUser, useUsers, useUpdateUser, useAdminDeleteUser } from '../../api-hooks/users';
+import { themeColors } from '../../theme/palette';
+import { Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
+
+interface AddUserProps {
+    editingUserId?: number | null;
+    onCancelEdit?: () => void;
+}
+
+const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
+    const styles = useProfileSettingsStyles();
+    const [mode, setMode] = useState<'add' | 'edit'>('add');
+    const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+
+    const [firstName, setFirstName] = useState('');
+    const [lastName, setLastName] = useState('');
+    const [email, setEmail] = useState('');
+    const [role, setRole] = useState('admin');
+    const [password, setPassword] = useState('EquetiesFirst@123');
+    const [showPassword, setShowPassword] = useState(true);
+
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    const addUserMutation = useAdminAddUser();
+    const updateUserMutation = useUpdateUser();
+    const deleteUserMutation = useAdminDeleteUser();
+    const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
+    const { data: usersData } = useUsers();
+
+    useEffect(() => {
+        if (editingUserId) {
+            setMode('edit');
+            setSelectedUserId(editingUserId);
+        } else {
+            setMode('add');
+            setSelectedUserId(null);
+        }
+    }, [editingUserId]);
+
+    useEffect(() => {
+        if (selectedUserId && mode === 'edit') {
+            const allUsers = usersData?.users || [];
+            const user = allUsers.find(u => u.user_id === selectedUserId);
+            if (user) {
+                setFirstName(user.first_name || '');
+                setLastName(user.last_name || '');
+                setEmail(user.email || '');
+                setRole(user.role || 'admin');
+                setPassword(''); // Don't show hashed password, leave empty for no change
+            }
+        } else if (mode === 'add') {
+            resetForm();
+        }
+    }, [selectedUserId, mode, usersData]);
+
+    const resetForm = () => {
+        setFirstName('');
+        setLastName('');
+        setEmail('');
+        setRole('admin');
+        setPassword('EquetiesFirst@123');
+        setSelectedUserId(null);
+        setErrorMessage(null);
+    };
+
+    const handleAction = () => {
+        if (!firstName || !lastName || !email || (mode === 'add' && !password)) {
+            setErrorMessage('All fields are required');
+            return;
+        }
+
+        const allowedDomains = [
+            'equitiesfirst.com',
+            'buysideresearch.net',
+            'bernailab.com',
+            'gmail.com',
+        ];
+        const domain = email.split('@')[1];
+
+        if (!domain || !allowedDomains.includes(domain.toLowerCase())) {
+            setErrorMessage('Email domain not allowed. Access restricted to approved domains.');
+            return;
+        }
+
+        const userData = { firstName, lastName, email, role, password };
+        if (mode === 'edit') {
+            if (!selectedUserId) return;
+            // Only send password if it's explicitly typed
+            if (!password) delete (userData as any).password;
+
+            updateUserMutation.mutate(
+                { userId: selectedUserId, userData },
+                {
+                    onSuccess: (data: any) => {
+                        setSuccessMessage(data.message || 'User updated successfully');
+                        setErrorMessage(null);
+                    },
+                    onError: (error: any) => {
+                        setErrorMessage(error?.response?.data?.message || 'Failed to update user');
+                    }
+                }
+            );
+        } else {
+            addUserMutation.mutate(
+                userData,
+                {
+                    onSuccess: (data: any) => {
+                        setSuccessMessage(data.message || 'User created successfully');
+                        resetForm();
+                    },
+                    onError: (error: any) => {
+                        setErrorMessage(error?.response?.data?.message || 'Failed to create user');
+                    }
+                }
+            );
+        }
+    };
+
+    const toggleMode = () => {
+        setMode(prev => prev === 'add' ? 'edit' : 'add');
+        resetForm();
+    };
+
+    const handleDeleteUser = () => {
+        if (!selectedUserId) return;
+        deleteUserMutation.mutate(selectedUserId, {
+            onSuccess: (data: any) => {
+                if (data.success) {
+                    setOpenDeleteDialog(false);
+                    resetForm();
+                }
+            }
+        });
+    };
+
+    return (
+        <Box sx={styles.sectionCard}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Icon path={mode === 'add' ? mdiAccountPlus : mdiAccountEdit} size={1} color="white" />
+                    <Typography variant="h6" sx={styles.sectionTitle}>
+                        {mode === 'add' ? 'Add New User' : 'Edit Existing User'}
+                    </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    {mode === 'edit' && (
+                        <Button
+                            size="small"
+                            onClick={onCancelEdit || toggleMode}
+                            sx={{
+                                color: themeColors.primaryButtonBackground,
+                                border: `1px solid ${themeColors.primaryButtonBackground}`,
+                                textTransform: 'none',
+                                fontSize: '12px',
+                                px: 2,
+                                '&:hover': { background: 'rgba(45, 202, 255, 0.1)' }
+                            }}
+                        >
+                            Cancel Edit / Add New
+                        </Button>
+                    )}
+                </Box>
+            </Box>
+            <Typography variant="body2" sx={styles.sectionSubtitle}>
+                {mode === 'add'
+                    ? 'Manually create a new user account. They will receive an email with these credentials.'
+                    : 'Modify an existing user account. Password field is optional in edit mode.'}
+            </Typography>
+
+            <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                {/* User selection dropdown removed as we now use the ListOfUsers table */}
+
+                <Box sx={styles.formGrid}>
+                    <Box sx={styles.inputGroup}>
+                        <Typography variant="caption" sx={styles.inputLabel}>First Name</Typography>
+                        <Box sx={styles.inputField}>
+                            <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
+                            <input
+                                type="text"
+                                placeholder="First Name"
+                                value={firstName}
+                                onChange={(e) => setFirstName(e.target.value)}
+                            />
+                        </Box>
+                    </Box>
+
+                    <Box sx={styles.inputGroup}>
+                        <Typography variant="caption" sx={styles.inputLabel}>Last Name</Typography>
+                        <Box sx={styles.inputField}>
+                            <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
+                            <input
+                                type="text"
+                                placeholder="Last Name"
+                                value={lastName}
+                                onChange={(e) => setLastName(e.target.value)}
+                            />
+                        </Box>
+                    </Box>
+
+                    <Box sx={styles.inputGroup}>
+                        <Typography variant="caption" sx={styles.inputLabel}>Email Address</Typography>
+                        <Box sx={styles.inputField}>
+                            <Icon path={mdiEmail} size={0.8} color="#99A1AF" />
+                            <input
+                                type="email"
+                                placeholder="email@example.com"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                            />
+                        </Box>
+                    </Box>
+
+                    <Box sx={styles.inputGroup}>
+                        <Typography variant="caption" sx={styles.inputLabel}>
+                            {mode === 'add' ? 'Initial Password' : 'Change Password (Leave blank to keep same)'}
+                        </Typography>
+                        <Box sx={styles.inputField}>
+                            <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
+                            <input
+                                type={showPassword ? "text" : "password"}
+                                placeholder={mode === 'add' ? "Password" : "New Password"}
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                            />
+                            <IconButton onClick={() => setShowPassword(!showPassword)} size="small" sx={{ p: 0.5 }}>
+                                <Icon path={showPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
+                            </IconButton>
+                        </Box>
+                    </Box>
+
+                    <Box sx={styles.inputGroup}>
+                        <Typography variant="caption" sx={styles.inputLabel}>User Role</Typography>
+                        <Select
+                            value={role}
+                            onChange={(e) => setRole(e.target.value as string)}
+                            sx={{
+                                backgroundColor: themeColors.black,
+                                color: themeColors.white,
+                                border: `1px solid ${themeColors.grey3}`,
+                                '.MuiSelect-select': {
+                                    padding: '12px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 1
+                                },
+                                '.MuiOutlinedInput-notchedOutline': { border: 'none' },
+                                '.MuiSvgIcon-root': { color: themeColors.grey3 }
+                            }}
+                            renderValue={(selected) => (
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                    <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
+                                    {selected === 'admin' ? 'Admin' : 'Country Head'}
+                                </Box>
+                            )}
+                        >
+                            <MenuItem value="admin">Admin</MenuItem>
+                            <MenuItem value="country head">Country Head</MenuItem>
+                        </Select>
+                    </Box>
+                </Box>
+            </Box>
+
+            {errorMessage && (
+                <Alert severity="error" sx={{ mt: 2, bgcolor: 'rgba(211, 47, 47, 0.1)', color: '#f44336' }}>
+                    {errorMessage}
+                </Alert>
+            )}
+
+            <Button
+                variant="contained"
+                sx={styles.updateButton}
+                onClick={handleAction}
+                disabled={addUserMutation.isPending || updateUserMutation.isPending}
+            >
+                {addUserMutation.isPending || updateUserMutation.isPending ? (
+                    <CircularProgress size={20} color="inherit" />
+                ) : mode === 'add' ? 'Create User Account' : 'Update User Details'}
+            </Button>
+
+            {/* Delete Button moved to header */}
+
+            <Dialog
+                open={openDeleteDialog}
+                onClose={() => !deleteUserMutation.isPending && setOpenDeleteDialog(false)}
+                PaperProps={{ sx: styles.dialogPaper }}
+            >
+                <DialogTitle sx={styles.dialogTitle}>Delete User Account</DialogTitle>
+                <DialogContent>
+                    <DialogContentText sx={styles.dialogContentText}>
+                        Are you sure you want to delete this user? This action will:
+                        <br />• Permanently remove the user account
+                        <br />• Delete all associated portfolios
+                        <br />• Revoke all market assignments
+                        <br />
+                        <br />
+                        This action <strong>cannot be undone</strong>. An automated deactivation email will be sent to the user.
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions sx={styles.dialogActions}>
+                    <Button
+                        onClick={() => setOpenDeleteDialog(false)}
+                        sx={styles.cancelButton}
+                        disabled={deleteUserMutation.isPending}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={handleDeleteUser}
+                        sx={styles.confirmButton}
+                        disabled={deleteUserMutation.isPending}
+                    >
+                        {deleteUserMutation.isPending ? 'Deleting...' : 'Delete Permanently'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            <Snackbar
+                open={!!successMessage}
+                autoHideDuration={6000}
+                onClose={() => setSuccessMessage(null)}
+                message={successMessage}
+            />
+        </Box>
+    );
+};
+
+export default AddUser;

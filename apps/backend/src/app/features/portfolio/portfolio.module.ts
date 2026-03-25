@@ -8,5 +8,6 @@ import { QueryEngine } from '../../common/query-engine';
   imports: [DatabaseModule],
   providers: [PortfolioService, QueryEngine],
   controllers: [PortfolioController],
+  exports: [PortfolioService],
 })
 export class PortfolioModule {}

@@ -17,6 +17,8 @@ import { AppLoggerModule } from './common/logger/logger.module';
 import { ConfigModule } from '@nestjs/config';
 import AuthMiddleware from './middlewares/auth.middleware';
 
+import { UsersModule } from './features/users/users.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -44,6 +46,7 @@ import AuthMiddleware from './middlewares/auth.middleware';
     TranscriptsModule,
     AuthModule,
     ReportsModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

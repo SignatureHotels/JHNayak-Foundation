@@ -1,20 +1,39 @@
 import { useState } from 'react';
-import { Box, Typography, Button, IconButton, Avatar, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
+import { Box, Typography, Button, IconButton, Avatar, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Menu, MenuItem } from '@mui/material';
 import Icon from '@mdi/react';
-import { mdiArrowLeft, mdiAccount, mdiEmail, mdiPhone, mdiLockOutline, mdiLogout, mdiAt, mdiEye, mdiEyeOff } from '@mdi/js';
+import { mdiArrowLeft, mdiAccount, mdiEmail, mdiPhone, mdiLockOutline, mdiLogout, mdiEye, mdiEyeOff, mdiDeleteOutline, mdiChevronDown } from '@mdi/js';
 import { useNavigate } from 'react-router';
 import { useProfileSettingsStyles } from './ProfileSettings.styles';
 import CommonContainer from '../common-container/CommonContainer';
 import { useLogout, useProfile, useChangePassword } from '../../api-hooks/auth/useAuth';
+import MarketAssignment from './MarketAssignment';
+import AddUser from './AddUser';
+import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
+import { useDeletePortfolio } from '../../api-hooks/portfolio/useDeletePortfolio';
+import DeletePortfolio from './DeletePortfolio';
+import { UserPortfolio } from '@ef-workspace/shared-utility';
+import ListOfUsers from './ListOfUsers';
+import { useAdminDeleteUser } from '../../api-hooks/users';
 
-const ProsileSettings = () => {
+const ProfileSettings = () => {
     const styles = useProfileSettingsStyles();
     const navigate = useNavigate();
     const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+    const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [portfolioToDelete, setPortfolioToDelete] = useState<UserPortfolio | null>(null);
+    const [editingUserId, setEditingUserId] = useState<number | null>(null);
+    const [userToDelete, setUserToDelete] = useState<number | null>(null);
+    const [isDeleteUserModalOpen, setIsDeleteUserModalOpen] = useState(false);
+
+    const openDropdown = Boolean(anchorEl);
 
     const logout = useLogout();
     const { data: user, isLoading } = useProfile();
     const changePasswordMutation = useChangePassword();
+    const { data: portfolios = [] } = useUserPortfolios(user?.user_id || 1);
+    const deletePortfolioMutation = useDeletePortfolio();
+    const deleteUserMutation = useAdminDeleteUser();
 
     // Password State
     const [currentPassword, setCurrentPassword] = useState('');
@@ -66,6 +85,62 @@ const ProsileSettings = () => {
         navigate('/login', { replace: true });
     };
 
+    const handleDropdownClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+        setAnchorEl(event.currentTarget);
+    };
+    const handleDropdownClose = () => {
+        setAnchorEl(null);
+    };
+
+    const handleDeleteClick = (portfolio: UserPortfolio) => {
+        setPortfolioToDelete(portfolio);
+        setDeleteModalOpen(true);
+        handleDropdownClose();
+    };
+
+    const confirmDeletePortfolio = () => {
+        if (portfolioToDelete) {
+            deletePortfolioMutation.mutate(portfolioToDelete.portfolio_id, {
+                onSuccess: () => {
+                    setDeleteModalOpen(false);
+                    setPortfolioToDelete(null);
+                    alert(`Portfolio "${portfolioToDelete.portfolio_name}" deleted successfully`);
+                },
+                onError: (error: any) => {
+                    alert(error?.response?.data?.message || 'Failed to delete portfolio. Please try again.');
+                }
+            });
+        }
+    };
+
+    const handleEditUser = (userId: number) => {
+        setEditingUserId(userId);
+        // Scroll to AddUser form
+        const addUserElement = document.getElementById('add-user-form');
+        if (addUserElement) {
+            addUserElement.scrollIntoView({ behavior: 'smooth' });
+        }
+    };
+
+    const handleDeleteUserRequest = (userId: number) => {
+        setUserToDelete(userId);
+        setIsDeleteUserModalOpen(true);
+    };
+
+    const confirmDeleteUser = () => {
+        if (userToDelete) {
+            deleteUserMutation.mutate(userToDelete, {
+                onSuccess: () => {
+                    setIsDeleteUserModalOpen(false);
+                    setUserToDelete(null);
+                },
+                onError: (error: any) => {
+                    alert(error?.response?.data?.message || 'Failed to delete user');
+                }
+            });
+        }
+    };
+
     return (
         <CommonContainer>
             <Box sx={styles.container}>
@@ -78,7 +153,56 @@ const ProsileSettings = () => {
                         <Typography variant="h5" sx={styles.pageTitle}>Settings</Typography>
                         <Typography variant="body2" sx={styles.pageSubtitle}>Manage your profile and security preferences</Typography>
                     </Box>
-                    <Button variant="outlined" sx={styles.saveButton}>Save Changes</Button>
+                    <Button
+                        variant="outlined"
+                        sx={styles.saveButton}
+                        onClick={handleDropdownClick}
+                        endIcon={<Icon path={mdiChevronDown} size={0.8} />}
+                    >
+                        Your portfolios
+                    </Button>
+                    <Menu
+                        anchorEl={anchorEl}
+                        open={openDropdown}
+                        onClose={handleDropdownClose}
+                        PaperProps={{
+                            sx: {
+                                ...styles.dialogPaper,
+                                minWidth: 200,
+                                mt: 1,
+                            }
+                        }}
+                    >
+                        {portfolios.length > 0 ? (
+                            portfolios.map((portfolio: UserPortfolio) => (
+                                <MenuItem
+                                    key={portfolio.portfolio_id}
+                                    sx={{
+                                        color: 'white',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        '&:hover': { backgroundColor: 'rgba(255, 255, 255, 0.05)' }
+                                    }}
+                                >
+                                    <Typography variant="body2">{portfolio.portfolio_name}</Typography>
+                                    <IconButton
+                                        size="small"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDeleteClick(portfolio);
+                                        }}
+                                        sx={{ color: '#FF5252', ml: 2 }}
+                                    >
+                                        <Icon path={mdiDeleteOutline} size={0.7} />
+                                    </IconButton>
+                                </MenuItem>
+                            ))
+                        ) : (
+                            <MenuItem disabled sx={{ color: 'text.secondary' }}>
+                                No portfolios found
+                            </MenuItem>
+                        )}
+                    </Menu>
                 </Box>
 
                 {/* Profile Card */}
@@ -149,15 +273,41 @@ const ProsileSettings = () => {
                             </Box>
                         </Box>
 
+
+
                         <Box sx={styles.inputGroup}>
-                            <Typography variant="caption" sx={styles.inputLabel}>Phone Number</Typography>
+                            <Typography variant="caption" sx={styles.inputLabel}>User Role</Typography>
                             <Box sx={styles.inputField}>
-                                <Icon path={mdiPhone} size={0.8} color="#99A1AF" />
-                                <input type="tel" defaultValue="+1 (555) 000-0000" />
+                                <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
+                                <input
+                                    type="text"
+                                    defaultValue={user?.role || ''}
+                                    key={`role-${user?.user_id}`}
+                                    readOnly
+                                />
                             </Box>
                         </Box>
                     </Box>
                 </Box>
+
+                {/* Admin Only Section */}
+                {user && user.role === 'admin' && (
+                    <Box>
+                        <Box id="add-user-form">
+                            <AddUser
+                                editingUserId={editingUserId}
+                                onCancelEdit={() => setEditingUserId(null)}
+                            />
+                        </Box>
+                        <Box sx={{ mt: 3 }} />
+                        <ListOfUsers
+                            onEdit={handleEditUser}
+                            onDelete={handleDeleteUserRequest}
+                        />
+                        <Box sx={{ mt: 3 }} />
+                        <MarketAssignment />
+                    </Box>
+                )}
 
                 {/* Login & Security */}
                 <Box sx={styles.sectionCard}>
@@ -174,6 +324,7 @@ const ProsileSettings = () => {
                                     value={currentPassword}
                                     onChange={(e) => setCurrentPassword(e.target.value)}
                                     placeholder="Enter current password"
+                                    autoComplete="current-password"
                                 />
                                 <IconButton onClick={() => setShowCurrentPassword(!showCurrentPassword)} size="small" sx={{ p: 0.5 }}>
                                     <Icon path={showCurrentPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
@@ -190,6 +341,7 @@ const ProsileSettings = () => {
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.target.value)}
                                     placeholder="Enter new password"
+                                    autoComplete="new-password"
                                 />
                                 <IconButton onClick={() => setShowNewPassword(!showNewPassword)} size="small" sx={{ p: 0.5 }}>
                                     <Icon path={showNewPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
@@ -206,6 +358,7 @@ const ProsileSettings = () => {
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                     placeholder="Confirm new password"
+                                    autoComplete="new-password"
                                 />
                                 <IconButton onClick={() => setShowConfirmPassword(!showConfirmPassword)} size="small" sx={{ p: 0.5 }}>
                                     <Icon path={showConfirmPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
@@ -255,9 +408,54 @@ const ProsileSettings = () => {
                         </Button>
                     </DialogActions>
                 </Dialog>
+
+                {/* Delete Portfolio Confirmation Modal */}
+                <DeletePortfolio
+                    open={deleteModalOpen}
+                    onClose={() => !deletePortfolioMutation.isPending && setDeleteModalOpen(false)}
+                    onDelete={confirmDeletePortfolio}
+                    portfolioName={portfolioToDelete?.portfolio_name}
+                    loading={deletePortfolioMutation.isPending}
+                />
+
+                {/* Delete User Confirmation Modal */}
+                <Dialog
+                    open={isDeleteUserModalOpen}
+                    onClose={() => !deleteUserMutation.isPending && setIsDeleteUserModalOpen(false)}
+                    PaperProps={{ sx: styles.dialogPaper }}
+                >
+                    <DialogTitle sx={styles.dialogTitle}>Delete User Account</DialogTitle>
+                    <DialogContent>
+                        <DialogContentText sx={styles.dialogContentText}>
+                            Are you sure you want to delete this user? This action will:
+                            <br />• Permanently remove the user account
+                            <br />• Delete all associated portfolios
+                            <br />• Revoke all market assignments
+                            <br />
+                            <br />
+                            This action <strong>cannot be undone</strong>.
+                        </DialogContentText>
+                    </DialogContent>
+                    <DialogActions sx={styles.dialogActions}>
+                        <Button
+                            onClick={() => setIsDeleteUserModalOpen(false)}
+                            sx={styles.cancelButton}
+                            disabled={deleteUserMutation.isPending}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            onClick={confirmDeleteUser}
+                            sx={styles.confirmButton}
+                            disabled={deleteUserMutation.isPending}
+                        >
+                            {deleteUserMutation.isPending ? 'Deleting...' : 'Delete Permanently'}
+                        </Button>
+                    </DialogActions>
+                </Dialog>
             </Box>
         </CommonContainer>
     );
 };
 
-export default ProsileSettings;
+export default ProfileSettings;

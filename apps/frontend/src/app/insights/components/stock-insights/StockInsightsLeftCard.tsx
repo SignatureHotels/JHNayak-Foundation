@@ -15,11 +15,12 @@ import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePri
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 
 import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
+import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 
 interface StockInsightsLeftCardProps {
   stockId: number;
   ticker?: string;
-  stockData?: unknown;
+  stockData?: PortfolioStocksDetails | StocksDetails | null;
 }
 
 const StockInsightsLeftCard = ({

@@ -1,0 +1,73 @@
+import {
+    Modal,
+    Box,
+    Typography,
+    Button,
+    useTheme,
+} from '@mui/material';
+import { useAddStocksStyles } from './AddStocks.style';
+
+interface DeleteStockProps {
+    open: boolean;
+    onClose: () => void;
+    onDelete: () => void;
+    stockTicker?: string;
+    portfolioName?: string;
+}
+
+const DeleteStock = ({ open, onClose, onDelete, stockTicker, portfolioName }: DeleteStockProps) => {
+    const theme = useTheme();
+    const styles = useAddStocksStyles(theme);
+
+    return (
+        <Modal open={open} onClose={onClose} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Box sx={{ ...styles.modalPaper, maxWidth: 400 }}>
+                <Box sx={{ ...styles.modalHeader, borderBottom: 'none' }}>
+                    <Typography sx={styles.modalTitle}>Delete Stock</Typography>
+                </Box>
+
+                <Box sx={styles.modalContent}>
+                    <Typography sx={{ fontSize: '1.25rem', fontWeight: 'bold', mb: 2 }}>
+                        Are you sure?
+                    </Typography>
+                    <Typography sx={styles.sectionSubtitle}>
+                        You want to remove the stock {stockTicker ? <strong>{stockTicker}</strong> : ''} from the {portfolioName || 'Portfolio 1'}. Once removed will need to add manually to the stock list.
+                    </Typography>
+                </Box>
+
+                <Box sx={{ ...styles.modalFooter, borderTop: 'none', justifyContent: 'flex-end', gap: 2, pb: 3 }}>
+                    <Button
+                        onClick={onClose}
+                        variant="contained"
+                        color="fairButton"
+                        size="small"
+                        sx={{ px: 3, py: 1 }}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={() => {
+                            onDelete();
+                            onClose();
+                        }}
+                        variant="contained"
+                        sx={{
+                            backgroundColor: 'rgba(255, 82, 82, 0.1)',
+                            color: '#FF5252',
+                            px: 3,
+                            py: 1,
+                            '&:hover': {
+                                backgroundColor: 'rgba(255, 82, 82, 0.2)',
+                            }
+                        }}
+                        size="small"
+                    >
+                        Remove
+                    </Button>
+                </Box>
+            </Box>
+        </Modal>
+    );
+};
+
+export default DeleteStock;

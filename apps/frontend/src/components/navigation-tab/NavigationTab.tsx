@@ -6,6 +6,7 @@ import CommonContainer from '../common-container/CommonContainer';
 import { useNavigationTabStyles } from './NavigationTab.styles';
 import { LoadingFallbackComponents } from '../loading-fallback';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useProfile } from '../../api-hooks/auth/useAuth';
 import { SearchField } from '../search-field';
 import { themeColors } from '../../theme/palette';
 import GlobalSearchOverlay from '../global-search-overlay/GlobalSearchOverlay';
@@ -32,7 +33,8 @@ const NavigationTab = () => {
   const isResearchCopilot = location.pathname === '/research-copilot';
 
   // Fetch portfolio stocks to get stock with stock_id: 1
-  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
+  const { data: profile } = useProfile();
+  const { data: portfolioStocks } = usePortfolioStocksDetails(profile?.user_id || 0);
 
   // Get ticker for stock_id: 1 (default stock)
   const defaultStockTicker = useMemo(() => {

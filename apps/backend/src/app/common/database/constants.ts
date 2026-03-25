@@ -12,6 +12,8 @@ export const TABLE_NAMES = {
     STOCK_COPILOT_CHAT_HISTORY: `${SCHEMA_NAMES.INGEST_DB}.stock_copilot_chat_history`,
     PORTFOLIO_COPILOT_CHAT_HISTORY: `${SCHEMA_NAMES.INGEST_DB}.portfolio_copilot_chat_history`,
     CHATROOM_AI_CHAT_INTERACTIONS: `${SCHEMA_NAMES.INGEST_DB}.chatroom_ai_chat_interactions`,
+    USERS: `${SCHEMA_NAMES.INGEST_DB}.users`,
+    USER_MARKET_MAPPINGS: `${SCHEMA_NAMES.INGEST_DB}.user_market_mappings`,
   },
 };
 
@@ -80,5 +82,8 @@ export const VIEW_NAMES = {
     VW_STOCKS_COMPANY_REPORTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_reports`,
     VW_STOCKS_COMPANY_REPORT_SECTIONS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_report_sections`,
     VW_STOCKS_FUNDING_SOURCES_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_funding_sources_analysis`,
+    VW_MARKETWISE_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_marketwise_summary`,
+    VW_USER_TO_MARKET_MAPPING: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_user_to_market_mapping`,
+    VW_TICKER_SEARCH: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_ticker_search`,
   },
 };

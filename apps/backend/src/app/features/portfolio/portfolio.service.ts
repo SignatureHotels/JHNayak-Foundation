@@ -1,9 +1,14 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import axios from 'axios';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { BaseService } from '../../common/base.service';
 import {
   PortfolioSectorWiseStocksAllocation,
   PortfolioStocksMarketNews,
@@ -12,14 +17,22 @@ import {
   PortfolioBenchmarkDrawdownValueTrend,
   PortfolioStocksDetails,
   PortfolioSummary,
+  MarketSummary,
   PortfolioAiAnalysis,
   PortfolioStocksEvents,
   StockMetricsDetails,
   IndustryAverageMetricValues,
   UpdatePortfolioStockQuantityRequest,
   UpdatePortfolioStockQuantityResponse,
+  UpdatePortfolioStockActionRequest,
+  UpdatePortfolioStockActionResponse,
+  UpdatePortfolioStockPriorityRequest,
+  UpdatePortfolioStockPriorityResponse,
   PortfolioStockFlag,
   PaginatedResponse,
+  TickerSearch,
+  IngestionTriggerResponse,
+  IngestionStatusResponse,
 } from '@ef-workspace/shared-utility';
 import {
   SCHEMA_NAMES,
@@ -30,12 +43,18 @@ import { QueryEngine } from '../../common/query-engine';
 import { sql } from 'drizzle-orm';
 
 @Injectable()
-export class PortfolioService {
+export class PortfolioService extends BaseService {
   private readonly logger = new Logger(PortfolioService.name);
   private readonly cache = new Map<string, { data: any; expiry: number }>();
   private readonly CACHE_TTL = 300000; // 5 minutes in milliseconds
 
-  constructor(private readonly queryEngine: QueryEngine) { }
+  constructor(
+    @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
+    private readonly queryEngine: QueryEngine,
+    private readonly configService: ConfigService
+  ) {
+    super(database);
+  }
 
   private checkPortfolioId(portfolioId: number) {
     if (!portfolioId) {
@@ -44,11 +63,11 @@ export class PortfolioService {
   }
 
   async getUserPortfolios(userId: number): Promise<any[]> {
-    // Per requirements: All users should see the default "EF Core Portfolio" (ID 1)
-    // We ignore the userId and always fetch portfolio_id = 1
     const portfolios = await this.queryEngine.executeSql<any>`
-      SELECT * FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-      WHERE portfolio_id = 1
+      SELECT portfolio_id, portfolio_name, owner_id, user_id, created_at 
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+      WHERE user_id = ${userId}
+      ORDER BY portfolio_id ASC
     `;
 
     return portfolios.rows;
@@ -63,22 +82,15 @@ export class PortfolioService {
 
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<PortfolioStocksMarketNews>`
-        WITH RankedNews AS (
-          SELECT *,
-                 ROW_NUMBER() OVER (PARTITION BY stock_id ORDER BY published_date DESC) as news_rank
-          FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-      )}
-          WHERE portfolio_id = ${portfolioId}
-        )
-        SELECT * FROM RankedNews
-        ORDER BY news_rank ASC, published_date DESC
+        SELECT * 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS)}
+        WHERE portfolio_id = ${portfolioId}
+        ORDER BY published_date DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
       this.queryEngine.executeSql<{ count: string }>`
-        SELECT COUNT(*) as count FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-      )} 
+        SELECT COUNT(*) as count 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS)}
         WHERE portfolio_id = ${portfolioId}
       `,
     ]);
@@ -104,10 +116,11 @@ export class PortfolioService {
     this.checkPortfolioId(portfolioId);
 
     const sectorWisePortfolioStocksAllocation = await this.queryEngine
-      .executeSql<PortfolioSectorWiseStocksAllocation>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-          .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
-      )} WHERE portfolio_id = ${portfolioId}`;
+      .executeSql<PortfolioSectorWiseStocksAllocation>`
+        SELECT * 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION)}
+        WHERE portfolio_id = ${portfolioId}
+      `;
 
     return sectorWisePortfolioStocksAllocation.rows;
   }
@@ -121,22 +134,15 @@ export class PortfolioService {
 
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
-        WITH RankedAlerts AS (
-          SELECT *,
-                 ROW_NUMBER() OVER (PARTITION BY stock_id ORDER BY alert_date DESC, created_at DESC) as alert_rank
-          FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-      )}
-          WHERE portfolio_id = ${portfolioId}
-        )
-        SELECT * FROM RankedAlerts
-        ORDER BY alert_rank ASC, alert_date DESC, created_at DESC
+        SELECT * 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS)}
+        WHERE portfolio_id = ${portfolioId}
+        ORDER BY alert_date DESC, created_at DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
       this.queryEngine.executeSql<{ count: string }>`
-        SELECT COUNT(*) as count FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-      )} 
+        SELECT COUNT(*) as count 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS)}
         WHERE portfolio_id = ${portfolioId}
       `,
     ]);
@@ -162,9 +168,11 @@ export class PortfolioService {
     this.checkPortfolioId(portfolioId);
 
     const portfolioUpcomingEarnings = await this.queryEngine
-      .executeSql<PortfolioStocksUpcomingEarnings>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS
-      )} WHERE portfolio_id = ${portfolioId}`;
+      .executeSql<PortfolioStocksUpcomingEarnings>`
+        SELECT * 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS)}
+        WHERE portfolio_id = ${portfolioId}
+      `;
 
     return portfolioUpcomingEarnings.rows;
   }
@@ -200,15 +208,44 @@ export class PortfolioService {
     return portfolioBenchmarkDrawdown.rows;
   }
 
+  private async getAllowedMarkets(userId: number | undefined): Promise<string[] | null> {
+    if (!userId) return null;
+
+    const result = await this.queryEngine.executeSql`
+      SELECT market_name FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_USER_TO_MARKET_MAPPING)}
+      WHERE user_id = ${userId}
+    `;
+    const rawMarkets = result.rows.map((row: any) => row.market_name);
+    const markets = rawMarkets.flatMap(m => m ? (m as string).split(',').map((s: string) => s.trim()).filter((s: string) => !!s) : []);
+
+    // If 'Global' is assigned or no mappings exist, treat as full access (null filters)
+    if (markets.includes('Global') || markets.length === 0) {
+      return null;
+    }
+
+    return markets;
+  }
+
   async getPortfolioStocksDetails(
-    portfolioId: number
+    portfolioId: number,
+    userId?: number
   ): Promise<PortfolioStocksDetails[]> {
     this.checkPortfolioId(portfolioId);
 
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+    const marketFilter = allowedMarkets
+      ? sql`AND v.country_name IN (${sql.join(allowedMarkets, sql`, `)})`
+      : sql``;
+
     const portfolioStocksDetails = await this.queryEngine
-      .executeSql<PortfolioStocksDetails>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
-      )} WHERE portfolio_id = ${portfolioId}`;
+      .executeSql<PortfolioStocksDetails>`
+        SELECT DISTINCT ON (v.stock_id) v.*
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+        WHERE v.portfolio_id = ${portfolioId}
+          AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+          ${marketFilter}
+        ORDER BY v.stock_id, v.price_date DESC
+      `;
 
     return portfolioStocksDetails.rows;
   }
@@ -224,15 +261,38 @@ export class PortfolioService {
     return portfolioSummary.rows;
   }
 
+  async getMarketSummary(countryName: string, userId?: number): Promise<MarketSummary[]> {
+    if (!countryName) {
+      throw new BadRequestException('Country name is required');
+    }
+
+    // If country is 'Global', we allow it if the user has Global access
+    // But this summary usually returns per-country stats.
+    // We should check if the user is allowed to see the specific countryName.
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+    if (allowedMarkets && !allowedMarkets.includes(countryName) && countryName !== 'Global') {
+      return []; // Return empty if user is not allowed to see this country
+    }
+
+    const marketSummary = await this.queryEngine
+      .executeSql<MarketSummary>`SELECT * FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKETWISE_SUMMARY
+      )} WHERE country_name = ${countryName} AND user_id = ${userId}`;
+
+    return marketSummary.rows;
+  }
+
   async getPortfolioStocksEvents(
     portfolioId: number
   ): Promise<PortfolioStocksEvents[]> {
     this.checkPortfolioId(portfolioId);
 
     const portfolioStocksEvents = await this.queryEngine
-      .executeSql<PortfolioStocksEvents>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
-      )} WHERE portfolio_id = ${portfolioId}`;
+      .executeSql<PortfolioStocksEvents>`
+        SELECT * 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS)}
+        WHERE portfolio_id = ${portfolioId}
+      `;
 
     return portfolioStocksEvents.rows;
   }
@@ -305,10 +365,199 @@ export class PortfolioService {
     const existing = await this.getExistingPortfolioStock(portfolioId, stockId);
 
     try {
-      return await this.insertPortfolioStock(existing, updateRequest.quantity);
+      return await this.doUpdatePortfolioStock(
+        existing,
+        updateRequest.quantity
+      );
     } catch (error: unknown) {
-      return this.handleInsertError(error, existing, updateRequest.quantity);
+      return this.handleUpdateError(error, existing, updateRequest.quantity);
     }
+  }
+
+  async updatePortfolioStockAction(
+    portfolioId: number,
+    stockId: number,
+    updateRequest: UpdatePortfolioStockActionRequest
+  ): Promise<UpdatePortfolioStockActionResponse> {
+    this.checkPortfolioId(portfolioId);
+    if (!stockId) {
+      throw new BadRequestException('Stock ID is required');
+    }
+    if (!updateRequest.action) {
+      throw new BadRequestException('Action is required');
+    }
+
+    const updateResult = await this.queryEngine
+      .executeSql<UpdatePortfolioStockActionResponse>`
+      UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+      SET 
+        action = ${updateRequest.action},
+        last_updated = CURRENT_TIMESTAMP
+      WHERE portfolio_id = ${portfolioId}
+        AND stock_id = ${stockId}
+      RETURNING 
+        portfolio_stock_id,
+        portfolio_id,
+        stock_id,
+        action,
+        last_updated
+    `;
+
+    if (updateResult.rows.length === 0) {
+      throw new BadRequestException(
+        `Portfolio stock with portfolio_id ${portfolioId} and stock_id ${stockId} not found`
+      );
+    }
+
+    return updateResult.rows[0];
+  }
+
+  async updatePortfolioStockPriority(
+    portfolioId: number,
+    stockId: number,
+    updateRequest: UpdatePortfolioStockPriorityRequest
+  ): Promise<UpdatePortfolioStockPriorityResponse> {
+    if (!portfolioId || !stockId) {
+      throw new BadRequestException('Portfolio ID and Stock ID are required');
+    }
+    if (updateRequest.priority === undefined) {
+      throw new BadRequestException('Priority is required');
+    }
+
+    const updateResult = await this.queryEngine
+      .executeSql<UpdatePortfolioStockPriorityResponse>`
+      UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+      SET 
+        priority = ${updateRequest.priority},
+        last_updated = CURRENT_TIMESTAMP
+      WHERE portfolio_id = ${portfolioId}
+        AND stock_id = ${stockId}
+      RETURNING 
+        portfolio_stock_id,
+        portfolio_id,
+        stock_id,
+        priority,
+        last_updated
+    `;
+
+    if (updateResult.rows.length === 0) {
+      throw new BadRequestException(
+        `Portfolio stock with portfolio_id ${portfolioId} and stock_id ${stockId} not found`
+      );
+    }
+
+    return updateResult.rows[0];
+  }
+
+  async updateUserStockPriorityGlobal(
+    userId: number,
+    stockId: number,
+    updateRequest: UpdatePortfolioStockPriorityRequest
+  ): Promise<{ success: boolean; count: number }> {
+    if (!stockId) {
+      throw new BadRequestException('Stock ID is required');
+    }
+    if (updateRequest.priority === undefined) {
+      throw new BadRequestException('Priority is required');
+    }
+
+    return this.database.transaction(async (tx) => {
+      // 1. Get all user portfolios
+      const portfoliosResult = await tx.execute<{ portfolio_id: number }>(sql`
+        SELECT portfolio_id 
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+        WHERE user_id = ${userId}
+      `);
+
+      const portfolioIds = portfoliosResult.rows.map((r) => r.portfolio_id);
+      if (portfolioIds.length === 0) {
+        throw new BadRequestException('User has no portfolios');
+      }
+
+      // 2. Update existing entries
+      const updateResult = await tx.execute(sql`
+        UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+        SET 
+          priority = ${updateRequest.priority},
+          last_updated = CURRENT_TIMESTAMP
+        WHERE portfolio_id IN (${sql.join(
+        portfolioIds.map((id) => sql`${id}`),
+        sql`, `
+      )})
+          AND stock_id = ${stockId}
+      `);
+
+      return { success: true, count: updateResult.rowCount ?? 0 };
+    });
+  }
+
+  async updateUserStockActionGlobal(
+    userId: number,
+    stockId: number,
+    updateRequest: UpdatePortfolioStockActionRequest
+  ): Promise<{ success: boolean; count: number }> {
+    if (!stockId) {
+      throw new BadRequestException('Stock ID is required');
+    }
+    if (!updateRequest.action) {
+      throw new BadRequestException('Action is required');
+    }
+
+    return this.database.transaction(async (tx) => {
+      // 1. Get all user portfolios
+      const portfoliosResult = await tx.execute<{ portfolio_id: number }>(sql`
+        SELECT portfolio_id 
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+        WHERE user_id = ${userId}
+      `);
+
+      const portfolioIds = portfoliosResult.rows.map((r) => r.portfolio_id);
+      if (portfolioIds.length === 0) {
+        throw new BadRequestException('User has no portfolios');
+      }
+
+      // 2. Update existing entries
+      const updateResult = await tx.execute(sql`
+        UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+        SET 
+          action = ${updateRequest.action},
+          last_updated = CURRENT_TIMESTAMP
+        WHERE portfolio_id IN (${sql.join(
+        portfolioIds.map((id) => sql`${id}`),
+        sql`, `
+      )})
+          AND stock_id = ${stockId}
+      `);
+
+      // 3. If action is 'Active' (Bookmark) and stock wasn't in any portfolio, add it to the first one
+      if (updateRequest.action === 'Active' && updateResult.rowCount === 0) {
+        const stockResult = await tx.execute<{
+          ticker: string;
+          currency_code: string;
+          country_name: string;
+        }>(sql`
+          SELECT ticker, currency_code, country_name 
+          FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+          WHERE stock_id = ${stockId}
+        `);
+
+        if (stockResult.rows.length > 0) {
+          const stock = stockResult.rows[0];
+          const primaryPortfolioId = portfolioIds[0];
+          await tx.execute(sql`
+            INSERT INTO ${sql.raw(
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+          )}
+            (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, action, last_updated)
+            VALUES (${primaryPortfolioId}, ${stockId}, 0, 0, ${stock.currency_code
+            }, ${stock.country_name}, 'Active', NOW())
+          `);
+          return { success: true, count: 1 };
+        }
+      }
+
+      return { success: true, count: updateResult.rowCount ?? 0 };
+    });
   }
 
   private validateUpdateRequest(
@@ -382,7 +631,7 @@ export class PortfolioService {
     };
   }
 
-  private async insertPortfolioStock(
+  private async doUpdatePortfolioStock(
     existing: {
       portfolio_id: number;
       stock_id: number;
@@ -391,15 +640,16 @@ export class PortfolioService {
     },
     quantity: number
   ): Promise<UpdatePortfolioStockQuantityResponse> {
-    const insertResult = await this.queryEngine
+    const updateResult = await this.queryEngine
       .executeSql<UpdatePortfolioStockQuantityResponse>`
-      INSERT INTO ${sql.raw(
+      UPDATE ${sql.raw(
         TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
       )}
-        (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, last_updated)
-      VALUES
-        (${existing.portfolio_id}, ${existing.stock_id}, ${quantity}, ${existing.avg_buy_price
-      }, ${existing.currency_code}, CURRENT_TIMESTAMP)
+      SET 
+        quantity = ${quantity},
+        last_updated = CURRENT_TIMESTAMP
+      WHERE portfolio_id = ${existing.portfolio_id}
+        AND stock_id = ${existing.stock_id}
       RETURNING 
         portfolio_stock_id,
         portfolio_id,
@@ -408,10 +658,10 @@ export class PortfolioService {
         last_updated
     `;
 
-    return insertResult.rows[0];
+    return updateResult.rows[0];
   }
 
-  private async handleInsertError(
+  private async handleUpdateError(
     error: unknown,
     existing: {
       portfolio_id: number;
@@ -442,7 +692,6 @@ export class PortfolioService {
       );
     }
 
-    // Handle Drizzle query errors
     if (this.isDrizzleError(error)) {
       throw new InternalServerErrorException(
         `Failed to update portfolio stock quantity: ${error.message}`
@@ -501,13 +750,13 @@ export class PortfolioService {
       await this.syncPortfolioStockSequence();
       this.logger.log('Sequence fixed successfully. Retrying insert...');
 
-      return await this.insertPortfolioStock(existing, quantity);
+      return await this.doUpdatePortfolioStock(existing, quantity);
     } catch (retryError: unknown) {
       this.logger.error('Failed to fix sequence and retry:', retryError);
       throw new InternalServerErrorException(
         `Duplicate key error: ${dbError.detail ||
         dbError.message ||
-        "The portfolio_stock_id sequence may be out of sync. Please sync the sequence with: SELECT setval('ingest_db.portfolio_stocks_portfolio_stock_id_seq', (SELECT MAX(portfolio_stock_id) FROM ingest_db.portfolio_stocks));"
+        "The portfolio_stock_id sequence may be out of sync."
         }`
       );
     }
@@ -519,11 +768,309 @@ export class PortfolioService {
         '${sql.raw(
       `${SCHEMA_NAMES.INGEST_DB}.portfolio_stocks_portfolio_stock_id_seq`
     )}',
-        COALESCE((SELECT MAX(portfolio_stock_id) FROM ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-    )}), 0) + 1,
-        false
       )
     `;
+  }
+
+  async getTickerSearch(query = '', limit = 400, offset = 0): Promise<TickerSearch[]> {
+    const searchUrl = this.configService.get<string>('SEARCH_STOCK_URL');
+    if (!searchUrl) {
+      this.logger.error('SEARCH_STOCK_URL not configured');
+      return [];
+    }
+
+    try {
+      const response = await axios.get(`${searchUrl}/search`, {
+        params: { q: query }
+      });
+
+      const data = response.data || [];
+      return data.map((item: any) => ({
+        symbol: item.symbol,
+        company_name: item['company name'] || item.company_name,
+        id: item.id,
+        exchange_code: item['exchange code'] || item.exchange_code,
+        currency: item.currency,
+        country: item.country,
+        fmp_available: item.fmp_available,
+        data_source: item.data_source
+      }));
+    } catch (error: any) {
+      this.logger.error(`Error fetching ticker search: ${error?.message || error}`);
+      return [];
+    }
+  }
+
+  async triggerExternalIngestion(
+    tickers: string[],
+    requestedBy: string,
+    portfolioId?: number
+  ): Promise<IngestionTriggerResponse> {
+    const addingStocksUrl = this.configService.get<string>('ADDING_STOCKS_URL');
+    const apiKey = this.configService.get<string>('ADDING_STOCKS_API_SECRET_KEY');
+    if (!addingStocksUrl) {
+      throw new InternalServerErrorException('ADDING_STOCKS_URL not configured');
+    }
+
+    try {
+      const payload = { tickers, requested_by: requestedBy, portfolio_id: portfolioId };
+      this.logger.log(`Triggering external ingestion at ${addingStocksUrl}/stocks/add with payload: ${JSON.stringify(payload)}`);
+
+      const response = await axios.post<IngestionTriggerResponse>(
+        `${addingStocksUrl}/stocks/add`,
+        payload,
+        {
+          headers: {
+            'x-api-key': apiKey,
+          },
+        }
+      );
+      return response.data;
+    } catch (error: any) {
+      this.logger.error(`Error triggering external ingestion: ${error?.message || error}`);
+      throw new InternalServerErrorException(
+        `Failed to trigger stock ingestion: ${error?.response?.data?.message || error.message}`
+      );
+    }
+  }
+
+  async getExternalIngestionStatus(jobId: number): Promise<IngestionStatusResponse> {
+    const addingStocksUrl = this.configService.get<string>('ADDING_STOCKS_URL');
+    const apiKey = this.configService.get<string>('ADDING_STOCKS_API_SECRET_KEY');
+    if (!addingStocksUrl) {
+      throw new InternalServerErrorException('ADDING_STOCKS_URL not configured');
+    }
+
+    try {
+      const response = await axios.get<IngestionStatusResponse>(
+        `${addingStocksUrl}/stocks/status/${jobId}`,
+        {
+          headers: {
+            'x-api-key': apiKey,
+          },
+        }
+      );
+      return response.data;
+    } catch (error: any) {
+      this.logger.error(`Error fetching ingestion status for job ${jobId}: ${error?.message || error}`);
+      throw new InternalServerErrorException(
+        `Failed to fetch ingestion status: ${error?.response?.data?.message || error.message}`
+      );
+    }
+  }
+
+  async createPortfolio(userId: number, name: string, tickers: string[]): Promise<any> {
+    return this.database.transaction(async (tx) => {
+      try {
+        const portfolioResult = await tx.execute(sql`
+          INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+          (portfolio_name, owner_id, user_id, created_at)
+          VALUES (${name}, 'ef_admin', ${userId}, NOW())
+          RETURNING portfolio_id
+        `);
+
+        const portfolioId = (portfolioResult.rows[0] as any).portfolio_id;
+
+        if (tickers && tickers.length > 0) {
+          const stocksResult = await tx.execute(sql`
+            SELECT stock_id, ticker, currency_code, country_name 
+            FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+            WHERE ticker IN (${sql.join(tickers.map(t => sql`${t}`), sql`, `)})
+          `);
+
+          const stockMap = new Map(stocksResult.rows.map((s: any) => [s.ticker, s]));
+
+          for (const ticker of tickers) {
+            const stock = stockMap.get(ticker);
+            if (stock) {
+              await tx.execute(sql`
+                INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+                (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, last_updated)
+                VALUES (${portfolioId}, ${stock.stock_id}, 0, 0, ${stock.currency_code}, ${stock.country_name}, NOW())
+              `);
+            }
+          }
+        }
+
+        return { portfolio_id: portfolioId, success: true };
+      } catch (error: any) {
+        this.logger.error(`Error creating portfolio: ${error.message}`, error.stack);
+        throw new InternalServerErrorException('Failed to create portfolio');
+      }
+    });
+  }
+
+  async updatePortfolio(id: number, name: string, tickers: string[]): Promise<any> {
+    return this.database.transaction(async (tx) => {
+      try {
+        await tx.execute(sql`
+          UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+          SET portfolio_name = ${name}
+          WHERE portfolio_id = ${id}
+        `);
+
+        const existingPortfolioStocksResult = await tx.execute<{ stock_id: number; ticker: string }>(sql`
+          SELECT ps.stock_id, s.ticker 
+          FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+          JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON ps.stock_id = s.stock_id
+          WHERE ps.portfolio_id = ${id}
+        `);
+
+        const existingTickersSet = new Set(existingPortfolioStocksResult.rows.map(r => r.ticker));
+        const newTickersSet = new Set(tickers || []);
+
+        const tickersToDelete = [...existingTickersSet].filter(t => !newTickersSet.has(t));
+        const tickersToAdd = [...newTickersSet].filter(t => !existingTickersSet.has(t));
+
+        if (tickersToDelete.length > 0) {
+          const stocksToDeleteResult = await tx.execute(sql`
+            SELECT stock_id 
+            FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+            WHERE ticker IN (${sql.join(tickersToDelete.map(t => sql`${t}`), sql`, `)})
+           `);
+          const stockIdsToDelete = stocksToDeleteResult.rows.map((r: any) => r.stock_id);
+
+          if (stockIdsToDelete.length > 0) {
+            await tx.execute(sql`
+                DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+                WHERE portfolio_id = ${id} AND stock_id IN (${sql.join(stockIdsToDelete.map(id => sql`${id}`), sql`, `)})
+             `);
+          }
+        }
+
+        if (tickersToAdd.length > 0) {
+          const stocksToAddResult = await tx.execute(sql`
+            SELECT stock_id, ticker, currency_code, country_name 
+            FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+            WHERE ticker IN (${sql.join(tickersToAdd.map(t => sql`${t}`), sql`, `)})
+          `);
+
+          const stockMap = new Map(stocksToAddResult.rows.map((s: any) => [s.ticker, s]));
+
+          for (const ticker of tickersToAdd) {
+            const stock = stockMap.get(ticker);
+            if (stock) {
+              await tx.execute(sql`
+                INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+                (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, last_updated)
+                VALUES (${id}, ${stock.stock_id}, 0, 0, ${stock.currency_code}, ${stock.country_name}, NOW())
+              `);
+            }
+          }
+        }
+
+        return { success: true };
+      } catch (error: any) {
+        this.logger.error(`Error updating portfolio ${id}: ${error.message}`, error);
+        throw new InternalServerErrorException('Failed to update portfolio');
+      }
+    });
+  }
+
+  async deletePortfolio(id: number): Promise<any> {
+    return this.database.transaction(async (tx) => {
+      try {
+        // 1. Delete associated stocks first
+        await tx.execute(sql`
+          DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+          WHERE portfolio_id = ${id}
+        `);
+
+        // 2. Delete the portfolio itself
+        const result = await tx.execute(sql`
+          DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+          WHERE portfolio_id = ${id}
+          RETURNING portfolio_id
+        `);
+
+        if (result.rows.length === 0) {
+          throw new BadRequestException(`Portfolio with ID ${id} not found`);
+        }
+
+        return { success: true, portfolio_id: id };
+      } catch (error: any) {
+        if (error instanceof BadRequestException) throw error;
+        this.logger.error(`Error deleting portfolio ${id}: ${error.message}`, error);
+        throw new InternalServerErrorException('Failed to delete portfolio');
+      }
+    });
+  }
+
+  async getGlobalWatchlist(userId: number, country?: string): Promise<PortfolioStocksDetails[]> {
+    const whereClause = country
+      ? sql`AND v.country_name = ${country}`
+      : sql``;
+
+    const globalWatchlist = await this.queryEngine.executeSql<PortfolioStocksDetails>`
+      SELECT DISTINCT ON (v.ticker)
+        v.*
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+      INNER JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
+      WHERE p.user_id = ${userId}
+        AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+        ${whereClause}
+      ORDER BY v.ticker, v.price_date DESC
+    `;
+
+    return globalWatchlist.rows;
+  }
+
+  async deleteUserPortfolios(userId: number, tx?: any): Promise<void> {
+    const executor = tx || this.database;
+    try {
+      // 1. Get user email to match against owner_id
+      // We use queryEngine as it's already available in this service
+      const userResult = await this.queryEngine.executeSql`
+        SELECT email FROM ingest_db.users WHERE user_id = ${userId}
+      `;
+
+      if (userResult.rows.length === 0) return;
+      const userEmail = (userResult.rows[0] as any).email;
+
+      // 2. Get all portfolio IDs for this specific user
+      const portfoliosResult = await executor.execute(sql`
+        SELECT portfolio_id 
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+        WHERE owner_id = ${userEmail}
+      `);
+
+      const portfolioIds = portfoliosResult.rows.map((r: any) => r.portfolio_id);
+
+      // 3. Delete each portfolio (and its stocks)
+      for (const id of portfolioIds) {
+        // Delete stocks first (using the provided transaction or database)
+        await executor.execute(sql`
+          DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+          WHERE portfolio_id = ${id}
+        `);
+        // Delete portfolio
+        await executor.execute(sql`
+          DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+          WHERE portfolio_id = ${id}
+        `);
+      }
+    } catch (error: any) {
+      this.logger.error(`Error deleting portfolios for user ${userId}: ${error.message}`);
+      throw new InternalServerErrorException('Failed to cleanup user portfolios');
+    }
+  }
+
+  async checkTickersExist(tickers: string[]): Promise<Record<string, boolean>> {
+    if (!tickers || tickers.length === 0) return {};
+
+    const stocksResult = await this.queryEngine.executeSql<{ ticker: string }>`
+      SELECT ticker 
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+      WHERE ticker IN (${sql.join(tickers.map((t) => sql`${t}`), sql`, `)})
+    `;
+
+    const existingTickers = new Set(stocksResult.rows.map((r) => r.ticker.toUpperCase()));
+    const result: Record<string, boolean> = {};
+
+    for (const ticker of tickers) {
+      result[ticker] = existingTickers.has(ticker.toUpperCase());
+    }
+
+    return result;
   }
 }

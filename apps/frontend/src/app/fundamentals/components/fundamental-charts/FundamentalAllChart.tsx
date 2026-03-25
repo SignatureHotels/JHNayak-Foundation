@@ -94,7 +94,8 @@ interface ChartConfig {
   | BarChartData
   | GroupedBarChartData
   | StackedBarChartData
-  | RevenueBySegmentData;
+  | RevenueBySegmentData
+  | CombinationChartData;
   color?: string;
   cashColor?: string;
   debtColor?: string;
@@ -241,11 +242,6 @@ const chartConfigs: Record<ChartType, ChartConfig> = {
       currentPrice: 0,
       priceChange: 0,
       chartData: [],
-      defaultData: {
-        currentPrice: 0,
-        priceChange: 0,
-        chartData: [],
-      },
     },
   },
   fundingSources: {

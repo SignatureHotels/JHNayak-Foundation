@@ -2,15 +2,22 @@ import { SectionHeader, LoadingFallbackComponents } from '../../components';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { SectionHeaderComponent } from './components/portfolio-header';
 import { PortfolioCardFlex } from './components/portfolio-card';
-import { lazy, Suspense, useState, useMemo } from 'react';
-import { Grid, Box } from '@mui/material';
-import { PortfolioDropdown } from './components/portfolio-dropdown';
+import { lazy, Suspense, useState, useMemo, useEffect } from 'react';
+import { Grid } from '@mui/material';
+import HorizontalNav from './components/horizontal-nav/HorizontalNav';
 import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
+import EditPortfolio from './components/edit-portfolio/EditPortfolio';
+import { IngestionStatusOverlay } from '../../components/ingestion-status/IngestionStatusOverlay';
 import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
+import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio';
+import { UserPortfolio } from '@ef-workspace/shared-utility';
+import { useProfile } from '../../api-hooks/auth/useAuth';
+import { useQueryClient } from '@tanstack/react-query';
+import { CircularProgress, Box as MuiBox } from '@mui/material';
 
-// Lazy load components
+
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
 const News = lazy(() => import('./components/news/News'));
 const UpcomingEarnings = lazy(
@@ -27,63 +34,33 @@ const PortfolioAnalysis = lazy(
   () => import('./components/portfolio-analysis/PortfolioAnalysis')
 );
 
-// Helper to map currency to country
-const getCountryFromCurrency = (currency?: string) => {
-  if (!currency) return 'Unknown';
-  const map: Record<string, string> = {
-    USD: 'USA',
-    HKD: 'China', // HK mapped to China context as per user request/region
-    KRW: 'South Korea',
-    JPY: 'Japan',
-    INR: 'India',
-    EUR: 'Europe',
-    GBP: 'UK',
-    CNY: 'China',
-    TWD: 'Taiwan',
-    SEK: 'Sweden',
-    CHF: 'Switzerland',
-    AUD: 'Australia',
-    CAD: 'Canada',
-    SGD: 'Singapore',
-  };
-  return map[currency] || currency;
-};
 
 const PortfolioPage = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [portfolioToEdit, setPortfolioToEdit] = useState<UserPortfolio | null>(null);
+  const [activeJobId, setActiveJobId] = useState<number | null>(null);
+  const { mutate: updatePortfolio } = useUpdatePortfolio();
+  const queryClient = useQueryClient();
   const styles = usePortfolioPageStyles();
 
-  // Fetch user's portfolios
-  // Hardcoded user ID 1 for now if not available in context. 
-  // In a real app, get this from auth context.
-  // The user just logged in, so we assume a valid user exists.
-  // Since we implemented getUserPortfolios(userId), passing a valid ID is key.
-  // We'll use a temporary hack: decode the JWT or just use 1?
-  // User said "once I login". Login returns user_id. 
-  // BUT we don't have access to it easily here without AuthProvider changes.
-  // However, the backend implementation of getUserPortfolios handles creating a default for the user.
-  // Let's assume we can get the user ID from localStorage if stored there, or defaults to 1.
-  // For the purpose of "just make it work", we might need to rely on the backend default creation.
+  const { data: profile, isLoading: profileLoading } = useProfile();
+  const [viewMode, setViewMode] = useState<'market' | 'portfolio'>('market');
+  const [selectedPortfolioId, setSelectedPortfolioId] = useState<number | null>(null);
+  const { data: userPortfolios, isLoading: portfoliosLoading } = useUserPortfolios(profile?.user_id);
 
-  // NOTE: Ideally we getting userId from auth context. 
-  // For this quick fix, we'll assume the user ID is passed or available.
-  // Actually, let's verify if `Login.tsx` stored it.
-
-  const [selectedPortfolioId] = useState<number | null>(null);
-  const { data: userPortfolios } = useUserPortfolios(1); // Defaulting to 1 for this "quick fix" session if auth context is missing
-
-  const activePortfolioId = selectedPortfolioId || (userPortfolios?.[0]?.portfolio_id ?? null);
+  const activePortfolioId = viewMode === 'market'
+    ? (userPortfolios?.[0]?.portfolio_id ?? null)
+    : (selectedPortfolioId || (userPortfolios?.[0]?.portfolio_id ?? null));
 
   // Lifted state for Stocks Grid Filtering
   const { data: stocksData } = usePortfolioStocksDetails(activePortfolioId || 0, { enabled: !!activePortfolioId });
-  const [selectedCountry, setSelectedCountry] = useState<string>('Country');
+  const [selectedCountry, setSelectedCountry] = useState<string>('');
 
-  // Deduplicate stocks by stock_id
   const uniqueStocks = useMemo(() => {
     if (!stocksData) return [];
     const uniqueMap = new Map();
     stocksData.forEach((stock) => {
-      // Use stock_id as unique key
       if (stock.stock_id && !uniqueMap.has(stock.stock_id)) {
         uniqueMap.set(stock.stock_id, stock);
       }
@@ -91,37 +68,43 @@ const PortfolioPage = () => {
     return Array.from(uniqueMap.values());
   }, [stocksData]);
 
-  // Derive available countries from data
   const availableCountries = useMemo(() => {
     if (!uniqueStocks) return [];
     const countries = new Set<string>();
     uniqueStocks.forEach((stock) => {
-      if (stock.local_currency) {
-        countries.add(getCountryFromCurrency(stock.local_currency));
+      if (stock.country_name) {
+        countries.add(stock.country_name);
       }
     });
-    return ['All', ...Array.from(countries).sort()];
+    const countryList = Array.from(countries).sort();
+    return countryList.includes('Australia')
+      ? ['Australia', ...countryList.filter(c => c !== 'Australia')]
+      : countryList;
   }, [uniqueStocks]);
 
-  // Filter stocks based on selection
+  useEffect(() => {
+    if (viewMode === 'market' && availableCountries.length > 0) {
+      if (!selectedCountry || !availableCountries.includes(selectedCountry)) {
+        setSelectedCountry(availableCountries[0]);
+      }
+    }
+  }, [viewMode, availableCountries, selectedCountry]);
+
+  const activeCountry = selectedCountry || availableCountries[0] || '';
+
   const filteredStocks = useMemo(() => {
     if (!uniqueStocks) return [];
-    if (selectedCountry === 'Country' || selectedCountry === 'All')
-      return uniqueStocks;
-
+    if (viewMode === 'portfolio') return uniqueStocks;
     return uniqueStocks.filter(
-      (stock) =>
-        getCountryFromCurrency(stock.local_currency) === selectedCountry
+      (stock) => stock.country_name === selectedCountry
     );
-  }, [uniqueStocks, selectedCountry]);
+  }, [uniqueStocks, selectedCountry, viewMode]);
 
-  // Calculate latest update time from price_date
   const lastUpdated = useMemo(() => {
     if (!uniqueStocks || uniqueStocks.length === 0) return undefined;
     const dates = uniqueStocks
       .map((s) => (s.price_date ? new Date(s.price_date).getTime() : 0))
       .filter((t) => t > 0);
-
     if (dates.length === 0) return undefined;
     return new Date(Math.max(...dates)).toISOString();
   }, [uniqueStocks]);
@@ -134,28 +117,55 @@ const PortfolioPage = () => {
     // Handle delete portfolio logic here
   };
 
+  if (profileLoading || (profile && portfoliosLoading)) {
+    return (
+      <MuiBox sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <CircularProgress />
+      </MuiBox>
+    );
+  }
+
   return (
     <CommonContainer paddingBottom={5}>
       <SectionHeader
-        leftComponent={
-          <Box sx={styles.portfolioHeaderContainer}>
-            <PortfolioDropdown />
-          </Box>
-        }
+        title={viewMode === 'market' ? 'Market Stocks' : 'Portfolio Stocks'}
         rightComponent={
           <SectionHeaderComponent
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
             countries={availableCountries}
-            selectedCountry={selectedCountry}
+            selectedCountry={activeCountry}
             onSelectCountry={setSelectedCountry}
             lastUpdated={lastUpdated}
+            onIngestionTriggered={setActiveJobId}
           />
         }
       />
 
-      <PortfolioCardFlex />
+      <HorizontalNav
+        mode={viewMode}
+        items={viewMode === 'market' ? availableCountries : (userPortfolios || [])}
+        selectedId={viewMode === 'market' ? activeCountry : activePortfolioId}
+        onSelect={(id: string | number) => viewMode === 'market' ? setSelectedCountry(id as string) : setSelectedPortfolioId(id as number)}
+        onEdit={(id) => {
+          const portfolio = userPortfolios?.find((p: UserPortfolio) => p.portfolio_id === id);
+          if (portfolio) {
+            setPortfolioToEdit(portfolio);
+            setEditModalOpen(true);
+          }
+        }}
+      />
+
+      <PortfolioCardFlex viewMode={viewMode} portfolioId={activePortfolioId || 0} countryName={activeCountry} />
 
       <Suspense fallback={<LoadingFallbackComponents />}>
-        <StocksGrid data={filteredStocks} />
+        <StocksGrid
+          viewMode={viewMode}
+          selectedCountry={activeCountry}
+          data={filteredStocks}
+          title={viewMode === 'market' ? `${activeCountry} Stocks` : 'Portfolio Stocks'}
+          onIngestionTriggered={setActiveJobId}
+        />
       </Suspense>
 
       <Grid container spacing={2} sx={styles.firstGridContainer}>
@@ -197,6 +207,26 @@ const PortfolioPage = () => {
         open={deleteModalOpen}
         onClose={handleCloseDeleteModal}
         onDelete={handleDeletePortfolio}
+      />
+
+      <EditPortfolio
+        open={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        portfolio={portfolioToEdit}
+        onSave={(id: number, name: string, stocks: string[]) => {
+          updatePortfolio({ id, request: { name, tickers: stocks } });
+          setEditModalOpen(false);
+        }}
+        onIngestionTriggered={(jobId) => setActiveJobId(jobId)}
+      />
+
+      <IngestionStatusOverlay
+        jobId={activeJobId}
+        onClose={() => setActiveJobId(null)}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['portfolio-stocks-details'] });
+          queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
+        }}
       />
     </CommonContainer>
   );

@@ -39,10 +39,14 @@ const ReportHeader = () => {
     if (!stockDetails?.stock_id) return;
 
     triggerGenerate(
-      { stockId: stockDetails.stock_id, forceRefresh: true },
+      { stockId: stockDetails.stock_id, forceRefresh: false },
       {
         onSuccess: (data) => {
-          if (data.job_id) {
+          if (data.status === 'complete' || data.status === 'completed') {
+            // If the Lambda returned synchronously with completion
+            queryClient.invalidateQueries({ queryKey: REPORTS_QUERY_KEYS.REPORTS(ticker) });
+          } else if (data.job_id) {
+            // Fallback for background jobs
             setJobId(data.job_id);
             setIsPolling(true);
           }

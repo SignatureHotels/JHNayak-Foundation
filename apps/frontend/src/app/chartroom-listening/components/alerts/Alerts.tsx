@@ -1,14 +1,13 @@
-import { useRef, useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Box, Typography } from '@mui/material';
-import { useSearchParams } from 'react-router';
 import { CardLayout } from '../../../../components/card-layout';
 import AlertsHeader from './AlertsHeader';
 import AlertsCard from './AlertsCard';
 import { useAlertsStyles } from './Alerts.styles';
-import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useChatroomStocksAlerts, AlertsViewType } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
 
 interface AlertsProps {
+  stockId: number;
   timeFilter: string;
   customDateRange?: { start: Date | null; end: Date | null };
   onInfluencerClick?: (name: string) => void;
@@ -17,6 +16,7 @@ interface AlertsProps {
 }
 
 const Alerts = ({
+  stockId,
   timeFilter,
   customDateRange,
   onInfluencerClick,
@@ -24,23 +24,9 @@ const Alerts = ({
   onAlertSelect
 }: AlertsProps) => {
   const styles = useAlertsStyles();
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
   const [selectedView, setSelectedView] = useState<AlertsViewType>('news'); // Default to 'news' as requested
 
-  // Fetch portfolio stocks to get stockId from ticker
-  const { data: portfolioStocks } = usePortfolioStocksDetails(1);
-
-  // Find stockId from ticker, default to 1 for testing
-  const stockId = useMemo<number>(() => {
-    if (!ticker || !portfolioStocks || portfolioStocks.length === 0) {
-      return 1; // Default stockId for testing
-    }
-    const stock = portfolioStocks.find(
-      (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
-    );
-    return stock?.stock_id ?? 1; // Default to 1 if stock not found
-  }, [ticker, portfolioStocks]);
+  // stockId is now passed as a prop
 
   // Fetch alerts with infinite query - Pass filters to hook
   const {
