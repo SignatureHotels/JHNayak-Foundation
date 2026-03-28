@@ -41,6 +41,16 @@ export const useUpdatePortfolioStockQuantity = () => {
             data.portfolio_id
           ),
         });
+        
+        // Also invalidate the portfolio summary to update the cards (Total Value, etc.)
+        queryClient.invalidateQueries({
+          queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_SUMMARY(data.portfolio_id),
+        });
+
+        // Invalidate all market summaries as the update might affect the market view
+        queryClient.invalidateQueries({
+          queryKey: ['portfolio', 'market-summary'],
+        });
       }
     },
   });

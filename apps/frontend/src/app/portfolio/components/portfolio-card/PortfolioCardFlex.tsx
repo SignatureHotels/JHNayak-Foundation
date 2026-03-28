@@ -2,6 +2,7 @@ import { Grid, Typography, Stack } from '@mui/material';
 import { PortfolioCard } from './';
 import { usePortfolioCardFlexStyles } from './PortfolioCard.styles';
 import { usePortfolioSummary } from '../../../../api-hooks/portfolio/usePortfolioSummary';
+import { useMarketSummary } from '../../../../api-hooks/portfolio/useMarketSummary';
 import { useMemo } from 'react';
 import {
   formatCurrencyCompact,
@@ -12,27 +13,44 @@ import {
 import Icon from '@mdi/react';
 import { mdiTrendingUp, mdiTrendingDown } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
-import { PortfolioSummary } from '@ef-workspace/shared-utility';
+import { PortfolioSummary, MarketSummary } from '@ef-workspace/shared-utility';
 
-const PortfolioCardFlex = () => {
+interface PortfolioCardFlexProps {
+  viewMode: 'market' | 'portfolio';
+  portfolioId: number;
+  countryName?: string;
+}
+
+const PortfolioCardFlex = ({ viewMode, portfolioId, countryName }: PortfolioCardFlexProps) => {
   const styles = usePortfolioCardFlexStyles();
+
   const {
     data: portfolioSummaryData,
-    isLoading,
-    error,
-  } = usePortfolioSummary(1);
+    isLoading: isPortfolioLoading,
+    error: portfolioError,
+  } = usePortfolioSummary(portfolioId, { enabled: viewMode === 'portfolio' });
+
+  const {
+    data: marketSummaryData,
+    isLoading: isMarketLoading,
+    error: marketError,
+  } = useMarketSummary(countryName || '', { enabled: viewMode === 'market' });
+
+  const isLoading = viewMode === 'portfolio' ? isPortfolioLoading : isMarketLoading;
+  const error = viewMode === 'portfolio' ? portfolioError : marketError;
+  const activeData = viewMode === 'portfolio' ? portfolioSummaryData : marketSummaryData;
 
   // Get the first summary item using API data directly
-  const summary = useMemo<PortfolioSummary | null>(() => {
+  const summary = useMemo<PortfolioSummary | MarketSummary | null>(() => {
     if (
-      !portfolioSummaryData ||
-      !Array.isArray(portfolioSummaryData) ||
-      portfolioSummaryData.length === 0
+      !activeData ||
+      !Array.isArray(activeData) ||
+      activeData.length === 0
     ) {
       return null;
     }
-    return portfolioSummaryData[0];
-  }, [portfolioSummaryData]);
+    return activeData[0];
+  }, [activeData]);
 
   // Format values
   const portfolioValue = formatCurrencyCompact(summary?.total_value_usd, 1);
@@ -63,16 +81,16 @@ const PortfolioCardFlex = () => {
       ? summary.sentiment_index > 0.5
         ? 'positive'
         : summary.sentiment_index < -0.5
-        ? 'negative'
-        : 'neutral'
+          ? 'negative'
+          : 'neutral'
       : 'neutral';
   const sentimentLabel =
     summary?.sentiment_index !== undefined
       ? summary.sentiment_index > 0.5
         ? 'Positive'
         : summary.sentiment_index < -0.5
-        ? 'Negative'
-        : 'Neutral'
+          ? 'Negative'
+          : 'Neutral'
       : 'Neutral';
 
   const holdings = formatNumber(summary?.holdings, 0);
@@ -148,8 +166,8 @@ const PortfolioCardFlex = () => {
                   dailyProfitLossVariant === 'positive'
                     ? 'greenText'
                     : dailyProfitLossVariant === 'negative'
-                    ? 'redText'
-                    : 'whiteText'
+                      ? 'redText'
+                      : 'whiteText'
                 }
               >
                 {dailyProfitLossPercentage}
@@ -159,16 +177,16 @@ const PortfolioCardFlex = () => {
                   dailyProfitLossVariant === 'positive'
                     ? mdiTrendingUp
                     : dailyProfitLossVariant === 'negative'
-                    ? mdiTrendingDown
-                    : mdiTrendingUp
+                      ? mdiTrendingDown
+                      : mdiTrendingUp
                 }
                 size={1}
                 color={
                   dailyProfitLossVariant === 'positive'
                     ? themeColors.green
                     : dailyProfitLossVariant === 'negative'
-                    ? themeColors.red
-                    : themeColors.white
+                      ? themeColors.red
+                      : themeColors.white
                 }
               />
             </Stack>

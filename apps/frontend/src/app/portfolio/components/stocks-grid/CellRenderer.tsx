@@ -1,6 +1,7 @@
-import { Box, Typography, useTheme, Tooltip } from '@mui/material';
+import { useMemo } from 'react';
+import { Box, Typography, useTheme, Tooltip, Select, MenuItem, SelectChangeEvent, alpha } from '@mui/material';
 import Icon from '@mdi/react';
-import { mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
+import { mdiTrendingDown, mdiTrendingUp, mdiDeleteOutline, mdiBookmarkOutline, mdiBookmark } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import {
@@ -14,6 +15,9 @@ import {
   getTooltipStyles,
   getTooltipArrowStyles,
 } from './StocksGrid.styles';
+import { useUpdatePortfolioStockPriority } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockPriority';
+import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockAction';
+import { themeColors } from '../../../../theme/palette';
 
 const VOLUME_LEVELS = {
   Low: 'Low',
@@ -41,17 +45,17 @@ const getVolumeLevel = (
   }
 };
 
-type CellRendererType = 'price' | 'sentiment' | 'flag' | 'checkbox' | 'volume';
+type CellRendererType = 'price' | 'sentiment' | 'flag' | 'checkbox' | 'volume' | 'action' | 'priority';
 
 interface CellRendererProps
   extends ICellRendererParams<PortfolioStocksDetails> {
   cellType: CellRendererType;
+  viewMode?: 'market' | 'portfolio';
 }
 
-import { useMemo } from 'react';
 import { useStocksSentimentLatest } from '../../../../api-hooks/chatroom-listening/useStocksSentimentLatest';
 
-const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) => {
+const CellRenderer = ({ cellType, value, node, api, data, viewMode }: CellRendererProps) => {
   const theme = useTheme();
 
   // Fetch latest sentiment reasons
@@ -157,6 +161,11 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
     root: Record<string, unknown>;
     text: Record<string, unknown>;
   };
+  const priorityStyles = useCellRendererStyles('priority') as {
+    root: Record<string, unknown>;
+  };
+  const { mutate: updatePriority } = useUpdatePortfolioStockPriority();
+  const { mutate: updateAction } = useUpdatePortfolioStockAction();
 
   if (cellType === 'checkbox') {
     const handleClick = () => {
@@ -314,6 +323,156 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
         <Typography variant="body1" sx={volumeStyles.text}>
           {VOLUME_LEVELS[volumeValue as keyof typeof VOLUME_LEVELS] || volumeValue}
         </Typography>
+      </Box>
+    );
+  }
+
+  if (cellType === 'priority') {
+    const priority = data?.priority ?? 0;
+    const isGlobal = viewMode === 'market';
+
+    const handlePriorityChange = (event: SelectChangeEvent<number>) => {
+      const nextPriority = Number(event.target.value);
+      if (!data?.stock_id) return;
+
+      updatePriority({
+        portfolioId: data.portfolio_id || 0,
+        stockId: data.stock_id,
+        request: { priority: nextPriority },
+        isGlobal,
+      });
+    };
+
+    return (
+      <Box sx={{ ...priorityStyles.root, width: '100%', px: 1 }}>
+        <Select
+          value={priority}
+          onChange={handlePriorityChange}
+          size="small"
+          onClick={(e) => e.stopPropagation()} // Prevent row selection
+          sx={{
+            height: 30,
+            width: '100%',
+            backgroundColor: 'transparent',
+            color: themeColors.white,
+            fontSize: '0.8rem',
+            '& .MuiOutlinedInput-notchedOutline': {
+              border: 'none',
+            },
+            '&:hover .MuiOutlinedInput-notchedOutline': {
+              border: 'none',
+            },
+            '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+              border: 'none',
+            },
+            '& .MuiSelect-select': {
+              padding: '4px 8px',
+              display: 'flex',
+              alignItems: 'center',
+              color: priority === 1 ? themeColors.warning :
+                priority === 2 ? themeColors.flagFill :
+                  priority === 3 ? themeColors.lightBlue :
+                    themeColors.textSecondary,
+              fontWeight: priority > 0 ? 600 : 400,
+            },
+            '& .MuiSvgIcon-root': {
+              color: themeColors.textSecondary,
+              right: 0,
+            }
+          }}
+          MenuProps={{
+            PaperProps: {
+              sx: {
+                backgroundColor: themeColors.black,
+                border: `1px solid ${themeColors.grey3}`,
+                '& .MuiMenuItem-root': {
+                  fontSize: '0.8rem',
+                  color: themeColors.white,
+                  '&:hover': {
+                    backgroundColor: alpha(themeColors.lightBlue, 0.1),
+                  },
+                  '&.Mui-selected': {
+                    backgroundColor: alpha(themeColors.lightBlue, 0.2),
+                    '&:hover': {
+                      backgroundColor: alpha(themeColors.lightBlue, 0.3),
+                    },
+                  },
+                },
+              },
+            },
+          }}
+        >
+          <MenuItem value={0}>Neutral</MenuItem>
+          <MenuItem value={1} sx={{ color: themeColors.warning }}>Low</MenuItem>
+          <MenuItem value={2} sx={{ color: themeColors.flagFill }}>Medium</MenuItem>
+          <MenuItem value={3} sx={{ color: themeColors.lightBlue }}>High</MenuItem>
+        </Select>
+      </Box>
+    );
+  }
+
+  if (cellType === 'action') {
+    const isBookmarked = data?.action === 'Active';
+    const isGlobal = viewMode === 'market';
+
+    const handleBookmarkToggle = (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (!data?.stock_id) return;
+
+      const nextAction = isBookmarked ? 'Inactive' : 'Active';
+      updateAction({
+        portfolioId: data.portfolio_id || 0, // Fallback, hook uses isGlobal to ignore it
+        stockId: data.stock_id,
+        request: { action: nextAction },
+        isGlobal
+      });
+    };
+
+    const handleDelete = (e: React.MouseEvent) => {
+      e.stopPropagation();
+
+      // If Global mode, we trigger the bulk delete via the mutation directly 
+      // or using the same confirmation modal if available in context.
+      // The user specially asked for "bulk update" for delete too.
+      // To be safe and consistent, let's trigger the context onDeleteStock if exists,
+      // but we need to ensure the parent handles global delete.
+
+      const context = api.getGridOption('context');
+      if (context?.onDeleteStock) {
+        context.onDeleteStock(data, isGlobal); // Pass isGlobal to callback
+      } else if (isGlobal && data?.stock_id) {
+        // Fallback for global delete if no context provided
+        updateAction({
+          portfolioId: data.portfolio_id || 0,
+          stockId: data.stock_id,
+          request: { action: 'Delete' },
+          isGlobal
+        });
+      }
+    };
+
+    return (
+      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+        <Tooltip title={isBookmarked ? "Remove Bookmark" : "Bookmark"}>
+          <Box
+            sx={{
+              cursor: 'pointer',
+              color: isBookmarked ? themeColors.lightBlue : themeColors.textSecondary,
+              '&:hover': { color: themeColors.lightBlue }
+            }}
+            onClick={handleBookmarkToggle}
+          >
+            <Icon path={isBookmarked ? mdiBookmark : mdiBookmarkOutline} size={0.8} />
+          </Box>
+        </Tooltip>
+        <Tooltip title="Delete">
+          <Box
+            sx={{ cursor: 'pointer', color: themeColors.textSecondary, '&:hover': { color: '#FF5252' } }}
+            onClick={handleDelete}
+          >
+            <Icon path={mdiDeleteOutline} size={0.8} />
+          </Box>
+        </Tooltip>
       </Box>
     );
   }

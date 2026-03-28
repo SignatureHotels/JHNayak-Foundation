@@ -28,7 +28,7 @@ const AnalyticsCopilotPage = () => {
   const styles = useAnalyticsCopilotPageStyles();
   const { data: user } = useProfile();
   // Use robust ticker-to-stockId resolution
-  const { ticker, stockId, isLoading: isLoadingStock } = useStockFromTicker(1);
+  const { ticker, stockId, isLoading: isLoadingStock } = useStockFromTicker(user?.user_id);
   const mode = ticker ? 'stock' : 'global';
   const effectiveStockId = mode === 'stock' ? stockId : undefined;
 

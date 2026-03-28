@@ -1,11 +1,15 @@
 import {
   Controller,
   Get,
+  Post,
   Param,
   Put,
+  Delete,
   Body,
   ParseIntPipe,
   Query,
+  Request,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { PortfolioService } from './portfolio.service';
 import {
@@ -16,21 +20,32 @@ import {
   PortfolioBenchmarkDrawdownValueTrend,
   PortfolioStocksDetails,
   PortfolioSummary,
+  MarketSummary,
   PortfolioAiAnalysis,
   PortfolioStocksEvents,
   StockMetricsDetails,
   IndustryAverageMetricValues,
   UpdatePortfolioStockQuantityResponse,
+  UpdatePortfolioStockActionResponse,
+  UpdatePortfolioStockPriorityResponse,
   PortfolioStockFlag,
   PaginatedResponse,
+  TickerSearch,
   type UpdatePortfolioStockQuantityRequest,
+  type UpdatePortfolioStockActionRequest,
+  type CreatePortfolioRequest,
+  type UpdatePortfolioRequest,
+  type UpdatePortfolioStockPriorityRequest,
+  type IngestionTriggerRequest,
+  type IngestionTriggerResponse,
+  type IngestionStatusResponse,
 } from '@ef-workspace/shared-utility';
 
 import { LogMethod } from '../../common/logger';
 
 @Controller('portfolio')
 export class PortfolioController {
-  constructor(private readonly portfolioService: PortfolioService) {}
+  constructor(private readonly portfolioService: PortfolioService) { }
 
   @Get('user/:userId')
   async getUserPortfolios(
@@ -87,9 +102,17 @@ export class PortfolioController {
 
   @Get('stocks-details/:portfolioId')
   async getPortfolioStocksDetails(
-    @Param('portfolioId') portfolioId: number
+    @Param('portfolioId') portfolioId: number,
+    @Request() req: any
   ): Promise<PortfolioStocksDetails[]> {
-    return this.portfolioService.getPortfolioStocksDetails(portfolioId);
+    return this.portfolioService.getPortfolioStocksDetails(portfolioId, req.user?.sub);
+  }
+
+  @Get('user-stocks-details')
+  async getPortfolioStocksDetailsUser(
+    @Request() req: any
+  ): Promise<PortfolioStocksDetails[]> {
+    return this.portfolioService.getUserStocksDetails(req.user?.sub);
   }
 
   @Get('summary/:portfolioId')
@@ -97,6 +120,14 @@ export class PortfolioController {
     @Param('portfolioId') portfolioId: number
   ): Promise<PortfolioSummary[]> {
     return this.portfolioService.getPortfolioSummary(portfolioId);
+  }
+
+  @Get('market-summary/:countryName')
+  async getMarketSummary(
+    @Param('countryName') countryName: string,
+    @Request() req: any
+  ): Promise<MarketSummary[]> {
+    return this.portfolioService.getMarketSummary(countryName, req.user?.sub);
   }
 
   @Get('ai-analysis/:portfolioId')
@@ -145,5 +176,129 @@ export class PortfolioController {
       stockId,
       updateRequest
     );
+  }
+
+  @Put('stocks-action/:portfolioId/:stockId')
+  async updatePortfolioStockAction(
+    @Param('portfolioId', ParseIntPipe) portfolioId: number,
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Body() updateRequest: UpdatePortfolioStockActionRequest
+  ): Promise<UpdatePortfolioStockActionResponse> {
+    return this.portfolioService.updatePortfolioStockAction(
+      portfolioId,
+      stockId,
+      updateRequest
+    );
+  }
+
+  @Post('create')
+  async createPortfolio(
+    @Body() createRequest: CreatePortfolioRequest,
+    @Request() req: any
+  ): Promise<any> {
+    return this.portfolioService.createPortfolio(req.user.sub, createRequest.name, createRequest.tickers);
+  }
+
+  @Put('edit-portfolio/:id')
+  async updatePortfolio(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateRequest: UpdatePortfolioRequest
+  ): Promise<any> {
+    return this.portfolioService.updatePortfolio(id, updateRequest.name, updateRequest.tickers);
+  }
+
+  @Delete(':id')
+  async deletePortfolio(
+    @Param('id', ParseIntPipe) id: number
+  ): Promise<any> {
+    return this.portfolioService.deletePortfolio(id);
+  }
+
+  @Get('global-watchlist/:userId')
+  async getGlobalWatchlist(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Query('country') country?: string
+  ): Promise<PortfolioStocksDetails[]> {
+    return this.portfolioService.getGlobalWatchlist(userId, country);
+  }
+
+  @Put('stocks-action-global/:userId/:stockId')
+  async updatePortfolioStockActionGlobal(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Body() updateRequest: UpdatePortfolioStockActionRequest
+  ): Promise<{ success: boolean; count: number }> {
+    return this.portfolioService.updateUserStockActionGlobal(
+      userId,
+      stockId,
+      updateRequest
+    );
+  }
+
+  @Get('ticker-search')
+  async getTickerSearch(
+    @Query('q') q?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<TickerSearch[]> {
+    return this.portfolioService.getTickerSearch(q, limit, offset);
+  }
+
+  @Put('stocks-priority/:portfolioId/:stockId')
+  async updatePortfolioStockPriority(
+    @Param('portfolioId', ParseIntPipe) portfolioId: number,
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Body() updateRequest: UpdatePortfolioStockPriorityRequest
+  ): Promise<UpdatePortfolioStockPriorityResponse> {
+    return this.portfolioService.updatePortfolioStockPriority(
+      portfolioId,
+      stockId,
+      updateRequest
+    );
+  }
+
+  @Put('stocks-priority-global/:userId/:stockId')
+  async updatePortfolioStockPriorityGlobal(
+    @Param('userId', ParseIntPipe) userId: number,
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Body() updateRequest: UpdatePortfolioStockPriorityRequest
+  ): Promise<{ success: boolean; count: number }> {
+    return this.portfolioService.updateUserStockPriorityGlobal(
+      userId,
+      stockId,
+      updateRequest
+    );
+  }
+
+  @Post('ingest')
+  async triggerIngestion(
+    @Body() body: IngestionTriggerRequest,
+    @Request() req: any
+  ): Promise<IngestionTriggerResponse> {
+    const userEmail = req.user?.email || body.requested_by;
+
+    if (!userEmail) {
+      throw new UnauthorizedException('User email not found in request');
+    }
+
+    return this.portfolioService.triggerExternalIngestion(
+      body.tickers,
+      userEmail,
+      body.portfolio_id
+    );
+  }
+
+  @Post('check-existence')
+  async checkTickersExist(
+    @Body('tickers') tickers: string[]
+  ): Promise<Record<string, boolean>> {
+    return this.portfolioService.checkTickersExist(tickers);
+  }
+
+  @Get('ingest/status/:jobId')
+  async getIngestionStatus(
+    @Param('jobId', ParseIntPipe) jobId: number
+  ): Promise<IngestionStatusResponse> {
+    return this.portfolioService.getExternalIngestionStatus(jobId);
   }
 }

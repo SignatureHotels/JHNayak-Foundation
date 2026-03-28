@@ -18,8 +18,22 @@ export const useGlobalSearchOverlayStyles = () => {
             borderTop: `1px solid ${alpha(themeColors.white, 0.1)}`,
             boxShadow: '0px 10px 20px rgba(0,0,0,0.5)',
             maxHeight: '80vh',
+            minHeight: '400px',
             overflowY: 'auto' as const,
             boxSizing: 'border-box' as const,
+            '&::-webkit-scrollbar': {
+                width: '8px',
+            },
+            '&::-webkit-scrollbar-track': {
+                background: 'transparent',
+            },
+            '&::-webkit-scrollbar-thumb': {
+                background: alpha(themeColors.white, 0.1),
+                borderRadius: '4px',
+                '&:hover': {
+                    background: alpha(themeColors.white, 0.2),
+                },
+            },
         },
         sectionTitle: {
             ...theme.typography.body1,

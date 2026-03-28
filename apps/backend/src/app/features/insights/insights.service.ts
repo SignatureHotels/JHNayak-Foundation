@@ -287,25 +287,95 @@ export class InsightsService {
     return stocksEventsData.rows;
   }
 
-  /**
-   * Returns chart metadata (peer, benchmark, forex) for a ticker.
-   */
-  getStockChartMetadata(
+  async getStockChartMetadata(
     ticker: string
-  ): {
+  ): Promise<{
     stock_ticker: string;
     peer_ticker: string;
     benchmark_ticker: string;
     forex_pairs: string[];
     local_currency: string;
     target_currency: string;
-  } | null {
+  } | null> {
     if (!ticker || ticker.trim() === '') {
       throw new BadRequestException('Ticker is required');
     }
-    const metadata =
-      this.chartMetadataByTicker[ticker.toUpperCase()] || null;
-    return metadata;
+
+    // Assuming STOCK_CHART_METADATA_MAP is defined elsewhere, e.g., as a class member or imported constant.
+    // The original code used `this.chartMetadataByTicker`.
+    // I will use the provided `STOCK_CHART_METADATA_MAP` as per the instruction.
+    const hardcoded = this.chartMetadataByTicker[ticker.toUpperCase()]; // Using existing class member for consistency
+    if (hardcoded) return hardcoded;
+
+    // Fallback for unknown tickers: derive from suffix or database
+    const upperTicker = ticker.toUpperCase();
+    let benchmark = '^GSPC'; // S&P 500 default
+    let localCurr = 'USD';
+    let forex: string[] = []; // Initialize as empty, will be populated
+
+    // Try to get actual currency from database if available
+    const dbDetails = await this.getStocksDetails(ticker);
+    if (dbDetails?.local_currency) {
+      localCurr = dbDetails.local_currency;
+    }
+
+    // Determine benchmark and forex based on suffix, prioritizing DB currency if not set by suffix
+    if (upperTicker.endsWith('.HK')) {
+      benchmark = '^HSI';
+      if (!dbDetails?.local_currency) localCurr = 'HKD';
+      forex = ['HKDUSD', 'USDHKD'];
+    } else if (upperTicker.endsWith('.KS')) {
+      benchmark = '^KS11';
+      if (!dbDetails?.local_currency) localCurr = 'KRW';
+      forex = ['KRWUSD', 'USDKRW'];
+    } else if (upperTicker.endsWith('.T')) {
+      benchmark = '^N225';
+      if (!dbDetails?.local_currency) localCurr = 'JPY';
+      forex = ['JPYUSD', 'USDJPY'];
+    } else if (upperTicker.endsWith('.AX')) {
+      benchmark = '^AXJO';
+      if (!dbDetails?.local_currency) localCurr = 'AUD';
+      forex = ['AUDUSD', 'USDAUD'];
+    } else if (upperTicker.endsWith('.NS')) {
+      benchmark = '^NSEI'; // Nifty 50
+      if (!dbDetails?.local_currency) localCurr = 'INR';
+      forex = ['INRUSD', 'USDINR'];
+    } else if (upperTicker.endsWith('.BO')) {
+      benchmark = '^BSESN'; // Sensex
+      if (!dbDetails?.local_currency) localCurr = 'INR';
+      forex = ['INRUSD', 'USDINR'];
+    } else if (upperTicker.endsWith('.ST')) {
+      benchmark = '^OMX'; // Stockholm
+      if (!dbDetails?.local_currency) localCurr = 'SEK';
+      forex = ['SEKUSD', 'USDSEK'];
+    } else if (upperTicker.endsWith('.DE')) {
+      benchmark = '^GDAXI'; // DAX
+      if (!dbDetails?.local_currency) localCurr = 'EUR';
+      forex = ['EURUSD', 'USDEUR'];
+    } else {
+      // If no suffix match, and no DB currency, default to USD and EURUSD/USDEUR
+      if (!dbDetails?.local_currency) {
+        localCurr = 'USD';
+      }
+      // If forex was not set by suffix, set a default based on localCurr
+      if (forex.length === 0) {
+        forex = [`${localCurr}USD`, `USD${localCurr}`];
+        // Handle special case for USD itself to avoid USDUSD
+        if (localCurr === 'USD') {
+          forex = ['EURUSD', 'USDEUR']; // A common default pair
+        }
+      }
+    }
+
+    // Standard fallback structure
+    return {
+      stock_ticker: ticker,
+      peer_ticker: '', // No peer by default for unknown
+      benchmark_ticker: benchmark,
+      forex_pairs: forex,
+      local_currency: localCurr,
+      target_currency: 'USD'
+    };
   }
 
   /**

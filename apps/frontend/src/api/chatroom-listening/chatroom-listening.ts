@@ -316,6 +316,15 @@ export const streamChatSentiment = async function* (
           } catch (e) {
             console.warn('Failed to parse SSE data', e);
           }
+        } else if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+          // New: Handle case where ALB returns raw JSON without 'data:' prefix
+          try {
+            const json = JSON.parse(trimmed);
+            console.log('Yielding raw JSON:', json); // Debug
+            yield json;
+          } catch (e) {
+            // Ignore if not valid JSON
+          }
         }
       }
     }

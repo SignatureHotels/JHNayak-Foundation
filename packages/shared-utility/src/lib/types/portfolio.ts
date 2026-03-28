@@ -4,6 +4,7 @@ export interface UserPortfolio {
   portfolio_id: number;
   owner_id: string;
   portfolio_name: string;
+  user_id?: number;
   created_at?: string;
 }
 
@@ -14,6 +15,22 @@ export const PortfolioSchema = {
 } as const;
 
 export type Portfolio = FromSchema<typeof PortfolioSchema>;
+
+export const TickerSearchSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: 'string', format: 'uuid' },
+    symbol: { type: 'string' },
+    company_name: { type: 'string' },
+    exchange_code: { type: 'string' },
+    currency: { type: 'string' },
+    country: { type: 'string' },
+    fmp_available: { type: 'boolean' },
+    data_source: { type: 'string' },
+  },
+} as const;
+export type TickerSearch = FromSchema<typeof TickerSearchSchema>;
 
 export const PortfolioSectorWiseStocksAllocationSchema = {
   type: 'object',
@@ -230,6 +247,12 @@ export const PortfolioStocksDetailsSchema = {
     sector: {
       type: 'string',
     },
+    country_name: {
+      type: 'string',
+    },
+    action: {
+      type: 'string',
+    },
     quantity: {
       type: 'number',
     },
@@ -240,6 +263,12 @@ export const PortfolioStocksDetailsSchema = {
       type: 'number',
     },
     last_price_usd: {
+      type: 'number',
+    },
+    off_market_price_local_curr: {
+      type: 'number',
+    },
+    off_market_price_usd: {
       type: 'number',
     },
     value_local_curr: {
@@ -263,6 +292,12 @@ export const PortfolioStocksDetailsSchema = {
     volume_30d: {
       type: 'number',
     },
+    off_market_volume: {
+      type: 'number',
+    },
+    off_market_volume_30d: {
+      type: 'number',
+    },
     sentiment_score: {
       type: 'number',
     },
@@ -277,6 +312,10 @@ export const PortfolioStocksDetailsSchema = {
     },
     price_date: {
       type: 'string',
+    },
+    priority: {
+      type: 'integer',
+      default: 0,
     },
   },
 } as const;
@@ -323,6 +362,43 @@ export const PortfolioSummarySchema = {
 } as const;
 
 export type PortfolioSummary = FromSchema<typeof PortfolioSummarySchema>;
+
+export const MarketSummarySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    country_name: {
+      type: 'string',
+    },
+    total_value_local_curr: {
+      type: 'number',
+    },
+    total_value_usd: {
+      type: 'number',
+    },
+    daily_profit_loss_local_curr: {
+      type: 'number',
+    },
+    daily_profit_loss_usd: {
+      type: 'number',
+    },
+    total_return_pct: {
+      type: 'number',
+    },
+    sentiment_index: {
+      type: 'number',
+    },
+    holdings: {
+      type: 'integer',
+    },
+    sector_count: {
+      type: 'integer',
+    },
+  },
+} as const;
+
+export type MarketSummary = FromSchema<typeof MarketSummarySchema>;
+
 
 export const PortfolioAiAnalysisSchema = {
   type: 'object',
@@ -524,6 +600,29 @@ export type UpdatePortfolioStockQuantityResponse = FromSchema<
   typeof UpdatePortfolioStockQuantityResponseSchema
 >;
 
+/**
+ * Schema for creating a new portfolio
+ */
+export const CreatePortfolioRequestSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'tickers'],
+  properties: {
+    name: {
+      type: 'string',
+      minLength: 1,
+    },
+    tickers: {
+      type: 'array',
+      items: {
+        type: 'string',
+      },
+    },
+  },
+} as const;
+
+export type CreatePortfolioRequest = FromSchema<typeof CreatePortfolioRequestSchema>;
+
 export const PortfolioStockFlagSchema = {
   type: 'object',
   additionalProperties: false,
@@ -560,3 +659,137 @@ export type PortfolioStocksMarketNewsPaginated =
   PaginatedResponse<PortfolioStocksMarketNews>;
 export type PortfolioStocksMarketAlertsPaginated =
   PaginatedResponse<PortfolioStocksMarketAlerts>;
+
+export const UpdatePortfolioRequestSchema = {
+  type: 'object',
+  required: ['name', 'tickers'],
+  properties: {
+    name: { type: 'string' },
+    tickers: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
+export type UpdatePortfolioRequest = FromSchema<
+  typeof UpdatePortfolioRequestSchema
+>;
+
+/**
+ * Schema for updating portfolio stock action (Active, Inactive, Delete)
+ */
+export const UpdatePortfolioStockActionRequestSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['action'],
+  properties: {
+    action: {
+      type: 'string',
+      enum: ['Active', 'Inactive', 'Delete'],
+    },
+  },
+} as const;
+
+export type UpdatePortfolioStockActionRequest = FromSchema<
+  typeof UpdatePortfolioStockActionRequestSchema
+>;
+
+/**
+ * Response schema for portfolio stock action update
+ */
+export const UpdatePortfolioStockActionResponseSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_stock_id: {
+      type: 'integer',
+    },
+    portfolio_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    action: {
+      type: 'string',
+    },
+    last_updated: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type UpdatePortfolioStockActionResponse = FromSchema<
+  typeof UpdatePortfolioStockActionResponseSchema
+>;
+
+/**
+ * Schema for updating portfolio stock priority
+ */
+export const UpdatePortfolioStockPriorityRequestSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['priority'],
+  properties: {
+    priority: {
+      type: 'integer',
+      minimum: 0,
+    },
+  },
+} as const;
+
+export type UpdatePortfolioStockPriorityRequest = FromSchema<
+  typeof UpdatePortfolioStockPriorityRequestSchema
+>;
+
+/**
+ * Response schema for portfolio stock priority update
+ */
+export const UpdatePortfolioStockPriorityResponseSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    portfolio_stock_id: {
+      type: 'integer',
+    },
+    portfolio_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    priority: {
+      type: 'integer',
+    },
+    last_updated: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type UpdatePortfolioStockPriorityResponse = FromSchema<
+  typeof UpdatePortfolioStockPriorityResponseSchema
+>;
+
+/**
+ * Ingestion Pipeline Types
+ */
+export interface IngestionTriggerRequest {
+  tickers: string[];
+  requested_by?: string;
+  portfolio_id?: number;
+}
+
+export interface IngestionTriggerResponse {
+  job_id: number;
+  status: string;
+  tickers: string[];
+  message: string;
+}
+
+export interface IngestionStatusResponse {
+  job_id: number;
+  tickers: string[];
+  status: 'running' | 'success' | 'failed';
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}

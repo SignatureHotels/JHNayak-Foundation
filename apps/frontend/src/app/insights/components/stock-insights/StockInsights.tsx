@@ -5,13 +5,13 @@ import { CorrelationHeatmap } from '../correlation-heatmap';
 import { VolatilityBenchmark } from '../volatility-benchmark';
 import { StockInsightsHeaderCard } from './';
 import { useStockInsightsStyles } from './StockInsights.styles';
-import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 import { Timeframe } from '../../utils/historical-price-transform';
 
 interface StockInsightsProps {
   stockId: number;
   ticker?: string;
-  stockData?: PortfolioStocksDetails | null;
+  stockData?: PortfolioStocksDetails | StocksDetails | null;
   globalTimeframe: Timeframe;
   onTimeframeChange: (timeframe: Timeframe) => void;
 }

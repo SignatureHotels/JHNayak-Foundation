@@ -19,3 +19,18 @@ export const usePortfolioStocksDetails = (
   );
 };
 
+export const useUserStocksDetails = (
+  options?: { enabled?: boolean }
+) => {
+  const query = portfolioQueries.stocksDetailsUser();
+  return useApiQuery<PortfolioStocksDetails[]>(
+    query.queryKey,
+    query.queryFn,
+    false,
+    {
+      staleTime: 60000,
+      ...options,
+    }
+  );
+};
+

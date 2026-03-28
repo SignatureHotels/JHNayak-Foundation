@@ -55,19 +55,35 @@ const InsightsChart = ({
     isError: metaError,
   } = useStockChartMetadata(ticker || '', !!ticker);
 
+  // Derived metadata with fallback for unknown tickers
+  const effectiveMeta = useMemo(() => {
+    if (metadata) return metadata;
+    if (!ticker) return null;
+    return {
+      stock_ticker: ticker,
+      peer_ticker: '',
+      benchmark_ticker: '',
+      forex_pairs: [],
+      local_currency: 'USD',
+      target_currency: 'USD'
+    };
+  }, [metadata, ticker]);
+
   const symbols = useMemo(() => {
-    if (!metadata) return [];
+    // For raw symbols used in fetching, we use the fallback metadata if the API metadata isn't ready
+    const metaToUse = effectiveMeta;
+    if (!metaToUse) return [];
     return Array.from(
       new Set(
         [
-          metadata.stock_ticker,
-          metadata.peer_ticker,
-          metadata.benchmark_ticker,
-          metadata.forex_pairs?.[0],
+          metaToUse.stock_ticker,
+          metaToUse.peer_ticker,
+          metaToUse.benchmark_ticker,
+          metaToUse.forex_pairs?.[0],
         ].filter((s): s is string => !!s)
       )
     );
-  }, [metadata]);
+  }, [effectiveMeta]);
 
   const isToday = timeframe === 'today';
   const isHistorical = timeframe !== 'today';
@@ -151,7 +167,7 @@ const InsightsChart = ({
 
   /* ===================== DATA PROCESSING ===================== */
   const chartPoints: PriceChartPoint[] = useMemo(() => {
-    if (!metadata) return [];
+    if (!effectiveMeta) return [];
 
     const allPoints =
       timeframe === 'today'
@@ -171,7 +187,7 @@ const InsightsChart = ({
               }
             });
 
-            return transformRealtimeToChart(filteredRawData, metadata, 0);
+            return transformRealtimeToChart(filteredRawData, effectiveMeta, 0);
           })()
           : []
         : (() => {
@@ -182,7 +198,7 @@ const InsightsChart = ({
             timeframe
           });
           // Merge logic: Use priceHistory for Stock, use historicalData for others
-          const basePoints = transformHistoricalEodToChart(historicalData, metadata, startDate);
+          const basePoints = transformHistoricalEodToChart(historicalData, effectiveMeta, startDate);
 
           if (!priceHistory || priceHistory.length === 0) return basePoints;
 
@@ -219,8 +235,8 @@ const InsightsChart = ({
         })();
 
     // Append latest realtime point to historical data to show current price
-    if (timeframe !== 'today' && realtimeBySymbol && metadata) {
-      const stockTicker = metadata.stock_ticker;
+    if (timeframe !== 'today' && realtimeBySymbol && effectiveMeta) {
+      const stockTicker = effectiveMeta.stock_ticker;
       const rawRecords = realtimeBySymbol[stockTicker];
 
       if (Array.isArray(rawRecords) && rawRecords.length > 0) {
@@ -364,7 +380,7 @@ const InsightsChart = ({
     return downsamplePoints(sorted, timeframe);
   }, [
     timeframe,
-    metadata,
+    effectiveMeta,
     realtimeBySymbol,
     historicalData,
     startDate,
@@ -443,7 +459,7 @@ const InsightsChart = ({
   /* ===================== SERIES ===================== */
   const series: EChartsOption['series'] = [
     {
-      name: metadata?.stock_ticker ?? 'Price',
+      name: effectiveMeta?.stock_ticker ?? 'Price',
       type: 'line',
       data: isHistorical
         ? chartPoints.map((p, i) => [
@@ -475,7 +491,7 @@ const InsightsChart = ({
 
   if (showForex) {
     series.push({
-      name: 'FX (' + (metadata?.forex_pairs?.[0] || '') + ')',
+      name: 'FX (' + (effectiveMeta?.forex_pairs?.[0] || '') + ')',
       type: 'line',
       data: isHistorical
         ? chartPoints.map((p, i) => [
@@ -502,7 +518,7 @@ const InsightsChart = ({
 
   if (showHSI) {
     series.push({
-      name: 'Benchmark (' + (metadata?.benchmark_ticker || '') + ')',
+      name: 'Benchmark (' + (effectiveMeta?.benchmark_ticker || '') + ')',
       type: 'line',
       data: isHistorical
         ? chartPoints.map((p, i) => [
@@ -529,7 +545,7 @@ const InsightsChart = ({
 
   if (showPeer) {
     series.push({
-      name: 'Peer (' + (metadata?.peer_ticker || '') + ')',
+      name: 'Peer (' + (effectiveMeta?.peer_ticker || '') + ')',
       type: 'line',
       data: isHistorical
         ? chartPoints.map((p, i) => [
@@ -644,7 +660,7 @@ const InsightsChart = ({
           axisLabel: {
             color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
             formatter: (val: number) =>
-              formatCurrency(val, 2, metadata?.local_currency),
+              formatCurrency(val, 2, effectiveMeta?.local_currency),
           },
           splitLine: {
             show: true,
@@ -715,11 +731,11 @@ const InsightsChart = ({
               if (p.seriesName === 'Regular Volume' || p.seriesName === 'After-Market Volume') {
                 // Skip rendering individual volume series - we'll show total below
                 return;
-              } else if (p.seriesName === metadata?.stock_ticker) {
+              } else if (p.seriesName === effectiveMeta?.stock_ticker) {
                 html += `${p.seriesName}: ${formatCurrency(
                   Number(val),
                   2,
-                  metadata?.local_currency
+                  effectiveMeta?.local_currency
                 )}<br/>`;
               } else {
                 html += `${p.seriesName}: ${Number(val).toFixed(2)}<br/>`;
@@ -765,11 +781,11 @@ const InsightsChart = ({
               if (p.seriesName === 'Regular Volume' || p.seriesName === 'After-Market Volume') {
                 // Skip rendering individual volume series - we'll show total below
                 return;
-              } else if (p.seriesName === metadata?.stock_ticker) {
+              } else if (p.seriesName === effectiveMeta?.stock_ticker) {
                 html += `${p.seriesName}: ${formatCurrency(
                   Number(val),
                   2,
-                  metadata?.local_currency
+                  effectiveMeta?.local_currency
                 )}<br/>`;
               } else {
                 // Smart formatter for tooltip
@@ -782,7 +798,7 @@ const InsightsChart = ({
             });
 
             // Show volume breakdown with total (for intraday)
-            const dataIndex = params.findIndex(p => p.seriesName === metadata?.stock_ticker);
+            const dataIndex = params.findIndex(p => p.seriesName === effectiveMeta?.stock_ticker);
             if (dataIndex >= 0 && dataIndex < chartPoints.length) {
               const dataPoint = chartPoints[dataIndex];
               const regularVol = (dataPoint.volume || 0);

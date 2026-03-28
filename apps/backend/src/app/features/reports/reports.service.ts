@@ -21,7 +21,11 @@ export class ReportsService {
         private readonly httpService: HttpService,
         private readonly configService: ConfigService
     ) {
-        this.baseUrl = this.configService.get<string>('REPORTS_API_URL') || 'https://ef-reports.in.ngrok.io';
+        this.baseUrl = this.configService.get<string>('REPORTS_GENARATION_URL') || '';
+
+        if (!this.baseUrl) {
+            this.logger.warn('REPORTS_GENARATION_URL is not defined in the configuration');
+        }
     }
 
     private getHeaders() {
@@ -33,21 +37,39 @@ export class ReportsService {
 
     async generateReport(stockId: number, forceRefresh = false, reportDate?: string) {
         const url = `${this.baseUrl}/api/generate-report`;
+
+        // The new Lambda endpoint primarily expects stock_id and force_refresh
         const payload = {
             stock_id: stockId,
             force_refresh: forceRefresh,
-            report_date: reportDate || new Date().toISOString().split('T')[0],
         };
 
         try {
+            this.logger.log(`Triggering report generation for stock ${stockId} at ${url}`);
+
             const { data } = await firstValueFrom(
-                this.httpService.post(url, payload, { headers: this.getHeaders() })
+                this.httpService.post(url, payload, {
+                    headers: this.getHeaders(),
+                    timeout: 300000, // 5 minutes timeout for synchronous Lambda execution
+                })
             );
+
+            this.logger.log(`Report generation response for stock ${stockId}: ${JSON.stringify(data)}`);
             return data;
         } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : String(error);
             const errorStack = error instanceof Error ? error.stack : undefined;
-            this.logger.error(`Error in generateReport: ${errorMessage}`, errorStack);
+
+            this.logger.error(`Error in generateReport for stock ${stockId}: ${errorMessage}`, errorStack);
+
+            // Specific handling for timeouts
+            if (errorMessage.includes('timeout')) {
+                return {
+                    status: 'complete', // Return complete to stop the frontend spinner and trigger a refresh
+                    message: 'Report generation is taking longer than expected. Please check the reports list in a few moments.',
+                };
+            }
+
             throw new InternalServerErrorException('Failed to trigger report generation');
         }
     }

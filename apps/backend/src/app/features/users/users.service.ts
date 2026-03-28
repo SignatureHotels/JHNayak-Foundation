@@ -1,0 +1,341 @@
+import { Injectable, BadRequestException, Inject, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { QueryEngine } from '../../common/query-engine';
+import { SCHEMA_NAMES, VIEW_NAMES, TABLE_NAMES } from '../../common/database/constants';
+import { User, GetUsersResponse, GetUserMarketsResponse, GetAvailableMarketsResponse } from '@ef-workspace/shared-utility';
+import { sql } from 'drizzle-orm';
+import { MailService } from '../../mail/mail.service';
+import * as bcrypt from 'bcrypt';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { BaseService } from '../../common/base.service';
+import { PortfolioService } from '../portfolio/portfolio.service';
+
+@Injectable()
+export class UsersService extends BaseService {
+    constructor(
+        @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
+        private queryEngine: QueryEngine,
+        private mailService: MailService,
+        private configService: ConfigService,
+        private portfolioService: PortfolioService
+    ) {
+        super(database);
+    }
+
+    async getAllUsers(): Promise<GetUsersResponse> {
+        const result = await this.queryEngine.executeSql`
+            SELECT u.user_id, u.first_name, u.last_name, u.email, u.role, u.created_at, m.market_name
+            FROM ingest_db.users u
+            LEFT JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_USER_TO_MARKET_MAPPING)} m ON u.user_id = m.user_id
+            ORDER BY u.user_id ASC
+        `;
+
+        return { success: true, users: result.rows as unknown as User[] };
+    }
+
+    async getAvailableMarkets(): Promise<GetAvailableMarketsResponse> {
+        const result = await this.queryEngine.executeSql`
+            SELECT DISTINCT country_name as market_name
+            FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)}
+            WHERE country_name IS NOT NULL
+            ORDER BY market_name ASC
+        `;
+        const markets = result.rows.map((row: any) => row.market_name);
+
+        // Ensure 'Global' is in the list
+        if (!markets.includes('Global')) {
+            markets.push('Global');
+        }
+
+        return { success: true, markets: markets.sort() };
+    }
+
+    async getUserMarkets(userId: number): Promise<GetUserMarketsResponse> {
+        const result = await this.queryEngine.executeSql`
+            SELECT market_name FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_USER_TO_MARKET_MAPPING)}
+            WHERE user_id = ${userId}
+            LIMIT 1
+        `;
+
+        let markets: string[] = [];
+        if (result.rows.length > 0) {
+            const row = result.rows[0] as { market_name: string };
+            const marketName = row.market_name;
+            markets = marketName ? marketName.split(',').map(m => m.trim()).filter(m => !!m) : [];
+        }
+
+        // If no markets are assigned, default to 'Global'
+        if (markets.length === 0) {
+            markets = ['Global'];
+        }
+
+        return { success: true, markets };
+    }
+
+    async assignMarket(userId: number, marketName: string) {
+        try {
+            await this.queryEngine.executeSql`
+                INSERT INTO transform_db.user_to_market_mapping (user_id, market_name, last_updated_date)
+                VALUES (${userId}, ${marketName}, NOW())
+                ON CONFLICT (user_id, market_name) DO NOTHING
+            `;
+            return { success: true, message: 'Market assigned successfully' };
+        } catch (error: any) {
+            throw new BadRequestException('Failed to assign market: ' + error.message);
+        }
+    }
+
+    async revokeMarket(userId: number, marketName: string) {
+        try {
+            await this.queryEngine.executeSql`
+                DELETE FROM transform_db.user_to_market_mapping
+                WHERE user_id = ${userId} AND market_name = ${marketName}
+            `;
+            return { success: true, message: 'Market revoked successfully' };
+        } catch (error: any) {
+            throw new BadRequestException('Failed to revoke market: ' + error.message);
+        }
+    }
+
+    async updateUserMarkets(userId: number, marketNames: string[]) {
+        try {
+            await this.queryEngine.executeSql`
+                DELETE FROM transform_db.user_to_market_mapping
+                WHERE user_id = ${userId}
+            `;
+
+            if (marketNames.length > 0) {
+                const joinedMarkets = marketNames.join(', ');
+                await this.queryEngine.executeSql`
+                    INSERT INTO transform_db.user_to_market_mapping (user_id, market_name, last_updated_date)
+                    VALUES (${userId}, ${joinedMarkets}, NOW())
+                `;
+            }
+
+            return { success: true, message: 'Markets updated successfully' };
+        } catch (error: any) {
+            throw new BadRequestException('Failed to update markets: ' + error.message);
+        }
+    }
+    async adminAddUser(userData: any) {
+        const { firstName, lastName, email, password, role } = userData;
+
+        // Domain validation
+        const allowedDomains = [
+            'equitiesfirst.com',
+            'buysideresearch.net',
+            'bernailab.com',
+
+        ];
+        const domain = email.split('@')[1];
+
+        if (!domain || !allowedDomains.includes(domain.toLowerCase())) {
+            throw new BadRequestException(
+                'Email domain not allowed. Access restricted to approved domains.'
+            );
+        }
+
+        // Check if user already exists
+        const existingUser = await this.queryEngine.executeSql`
+            SELECT user_id FROM ingest_db.users WHERE email = ${email}
+        `;
+
+        if (existingUser.rows.length > 0) {
+            throw new BadRequestException('User with this email already exists');
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        try {
+            const result = await this.queryEngine.executeSql`
+                INSERT INTO ingest_db.users (first_name, last_name, email, password, role, created_at)
+                VALUES (${firstName}, ${lastName}, ${email}, ${hashedPassword}, ${role || 'sales'}, NOW())
+                RETURNING user_id, email, role
+            `;
+
+            const newUser = result.rows[0] as { user_id: number; email: string };
+
+            // Send welcome email
+            const loginUrl = `${this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'}/login`;
+            const subject = 'Welcome to Equities First - Your Account Credentials';
+            const text = `
+Hello ${firstName},
+
+An account has been created for you on Equities First ARGUS.
+
+Your Login Credentials:
+Email: ${email}
+Temporary Password: ${password}
+
+Please login at ${loginUrl} and reset your password in your Profile Settings for security.
+
+Best regards,
+Equities First Team
+            `;
+
+            await this.mailService.sendUserEmail(email, subject, text);
+
+            return {
+                success: true,
+                message: 'User created successfully and welcome email sent',
+                user: newUser
+            };
+        } catch (error: any) {
+            throw new BadRequestException('Failed to create user: ' + error.message);
+        }
+    }
+
+    async adminUpdateUser(userId: number, userData: any) {
+        const { firstName, lastName, email, password, role } = userData;
+
+        // Domain validation if email is changed
+        if (email) {
+            const allowedDomains = [
+                'equitiesfirst.com',
+                'buysideresearch.net',
+                'bernailab.com',
+
+            ];
+            const domain = email.split('@')[1];
+            if (!domain || !allowedDomains.includes(domain.toLowerCase())) {
+                throw new BadRequestException(
+                    'Email domain not allowed. Access restricted to approved domains.'
+                );
+            }
+
+            // Check if email is already taken by another user
+            const existingUser = await this.queryEngine.executeSql`
+                SELECT user_id FROM ingest_db.users WHERE email = ${email} AND user_id != ${userId}
+            `;
+            if (existingUser.rows.length > 0) {
+                throw new BadRequestException('User with this email already exists');
+            }
+        }
+
+        try {
+            // Fetch current user details to track changes
+            const currentUserResult = await this.queryEngine.executeSql`
+                SELECT first_name, last_name, email, role FROM ingest_db.users WHERE user_id = ${userId}
+            `;
+
+            if (currentUserResult.rows.length === 0) {
+                throw new BadRequestException('User not found');
+            }
+
+            const currentUser = currentUserResult.rows[0] as any;
+            const changes: string[] = [];
+
+            if (firstName && firstName !== currentUser.first_name) changes.push(`First Name: ${currentUser.first_name} -> ${firstName}`);
+            if (lastName && lastName !== currentUser.last_name) changes.push(`Last Name: ${currentUser.last_name} -> ${lastName}`);
+            if (email && email !== currentUser.email) changes.push(`Email: ${currentUser.email} -> ${email}`);
+            if (role && role !== currentUser.role) changes.push(`Role: ${currentUser.role} -> ${role}`);
+            if (password) changes.push(`Password has been reset`);
+
+            if (changes.length === 0) {
+                return { success: true, message: 'No changes detected' };
+            }
+
+            const result = await this.queryEngine.executeSql`
+                UPDATE ingest_db.users 
+                SET 
+                    first_name = ${firstName || sql`first_name`},
+                    last_name = ${lastName || sql`last_name`},
+                    email = ${email || sql`email`},
+                    role = ${role || sql`role`},
+                    password = ${password ? await bcrypt.hash(password, 10) : sql`password`}
+                WHERE user_id = ${userId}
+                RETURNING user_id, email, first_name, last_name, role
+            `;
+
+            const updatedUser = result.rows[0] as any;
+
+            // Send notification email
+            const loginUrl = `${this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'}/login`;
+            const subject = 'Account Update - Equities First ARGUS';
+            const text = `
+Hello ${updatedUser.first_name},
+
+Your account details on Equities First ARGUS have been updated by an administrator.
+
+The following changes were made:
+${changes.map(c => `- ${c}`).join('\n')}
+
+${password ? `New Temporary Password: ${password}\n` : ''}
+
+Please login at ${loginUrl} to review your changes.
+
+Best regards,
+Equities First Team
+            `;
+
+            await this.mailService.sendUserEmail(updatedUser.email, subject, text);
+
+            return {
+                success: true,
+                message: 'User updated successfully and notification email sent',
+                user: updatedUser
+            };
+        } catch (error: any) {
+            if (error instanceof BadRequestException) throw error;
+            throw new BadRequestException('Failed to update user: ' + error.message);
+        }
+    }
+
+    async adminDeleteUser(targetUserId: number, adminId: number) {
+        if (targetUserId === adminId) {
+            throw new BadRequestException('Administrators cannot delete their own account');
+        }
+
+        // 1. Verify user exists and get detail for email
+        const userResult = await this.queryEngine.executeSql`
+            SELECT email, first_name FROM ingest_db.users WHERE user_id = ${targetUserId}
+        `;
+
+        if (userResult.rows.length === 0) {
+            throw new BadRequestException('User not found');
+        }
+
+        const targetUser = userResult.rows[0] as any;
+
+        try {
+            // 2. Send notification email before starting deletion
+            await this.mailService.sendUserEmail(
+                targetUser.email,
+                'Account Deactivation Notification',
+                `Hello ${targetUser.first_name || 'User'},\n\nYour Equities First account has been deleted by an administrator as per the latest organization management updates.\n\nBest regards,\nEquities First Team`
+            );
+        } catch (error) {
+            Logger.error(`Failed to send deactivation email to ${targetUser.email}:`, error);
+        }
+
+        // 3. Execute deletion in transaction
+        return this.database.transaction(async (tx) => {
+            try {
+                // A. Delete user market mappings
+                await tx.execute(sql`
+                    DELETE FROM transform_db.user_to_market_mapping
+                    WHERE user_id = ${targetUserId}
+                `);
+
+                // B. Cleanup portfolios via PortfolioService helper
+                await this.portfolioService.deleteUserPortfolios(targetUserId, tx);
+
+                // C. Finally delete the user
+                const deletionResult = await tx.execute(sql`
+                    DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].USERS)}
+                    WHERE user_id = ${targetUserId}
+                    RETURNING user_id
+                `);
+
+                if (deletionResult.rows.length === 0) {
+                    throw new BadRequestException('User deletion failed - record not found');
+                }
+
+                return { success: true, message: 'User and all related data deleted successfully' };
+            } catch (error: any) {
+                Logger.error('Rollback user deletion:', error);
+                throw new BadRequestException(`Failed to delete user: ${error.message}`);
+            }
+        });
+    }
+}

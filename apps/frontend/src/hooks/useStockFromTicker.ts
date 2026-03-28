@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { usePortfolioStocksDetails } from '../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useGlobalWatchlist } from '../api-hooks/portfolio/useGlobalWatchlist';
+import { useProfile } from '../api-hooks/auth/useAuth';
 import { useStocksDetails } from '../api-hooks/insights/useStocksDetails';
 import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 
@@ -14,11 +15,12 @@ import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-util
  * const { ticker, stockId, stockData, isLoading } = useStockFromTicker();
  */
 export const useStockFromTicker = (defaultStockId = 1) => {
+  const { data: profile } = useProfile();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
 
-  // Fetch portfolio stocks to get default stock or lookup if necessary
-  const { data: portfolioStocks, isLoading: isLoadingPortfolio } = usePortfolioStocksDetails(1);
+  // Fetch user global watchlist to get default stock or lookup if necessary
+  const { data: portfolioStocks, isLoading: isLoadingPortfolio } = useGlobalWatchlist(profile?.user_id || 0);
 
   // Fetch specific stock details if ticker is provided (handles stocks outside portfolio)
   const { data: stockDetails, isLoading: isLoadingDetails } = useStocksDetails(ticker, !!ticker);

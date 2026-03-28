@@ -6,6 +6,7 @@ import {
   PortfolioStocksUpcomingEarnings,
   PortfolioBenchmarkDrawdownValueTrend,
   PortfolioSummary,
+  MarketSummary,
   PortfolioAiAnalysis,
   PortfolioStocksEvents,
   PortfolioStocksDetails,
@@ -13,9 +14,47 @@ import {
   IndustryAverageMetricValues,
   UpdatePortfolioStockQuantityRequest,
   UpdatePortfolioStockQuantityResponse,
+  UpdatePortfolioStockActionRequest,
+  UpdatePortfolioStockActionResponse,
+  UpdatePortfolioStockPriorityRequest,
+  UpdatePortfolioStockPriorityResponse,
   PortfolioStockFlag,
   UserPortfolio,
+  CreatePortfolioRequest,
+  UpdatePortfolioRequest,
+  TickerSearch,
+  IngestionTriggerRequest,
+  IngestionTriggerResponse,
+  IngestionStatusResponse,
 } from '@ef-workspace/shared-utility';
+
+export const createPortfolio = async (
+  apiClient: AxiosInstance,
+  request: CreatePortfolioRequest
+): Promise<any> => {
+  const response = await apiClient.post('/portfolio/create', request);
+  return response.data;
+};
+
+export const updatePortfolio = async (
+  apiClient: AxiosInstance,
+  id: number,
+  request: UpdatePortfolioRequest
+): Promise<any> => {
+  const response = await apiClient.put(`/portfolio/edit-portfolio/${id}`, request);
+  return response.data;
+};
+
+export const getGlobalWatchlist = async (
+  apiClient: AxiosInstance,
+  userId: number,
+  country?: string
+): Promise<PortfolioStocksDetails[]> => {
+  const response = await apiClient.get<PortfolioStocksDetails[]>(`/portfolio/global-watchlist/${userId}`, {
+    params: { country },
+  });
+  return response.data;
+};
 
 export const getUserPortfolios = async (
   apiClient: AxiosInstance,
@@ -54,6 +93,16 @@ export const getPortfolioSummary = async (
 ): Promise<PortfolioSummary[]> => {
   const response = await apiClient.get<PortfolioSummary[]>(
     `/portfolio/summary/${portfolioId}`
+  );
+  return response.data;
+};
+
+export const getMarketSummary = async (
+  apiClient: AxiosInstance,
+  countryName: string
+): Promise<MarketSummary[]> => {
+  const response = await apiClient.get<MarketSummary[]>(
+    `/portfolio/market-summary/${encodeURIComponent(countryName)}`
   );
   return response.data;
 };
@@ -123,6 +172,15 @@ export const getPortfolioStocksDetails = async (
   return response.data;
 };
 
+export const getUserStocksDetails = async (
+  apiClient: AxiosInstance
+): Promise<PortfolioStocksDetails[]> => {
+  const response = await apiClient.get<PortfolioStocksDetails[]>(
+    '/portfolio/user-stocks-details'
+  );
+  return response.data;
+};
+
 export const getStocksMetricsDetails = async (
   apiClient: AxiosInstance,
   stockId: number
@@ -162,6 +220,110 @@ export const getStockFlags = async (
 ): Promise<PortfolioStockFlag[]> => {
   const response = await apiClient.get<PortfolioStockFlag[]>(
     `/portfolio/stocks-flags/${stockId}`
+  );
+  return response.data;
+};
+
+export const updatePortfolioStockAction = async (
+  apiClient: AxiosInstance,
+  portfolioId: number,
+  stockId: number,
+  updateRequest: UpdatePortfolioStockActionRequest
+): Promise<UpdatePortfolioStockActionResponse> => {
+  const response = await apiClient.put<UpdatePortfolioStockActionResponse>(
+    `/portfolio/stocks-action/${portfolioId}/${stockId}`,
+    updateRequest
+  );
+  return response.data;
+};
+export const updateGlobalStockAction = async (
+  apiClient: AxiosInstance,
+  userId: number,
+  stockId: number,
+  updateRequest: UpdatePortfolioStockActionRequest
+): Promise<{ success: boolean; count: number }> => {
+  const response = await apiClient.put<{ success: boolean; count: number }>(
+    `/portfolio/stocks-action-global/${userId}/${stockId}`,
+    updateRequest
+  );
+  return response.data;
+};
+export const getTickerSearch = async (
+  apiClient: AxiosInstance,
+  query = '',
+  limit = 400,
+  offset = 0
+): Promise<TickerSearch[]> => {
+  const response = await apiClient.get<TickerSearch[]>('/portfolio/ticker-search', {
+    params: { q: query, limit, offset },
+  });
+  return response.data;
+};
+
+export const deletePortfolio = async (
+  apiClient: AxiosInstance,
+  id: number
+): Promise<{ success: boolean; portfolio_id: number }> => {
+  const response = await apiClient.delete<{ success: boolean; portfolio_id: number }>(
+    `/portfolio/${id}`
+  );
+  return response.data;
+};
+
+export const updatePortfolioStockPriority = async (
+  apiClient: AxiosInstance,
+  portfolioId: number,
+  stockId: number,
+  request: UpdatePortfolioStockPriorityRequest
+): Promise<UpdatePortfolioStockPriorityResponse> => {
+  const response = await apiClient.put<UpdatePortfolioStockPriorityResponse>(
+    `/portfolio/stocks-priority/${portfolioId}/${stockId}`,
+    request
+  );
+  return response.data;
+};
+
+export const updateGlobalStockPriority = async (
+  apiClient: AxiosInstance,
+  userId: number,
+  stockId: number,
+  request: UpdatePortfolioStockPriorityRequest
+): Promise<{ success: boolean; count: number }> => {
+  const response = await apiClient.put<{ success: boolean; count: number }>(
+    `/portfolio/stocks-priority-global/${userId}/${stockId}`,
+    request
+  );
+  return response.data;
+};
+
+export const triggerIngestion = async (
+  apiClient: AxiosInstance,
+  request: IngestionTriggerRequest
+): Promise<IngestionTriggerResponse> => {
+  const response = await apiClient.post<IngestionTriggerResponse>(
+    '/portfolio/ingest',
+    request
+  );
+  return response.data;
+};
+
+export const getIngestionStatus = async (
+  apiClient: AxiosInstance,
+  jobId: number
+): Promise<IngestionStatusResponse> => {
+  const response = await apiClient.get<IngestionStatusResponse>(
+    `/portfolio/ingest/status/${jobId}`
+  );
+  return response.data;
+};
+
+export const checkTickersExist = async (
+  apiClient: AxiosInstance,
+  tickers: string[]
+): Promise<Record<string, boolean>> => {
+  const response = await apiClient.post<Record<string, boolean>>(
+    '/portfolio/check-existence',
+    { tickers }
   );
   return response.data;
 };

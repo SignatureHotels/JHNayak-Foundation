@@ -1,3 +1,14 @@
+export interface User {
+    user_id: number;
+    email: string;
+    first_name?: string;
+    last_name?: string;
+    role: string;
+    created_at?: string;
+    market_name?: string;
+    markets?: string[];
+}
+
 export interface LoginRequest {
     email: string;
     password?: string;
@@ -10,6 +21,7 @@ export interface LoginResponse {
         email: string;
         first_name: string;
         last_name: string;
+        role: string;
     };
 }
 

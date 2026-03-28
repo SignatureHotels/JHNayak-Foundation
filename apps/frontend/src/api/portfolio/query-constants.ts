@@ -10,6 +10,11 @@ export const PORTFOLIO_QUERY_KEYS = {
     'summary',
     portfolioId,
   ],
+  MARKET_SUMMARY: (countryName: string) => [
+    'portfolio',
+    'market-summary',
+    countryName,
+  ],
   PORTFOLIO_ALERTS: (portfolioId: number) => [
     'portfolio',
     'alerts',
@@ -40,6 +45,7 @@ export const PORTFOLIO_QUERY_KEYS = {
     'stocks-details',
     portfolioId,
   ],
+  USER_STOCKS_DETAILS: () => ['portfolio', 'user-stocks-details'],
   STOCKS_METRICS_DETAILS: (stockId: number) => [
     'portfolio',
     'stocks-metrics-details',
@@ -61,4 +67,5 @@ export const PORTFOLIO_QUERY_KEYS = {
       stockId,
     ],
   STOCKS_FLAGS: (stockId: number) => ['portfolio', 'stocks-flags', stockId],
+  TICKER_SEARCH: () => ['portfolio', 'ticker-search'],
 };

@@ -73,10 +73,35 @@ export const useStocksGridStyles = () => {
       textAlign: 'center' as const,
     },
     gridContainerStyle: {
-      height: theme.spacing(62.5), // 500px = 62.5 * 8px
+      height: '618px',
       width: '100%',
     },
-    agGridCustomStyles: '',
+    agGridCustomStyles: `
+      & .ag-body-viewport {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+        &::-webkit-scrollbar {
+          display: none;
+      }
+      & .priority-low {
+        background-color: ${alpha(themeColors.warning, 0.12)} !important;
+        &:hover {
+          background-color: ${alpha(themeColors.warning, 0.2)} !important;
+        }
+      }
+      & .priority-medium {
+        background-color: ${alpha(themeColors.flagFill, 0.2)} !important;
+        &:hover {
+          background-color: ${alpha(themeColors.flagFill, 0.3)} !important;
+        }
+      }
+      & .priority-high {
+        background-color: ${alpha(themeColors.lightBlue, 0.25)} !important;
+        &:hover {
+          background-color: ${alpha(themeColors.lightBlue, 0.35)} !important;
+        }
+      }
+    `,
     loadingContainer: {
       display: 'flex',
       justifyContent: 'center',
@@ -133,32 +158,35 @@ export const useStocksGridStyles = () => {
   };
 };
 
-type CellRendererStyleType = 'price' | 'sentiment' | 'flag' | 'checkbox' | 'volume';
+type CellRendererStyleType = 'price' | 'sentiment' | 'flag' | 'checkbox' | 'volume' | 'action' | 'priority';
 
 type CellRendererStyles =
   | {
-      root: Record<string, unknown>;
-      checkboxBox: Record<string, unknown>;
-      checkmark: Record<string, unknown>;
-    }
+    root: Record<string, unknown>;
+    checkboxBox: Record<string, unknown>;
+    checkmark: Record<string, unknown>;
+  }
   | {
-      root: Record<string, unknown>;
-      iconColor: string;
-      textColor: 'greenText' | 'redText';
-    }
+    root: Record<string, unknown>;
+    iconColor: string;
+    textColor: 'greenText' | 'redText';
+  }
   | {
-      root: Record<string, unknown>;
-      sentimentBadge: Record<string, unknown>;
-    }
+    root: Record<string, unknown>;
+    sentimentBadge: Record<string, unknown>;
+  }
   | {
-      root: Record<string, unknown>;
-      flagChip: Record<string, unknown>;
-      textOverflow: Record<string, unknown>;
-    }
+    root: Record<string, unknown>;
+    flagChip: Record<string, unknown>;
+    textOverflow: Record<string, unknown>;
+  }
   | {
-      root: Record<string, unknown>;
-      text: Record<string, unknown>;
-    };
+    root: Record<string, unknown>;
+    text: Record<string, unknown>;
+  }
+  | {
+    root: Record<string, unknown>;
+  };
 
 export const useCellRendererStyles = (
   type: CellRendererStyleType,
@@ -201,7 +229,7 @@ export const useCellRendererStyles = (
 
   if (type === 'sentiment') {
     const sentimentValue = props?.sentimentValue ?? 0;
-    
+
     // Calculate color intensity based on sentiment value
     // Only use red and green colors - no neutral blue
     // For negative: lighter red (less negative) to darker red (more negative)
@@ -209,7 +237,7 @@ export const useCellRendererStyles = (
     // For zero: use lightest green (treat as neutral-positive)
     let color: string;
     let borderColor: string;
-    
+
     if (sentimentValue <= 0) {
       // Negative values and zero: use red gradient
       // Map from -1.0 (darkest red) to 0 (lightest red)
@@ -225,7 +253,7 @@ export const useCellRendererStyles = (
       color = alpha(themeColors.green, alphaValue);
       borderColor = alpha(themeColors.green, alphaValue);
     }
-    
+
     return {
       ...baseStyles,
       sentimentBadge: {
@@ -309,13 +337,24 @@ export const useCellRendererStyles = (
       props?.value === 'Low'
         ? themeColors.green
         : props?.value === 'Medium'
-        ? themeColors.warning
-        : themeColors.red;
+          ? themeColors.warning
+          : themeColors.red;
 
     return {
       ...baseStyles,
       text: {
         color: textColor,
+      },
+    } as CellRendererStyles;
+  }
+
+  if (type === 'priority') {
+    return {
+      ...baseStyles,
+      root: {
+        ...baseStyles.root,
+        justifyContent: 'center',
+        cursor: 'pointer',
       },
     } as CellRendererStyles;
   }

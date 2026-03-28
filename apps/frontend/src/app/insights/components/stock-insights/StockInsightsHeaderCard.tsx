@@ -1,12 +1,12 @@
 import { Box } from '@mui/material';
 import { StockInsightsLeftCard, StockInsightsRightCard } from './';
 import { useStockInsightsHeaderCardStyles } from './StockInsights.styles';
-import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 
 interface StockInsightsHeaderCardProps {
   stockId: number;
   ticker?: string;
-  stockData?: PortfolioStocksDetails | null;
+  stockData?: PortfolioStocksDetails | StocksDetails | null;
 }
 
 const StockInsightsHeaderCard = ({ stockId, ticker, stockData }: StockInsightsHeaderCardProps) => {

@@ -4,6 +4,7 @@ import {
 } from '../../utils/constants';
 import { formatCurrency } from '../../../../utils';
 import { useStockInsightsRightCardStyles } from './StockInsights.styles';
+import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
@@ -16,10 +17,10 @@ import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarke
 interface StockInsightsRightCardProps {
   stockId: number;
   ticker?: string;
-  stockData?: any;
+  stockData?: PortfolioStocksDetails | StocksDetails | null;
 }
 
-const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps) => {
+const StockInsightsRightCard = ({ stockId, ticker, stockData }: StockInsightsRightCardProps) => {
   const styles = useStockInsightsRightCardStyles();
 
   // Fetch stock details using ticker

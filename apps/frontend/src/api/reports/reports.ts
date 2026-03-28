@@ -31,7 +31,8 @@ export const generateReport = async (
 ) => {
     const { data } = await apiClient.post<{ job_id: string; status: string; message: string; websocket_url: string }>(
         '/reports/generate',
-        { stock_id: stockId, force_refresh: forceRefresh, report_date: reportDate }
+        { stock_id: stockId, force_refresh: forceRefresh, report_date: reportDate },
+        { timeout: 300000 } // Wait up to 5 minutes for synchronous Lambda processing
     );
     return data;
 };

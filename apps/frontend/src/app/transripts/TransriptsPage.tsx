@@ -1,13 +1,12 @@
 import { useState, lazy, Suspense, useEffect, useMemo } from 'react';
 import { Box } from '@mui/material';
-import { useSearchParams } from 'react-router';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import { TranscriptHeader } from './components/transcripts-header';
 import { QuarterlyReport, QuarterlyReportGroup } from './utils/types';
 import { useTransriptsPageStyles } from './TransriptsPage.styles';
+import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 import { useTranscripts } from '../../api-hooks/transcripts/useTranscripts';
-import { useStocksDetails } from '../../api-hooks/insights/useStocksDetails';
 import { CompanyTranscript } from '@ef-workspace/shared-utility';
 
 // Lazy load components
@@ -16,12 +15,11 @@ const Summary = lazy(() => import('./components/summary/Summary'));
 
 const TransriptsPage = () => {
   const styles = useTransriptsPageStyles();
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
+  // Use central stock resolution
+  const { ticker, stockId, stockData: stockDetails, isLoading: isStockLoading } = useStockFromTicker();
 
-  const { data: stockDetails } = useStocksDetails(ticker);
   const { data: transcriptsData, isLoading: isTranscriptsLoading } =
-    useTranscripts(ticker, true, stockDetails?.stock_id);
+    useTranscripts(ticker || '', true, stockId);
 
   const [selectedGroup, setSelectedGroup] =
     useState<QuarterlyReportGroup | null>(null);
@@ -104,7 +102,7 @@ const TransriptsPage = () => {
     setSelectedGroup(group);
   };
 
-  if (isTranscriptsLoading && !groups.length) {
+  if ((isTranscriptsLoading || isStockLoading) && !groups.length) {
     return <LoadingFallbackComponents />;
   }
 

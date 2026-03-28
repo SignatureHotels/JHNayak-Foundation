@@ -446,7 +446,7 @@ const Login = () => {
           {mode === 'signin' && (
             <Typography sx={styles.footerText}>
               Don't have a account?
-              <Box
+              {/* <Box
                 component="span"
                 sx={styles.linkText}
                 onClick={() => {
@@ -455,7 +455,7 @@ const Login = () => {
                 }}
               >
                 Sign Up
-              </Box>
+              </Box> */}
             </Typography>
           )}
 
