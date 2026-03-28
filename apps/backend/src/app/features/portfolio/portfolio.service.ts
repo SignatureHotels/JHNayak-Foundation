@@ -250,6 +250,28 @@ export class PortfolioService extends BaseService {
     return portfolioStocksDetails.rows;
   }
 
+  async getUserStocksDetails(
+    userId: number
+  ): Promise<PortfolioStocksDetails[]> {
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+    const marketFilter = allowedMarkets
+      ? sql`AND v.country_name IN (${sql.join(allowedMarkets, sql`, `)})`
+      : sql``;
+
+    const userStocksDetails = await this.queryEngine
+      .executeSql<PortfolioStocksDetails>`
+        SELECT DISTINCT ON (v.stock_id) v.*
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
+        WHERE p.user_id = ${userId}
+          AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+          ${marketFilter}
+        ORDER BY v.stock_id, v.price_date DESC
+      `;
+
+    return userStocksDetails.rows;
+  }
+
   async getPortfolioSummary(portfolioId: number): Promise<PortfolioSummary[]> {
     this.checkPortfolioId(portfolioId);
 

@@ -10,6 +10,7 @@ import {
   getPortfolioAiAnalysis,
   getPortfolioStocksEvents,
   getPortfolioStocksDetails,
+  getUserStocksDetails,
   getStocksMetricsDetails,
   getIndustryAverageMetricValues,
   updatePortfolioStockQuantity,
@@ -90,6 +91,10 @@ export const portfolioQueries = {
     queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_STOCKS_DETAILS(portfolioId),
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioStocksDetails(apiClient, portfolioId),
+  }),
+  stocksDetailsUser: () => ({
+    queryKey: PORTFOLIO_QUERY_KEYS.USER_STOCKS_DETAILS(),
+    queryFn: (apiClient: AxiosInstance) => getUserStocksDetails(apiClient),
   }),
   stocksMetricsDetails: (stockId: number) => ({
     queryKey: PORTFOLIO_QUERY_KEYS.STOCKS_METRICS_DETAILS(stockId),

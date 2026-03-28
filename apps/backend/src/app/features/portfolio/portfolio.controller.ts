@@ -108,6 +108,13 @@ export class PortfolioController {
     return this.portfolioService.getPortfolioStocksDetails(portfolioId, req.user?.sub);
   }
 
+  @Get('user-stocks-details')
+  async getPortfolioStocksDetailsUser(
+    @Request() req: any
+  ): Promise<PortfolioStocksDetails[]> {
+    return this.portfolioService.getUserStocksDetails(req.user?.sub);
+  }
+
   @Get('summary/:portfolioId')
   async getPortfolioSummary(
     @Param('portfolioId') portfolioId: number

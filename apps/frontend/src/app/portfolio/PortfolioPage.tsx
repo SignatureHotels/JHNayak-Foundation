@@ -9,10 +9,10 @@ import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
 import EditPortfolio from './components/edit-portfolio/EditPortfolio';
 import { IngestionStatusOverlay } from '../../components/ingestion-status/IngestionStatusOverlay';
-import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { usePortfolioStocksDetails, useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
 import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio';
-import { UserPortfolio } from '@ef-workspace/shared-utility';
+import { UserPortfolio, PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { useProfile } from '../../api-hooks/auth/useAuth';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircularProgress, Box as MuiBox } from '@mui/material';
@@ -49,18 +49,24 @@ const PortfolioPage = () => {
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<number | null>(null);
   const { data: userPortfolios, isLoading: portfoliosLoading } = useUserPortfolios(profile?.user_id);
 
-  const activePortfolioId = viewMode === 'market'
-    ? (userPortfolios?.[0]?.portfolio_id ?? null)
-    : (selectedPortfolioId || (userPortfolios?.[0]?.portfolio_id ?? null));
+  const activePortfolioId = selectedPortfolioId || (userPortfolios?.[0]?.portfolio_id ?? null);
 
-  // Lifted state for Stocks Grid Filtering
-  const { data: stocksData } = usePortfolioStocksDetails(activePortfolioId || 0, { enabled: !!activePortfolioId });
+  // Fetch stocks data based on view mode (market = all user stocks, portfolio = single portfolio)
+  const portfolioStocksQuery = usePortfolioStocksDetails(activePortfolioId || 0, {
+    enabled: viewMode === 'portfolio' && !!activePortfolioId,
+  });
+  const userStocksQuery = useUserStocksDetails({
+    enabled: viewMode === 'market',
+  });
+
+  const stocksData =
+    viewMode === 'market' ? userStocksQuery.data : portfolioStocksQuery.data;
   const [selectedCountry, setSelectedCountry] = useState<string>('');
 
   const uniqueStocks = useMemo(() => {
     if (!stocksData) return [];
     const uniqueMap = new Map();
-    stocksData.forEach((stock) => {
+    stocksData.forEach((stock: PortfolioStocksDetails) => {
       if (stock.stock_id && !uniqueMap.has(stock.stock_id)) {
         uniqueMap.set(stock.stock_id, stock);
       }

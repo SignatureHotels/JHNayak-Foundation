@@ -45,6 +45,7 @@ export const PORTFOLIO_QUERY_KEYS = {
     'stocks-details',
     portfolioId,
   ],
+  USER_STOCKS_DETAILS: () => ['portfolio', 'user-stocks-details'],
   STOCKS_METRICS_DETAILS: (stockId: number) => [
     'portfolio',
     'stocks-metrics-details',

@@ -172,6 +172,15 @@ export const getPortfolioStocksDetails = async (
   return response.data;
 };
 
+export const getUserStocksDetails = async (
+  apiClient: AxiosInstance
+): Promise<PortfolioStocksDetails[]> => {
+  const response = await apiClient.get<PortfolioStocksDetails[]>(
+    '/portfolio/user-stocks-details'
+  );
+  return response.data;
+};
+
 export const getStocksMetricsDetails = async (
   apiClient: AxiosInstance,
   stockId: number
