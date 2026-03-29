@@ -233,6 +233,33 @@ Required:
 Forbidden:
 - Using user-controlled hosts for outbound calls unless SSRF-safe design is in place
 
+### 13. DevOps, Platform, And Runtime Security
+Required:
+- Store production secrets in approved secret stores or platform-managed secret systems, not in source control, container images, CI variables without protection, or shared documents.
+- Enforce least-privilege IAM for humans, workloads, CI/CD runners, service accounts, and cloud resources.
+- Protect CI/CD with mandatory security gates appropriate to the stack: linting, tests, dependency scan, secret scan, and infrastructure or container scan where applicable.
+- Keep environment separation strict: development, QA, staging, and production must not share secrets, databases, or privileged credentials.
+- Enforce HTTPS for public and non-local environments. Apply HSTS only where HTTPS is truly enabled end to end.
+- Restrict inbound and outbound network access to what is required. Prefer private networking for databases, caches, queues, and internal services.
+- Keep systems patched and base images current. Remove unused services, packages, ports, and credentials.
+- Ensure logs, metrics, traces, and audit trails are retained securely and protected from unauthorized access or tampering.
+- Encrypt sensitive data in transit and at rest using approved platform capabilities or vetted cryptographic controls.
+- Back up critical data securely and test restoration procedures on a defined schedule.
+
+Recommended:
+- Use infrastructure as code with peer review and security scanning.
+- Use signed artifacts or trusted registries for build outputs and container images.
+- Run workloads as non-root where possible and prefer read-only filesystems for containerized services when compatible.
+- Add alerting for auth failures, privilege changes, unusual traffic, repeated rate-limit violations, and deployment/config drift.
+- Keep deployment approvals and production configuration changes auditable.
+- Use egress allowlists or equivalent controls for services that call external providers.
+
+Forbidden:
+- Sharing production secrets in chat, tickets, screenshots, plaintext runbooks, or unprotected CI logs
+- Allowing broad admin or wildcard permissions when narrower roles are feasible
+- Publishing internal services directly to the internet without explicit need, authentication, and monitoring
+- Treating one-time VAPT cleanup as a substitute for CI/CD enforcement and runtime controls
+
 ## Required Shared Controls For NestJS Services
 Every NestJS API should have:
 - Global validation pipe
