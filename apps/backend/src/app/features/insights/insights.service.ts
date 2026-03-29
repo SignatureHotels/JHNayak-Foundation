@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import {
   StocksIndicators,
   InstrumentPrices,
@@ -30,6 +34,16 @@ export class InsightsService {
     this.baseUrl = process.env.FMP_BASE_URL || '';
   }
 
+  private requireEnv(name: string): string {
+    const v = process.env[name]?.trim();
+    if (!v) {
+      throw new InternalServerErrorException(
+        `${name} must be set in the environment`
+      );
+    }
+    return v;
+  }
+
   /**
    * Static mapping for chart metadata. This keeps the mapping in one place while
    * the backend integration with a persistent store is pending. Keys are
@@ -46,87 +60,87 @@ export class InsightsService {
       target_currency: string;
     }
   > = {
-      '0853.HK': {
-        stock_ticker: '0853.HK',
-        peer_ticker: 'MDT',
-        benchmark_ticker: '^HSI',
-        forex_pairs: ['HKDUSD', 'USDHKD'],
-        local_currency: 'HKD',
-        target_currency: 'USD',
-      },
-      '6887.HK': {
-        stock_ticker: '6887.HK',
-        peer_ticker: '1093.HK',
-        benchmark_ticker: '^HSI',
-        forex_pairs: ['HKDUSD', 'USDHKD'],
-        local_currency: 'HKD',
-        target_currency: 'USD',
-      },
-      '9618.HK': {
-        stock_ticker: '9618.HK',
-        peer_ticker: '3690.HK',
-        benchmark_ticker: '^HSI',
-        forex_pairs: ['HKDUSD', 'USDHKD'],
-        local_currency: 'HKD',
-        target_currency: 'USD',
-      },
-      '008930.KS': {
-        stock_ticker: '008930.KS',
-        peer_ticker: '000100.KS',
-        benchmark_ticker: '^KS11',
-        forex_pairs: ['KRWUSD', 'USDKRW'],
-        local_currency: 'KRW',
-        target_currency: 'USD',
-      },
-      '068270.KS': {
-        stock_ticker: '068270.KS',
-        peer_ticker: '207940.KS',
-        benchmark_ticker: '^KS11',
-        forex_pairs: ['KRWUSD', 'USDKRW'],
-        local_currency: 'KRW',
-        target_currency: 'USD',
-      },
-      '032350.KS': {
-        stock_ticker: '032350.KS',
-        peer_ticker: '114090.KS',
-        benchmark_ticker: '^KS11',
-        forex_pairs: ['KRWUSD', 'USDKRW'],
-        local_currency: 'KRW',
-        target_currency: 'USD',
-      },
-      '5216.T': {
-        stock_ticker: '5216.T',
-        peer_ticker: '5214.T',
-        benchmark_ticker: '^N225',
-        forex_pairs: ['JPYUSD', 'USDJPY'],
-        local_currency: 'JPY',
-        target_currency: 'USD',
-      },
-      '6098.T': {
-        stock_ticker: '6098.T',
-        peer_ticker: '2181.T',
-        benchmark_ticker: '^N225',
-        forex_pairs: ['JPYUSD', 'USDJPY'],
-        local_currency: 'JPY',
-        target_currency: 'USD',
-      },
-      'CS.ST': {
-        stock_ticker: 'CS.ST',
-        peer_ticker: 'COIN',
-        benchmark_ticker: '^SSMI',
-        forex_pairs: ['SEKUSD', 'USDSEK'],
-        local_currency: 'SEK',
-        target_currency: 'USD',
-      },
-      'NB2.DE': {
-        stock_ticker: 'NB2.DE',
-        peer_ticker: 'EQIX',
-        benchmark_ticker: '^GDAXI',
-        forex_pairs: ['EURUSD', 'USDEUR'],
-        local_currency: 'EUR',
-        target_currency: 'USD',
-      },
-    };
+    '0853.HK': {
+      stock_ticker: '0853.HK',
+      peer_ticker: 'MDT',
+      benchmark_ticker: '^HSI',
+      forex_pairs: ['HKDUSD', 'USDHKD'],
+      local_currency: 'HKD',
+      target_currency: 'USD',
+    },
+    '6887.HK': {
+      stock_ticker: '6887.HK',
+      peer_ticker: '1093.HK',
+      benchmark_ticker: '^HSI',
+      forex_pairs: ['HKDUSD', 'USDHKD'],
+      local_currency: 'HKD',
+      target_currency: 'USD',
+    },
+    '9618.HK': {
+      stock_ticker: '9618.HK',
+      peer_ticker: '3690.HK',
+      benchmark_ticker: '^HSI',
+      forex_pairs: ['HKDUSD', 'USDHKD'],
+      local_currency: 'HKD',
+      target_currency: 'USD',
+    },
+    '008930.KS': {
+      stock_ticker: '008930.KS',
+      peer_ticker: '000100.KS',
+      benchmark_ticker: '^KS11',
+      forex_pairs: ['KRWUSD', 'USDKRW'],
+      local_currency: 'KRW',
+      target_currency: 'USD',
+    },
+    '068270.KS': {
+      stock_ticker: '068270.KS',
+      peer_ticker: '207940.KS',
+      benchmark_ticker: '^KS11',
+      forex_pairs: ['KRWUSD', 'USDKRW'],
+      local_currency: 'KRW',
+      target_currency: 'USD',
+    },
+    '032350.KS': {
+      stock_ticker: '032350.KS',
+      peer_ticker: '114090.KS',
+      benchmark_ticker: '^KS11',
+      forex_pairs: ['KRWUSD', 'USDKRW'],
+      local_currency: 'KRW',
+      target_currency: 'USD',
+    },
+    '5216.T': {
+      stock_ticker: '5216.T',
+      peer_ticker: '5214.T',
+      benchmark_ticker: '^N225',
+      forex_pairs: ['JPYUSD', 'USDJPY'],
+      local_currency: 'JPY',
+      target_currency: 'USD',
+    },
+    '6098.T': {
+      stock_ticker: '6098.T',
+      peer_ticker: '2181.T',
+      benchmark_ticker: '^N225',
+      forex_pairs: ['JPYUSD', 'USDJPY'],
+      local_currency: 'JPY',
+      target_currency: 'USD',
+    },
+    'CS.ST': {
+      stock_ticker: 'CS.ST',
+      peer_ticker: 'COIN',
+      benchmark_ticker: '^SSMI',
+      forex_pairs: ['SEKUSD', 'USDSEK'],
+      local_currency: 'SEK',
+      target_currency: 'USD',
+    },
+    'NB2.DE': {
+      stock_ticker: 'NB2.DE',
+      peer_ticker: 'EQIX',
+      benchmark_ticker: '^GDAXI',
+      forex_pairs: ['EURUSD', 'USDEUR'],
+      local_currency: 'EUR',
+      target_currency: 'USD',
+    },
+  };
 
   private checkStockId(stockId: number) {
     if (!stockId) {
@@ -146,28 +160,24 @@ export class InsightsService {
     }
   }
 
-  async getStocksIndicators(
-    stockId: number
-  ): Promise<StocksIndicators[]> {
+  async getStocksIndicators(stockId: number): Promise<StocksIndicators[]> {
     this.checkStockId(stockId);
 
     const indicatorsData = await this.queryEngine
       .executeSql<StocksIndicators>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INDICATORS
-      )} WHERE stock_id = ${stockId} ORDER BY indicator_name, recorded_at DESC`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INDICATORS
+    )} WHERE stock_id = ${stockId} ORDER BY indicator_name, recorded_at DESC`;
 
     return indicatorsData.rows;
   }
 
-  async getInstrumentPrices(
-    instrumentId: number
-  ): Promise<InstrumentPrices[]> {
+  async getInstrumentPrices(instrumentId: number): Promise<InstrumentPrices[]> {
     this.checkInstrumentId(instrumentId);
 
     const instrumentPricesData = await this.queryEngine
       .executeSql<InstrumentPrices>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_PRICES
-      )} WHERE instrument_id = ${instrumentId} ORDER BY price_date DESC`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_PRICES
+    )} WHERE instrument_id = ${instrumentId} ORDER BY price_date DESC`;
 
     return instrumentPricesData.rows;
   }
@@ -175,34 +185,37 @@ export class InsightsService {
   async getForexRates(): Promise<ForexRates[]> {
     const forexRatesData = await this.queryEngine
       .executeSql<ForexRates>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_FOREX_RATES
-      )} ORDER BY rate_date DESC, source_currency, target_currency`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_FOREX_RATES
+    )} ORDER BY rate_date DESC, source_currency, target_currency`;
 
     return forexRatesData.rows;
   }
 
-  async getBenchmarkHistory(
-    benchmarkId: number
-  ): Promise<BenchmarkHistory[]> {
+  async getBenchmarkHistory(benchmarkId: number): Promise<BenchmarkHistory[]> {
     this.checkBenchmarkId(benchmarkId);
 
     const benchmarkHistoryData = await this.queryEngine
       .executeSql<BenchmarkHistory>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_BENCHMARK_HISTORY
-      )} WHERE benchmark_id = ${benchmarkId} ORDER BY valuation_date DESC`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_BENCHMARK_HISTORY
+    )} WHERE benchmark_id = ${benchmarkId} ORDER BY valuation_date DESC`;
 
     return benchmarkHistoryData.rows;
   }
 
-  async getInstrumentCorrelationMatrixLatest(ticker?: string): Promise<InstrumentCorrelationMatrixLatest[]> {
+  async getInstrumentCorrelationMatrixLatest(
+    ticker?: string
+  ): Promise<InstrumentCorrelationMatrixLatest[]> {
     const whereClause = ticker
-      ? sql`WHERE entity_a LIKE ${ticker + '%'} AND entity_b LIKE ${ticker + '%'}`
+      ? sql`WHERE entity_a LIKE ${ticker + '%'} AND entity_b LIKE ${
+          ticker + '%'
+        }`
       : sql``;
 
     const correlationMatrixData = await this.queryEngine
       .executeSql<InstrumentCorrelationMatrixLatest>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_CORRELATION_MATRIX_LATEST
-      )} ${whereClause} ORDER BY entity_a, entity_b, calculated_at DESC`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+        .VW_INSTRUMENT_CORRELATION_MATRIX_LATEST
+    )} ${whereClause} ORDER BY entity_a, entity_b, calculated_at DESC`;
 
     return correlationMatrixData.rows;
   }
@@ -214,8 +227,8 @@ export class InsightsService {
 
     const stockVsBenchmarkVolatilityData = await this.queryEngine
       .executeSql<StockVsBenchmarkVolatility>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_VS_BENCHMARK_VOLATILITY
-      )} WHERE stock_id = ${stockId} ORDER BY period, benchmark_symbol`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_VS_BENCHMARK_VOLATILITY
+    )} WHERE stock_id = ${stockId} ORDER BY period, benchmark_symbol`;
 
     return stockVsBenchmarkVolatilityData.rows;
   }
@@ -227,8 +240,8 @@ export class InsightsService {
 
     const stocksUpcomingEventsData = await this.queryEngine
       .executeSql<StocksUpcomingEvents>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_UPCOMING_EVENTS
-      )} WHERE stock_id = ${stockId} ORDER BY expected_event_time ASC, event_type`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_UPCOMING_EVENTS
+    )} WHERE stock_id = ${stockId} ORDER BY expected_event_time ASC, event_type`;
 
     return stocksUpcomingEventsData.rows;
   }
@@ -240,8 +253,8 @@ export class InsightsService {
 
     const stocksDriverAnalysisData = await this.queryEngine
       .executeSql<StocksDriverAnalysis>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DRIVER_ANALYSIS
-      )} WHERE stock_id = ${stockId} ORDER BY impact_score DESC, analyzed_date DESC, driver_name`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DRIVER_ANALYSIS
+    )} WHERE stock_id = ${stockId} ORDER BY impact_score DESC, analyzed_date DESC, driver_name`;
 
     return stocksDriverAnalysisData.rows;
   }
@@ -253,36 +266,32 @@ export class InsightsService {
 
     const stocksInsightsAiSummaryData = await this.queryEngine
       .executeSql<StocksInsightsAiSummary>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INSIGHTS_AI_SUMMARY
-      )} WHERE stock_id = ${stockId} ORDER BY generated_at DESC LIMIT 1`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_INSIGHTS_AI_SUMMARY
+    )} WHERE stock_id = ${stockId} ORDER BY generated_at DESC LIMIT 1`;
 
     return stocksInsightsAiSummaryData.rows[0] || null;
   }
 
-  async getStocksDetails(
-    ticker: string
-  ): Promise<StocksDetails | null> {
+  async getStocksDetails(ticker: string): Promise<StocksDetails | null> {
     if (!ticker || ticker.trim() === '') {
       throw new BadRequestException('Ticker is required');
     }
 
     const stocksDetailsData = await this.queryEngine
       .executeSql<StocksDetails>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-      )} WHERE ticker LIKE ${'%' + ticker} LIMIT 1`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} WHERE ticker LIKE ${'%' + ticker} LIMIT 1`;
 
     return stocksDetailsData.rows[0] || null;
   }
 
-  async getStocksEvents(
-    stockId: number
-  ): Promise<StocksEvents[]> {
+  async getStocksEvents(stockId: number): Promise<StocksEvents[]> {
     this.checkStockId(stockId);
 
     const stocksEventsData = await this.queryEngine
       .executeSql<StocksEvents>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EVENTS
-      )} WHERE stock_id = ${stockId} ORDER BY event_time DESC, created_at DESC`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_EVENTS
+    )} WHERE stock_id = ${stockId} ORDER BY event_time DESC, created_at DESC`;
 
     return stocksEventsData.rows;
   }
@@ -290,9 +299,7 @@ export class InsightsService {
   /**
    * Returns chart metadata (peer, benchmark, forex) for a ticker.
    */
-  getStockChartMetadata(
-    ticker: string
-  ): {
+  getStockChartMetadata(ticker: string): {
     stock_ticker: string;
     peer_ticker: string;
     benchmark_ticker: string;
@@ -303,8 +310,7 @@ export class InsightsService {
     if (!ticker || ticker.trim() === '') {
       throw new BadRequestException('Ticker is required');
     }
-    const metadata =
-      this.chartMetadataByTicker[ticker.toUpperCase()] || null;
+    const metadata = this.chartMetadataByTicker[ticker.toUpperCase()] || null;
     return metadata;
   }
 
@@ -317,8 +323,9 @@ export class InsightsService {
       throw new BadRequestException('symbols query param is required');
     }
 
-    const apiKey = process.env.INTRADAY_1MIN_API || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
-    const baseUrl1Min = process.env.INTRADAY_1MIN_URL || 'https://financialmodelingprep.com/stable/historical-chart/1min';
+    const baseUrl1Min =
+      process.env.INTRADAY_1MIN_URL ||
+      'https://financialmodelingprep.com/stable/historical-chart/1min';
     const symbols = symbolsParam
       .split(',')
       .map((s) => s.trim())
@@ -339,6 +346,7 @@ export class InsightsService {
       }
 
       // 2. Standard FMP
+      const apiKey = this.requireEnv('INTRADAY_1MIN_API');
       const url = baseUrl1Min;
 
       // Calculate date range for the last 48 hours to optimize fetch size
@@ -348,7 +356,7 @@ export class InsightsService {
       const to = now.toISOString().split('T')[0];
       const from = twoDaysAgo.toISOString().split('T')[0];
 
-      let params: any = {
+      const params: any = {
         symbol,
         apikey: apiKey,
         from,
@@ -376,13 +384,16 @@ export class InsightsService {
       } catch (error) {
         return {
           symbol,
-          data: []
+          data: [],
         };
       }
     });
 
     const results = await Promise.all(requests);
-    return results.reduce((acc, curr) => ({ ...acc, [curr.symbol]: curr.data }), {});
+    return results.reduce(
+      (acc, curr) => ({ ...acc, [curr.symbol]: curr.data }),
+      {}
+    );
   }
 
   /**
@@ -392,7 +403,7 @@ export class InsightsService {
     if (!this.baseUrl) return [];
 
     const response = await axios.get(`${this.baseUrl}/intraday/${symbol}`, {
-      params: { interval: '1m', range_period: '1d' }
+      params: { interval: '1m', range_period: '1d' },
     });
 
     if (!response.data || !response.data.data_points) return [];
@@ -403,7 +414,7 @@ export class InsightsService {
       low: p.low,
       high: p.high,
       close: p.close,
-      volume: p.volume
+      volume: p.volume,
     }));
   }
 
@@ -418,23 +429,21 @@ export class InsightsService {
     const cutoffDate =
       days && days > 0
         ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
-          .toISOString()
-          .split('T')[0]
+            .toISOString()
+            .split('T')[0]
         : null;
 
-    // Build conditions
-    const conditions = [`stock_id = ${stockId}`];
+    const conditions = [sql`stock_id = ${stockId}`];
     if (cutoffDate) {
-      conditions.push(`price_date >= DATE '${cutoffDate}'`);
+      conditions.push(sql`price_date >= ${cutoffDate}::date`);
     }
-    const whereClause = conditions.join(' AND ');
+    const whereClause = sql.join(conditions, sql` AND `);
 
-    // Execute using proper tagged template syntax
     const result = await this.queryEngine.executeSql<StocksPriceDataHistory>`
       SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
-    )} 
-      WHERE ${sql.raw(whereClause)} 
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
+      )} 
+      WHERE ${whereClause} 
       ORDER BY price_date ASC
     `;
 
@@ -496,8 +505,9 @@ export class InsightsService {
       throw new BadRequestException('symbols query param is required');
     }
 
-    const apiKey = process.env.INTRADAY_HISTORICAL_API || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
-    const baseUrlHistorical = process.env.INTRADAY_HISTORICAL_URL || 'https://financialmodelingprep.com/stable/historical-price-eod/full';
+    const baseUrlHistorical =
+      process.env.INTRADAY_HISTORICAL_URL ||
+      'https://financialmodelingprep.com/stable/historical-price-eod/full';
     const allSymbols = symbolsParam
       .split(',')
       .map((s) => s.trim())
@@ -514,6 +524,7 @@ export class InsightsService {
 
     // 1. Fetch External
     if (externalSymbols.length > 0) {
+      const apiKey = this.requireEnv('INTRADAY_HISTORICAL_API');
       const cutoff =
         days && days > 0
           ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
@@ -532,9 +543,9 @@ export class InsightsService {
           const data = Array.isArray(response.data) ? response.data : [];
           const filtered = cutoff
             ? data.filter((row: { date?: string }) => {
-              const date = row?.date ? new Date(row.date) : null;
-              return date && !Number.isNaN(date.getTime()) && date >= cutoff;
-            })
+                const date = row?.date ? new Date(row.date) : null;
+                return date && !Number.isNaN(date.getTime()) && date >= cutoff;
+              })
             : data;
 
           return {
@@ -557,7 +568,7 @@ export class InsightsService {
       try {
         const [internalData, latestIntraday] = await Promise.all([
           this.getInternalStockHistory(INTERNAL_STOCK_ID, days),
-          this.getInternalIntradayData(INTERNAL_TICKER).catch(() => [])
+          this.getInternalIntradayData(INTERNAL_TICKER).catch(() => []),
         ]);
 
         // Append the latest intraday point as "today" if it exists
@@ -565,7 +576,10 @@ export class InsightsService {
         if (latestIntraday.length > 0) {
           const latest = latestIntraday[latestIntraday.length - 1];
           // Check if latest date is already in internalData to avoid duplication
-          const lastHistoryDate = mappedData.length > 0 ? mappedData[mappedData.length - 1].date : null;
+          const lastHistoryDate =
+            mappedData.length > 0
+              ? mappedData[mappedData.length - 1].date
+              : null;
           const todayDate = latest.date.split(' ')[0]; // E.g., "2025-12-30"
 
           if (todayDate !== lastHistoryDate) {
@@ -591,7 +605,7 @@ export class InsightsService {
               unadjustedVolume: latest.volume,
               change: change,
               changePercent: changePercent,
-              label: todayDate
+              label: todayDate,
             });
           }
         }
@@ -621,27 +635,21 @@ export class InsightsService {
 
     const stocksPriceVolatilityData = await this.queryEngine
       .executeSql<StocksPriceVolatility>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_STOCKS_PRICE_VOLATILITY
-      )
-      } ${whereClause} ORDER BY calc_date DESC, period`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_STOCKS_PRICE_VOLATILITY
+    )} ${whereClause} ORDER BY calc_date DESC, period`;
     return stocksPriceVolatilityData.rows;
   }
 
-  async getInstrumentPriceVolatility(
-    instrumentId: number,
-    period?: string
-  ) {
+  async getInstrumentPriceVolatility(instrumentId: number, period?: string) {
     this.checkInstrumentId(instrumentId);
 
     const whereClause = period
       ? sql`WHERE instrument_id = ${instrumentId} AND period = ${period} `
       : sql`WHERE instrument_id = ${instrumentId} `;
 
-    const result = await this.queryEngine
-      .executeSql`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_INSTRUMENT_PRICE_VOLATILITY
-      )
-      } ${whereClause} ORDER BY calc_date DESC, period`;
+    const result = await this.queryEngine.executeSql`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_INSTRUMENT_PRICE_VOLATILITY
+    )} ${whereClause} ORDER BY calc_date DESC, period`;
 
     return result.rows;
   }
@@ -655,16 +663,16 @@ export class InsightsService {
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
         SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-      )} 
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+        )} 
         WHERE stock_id = ${stockId} AND alert_type != 'NEWS' 
         ORDER BY alert_date DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
       this.queryEngine.executeSql<{ count: string }>`
         SELECT COUNT(*) as count FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-      )} 
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+        )} 
         WHERE stock_id = ${stockId} AND alert_type != 'NEWS'
       `,
     ]);
@@ -694,16 +702,16 @@ export class InsightsService {
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<PortfolioStocksMarketNews>`
         SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-      )} 
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
+        )} 
         WHERE stock_id = ${stockId} 
         ORDER BY published_date DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
       this.queryEngine.executeSql<{ count: string }>`
         SELECT COUNT(*) as count FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-      )} 
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
+        )} 
         WHERE stock_id = ${stockId}
       `,
     ]);
@@ -735,7 +743,7 @@ export class InsightsService {
       throw new BadRequestException('symbol query param is required');
     }
 
-    const apiKey = process.env.INTRADAY_1MIN_API || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
+    const apiKey = this.requireEnv('INTRADAY_1MIN_API');
     // Base URL for technical indicators
     const url = `https://financialmodelingprep.com/stable/technical-indicators/rsi`;
 
@@ -757,7 +765,9 @@ export class InsightsService {
   async getAfterMarketData(stockId: number) {
     this.checkStockId(stockId);
 
-    const baseUrl = process.env.AFTER_MARKET_STOCK_PRICE_URL || 'https://chere-tartish-narratively.ngrok-free.dev';
+    const baseUrl =
+      process.env.AFTER_MARKET_STOCK_PRICE_URL ||
+      'https://chere-tartish-narratively.ngrok-free.dev';
     const url = `${baseUrl}/after-market/${stockId}`;
 
     try {
@@ -765,9 +775,11 @@ export class InsightsService {
       // Extract the data array from the nested response structure
       return response.data?.data || [];
     } catch (error) {
-      console.error(`Error fetching after-market data for stock ${stockId}:`, error);
+      console.error(
+        `Error fetching after-market data for stock ${stockId}:`,
+        error
+      );
       return [];
     }
   }
 }
-

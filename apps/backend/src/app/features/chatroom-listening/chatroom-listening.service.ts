@@ -43,28 +43,27 @@ export class ChatroomListeningService {
       throw new BadRequestException('Stock ID is required');
     }
 
-    // Build WHERE conditions dynamically
-    const conditions: string[] = [`stock_id = ${stockId}`];
+    const conditions = [sql`stock_id = ${stockId}`];
 
     if (startDate) {
-      conditions.push(`analyzed_at >= TIMESTAMP '${startDate}'`);
+      conditions.push(sql`analyzed_at >= ${startDate}::timestamp`);
     }
 
     if (endDate) {
-      conditions.push(`analyzed_at <= TIMESTAMP '${endDate}'`);
+      conditions.push(sql`analyzed_at <= ${endDate}::timestamp`);
     }
 
     if (sentimentLabel && sentimentLabel !== 'all') {
-      conditions.push(`sentiment_label = '${sentimentLabel}'`);
+      conditions.push(sql`sentiment_label = ${sentimentLabel}`);
     }
 
-    const whereClause = conditions.join(' AND ');
+    const whereClause = sql.join(conditions, sql` AND `);
 
     const sentimentAnalysis = await this.queryEngine
       .executeSql<StocksSentimentAnalysis>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_SENTIMENT_ANALYSIS
       )} 
-      WHERE ${sql.raw(whereClause)} 
+      WHERE ${whereClause} 
       ORDER BY analyzed_at`;
 
     return sentimentAnalysis.rows;
@@ -79,31 +78,30 @@ export class ChatroomListeningService {
       throw new BadRequestException('Stock ID is required');
     }
 
-    // Build WHERE conditions dynamically
-    const conditions: string[] = [`stock_id = ${stockId}`];
+    const conditions = [sql`stock_id = ${stockId}`];
 
     if (startDate) {
-      conditions.push(`captured_at >= TIMESTAMP '${startDate}'`);
+      conditions.push(sql`captured_at >= ${startDate}::timestamp`);
     }
 
     if (endDate) {
-      conditions.push(`captured_at <= TIMESTAMP '${endDate}'`);
+      conditions.push(sql`captured_at <= ${endDate}::timestamp`);
     }
 
     // If no date filters provided, default to last 60 days for performance optimization
     if (!startDate && !endDate) {
       conditions.push(
-        `captured_at >= CURRENT_DATE - INTERVAL '180 days'`
+        sql`captured_at >= CURRENT_DATE - INTERVAL '180 days'`
       );
     }
 
-    const whereClause = conditions.join(' AND ');
+    const whereClause = sql.join(conditions, sql` AND `);
 
     const priceData = await this.queryEngine
       .executeSql<StocksPriceDataHistory>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
       )} 
-      WHERE ${sql.raw(whereClause)} 
+      WHERE ${whereClause} 
       ORDER BY captured_at`;
 
     return priceData.rows;
@@ -375,29 +373,28 @@ export class ChatroomListeningService {
       throw new BadRequestException('Stock ID is required');
     }
 
-    // Build WHERE conditions dynamically
-    const conditions: string[] = [`stock_id = ${stockId}`];
+    const conditions = [sql`stock_id = ${stockId}`];
 
     if (startDate) {
-      conditions.push(`analyzed_at >= TIMESTAMP '${startDate}'`);
+      conditions.push(sql`analyzed_at >= ${startDate}::timestamp`);
     }
 
     if (endDate) {
-      conditions.push(`analyzed_at <= TIMESTAMP '${endDate}'`);
+      conditions.push(sql`analyzed_at <= ${endDate}::timestamp`);
     }
 
     // Default to last 60 days if no date filters are provided
     if (!startDate && !endDate) {
-      conditions.push(`analyzed_at >= CURRENT_DATE - INTERVAL '60 days'`);
+      conditions.push(sql`analyzed_at >= CURRENT_DATE - INTERVAL '60 days'`);
     }
 
-    const whereClause = conditions.join(' AND ');
+    const whereClause = sql.join(conditions, sql` AND `);
 
     const chatSentiments = await this.queryEngine
       .executeSql<ChatroomStocksChatSentiments>`SELECT * FROM ${sql.raw(
         'semantic_db.vw_chatroom_stocks_chat_sentiments'
       )} 
-      WHERE ${sql.raw(whereClause)} 
+      WHERE ${whereClause} 
       ORDER BY analyzed_at DESC`;
 
     return chatSentiments.rows;
