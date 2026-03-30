@@ -6,58 +6,86 @@
 import { Logger } from '@nestjs/common';
 import helmet from 'helmet';
 import { NestFactory } from '@nestjs/core';
+import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app/app.module';
+
+function parseCorsAllowedOrigins(): string[] {
+  const raw = process.env.CORS_ALLOWED_ORIGINS?.trim();
+  if (!raw) {
+    throw new Error(
+      'CORS_ALLOWED_ORIGINS must be set to a comma-separated list of origins (e.g. https://app.example.com,http://localhost:3000)'
+    );
+  }
+  return raw
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+}
+
+/** Deny powerful browser features by default (API JSON responses). */
+const PERMISSIONS_POLICY =
+  'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=(), interest-cohort=(), browsing-topics=()';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const corsAllowedOrigins = parseCorsAllowedOrigins();
+  const isProduction = process.env.NODE_ENV === 'production';
+  const hstsEnabled = isProduction || process.env.ENABLE_HSTS === 'true';
+
   app.enableCors({
-    origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    origin: (
+      requestOrigin: string,
+      callback: (arg0: null, arg1: boolean) => void
+    ) => {
+      if (!requestOrigin) {
+        callback(null, true);
+        return;
+      }
+      callback(null, corsAllowedOrigins.includes(requestOrigin));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
   });
 
   app.use(
     helmet({
-      // The "Guest List" Guard: Only allows things from trusted places.
-      // We keep it simple: only load things from our own server ('self').
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
+          baseUri: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'"],
           imgSrc: ["'self'"],
           fontSrc: ["'self'"],
-          objectSrc: ["'none'"], // Prevents insecure plugins like Flash.
-          upgradeInsecureRequests: [], // Tells browsers to prefer HTTPS.
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          scriptSrcAttr: ["'none'"],
+          frameAncestors: ["'none'"],
+          upgradeInsecureRequests: isProduction ? [] : null,
         },
       },
-      // The "Pop-up Window" Guard: Protects your site from malicious pop-ups.
       crossOriginOpenerPolicy: { policy: 'same-origin' },
-      // The "No TV Screens of My House" Guard: Stops other sites from embedding your app.
       crossOriginEmbedderPolicy: { policy: 'require-corp' },
-      // The "Don't Touch My Stuff" Guard: Stops other sites from using your images/files directly.
       crossOriginResourcePolicy: { policy: 'same-origin' },
-      // The "Privacy" Guard: Hides where the user came from when they click a link.
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
-      // The "Always Use the Secret Tunnel" Guard.
-      // Good for production with HTTPS, but can be tricky on localhost.
-      strictTransportSecurity:
-        process.env.NODE_ENV === 'production'
-          ? {
-            maxAge: 31536000, // 1 year in seconds
+      strictTransportSecurity: hstsEnabled
+        ? {
+            maxAge: 31536000,
             includeSubDomains: true,
             preload: true,
           }
-          : undefined,
-      // The "No Copying My House" Guard: Prevents clickjacking.
+        : false,
       xFrameOptions: { action: 'deny' },
-      // The "No Guessing Games" Guard: Stops the browser from guessing file types.
-      xContentTypeOptions: true, // No options needed, just enabling it is enough.
-      // The "Stop Thinking Ahead" Guard: Stops the browser from pre-loading links.
+      xContentTypeOptions: true,
       xDnsPrefetchControl: { allow: false },
     })
   );
+
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
+    next();
+  });
   // app.setGlobalPrefix('api');
   const port = process.env.PORT || 8080;
   await app.listen(port);

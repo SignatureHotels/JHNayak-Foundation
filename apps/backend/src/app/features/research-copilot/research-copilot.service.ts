@@ -86,22 +86,22 @@ export class ResearchCopilotService {
         const defaultLimit = limit || 500;
         const defaultOffset = offset || 0;
 
-        let query = `SELECT * FROM semantic_db.vw_stock_copilot_chat_history WHERE stock_id = ${stockId}`;
-
-        // Add user filter if provided (Case-insensitive)
+        const conditions = [sql`stock_id = ${stockId}`];
         if (username) {
-            query += ` AND LOWER(user_id) = LOWER('${username}')`;
+            conditions.push(sql`LOWER(user_id) = LOWER(${username})`);
         }
-
-        // Add session filter if provided
         if (sessionId) {
-            query += ` AND session_id = '${sessionId}'`;
+            conditions.push(sql`session_id = ${sessionId}`);
         }
-
-        query += ` ORDER BY message_time DESC LIMIT ${defaultLimit} OFFSET ${defaultOffset}`;
+        const whereClause = sql.join(conditions, sql` AND `);
 
         const result = await this.queryEngine
-            .executeSql<import('@ef-workspace/shared-utility').StockCopilotChatHistory>`${sql.raw(query)}`;
+            .executeSql<import('@ef-workspace/shared-utility').StockCopilotChatHistory>`
+            SELECT * FROM ${sql.raw('semantic_db.vw_stock_copilot_chat_history')}
+            WHERE ${whereClause}
+            ORDER BY message_time DESC
+            LIMIT ${defaultLimit} OFFSET ${defaultOffset}
+        `;
 
         return result.rows;
     }
@@ -117,22 +117,22 @@ export class ResearchCopilotService {
         const defaultLimit = limit || 500;
         const defaultOffset = offset || 0;
 
-        let query = `SELECT * FROM semantic_db.vw_portfolio_copilot_chat_history WHERE 1=1`;
-
-        // Add user filter if provided (Case-insensitive)
+        const conditions = [sql`1=1`];
         if (username) {
-            query += ` AND LOWER(user_id) = LOWER('${username}')`;
+            conditions.push(sql`LOWER(user_id) = LOWER(${username})`);
         }
-
-        // Add session filter if provided
         if (sessionId) {
-            query += ` AND session_id = '${sessionId}'`;
+            conditions.push(sql`session_id = ${sessionId}`);
         }
-
-        query += ` ORDER BY message_time DESC LIMIT ${defaultLimit} OFFSET ${defaultOffset}`;
+        const whereClause = sql.join(conditions, sql` AND `);
 
         const result = await this.queryEngine
-            .executeSql<import('@ef-workspace/shared-utility').PortfolioCopilotChatHistory>`${sql.raw(query)}`;
+            .executeSql<import('@ef-workspace/shared-utility').PortfolioCopilotChatHistory>`
+            SELECT * FROM ${sql.raw('semantic_db.vw_portfolio_copilot_chat_history')}
+            WHERE ${whereClause}
+            ORDER BY message_time DESC
+            LIMIT ${defaultLimit} OFFSET ${defaultOffset}
+        `;
 
         return result.rows;
     }

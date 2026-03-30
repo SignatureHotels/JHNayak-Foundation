@@ -177,17 +177,17 @@ const PortfolioPage = () => {
       <Grid container spacing={2} sx={styles.firstGridContainer}>
         <Grid size={{ xs: 12, md: 8, lg: 6, xl: 6 }} sx={styles.gridItemSmall}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <News />
+            <News viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} sx={styles.gridItemSmall}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <UpcomingEarnings />
+            <UpcomingEarnings viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} sx={styles.gridItemSmall}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <Alerts />
+            <Alerts viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
           </Suspense>
         </Grid>
       </Grid>
@@ -195,12 +195,15 @@ const PortfolioPage = () => {
       <Grid container spacing={2} sx={styles.secondGridContainer}>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <SectorAllocation />
+            <SectorAllocation              viewMode={viewMode}
+              portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0}
+              activeCountry={activeCountry}
+ />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <PortfolioValue />
+            <PortfolioValue viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
           </Suspense>
         </Grid>
       </Grid>

@@ -181,6 +181,66 @@ export const getUserStocksDetails = async (
   return response.data;
 };
 
+export const getUserNews = async (
+  apiClient: AxiosInstance,
+  country?: string,
+  limit?: number,
+  offset?: number
+): Promise<PortfolioStocksMarketNewsPaginated> => {
+  const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
+    '/portfolio/user-news',
+    { params: { country, limit, offset } }
+  );
+  return response.data;
+};
+
+export const getUserAlerts = async (
+  apiClient: AxiosInstance,
+  country?: string,
+  limit?: number,
+  offset?: number
+): Promise<PortfolioStocksMarketAlertsPaginated> => {
+  const response = await apiClient.get<PortfolioStocksMarketAlertsPaginated>(
+    '/portfolio/user-alerts',
+    { params: { country, limit, offset } }
+  );
+  return response.data;
+};
+
+export const getUserUpcomingEarnings = async (
+  apiClient: AxiosInstance,
+  country?: string
+): Promise<PortfolioStocksUpcomingEarnings[]> => {
+  const response = await apiClient.get<PortfolioStocksUpcomingEarnings[]>(
+    '/portfolio/user-upcoming-earnings',
+    { params: { country } }
+  );
+  return response.data;
+};
+
+export const getUserSectorWiseAllocation = async (
+  apiClient: AxiosInstance,
+  country?: string
+): Promise<PortfolioSectorWiseStocksAllocation[]> => {
+  const response = await apiClient.get<PortfolioSectorWiseStocksAllocation[]>(
+    '/portfolio/user-sector-wise-allocation',
+    { params: { country } }
+  );
+  return response.data;
+};
+
+export const getUserBenchmarkDrawdownValueTrend = async (
+  apiClient: AxiosInstance,
+  country?: string,
+  days = 90
+): Promise<PortfolioBenchmarkDrawdownValueTrend[]> => {
+  const response = await apiClient.get<PortfolioBenchmarkDrawdownValueTrend[]>(
+    '/portfolio/user-benchmark-drawdown-trend',
+    { params: { country, days } }
+  );
+  return response.data;
+};
+
 export const getStocksMetricsDetails = async (
   apiClient: AxiosInstance,
   stockId: number

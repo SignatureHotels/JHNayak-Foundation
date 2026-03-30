@@ -9,13 +9,25 @@ import { useMemo } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
 import { PortfolioStocksUpcomingEarnings } from '@ef-workspace/shared-utility';
 
-const UpcomingEarnings = () => {
+import { useUserUpcomingEarnings } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+
+interface UpcomingEarningsProps {
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
+}
+
+const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry }: UpcomingEarningsProps) => {
   const styles = useUpcomingEarningsStyles();
+  
+  const portfolioEarningsQuery = usePortfolioUpcomingEarnings(portfolioId);
+  const userEarningsQuery = useUserUpcomingEarnings(activeCountry);
+
   const {
     data: portfolioUpcomingEarnings,
     isLoading,
     error,
-  } = usePortfolioUpcomingEarnings(1);
+  } = viewMode === 'portfolio' ? portfolioEarningsQuery : userEarningsQuery;
 
   // Filter out past dates, deduplicate, and sort by date using API data directly
   const sortedEarnings = useMemo<PortfolioStocksUpcomingEarnings[]>(() => {
@@ -75,7 +87,7 @@ const UpcomingEarnings = () => {
     );
   }
 
-  if (error) {
+  if (error || (!isLoading && sortedEarnings.length === 0)) {
     return (
       <CardLayout height="100%">
         <Box sx={styles.container}>
@@ -86,8 +98,8 @@ const UpcomingEarnings = () => {
             </Typography>
           </Stack>
           <Box sx={styles.errorContainer}>
-            <Typography variant="body2" color="error">
-              Failed to load upcoming earnings
+            <Typography variant="body2" color="textSecondary">
+              No upcoming earnings data present
             </Typography>
           </Box>
         </Box>

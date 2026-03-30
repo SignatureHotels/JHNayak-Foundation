@@ -1,29 +1,45 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { MailService } from './mail.service';
 import { MailController } from './mail.controller';
 
+function smtpFromConfig(config: ConfigService) {
+  const host = config.getOrThrow<string>('SMTP_HOST').trim();
+  const user = config.getOrThrow<string>('SMTP_USER').trim();
+  const pass = config.getOrThrow<string>('SMTP_PASS').trim();
+  if (!host || !user || !pass) {
+    throw new Error(
+      'SMTP_HOST, SMTP_USER, and SMTP_PASS must be set to non-empty values'
+    );
+  }
+  const port = parseInt(config.get<string>('SMTP_PORT')?.trim() || '587', 10);
+  return { host, user, pass, port };
+}
+
 @Module({
-    imports: [
-        MailerModule.forRootAsync({
-            useFactory: () => ({
-                transport: {
-                    host: process.env.SMTP_HOST || 'smtp.example.com',
-                    port: parseInt(process.env.SMTP_PORT || '587'),
-                    secure: false, // true for 465, false for other ports
-                    auth: {
-                        user: process.env.SMTP_USER || 'user',
-                        pass: process.env.SMTP_PASS || 'pass',
-                    },
-                },
-                defaults: {
-                    from: '"Argus AI" <no-reply@equitiesfirst.com>',
-                },
-            }),
-        }),
-    ],
-    controllers: [MailController],
-    providers: [MailService],
-    exports: [MailService],
+  imports: [
+    MailerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const { host, user, pass, port } = smtpFromConfig(config);
+        return {
+          transport: {
+            host,
+            port,
+            secure: port === 465,
+            auth: { user, pass },
+          },
+          defaults: {
+            from: '"Argus AI" <no-reply@equitiesfirst.com>',
+          },
+        };
+      },
+    }),
+  ],
+  controllers: [MailController],
+  providers: [MailService],
+  exports: [MailService],
 })
-export class MailModule { }
+export class MailModule {}

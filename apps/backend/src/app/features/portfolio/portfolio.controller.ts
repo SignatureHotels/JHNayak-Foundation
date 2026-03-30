@@ -109,10 +109,61 @@ export class PortfolioController {
   }
 
   @Get('user-stocks-details')
+  @LogMethod()
   async getPortfolioStocksDetailsUser(
     @Request() req: any
   ): Promise<PortfolioStocksDetails[]> {
     return this.portfolioService.getUserStocksDetails(req.user?.sub);
+  }
+
+  @Get('user-news')
+  @LogMethod()
+  async getUserPortfolioNews(
+    @Request() req: any,
+    @Query('country') country?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
+    return this.portfolioService.getUserPortfolioNews(req.user.sub, country, limit, offset);
+  }
+
+  @Get('user-alerts')
+  @LogMethod()
+  async getUserPortfolioAlerts(
+    @Request() req: any,
+    @Query('country') country?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
+    return this.portfolioService.getUserPortfolioAlerts(req.user.sub, country, limit, offset);
+  }
+
+  @Get('user-upcoming-earnings')
+  @LogMethod()
+  async getUserPortfolioUpcomingEarnings(
+    @Request() req: any,
+    @Query('country') country?: string
+  ): Promise<PortfolioStocksUpcomingEarnings[]> {
+    return this.portfolioService.getUserPortfolioUpcomingEarnings(req.user.sub, country);
+  }
+
+  @Get('user-sector-wise-allocation')
+  @LogMethod()
+  async getSectorWiseUserStocksAllocation(
+    @Request() req: any,
+    @Query('country') country?: string
+  ): Promise<PortfolioSectorWiseStocksAllocation[]> {
+    return this.portfolioService.getSectorWiseUserStocksAllocation(req.user.sub, country);
+  }
+
+  @Get('user-benchmark-drawdown-trend')
+  @LogMethod()
+  async getUserPortfolioBenchmarkDrawdownValueTrend(
+    @Request() req: any,
+    @Query('country') country?: string,
+    @Query('days') days?: number
+  ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
+    return this.portfolioService.getUserPortfolioBenchmarkDrawdownValueTrend(req.user.sub, country, days);
   }
 
   @Get('summary/:portfolioId')
