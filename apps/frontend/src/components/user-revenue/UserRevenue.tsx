@@ -83,29 +83,30 @@ const UserRevenue = () => {
 
     const summary = portfolioSummary[0];
 
-    // Format currency values
-    const formatCurrency = (value?: number | null) => {
-      if (!value) return '$0';
-      const absValue = Math.abs(value);
+    // Format currency values (API may send decimals as strings)
+    const formatCurrency = (value?: number | string | null) => {
+      const n = Number(value);
+      if (value == null || value === '' || Number.isNaN(n)) return '$0';
+      const absValue = Math.abs(n);
       if (absValue >= 1e9) {
-        return `$${(value / 1e9).toFixed(2)}B`;
+        return `$${(n / 1e9).toFixed(2)}B`;
       } else if (absValue >= 1e6) {
-        return `$${(value / 1e6).toFixed(1)}M`;
+        return `$${(n / 1e6).toFixed(1)}M`;
       } else if (absValue >= 1e3) {
-        return `$${(value / 1e3).toFixed(0)}K`;
+        return `$${(n / 1e3).toFixed(0)}K`;
       }
-      return `$${value.toFixed(0)}`;
+      return `$${n.toFixed(0)}`;
     };
 
     // Format percentage
-    const formatPercentage = (value?: number | null) => {
-      if (!value) return '0%';
-      const sign = value >= 0 ? '' : '';
-      return `${Math.abs(value).toFixed(0)}%${value >= 0 ? '↑' : '↓'}`;
+    const formatPercentage = (value?: number | string | null) => {
+      const n = Number(value);
+      if (value == null || value === '' || Number.isNaN(n)) return '0%';
+      return `${Math.abs(n).toFixed(0)}%${n >= 0 ? '↑' : '↓'}`;
     };
 
-    const dailyPL = summary.daily_profit_loss_usd ?? 0;
-    const totalReturnPct = summary.total_return_pct ?? 0;
+    const dailyPL = Number(summary.daily_profit_loss_usd ?? 0);
+    const totalReturnPct = Number(summary.total_return_pct ?? 0);
     const isPLPositive = dailyPL >= 0;
     const isRevenuePositive = totalReturnPct >= 0;
 
