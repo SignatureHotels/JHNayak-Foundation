@@ -69,7 +69,7 @@ jobs:
           eq-frontend=724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-frontend:latest \
           -n frontend
           
-          kubectl rollout restart deployment/eq-frontend-deployment -n frontend --timeout
+          kubectl rollout restart deployment/eq-frontend-deployment -n frontend 
           kubectl rollout status deployment/eq-frontend-deployment -n frontend --timeout=10m  
           
       - name: Deploy Backend
