@@ -72,7 +72,9 @@ const UserRevenue = () => {
   const { data: portfolioSummary, isLoading } = usePortfolioSummary(1);
 
   const metrics = useMemo(() => {
+    console.log('portfolioSummary', portfolioSummary);
     if (!portfolioSummary || portfolioSummary.length === 0) {
+      console.log('portfolioSummary is empty');
       return [
         { label: 'Total Value', value: '$0', change: undefined },
         { label: 'Daily P/L', value: '$0', change: '0%', isPositive: true },
@@ -83,43 +85,63 @@ const UserRevenue = () => {
 
     const summary = portfolioSummary[0];
 
+    console.log('summary', summary);
     /** API may send numbers as strings, or invalid/Infinity; toFixed throws on non-finite values. */
     const toFiniteNumber = (value: unknown): number | null => {
+      console.log('toFiniteNumber value', value);
       if (value == null || value === '') return null;
+      console.log('toFiniteNumber value is not null or empty');
       const n =
         typeof value === 'bigint'
           ? Number(value)
           : typeof value === 'number'
             ? value
             : Number(value);
+      console.log('toFiniteNumber n', n);
+      console.log('toFiniteNumber Number.isFinite(n)', Number.isFinite(n));
       return Number.isFinite(n) ? n : null;
     };
 
     // Format currency values (API may send decimals as strings)
     const formatCurrency = (value: unknown) => {
+      console.log('formatCurrency value', value);
       const n = toFiniteNumber(value);
+      console.log('formatCurrency n', n);
       if (n === null) return '$0';
       const absValue = Math.abs(n);
+      console.log('formatCurrency absValue', absValue);
       if (absValue >= 1e9) {
+        console.log('formatCurrency 1e9', (n / 1e9).toFixed(2));
         return `$${(n / 1e9).toFixed(2)}B`;
       } else if (absValue >= 1e6) {
+        console.log('formatCurrency 1e6', (n / 1e6).toFixed(1));
         return `$${(n / 1e6).toFixed(1)}M`;
       } else if (absValue >= 1e3) {
+        console.log('formatCurrency 1e3', (n / 1e3).toFixed(0));
         return `$${(n / 1e3).toFixed(0)}K`;
       }
+      console.log('formatCurrency n.toFixed(0)', n.toFixed(0));
       return `$${n.toFixed(0)}`;
     };
 
     // Format percentage
     const formatPercentage = (value: unknown) => {
+      console.log('formatPercentage value', value);
       const n = toFiniteNumber(value);
+      console.log('formatPercentage n', n);
       if (n === null) return '0%';
+      console.log('formatPercentage Math.abs(n)', Math.abs(n));
+      console.log('formatPercentage Math.abs(n).toFixed(0)', Math.abs(n).toFixed(0));
+      console.log('formatPercentage `${Math.abs(n).toFixed(0)}%${n >= 0 ? '↑' : '↓'}`', `${Math.abs(n).toFixed(0)}%${n >= 0 ? '↑' : '↓'}`);
       return `${Math.abs(n).toFixed(0)}%${n >= 0 ? '↑' : '↓'}`;
     };
 
     const formatSentiment = (value: unknown) => {
+      console.log('formatSentiment value', value);
       const n = toFiniteNumber(value);
-      return n === null ? '0.00' : n.toFixed(2);
+      console.log('formatSentiment n', n);
+      console.log('formatSentiment n.toFixed(2)', n?.toFixed(2));
+      return n === null ? '0.00' : n?.toFixed(2);
     };
 
     const dailyPL = toFiniteNumber(summary.daily_profit_loss_usd) ?? 0;
