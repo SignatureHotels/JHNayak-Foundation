@@ -7,9 +7,7 @@ WORKDIR /home/node/app
 # Copy all files and set ownership
 COPY --chown=node:node . .
 
-RUN corepack enable
-RUN yarn set version stable
-RUN yarn set version 4.3.1
+RUN corepack enable && corepack prepare yarn@4.9.2 --activate
 
 RUN yarn config set 'npmRegistries["https://registry.npmjs.org/"].npmAuthToken' "$NPM_AUTH_TOKEN"
 # Install all dependencies (dev + prod) necessary for build
@@ -43,7 +41,7 @@ WORKDIR /home/node/app
 
 COPY package.json yarn.lock ./
 
-RUN corepack enable && yarn set version stable && yarn set version 4.3.1
+RUN corepack enable && corepack prepare yarn@4.9.2 --activate
 RUN yarn install
 
 COPY --from=build /home/node/app/node_modules ./node_modules
