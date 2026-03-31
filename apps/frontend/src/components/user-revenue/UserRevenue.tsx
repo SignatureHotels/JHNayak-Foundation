@@ -132,7 +132,7 @@ const UserRevenue = () => {
       if (n === null) return '0%';
       console.log('formatPercentage Math.abs(n)', Math.abs(n));
       console.log('formatPercentage Math.abs(n).toFixed(0)', Math.abs(n).toFixed(0));
-      console.log('formatPercentage `${Math.abs(n).toFixed(0)}%${n >= 0 ? '↑' : '↓'}`', `${Math.abs(n).toFixed(0)}%${n >= 0 ? '↑' : '↓'}`);
+      console.log('formatPercentage `${Math.abs(n).toFixed(0)}%${n >= 0 ? "↑" : "↓"}`', `${Math.abs(n).toFixed(0)}%${n >= 0 ? "↑" : "↓"}`);
       return `${Math.abs(n).toFixed(0)}%${n >= 0 ? '↑' : '↓'}`;
     };
 
