@@ -48,52 +48,58 @@ jobs:
           tags: |
             ${{ steps.login-ecr.outputs.registry }}/equitiesfirst/eq-backend:${{ github.sha }}
             ${{ steps.login-ecr.outputs.registry }}/equitiesfirst/eq-backend:latest
-  # deploy:
-  #   needs: build-and-push
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - name: Configure AWS credentials
-  #       uses: aws-actions/configure-aws-credentials@v2
-  #       with:
-  #         aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-  #         aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-  #         aws-region: ap-south-1
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1
 
-  #     - name: Update Kubeconfig
-  #       run: aws eks update-kubeconfig --name EquitiesFirstARGUS --region ap-south-1
+      - name: Update Kubeconfig
+        run: aws eks update-kubeconfig --name EquitiesFirstARGUS --region ap-south-1
         
-  #     - name: Deploy Backend
-  #       id: deploy-backend
-  #       run: |
-  #         kubectl set image deployment/eq-backend-deployment \
-  #           eq-backend=724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-backend:${{ needs.build-and-push.outputs.image_tag }} \
-  #           -n backend
+      - name: Deploy Frontend
+        id: deploy-frontend
+        run: |
+          kubectl set image deployment/eq-frontend-deployment \
+          eq-frontend=724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-frontend:latest \
+          -n frontend
           
-  #         kubectl rollout status deployment/eq-backend-deployment -n backend --timeout=10m
-
-  #     - name: Rollback Backend on Failure
-  #       if: failure() && steps.deploy-backend.outcome == 'failure'
-  #       run: |
-  #         echo "Backend deployment failed! Rolling back..."
-  #         kubectl rollout undo deployment/eq-backend-deployment -n backend
-  #         kubectl rollout status deployment/eq-backend-deployment -n backend
-  #         exit 1
+          kubectl rollout restart deployment/eq-frontend-deployment -n frontend --timeout=10m  
           
-  #     - name: Deploy Frontend
-  #       id: deploy-frontend
-  #       run: |
-  #         kubectl set image deployment/eq-frontend-deployment \
-  #           eq-frontend=724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-frontend:${{ needs.build-and-push.outputs.image_tag }} \
-  #           -n frontend
+      - name: Deploy Backend
+        id: deploy-backend
+        run: |
+          kubectl set image deployment/eq-backend-deployment \
+          eq-backend=724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-backend:latest \
+          -n backend
           
-  #         kubectl rollout status deployment/eq-frontend-deployment -n frontend --timeout=10m
+          kubectl rollout restart deployment/eq-backend-deployment -n backend --timeout=10m
+      # - name: Rollback Backend on Failure
+      #   if: failure() && steps.deploy-backend.outcome == 'failure'
+      #   run: |
+      #     echo "Backend deployment failed! Rolling back..."
+      #     kubectl rollout undo deployment/eq-backend-deployment -n backend
+      #     kubectl rollout status deployment/eq-backend-deployment -n backend
+      #     exit 1
+          
 
-  #     - name: Rollback Frontend on Failure
-  #       if: failure() && steps.deploy-frontend.outcome == 'failure'
-  #       run: |
-  #         echo "Frontend deployment failed! Rolling back..."
-  #         kubectl rollout undo deployment/eq-frontend-deployment -n frontend
-  #         kubectl rollout status deployment/eq-frontend-deployment -n frontend
-  #         exit 1
+      # - name: Rollback Frontend on Failure
+      #   if: failure() && steps.deploy-frontend.outcome == 'failure'
+      #   run: |
+      #     echo "Frontend deployment failed! Rolling back..."
+      #     kubectl rollout undo deployment/eq-frontend-deployment -n frontend
+      #     kubectl rollout status deployment/eq-frontend-deployment -n frontend
+      #     exit 1
 
+            # eq-frontend=724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-frontend:${{ needs.build-and-push.outputs.image_tag }} \
+            # -n frontend
+
+            #             eq-backend=724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-backend:${{ needs.build-and-push.outputs.image_tag }} \
+            # -n backend
+          
 
