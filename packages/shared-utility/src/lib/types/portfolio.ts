@@ -101,6 +101,12 @@ export const PortfolioStocksMarketNewsSchema = {
     created_at: {
       type: 'string',
     },
+    user_id: {
+      type: 'integer',
+    },
+    market_name: {
+      type: 'string',
+    },
   },
 } as const;
 
@@ -148,6 +154,12 @@ export const PortfolioStocksMarketAlertsSchema = {
     created_at: {
       type: 'string',
     },
+    user_id: {
+      type: 'integer',
+    },
+    market_name: {
+      type: 'string',
+    },
   },
 } as const;
 
@@ -160,6 +172,9 @@ export const PortfolioStocksUpcomingEarningsSchema = {
   additionalProperties: false,
   properties: {
     portfolio_id: {
+      type: 'integer',
+    },
+    stock_id: {
       type: 'integer',
     },
     ticker: {
@@ -183,6 +198,12 @@ export const PortfolioStocksUpcomingEarningsSchema = {
     estimated_eps_usd: {
       type: 'number',
     },
+    user_id: {
+      type: 'integer',
+    },
+    market_name: {
+      type: 'string',
+    },
   },
 } as const;
 
@@ -194,6 +215,9 @@ export const PortfolioBenchmarkDrawdownValueTrendSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    user_id: {
+      type: 'integer',
+    },
     portfolio_id: {
       type: 'integer',
     },
@@ -367,6 +391,7 @@ export const MarketSummarySchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
+
     country_name: {
       type: 'string',
     },

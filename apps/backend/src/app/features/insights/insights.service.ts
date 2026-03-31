@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import {
   StocksIndicators,
   InstrumentPrices,
@@ -28,6 +32,16 @@ export class InsightsService {
 
   constructor(private readonly queryEngine: QueryEngine) {
     this.baseUrl = process.env.FMP_BASE_URL || '';
+  }
+
+  private requireEnv(name: string): string {
+    const v = process.env[name]?.trim();
+    if (!v) {
+      throw new InternalServerErrorException(
+        `${name} must be set in the environment`
+      );
+    }
+    return v;
   }
 
   /**
@@ -146,9 +160,7 @@ export class InsightsService {
     }
   }
 
-  async getStocksIndicators(
-    stockId: number
-  ): Promise<StocksIndicators[]> {
+  async getStocksIndicators(stockId: number): Promise<StocksIndicators[]> {
     this.checkStockId(stockId);
 
     const indicatorsData = await this.queryEngine
@@ -159,9 +171,7 @@ export class InsightsService {
     return indicatorsData.rows;
   }
 
-  async getInstrumentPrices(
-    instrumentId: number
-  ): Promise<InstrumentPrices[]> {
+  async getInstrumentPrices(instrumentId: number): Promise<InstrumentPrices[]> {
     this.checkInstrumentId(instrumentId);
 
     const instrumentPricesData = await this.queryEngine
@@ -181,9 +191,7 @@ export class InsightsService {
     return forexRatesData.rows;
   }
 
-  async getBenchmarkHistory(
-    benchmarkId: number
-  ): Promise<BenchmarkHistory[]> {
+  async getBenchmarkHistory(benchmarkId: number): Promise<BenchmarkHistory[]> {
     this.checkBenchmarkId(benchmarkId);
 
     const benchmarkHistoryData = await this.queryEngine
@@ -194,14 +202,18 @@ export class InsightsService {
     return benchmarkHistoryData.rows;
   }
 
-  async getInstrumentCorrelationMatrixLatest(ticker?: string): Promise<InstrumentCorrelationMatrixLatest[]> {
+  async getInstrumentCorrelationMatrixLatest(
+    ticker?: string
+  ): Promise<InstrumentCorrelationMatrixLatest[]> {
     const whereClause = ticker
-      ? sql`WHERE entity_a LIKE ${ticker + '%'} AND entity_b LIKE ${ticker + '%'}`
+      ? sql`WHERE entity_a LIKE ${ticker + '%'} AND entity_b LIKE ${ticker + '%'
+        }`
       : sql``;
 
     const correlationMatrixData = await this.queryEngine
       .executeSql<InstrumentCorrelationMatrixLatest>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INSTRUMENT_CORRELATION_MATRIX_LATEST
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+          .VW_INSTRUMENT_CORRELATION_MATRIX_LATEST
       )} ${whereClause} ORDER BY entity_a, entity_b, calculated_at DESC`;
 
     return correlationMatrixData.rows;
@@ -259,9 +271,7 @@ export class InsightsService {
     return stocksInsightsAiSummaryData.rows[0] || null;
   }
 
-  async getStocksDetails(
-    ticker: string
-  ): Promise<StocksDetails | null> {
+  async getStocksDetails(ticker: string): Promise<StocksDetails | null> {
     if (!ticker || ticker.trim() === '') {
       throw new BadRequestException('Ticker is required');
     }
@@ -274,9 +284,7 @@ export class InsightsService {
     return stocksDetailsData.rows[0] || null;
   }
 
-  async getStocksEvents(
-    stockId: number
-  ): Promise<StocksEvents[]> {
+  async getStocksEvents(stockId: number): Promise<StocksEvents[]> {
     this.checkStockId(stockId);
 
     const stocksEventsData = await this.queryEngine
@@ -300,10 +308,6 @@ export class InsightsService {
     if (!ticker || ticker.trim() === '') {
       throw new BadRequestException('Ticker is required');
     }
-
-    // Assuming STOCK_CHART_METADATA_MAP is defined elsewhere, e.g., as a class member or imported constant.
-    // The original code used `this.chartMetadataByTicker`.
-    // I will use the provided `STOCK_CHART_METADATA_MAP` as per the instruction.
     const hardcoded = this.chartMetadataByTicker[ticker.toUpperCase()]; // Using existing class member for consistency
     if (hardcoded) return hardcoded;
 
@@ -387,8 +391,9 @@ export class InsightsService {
       throw new BadRequestException('symbols query param is required');
     }
 
-    const apiKey = process.env.INTRADAY_1MIN_API || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
-    const baseUrl1Min = process.env.INTRADAY_1MIN_URL || 'https://financialmodelingprep.com/stable/historical-chart/1min';
+    const baseUrl1Min =
+      process.env.INTRADAY_1MIN_URL ||
+      'https://financialmodelingprep.com/stable/historical-chart/1min';
     const symbols = symbolsParam
       .split(',')
       .map((s) => s.trim())
@@ -409,6 +414,7 @@ export class InsightsService {
       }
 
       // 2. Standard FMP
+      const apiKey = this.requireEnv('INTRADAY_1MIN_API');
       const url = baseUrl1Min;
 
       // Calculate date range for the last 48 hours to optimize fetch size
@@ -418,7 +424,7 @@ export class InsightsService {
       const to = now.toISOString().split('T')[0];
       const from = twoDaysAgo.toISOString().split('T')[0];
 
-      let params: any = {
+      const params: any = {
         symbol,
         apikey: apiKey,
         from,
@@ -446,13 +452,16 @@ export class InsightsService {
       } catch (error) {
         return {
           symbol,
-          data: []
+          data: [],
         };
       }
     });
 
     const results = await Promise.all(requests);
-    return results.reduce((acc, curr) => ({ ...acc, [curr.symbol]: curr.data }), {});
+    return results.reduce(
+      (acc, curr) => ({ ...acc, [curr.symbol]: curr.data }),
+      {}
+    );
   }
 
   /**
@@ -462,7 +471,7 @@ export class InsightsService {
     if (!this.baseUrl) return [];
 
     const response = await axios.get(`${this.baseUrl}/intraday/${symbol}`, {
-      params: { interval: '1m', range_period: '1d' }
+      params: { interval: '1m', range_period: '1d' },
     });
 
     if (!response.data || !response.data.data_points) return [];
@@ -473,7 +482,7 @@ export class InsightsService {
       low: p.low,
       high: p.high,
       close: p.close,
-      volume: p.volume
+      volume: p.volume,
     }));
   }
 
@@ -492,19 +501,17 @@ export class InsightsService {
           .split('T')[0]
         : null;
 
-    // Build conditions
-    const conditions = [`stock_id = ${stockId}`];
+    const conditions = [sql`stock_id = ${stockId}`];
     if (cutoffDate) {
-      conditions.push(`price_date >= DATE '${cutoffDate}'`);
+      conditions.push(sql`price_date >= ${cutoffDate}::date`);
     }
-    const whereClause = conditions.join(' AND ');
+    const whereClause = sql.join(conditions, sql` AND `);
 
-    // Execute using proper tagged template syntax
     const result = await this.queryEngine.executeSql<StocksPriceDataHistory>`
       SELECT * FROM ${sql.raw(
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
     )} 
-      WHERE ${sql.raw(whereClause)} 
+      WHERE ${whereClause} 
       ORDER BY price_date ASC
     `;
 
@@ -566,8 +573,9 @@ export class InsightsService {
       throw new BadRequestException('symbols query param is required');
     }
 
-    const apiKey = process.env.INTRADAY_HISTORICAL_API || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
-    const baseUrlHistorical = process.env.INTRADAY_HISTORICAL_URL || 'https://financialmodelingprep.com/stable/historical-price-eod/full';
+    const baseUrlHistorical =
+      process.env.INTRADAY_HISTORICAL_URL ||
+      'https://financialmodelingprep.com/stable/historical-price-eod/full';
     const allSymbols = symbolsParam
       .split(',')
       .map((s) => s.trim())
@@ -584,6 +592,7 @@ export class InsightsService {
 
     // 1. Fetch External
     if (externalSymbols.length > 0) {
+      const apiKey = this.requireEnv('INTRADAY_HISTORICAL_API');
       const cutoff =
         days && days > 0
           ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
@@ -627,7 +636,7 @@ export class InsightsService {
       try {
         const [internalData, latestIntraday] = await Promise.all([
           this.getInternalStockHistory(INTERNAL_STOCK_ID, days),
-          this.getInternalIntradayData(INTERNAL_TICKER).catch(() => [])
+          this.getInternalIntradayData(INTERNAL_TICKER).catch(() => []),
         ]);
 
         // Append the latest intraday point as "today" if it exists
@@ -635,7 +644,10 @@ export class InsightsService {
         if (latestIntraday.length > 0) {
           const latest = latestIntraday[latestIntraday.length - 1];
           // Check if latest date is already in internalData to avoid duplication
-          const lastHistoryDate = mappedData.length > 0 ? mappedData[mappedData.length - 1].date : null;
+          const lastHistoryDate =
+            mappedData.length > 0
+              ? mappedData[mappedData.length - 1].date
+              : null;
           const todayDate = latest.date.split(' ')[0]; // E.g., "2025-12-30"
 
           if (todayDate !== lastHistoryDate) {
@@ -661,7 +673,7 @@ export class InsightsService {
               unadjustedVolume: latest.volume,
               change: change,
               changePercent: changePercent,
-              label: todayDate
+              label: todayDate,
             });
           }
         }
@@ -692,26 +704,20 @@ export class InsightsService {
     const stocksPriceVolatilityData = await this.queryEngine
       .executeSql<StocksPriceVolatility>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_STOCKS_PRICE_VOLATILITY
-      )
-      } ${whereClause} ORDER BY calc_date DESC, period`;
+      )} ${whereClause} ORDER BY calc_date DESC, period`;
     return stocksPriceVolatilityData.rows;
   }
 
-  async getInstrumentPriceVolatility(
-    instrumentId: number,
-    period?: string
-  ) {
+  async getInstrumentPriceVolatility(instrumentId: number, period?: string) {
     this.checkInstrumentId(instrumentId);
 
     const whereClause = period
       ? sql`WHERE instrument_id = ${instrumentId} AND period = ${period} `
       : sql`WHERE instrument_id = ${instrumentId} `;
 
-    const result = await this.queryEngine
-      .executeSql`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_INSTRUMENT_PRICE_VOLATILITY
-      )
-      } ${whereClause} ORDER BY calc_date DESC, period`;
+    const result = await this.queryEngine.executeSql`SELECT * FROM ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].MV_INSTRUMENT_PRICE_VOLATILITY
+    )} ${whereClause} ORDER BY calc_date DESC, period`;
 
     return result.rows;
   }
@@ -805,7 +811,7 @@ export class InsightsService {
       throw new BadRequestException('symbol query param is required');
     }
 
-    const apiKey = process.env.INTRADAY_1MIN_API || 'iyeAw4PFbtHWXtRCJ8mv6fAJ11RmNPoO';
+    const apiKey = this.requireEnv('INTRADAY_1MIN_API');
     // Base URL for technical indicators
     const url = `https://financialmodelingprep.com/stable/technical-indicators/rsi`;
 
@@ -827,7 +833,9 @@ export class InsightsService {
   async getAfterMarketData(stockId: number) {
     this.checkStockId(stockId);
 
-    const baseUrl = process.env.AFTER_MARKET_STOCK_PRICE_URL || 'https://chere-tartish-narratively.ngrok-free.dev';
+    const baseUrl =
+      process.env.AFTER_MARKET_STOCK_PRICE_URL ||
+      'https://chere-tartish-narratively.ngrok-free.dev';
     const url = `${baseUrl}/after-market/${stockId}`;
 
     try {
@@ -835,9 +843,11 @@ export class InsightsService {
       // Extract the data array from the nested response structure
       return response.data?.data || [];
     } catch (error) {
-      console.error(`Error fetching after-market data for stock ${stockId}:`, error);
+      console.error(
+        `Error fetching after-market data for stock ${stockId}:`,
+        error
+      );
       return [];
     }
   }
 }
-

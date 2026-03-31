@@ -9,8 +9,20 @@ import { useMemo, useRef, useEffect } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
-const Alerts = () => {
+import { useUserAlerts } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+
+interface AlertsProps {
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
+}
+
+const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsProps) => {
   const styles = useAlertsStyles();
+  
+  const portfolioAlertsQuery = usePortfolioAlerts(portfolioId, 100);
+  const userAlertsQuery = useUserAlerts(activeCountry, 100);
+
   const {
     data,
     isLoading,
@@ -18,7 +30,7 @@ const Alerts = () => {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = usePortfolioAlerts(1, 100);
+  } = viewMode === 'portfolio' ? portfolioAlertsQuery : userAlertsQuery;
 
   // Flatten the pages
   const allAlerts = useMemo(() => {
@@ -69,7 +81,7 @@ const Alerts = () => {
     );
   }
 
-  if (error) {
+  if (error || (!isLoading && allAlerts.length === 0)) {
     return (
       <CardLayout height="100%">
         <Box sx={styles.container}>
@@ -80,8 +92,8 @@ const Alerts = () => {
             </Typography>
           </Stack>
           <Box sx={styles.errorContainer}>
-            <Typography variant="body2" color="error">
-              Failed to load alerts
+            <Typography variant="body2" color="textSecondary">
+              No alerts data present
             </Typography>
           </Box>
         </Box>

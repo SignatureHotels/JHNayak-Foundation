@@ -9,8 +9,20 @@ import { useMemo, useRef, useEffect } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
-const News = () => {
+import { useUserNews } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+
+interface NewsProps {
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
+}
+
+const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps) => {
   const styles = useNewsStyles();
+  
+  const portfolioNewsQuery = usePortfolioNews(portfolioId, 100);
+  const userNewsQuery = useUserNews(activeCountry, 100);
+
   const {
     data,
     isLoading,
@@ -18,7 +30,7 @@ const News = () => {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = usePortfolioNews(1, 100);
+  } = viewMode === 'portfolio' ? portfolioNewsQuery : userNewsQuery;
 
   // Flatten the pages
   const allNews = useMemo(() => {
@@ -69,7 +81,7 @@ const News = () => {
     );
   }
 
-  if (error) {
+  if (error || (!isLoading && allNews.length === 0)) {
     return (
       <CardLayout height="100%">
         <Box sx={styles.container}>
@@ -80,8 +92,8 @@ const News = () => {
             </Typography>
           </Stack>
           <Box sx={styles.errorContainer}>
-            <Typography variant="body2" color="error">
-              Failed to load news
+            <Typography variant="body2" color="textSecondary">
+              No news data present
             </Typography>
           </Box>
         </Box>

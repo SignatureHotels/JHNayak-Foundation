@@ -33,6 +33,7 @@ export const useUpdatePortfolioStockPriority = () => {
 
             // Snapshot the previous values
             const previousStocksDetails = queryClient.getQueryData(['portfolio', 'stocks-details', portfolioId]);
+            const previousUserStocksDetails = queryClient.getQueryData(['portfolio', 'user-stocks-details']);
 
             // Optimistically update portfolio stocks details
             if (portfolioId) {
@@ -52,7 +53,15 @@ export const useUpdatePortfolioStockPriority = () => {
                 );
             });
 
-            return { previousStocksDetails };
+            // Optimistically update user stocks details (Market view)
+            queryClient.setQueryData(['portfolio', 'user-stocks-details'], (old: any) => {
+                if (!old) return old;
+                return old.map((stock: any) =>
+                    stock.stock_id === stockId ? { ...stock, priority: request.priority } : stock
+                );
+            });
+
+            return { previousStocksDetails, previousUserStocksDetails };
         },
         onError: (err, variables, context: any) => {
             // Rollback to the previous state on error
@@ -60,6 +69,12 @@ export const useUpdatePortfolioStockPriority = () => {
                 queryClient.setQueryData(
                     ['portfolio', 'stocks-details', variables.portfolioId],
                     context.previousStocksDetails
+                );
+            }
+            if (context?.previousUserStocksDetails) {
+                queryClient.setQueryData(
+                    ['portfolio', 'user-stocks-details'],
+                    context.previousUserStocksDetails
                 );
             }
         },

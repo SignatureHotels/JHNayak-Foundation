@@ -1,0 +1,18 @@
+---
+description: Backend security and VAPT standards for services
+globs: apps/backend/**
+alwaysApply: false
+---
+
+# Backend Security Standards
+
+- Follow `SECURITY-VAPT-STANDARDS.md` for all backend work.
+- Never hardcode secrets or use non-empty credential fallbacks; require env/config validation at startup.
+- Use parameterized queries only. Never concatenate user input into SQL or pass user-controlled strings to `sql.raw()`. Prefer bound params and `sql.join(...)`.
+- Add DTO and pipe validation for request body, query, and params. Reject unknown fields on sensitive APIs.
+- Authentication is not authorization. Add RBAC plus ownership, tenant-scope, or policy checks for resource identifiers from params, query strings, headers, and request bodies.
+- Keep browser security hardening intact: explicit CORS allowlist only, never `origin: '*'` with `credentials: true`, and preserve Helmet/CSP/HSTS/Permissions-Policy settings.
+- Redact sensitive logs. Never log passwords, tokens, cookies, OTPs, reset payloads, secrets, or full auth request bodies.
+- Return generic client errors only. Do not expose stack traces, SQL errors, cloud internals, or provider error details in responses.
+- Sanitize uploads, filenames, download names, file paths, and object-storage keys. Reject traversal patterns and set file/request size limits.
+- Add bounded defaults and abuse controls for auth, AI, search, export, and large-result endpoints: rate limiting, pagination, and timeouts.

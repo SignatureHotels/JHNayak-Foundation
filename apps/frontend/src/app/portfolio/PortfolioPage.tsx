@@ -11,6 +11,7 @@ import EditPortfolio from './components/edit-portfolio/EditPortfolio';
 import { IngestionStatusOverlay } from '../../components/ingestion-status/IngestionStatusOverlay';
 import { usePortfolioStocksDetails, useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
+import { useUserMarkets, useAvailableMarkets } from '../../api-hooks/users';
 import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio';
 import { UserPortfolio, PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { useProfile } from '../../api-hooks/auth/useAuth';
@@ -58,6 +59,8 @@ const PortfolioPage = () => {
   const userStocksQuery = useUserStocksDetails({
     enabled: viewMode === 'market',
   });
+  const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
+  const { data: availableMarketsData } = useAvailableMarkets();
 
   const stocksData =
     viewMode === 'market' ? userStocksQuery.data : portfolioStocksQuery.data;
@@ -75,18 +78,29 @@ const PortfolioPage = () => {
   }, [stocksData]);
 
   const availableCountries = useMemo(() => {
-    if (!uniqueStocks) return [];
-    const countries = new Set<string>();
-    uniqueStocks.forEach((stock) => {
-      if (stock.country_name) {
-        countries.add(stock.country_name);
-      }
-    });
-    const countryList = Array.from(countries).sort();
-    return countryList.includes('Australia')
-      ? ['Australia', ...countryList.filter(c => c !== 'Australia')]
-      : countryList;
-  }, [uniqueStocks]);
+    const userMarkets = userMarketsData?.markets || [];
+    const allSystemMarkets = availableMarketsData?.markets || [];
+    const hasFullAccess = userMarkets.includes('Global') || userMarkets.length === 0;
+
+    const baseMarkets = hasFullAccess ? allSystemMarkets : userMarkets;
+
+    // Also include any countries that already have stocks in current data to be safe
+    const existingCountries = new Set<string>();
+    if (uniqueStocks) {
+      uniqueStocks.forEach((stock) => {
+        if (stock.country_name) {
+          existingCountries.add(stock.country_name);
+        }
+      });
+    }
+
+    const finalSet = new Set<string>([...baseMarkets, ...Array.from(existingCountries)]);
+    const filteredCountryList = Array.from(finalSet).filter(Boolean).sort();
+
+    return filteredCountryList.includes('Australia')
+      ? ['Australia', ...filteredCountryList.filter((c) => c !== 'Australia')]
+      : filteredCountryList;
+  }, [uniqueStocks, userMarketsData, availableMarketsData]);
 
   useEffect(() => {
     if (viewMode === 'market' && availableCountries.length > 0) {
@@ -177,17 +191,17 @@ const PortfolioPage = () => {
       <Grid container spacing={2} sx={styles.firstGridContainer}>
         <Grid size={{ xs: 12, md: 8, lg: 6, xl: 6 }} sx={styles.gridItemSmall}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <News />
+            <News viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} sx={styles.gridItemSmall}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <UpcomingEarnings />
+            <UpcomingEarnings viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} sx={styles.gridItemSmall}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <Alerts />
+            <Alerts viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
           </Suspense>
         </Grid>
       </Grid>
@@ -195,12 +209,20 @@ const PortfolioPage = () => {
       <Grid container spacing={2} sx={styles.secondGridContainer}>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <SectorAllocation />
+            <SectorAllocation 
+              viewMode="portfolio"
+              portfolioId={activePortfolioId || 0}
+              activeCountry={activeCountry}
+            />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <PortfolioValue />
+            <PortfolioValue 
+              viewMode="portfolio"
+              portfolioId={activePortfolioId || 0} 
+              activeCountry={activeCountry} 
+            />
           </Suspense>
         </Grid>
       </Grid>

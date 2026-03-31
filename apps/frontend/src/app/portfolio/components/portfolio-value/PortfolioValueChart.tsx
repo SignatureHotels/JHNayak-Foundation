@@ -17,14 +17,22 @@ const BENCHMARK_COLORS = [
   '#5470c6', '#91cc75', '#fac858', '#ee6666', '#73c0de', '#3ba272', '#fc8452', '#9a60b4', '#ea7ccc'
 ];
 
+import { useUserBenchmarkDrawdownValueTrend } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+
 interface PortfolioValueChartProps {
   showBenchmark: boolean;
   showDrawdown: boolean;
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
 }
 
 const PortfolioValueChart = ({
   showBenchmark,
   showDrawdown,
+  viewMode = 'market',
+  portfolioId = 0,
+  activeCountry,
 }: PortfolioValueChartProps) => {
   const styles = usePortfolioValueChartStyles();
 
@@ -34,11 +42,14 @@ const PortfolioValueChart = ({
   // const chartHeight = styles.chartHeight;
 
   // Fetch real data from API using API types directly
+  const portfolioTrendQuery = usePortfolioBenchmarkDrawdownValueTrend(portfolioId, 90, { enabled: viewMode === 'portfolio' });
+  const userTrendQuery = useUserBenchmarkDrawdownValueTrend(activeCountry, 90, { enabled: viewMode === 'market' });
+
   const {
     data: apiData,
     isLoading: isLoadingTrend,
     error: errorTrend,
-  } = usePortfolioBenchmarkDrawdownValueTrend(1);
+  } = viewMode === 'portfolio' ? portfolioTrendQuery : userTrendQuery;
 
   /* const {
     data: eventsData,
@@ -346,24 +357,12 @@ const PortfolioValueChart = ({
     );
   }
 
-  if (error) {
-    return (
-      <Box sx={styles.root}>
-        <Box sx={styles.errorContainer}>
-          <Typography variant="body2" color="error">
-            Failed to load portfolio value data
-          </Typography>
-        </Box>
-      </Box>
-    );
-  }
-
-  if (!chartData || chartData.length === 0) {
+  if (error || (!isLoading && chartData.length === 0)) {
     return (
       <Box sx={styles.root}>
         <Box sx={styles.emptyContainer}>
           <Typography variant="body2" color="textSecondary">
-            No data available for the last 90 days
+            No portfolio value data present
           </Typography>
         </Box>
       </Box>

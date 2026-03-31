@@ -6,13 +6,25 @@ import { usePortfolioSectorWiseAllocation } from '../../../../api-hooks/portfoli
 import { LoadingFallbackComponents } from '../../../../components';
 import { Box, Typography } from '@mui/material';
 
-const SectorAllocationChart = () => {
+import { useUserSectorWiseAllocation } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+
+interface SectorAllocationChartProps {
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
+}
+
+const SectorAllocationChart = ({ viewMode = 'market', portfolioId = 0, activeCountry }: SectorAllocationChartProps) => {
   const styles = useSectorAllocationChartStyles();
+  
+  const portfolioAllocationQuery = usePortfolioSectorWiseAllocation(portfolioId, { enabled: viewMode === 'portfolio' });
+  const userAllocationQuery = useUserSectorWiseAllocation(activeCountry, { enabled: viewMode === 'market' });
+
   const {
     data: sectorAllocationData,
     isLoading,
     error,
-  } = usePortfolioSectorWiseAllocation(1);
+  } = viewMode === 'portfolio' ? portfolioAllocationQuery : userAllocationQuery;
 
   const chartData = useMemo(() => {
     if (!sectorAllocationData || !Array.isArray(sectorAllocationData)) {
@@ -72,21 +84,11 @@ const SectorAllocationChart = () => {
     return <LoadingFallbackComponents minHeight={styles.chartHeight} />;
   }
 
-  if (error) {
-    return (
-      <Box sx={styles.errorContainer}>
-        <Typography variant="body2" color="error">
-          Failed to load sector allocation data
-        </Typography>
-      </Box>
-    );
-  }
-
-  if (!chartData || chartData.length === 0) {
+  if (error || (!isLoading && chartData.length === 0)) {
     return (
       <Box sx={styles.emptyContainer}>
         <Typography variant="body2" color="textSecondary">
-          No sector allocation data available
+          No sector allocation data present
         </Typography>
       </Box>
     );

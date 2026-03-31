@@ -1,0 +1,18 @@
+---
+description: Frontend security and VAPT standards for browser code
+globs: apps/frontend/**
+alwaysApply: false
+---
+
+# Frontend Security Standards
+
+- Follow `SECURITY-VAPT-STANDARDS.md` for all frontend work.
+- Never commit secrets, API keys, tokens, or private endpoints intended only for server-side use. Browser env vars must be safe to expose publicly.
+- Treat all user input, query params, upload metadata, and API responses as untrusted. Validate for UX, but rely on server-side validation and authorization as the source of truth.
+- Do not assume hidden buttons or client-side checks provide security. Privileged actions must remain protected by backend RBAC and ownership checks.
+- Avoid `dangerouslySetInnerHTML`. If rendering HTML is unavoidable, sanitize explicitly before rendering.
+- Do not log passwords, tokens, cookies, OTPs, PII, or full sensitive payloads to the console, telemetry, or analytics.
+- Keep API URLs and environment-specific config in env files; do not hardcode backend domains in components.
+- Use safe external link handling (`rel="noopener noreferrer"` with `target="_blank"`), and avoid reflecting unsafe filenames or user-controlled values into the DOM.
+- Prefer least-privilege UI behavior: only show actions and data the current role should use, while preserving server enforcement.
+- For auth changes, avoid insecure token storage or ad-hoc session handling unless the backend flow explicitly supports it.

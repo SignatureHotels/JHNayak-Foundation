@@ -2,14 +2,14 @@ import { PortfolioSectorWiseStocksAllocation } from '@ef-workspace/shared-utilit
 import { portfolioQueries } from '../../api/portfolio';
 import { useApiQuery } from '../../hooks/useApiQuery';
 
-export const usePortfolioSectorWiseAllocation = (portfolioId: number) => {
+export const usePortfolioSectorWiseAllocation = (portfolioId: number, options?: { enabled?: boolean }) => {
   const query = portfolioQueries.sectorWiseAllocation(portfolioId);
   return useApiQuery<PortfolioSectorWiseStocksAllocation[]>(
     query.queryKey,
     query.queryFn,
     false,
     {
-      enabled: !!portfolioId,
+      enabled: options?.enabled !== undefined ? options.enabled : !!portfolioId,
     }
   );
 };

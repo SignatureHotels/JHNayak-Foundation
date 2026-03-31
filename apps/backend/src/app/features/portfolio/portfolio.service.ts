@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
@@ -62,6 +63,16 @@ export class PortfolioService extends BaseService {
     }
   }
 
+  clearUserCache(userId: number) {
+    this.logger.log(`Clearing portfolio cache for user ${userId}`);
+    const userIdStr = `_${userId}`;
+    for (const key of this.cache.keys()) {
+      if (key.includes(userIdStr)) {
+        this.cache.delete(key);
+      }
+    }
+  }
+
   async getUserPortfolios(userId: number): Promise<any[]> {
     const portfolios = await this.queryEngine.executeSql<any>`
       SELECT portfolio_id, portfolio_name, owner_id, user_id, created_at 
@@ -79,6 +90,12 @@ export class PortfolioService extends BaseService {
     offset = 0
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
     this.checkPortfolioId(portfolioId);
+
+    const cacheKey = `portfolio_news_${portfolioId}_${limit}_${offset}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
 
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<PortfolioStocksMarketNews>`
@@ -101,19 +118,32 @@ export class PortfolioService extends BaseService {
     const page = Math.floor(numOffset / numLimit) + 1;
     const hasNextPage = numOffset + numLimit < total;
 
-    return {
+    const result = {
       data: rows.rows,
       total,
       page,
       limit: numLimit,
       hasNextPage,
     };
+
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getSectorWisePortfolioStocksAllocation(
     portfolioId: number
   ): Promise<PortfolioSectorWiseStocksAllocation[]> {
     this.checkPortfolioId(portfolioId);
+
+    const cacheKey = `portfolio_allocation_${portfolioId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
 
     const sectorWisePortfolioStocksAllocation = await this.queryEngine
       .executeSql<PortfolioSectorWiseStocksAllocation>`
@@ -122,7 +152,13 @@ export class PortfolioService extends BaseService {
         WHERE portfolio_id = ${portfolioId}
       `;
 
-    return sectorWisePortfolioStocksAllocation.rows;
+    const result = sectorWisePortfolioStocksAllocation.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getPortfolioAlerts(
@@ -131,6 +167,12 @@ export class PortfolioService extends BaseService {
     offset = 0
   ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
     this.checkPortfolioId(portfolioId);
+
+    const cacheKey = `portfolio_alerts_${portfolioId}_${limit}_${offset}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
 
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
@@ -153,19 +195,32 @@ export class PortfolioService extends BaseService {
     const page = Math.floor(numOffset / numLimit) + 1;
     const hasNextPage = numOffset + numLimit < total;
 
-    return {
+    const result = {
       data: rows.rows,
       total,
       page,
       limit: numLimit,
       hasNextPage,
     };
+
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getPortfolioUpcomingEarnings(
     portfolioId: number
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
     this.checkPortfolioId(portfolioId);
+
+    const cacheKey = `portfolio_earnings_${portfolioId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
 
     const portfolioUpcomingEarnings = await this.queryEngine
       .executeSql<PortfolioStocksUpcomingEarnings>`
@@ -174,7 +229,13 @@ export class PortfolioService extends BaseService {
         WHERE portfolio_id = ${portfolioId}
       `;
 
-    return portfolioUpcomingEarnings.rows;
+    const result = portfolioUpcomingEarnings.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getPortfolioBenchmarkDrawdownValueTrend(
@@ -183,7 +244,249 @@ export class PortfolioService extends BaseService {
   ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `drawdown_trend_${portfolioId}_${days}`;
+    const cacheKey = `portfolio_drawdown_${portfolioId}_${days}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - days);
+    const cutoffDateStr = cutoffDate.toISOString().split('T')[0];
+
+    const results = await this.queryEngine.executeSql<PortfolioBenchmarkDrawdownValueTrend>`
+      SELECT * 
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND)}
+      WHERE portfolio_id = ${portfolioId}
+        AND valuation_date >= ${cutoffDateStr}
+      ORDER BY valuation_date ASC
+    `;
+
+    const result = results.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
+  }
+
+  async getUserPortfolioNews(
+    userId: number,
+    countryName?: string,
+    limit = 250,
+    offset = 0
+  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
+    const cacheKey = `user_news_${userId}_${countryName || 'Global'}_${limit}_${offset}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+    let marketFilter = allowedMarkets
+      ? sql`AND v.market_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
+      : sql``;
+
+    if (countryName && countryName !== 'Global') {
+      marketFilter = sql`${marketFilter} AND v.market_name = ${countryName}`;
+    }
+
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<PortfolioStocksMarketNews>`
+        SELECT DISTINCT ON (v.stock_symbol, v.published_date) v.* 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS)} v
+        WHERE v.user_id = ${userId}
+        ${marketFilter}
+        ORDER BY v.published_date DESC, v.stock_symbol
+        LIMIT ${limit} OFFSET ${offset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(DISTINCT (v.stock_symbol, v.published_date)) as count 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS)} v
+        WHERE v.user_id = ${userId}
+        ${marketFilter}
+      `,
+    ]);
+
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    const result = {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
+
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
+  }
+
+  async getUserPortfolioAlerts(
+    userId: number,
+    countryName?: string,
+    limit = 250,
+    offset = 0
+  ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
+    const cacheKey = `user_alerts_${userId}_${countryName || 'Global'}_${limit}_${offset}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+    let marketFilter = allowedMarkets
+      ? sql`AND v.market_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
+      : sql``;
+
+    if (countryName && countryName !== 'Global') {
+      marketFilter = sql`${marketFilter} AND v.market_name = ${countryName}`;
+    }
+
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
+        SELECT DISTINCT ON (v.stock_id, v.alert_date, v.alert_type) v.* 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS)} v
+        WHERE v.user_id = ${userId}
+        ${marketFilter}
+        ORDER BY v.alert_date DESC, v.stock_id, v.alert_type, v.created_at DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(DISTINCT (v.stock_id, v.alert_date, v.alert_type)) as count 
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS)} v
+        WHERE v.user_id = ${userId}
+        ${marketFilter}
+      `,
+    ]);
+
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    const result = {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
+
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
+  }
+
+  async getUserPortfolioUpcomingEarnings(
+    userId: number,
+    countryName?: string
+  ): Promise<PortfolioStocksUpcomingEarnings[]> {
+    const cacheKey = `user_earnings_${userId}_${countryName || 'Global'}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+    let marketFilter = allowedMarkets
+      ? sql`AND v.market_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
+      : sql``;
+
+    if (countryName && countryName !== 'Global') {
+      marketFilter = sql`${marketFilter} AND v.market_name = ${countryName}`;
+    }
+
+    const results = await this.queryEngine.executeSql<PortfolioStocksUpcomingEarnings>`
+      SELECT DISTINCT ON (v.ticker, v.earnings_date) v.* 
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS)} v
+      WHERE v.user_id = ${userId}
+      ${marketFilter}
+      ORDER BY v.earnings_date ASC, v.ticker
+    `;
+
+    const result = results.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
+  }
+
+  async getSectorWiseUserStocksAllocation(
+    userId: number,
+    countryName?: string
+  ): Promise<PortfolioSectorWiseStocksAllocation[]> {
+    const cacheKey = `user_allocation_${userId}_${countryName || 'Global'}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+    let marketFilter = allowedMarkets
+      ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
+      : sql``;
+
+    // VW_PORTFOLIO_STOCKS_DETAILS already HAS country_name
+    if (countryName && countryName !== 'Global') {
+      marketFilter = sql`${marketFilter} AND v.country_name = ${countryName}`;
+    }
+
+    // Aggregate by sector across all user portfolios in that market
+    const results = await this.queryEngine.executeSql<PortfolioSectorWiseStocksAllocation>`
+      WITH UserStocks AS (
+        SELECT DISTINCT ON (v.stock_id) v.sector, v.value_usd
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
+        WHERE p.user_id = ${userId}
+          AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+          ${marketFilter}
+        ORDER BY v.stock_id, v.price_date DESC
+      ),
+      TotalValue AS (
+        SELECT SUM(value_usd) as total FROM UserStocks
+      )
+      SELECT 
+        sector,
+        SUM(value_usd) as value_usd,
+        CASE WHEN (SELECT total FROM TotalValue) > 0 
+          THEN (SUM(value_usd) / (SELECT total FROM TotalValue)) * 100 
+          ELSE 0 END as allocation_pct
+      FROM UserStocks
+      GROUP BY sector
+      ORDER BY allocation_pct DESC
+    `;
+
+    const result = results.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
+  }
+
+  async getUserPortfolioBenchmarkDrawdownValueTrend(
+    userId: number,
+    countryName?: string,
+    days = 90
+  ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
+    const cacheKey = `user_drawdown_trend_${userId}_${countryName || 'Global'}_${days}`;
     const cached = this.cache.get(cacheKey);
 
     if (cached && cached.expiry > Date.now()) {
@@ -194,18 +497,36 @@ export class PortfolioService extends BaseService {
     cutoffDate.setDate(cutoffDate.getDate() - days);
     const cutoffDateStr = cutoffDate.toISOString().split('T')[0];
 
-    const portfolioBenchmarkDrawdown = await this.queryEngine
-      .executeSql<PortfolioBenchmarkDrawdownValueTrend>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-          .VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
-      )} WHERE portfolio_id = ${portfolioId} AND valuation_date >= ${cutoffDateStr}`;
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+    let marketFilter = allowedMarkets
+      ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
+      : sql``;
+
+    if (countryName && countryName !== 'Global') {
+      marketFilter = sql`${marketFilter} AND v.country_name = ${countryName}`;
+    }
+
+    // Sum up valuation amounts by date across all portfolios for the user
+    const results = await this.queryEngine.executeSql<PortfolioBenchmarkDrawdownValueTrend>`
+      SELECT 
+        v.valuation_date,
+        SUM(v.portfolio_value_usd) as portfolio_value_usd,
+        AVG(v.benchmark_value_usd) as benchmark_value_usd, 
+        MAX(v.benchmark_name) as benchmark_name
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND)} v
+      WHERE v.user_id = ${userId}
+        AND v.valuation_date >= ${cutoffDateStr}
+      ${marketFilter}
+      GROUP BY v.valuation_date
+      ORDER BY v.valuation_date ASC
+    `;
 
     this.cache.set(cacheKey, {
-      data: portfolioBenchmarkDrawdown.rows,
+      data: results.rows,
       expiry: Date.now() + this.CACHE_TTL,
     });
 
-    return portfolioBenchmarkDrawdown.rows;
+    return results.rows;
   }
 
   private async getAllowedMarkets(userId: number | undefined): Promise<string[] | null> {
@@ -232,9 +553,15 @@ export class PortfolioService extends BaseService {
   ): Promise<PortfolioStocksDetails[]> {
     this.checkPortfolioId(portfolioId);
 
+    const cacheKey = `portfolio_stocks_details_${portfolioId}_${userId || 0}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
     const allowedMarkets = await this.getAllowedMarkets(userId);
     const marketFilter = allowedMarkets
-      ? sql`AND v.country_name IN (${sql.join(allowedMarkets, sql`, `)})`
+      ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
       : sql``;
 
     const portfolioStocksDetails = await this.queryEngine
@@ -247,15 +574,27 @@ export class PortfolioService extends BaseService {
         ORDER BY v.stock_id, v.price_date DESC
       `;
 
-    return portfolioStocksDetails.rows;
+    const result = portfolioStocksDetails.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getUserStocksDetails(
     userId: number
   ): Promise<PortfolioStocksDetails[]> {
+    const cacheKey = `user_stocks_details_${userId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
     const allowedMarkets = await this.getAllowedMarkets(userId);
     const marketFilter = allowedMarkets
-      ? sql`AND v.country_name IN (${sql.join(allowedMarkets, sql`, `)})`
+      ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
       : sql``;
 
     const userStocksDetails = await this.queryEngine
@@ -269,18 +608,36 @@ export class PortfolioService extends BaseService {
         ORDER BY v.stock_id, v.price_date DESC
       `;
 
-    return userStocksDetails.rows;
+    const result = userStocksDetails.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getPortfolioSummary(portfolioId: number): Promise<PortfolioSummary[]> {
     this.checkPortfolioId(portfolioId);
+
+    const cacheKey = `portfolio_summary_${portfolioId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
 
     const portfolioSummary = await this.queryEngine
       .executeSql<PortfolioSummary>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_SUMMARY
       )} WHERE portfolio_id = ${portfolioId}`;
 
-    return portfolioSummary.rows;
+    const result = portfolioSummary.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getMarketSummary(countryName: string, userId?: number): Promise<MarketSummary[]> {
@@ -288,9 +645,13 @@ export class PortfolioService extends BaseService {
       throw new BadRequestException('Country name is required');
     }
 
+    const cacheKey = `market_summary_${countryName}_${userId || 0}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
     // If country is 'Global', we allow it if the user has Global access
-    // But this summary usually returns per-country stats.
-    // We should check if the user is allowed to see the specific countryName.
     const allowedMarkets = await this.getAllowedMarkets(userId);
     if (allowedMarkets && !allowedMarkets.includes(countryName) && countryName !== 'Global') {
       return []; // Return empty if user is not allowed to see this country
@@ -301,13 +662,25 @@ export class PortfolioService extends BaseService {
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKETWISE_SUMMARY
       )} WHERE country_name = ${countryName} AND user_id = ${userId}`;
 
-    return marketSummary.rows;
+    const result = marketSummary.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getPortfolioStocksEvents(
     portfolioId: number
   ): Promise<PortfolioStocksEvents[]> {
     this.checkPortfolioId(portfolioId);
+
+    const cacheKey = `portfolio_events_${portfolioId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
 
     const portfolioStocksEvents = await this.queryEngine
       .executeSql<PortfolioStocksEvents>`
@@ -316,7 +689,13 @@ export class PortfolioService extends BaseService {
         WHERE portfolio_id = ${portfolioId}
       `;
 
-    return portfolioStocksEvents.rows;
+    const result = portfolioStocksEvents.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getPortfolioAiAnalysis(
@@ -324,12 +703,24 @@ export class PortfolioService extends BaseService {
   ): Promise<PortfolioAiAnalysis[]> {
     this.checkPortfolioId(portfolioId);
 
+    const cacheKey = `portfolio_ai_${portfolioId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
     const portfolioAiAnalysis = await this.queryEngine
       .executeSql<PortfolioAiAnalysis>`SELECT * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
       )} WHERE portfolio_id = ${portfolioId}`;
 
-    return portfolioAiAnalysis.rows;
+    const result = portfolioAiAnalysis.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getStocksMetricsDetails(
@@ -387,10 +778,12 @@ export class PortfolioService extends BaseService {
     const existing = await this.getExistingPortfolioStock(portfolioId, stockId);
 
     try {
-      return await this.doUpdatePortfolioStock(
+      const result = await this.doUpdatePortfolioStock(
         existing,
         updateRequest.quantity
       );
+      this.cache.clear();
+      return result;
     } catch (error: unknown) {
       return this.handleUpdateError(error, existing, updateRequest.quantity);
     }
@@ -431,6 +824,7 @@ export class PortfolioService extends BaseService {
       );
     }
 
+    this.cache.clear();
     return updateResult.rows[0];
   }
 
@@ -468,6 +862,7 @@ export class PortfolioService extends BaseService {
       );
     }
 
+    this.cache.clear();
     return updateResult.rows[0];
   }
 
@@ -509,6 +904,7 @@ export class PortfolioService extends BaseService {
           AND stock_id = ${stockId}
       `);
 
+      this.cache.clear();
       return { success: true, count: updateResult.rowCount ?? 0 };
     });
   }
@@ -574,10 +970,12 @@ export class PortfolioService extends BaseService {
             VALUES (${primaryPortfolioId}, ${stockId}, 0, 0, ${stock.currency_code
             }, ${stock.country_name}, 'Active', NOW())
           `);
+          this.cache.clear();
           return { success: true, count: 1 };
         }
       }
 
+      this.cache.clear();
       return { success: true, count: updateResult.rowCount ?? 0 };
     });
   }
@@ -754,6 +1152,42 @@ export class PortfolioService extends BaseService {
     );
   }
 
+  private async handlePortfolioSequenceSyncError(
+    userId: number,
+    name: string,
+    tickers: string[],
+    dbError: any
+  ): Promise<any> {
+    this.logger.warn(
+      'Portfolio ID sequence is out of sync. Attempting to fix automatically...'
+    );
+
+    try {
+      await this.syncPortfolioSequence();
+      this.logger.log('Sequence fixed successfully. Retrying create...');
+
+      return await this.createPortfolio(userId, name, tickers);
+    } catch (retryError: unknown) {
+      this.logger.error('Failed to fix sequence and retry creation:', retryError);
+      throw new InternalServerErrorException(
+        `Failed to create portfolio after sequence sync: ${dbError.message || 'Unknown error'}`
+      );
+    }
+  }
+
+  private async syncPortfolioSequence(): Promise<void> {
+    const sequenceName = `${SCHEMA_NAMES.INGEST_DB}.portfolio_portfolio_id_seq`;
+    const tableName = TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO;
+
+    await this.queryEngine.executeSql`
+      SELECT setval(
+        '${sql.raw(sequenceName)}',
+        (SELECT COALESCE(MAX(portfolio_id), 0) + 1 FROM ${sql.raw(tableName)}),
+        false
+      )
+    `;
+  }
+
   private async handleSequenceSyncError(
     existing: {
       portfolio_id: number;
@@ -785,11 +1219,14 @@ export class PortfolioService extends BaseService {
   }
 
   private async syncPortfolioStockSequence(): Promise<void> {
+    const sequenceName = `${SCHEMA_NAMES.INGEST_DB}.portfolio_stocks_portfolio_stock_id_seq`;
+    const tableName = TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS;
+
     await this.queryEngine.executeSql`
       SELECT setval(
-        '${sql.raw(
-      `${SCHEMA_NAMES.INGEST_DB}.portfolio_stocks_portfolio_stock_id_seq`
-    )}',
+        '${sql.raw(sequenceName)}',
+        (SELECT COALESCE(MAX(portfolio_stock_id), 0) + 1 FROM ${sql.raw(tableName)}),
+        false
       )
     `;
   }
@@ -894,11 +1331,24 @@ export class PortfolioService extends BaseService {
         const portfolioId = (portfolioResult.rows[0] as any).portfolio_id;
 
         if (tickers && tickers.length > 0) {
+          const allowedMarkets = await this.getAllowedMarkets(userId);
           const stocksResult = await tx.execute(sql`
             SELECT stock_id, ticker, currency_code, country_name 
             FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
             WHERE ticker IN (${sql.join(tickers.map(t => sql`${t}`), sql`, `)})
           `);
+
+          if (allowedMarkets) {
+            const unauthorizedTickers = stocksResult.rows
+              .filter((s: any) => !allowedMarkets.includes(s.country_name))
+              .map((s: any) => s.ticker);
+
+            if (unauthorizedTickers.length > 0) {
+              throw new ForbiddenException(
+                `You are not authorized to add stocks from the following markets: ${unauthorizedTickers.join(', ')}`
+              );
+            }
+          }
 
           const stockMap = new Map(stocksResult.rows.map((s: any) => [s.ticker, s]));
 
@@ -914,9 +1364,19 @@ export class PortfolioService extends BaseService {
           }
         }
 
+        this.cache.clear();
         return { portfolio_id: portfolioId, success: true };
       } catch (error: any) {
-        this.logger.error(`Error creating portfolio: ${error.message}`, error.stack);
+        this.logger.error(`Error creating portfolio: ${error.message}`, {
+          code: error.code,
+          detail: error.detail,
+          stack: error.stack,
+          query: error.query,
+          params: error.params
+        });
+        if (error.code === '23505' || error.message?.includes('duplicate key')) {
+          return await this.handlePortfolioSequenceSyncError(userId, name, tickers, error);
+        }
         throw new InternalServerErrorException('Failed to create portfolio');
       }
     });
@@ -961,11 +1421,25 @@ export class PortfolioService extends BaseService {
         }
 
         if (tickersToAdd.length > 0) {
+          const ownerId = await this.getPortfolioOwnerId(id);
+          const allowedMarkets = await this.getAllowedMarkets(ownerId);
           const stocksToAddResult = await tx.execute(sql`
             SELECT stock_id, ticker, currency_code, country_name 
             FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
             WHERE ticker IN (${sql.join(tickersToAdd.map(t => sql`${t}`), sql`, `)})
           `);
+
+          if (allowedMarkets) {
+            const unauthorizedTickers = stocksToAddResult.rows
+              .filter((s: any) => !allowedMarkets.includes(s.country_name))
+              .map((s: any) => s.ticker);
+
+            if (unauthorizedTickers.length > 0) {
+              throw new ForbiddenException(
+                `You are not authorized to add stocks from the following markets: ${unauthorizedTickers.join(', ')}`
+              );
+            }
+          }
 
           const stockMap = new Map(stocksToAddResult.rows.map((s: any) => [s.ticker, s]));
 
@@ -981,6 +1455,7 @@ export class PortfolioService extends BaseService {
           }
         }
 
+        this.cache.clear();
         return { success: true };
       } catch (error: any) {
         this.logger.error(`Error updating portfolio ${id}: ${error.message}`, error);
@@ -1009,6 +1484,7 @@ export class PortfolioService extends BaseService {
           throw new BadRequestException(`Portfolio with ID ${id} not found`);
         }
 
+        this.cache.clear();
         return { success: true, portfolio_id: id };
       } catch (error: any) {
         if (error instanceof BadRequestException) throw error;
@@ -1019,6 +1495,11 @@ export class PortfolioService extends BaseService {
   }
 
   async getGlobalWatchlist(userId: number, country?: string): Promise<PortfolioStocksDetails[]> {
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+    const marketFilter = allowedMarkets
+      ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
+      : sql``;
+
     const whereClause = country
       ? sql`AND v.country_name = ${country}`
       : sql``;
@@ -1030,6 +1511,7 @@ export class PortfolioService extends BaseService {
       INNER JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
       WHERE p.user_id = ${userId}
         AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+        ${marketFilter}
         ${whereClause}
       ORDER BY v.ticker, v.price_date DESC
     `;
@@ -1094,5 +1576,16 @@ export class PortfolioService extends BaseService {
     }
 
     return result;
+  }
+
+  private async getPortfolioOwnerId(portfolioId: number): Promise<number> {
+    const result = await this.queryEngine.executeSql`
+      SELECT user_id FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+      WHERE portfolio_id = ${portfolioId}
+    `;
+    if (result.rows.length === 0) {
+      throw new BadRequestException(`Portfolio with ID ${portfolioId} not found`);
+    }
+    return (result.rows[0] as any).user_id;
   }
 }

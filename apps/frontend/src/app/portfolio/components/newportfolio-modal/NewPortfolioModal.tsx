@@ -11,6 +11,7 @@ import {
   TextField,
   Autocomplete,
   Chip,
+  Alert,
 } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiClose, mdiFileDocumentOutline } from '@mdi/js';
@@ -19,10 +20,12 @@ import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { themeColors } from '../../../../theme/palette';
 import { useNewPortfolioModalStyles } from './NewPortfolioModal.styles';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
 import { useCreatePortfolio } from '../../../../api-hooks/portfolio/useCreatePortfolio';
 import { useTickerSearch } from '../../../../api-hooks/portfolio/useTickerSearch';
 import { useTriggerIngestion } from '../../../../api-hooks/portfolio/useTriggerIngestion';
 import { useCheckStocksExist } from '../../../../api-hooks/portfolio/useCheckStocksExist';
+import { useUserMarkets } from '../../../../api-hooks/users/useUserMarkets';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { useUserPortfolios } from '../../../../api-hooks/portfolio/useUserPortfolios';
 import { parseTickersFromCsv } from '../../../../utils/csv-parser';
@@ -42,7 +45,8 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
   const lastSyncedTickers = useRef<string[]>([]);
   const styles = useNewPortfolioModalStyles();
   const { data: userProfile } = useProfile();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { data: userMarketsResponse } = useUserMarkets(userProfile?.user_id || 0);
+  const userMarkets = userMarketsResponse?.markets || [];
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -57,41 +61,47 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
   // Fetch user portfolios
   const { data: userPortfolios = [] } = useUserPortfolios(userProfile?.user_id || 0);
 
-  // Fetch stock suggestions from the first portfolio available
-  const suggestionPortfolioId = userPortfolios[0]?.portfolio_id || 1;
-  const { data: stockSuggestions = [] } = usePortfolioStocksDetails(suggestionPortfolioId, {
-    enabled: true,
-  });
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Use the global watchlist for suggestions to show all unique stocks from all of the user's portfolios
+  const { data: stockSuggestions = [] } = useGlobalWatchlist(userProfile?.user_id || 0, undefined);
 
   const { data: tickerSearchData = [] } = useTickerSearch(debouncedSearchQuery, 400, 0, {
     enabled: !!debouncedSearchQuery,
   });
 
   const options = useMemo(() => {
-    const uniqueStocks = new Map<string, { ticker: string; company: string; label: string }>();
+    const uniqueStocks = new Map<string, { ticker: string; company: string; label: string; country?: string }>();
+    const allowedCountries = userMarkets;
+    const hasFullAccess = allowedCountries.includes('Global') || allowedCountries.length === 0;
+
+    // Helper to check if ticker matches allowed markets
+    const isAllowed = (country?: string) => hasFullAccess || (country && allowedCountries.includes(country));
 
     stockSuggestions.forEach(stock => {
-      if (stock.ticker && !uniqueStocks.has(stock.ticker)) {
+      if (stock.ticker && !uniqueStocks.has(stock.ticker) && isAllowed(stock.country_name)) {
         uniqueStocks.set(stock.ticker, {
           ticker: stock.ticker,
           company: stock.company_name || '',
-          label: stock.ticker
+          label: stock.ticker,
+          country: stock.country_name
         });
       }
     });
 
     tickerSearchData.forEach(stock => {
-      if (stock.symbol && !uniqueStocks.has(stock.symbol)) {
+      if (stock.symbol && !uniqueStocks.has(stock.symbol) && isAllowed(stock.country)) {
         uniqueStocks.set(stock.symbol, {
           ticker: stock.symbol,
           company: stock.company_name || '',
-          label: stock.symbol
+          label: stock.symbol,
+          country: stock.country
         });
       }
     });
 
     return Array.from(uniqueStocks.values());
-  }, [stockSuggestions, tickerSearchData]);
+  }, [stockSuggestions, tickerSearchData, userMarkets]);
 
   const { mutate: createPortfolio, isPending: isCreating } = useCreatePortfolio();
   const { mutateAsync: triggerIngestion, isPending: isIngesting } = useTriggerIngestion();
@@ -166,8 +176,37 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
         const tickers = await parseTickersFromCsv(file);
         if (tickers.length > 0) {
           // Filter out existing ones and combine
-          const newTickers = tickers.filter((t: string) => !selectedStocks.includes(t));
-          setSelectedStocks(prev => [...prev, ...newTickers]);
+          const newUniqueTickers = tickers.filter((t: string) => !selectedStocks.includes(t));
+          
+          if (newUniqueTickers.length > 0) {
+            const allowedCountries = userMarkets;
+            const hasFullAccess = allowedCountries.includes('Global') || allowedCountries.length === 0;
+
+            if (!hasFullAccess) {
+              const rejectedTickers: string[] = [];
+              const authorizedTickers: string[] = [];
+
+              newUniqueTickers.forEach(ticker => {
+                // Find stock in suggestions to get its country
+                const stockInfo = stockSuggestions.find(s => s.ticker === ticker);
+                if (stockInfo && stockInfo.country_name && !allowedCountries.includes(stockInfo.country_name)) {
+                  rejectedTickers.push(`${ticker} (${stockInfo.country_name})`);
+                } else {
+                  authorizedTickers.push(ticker);
+                }
+              });
+
+              if (rejectedTickers.length > 0) {
+                setError(`Market Restriction: The following stocks were skipped because they belong to unauthorized markets: ${rejectedTickers.join(', ')}`);
+                if (authorizedTickers.length > 0) {
+                  setSelectedStocks(prev => [...prev, ...authorizedTickers]);
+                }
+                return;
+              }
+            }
+            
+            setSelectedStocks(prev => [...prev, ...newUniqueTickers]);
+          }
         }
       } catch (e) {
         console.error('Failed to parse CSV:', e);
@@ -232,6 +271,10 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
               renderTags={() => null}
               options={options}
               getOptionLabel={(option) => typeof option === 'string' ? option : option.label}
+              isOptionEqualToValue={(option, value) => 
+                (typeof option === 'string' ? option : option.ticker) === 
+                (typeof value === 'string' ? value : value.ticker)
+              }
               filterOptions={(options, params) => {
                 const { inputValue } = params;
                 return options.filter(option =>
@@ -247,11 +290,22 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
                 setError(null);
                 const tickers = newValue.map(v => typeof v === 'string' ? v : v.ticker);
 
-                // Check for duplicates
+                // Check for duplicates or market restrictions
                 if (tickers.length > selectedStocks.length) {
-                  const lastAdded = tickers[tickers.length - 1];
-                  if (lastAdded && selectedStocks.includes(lastAdded)) {
+                  const lastAddedValue = newValue[newValue.length - 1];
+                  const ticker = typeof lastAddedValue === 'string' ? lastAddedValue : lastAddedValue.ticker;
+                  const country = typeof lastAddedValue === 'string' ? undefined : lastAddedValue.country;
+
+                  if (ticker && selectedStocks.includes(ticker)) {
                     setError('Stock is already present on this portfolio');
+                    return;
+                  }
+
+                  const allowedCountries = userMarkets;
+                  const hasFullAccess = allowedCountries.includes('Global') || allowedCountries.length === 0;
+
+                  if (!hasFullAccess && country && !allowedCountries.includes(country)) {
+                    setError(`Market Restriction: You are not authorized to add stocks from ${country}.`);
                     return;
                   }
                 }
@@ -293,9 +347,13 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
               })}
             </Box>
             {error && (
-              <Typography sx={{ color: themeColors.red, fontSize: '0.75rem', mt: 1 }}>
+              <Alert 
+                severity="error" 
+                sx={styles.errorAlert}
+                onClose={() => setError(null)}
+              >
                 {error}
-              </Typography>
+              </Alert>
             )}
           </Box>
 

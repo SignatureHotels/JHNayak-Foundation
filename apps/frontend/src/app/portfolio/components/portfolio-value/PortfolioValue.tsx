@@ -1,14 +1,20 @@
 import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components';
 import { PortfolioValueChart } from './';
-import { Box, Switch, FormControlLabel, Stack } from '@mui/material';
+import { Box } from '@mui/material';
 import { usePortfolioValueStyles } from './PortfolioValue.styles';
 import { useState } from 'react';
 
-const PortfolioValue = () => {
+interface PortfolioValueProps {
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
+}
+
+const PortfolioValue = ({ viewMode = 'market', portfolioId = 0, activeCountry }: PortfolioValueProps) => {
   const styles = usePortfolioValueStyles();
-  const [showBenchmark, setShowBenchmark] = useState(false);
-  const [showDrawdown, setShowDrawdown] = useState(false);
+  const [showBenchmark] = useState(false);
+  const [showDrawdown] = useState(false);
 
   return (
     <CardLayout height="100%">
@@ -49,6 +55,9 @@ const PortfolioValue = () => {
       <PortfolioValueChart
         showBenchmark={showBenchmark}
         showDrawdown={showDrawdown}
+        viewMode={viewMode}
+        portfolioId={portfolioId}
+        activeCountry={activeCountry}
       />
     </CardLayout>
   );
