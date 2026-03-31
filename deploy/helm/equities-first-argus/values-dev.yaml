@@ -1,0 +1,49 @@
+ingress:
+  enabled: true
+  className: nginx
+  host: argus-dev.example.com
+  backendAnnotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/use-regex: "true"
+
+frontend:
+  replicaCount: 1
+  image:
+    repository: 724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-frontend
+    tag: sha-set-by-ci
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+backend:
+  replicaCount: 1
+  image:
+    repository: 724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-backend
+    tag: sha-set-by-ci
+    pullPolicy: IfNotPresent
+  config:
+    NODE_ENV: development
+    PORT: "8080"
+    APP_NAME: Argus-Backend
+    LOG_LEVEL: debug
+    LOG_REQUESTS: "true"
+    LOG_HEADERS: "false"
+    ENABLE_PERFORMANCE_LOGGING: "true"
+    SLOW_REQUEST_THRESHOLD: "5000"
+    CORS_ALLOWED_ORIGINS: https://argus-dev.example.com
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  secretEnv: {}
