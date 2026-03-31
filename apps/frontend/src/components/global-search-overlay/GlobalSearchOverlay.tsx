@@ -7,6 +7,7 @@ import { useGlobalSearchOverlayStyles } from './GlobalSearchOverlay.styles';
 import { RecommendationCard } from './components/RecommendationCard';
 import { useGlobalWatchlist } from '../../api-hooks/portfolio/useGlobalWatchlist';
 import { useProfile } from '../../api-hooks/auth/useAuth';
+import { useUserMarkets } from '../../api-hooks/users/useUserMarkets';
 
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
 
@@ -22,18 +23,37 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
 
     // Fetch real stock details (using portfolio 1 as default source for recommendations)
     const { data: profile } = useProfile();
-    const { data: stockDetails, isLoading } = useGlobalWatchlist(profile?.user_id || 0);
+    const { data: stockDetails, isLoading: isWatchlistLoading } = useGlobalWatchlist(profile?.user_id || 0);
+    const { data: userMarketsResponse, isLoading: isMarketsLoading } = useUserMarkets(profile?.user_id || 0);
+
+    const isLoading = isWatchlistLoading || isMarketsLoading;
 
     const uniqueStocks = useMemo(() => {
         if (!stockDetails) return [];
+
+        const userMarkets = userMarketsResponse?.markets || [];
+        
+        // If data is still loading or undefined, we don't have enough info to grant access.
+        // However, if it's explicitly an empty array from a SUCCESSFUL response, 
+        // it means no restrictions were assigned (Default to Global).
+        const hasFullAccess = userMarketsResponse?.success && (userMarkets.includes('Global') || userMarkets.length === 0);
+
         const seen = new Set();
         let filtered = stockDetails.filter(stock => {
             const ticker = stock.ticker;
-            if (ticker && !seen.has(ticker)) {
-                seen.add(ticker);
-                return true;
-            }
-            return false;
+            const country = stock.country_name;
+
+            // Check uniqueness
+            if (!ticker || seen.has(ticker)) return false;
+
+            // Check market authorization
+            // If hasFullAccess is true, everything is allowed.
+            // Otherwise, country must be present and included in userMarkets.
+            const isAuthorized = hasFullAccess || (!!country && userMarkets.includes(country));
+            if (!isAuthorized) return false;
+
+            seen.add(ticker);
+            return true;
         });
 
         if (searchQuery) {
@@ -57,7 +77,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
         }
 
         return sorted;
-    }, [stockDetails, searchQuery]);
+    }, [stockDetails, searchQuery, userMarketsResponse]);
 
     // Extract unique tickers for EOD data fetching
     const allTickers = useMemo(() => {

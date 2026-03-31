@@ -84,7 +84,8 @@ const UserRevenue = () => {
     const summary = portfolioSummary[0];
 
     // Format currency values
-    const formatCurrency = (value?: number | null) => {
+    const formatCurrency = (val?: number | null) => {
+      const value = Number(val ?? 0);
       if (!value) return '$0';
       const absValue = Math.abs(value);
       if (absValue >= 1e9) {
@@ -98,9 +99,9 @@ const UserRevenue = () => {
     };
 
     // Format percentage
-    const formatPercentage = (value?: number | null) => {
+    const formatPercentage = (val?: number | null) => {
+      const value = Number(val ?? 0);
       if (!value) return '0%';
-      const sign = value >= 0 ? '' : '';
       return `${Math.abs(value).toFixed(0)}%${value >= 0 ? '↑' : '↓'}`;
     };
 

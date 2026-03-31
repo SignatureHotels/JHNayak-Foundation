@@ -15,7 +15,7 @@ import {
 } from '../../api/portfolio/portfolio';
 import { useApiClient } from '../../providers/ApiClientProvider';
 
-export const useUserNews = (country?: string, limit = 100) => {
+export const useUserNews = (country?: string, limit = 100, options?: { enabled?: boolean }) => {
   const apiClient = useApiClient();
 
   return useInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
@@ -31,11 +31,11 @@ export const useUserNews = (country?: string, limit = 100) => {
       if (!lastPage.hasNextPage) return undefined;
       return lastPage.page * limit;
     },
-    enabled: !!apiClient,
+    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
   });
 };
 
-export const useUserAlerts = (country?: string, limit = 100) => {
+export const useUserAlerts = (country?: string, limit = 100, options?: { enabled?: boolean }) => {
   const apiClient = useApiClient();
 
   return useInfiniteQuery<PortfolioStocksMarketAlertsPaginated>({
@@ -51,11 +51,11 @@ export const useUserAlerts = (country?: string, limit = 100) => {
       if (!lastPage.hasNextPage) return undefined;
       return lastPage.page * limit;
     },
-    enabled: !!apiClient,
+    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
   });
 };
 
-export const useUserUpcomingEarnings = (country?: string) => {
+export const useUserUpcomingEarnings = (country?: string, options?: { enabled?: boolean }) => {
   const apiClient = useApiClient();
 
   return useQuery<PortfolioStocksUpcomingEarnings[]>({
@@ -66,11 +66,11 @@ export const useUserUpcomingEarnings = (country?: string) => {
       }
       return getUserUpcomingEarnings(apiClient, country);
     },
-    enabled: !!apiClient,
+    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
   });
 };
 
-export const useUserSectorWiseAllocation = (country?: string) => {
+export const useUserSectorWiseAllocation = (country?: string, options?: { enabled?: boolean }) => {
   const apiClient = useApiClient();
 
   return useQuery<PortfolioSectorWiseStocksAllocation[]>({
@@ -81,11 +81,11 @@ export const useUserSectorWiseAllocation = (country?: string) => {
       }
       return getUserSectorWiseAllocation(apiClient, country);
     },
-    enabled: !!apiClient,
+    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
   });
 };
 
-export const useUserBenchmarkDrawdownValueTrend = (country?: string, days = 90) => {
+export const useUserBenchmarkDrawdownValueTrend = (country?: string, days = 90, options?: { enabled?: boolean }) => {
   const apiClient = useApiClient();
 
   return useQuery<PortfolioBenchmarkDrawdownValueTrend[]>({
@@ -96,6 +96,6 @@ export const useUserBenchmarkDrawdownValueTrend = (country?: string, days = 90) 
       }
       return getUserBenchmarkDrawdownValueTrend(apiClient, country, days);
     },
-    enabled: !!apiClient,
+    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
   });
 };

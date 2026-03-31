@@ -17,8 +17,8 @@ interface SectorAllocationChartProps {
 const SectorAllocationChart = ({ viewMode = 'market', portfolioId = 0, activeCountry }: SectorAllocationChartProps) => {
   const styles = useSectorAllocationChartStyles();
   
-  const portfolioAllocationQuery = usePortfolioSectorWiseAllocation(portfolioId);
-  const userAllocationQuery = useUserSectorWiseAllocation(activeCountry);
+  const portfolioAllocationQuery = usePortfolioSectorWiseAllocation(portfolioId, { enabled: viewMode === 'portfolio' });
+  const userAllocationQuery = useUserSectorWiseAllocation(activeCountry, { enabled: viewMode === 'market' });
 
   const {
     data: sectorAllocationData,

@@ -11,6 +11,14 @@ export class UsersController {
     ) { }
 
     private verifyAdminToken(authHeader: string): { email: string, sub: number } {
+        const decoded = this.verifyToken(authHeader);
+        if (decoded.role !== 'admin') {
+            throw new ForbiddenException('Admin access required');
+        }
+        return decoded;
+    }
+
+    private verifyToken(authHeader: string): { email: string, sub: number, role: string } {
         if (!authHeader) {
             throw new UnauthorizedException('No token provided');
         }
@@ -21,16 +29,8 @@ export class UsersController {
         }
 
         try {
-            const decoded = this.jwtService.verify(token, { secret: process.env.JWT_SECRET || 'secretKey' });
-
-            // Check if user is an admin
-            if (decoded.role !== 'admin') {
-                throw new ForbiddenException('Admin access required');
-            }
-
-            return decoded;
+            return this.jwtService.verify(token, { secret: process.env.JWT_SECRET || 'secretKey' });
         } catch (e) {
-            if (e instanceof ForbiddenException) throw e;
             throw new UnauthorizedException('Invalid token');
         }
     }
@@ -43,7 +43,7 @@ export class UsersController {
 
     @Get('available-markets')
     async getAvailableMarkets(@Headers('authorization') authHeader: string) {
-        this.verifyAdminToken(authHeader);
+        this.verifyToken(authHeader);
         return this.usersService.getAvailableMarkets();
     }
 
@@ -59,8 +59,15 @@ export class UsersController {
 
     @Get(':userId/markets')
     async getUserMarkets(@Headers('authorization') authHeader: string, @Param('userId') userId: string) {
-        this.verifyAdminToken(authHeader);
-        return this.usersService.getUserMarkets(parseInt(userId, 10));
+        const decoded = this.verifyToken(authHeader);
+        const targetUserId = parseInt(userId, 10);
+
+        // Allow if user is admin OR if they are requesting their own markets
+        if (decoded.role !== 'admin' && decoded.sub !== targetUserId) {
+            throw new ForbiddenException('You can only view your own market assignments');
+        }
+
+        return this.usersService.getUserMarkets(targetUserId);
     }
 
     @Post(':userId/markets')

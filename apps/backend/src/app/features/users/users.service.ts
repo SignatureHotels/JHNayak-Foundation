@@ -112,6 +112,9 @@ export class UsersService extends BaseService {
                 `;
             }
 
+            // Clear portfolio cache for this user so assignment changes reflect instantly
+            this.portfolioService.clearUserCache(userId);
+
             return { success: true, message: 'Markets updated successfully' };
         } catch (error: any) {
             throw new BadRequestException('Failed to update markets: ' + error.message);

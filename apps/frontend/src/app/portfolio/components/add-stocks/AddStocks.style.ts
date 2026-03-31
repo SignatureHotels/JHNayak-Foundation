@@ -149,6 +149,23 @@ export const useAddStocksStyles = (theme: Theme) => {
             fontSize: '0.75rem',
             marginTop: theme.spacing(1),
         },
+        errorAlert: {
+            marginTop: theme.spacing(2),
+            backgroundColor: alpha(themeColors.red, 0.1),
+            color: themeColors.white,
+            border: `1px solid ${alpha(themeColors.red, 0.3)}`,
+            '& .MuiAlert-icon': {
+                color: themeColors.red,
+            },
+            '& .MuiAlert-message': {
+                fontSize: '0.75rem',
+                fontWeight: 500,
+            },
+            '& .MuiAlert-action': {
+                paddingTop: 0,
+                alignItems: 'center',
+            },
+        },
         toggleButtonGroup: {
             backgroundColor: alpha(themeColors.black, 0.2),
             width: 'auto',

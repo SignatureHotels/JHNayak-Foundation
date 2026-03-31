@@ -42,8 +42,8 @@ const PortfolioValueChart = ({
   // const chartHeight = styles.chartHeight;
 
   // Fetch real data from API using API types directly
-  const portfolioTrendQuery = usePortfolioBenchmarkDrawdownValueTrend(portfolioId);
-  const userTrendQuery = useUserBenchmarkDrawdownValueTrend(activeCountry);
+  const portfolioTrendQuery = usePortfolioBenchmarkDrawdownValueTrend(portfolioId, 90, { enabled: viewMode === 'portfolio' });
+  const userTrendQuery = useUserBenchmarkDrawdownValueTrend(activeCountry, 90, { enabled: viewMode === 'market' });
 
   const {
     data: apiData,
