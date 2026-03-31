@@ -144,11 +144,17 @@ const UserRevenue = () => {
       return n === null ? '0.00' : n?.toFixed(2);
     };
 
+    console.log('summary.daily_profit_loss_usd', summary.daily_profit_loss_usd);
     const dailyPL = toFiniteNumber(summary.daily_profit_loss_usd) ?? 0;
+    console.log('dailyPL', dailyPL);
     const totalReturnPct = toFiniteNumber(summary.total_return_pct) ?? 0;
+    console.log('totalReturnPct', totalReturnPct);
     const isPLPositive = dailyPL >= 0;
+    console.log('isPLPositive', isPLPositive);
     const isRevenuePositive = totalReturnPct >= 0;
+    console.log('isRevenuePositive', isRevenuePositive);
 
+    console.log('metrics', metrics);
     return [
       {
         label: 'Total Value',
