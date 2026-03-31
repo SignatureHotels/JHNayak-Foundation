@@ -1,6 +1,6 @@
 FROM node:20.19.0-alpine AS build
 
-RUN corepack enable && corepack prepare yarn@4.9.2 --activate
+RUN rm -f /usr/local/bin/yarn /usr/local/bin/yarnpkg && corepack enable && corepack prepare yarn@4.9.2 --activate
 
 WORKDIR /home/node/app
 
@@ -36,7 +36,7 @@ ENV NODE_OPTIONS=--experimental-specifier-resolution=node
 
 FROM node:20.19.0-alpine AS runtime
 
-RUN corepack enable && corepack prepare yarn@4.9.2 --activate
+RUN rm -f /usr/local/bin/yarn /usr/local/bin/yarnpkg && corepack enable && corepack prepare yarn@4.9.2 --activate
 
 WORKDIR /home/node/app
 

@@ -1,6 +1,6 @@
 FROM node:20.19.0-alpine AS build
 
-RUN corepack enable && corepack prepare yarn@4.9.2 --activate
+RUN rm -f /usr/local/bin/yarn /usr/local/bin/yarnpkg && corepack enable && corepack prepare yarn@4.9.2 --activate
 
 #ARG NPM_AUTH_TOKEN
 #ENV NPM_TOKEN=$NPM_AUTH_TOKEN
