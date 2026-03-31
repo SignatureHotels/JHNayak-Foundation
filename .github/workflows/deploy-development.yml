@@ -16,7 +16,12 @@ concurrency:
 jobs:
   build-and-push:
     uses: ./.github/workflows/ecr_push.yml
-    secrets: inherit
+    with:
+      aws_region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+    secrets:
+      aws_access_key_id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      aws_secret_access_key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      npm_auth_token: ${{ secrets.NPM_AUTH_TOKEN }}
 
   deploy:
     name: Helm Deploy

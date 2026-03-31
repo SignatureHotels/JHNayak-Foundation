@@ -16,7 +16,12 @@ concurrency:
 jobs:
   build-and-push:
     uses: ./.github/workflows/ecr_push.yml
-    secrets: inherit
+    with:
+      aws_region: us-west-2
+    secrets:
+      aws_access_key_id: ${{ secrets.AWS_KEY_PROD }}
+      aws_secret_access_key: ${{ secrets.AWS_SECRET_PROD }}
+      npm_auth_token: ${{ secrets.NPM_AUTH_TOKEN }}
 
   deploy:
     name: Helm Deploy
@@ -24,8 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
-      AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
-      EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME || 'EquitiesFirstARGUS' }}
+      AWS_REGION: us-west-2
+      EKS_CLUSTER_NAME: bernailab-prod-eks
       K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'production' }}
       HELM_RELEASE_NAME: ${{ vars.HELM_RELEASE_NAME || 'equities-first-argus-prod' }}
       HELM_VALUES_FILE: deploy/helm/equities-first-argus/values-prod.yaml
@@ -54,8 +59,8 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-access-key-id: ${{ secrets.AWS_KEY_PROD }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_PROD }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Update kubeconfig
