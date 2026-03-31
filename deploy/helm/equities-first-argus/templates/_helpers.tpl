@@ -1,0 +1,54 @@
+{{- define "equities-first-argus.name" -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "equities-first-argus.fullname" -}}
+{{- if .Values.fullnameOverride -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name (include "equities-first-argus.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "equities-first-argus.chart" -}}
+{{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" -}}
+{{- end -}}
+
+{{- define "equities-first-argus.labels" -}}
+helm.sh/chart: {{ include "equities-first-argus.chart" . }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{ include "equities-first-argus.selectorLabels" . }}
+{{- end -}}
+
+{{- define "equities-first-argus.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "equities-first-argus.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "equities-first-argus.frontendFullname" -}}
+{{- printf "%s-frontend" (include "equities-first-argus.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "equities-first-argus.backendFullname" -}}
+{{- printf "%s-backend" (include "equities-first-argus.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "equities-first-argus.backendSecretName" -}}
+{{- if .Values.backend.existingSecretName -}}
+{{- .Values.backend.existingSecretName -}}
+{{- else if and .Values.backend.externalSecret.enabled .Values.backend.externalSecret.target.name -}}
+{{- .Values.backend.externalSecret.target.name -}}
+{{- else -}}
+{{- include "equities-first-argus.backendFullname" . -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "equities-first-argus.frontendSelectorLabels" -}}
+{{ include "equities-first-argus.selectorLabels" . }}
+app.kubernetes.io/component: frontend
+{{- end -}}
+
+{{- define "equities-first-argus.backendSelectorLabels" -}}
+{{ include "equities-first-argus.selectorLabels" . }}
+app.kubernetes.io/component: backend
+{{- end -}}

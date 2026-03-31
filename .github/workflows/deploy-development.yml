@@ -1,0 +1,100 @@
+name: Deploy Development
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-development
+  cancel-in-progress: true
+
+jobs:
+  build-and-push:
+    uses: ./.github/workflows/ecr_push.yml
+    secrets: inherit
+
+  deploy:
+    name: Helm Deploy
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: development
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME || 'EquitiesFirstARGUS' }}
+      K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'development' }}
+      HELM_RELEASE_NAME: ${{ vars.HELM_RELEASE_NAME || 'equities-first-argus-dev' }}
+      HELM_VALUES_FILE: deploy/helm/equities-first-argus/values-dev.yaml
+      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'argus-dev.example.com' }}
+      CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+      BACKEND_SECRET_NAME: ${{ vars.BACKEND_SECRET_NAME }}
+      BACKEND_CONFIGMAP_NAME: ${{ vars.BACKEND_CONFIGMAP_NAME }}
+      FRONTEND_REPOSITORY: equitiesfirst/eq-frontend
+      BACKEND_REPOSITORY: equitiesfirst/eq-backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify branch
+        run: |
+          if [ "${GITHUB_REF_NAME}" != "main" ]; then
+            echo "Development deploys must run from the main branch."
+            exit 1
+          fi
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.15.4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name "${EKS_CLUSTER_NAME}" --region "${AWS_REGION}"
+
+      - name: Deploy with Helm
+        run: |
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          ECR_REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          EFFECTIVE_CORS="${CORS_ALLOWED_ORIGINS}"
+
+          if [ -z "${EFFECTIVE_CORS}" ]; then
+            EFFECTIVE_CORS="https://${INGRESS_HOST}"
+          fi
+
+          ARGS=(
+            upgrade --install "${HELM_RELEASE_NAME}" ./deploy/helm/equities-first-argus
+            --namespace "${K8S_NAMESPACE}"
+            --create-namespace
+            --values "${HELM_VALUES_FILE}"
+            --set-string "ingress.host=${INGRESS_HOST}"
+            --set-string "frontend.image.repository=${ECR_REGISTRY}/${FRONTEND_REPOSITORY}"
+            --set-string "frontend.image.tag=${{ needs.build-and-push.outputs.image_tag }}"
+            --set-string "backend.image.repository=${ECR_REGISTRY}/${BACKEND_REPOSITORY}"
+            --set-string "backend.image.tag=${{ needs.build-and-push.outputs.image_tag }}"
+            --set-string "backend.config.NODE_ENV=development"
+            --set-string "backend.config.CORS_ALLOWED_ORIGINS=${EFFECTIVE_CORS}"
+            --atomic
+            --wait
+            --timeout
+            10m
+          )
+
+          if [ -n "${BACKEND_SECRET_NAME}" ]; then
+            ARGS+=(--set-string "backend.existingSecretName=${BACKEND_SECRET_NAME}")
+          fi
+
+          if [ -n "${BACKEND_CONFIGMAP_NAME}" ]; then
+            ARGS+=(--set-string "backend.existingConfigMapName=${BACKEND_CONFIGMAP_NAME}")
+          fi
+
+          helm "${ARGS[@]}"

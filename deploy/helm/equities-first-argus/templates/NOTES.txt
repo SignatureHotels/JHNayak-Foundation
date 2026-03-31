@@ -1,0 +1,19 @@
+1. Frontend URL:
+   http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.host }}
+
+2. Backend URL through ingress:
+   http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.host }}/api
+
+3. Make sure the frontend image was built with:
+   VITE_API_URL=/api
+
+4. Required backend secrets/config must be provided through:
+   - backend.secretEnv / backend.existingSecretName
+   - backend.config / backend.existingConfigMapName
+
+5. If you use External Secrets Operator:
+   - enable backend.externalSecret.enabled
+   - point secretStoreRef to your ClusterSecretStore or SecretStore
+
+6. Set frontend.image.tag and backend.image.tag to an immutable image tag,
+   ideally the Git commit SHA used by CI/CD.
