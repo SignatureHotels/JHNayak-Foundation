@@ -1,5 +1,6 @@
 FROM node:20.19.0-alpine AS build
 
+RUN corepack enable && corepack prepare yarn@4.9.2 --activate
 
 #ARG NPM_AUTH_TOKEN
 #ENV NPM_TOKEN=$NPM_AUTH_TOKEN
@@ -8,10 +9,8 @@ WORKDIR /home/node/app
 
 COPY --chown=node:node . .
 
+RUN yarn --version
 
-RUN corepack enable && corepack prepare yarn@4.9.2 --activate
-#RUN yarn config set npmAuthToken $NPM_AUTH_TOKEN
-#RUN npm install -g yarn@4.3.1
 
 RUN yarn config set 'npmRegistries["https://registry.npmjs.org/"].npmAuthToken' "$NPM_AUTH_TOKEN"
 

@@ -1,13 +1,14 @@
-# Stage 1: Build backend
-
 FROM node:20.19.0-alpine AS build
+
+RUN corepack enable && corepack prepare yarn@4.9.2 --activate
 
 WORKDIR /home/node/app
 
 # Copy all files and set ownership
 COPY --chown=node:node . .
 
-RUN corepack enable && corepack prepare yarn@4.9.2 --activate
+RUN yarn --version
+
 
 RUN yarn config set 'npmRegistries["https://registry.npmjs.org/"].npmAuthToken' "$NPM_AUTH_TOKEN"
 # Install all dependencies (dev + prod) necessary for build
@@ -33,16 +34,16 @@ ENV NODE_OPTIONS=--experimental-specifier-resolution=node
 #RUN yarn backend:build
 
 
-# Stage 2: Runtime image
-
 FROM node:20.19.0-alpine AS runtime
+
+RUN corepack enable && corepack prepare yarn@4.9.2 --activate
 
 WORKDIR /home/node/app
 
 COPY package.json yarn.lock ./
 
-RUN corepack enable && corepack prepare yarn@4.9.2 --activate
 RUN yarn install
+
 
 COPY --from=build /home/node/app/node_modules ./node_modules
 COPY --from=build /home/node/app/package.json ./package.json
