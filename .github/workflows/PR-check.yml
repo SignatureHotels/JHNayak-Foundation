@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  validate:
+  docker-build:
     runs-on: ubuntu-latest
     env:
       NPM_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
