@@ -5,10 +5,11 @@ import { AuthService } from '../features/auth/auth.service';
 type JwtPayload = { email: string; sub: number };
 
 const authRouteRegex = /^\/?auth\/.*/;
+const healthRouteRegex = /^\/?healthz\/?$/;
 
 function shouldSkipAuth(req: Request) {
   const path = req.originalUrl?.split('?')[0] ?? req.url.split('?')[0];
-  return authRouteRegex.test(path);
+  return authRouteRegex.test(path) || healthRouteRegex.test(path);
 }
 
 @Injectable()

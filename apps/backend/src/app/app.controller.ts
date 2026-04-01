@@ -5,6 +5,11 @@ import { AppService } from './app.service';
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
+  @Get('healthz')
+  healthz() {
+    return { status: 'ok' };
+  }
+
   @Get()
   getData() {
     return this.appService.getData();

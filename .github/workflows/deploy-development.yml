@@ -68,6 +68,24 @@ jobs:
 
       - name: Deploy with Helm
         run: |
+          set -euo pipefail
+
+          dump_diagnostics() {
+            echo "::group::Helm release status"
+            helm status "${HELM_RELEASE_NAME}" --namespace "${K8S_NAMESPACE}" || true
+            echo "::endgroup::"
+
+            echo "::group::Release-scoped Kubernetes resources"
+            kubectl get all,ingress,configmap,secret -n "${K8S_NAMESPACE}" -l "app.kubernetes.io/instance=${HELM_RELEASE_NAME}" || true
+            echo "::endgroup::"
+
+            echo "::group::Namespace events"
+            kubectl get events -n "${K8S_NAMESPACE}" --sort-by=.metadata.creationTimestamp || true
+            echo "::endgroup::"
+          }
+
+          trap 'dump_diagnostics' ERR
+
           ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
           ECR_REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
           EFFECTIVE_CORS="${CORS_ALLOWED_ORIGINS}"
@@ -88,6 +106,7 @@ jobs:
             --set-string "backend.image.tag=${{ needs.build-and-push.outputs.image_tag }}"
             --set-string "backend.config.NODE_ENV=development"
             --set-string "backend.config.CORS_ALLOWED_ORIGINS=${EFFECTIVE_CORS}"
+            --debug
             --atomic
             --wait
             --timeout
