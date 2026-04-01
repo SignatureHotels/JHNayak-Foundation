@@ -51,6 +51,38 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
+{{- define "equities-first-argus.issuerName" -}}
+{{- if .Values.certManager.issuer.name -}}
+{{- .Values.certManager.issuer.name -}}
+{{- else -}}
+{{- printf "%s-letsencrypt" (include "equities-first-argus.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "equities-first-argus.issuerPrivateKeySecretName" -}}
+{{- if .Values.certManager.issuer.privateKeySecretName -}}
+{{- .Values.certManager.issuer.privateKeySecretName -}}
+{{- else -}}
+{{- printf "%s-account-key" (include "equities-first-argus.issuerName" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "equities-first-argus.certificateName" -}}
+{{- if .Values.certManager.certificate.name -}}
+{{- .Values.certManager.certificate.name -}}
+{{- else -}}
+{{- printf "%s-tls" (include "equities-first-argus.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "equities-first-argus.tlsSecretName" -}}
+{{- if .Values.certManager.certificate.secretName -}}
+{{- .Values.certManager.certificate.secretName -}}
+{{- else -}}
+{{- include "equities-first-argus.certificateName" . -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "equities-first-argus.frontendSelectorLabels" -}}
 {{ include "equities-first-argus.selectorLabels" . }}
 app.kubernetes.io/component: frontend

@@ -34,7 +34,7 @@ jobs:
       K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'production' }}
       HELM_RELEASE_NAME: ${{ vars.HELM_RELEASE_NAME || 'equities-first-argus-prod' }}
       HELM_VALUES_FILE: deploy/helm/equities-first-argus/values-prod.yaml
-      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'equitiesfirst.bernailab.com' }}
+      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'equitiesfirst.argus.bernailab.com' }}
       CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
       BACKEND_SECRET_NAME: ${{ vars.BACKEND_SECRET_NAME }}
       BACKEND_CONFIGMAP_NAME: ${{ vars.BACKEND_CONFIGMAP_NAME }}
@@ -66,6 +66,18 @@ jobs:
       - name: Update kubeconfig
         run: aws eks update-kubeconfig --name "${EKS_CLUSTER_NAME}" --region "${AWS_REGION}"
 
+      - name: Install cert-manager
+        run: |
+          set -euo pipefail
+          helm repo add jetstack https://charts.jetstack.io
+          helm repo update
+          helm upgrade --install cert-manager jetstack/cert-manager \
+            --namespace cert-manager \
+            --create-namespace \
+            --version v1.20.1 \
+            --set crds.enabled=true \
+            --wait
+
       - name: Deploy with Helm
         run: |
           set -euo pipefail
@@ -81,6 +93,10 @@ jobs:
 
             echo "::group::Namespace events"
             kubectl get events -n "${K8S_NAMESPACE}" --sort-by=.metadata.creationTimestamp || true
+            echo "::endgroup::"
+
+            echo "::group::Certificate resources"
+            kubectl get issuer,certificate,certificaterequest,order,challenge -n "${K8S_NAMESPACE}" || true
             echo "::endgroup::"
           }
 

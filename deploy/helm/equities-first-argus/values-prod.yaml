@@ -1,7 +1,11 @@
 ingress:
   enabled: true
   className: nginx
-  host: equitiesfirst.bernailab.com
+  host: equitiesfirst.argus.bernailab.com
+  tls:
+    - hosts:
+        - equitiesfirst.argus.bernailab.com
+      secretName: equitiesfirst-argus-bernailab-com-tls
   backendAnnotations:
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
@@ -58,7 +62,7 @@ backend:
     LOG_HEADERS: "false"
     ENABLE_PERFORMANCE_LOGGING: "true"
     SLOW_REQUEST_THRESHOLD: "5000"
-    CORS_ALLOWED_ORIGINS: https://equitiesfirst.bernailab.com
+    CORS_ALLOWED_ORIGINS: https://equitiesfirst.argus.bernailab.com
   resources:
     requests:
       cpu: 200m
@@ -67,3 +71,19 @@ backend:
       cpu: 1000m
       memory: 1Gi
   secretEnv: {}
+
+certManager:
+  issuer:
+    enabled: true
+    name: letsencrypt-prod
+    email: support@bernailab.com
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretName: letsencrypt-prod-account-key
+    solver:
+      ingressClassName: nginx
+  certificate:
+    enabled: true
+    name: equitiesfirst-argus-bernailab-com
+    secretName: equitiesfirst-argus-bernailab-com-tls
+    dnsNames:
+      - equitiesfirst.argus.bernailab.com

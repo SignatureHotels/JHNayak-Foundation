@@ -84,3 +84,18 @@ backend:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+certManager:
+  issuer:
+    enabled: false
+    name: ""
+    email: ""
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretName: ""
+    solver:
+      ingressClassName: nginx
+  certificate:
+    enabled: false
+    name: ""
+    secretName: ""
+    dnsNames: []
