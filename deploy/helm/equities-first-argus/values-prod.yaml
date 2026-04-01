@@ -29,19 +29,26 @@ backend:
     repository: 724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-backend
     tag: sha-set-by-ci
     pullPolicy: IfNotPresent
-  existingSecretName: equities-first-argus-prod-backend-env
+  existingSecretName: ""
+  secretStore:
+    create: true
+    aws:
+      service: SecretsManager
+      region: us-west-2
   externalSecret:
-    enabled: false
+    enabled: true
     refreshInterval: 1h
     secretStoreRef:
-      kind: ClusterSecretStore
-      name: ""
+      kind: SecretStore
+      name: equities-first-argus-prod-aws-secrets
     target:
-      name: ""
+      name: equities-first-argus-prod-backend-env
       creationPolicy: Owner
       deletionPolicy: Retain
     data: []
-    dataFrom: []
+    dataFrom:
+      - extract:
+          key: equities-first/prod/backend
   config:
     NODE_ENV: production
     PORT: "8080"

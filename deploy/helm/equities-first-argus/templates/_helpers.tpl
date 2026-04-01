@@ -43,6 +43,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
+{{- define "equities-first-argus.backendSecretStoreName" -}}
+{{- if .Values.backend.externalSecret.secretStoreRef.name -}}
+{{- .Values.backend.externalSecret.secretStoreRef.name -}}
+{{- else -}}
+{{- printf "%s-store" (include "equities-first-argus.backendFullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "equities-first-argus.frontendSelectorLabels" -}}
 {{ include "equities-first-argus.selectorLabels" . }}
 app.kubernetes.io/component: frontend
