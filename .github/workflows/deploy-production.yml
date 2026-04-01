@@ -34,7 +34,7 @@ jobs:
       K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'production' }}
       HELM_RELEASE_NAME: ${{ vars.HELM_RELEASE_NAME || 'equities-first-argus-prod' }}
       HELM_VALUES_FILE: deploy/helm/equities-first-argus/values-prod.yaml
-      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'argus.example.com' }}
+      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'equitiesfirst.bernailab.com' }}
       CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
       BACKEND_SECRET_NAME: ${{ vars.BACKEND_SECRET_NAME }}
       BACKEND_CONFIGMAP_NAME: ${{ vars.BACKEND_CONFIGMAP_NAME }}

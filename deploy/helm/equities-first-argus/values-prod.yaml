@@ -1,7 +1,7 @@
 ingress:
   enabled: true
   className: nginx
-  host: argus.example.com
+  host: equitiesfirst.bernailab.com
   backendAnnotations:
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
@@ -58,7 +58,7 @@ backend:
     LOG_HEADERS: "false"
     ENABLE_PERFORMANCE_LOGGING: "true"
     SLOW_REQUEST_THRESHOLD: "5000"
-    CORS_ALLOWED_ORIGINS: https://argus.example.com
+    CORS_ALLOWED_ORIGINS: https://equitiesfirst.bernailab.com
   resources:
     requests:
       cpu: 200m
