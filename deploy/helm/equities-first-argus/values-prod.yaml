@@ -29,6 +29,7 @@ backend:
     repository: 724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-backend
     tag: sha-set-by-ci
     pullPolicy: IfNotPresent
+  existingSecretName: equities-first-argus-prod-backend-env
   externalSecret:
     enabled: false
     refreshInterval: 1h
