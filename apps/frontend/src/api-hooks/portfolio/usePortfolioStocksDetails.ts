@@ -20,9 +20,10 @@ export const usePortfolioStocksDetails = (
 };
 
 export const useUserStocksDetails = (
+  country?: string,
   options?: { enabled?: boolean }
 ) => {
-  const query = portfolioQueries.stocksDetailsUser();
+  const query = portfolioQueries.stocksDetailsUser(country);
   return useApiQuery<PortfolioStocksDetails[]>(
     query.queryKey,
     query.queryFn,

@@ -90,6 +90,10 @@ export const useProfileSettingsStyles = () => {
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             gap: theme.spacing(3),
+            [theme.breakpoints.down('sm')]: {
+                gridTemplateColumns: '1fr',
+                gap: theme.spacing(2),
+            }
         },
         inputGroup: {
             display: 'flex',
@@ -163,7 +167,11 @@ export const useProfileSettingsStyles = () => {
             border: `1px solid ${themeColors.grey3}`,
             borderRadius: theme.shape.borderRadius,
             padding: theme.spacing(2),
-            maxWidth: 400,
+            width: '100%',
+            [theme.breakpoints.down('sm')]: {
+                margin: theme.spacing(2),
+                padding: theme.spacing(1),
+            }
         },
         dialogTitle: {
             color: themeColors.white,

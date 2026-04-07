@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Typography } from '@mui/material';
+import { Box, Button, Stack, Typography, CircularProgress } from '@mui/material';
 import { useHorizontalNavStyles } from './HorizontalNav.styles';
 import Icon from '@mdi/react';
 import { mdiPencilOutline } from '@mdi/js';
@@ -11,15 +11,24 @@ interface HorizontalNavProps {
     selectedId: string | number | null;
     onSelect: (id: string | number) => void;
     onEdit?: (id: number) => void;
+    isLoading?: boolean;
 }
 
-const HorizontalNav = ({ mode, items, selectedId, onSelect, onEdit }: HorizontalNavProps) => {
+const HorizontalNav = ({ mode, items, selectedId, onSelect, onEdit, isLoading }: HorizontalNavProps) => {
     const styles = useHorizontalNavStyles();
 
     return (
         <Box sx={styles.root}>
             <Stack direction="row" spacing={2} sx={styles.stack}>
-                {items.map((item) => {
+                {isLoading ? (
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', py: 1 }}>
+                        <CircularProgress size={20} sx={{ color: themeColors.lightBlue, mr: 1 }} />
+                        <Typography variant="body2" sx={{ color: themeColors.textSecondary }}>
+                            Loading markets...
+                        </Typography>
+                    </Box>
+                ) : (
+                    items.map((item) => {
                     const isString = typeof item === 'string';
                     const label = isString ? item : item.portfolio_name;
                     const id = isString ? item : item.portfolio_id;
@@ -56,7 +65,8 @@ const HorizontalNav = ({ mode, items, selectedId, onSelect, onEdit }: Horizontal
                             </Typography>
                         </Button>
                     );
-                })}
+                })
+                )}
             </Stack>
         </Box>
     );

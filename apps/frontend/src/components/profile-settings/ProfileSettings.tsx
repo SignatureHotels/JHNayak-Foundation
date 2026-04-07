@@ -25,6 +25,7 @@ const ProfileSettings = () => {
     const [editingUserId, setEditingUserId] = useState<number | null>(null);
     const [userToDelete, setUserToDelete] = useState<number | null>(null);
     const [isDeleteUserModalOpen, setIsDeleteUserModalOpen] = useState(false);
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
     const openDropdown = Boolean(anchorEl);
 
@@ -115,11 +116,7 @@ const ProfileSettings = () => {
 
     const handleEditUser = (userId: number) => {
         setEditingUserId(userId);
-        // Scroll to AddUser form
-        const addUserElement = document.getElementById('add-user-form');
-        if (addUserElement) {
-            addUserElement.scrollIntoView({ behavior: 'smooth' });
-        }
+        setIsEditModalOpen(true);
     };
 
     const handleDeleteUserRequest = (userId: number) => {
@@ -294,18 +291,41 @@ const ProfileSettings = () => {
                 {user && user.role === 'admin' && (
                     <Box>
                         <Box id="add-user-form">
-                            <AddUser
-                                editingUserId={editingUserId}
-                                onCancelEdit={() => setEditingUserId(null)}
-                            />
+                            <AddUser />
                         </Box>
+                        <Box sx={{ mt: 3 }} />
+                        <MarketAssignment />
                         <Box sx={{ mt: 3 }} />
                         <ListOfUsers
                             onEdit={handleEditUser}
                             onDelete={handleDeleteUserRequest}
                         />
-                        <Box sx={{ mt: 3 }} />
-                        <MarketAssignment />
+
+                        {/* Edit User Modal */}
+                        <Dialog
+                            open={isEditModalOpen}
+                            onClose={() => setIsEditModalOpen(false)}
+                            maxWidth="md"
+                            fullWidth
+                            PaperProps={{
+                                sx: {
+                                    ...styles.dialogPaper,
+                                    backgroundColor: 'rgba(23, 23, 23, 0.95)',
+                                    backdropFilter: 'blur(10px)',
+                                    backgroundImage: 'none',
+                                    borderRadius: '12px',
+                                }
+                            }}
+                        >
+                            <AddUser
+                                editingUserId={editingUserId}
+                                onCancelEdit={() => {
+                                    setIsEditModalOpen(false);
+                                    setEditingUserId(null);
+                                }}
+                                isModal={true}
+                            />
+                        </Dialog>
                     </Box>
                 )}
 

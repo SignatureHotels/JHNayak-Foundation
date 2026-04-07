@@ -111,9 +111,10 @@ export class PortfolioController {
   @Get('user-stocks-details')
   @LogMethod()
   async getPortfolioStocksDetailsUser(
-    @Request() req: any
+    @Request() req: any,
+    @Query('country') country?: string
   ): Promise<PortfolioStocksDetails[]> {
-    return this.portfolioService.getUserStocksDetails(req.user?.sub);
+    return this.portfolioService.getUserStocksDetails(req.user?.sub, country);
   }
 
   @Get('user-news')
@@ -168,9 +169,10 @@ export class PortfolioController {
 
   @Get('summary/:portfolioId')
   async getPortfolioSummary(
-    @Param('portfolioId') portfolioId: number
+    @Param('portfolioId') portfolioId: number,
+    @Request() req: any
   ): Promise<PortfolioSummary[]> {
-    return this.portfolioService.getPortfolioSummary(portfolioId);
+    return this.portfolioService.getPortfolioSummary(portfolioId, req.user?.sub);
   }
 
   @Get('market-summary/:countryName')

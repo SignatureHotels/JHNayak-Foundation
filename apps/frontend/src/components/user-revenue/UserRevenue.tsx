@@ -84,9 +84,9 @@ const UserRevenue = () => {
     const summary = portfolioSummary[0];
 
     // Format currency values
-    const formatCurrency = (val?: number | null) => {
-      const value = Number(val ?? 0);
-      if (!value) return '$0';
+    const formatCurrency = (val?: number | string | null) => {
+      const value = Number(val) || 0;
+      if (value === 0) return '$0';
       const absValue = Math.abs(value);
       if (absValue >= 1e9) {
         return `$${(value / 1e9).toFixed(2)}B`;
@@ -99,9 +99,8 @@ const UserRevenue = () => {
     };
 
     // Format percentage
-    const formatPercentage = (val?: number | null) => {
-      const value = Number(val ?? 0);
-      if (!value) return '0%';
+    const formatPercentage = (val?: number | string | null) => {
+      const value = Number(val) || 0;
       return `${Math.abs(value).toFixed(0)}%${value >= 0 ? '↑' : '↓'}`;
     };
 
@@ -130,7 +129,7 @@ const UserRevenue = () => {
       },
       {
         label: 'Sentiment',
-        value: Number(summary.sentiment_index ?? 0).toFixed(2),
+        value: (Number(summary.sentiment_index) || 0).toFixed(2),
         change: undefined,
       },
     ];

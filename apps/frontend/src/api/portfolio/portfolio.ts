@@ -173,10 +173,12 @@ export const getPortfolioStocksDetails = async (
 };
 
 export const getUserStocksDetails = async (
-  apiClient: AxiosInstance
+  apiClient: AxiosInstance,
+  country?: string
 ): Promise<PortfolioStocksDetails[]> => {
   const response = await apiClient.get<PortfolioStocksDetails[]>(
-    '/portfolio/user-stocks-details'
+    '/portfolio/user-stocks-details',
+    { params: { country } }
   );
   return response.data;
 };

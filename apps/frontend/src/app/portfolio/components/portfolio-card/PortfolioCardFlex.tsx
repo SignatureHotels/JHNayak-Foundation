@@ -1,4 +1,4 @@
-import { Grid, Typography, Stack } from '@mui/material';
+import { Grid, Typography, Stack, Box, CircularProgress } from '@mui/material';
 import { PortfolioCard } from './';
 import { usePortfolioCardFlexStyles } from './PortfolioCard.styles';
 import { usePortfolioSummary } from '../../../../api-hooks/portfolio/usePortfolioSummary';
@@ -19,9 +19,10 @@ interface PortfolioCardFlexProps {
   viewMode: 'market' | 'portfolio';
   portfolioId: number;
   countryName?: string;
+  isLoading?: boolean;
 }
 
-const PortfolioCardFlex = ({ viewMode, portfolioId, countryName }: PortfolioCardFlexProps) => {
+const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: propLoading }: PortfolioCardFlexProps) => {
   const styles = usePortfolioCardFlexStyles();
 
   const {
@@ -36,7 +37,7 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName }: PortfolioCard
     error: marketError,
   } = useMarketSummary(countryName || '', { enabled: viewMode === 'market' });
 
-  const isLoading = viewMode === 'portfolio' ? isPortfolioLoading : isMarketLoading;
+  const isLoading = propLoading || (viewMode === 'portfolio' ? isPortfolioLoading : isMarketLoading);
   const error = viewMode === 'portfolio' ? portfolioError : marketError;
   const activeData = viewMode === 'portfolio' ? portfolioSummaryData : marketSummaryData;
 
@@ -115,22 +116,9 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName }: PortfolioCard
   // Show loading state
   if (isLoading) {
     return (
-      <Grid container spacing={2} sx={styles.gridContainer}>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <Grid
-            key={i}
-            size={{
-              xs: 12,
-              sm: 6,
-              md: 4,
-              lg: i <= 3 ? 2 : 3,
-              xl: i <= 3 ? 2 : 3,
-            }}
-          >
-            <PortfolioCard title="..." content="Loading..." />
-          </Grid>
-        ))}
-      </Grid>
+      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%', minHeight: '150px' }}>
+        <CircularProgress sx={{ color: themeColors.lightBlue }} />
+      </Box>
     );
   }
 
@@ -213,7 +201,7 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName }: PortfolioCard
         <PortfolioCard
           title={holdings}
           titleSubtext={`${sectorCount}+ Sector`}
-          content="Holdings"
+          content={viewMode === 'market' ? 'Market Stocks' : 'Holdings'}
         />
       </Grid>
     </Grid>

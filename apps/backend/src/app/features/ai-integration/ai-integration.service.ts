@@ -44,7 +44,7 @@ export class AiIntegrationService {
     ): Promise<any> {
         // Strip any trailing slashes or /api/v1 from the base URL
         const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-        const url = `${rootUrl}/chat`;
+        const url = `${rootUrl}/chat/stream`; // Updated to /chat/stream per docs
 
         this.logger.log(`[ExternalAI] Requesting stream from: ${url}`);
 
@@ -76,6 +76,28 @@ export class AiIntegrationService {
                 }
                 this.logger.error(`External API Status: ${error.response.status}`);
             }
+            throw error;
+        }
+    }
+
+    async postChatSync(
+        payload: ChatRequestPayload
+    ): Promise<any> {
+        // Synchronous chat uses /chat endpoint
+        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
+        const url = `${rootUrl}/chat`;
+
+        this.logger.log(`[ExternalAI] Requesting sync chat from: ${url}`);
+
+        try {
+            const { data } = await firstValueFrom(
+                this.httpService.post(url, payload, {
+                    headers: this.getHeaders(),
+                })
+            );
+            return data;
+        } catch (error: any) {
+            this.logger.error(`Error in postChatSync: ${error.message}`, error.stack);
             throw error;
         }
     }

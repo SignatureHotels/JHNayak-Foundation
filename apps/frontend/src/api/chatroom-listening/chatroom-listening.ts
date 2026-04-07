@@ -265,7 +265,7 @@ export const postChatSentiment = async (
   request: ChatRequestPayload
 ): Promise<ChatResponse> => {
   const response = await apiClient.post<ChatResponse>(
-    `/ai-integration/chat/stream`,
+    `/ai-integration/chat`,
     request
   );
   return response.data;

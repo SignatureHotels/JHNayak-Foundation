@@ -97,19 +97,34 @@ export class UsersService extends BaseService {
         }
     }
 
-    async updateUserMarkets(userId: number, marketNames: string[]) {
+    async updateUserMarkets(userId: number, marketNames: string[], tx?: any) {
         try {
-            await this.queryEngine.executeSql`
-                DELETE FROM transform_db.user_to_market_mapping
-                WHERE user_id = ${userId}
-            `;
+            if (tx) {
+                await tx.execute(sql`
+                    DELETE FROM transform_db.user_to_market_mapping
+                    WHERE user_id = ${userId}
+                `);
 
-            if (marketNames.length > 0) {
-                const joinedMarkets = marketNames.join(', ');
+                if (marketNames.length > 0) {
+                    const joinedMarkets = marketNames.join(', ');
+                    await tx.execute(sql`
+                        INSERT INTO transform_db.user_to_market_mapping (user_id, market_name, last_updated_date)
+                        VALUES (${userId}, ${joinedMarkets}, NOW())
+                    `);
+                }
+            } else {
                 await this.queryEngine.executeSql`
-                    INSERT INTO transform_db.user_to_market_mapping (user_id, market_name, last_updated_date)
-                    VALUES (${userId}, ${joinedMarkets}, NOW())
+                    DELETE FROM transform_db.user_to_market_mapping
+                    WHERE user_id = ${userId}
                 `;
+
+                if (marketNames.length > 0) {
+                    const joinedMarkets = marketNames.join(', ');
+                    await this.queryEngine.executeSql`
+                        INSERT INTO transform_db.user_to_market_mapping (user_id, market_name, last_updated_date)
+                        VALUES (${userId}, ${joinedMarkets}, NOW())
+                    `;
+                }
             }
 
             // Clear portfolio cache for this user so assignment changes reflect instantly
@@ -121,14 +136,13 @@ export class UsersService extends BaseService {
         }
     }
     async adminAddUser(userData: any) {
-        const { firstName, lastName, email, password, role } = userData;
+        const { firstName, lastName, email, password, role, marketNames } = userData;
 
         // Domain validation
         const allowedDomains = [
             'equitiesfirst.com',
             'buysideresearch.net',
             'bernailab.com',
-
         ];
         const domain = email.split('@')[1];
 
@@ -149,16 +163,32 @@ export class UsersService extends BaseService {
 
         const hashedPassword = await bcrypt.hash(password, 10);
 
+        const newUser = await this.database.transaction(async (tx) => {
+            try {
+                const userResult = await tx.execute(sql`
+                    INSERT INTO ingest_db.users (first_name, last_name, email, password, role, created_at)
+                    VALUES (${firstName}, ${lastName}, ${email}, ${hashedPassword}, ${role || 'sales'}, NOW())
+                    RETURNING user_id, email, role
+                `);
+
+                const createdUser = userResult.rows[0] as { user_id: number; email: string };
+
+                // Assign markets if provided
+                if (marketNames && Array.isArray(marketNames) && marketNames.length > 0) {
+                    await this.updateUserMarkets(createdUser.user_id, marketNames, tx);
+                }
+
+                // Create default portfolio for the new user
+                await this.portfolioService.ensureUserHasDefaultPortfolio(createdUser.user_id, tx);
+
+                return createdUser;
+            } catch (error: any) {
+                throw new BadRequestException('Failed to create user: ' + error.message);
+            }
+        });
+
+        // 3. Send welcome email (only if transaction succeeded)
         try {
-            const result = await this.queryEngine.executeSql`
-                INSERT INTO ingest_db.users (first_name, last_name, email, password, role, created_at)
-                VALUES (${firstName}, ${lastName}, ${email}, ${hashedPassword}, ${role || 'sales'}, NOW())
-                RETURNING user_id, email, role
-            `;
-
-            const newUser = result.rows[0] as { user_id: number; email: string };
-
-            // Send welcome email
             const loginUrl = `${this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'}/login`;
             const subject = 'Welcome to Equities First - Your Account Credentials';
             const text = `
@@ -174,18 +204,19 @@ Please login at ${loginUrl} and reset your password in your Profile Settings for
 
 Best regards,
 Equities First Team
-            `;
+                `;
 
             await this.mailService.sendUserEmail(email, subject, text);
-
-            return {
-                success: true,
-                message: 'User created successfully and welcome email sent',
-                user: newUser
-            };
-        } catch (error: any) {
-            throw new BadRequestException('Failed to create user: ' + error.message);
+        } catch (mailError) {
+            Logger.error(`Failed to send welcome email to ${email}:`, mailError);
+            // We don't throw here because the user IS created successfully in DB
         }
+
+        return {
+            success: true,
+            message: 'User created successfully and welcome email sent',
+            user: newUser
+        };
     }
 
     async adminUpdateUser(userId: number, userData: any) {
@@ -197,7 +228,6 @@ Equities First Team
                 'equitiesfirst.com',
                 'buysideresearch.net',
                 'bernailab.com',
-
             ];
             const domain = email.split('@')[1];
             if (!domain || !allowedDomains.includes(domain.toLowerCase())) {
@@ -300,19 +330,8 @@ Equities First Team
 
         const targetUser = userResult.rows[0] as any;
 
-        try {
-            // 2. Send notification email before starting deletion
-            await this.mailService.sendUserEmail(
-                targetUser.email,
-                'Account Deactivation Notification',
-                `Hello ${targetUser.first_name || 'User'},\n\nYour Equities First account has been deleted by an administrator as per the latest organization management updates.\n\nBest regards,\nEquities First Team`
-            );
-        } catch (error) {
-            Logger.error(`Failed to send deactivation email to ${targetUser.email}:`, error);
-        }
-
-        // 3. Execute deletion in transaction
-        return this.database.transaction(async (tx) => {
+        // 2. Execute deletion in transaction
+        await this.database.transaction(async (tx) => {
             try {
                 // A. Delete user market mappings
                 await tx.execute(sql`
@@ -333,12 +352,23 @@ Equities First Team
                 if (deletionResult.rows.length === 0) {
                     throw new BadRequestException('User deletion failed - record not found');
                 }
-
-                return { success: true, message: 'User and all related data deleted successfully' };
             } catch (error: any) {
                 Logger.error('Rollback user deletion:', error);
                 throw new BadRequestException(`Failed to delete user: ${error.message}`);
             }
         });
+
+        // 3. Send notification email (only if transaction succeeded)
+        try {
+            await this.mailService.sendUserEmail(
+                targetUser.email,
+                'Account Deactivation Notification',
+                `Hello ${targetUser.first_name || 'User'},\n\nYour Equities First account has been deleted by an administrator as per the latest organization management updates.\n\nBest regards,\nEquities First Team`
+            );
+        } catch (error) {
+            Logger.error(`Failed to send deactivation email to ${targetUser.email}:`, error);
+        }
+
+        return { success: true, message: 'User and all related data deleted successfully' };
     }
 }

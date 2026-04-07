@@ -46,6 +46,7 @@ const PortfolioPage = () => {
   const styles = usePortfolioPageStyles();
 
   const { data: profile, isLoading: profileLoading } = useProfile();
+  const [selectedCountry, setSelectedCountry] = useState<string>('');
   const [viewMode, setViewMode] = useState<'market' | 'portfolio'>('market');
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<number | null>(null);
   const { data: userPortfolios, isLoading: portfoliosLoading } = useUserPortfolios(profile?.user_id);
@@ -56,7 +57,7 @@ const PortfolioPage = () => {
   const portfolioStocksQuery = usePortfolioStocksDetails(activePortfolioId || 0, {
     enabled: viewMode === 'portfolio' && !!activePortfolioId,
   });
-  const userStocksQuery = useUserStocksDetails({
+  const userStocksQuery = useUserStocksDetails(selectedCountry, {
     enabled: viewMode === 'market',
   });
   const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
@@ -64,7 +65,6 @@ const PortfolioPage = () => {
 
   const stocksData =
     viewMode === 'market' ? userStocksQuery.data : portfolioStocksQuery.data;
-  const [selectedCountry, setSelectedCountry] = useState<string>('');
 
   const uniqueStocks = useMemo(() => {
     if (!stocksData) return [];
@@ -97,9 +97,13 @@ const PortfolioPage = () => {
     const finalSet = new Set<string>([...baseMarkets, ...Array.from(existingCountries)]);
     const filteredCountryList = Array.from(finalSet).filter(Boolean).sort();
 
-    return filteredCountryList.includes('Australia')
-      ? ['Australia', ...filteredCountryList.filter((c) => c !== 'Australia')]
-      : filteredCountryList;
+    // Ensure Global is first if it exists, then Australia, then others
+    const finalOrder = filteredCountryList.filter(c => c !== 'Global' && c !== 'Australia');
+    const result = [];
+    if (filteredCountryList.includes('Global')) result.push('Global');
+    if (filteredCountryList.includes('Australia')) result.push('Australia');
+
+    return [...result, ...finalOrder];
   }, [uniqueStocks, userMarketsData, availableMarketsData]);
 
   useEffect(() => {
@@ -115,9 +119,10 @@ const PortfolioPage = () => {
   const filteredStocks = useMemo(() => {
     if (!uniqueStocks) return [];
     if (viewMode === 'portfolio') return uniqueStocks;
-    return uniqueStocks.filter(
-      (stock) => stock.country_name === selectedCountry
-    );
+    return uniqueStocks.filter((stock) => {
+      if (selectedCountry === 'Global') return true;
+      return stock.country_name === selectedCountry;
+    });
   }, [uniqueStocks, selectedCountry, viewMode]);
 
   const lastUpdated = useMemo(() => {
@@ -174,9 +179,15 @@ const PortfolioPage = () => {
             setEditModalOpen(true);
           }
         }}
+        isLoading={viewMode === 'market' ? userStocksQuery.isLoading : portfoliosLoading}
       />
 
-      <PortfolioCardFlex viewMode={viewMode} portfolioId={activePortfolioId || 0} countryName={activeCountry} />
+      <PortfolioCardFlex
+        viewMode={viewMode}
+        portfolioId={activePortfolioId || 0}
+        countryName={activeCountry}
+        isLoading={viewMode === 'market' ? userStocksQuery.isFetching : portfolioStocksQuery.isFetching}
+      />
 
       <Suspense fallback={<LoadingFallbackComponents />}>
         <StocksGrid
@@ -185,6 +196,7 @@ const PortfolioPage = () => {
           data={filteredStocks}
           title={viewMode === 'market' ? `${activeCountry} Stocks` : 'Portfolio Stocks'}
           onIngestionTriggered={setActiveJobId}
+          isLoading={viewMode === 'market' ? userStocksQuery.isFetching : portfolioStocksQuery.isFetching}
         />
       </Suspense>
 
@@ -209,7 +221,7 @@ const PortfolioPage = () => {
       <Grid container spacing={2} sx={styles.secondGridContainer}>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <SectorAllocation 
+            <SectorAllocation
               viewMode="portfolio"
               portfolioId={activePortfolioId || 0}
               activeCountry={activeCountry}
@@ -218,10 +230,10 @@ const PortfolioPage = () => {
         </Grid>
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <PortfolioValue 
+            <PortfolioValue
               viewMode="portfolio"
-              portfolioId={activePortfolioId || 0} 
-              activeCountry={activeCountry} 
+              portfolioId={activePortfolioId || 0}
+              activeCountry={activeCountry}
             />
           </Suspense>
         </Grid>
@@ -242,8 +254,14 @@ const PortfolioPage = () => {
         onClose={() => setEditModalOpen(false)}
         portfolio={portfolioToEdit}
         onSave={(id: number, name: string, stocks: string[]) => {
-          updatePortfolio({ id, request: { name, tickers: stocks } });
-          setEditModalOpen(false);
+          updatePortfolio(
+            { id, request: { name, tickers: stocks } },
+            {
+              onSuccess: () => {
+                setEditModalOpen(false);
+              }
+            }
+          );
         }}
         onIngestionTriggered={(jobId) => setActiveJobId(jobId)}
       />
