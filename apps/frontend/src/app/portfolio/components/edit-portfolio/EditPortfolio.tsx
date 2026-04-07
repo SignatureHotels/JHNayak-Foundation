@@ -69,7 +69,7 @@ const EditPortfolio = ({ open, onClose, portfolio, onSave, onIngestionTriggered 
     });
 
     // Fetch existing stocks for the current portfolio
-    const { data: existingStocksData = [] } = usePortfolioStocksDetails(portfolio?.portfolio_id || 0, {
+    const { data: existingStocksData } = usePortfolioStocksDetails(portfolio?.portfolio_id || 0, 50, {
         enabled: !!portfolio?.portfolio_id,
     });
 
@@ -94,7 +94,8 @@ const EditPortfolio = ({ open, onClose, portfolio, onSave, onIngestionTriggered 
         });
 
         // 2. Existing stocks in THIS portfolio (critical for visibility)
-        existingStocksData.forEach(stock => {
+        const allExistingStocks = (existingStocksData as any)?.pages?.flatMap((page: any) => page.data || []) || [];
+        allExistingStocks.forEach((stock: any) => {
             if (stock.ticker && !uniqueStocks.has(stock.ticker)) {
                 uniqueStocks.set(stock.ticker, {
                     ticker: stock.ticker,
@@ -131,14 +132,15 @@ const EditPortfolio = ({ open, onClose, portfolio, onSave, onIngestionTriggered 
 
     // Update selected stocks when existing stocks data is fetched
     useEffect(() => {
-        if (existingStocksData && existingStocksData.length > 0) {
-            const newTickers = existingStocksData.map(s => s.ticker || '').filter(Boolean);
+        const allExistingStocks = (existingStocksData as any)?.pages?.flatMap((page: any) => page.data || []) || [];
+        if (allExistingStocks.length > 0) {
+            const newTickers = allExistingStocks.map((s: any) => s.ticker || '').filter(Boolean);
             // Only update if the database data itself has changed (not just our local selection)
             if (JSON.stringify(newTickers) !== JSON.stringify(lastSyncedTickers.current)) {
                 setSelectedStocks(newTickers);
                 lastSyncedTickers.current = newTickers;
             }
-        } else if (existingStocksData && existingStocksData.length === 0 && lastSyncedTickers.current.length > 0) {
+        } else if (existingStocksData && allExistingStocks.length === 0 && lastSyncedTickers.current.length > 0) {
             // Handle case where portfolio is emptied in DB
             setSelectedStocks([]);
             lastSyncedTickers.current = [];
@@ -148,7 +150,7 @@ const EditPortfolio = ({ open, onClose, portfolio, onSave, onIngestionTriggered 
     const handleSave = async () => {
         if (portfolio) {
             // 1. Check which selected stocks are truly new to the whole system
-            const internalSymbols = new Set(stockSuggestions.map(s => s.ticker).filter(Boolean));
+            const internalSymbols = new Set(stockSuggestions.map((s: any) => s.ticker).filter(Boolean));
             const tickersToCheck = selectedStocks.filter(s => !internalSymbols.has(s));
             let tickersToIngest: string[] = [];
 

@@ -72,7 +72,7 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
     });
 
     // Fetch existing stocks for the selected portfolio to check for duplicates
-    const { data: existingStocksData = [] } = usePortfolioStocksDetails(selectedPortfolioId || 0, {
+    const { data: existingStocksData } = usePortfolioStocksDetails(selectedPortfolioId || 0, 50, {
         enabled: !!selectedPortfolioId,
     });
 
@@ -105,7 +105,8 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
         });
 
         // 2. Add existing stocks for the SELECTED portfolio
-        existingStocksData.forEach(stock => {
+        const allExistingStocks = (existingStocksData as any)?.pages?.flatMap((page: any) => page.data || []) || [];
+        allExistingStocks.forEach((stock: any) => {
             if (stock.ticker && !uniqueStocks.has(stock.ticker)) {
                 uniqueStocks.set(stock.ticker, {
                     ticker: stock.ticker,
@@ -139,14 +140,15 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
 
     // Update selected stocks when existing stocks data is fetched for the chosen portfolio
     useEffect(() => {
-        if (existingStocksData && existingStocksData.length > 0) {
-            const uniqueTickers = Array.from(new Set(existingStocksData.map(s => s.ticker).filter(Boolean) as string[]));
+        const allExistingStocks = (existingStocksData as any)?.pages?.flatMap((page: any) => page.data || []) || [];
+        if (allExistingStocks.length > 0) {
+            const uniqueTickers = Array.from(new Set(allExistingStocks.map((s: any) => s.ticker).filter(Boolean) as string[]));
             // Only update if the database data itself has changed
             if (JSON.stringify(uniqueTickers) !== JSON.stringify(lastSyncedTickers.current)) {
                 setSelectedStocks(uniqueTickers);
                 lastSyncedTickers.current = uniqueTickers;
             }
-        } else if (existingStocksData && existingStocksData.length === 0) {
+        } else if (existingStocksData && allExistingStocks.length === 0) {
             // If the portfolio is empty, reset
             if (lastSyncedTickers.current.length > 0) {
                 setSelectedStocks([]);
@@ -161,7 +163,7 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
             const name = portfolio?.portfolio_name || '';
 
             // 1. Check which selected stocks are actually new to the WHOLE system (not just this user's portfolio)
-            const tickersToCheck = selectedStocks.filter(s => !stockSuggestions.some(suggestion => suggestion.ticker === s));
+            const tickersToCheck = selectedStocks.filter(s => !stockSuggestions.some((suggestion: any) => suggestion.ticker === s));
             let tickersToIngest: string[] = [];
 
             if (tickersToCheck.length > 0) {
@@ -204,7 +206,7 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
                 if (tickers.length > 0) {
                     // Filter out existing ones to avoid confusion, then combine
                     const newUniqueTickers = tickers.filter((t: string) => !selectedStocks.includes(t));
-                    
+
                     if (newUniqueTickers.length > 0) {
                         const allowedCountries = userMarkets;
                         const hasFullAccess = allowedCountries.includes('Global') || allowedCountries.length === 0;
@@ -231,7 +233,7 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
                                 return;
                             }
                         }
-                        
+
                         setSelectedStocks(prev => [...prev, ...newUniqueTickers]);
                     }
                 }
@@ -369,8 +371,8 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
                             })}
                         </Box>
                         {error && (
-                            <Alert 
-                                severity="error" 
+                            <Alert
+                                severity="error"
                                 sx={styles.errorAlert}
                                 onClose={() => setError(null)}
                             >
