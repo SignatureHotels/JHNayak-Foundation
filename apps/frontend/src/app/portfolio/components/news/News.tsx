@@ -20,8 +20,8 @@ interface NewsProps {
 const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps) => {
   const styles = useNewsStyles();
   
-  const portfolioNewsQuery = usePortfolioNews(portfolioId, 100);
-  const userNewsQuery = useUserNews(activeCountry, 100);
+  const portfolioNewsQuery = usePortfolioNews(portfolioId, 100, true);
+  const userNewsQuery = useUserNews(activeCountry, 100, true);
 
   const {
     data,
@@ -30,6 +30,7 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    ref,
   } = viewMode === 'portfolio' ? portfolioNewsQuery : userNewsQuery;
 
   // Flatten the pages
@@ -67,7 +68,7 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
 
   if (isLoading) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
@@ -83,7 +84,7 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
 
   if (error || (!isLoading && allNews.length === 0)) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
@@ -102,7 +103,7 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
   }
 
   return (
-    <CardLayout height="100%">
+    <CardLayout ref={ref} height="100%">
       <Box sx={styles.container}>
         <Stack direction="row" sx={styles.headerStack}>
           <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />

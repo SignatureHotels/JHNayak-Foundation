@@ -54,17 +54,19 @@ const PortfolioPage = () => {
   const activePortfolioId = selectedPortfolioId || (userPortfolios?.[0]?.portfolio_id ?? null);
 
   // Fetch stocks data based on view mode (market = all user stocks, portfolio = single portfolio)
-  const portfolioStocksQuery = usePortfolioStocksDetails(activePortfolioId || 0, {
+  const portfolioStocksQuery = usePortfolioStocksDetails(activePortfolioId || 0, 50, {
     enabled: viewMode === 'portfolio' && !!activePortfolioId,
   });
-  const userStocksQuery = useUserStocksDetails(selectedCountry, {
+  const userStocksQuery = useUserStocksDetails(selectedCountry, 50, {
     enabled: viewMode === 'market',
   });
   const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
   const { data: availableMarketsData } = useAvailableMarkets();
 
-  const stocksData =
-    viewMode === 'market' ? userStocksQuery.data : portfolioStocksQuery.data;
+  const stocksData = useMemo(() => {
+    const data = viewMode === 'market' ? userStocksQuery.data : portfolioStocksQuery.data;
+    return data?.pages.flatMap((page: any) => page.data) || [];
+  }, [viewMode, userStocksQuery.data, portfolioStocksQuery.data]);
 
   const uniqueStocks = useMemo(() => {
     if (!stocksData) return [];
@@ -186,7 +188,7 @@ const PortfolioPage = () => {
         viewMode={viewMode}
         portfolioId={activePortfolioId || 0}
         countryName={activeCountry}
-        isLoading={viewMode === 'market' ? userStocksQuery.isFetching : portfolioStocksQuery.isFetching}
+        isLoading={viewMode === 'market' ? userStocksQuery.isLoading : portfolioStocksQuery.isLoading}
       />
 
       <Suspense fallback={<LoadingFallbackComponents />}>
@@ -196,7 +198,7 @@ const PortfolioPage = () => {
           data={filteredStocks}
           title={viewMode === 'market' ? `${activeCountry} Stocks` : 'Portfolio Stocks'}
           onIngestionTriggered={setActiveJobId}
-          isLoading={viewMode === 'market' ? userStocksQuery.isFetching : portfolioStocksQuery.isFetching}
+          isLoading={viewMode === 'market' ? userStocksQuery.isLoading : portfolioStocksQuery.isLoading}
         />
       </Suspense>
 
@@ -240,7 +242,10 @@ const PortfolioPage = () => {
       </Grid>
 
       <Suspense fallback={<LoadingFallbackComponents />}>
-        <PortfolioAnalysis />
+        <PortfolioAnalysis
+          viewMode={viewMode}
+          portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0}
+        />
       </Suspense>
 
       <DeletePortfolioModal

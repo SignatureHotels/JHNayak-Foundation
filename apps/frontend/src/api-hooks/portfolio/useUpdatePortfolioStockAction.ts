@@ -28,80 +28,86 @@ export const useUpdatePortfolioStockAction = () => {
         },
         onMutate: async ({ portfolioId, stockId, request }) => {
             // Cancel any outgoing refetches (so they don't overwrite our optimistic update)
-            await queryClient.cancelQueries({ queryKey: ['portfolio'] });
+            await queryClient.cancelQueries({ queryKey: ['portfolio', 'stocks-details', 'infinite'] });
+            await queryClient.cancelQueries({ queryKey: ['user', 'stocks-details', 'infinite'] });
             await queryClient.cancelQueries({ queryKey: ['global-watchlist'] });
 
             // Snapshot the previous values
-            const previousStocksDetails = queryClient.getQueryData(['portfolio', 'stocks-details', portfolioId]);
-            const previousUserStocksDetails = queryClient.getQueryData(['portfolio', 'user-stocks-details']);
+            // 1. Portfolio-specific
+            const previousPortfolioStocks = queryClient.getQueryData(['portfolio', 'stocks-details', 'infinite', portfolioId]);
+            
+            // 2. Market View (all possible country caches)
+            const previousUserStocks = queryClient.getQueriesData({ queryKey: ['user', 'stocks-details', 'infinite'] });
+
+            // Helper function to update stock in infinite pages structure
+            const updateInfiniteData = (old: any) => {
+                if (!old || !old.pages) return old;
+
+                return {
+                    ...old,
+                    pages: old.pages.map((page: any) => ({
+                        ...page,
+                        data: request.action === 'Delete'
+                            ? page.data.filter((stock: any) => stock.stock_id !== stockId)
+                            : page.data.map((stock: any) =>
+                                stock.stock_id === stockId ? { ...stock, action: request.action } : stock
+                            )
+                    }))
+                };
+            };
 
             // Optimistically update portfolio stocks details
             if (portfolioId) {
-                queryClient.setQueryData(['portfolio', 'stocks-details', portfolioId], (old: any) => {
-                    if (!old) return old;
-
-                    if (request.action === 'Delete') {
-                        return old.filter((stock: any) => stock.stock_id !== stockId);
-                    }
-
-                    return old.map((stock: any) =>
-                        stock.stock_id === stockId ? { ...stock, action: request.action } : stock
-                    );
-                });
+                queryClient.setQueryData(['portfolio', 'stocks-details', 'infinite', portfolioId], updateInfiniteData);
             }
 
             // Optimistically update global watchlist
             queryClient.setQueriesData({ queryKey: ['global-watchlist'] }, (old: any) => {
                 if (!old) return old;
-
-                if (request.action === 'Delete') {
-                    return old.filter((stock: any) => stock.stock_id !== stockId);
+                // Global watchlist is currently a flat array
+                if (Array.isArray(old)) {
+                    if (request.action === 'Delete') {
+                        return old.filter((stock: any) => stock.stock_id !== stockId);
+                    }
+                    return old.map((stock: any) =>
+                        stock.stock_id === stockId ? { ...stock, action: request.action } : stock
+                    );
                 }
-
-                return old.map((stock: any) =>
-                    stock.stock_id === stockId ? { ...stock, action: request.action } : stock
-                );
+                return old;
             });
 
-            // Optimistically update user stocks details (Market view)
-            queryClient.setQueryData(['portfolio', 'user-stocks-details'], (old: any) => {
-                if (!old) return old;
+            // Optimistically update user stocks details (Market view - all countries)
+            queryClient.setQueriesData({ queryKey: ['user', 'stocks-details', 'infinite'] }, updateInfiniteData);
 
-                if (request.action === 'Delete') {
-                    return old.filter((stock: any) => stock.stock_id !== stockId);
-                }
-
-                return old.map((stock: any) =>
-                    stock.stock_id === stockId ? { ...stock, action: request.action } : stock
-                );
-            });
-
-            return { previousStocksDetails, previousUserStocksDetails };
+            return { previousPortfolioStocks, previousUserStocks };
         },
         onError: (err, variables, context: any) => {
             // Rollback to the previous state on error
-            if (context?.previousStocksDetails) {
+            if (context?.previousPortfolioStocks) {
                 queryClient.setQueryData(
-                    ['portfolio', 'stocks-details', variables.portfolioId],
-                    context.previousStocksDetails
+                    ['portfolio', 'stocks-details', 'infinite', variables.portfolioId],
+                    context.previousPortfolioStocks
                 );
             }
-            if (context?.previousUserStocksDetails) {
-                queryClient.setQueryData(
-                    ['portfolio', 'user-stocks-details'],
-                    context.previousUserStocksDetails
-                );
+            if (context?.previousUserStocks) {
+                context.previousUserStocks.forEach(([queryKey, data]: [any, any]) => {
+                    queryClient.setQueryData(queryKey, data);
+                });
             }
         },
         onSettled: (data, error, variables) => {
-            // Invalidate all portfolio-related queries to ensure data consistency
+            // Invalidate specifically the list queries
             queryClient.invalidateQueries({
-                queryKey: ['portfolio'],
+                queryKey: ['portfolio', 'stocks-details', 'infinite'],
+            });
+            queryClient.invalidateQueries({
+                queryKey: ['user', 'stocks-details', 'infinite'],
             });
             queryClient.invalidateQueries({
                 queryKey: ['global-watchlist'],
             });
-            // Also invalidate summaries as action change (bookmark/delete) affects calculated fields
+            
+            // Summaries might need refresh too
             queryClient.invalidateQueries({
                 queryKey: ['portfolio', 'summary'],
             });

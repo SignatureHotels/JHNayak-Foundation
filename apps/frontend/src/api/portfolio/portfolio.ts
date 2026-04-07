@@ -164,21 +164,26 @@ export const getPortfolioStocksEvents = async (
 
 export const getPortfolioStocksDetails = async (
   apiClient: AxiosInstance,
-  portfolioId: number
-): Promise<PortfolioStocksDetails[]> => {
-  const response = await apiClient.get<PortfolioStocksDetails[]>(
-    `/portfolio/stocks-details/${portfolioId}`
+  portfolioId: number,
+  limit?: number,
+  offset?: number
+): Promise<any> => {
+  const response = await apiClient.get<any>(
+    `/portfolio/stocks-details/${portfolioId}`,
+    { params: { limit, offset } }
   );
   return response.data;
 };
 
 export const getUserStocksDetails = async (
   apiClient: AxiosInstance,
-  country?: string
-): Promise<PortfolioStocksDetails[]> => {
-  const response = await apiClient.get<PortfolioStocksDetails[]>(
+  country?: string,
+  limit?: number,
+  offset?: number
+): Promise<any> => {
+  const response = await apiClient.get<any>(
     '/portfolio/user-stocks-details',
-    { params: { country } }
+    { params: { country, limit, offset } }
   );
   return response.data;
 };

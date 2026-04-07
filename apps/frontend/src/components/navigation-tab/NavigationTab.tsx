@@ -109,7 +109,7 @@ const NavigationTab = () => {
   const rightComponent = (
     <Box sx={styles.rightSection}>
       {isTranscriptsPage && <MarketIndex />}
-      {isResearchCopilot && (
+      {/* {isResearchCopilot && (
         <Suspense
           fallback={
             <LoadingFallbackComponents
@@ -120,7 +120,7 @@ const NavigationTab = () => {
         >
           <UserRevenue />
         </Suspense>
-      )}
+      )} */}
 
       {!isStockAnalysisPage && !isEarningsPage && (
         <ClickAwayListener onClickAway={() => setIsSearchActive(false)}>

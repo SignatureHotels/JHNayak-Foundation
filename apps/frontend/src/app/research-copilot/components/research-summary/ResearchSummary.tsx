@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, useMemo } from 'react';
-import { Box, Typography, IconButton, Button } from '@mui/material';
+import { Box, Typography, IconButton, Button, FormControl, Select, MenuItem, alpha } from '@mui/material';
+import { themeColors } from '../../../../theme/palette';
 import { LoadingFallbackComponents } from '../../../../components';
 import Icon from '@mdi/react';
 import {
@@ -29,6 +30,10 @@ interface ResearchSummaryProps {
   // New props for Share/Download
   messages?: ChatMessage[];
   onDownload?: () => void;
+  // New props for Portfolio Selector
+  portfolios?: any[];
+  activePortfolioId?: number;
+  onPortfolioChange?: (id: number) => void;
 }
 
 const ResearchSummary = ({
@@ -41,6 +46,9 @@ const ResearchSummary = ({
   onZoomOut,
   messages = [],
   onDownload,
+  portfolios,
+  activePortfolioId,
+  onPortfolioChange,
 }: ResearchSummaryProps) => {
   const styles = useResearchSummaryStyles();
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -79,80 +87,118 @@ const ResearchSummary = ({
 
   return (
     <Box sx={styles.root}>
-      <Box sx={styles.iconGroup}>
-        {/* View Mode Toggle for Stock */}
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        {/* Left Side: Portfolio Selector (Global Mode only) */}
+        <Box>
+          {mode === 'global' && portfolios && portfolios.length > 1 && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
 
-        {/* Moved Share and Download Buttons Here */}
-        <Box sx={{ display: 'flex', alignItems: 'center', mr: 2 }}>
-          <Typography
-            variant="body2"
-            sx={styles.shareText}
-            onClick={() => setShareModalOpen(true)}
-          >
-            Share Report
-          </Typography>
-          <Button
-            variant="contained"
-            sx={styles.downloadButton}
-            onClick={handleDownload}
-          >
-            Download Report
-          </Button>
+              <FormControl size="small" variant="outlined" sx={{ minWidth: 160 }}>
+                <Select
+                  value={activePortfolioId || ''}
+                  onChange={(e) => onPortfolioChange?.(Number(e.target.value))}
+                  sx={{
+                    color: themeColors.white,
+                    height: 32,
+                    fontSize: '0.8125rem',
+                    '.MuiOutlinedInput-notchedOutline': {
+                      borderColor: alpha(themeColors.white, 0.12),
+                    },
+                    '&:hover .MuiOutlinedInput-notchedOutline': {
+                      borderColor: alpha(themeColors.white, 0.3),
+                    },
+                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                      borderColor: themeColors.lightBlue,
+                    },
+                  }}
+                >
+                  {portfolios.map((p) => (
+                    <MenuItem key={p.portfolio_id} value={p.portfolio_id} sx={{ fontSize: '0.8125rem' }}>
+                      {p.portfolio_name || p.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+          )}
         </Box>
 
-        <IconButton size="small" sx={styles.iconButton} onClick={onZoomIn}>
-          <Icon
-            path={COMPONENT_ICONS.ZOOM_IN}
-            size={16}
-            color={styles.iconColor}
-          />
-        </IconButton>
-        <IconButton size="small" sx={styles.iconButton} onClick={onZoomOut}>
-          <Icon
-            path={COMPONENT_ICONS.ZOOM_OUT}
-            size={16}
-            color={styles.iconColor}
-          />
-        </IconButton>
-        <IconButton
-          size="small"
-          sx={styles.iconButton}
-          onClick={() => {
-            if (isStructuredJson) {
-              const text = (structuredSummary.sections as any[])
-                .map(s => {
-                  const content = [
-                    s.section,
-                    s.summary,
-                    s.business_description,
-                    s.competitive_positioning,
-                    s.analyst_view,
-                    s.industry_environment,
-                    s.macro_considerations,
-                    s.revenue_analysis,
-                    s.profitability,
-                    s.cash_flow,
-                    s.valuation_analysis,
-                    s.valuation_framework,
-                    s.price_trend,
-                    s.primary_risk,
-                    s.conclusion
-                  ].filter(Boolean).join('\n');
-                  return content;
-                })
-                .join('\n\n');
-              navigator.clipboard.writeText(text);
-            } else if (stockDisplaySummary?.description) {
-              navigator.clipboard.writeText(stockDisplaySummary.description);
-            }
-          }}
-        >
-          <Icon
-            path={COMPONENT_ICONS.COPY}
-            size={16}
-            color={styles.iconColor}
-          />
-        </IconButton>
+        {/* Right Side: Actions */}
+        <Box sx={{ ...styles.iconGroup, mb: 0 }}>
+          {/* View Mode Toggle for Stock */}
+
+          {/* Moved Share and Download Buttons Here */}
+          <Box sx={{ display: 'flex', alignItems: 'center', mr: 2 }}>
+            <Typography
+              variant="body2"
+              sx={styles.shareText}
+              onClick={() => setShareModalOpen(true)}
+            >
+              Share Report
+            </Typography>
+            <Button
+              variant="contained"
+              sx={styles.downloadButton}
+              onClick={handleDownload}
+            >
+              Download Report
+            </Button>
+          </Box>
+
+          <IconButton size="small" sx={styles.iconButton} onClick={onZoomIn}>
+            <Icon
+              path={COMPONENT_ICONS.ZOOM_IN}
+              size={16}
+              color={styles.iconColor}
+            />
+          </IconButton>
+          <IconButton size="small" sx={styles.iconButton} onClick={onZoomOut}>
+            <Icon
+              path={COMPONENT_ICONS.ZOOM_OUT}
+              size={16}
+              color={styles.iconColor}
+            />
+          </IconButton>
+          <IconButton
+            size="small"
+            sx={styles.iconButton}
+            onClick={() => {
+              if (isStructuredJson) {
+                const text = (structuredSummary.sections as any[])
+                  .map(s => {
+                    const content = [
+                      s.section,
+                      s.summary,
+                      s.business_description,
+                      s.competitive_positioning,
+                      s.analyst_view,
+                      s.industry_environment,
+                      s.macro_considerations,
+                      s.revenue_analysis,
+                      s.profitability,
+                      s.cash_flow,
+                      s.valuation_analysis,
+                      s.valuation_framework,
+                      s.price_trend,
+                      s.primary_risk,
+                      s.conclusion
+                    ].filter(Boolean).join('\n');
+                    return content;
+                  })
+                  .join('\n\n');
+                navigator.clipboard.writeText(text);
+              } else if (stockDisplaySummary?.description) {
+                navigator.clipboard.writeText(stockDisplaySummary.description);
+              }
+            }}
+          >
+            <Icon
+              path={COMPONENT_ICONS.COPY}
+              size={16}
+              color={styles.iconColor}
+            />
+          </IconButton>
+        </Box>
       </Box>
 
       {/* <Box sx={styles.header}>
@@ -175,9 +221,12 @@ const ResearchSummary = ({
                 title="Stock Research Report"
               />
             ) : (
-              <Box sx={{ p: 4, textAlign: 'center' }}>
-                <Typography variant="body1">
-                  Report not available for this date.
+              <Box sx={{ p: 4, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                <Typography variant="body1" sx={{ color: themeColors.white, opacity: 0.9 }}>
+                  Research generation in progress.
+                </Typography>
+                <Typography variant="body2" sx={{ color: themeColors.textSecondary }}>
+                  Your report will be available soon.
                 </Typography>
               </Box>
             )}
@@ -292,7 +341,16 @@ const ResearchSummary = ({
                   {stockDisplaySummary.description}
                 </Typography>
               </Box>
-            ) : null}
+            ) : (
+              <Box sx={{ p: 4, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                <Typography variant="body1" sx={{ color: themeColors.white, opacity: 0.9 }}>
+                  Research generation in progress.
+                </Typography>
+                <Typography variant="body2" sx={{ color: themeColors.textSecondary }}>
+                  Your report will be available soon.
+                </Typography>
+              </Box>
+            )}
 
             {mode === 'stock' && (
               <Suspense

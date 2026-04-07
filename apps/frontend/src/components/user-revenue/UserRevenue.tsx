@@ -83,29 +83,47 @@ const UserRevenue = () => {
 
     const summary = portfolioSummary[0];
 
-    // Format currency values
-    const formatCurrency = (val?: number | string | null) => {
-      const value = Number(val) || 0;
-      if (value === 0) return '$0';
-      const absValue = Math.abs(value);
+    /** API may send numbers as strings, or invalid/Infinity; toFixed throws on non-finite values. */
+    const toFiniteNumber = (value: unknown): number | null => {
+      if (value == null || value === '') return null;
+      const n =
+        typeof value === 'bigint'
+          ? Number(value)
+          : typeof value === 'number'
+            ? value
+            : Number(value);
+      return Number.isFinite(n) ? n : null;
+    };
+
+    // Format currency values (API may send decimals as strings)
+    const formatCurrency = (value: unknown) => {
+      const n = toFiniteNumber(value);
+      if (n === null) return '$0';
+      const absValue = Math.abs(n);
       if (absValue >= 1e9) {
-        return `$${(value / 1e9).toFixed(2)}B`;
+        return `$${(n / 1e9).toFixed(2)}B`;
       } else if (absValue >= 1e6) {
-        return `$${(value / 1e6).toFixed(1)}M`;
+        return `$${(n / 1e6).toFixed(1)}M`;
       } else if (absValue >= 1e3) {
-        return `$${(value / 1e3).toFixed(0)}K`;
+        return `$${(n / 1e3).toFixed(0)}K`;
       }
-      return `$${value.toFixed(0)}`;
+      return `$${n.toFixed(0)}`;
     };
 
     // Format percentage
-    const formatPercentage = (val?: number | string | null) => {
-      const value = Number(val) || 0;
-      return `${Math.abs(value).toFixed(0)}%${value >= 0 ? '↑' : '↓'}`;
+    const formatPercentage = (value: unknown) => {
+      const n = toFiniteNumber(value);
+      if (n === null) return '0%';
+      return `${Math.abs(n).toFixed(0)}%${n >= 0 ? '↑' : '↓'}`;
     };
 
-    const dailyPL = summary.daily_profit_loss_usd ?? 0;
-    const totalReturnPct = summary.total_return_pct ?? 0;
+    const formatSentiment = (value: unknown) => {
+      const n = toFiniteNumber(value);
+      return n === null ? '0.00' : n.toFixed(2);
+    };
+
+    const dailyPL = toFiniteNumber(summary.daily_profit_loss_usd) ?? 0;
+    const totalReturnPct = toFiniteNumber(summary.total_return_pct) ?? 0;
     const isPLPositive = dailyPL >= 0;
     const isRevenuePositive = totalReturnPct >= 0;
 
@@ -129,7 +147,7 @@ const UserRevenue = () => {
       },
       {
         label: 'Sentiment',
-        value: (Number(summary.sentiment_index) || 0).toFixed(2),
+        value: formatSentiment(summary.sentiment_index),
         change: undefined,
       },
     ];

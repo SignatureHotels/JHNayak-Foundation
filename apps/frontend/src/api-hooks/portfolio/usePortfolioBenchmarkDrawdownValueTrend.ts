@@ -5,13 +5,14 @@ import { useApiQuery } from '../../hooks/useApiQuery';
 export const usePortfolioBenchmarkDrawdownValueTrend = (
   portfolioId: number,
   days: number = 90,
+  shouldFetchWhenInView = false,
   options?: { enabled?: boolean }
 ) => {
   const query = portfolioQueries.benchmarkDrawdownTrend(portfolioId, days);
   return useApiQuery<PortfolioBenchmarkDrawdownValueTrend[]>(
     query.queryKey,
     query.queryFn,
-    false,
+    shouldFetchWhenInView,
     {
       enabled: options?.enabled !== undefined ? options.enabled : !!portfolioId,
       staleTime: 300000, // 5 minutes

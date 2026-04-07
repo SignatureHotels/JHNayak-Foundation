@@ -1,5 +1,5 @@
+import React, { forwardRef } from 'react';
 import { Box, useTheme, SxProps, Theme } from '@mui/material';
-import { } from '@mui/system/style';
 import { useCardLayoutStyles } from './CardLayout.styles';
 import { FadeWrapper } from '../fade-wrapper';
 
@@ -14,7 +14,7 @@ export interface CardLayoutProps {
   onClick?: () => void;
 }
 
-const CardLayout: React.FC<CardLayoutProps> = ({
+const CardLayout = forwardRef<HTMLDivElement, CardLayoutProps>(({
   children,
   variant = 'black',
   width,
@@ -23,7 +23,7 @@ const CardLayout: React.FC<CardLayoutProps> = ({
   height,
   sx,
   onClick,
-}) => {
+}, ref) => {
   const styles = useCardLayoutStyles(variant, width, {
     marginTop,
     marginBottom,
@@ -40,10 +40,12 @@ const CardLayout: React.FC<CardLayoutProps> = ({
   } as SxProps<Theme>;
 
   return (
-    <Box onClick={onClick} sx={sxStyles}>
+    <Box ref={ref} onClick={onClick} sx={sxStyles}>
       <FadeWrapper height={height}>{children}</FadeWrapper>
     </Box>
   );
-};
+});
+
+CardLayout.displayName = 'CardLayout';
 
 export default CardLayout;

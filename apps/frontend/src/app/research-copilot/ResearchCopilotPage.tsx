@@ -9,6 +9,9 @@ import { useCompanyExecutiveSummary } from '../../api-hooks/research-copilot/use
 import { usePortfolioAiAnalysis } from '../../api-hooks/portfolio/usePortfolioAiAnalysis';
 import { useStocksInsightsAiSummary } from '../../api-hooks/insights/useStocksInsightsAiSummary';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
+import { useProfile } from '../../api-hooks/auth/useAuth';
+import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
+import { useEffect } from 'react';
 
 // Lazy load main components
 const ResearchSummary = lazy(
@@ -23,6 +26,17 @@ const ResearchCopilotPage = () => {
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('split');
   const [isCopilotModalOpen, setIsCopilotModalOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(100);
+  const { data: user } = useProfile();
+  const { data: portfolios, isLoading: isLoadingPortfolios } = useUserPortfolios(user?.user_id || 0);
+  const [activePortfolioId, setActivePortfolioId] = useState<number | undefined>(undefined);
+
+  // Set initial portfolio once loaded
+  useEffect(() => {
+    if (portfolios && portfolios.length > 0 && !activePortfolioId) {
+      setActivePortfolioId(portfolios[0].portfolio_id);
+    }
+  }, [portfolios, activePortfolioId]);
+
   const { ticker, stockId, isLoading: isLoadingStock } = useStockFromTicker(1);
   const mode = ticker ? 'stock' : 'global';
   const effectiveStockId = mode === 'stock' ? stockId : undefined;
@@ -41,7 +55,7 @@ const ResearchCopilotPage = () => {
 
   // Fetch Executive Summary based on mode
   const { data: stockSummaryData } = useCompanyExecutiveSummary(stockId);
-  const { data: portfolioAiAnalysis } = usePortfolioAiAnalysis(1);
+  const { data: portfolioAiAnalysis } = usePortfolioAiAnalysis(activePortfolioId || 0);
 
   // New structured stock summary
   const { data: stockInsightsAiSummary } = useStocksInsightsAiSummary(
@@ -152,6 +166,9 @@ const ResearchCopilotPage = () => {
                 onZoomOut={handleZoomOut}
                 messages={messages}
                 onDownload={handleDownloadReport}
+                portfolios={portfolios}
+                activePortfolioId={activePortfolioId}
+                onPortfolioChange={setActivePortfolioId}
               />
             </Suspense>
           </Box>

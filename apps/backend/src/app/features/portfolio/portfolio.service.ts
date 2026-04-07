@@ -80,10 +80,9 @@ export class PortfolioService extends BaseService {
     const portfolios = await this.queryEngine.executeSql<any>`
       SELECT portfolio_id, portfolio_name, owner_id, user_id, created_at 
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-      WHERE user_id = ${userId}
+      WHERE user_id = ${userId} OR portfolio_id = 4
       ORDER BY portfolio_id ASC
     `;
-
     return portfolios.rows;
   }
 
@@ -552,11 +551,13 @@ export class PortfolioService extends BaseService {
 
   async getPortfolioStocksDetails(
     portfolioId: number,
-    userId?: number
-  ): Promise<PortfolioStocksDetails[]> {
+    userId?: number,
+    limit = 50,
+    offset = 0
+  ): Promise<any> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_stocks_details_${portfolioId}_${userId || 0}`;
+    const cacheKey = `portfolio_stocks_details_${portfolioId}_${userId || 0}_${limit}_${offset}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -567,6 +568,16 @@ export class PortfolioService extends BaseService {
       ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
       : sql``;
 
+    // Fetch total count for pagination
+    const countQuery = await this.queryEngine.executeSql<{ count: string }>`
+      SELECT COUNT(DISTINCT v.stock_id) as count
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+      WHERE v.portfolio_id = ${portfolioId}
+        AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+        ${marketFilter}
+    `;
+    const total = parseInt(countQuery.rows[0]?.count || '0', 10);
+
     const portfolioStocksDetails = await this.queryEngine
       .executeSql<PortfolioStocksDetails>`
         SELECT DISTINCT ON (v.stock_id) v.*
@@ -575,9 +586,22 @@ export class PortfolioService extends BaseService {
           AND (v.action IS NULL OR LOWER(v.action) != 'delete')
           ${marketFilter}
         ORDER BY v.stock_id, v.price_date DESC
+        LIMIT ${limit} OFFSET ${offset}
       `;
 
-    const result = portfolioStocksDetails.rows;
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    const result = {
+      data: portfolioStocksDetails.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
+
     this.cache.set(cacheKey, {
       data: result,
       expiry: Date.now() + this.CACHE_TTL,
@@ -588,9 +612,11 @@ export class PortfolioService extends BaseService {
 
   async getUserStocksDetails(
     userId: number,
-    country?: string
-  ): Promise<PortfolioStocksDetails[]> {
-    const cacheKey = `user_stocks_details_${userId}_${country || 'Global'}`;
+    country?: string,
+    limit = 50,
+    offset = 0
+  ): Promise<any> {
+    const cacheKey = `user_stocks_details_${userId}_${country || 'Global'}_${limit}_${offset}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -605,7 +631,16 @@ export class PortfolioService extends BaseService {
       marketFilter = sql`${marketFilter} AND v.country_name = ${country}`;
     }
 
-    // Fetch all stocks for the user's allowed markets, joining with their actual holdings if any
+    // Fetch total count for pagination
+    const countQuery = await this.queryEngine.executeSql<{ count: string }>`
+      SELECT COUNT(DISTINCT v.stock_id) as count
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
+      WHERE 1=1 ${marketFilter}
+    `;
+    const total = parseInt(countQuery.rows[0]?.count || '0', 10);
+
+    // Fetch paginated stocks for the user's allowed markets, joining with their actual holdings if any
     const userStocksDetails = await this.queryEngine
       .executeSql<PortfolioStocksDetails>`
         SELECT DISTINCT ON (v.stock_id)
@@ -647,9 +682,22 @@ export class PortfolioService extends BaseService {
         WHERE 1=1
           ${marketFilter}
         ORDER BY v.stock_id, v.price_date DESC
+        LIMIT ${limit} OFFSET ${offset}
       `;
 
-    const result = userStocksDetails.rows;
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    const result = {
+      data: userStocksDetails.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
+
     this.cache.set(cacheKey, {
       data: result,
       expiry: Date.now() + this.CACHE_TTL,
@@ -977,7 +1025,7 @@ export class PortfolioService extends BaseService {
       const portfoliosResult = await tx.execute<{ portfolio_id: number }>(sql`
         SELECT portfolio_id 
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-        WHERE user_id = ${userId}
+        WHERE user_id = ${userId} OR portfolio_id = 4
       `);
 
       const portfolioIds = portfoliosResult.rows.map((r) => r.portfolio_id);
@@ -1020,7 +1068,7 @@ export class PortfolioService extends BaseService {
       const portfoliosResult = await tx.execute<{ portfolio_id: number }>(sql`
         SELECT portfolio_id 
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-        WHERE user_id = ${userId}
+        WHERE user_id = ${userId} OR portfolio_id = 4
       `);
 
       const portfolioIds = portfoliosResult.rows.map((r) => r.portfolio_id);
@@ -1604,7 +1652,7 @@ export class PortfolioService extends BaseService {
       FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
       INNER JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
       WHERE p.user_id = ${userId}
-        AND v.action = 'Active'
+        AND v.action != 'Deleted'
         ${marketFilter}
         ${whereClause}
       ORDER BY v.ticker, v.price_date DESC
@@ -1673,47 +1721,9 @@ export class PortfolioService extends BaseService {
   }
 
   async ensureUserHasDefaultPortfolio(userId: number, tx?: any): Promise<void> {
-    const executor = tx || this.database;
-    const DEFAULT_PORTFOLIO_ID = 4;
-    const DEFAULT_NAME = 'BernAILab-Default';
-
-    try {
-      // 1. Check if user already has a portfolio with this name
-      const existingResult = await executor.execute(sql`
-        SELECT portfolio_id FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-        WHERE user_id = ${userId} AND portfolio_name = ${DEFAULT_NAME}
-      `);
-
-      if (existingResult.rows.length > 0) return;
-
-      // 2. Clone from Template (ID 4)
-      await this.database.transaction(async (innerTx) => {
-        // A. Create new portfolio entry
-        const portfolioResult = await innerTx.execute(sql`
-          INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-          (portfolio_name, owner_id, user_id, created_at)
-          VALUES (${DEFAULT_NAME}, 'ef_admin', ${userId}, NOW())
-          RETURNING portfolio_id
-        `);
-
-        const newPortfolioId = (portfolioResult.rows[0] as any).portfolio_id;
-
-        // B. Copy stocks from Portfolio 4
-        await innerTx.execute(sql`
-          INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
-          (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, last_updated)
-          SELECT ${newPortfolioId}, stock_id, quantity, avg_buy_price, currency_code, country_name, NOW()
-          FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
-          WHERE portfolio_id = ${DEFAULT_PORTFOLIO_ID}
-        `);
-      });
-
-      this.cache.clear();
-      this.logger.log(`Created default portfolio for user ${userId}`);
-    } catch (error: any) {
-      this.logger.error(`Failed to ensure default portfolio for user ${userId}: ${error.message}`);
-      // Do not throw to prevent blocking the rest of the application/request
-    }
+    // Transitioned to single shared portfolio (ID 4). 
+    // Cloning is no longer required as getUserPortfolios now includes the shared default.
+    return;
   }
 
   private async getPortfolioOwnerId(portfolioId: number): Promise<number> {

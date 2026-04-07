@@ -21,9 +21,9 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
     const navigate = useNavigate();
     const location = useLocation();
 
-    // Fetch real stock details (using portfolio 1 as default source for recommendations)
+    // Fetch stocks that are present in the user's portfolios (Watchlist/Global view source)
     const { data: profile } = useProfile();
-    const { data: stockDetails, isLoading: isWatchlistLoading } = useGlobalWatchlist(profile?.user_id || 0);
+    const { data: stockDetails = [], isLoading: isWatchlistLoading } = useGlobalWatchlist(profile?.user_id || 0);
     const { data: userMarketsResponse, isLoading: isMarketsLoading } = useUserMarkets(profile?.user_id || 0);
 
     const isLoading = isWatchlistLoading || isMarketsLoading;
@@ -32,11 +32,12 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
         if (!stockDetails) return [];
 
         const userMarkets = userMarketsResponse?.markets || [];
-        
+
         // If data is still loading or undefined, we don't have enough info to grant access.
         // However, if it's explicitly an empty array from a SUCCESSFUL response, 
         // it means no restrictions were assigned (Default to Global).
-        const hasFullAccess = userMarketsResponse?.success && (userMarkets.includes('Global') || userMarkets.length === 0);
+        // Match PortfolioPage logic: if 'Global' is assigned or no restrictions are present, grant full access.
+        const hasFullAccess = userMarkets.includes('Global') || userMarkets.length === 0;
 
         const seen = new Set();
         let filtered = stockDetails.filter(stock => {
@@ -76,6 +77,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
             sorted[jdIndex] = temp;
         }
 
+        // Show all results as requested for the global view
         return sorted;
     }, [stockDetails, searchQuery, userMarketsResponse]);
 

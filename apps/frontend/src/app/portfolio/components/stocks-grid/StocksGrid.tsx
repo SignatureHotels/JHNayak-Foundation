@@ -29,6 +29,8 @@ import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWat
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { StockData, FilterOptions } from '../../utils/types';
+import { useApiClient } from '../../../../providers/ApiClientProvider';
+import { getPortfolioStocksDetails, getUserStocksDetails } from '../../../../api/portfolio/portfolio';
 
 interface StocksGridProps {
   viewMode: 'market' | 'portfolio';
@@ -208,6 +210,7 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
   const { data: profile } = useProfile();
 
   // State Declarations
+  const apiClient = useApiClient();
   const [filters, setFilters] = useState<FilterOptions>({
     sectors: [],
     sentiments: [],
@@ -228,22 +231,20 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     [styles, viewMode, activeTab]
   );
 
-  // Fetch real data from API using API types directly
-  // Disable internal fetch if propData is provided to prevent double-fetching and flickering
-  const {
-    data: apiData,
-    isLoading: apiLoading,
-    error,
-  } = usePortfolioStocksDetails(profile?.user_id || 0, { enabled: !propData });
+  // Fetch real data from API using infinite query
+  // Disable internal fetch if propData is provided
+  const portfolioInfiniteQuery = usePortfolioStocksDetails(profile?.user_id || 0, 50, {
+    enabled: !propData && viewMode === 'portfolio'
+  });
 
-  // Fetch Global Watchlist for Market mode (Aggregated across all portfolios)
+  // Fetch Global Watchlist for Market mode
   const {
     data: globalWatchlistData = [],
     isLoading: isGlobalWatchlistLoading
   } = useGlobalWatchlist(profile?.user_id || 0, selectedCountry);
 
-  // Only use isLoading if we are actually fetching
-  const isLoading = propLoading || (!propData && (apiLoading || isGlobalWatchlistLoading));
+  // Determine which loading states to use
+  const isLoading = propLoading || (!propData && (portfolioInfiniteQuery.isLoading || isGlobalWatchlistLoading));
 
   // Helper function to convert sentiment_score to sentiment category
   const getSentimentCategory = (
@@ -273,6 +274,11 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     }
     return 'Neutral';
   };
+
+  // Map the infinite query data to a single flat array for helper calculations (deduplication, unique sectors etc.)
+  const apiData = useMemo(() => {
+    return portfolioInfiniteQuery.data?.pages.flatMap(page => page.data) || [];
+  }, [portfolioInfiniteQuery.data]);
 
   // Deduplicate stocks by ticker and use API data directly
   // Always sort by stock_id in ascending order
@@ -490,6 +496,51 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     }
   };
 
+  // Implementation of infinite row model datasource
+  const dataSource = useMemo(() => {
+    return {
+      getRows: async (params: any) => {
+        try {
+          const { startRow, successCallback, failCallback } = params;
+
+          // Determine which API to call based on view mode
+          // Note: In market mode, we currently use propData. In portfolio mode, we use internal fetch.
+          if (propData) {
+            const rows = propData.slice(startRow, params.endRow);
+            successCallback(rows, propData.length);
+            return;
+          }
+
+          // If internal fetch
+          const limit = 50;
+          const offset = startRow;
+
+          let result;
+          if (viewMode === 'portfolio') {
+            // We can't easily use TanStack Query's fetchNextPage here because AgGrid handles its own offsets
+            // So we call the API directly or use the query's refetch with params if it was set up for that.
+            // Given the complexity of AgGrid + TanStack infinite, the most reliable way 
+            // is to use the query's fetch logic or the direct API.
+            const response = await getPortfolioStocksDetails(apiClient, profile?.user_id || 0, limit, offset);
+            result = response;
+          } else {
+            // market mode internal fetch (if any)
+            const response = await getUserStocksDetails(apiClient, selectedCountry, limit, offset);
+            result = response;
+          }
+
+          if (result) {
+            successCallback(result.data, result.total);
+          } else {
+            failCallback();
+          }
+        } catch (e) {
+          params.failCallback();
+        }
+      }
+    };
+  }, [propData, viewMode, profile?.user_id, selectedCountry]);
+
   // Clear grid selections and refresh when filters are reset
   useEffect(() => {
     const hasActiveFilters =
@@ -500,7 +551,7 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     // If filters are cleared (reset), clear grid selections and scroll to top
     if (!hasActiveFilters && gridRef.current?.api) {
       gridRef.current.api.deselectAll();
-      gridRef.current.api.ensureIndexVisible(0, 'top');
+      // gridRef.current.api.ensureIndexVisible(0, 'top'); // Not applicable for infinite model easily
     }
   }, [filters]);
 
@@ -517,7 +568,7 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     );
   }
 
-  if (error) {
+  if (portfolioInfiniteQuery.error) {
     return (
       <CardLayout variant="grey" sx={styles.cardLayout}>
         <Box sx={styles.headerContainer}>
@@ -613,8 +664,9 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
       </Box>
       <CommonGrid
         ref={gridRef}
-        rowModelType="clientSide"
-        rowData={stocksData}
+        rowModelType={propData ? "clientSide" : "infinite"}
+        rowData={propData ? stocksData : undefined}
+        datasource={propData ? undefined : dataSource}
         columnDefs={columnDefs}
         getRowClass={(params) => {
           const p = params.data?.priority;
