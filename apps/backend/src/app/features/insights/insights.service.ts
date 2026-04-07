@@ -730,15 +730,18 @@ export class InsightsService {
 
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
-        SELECT * FROM ${sql.raw(
+        SELECT * FROM (
+          SELECT DISTINCT ON (alert_id) * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
       )} 
-        WHERE stock_id = ${stockId} AND alert_type != 'NEWS' 
+          WHERE stock_id = ${stockId} AND alert_type != 'NEWS' 
+          ORDER BY alert_id, alert_date DESC
+        ) as sub
         ORDER BY alert_date DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
       this.queryEngine.executeSql<{ count: string }>`
-        SELECT COUNT(*) as count FROM ${sql.raw(
+        SELECT COUNT(DISTINCT alert_id) as count FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
       )} 
         WHERE stock_id = ${stockId} AND alert_type != 'NEWS'
@@ -769,15 +772,18 @@ export class InsightsService {
 
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<PortfolioStocksMarketNews>`
-        SELECT * FROM ${sql.raw(
+        SELECT * FROM (
+          SELECT DISTINCT ON (news_id) * FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
       )} 
-        WHERE stock_id = ${stockId} 
+          WHERE stock_id = ${stockId} 
+          ORDER BY news_id, published_date DESC
+        ) as sub
         ORDER BY published_date DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
       this.queryEngine.executeSql<{ count: string }>`
-        SELECT COUNT(*) as count FROM ${sql.raw(
+        SELECT COUNT(DISTINCT news_id) as count FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
       )} 
         WHERE stock_id = ${stockId}

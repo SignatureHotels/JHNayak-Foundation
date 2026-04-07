@@ -1,18 +1,18 @@
-import { useState, useEffect } from 'react';
-import { Box, Typography, Button, IconButton, Alert, Snackbar, MenuItem, Select, CircularProgress } from '@mui/material';
+import React, { useState, useEffect } from 'react';
+import { useAdminAddUser, useUsers, useUpdateUser, useAdminDeleteUser, useAvailableMarkets } from '../../api-hooks/users';
+import { Box, Typography, Button, IconButton, Alert, Snackbar, MenuItem, Select, CircularProgress, Autocomplete, TextField, Chip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiAccountPlus, mdiAccount, mdiEmail, mdiLockOutline, mdiEye, mdiEyeOff, mdiAccountEdit } from '@mdi/js';
 import { useProfileSettingsStyles } from './ProfileSettings.styles';
-import { useAdminAddUser, useUsers, useUpdateUser, useAdminDeleteUser } from '../../api-hooks/users';
 import { themeColors } from '../../theme/palette';
-import { Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
 
 interface AddUserProps {
     editingUserId?: number | null;
     onCancelEdit?: () => void;
+    isModal?: boolean;
 }
 
-const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
+const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal }) => {
     const styles = useProfileSettingsStyles();
     const [mode, setMode] = useState<'add' | 'edit'>('add');
     const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
@@ -23,6 +23,11 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
     const [role, setRole] = useState('admin');
     const [password, setPassword] = useState('EquetiesFirst@123');
     const [showPassword, setShowPassword] = useState(true);
+    const [selectedMarkets, setSelectedMarkets] = useState<string[]>(['Global']);
+    const [marketInputValue, setMarketInputValue] = useState('');
+
+    const { data: availableMarketsData } = useAvailableMarkets();
+    const availableMarkets = availableMarketsData?.markets || [];
 
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -53,6 +58,11 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
                 setEmail(user.email || '');
                 setRole(user.role || 'admin');
                 setPassword(''); // Don't show hashed password, leave empty for no change
+
+                const markets = user.market_name
+                    ? user.market_name.split(',').map(m => m.trim()).filter(m => !!m)
+                    : ['Global'];
+                setSelectedMarkets(markets.length > 0 ? markets : ['Global']);
             }
         } else if (mode === 'add') {
             resetForm();
@@ -66,6 +76,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
         setRole('admin');
         setPassword('EquetiesFirst@123');
         setSelectedUserId(null);
+        setSelectedMarkets(['Global']);
         setErrorMessage(null);
     };
 
@@ -79,7 +90,6 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
             'equitiesfirst.com',
             'buysideresearch.net',
             'bernailab.com',
-            'gmail.com',
         ];
         const domain = email.split('@')[1];
 
@@ -88,7 +98,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
             return;
         }
 
-        const userData = { firstName, lastName, email, role, password };
+        const userData = { firstName, lastName, email, role, password, marketNames: selectedMarkets };
         if (mode === 'edit') {
             if (!selectedUserId) return;
             // Only send password if it's explicitly typed
@@ -100,6 +110,11 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
                     onSuccess: (data: any) => {
                         setSuccessMessage(data.message || 'User updated successfully');
                         setErrorMessage(null);
+                        if (isModal && onCancelEdit) {
+                            setTimeout(() => {
+                                onCancelEdit();
+                            }, 1000);
+                        }
                     },
                     onError: (error: any) => {
                         setErrorMessage(error?.response?.data?.message || 'Failed to update user');
@@ -140,7 +155,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
     };
 
     return (
-        <Box sx={styles.sectionCard}>
+        <Box sx={isModal ? { p: 3, outline: 'none' } : styles.sectionCard}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Icon path={mode === 'add' ? mdiAccountPlus : mdiAccountEdit} size={1} color="white" />
@@ -162,7 +177,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
                                 '&:hover': { background: 'rgba(45, 202, 255, 0.1)' }
                             }}
                         >
-                            Cancel Edit / Add New
+                            Cancel Edit
                         </Button>
                     )}
                 </Box>
@@ -263,6 +278,66 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit }) => {
                             <MenuItem value="country head">Country Head</MenuItem>
                         </Select>
                     </Box>
+
+                    {(mode === 'add' || isModal) && (
+                        <Box sx={{ ...styles.inputGroup, gridColumn: 'span 2' }}>
+                            <Typography variant="caption" sx={styles.inputLabel}>Assign Markets</Typography>
+                            <Autocomplete
+                                multiple
+                                options={availableMarkets}
+                                value={selectedMarkets}
+                                onChange={(event, newValue) => {
+                                    if (newValue.includes('Global')) {
+                                        setSelectedMarkets(['Global']);
+                                    } else {
+                                        setSelectedMarkets(newValue.filter(m => m !== 'Global'));
+                                    }
+                                }}
+                                inputValue={marketInputValue}
+                                onInputChange={(event, newInputValue) => setMarketInputValue(newInputValue)}
+                                renderInput={(params) => (
+                                    <TextField
+                                        {...params}
+                                        placeholder="Search markets..."
+                                        sx={{
+                                            backgroundColor: themeColors.black,
+                                            border: `1px solid ${themeColors.grey3}`,
+                                            borderRadius: 1,
+                                            '& .MuiOutlinedInput-root': {
+                                                padding: '4px',
+                                                color: themeColors.white,
+                                                '& fieldset': { border: 'none' },
+                                                '& input': { color: themeColors.white }
+                                            }
+                                        }}
+                                    />
+                                )}
+                                renderTags={(tagValue, getTagProps) =>
+                                    tagValue.map((option, index) => (
+                                        <Chip
+                                            label={option}
+                                            {...getTagProps({ index })}
+                                            sx={{
+                                                backgroundColor: 'rgba(45, 202, 255, 0.1)',
+                                                color: themeColors.primaryButtonText,
+                                                border: `1px solid ${themeColors.primaryButtonBackground}`,
+                                                '& .MuiChip-deleteIcon': {
+                                                    color: themeColors.primaryButtonText,
+                                                }
+                                            }}
+                                        />
+                                    ))
+                                }
+                                sx={{
+                                    '& .MuiAutocomplete-popupIndicator': { color: themeColors.white },
+                                    '& .MuiAutocomplete-clearIndicator': { color: themeColors.white }
+                                }}
+                            />
+                            <Typography variant="caption" sx={{ color: themeColors.grey3, mt: 1, display: 'block' }}>
+                                Tip: Selecting "Global" will grant access to all markets.
+                            </Typography>
+                        </Box>
+                    )}
                 </Box>
             </Box>
 

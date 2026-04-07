@@ -20,8 +20,8 @@ interface AlertsProps {
 const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsProps) => {
   const styles = useAlertsStyles();
   
-  const portfolioAlertsQuery = usePortfolioAlerts(portfolioId, 100);
-  const userAlertsQuery = useUserAlerts(activeCountry, 100);
+  const portfolioAlertsQuery = usePortfolioAlerts(portfolioId, 100, true);
+  const userAlertsQuery = useUserAlerts(activeCountry, 100, true);
 
   const {
     data,
@@ -30,6 +30,7 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    ref,
   } = viewMode === 'portfolio' ? portfolioAlertsQuery : userAlertsQuery;
 
   // Flatten the pages
@@ -67,7 +68,7 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
 
   if (isLoading) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiBell} size={1} color={styles.iconColor} />
@@ -83,7 +84,7 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
 
   if (error || (!isLoading && allAlerts.length === 0)) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiBell} size={1} color={styles.iconColor} />
@@ -102,7 +103,7 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
   }
 
   return (
-    <CardLayout height="100%">
+    <CardLayout ref={ref} height="100%">
       <Box sx={styles.container}>
         <Stack direction="row" sx={styles.headerStack}>
           <Icon path={mdiBell} size={1} color={styles.iconColor} />

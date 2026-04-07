@@ -103,17 +103,22 @@ export class PortfolioController {
   @Get('stocks-details/:portfolioId')
   async getPortfolioStocksDetails(
     @Param('portfolioId') portfolioId: number,
-    @Request() req: any
-  ): Promise<PortfolioStocksDetails[]> {
-    return this.portfolioService.getPortfolioStocksDetails(portfolioId, req.user?.sub);
+    @Request() req: any,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<any> {
+    return this.portfolioService.getPortfolioStocksDetails(portfolioId, req.user?.sub, limit, offset);
   }
 
   @Get('user-stocks-details')
   @LogMethod()
   async getPortfolioStocksDetailsUser(
-    @Request() req: any
-  ): Promise<PortfolioStocksDetails[]> {
-    return this.portfolioService.getUserStocksDetails(req.user?.sub);
+    @Request() req: any,
+    @Query('country') country?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<any> {
+    return this.portfolioService.getUserStocksDetails(req.user?.sub, country, limit, offset);
   }
 
   @Get('user-news')
@@ -168,9 +173,10 @@ export class PortfolioController {
 
   @Get('summary/:portfolioId')
   async getPortfolioSummary(
-    @Param('portfolioId') portfolioId: number
+    @Param('portfolioId') portfolioId: number,
+    @Request() req: any
   ): Promise<PortfolioSummary[]> {
-    return this.portfolioService.getPortfolioSummary(portfolioId);
+    return this.portfolioService.getPortfolioSummary(portfolioId, req.user?.sub);
   }
 
   @Get('market-summary/:countryName')

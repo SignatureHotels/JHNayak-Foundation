@@ -40,9 +40,14 @@ const Alerts = ({ stockId, globalTimeframe }: AlertsProps) => {
 
   // Sort by date (newest first)
   const sortedAlerts = useMemo(() => {
+    const seenIds = new Set<number>();
+
     return [...alerts]
       .filter((a) => a.alert_type !== 'NEWS')
       .filter((a) => {
+        if (!a.alert_id || seenIds.has(a.alert_id)) return false;
+        seenIds.add(a.alert_id);
+
         if (!cutoff) return true;
         if (!a.alert_date) return false;
         return isAfter(new Date(a.alert_date), cutoff);
@@ -112,6 +117,7 @@ const Alerts = ({ stockId, globalTimeframe }: AlertsProps) => {
       !isFetchingNextPage
     ) {
       lastFetchIndexRef.current = lastVisibleIndex;
+      fetchNextPage();
     }
   }, [
     hasNextPage,

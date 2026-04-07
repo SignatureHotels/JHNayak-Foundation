@@ -162,21 +162,24 @@ export class ChatroomListeningService {
       const newsWhere = sql.join(newsConditions, sql` AND `);
 
       const newsQuery = sql`
-        SELECT 
-          portfolio_id,
-          news_id as alert_id,
-          stock_id,
-          stock_symbol,
-          'NEWS' as alert_type, -- Hardcoded as NEWS
-          headline as description, -- Map headline to description
-          source,
-          published_date as alert_date, -- Map published_date to alert_date
-          'Medium' as severity, -- Default
-          url,
-          'Active' as status, -- Default
-          created_at
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS)}
-        WHERE ${newsWhere}
+        SELECT * FROM (
+          SELECT DISTINCT ON (news_id)
+            portfolio_id,
+            news_id as alert_id,
+            stock_id,
+            stock_symbol,
+            'NEWS' as alert_type, -- Hardcoded as NEWS
+            headline as description, -- Map headline to description
+            source,
+            published_date as alert_date, -- Map published_date to alert_date
+            'Medium' as severity, -- Default
+            url,
+            'Active' as status, -- Default
+            created_at
+          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS)}
+          WHERE ${newsWhere}
+          ORDER BY news_id, published_date DESC
+        ) as sub_news
       `;
       queries.push(newsQuery);
     }
@@ -199,21 +202,24 @@ export class ChatroomListeningService {
       const alertsWhere = sql.join(alertsConditions, sql` AND `);
 
       const alertsQuery = sql`
-        SELECT 
-          portfolio_id,
-          alert_id,
-          stock_id,
-          stock_symbol,
-          alert_type,
-          description,
-          source,
-          alert_date,
-          severity,
-          url,
-          status,
-          created_at
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS)}
-        WHERE ${alertsWhere}
+        SELECT * FROM (
+          SELECT DISTINCT ON (alert_id)
+            portfolio_id,
+            alert_id,
+            stock_id,
+            stock_symbol,
+            alert_type,
+            description,
+            source,
+            alert_date,
+            severity,
+            url,
+            status,
+            created_at
+          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS)}
+          WHERE ${alertsWhere}
+          ORDER BY alert_id, alert_date DESC
+        ) as sub_alerts
       `;
       queries.push(alertsQuery);
     }

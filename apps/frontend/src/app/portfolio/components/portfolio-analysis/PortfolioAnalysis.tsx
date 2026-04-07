@@ -12,13 +12,19 @@ import { usePortfolioAiAnalysis } from '../../../../api-hooks/portfolio/usePortf
 import { useMemo } from 'react';
 import { formatTimeAgo } from '../../../../utils';
 
-const PortfolioAnalysis = () => {
+interface PortfolioAnalysisProps {
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+}
+
+const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0 }: PortfolioAnalysisProps) => {
   const styles = usePortfolioAnalysisStyles();
   const {
     data: portfolioAiAnalysis,
     isLoading,
     error,
-  } = usePortfolioAiAnalysis(1);
+    ref,
+  } = usePortfolioAiAnalysis(portfolioId || 1, true);
 
   // Filter and process API data directly
   const { qualityEntries, riskEntries, lastUpdated } = useMemo(() => {
@@ -29,6 +35,7 @@ const PortfolioAnalysis = () => {
         lastUpdated: null,
       };
     }
+    // ... filtering logic (unchanged)
 
     // 1. Process QUALITY entries
     const allQuality = portfolioAiAnalysis.filter((item) => {
@@ -150,7 +157,7 @@ const PortfolioAnalysis = () => {
   }
 
   return (
-    <CardLayout variant="grey" sx={styles.cardLayout}>
+    <CardLayout ref={ref} variant="grey" sx={styles.cardLayout}>
       <SectionHeader
         title="Portfolio Analysis"
         innerHeader

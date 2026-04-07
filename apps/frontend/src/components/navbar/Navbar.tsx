@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Box, Typography, Avatar, IconButton, Badge, Menu, MenuItem, Divider, ListItemIcon } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiBell, mdiChevronDown, mdiAccountCogOutline, mdiLogout } from '@mdi/js';
@@ -9,7 +9,9 @@ import { FadeWrapper } from '../fade-wrapper';
 
 import { useNavigate } from 'react-router';
 import { useLogout, useProfile } from '../../api-hooks/auth/useAuth';
-import { usePortfolioAlerts } from '../../api-hooks/portfolio/usePortfolioAlerts';
+import { useUserAlerts } from '../../api-hooks/portfolio/useUserPortfolioData';
+import { getSafeDate } from '../../utils/formater/formatDate';
+import { isToday } from 'date-fns';
 
 const Navbar = () => {
   const styles = useNavbarStyles();
@@ -17,19 +19,32 @@ const Navbar = () => {
 
   const logout = useLogout();
   const { data: user } = useProfile();
-  const { data: alerts } = usePortfolioAlerts(1); // Default portfolio ID
+
+  // Fetch aggregated alerts for the entire user (across all portfolios)
+  // The backend handles unique de-duplication across portfolios for us
+  const { data: alerts } = useUserAlerts(undefined, 100);
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
 
-  // Calculate generic alerts count for today
-  const today = new Date().toISOString().split('T')[0];
-  // Flatten pages from infinite query
-  const alertCount = alerts?.pages?.flatMap(page => page.data)?.filter(alert => {
-    // Check if alert_date exists and matches today
-    if (!alert.alert_date) return false;
-    return alert.alert_date.startsWith(today);
-  }).length || 0;
+  // Calculate alerts count for today (local time aware)
+  const alertCount = useMemo(() => {
+    if (!alerts?.pages) return 0;
+
+    return alerts.pages
+      .flatMap(page => page.data || [])
+      .filter(alert => {
+        const alertDate = alert.alert_date || alert.created_at;
+        if (!alertDate) return false;
+
+        try {
+          const dateObj = getSafeDate(alertDate);
+          return isToday(dateObj);
+        } catch (e) {
+          return false;
+        }
+      }).length;
+  }, [alerts]);
 
   const handleClick = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);

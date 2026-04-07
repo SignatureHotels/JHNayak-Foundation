@@ -19,6 +19,8 @@ import { mdiCompareHorizontal, mdiPlus } from '@mdi/js';
 import { useStocksGridStyles } from './StocksGrid.styles';
 import AddStocks from '../add-stocks/AddStocks';
 import DeleteStock from '../add-stocks/DeleteStock';
+import NewPortfolioModal from '../newportfolio-modal/NewPortfolioModal';
+import NoPortfolioModal from '../no-portfolio-modal/NoPortfolioModal';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import { useUpdatePortfolio } from '../../../../api-hooks/portfolio/useUpdatePortfolio';
@@ -27,6 +29,8 @@ import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWat
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { StockData, FilterOptions } from '../../utils/types';
+import { useApiClient } from '../../../../providers/ApiClientProvider';
+import { getPortfolioStocksDetails, getUserStocksDetails } from '../../../../api/portfolio/portfolio';
 
 interface StocksGridProps {
   viewMode: 'market' | 'portfolio';
@@ -34,6 +38,7 @@ interface StocksGridProps {
   data?: PortfolioStocksDetails[];
   title?: string;
   onIngestionTriggered?: (jobId: number) => void;
+  isLoading?: boolean;
 }
 
 const CompareStocksModal = lazy(
@@ -200,11 +205,12 @@ const getColumnDefs = (
   return cols;
 };
 
-const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngestionTriggered }: StocksGridProps) => {
+const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngestionTriggered, isLoading: propLoading }: StocksGridProps) => {
   const styles = useStocksGridStyles();
   const { data: profile } = useProfile();
 
   // State Declarations
+  const apiClient = useApiClient();
   const [filters, setFilters] = useState<FilterOptions>({
     sectors: [],
     sentiments: [],
@@ -217,28 +223,28 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
   const [selectedRowsCount, setSelectedRowsCount] = useState(0);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [selectedStocks, setSelectedStocks] = useState<PortfolioStocksDetails[]>([]);
+  const [noPortfolioModalOpen, setNoPortfolioModalOpen] = useState(false);
+  const [newPortfolioModalOpen, setNewPortfolioModalOpen] = useState(false);
 
   const columnDefs = useMemo(
     () => getColumnDefs(styles, CompanyCellRenderer, viewMode, activeTab),
     [styles, viewMode, activeTab]
   );
 
-  // Fetch real data from API using API types directly
-  // Disable internal fetch if propData is provided to prevent double-fetching and flickering
-  const {
-    data: apiData,
-    isLoading: apiLoading,
-    error,
-  } = usePortfolioStocksDetails(profile?.user_id || 0, { enabled: !propData });
+  // Fetch real data from API using infinite query
+  // Disable internal fetch if propData is provided
+  const portfolioInfiniteQuery = usePortfolioStocksDetails(profile?.user_id || 0, 50, {
+    enabled: !propData && viewMode === 'portfolio'
+  });
 
-  // Fetch Global Watchlist for Market mode (Aggregated across all portfolios)
+  // Fetch Global Watchlist for Market mode
   const {
     data: globalWatchlistData = [],
     isLoading: isGlobalWatchlistLoading
   } = useGlobalWatchlist(profile?.user_id || 0, selectedCountry);
 
-  // Only use isLoading if we are actually fetching
-  const isLoading = !propData && (apiLoading || isGlobalWatchlistLoading);
+  // Determine which loading states to use
+  const isLoading = propLoading || (!propData && (portfolioInfiniteQuery.isLoading || isGlobalWatchlistLoading));
 
   // Helper function to convert sentiment_score to sentiment category
   const getSentimentCategory = (
@@ -268,6 +274,11 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     }
     return 'Neutral';
   };
+
+  // Map the infinite query data to a single flat array for helper calculations (deduplication, unique sectors etc.)
+  const apiData = useMemo(() => {
+    return portfolioInfiniteQuery.data?.pages.flatMap(page => page.data) || [];
+  }, [portfolioInfiniteQuery.data]);
 
   // Deduplicate stocks by ticker and use API data directly
   // Always sort by stock_id in ascending order
@@ -351,10 +362,10 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     // Apply tab filtering
     let tabFilteredData = mergedData;
     if (activeTab === 'watchlist') {
-      // If we are in market mode, use the globalWatchlistData
-      // Backend already filters by action='Active' and country
+      // If we are in market mode, we use globalWatchlistData (fetched from backend which now filters by 'Active')
+      // However, we still filter here for consistency and for cases where data might stay in cache
       if (viewMode === 'market') {
-        tabFilteredData = globalWatchlistData;
+        tabFilteredData = globalWatchlistData.filter(stock => stock.action === 'Active');
       } else {
         tabFilteredData = mergedData.filter(stock => stock.action === 'Active');
       }
@@ -391,8 +402,16 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
         return true;
       });
 
-    // Ensure filtered data is still sorted by stock_id in ascending order
+    // Ensure filtered data is still sorted by priority (Descending) and stock_id (Ascending)
     const sortedDetails = [...filteredData].sort((a, b) => {
+      // Primary Sort: Priority (3: High, 2: Medium, 1: Low, 0: Neutral) - Descending
+      const priorityA = a.priority ?? 0;
+      const priorityB = b.priority ?? 0;
+      if (priorityA !== priorityB) {
+        return priorityB - priorityA;
+      }
+
+      // Secondary Sort: stock_id - Ascending
       const stockIdA = a.stock_id ?? 0;
       const stockIdB = b.stock_id ?? 0;
       return stockIdA - stockIdB;
@@ -450,11 +469,14 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
   };
 
   const handleAddStocks = (stocks: string[], portfolioId: number, name: string) => {
-    updatePortfolio({
-      id: portfolioId,
-      request: { name, tickers: stocks }
-    });
-    setAddStocksModalOpen(false);
+    updatePortfolio(
+      { id: portfolioId, request: { name, tickers: stocks } },
+      {
+        onSuccess: () => {
+          setAddStocksModalOpen(false);
+        }
+      }
+    );
   };
 
   const handleDeleteStock = (stock: PortfolioStocksDetails, isGlobal?: boolean) => {
@@ -474,6 +496,51 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     }
   };
 
+  // Implementation of infinite row model datasource
+  const dataSource = useMemo(() => {
+    return {
+      getRows: async (params: any) => {
+        try {
+          const { startRow, successCallback, failCallback } = params;
+
+          // Determine which API to call based on view mode
+          // Note: In market mode, we currently use propData. In portfolio mode, we use internal fetch.
+          if (propData) {
+            const rows = propData.slice(startRow, params.endRow);
+            successCallback(rows, propData.length);
+            return;
+          }
+
+          // If internal fetch
+          const limit = 50;
+          const offset = startRow;
+
+          let result;
+          if (viewMode === 'portfolio') {
+            // We can't easily use TanStack Query's fetchNextPage here because AgGrid handles its own offsets
+            // So we call the API directly or use the query's refetch with params if it was set up for that.
+            // Given the complexity of AgGrid + TanStack infinite, the most reliable way 
+            // is to use the query's fetch logic or the direct API.
+            const response = await getPortfolioStocksDetails(apiClient, profile?.user_id || 0, limit, offset);
+            result = response;
+          } else {
+            // market mode internal fetch (if any)
+            const response = await getUserStocksDetails(apiClient, selectedCountry, limit, offset);
+            result = response;
+          }
+
+          if (result) {
+            successCallback(result.data, result.total);
+          } else {
+            failCallback();
+          }
+        } catch (e) {
+          params.failCallback();
+        }
+      }
+    };
+  }, [propData, viewMode, profile?.user_id, selectedCountry]);
+
   // Clear grid selections and refresh when filters are reset
   useEffect(() => {
     const hasActiveFilters =
@@ -484,7 +551,7 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     // If filters are cleared (reset), clear grid selections and scroll to top
     if (!hasActiveFilters && gridRef.current?.api) {
       gridRef.current.api.deselectAll();
-      gridRef.current.api.ensureIndexVisible(0, 'top');
+      // gridRef.current.api.ensureIndexVisible(0, 'top'); // Not applicable for infinite model easily
     }
   }, [filters]);
 
@@ -501,7 +568,7 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     );
   }
 
-  if (error) {
+  if (portfolioInfiniteQuery.error) {
     return (
       <CardLayout variant="grey" sx={styles.cardLayout}>
         <Box sx={styles.headerContainer}>
@@ -597,8 +664,9 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
       </Box>
       <CommonGrid
         ref={gridRef}
-        rowModelType="clientSide"
-        rowData={stocksData}
+        rowModelType={propData ? "clientSide" : "infinite"}
+        rowData={propData ? stocksData : undefined}
+        datasource={propData ? undefined : dataSource}
         columnDefs={columnDefs}
         getRowClass={(params) => {
           const p = params.data?.priority;
@@ -616,7 +684,10 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
           headerCheckbox: true,
         }}
         onSelectionChanged={onSelectionChanged}
-        context={{ onDeleteStock: handleDeleteStock }}
+        context={{
+          onDeleteStock: handleDeleteStock,
+          onNoPortfolio: () => setNoPortfolioModalOpen(true)
+        }}
       />
       {compareModalOpen && selectedStocks.length > 0 && (
         <Suspense fallback={<LoadingFallbackComponents />}>
@@ -653,6 +724,20 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
         onDelete={confirmDeleteStock}
         stockTicker={stockToDelete?.ticker || ''}
       />
+      {noPortfolioModalOpen && (
+        <NoPortfolioModal
+          open={noPortfolioModalOpen}
+          onClose={() => setNoPortfolioModalOpen(false)}
+          onCreatePortfolio={() => setNewPortfolioModalOpen(true)}
+        />
+      )}
+      {newPortfolioModalOpen && (
+        <NewPortfolioModal
+          open={newPortfolioModalOpen}
+          onClose={() => setNewPortfolioModalOpen(false)}
+          onIngestionTriggered={onIngestionTriggered}
+        />
+      )}
     </CardLayout>
   );
 };

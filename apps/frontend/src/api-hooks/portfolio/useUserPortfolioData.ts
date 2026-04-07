@@ -1,4 +1,3 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   PortfolioStocksMarketNewsPaginated,
   PortfolioStocksMarketAlertsPaginated,
@@ -13,89 +12,97 @@ import {
   getUserSectorWiseAllocation,
   getUserBenchmarkDrawdownValueTrend,
 } from '../../api/portfolio/portfolio';
-import { useApiClient } from '../../providers/ApiClientProvider';
+import { useApiInfiniteQuery } from '../../hooks/useApiInfiniteQuery';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
-export const useUserNews = (country?: string, limit = 100, options?: { enabled?: boolean }) => {
-  const apiClient = useApiClient();
-
-  return useInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
+export const useUserNews = (
+  country?: string,
+  limit = 100,
+  shouldFetchWhenInView = false,
+  options?: { enabled?: boolean }
+) => {
+  return useApiInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
     queryKey: ['user', 'news', 'infinite', country],
-    queryFn: ({ pageParam = 0 }) => {
-      if (!apiClient) {
-        throw new Error('API client cannot be empty');
-      }
-      return getUserNews(apiClient, country, limit, pageParam as number);
+    queryFn: (apiClient, pageParam) => {
+      return getUserNews(apiClient, country, limit, pageParam);
     },
-    initialPageParam: 0,
-    getNextPageParam: (lastPage) => {
-      if (!lastPage.hasNextPage) return undefined;
-      return lastPage.page * limit;
+    options: {
+      shouldFetchWhenInView,
+      enabled: options?.enabled !== undefined ? options.enabled : true,
+      initialPageParam: 0,
+      getNextPageParam: (lastPage: PortfolioStocksMarketNewsPaginated) => {
+        if (!lastPage.hasNextPage) return undefined;
+        return lastPage.page * limit;
+      },
     },
-    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
   });
 };
 
-export const useUserAlerts = (country?: string, limit = 100, options?: { enabled?: boolean }) => {
-  const apiClient = useApiClient();
-
-  return useInfiniteQuery<PortfolioStocksMarketAlertsPaginated>({
+export const useUserAlerts = (
+  country?: string,
+  limit = 100,
+  shouldFetchWhenInView = false,
+  options?: { enabled?: boolean }
+) => {
+  return useApiInfiniteQuery<PortfolioStocksMarketAlertsPaginated>({
     queryKey: ['user', 'alerts', 'infinite', country],
-    queryFn: ({ pageParam = 0 }) => {
-      if (!apiClient) {
-        throw new Error('API client cannot be empty');
-      }
-      return getUserAlerts(apiClient, country, limit, pageParam as number);
+    queryFn: (apiClient, pageParam) => {
+      return getUserAlerts(apiClient, country, limit, pageParam);
     },
-    initialPageParam: 0,
-    getNextPageParam: (lastPage) => {
-      if (!lastPage.hasNextPage) return undefined;
-      return lastPage.page * limit;
+    options: {
+      shouldFetchWhenInView,
+      enabled: options?.enabled !== undefined ? options.enabled : true,
+      initialPageParam: 0,
+      getNextPageParam: (lastPage: PortfolioStocksMarketAlertsPaginated) => {
+        if (!lastPage.hasNextPage) return undefined;
+        return lastPage.page * limit;
+      },
     },
-    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
   });
 };
 
-export const useUserUpcomingEarnings = (country?: string, options?: { enabled?: boolean }) => {
-  const apiClient = useApiClient();
-
-  return useQuery<PortfolioStocksUpcomingEarnings[]>({
-    queryKey: ['user', 'upcoming-earnings', country],
-    queryFn: () => {
-      if (!apiClient) {
-        throw new Error('API client cannot be empty');
-      }
-      return getUserUpcomingEarnings(apiClient, country);
-    },
-    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
-  });
+export const useUserUpcomingEarnings = (
+  country?: string,
+  shouldFetchWhenInView = false,
+  options?: { enabled?: boolean }
+) => {
+  return useApiQuery<PortfolioStocksUpcomingEarnings[]>(
+    ['user', 'upcoming-earnings', country],
+    (apiClient) => getUserUpcomingEarnings(apiClient, country),
+    shouldFetchWhenInView,
+    {
+      enabled: options?.enabled !== undefined ? options.enabled : true,
+    }
+  );
 };
 
-export const useUserSectorWiseAllocation = (country?: string, options?: { enabled?: boolean }) => {
-  const apiClient = useApiClient();
-
-  return useQuery<PortfolioSectorWiseStocksAllocation[]>({
-    queryKey: ['user', 'sector-wise-allocation', country],
-    queryFn: () => {
-      if (!apiClient) {
-        throw new Error('API client cannot be empty');
-      }
-      return getUserSectorWiseAllocation(apiClient, country);
-    },
-    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
-  });
+export const useUserSectorWiseAllocation = (
+  country?: string,
+  shouldFetchWhenInView = false,
+  options?: { enabled?: boolean }
+) => {
+  return useApiQuery<PortfolioSectorWiseStocksAllocation[]>(
+    ['user', 'sector-wise-allocation', country],
+    (apiClient) => getUserSectorWiseAllocation(apiClient, country),
+    shouldFetchWhenInView,
+    {
+      enabled: options?.enabled !== undefined ? options.enabled : true,
+    }
+  );
 };
 
-export const useUserBenchmarkDrawdownValueTrend = (country?: string, days = 90, options?: { enabled?: boolean }) => {
-  const apiClient = useApiClient();
-
-  return useQuery<PortfolioBenchmarkDrawdownValueTrend[]>({
-    queryKey: ['user', 'benchmark-drawdown-trend', country, days],
-    queryFn: () => {
-      if (!apiClient) {
-        throw new Error('API client cannot be empty');
-      }
-      return getUserBenchmarkDrawdownValueTrend(apiClient, country, days);
-    },
-    enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
-  });
+export const useUserBenchmarkDrawdownValueTrend = (
+  country?: string,
+  days = 90,
+  shouldFetchWhenInView = false,
+  options?: { enabled?: boolean }
+) => {
+  return useApiQuery<PortfolioBenchmarkDrawdownValueTrend[]>(
+    ['user', 'benchmark-drawdown-trend', country, days],
+    (apiClient) => getUserBenchmarkDrawdownValueTrend(apiClient, country, days),
+    shouldFetchWhenInView,
+    {
+      enabled: options?.enabled !== undefined ? options.enabled : true,
+    }
+  );
 };

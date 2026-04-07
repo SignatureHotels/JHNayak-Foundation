@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import AlertsHeader from './AlertsHeader';
@@ -39,7 +39,15 @@ const Alerts = ({
   } = useChatroomStocksAlerts(stockId, 100, true, timeFilter, customDateRange, selectedView);
 
   // Alerts are now already filtered by the backend
-  const filteredAndSortedAlerts = alerts;
+  // Deduplicate alerts by ID
+  const deduplicatedAlerts = useMemo(() => {
+    const seenIds = new Set<number>();
+    return alerts.filter((alert) => {
+      if (!alert.alert_id || seenIds.has(alert.alert_id)) return false;
+      seenIds.add(alert.alert_id);
+      return true;
+    });
+  }, [alerts]);
 
   const scrollFetchTriggeredRef = useRef(false);
 
@@ -72,13 +80,13 @@ const Alerts = ({
       <Box sx={styles.alertsContainer} onScroll={handleScroll}>
         {isInitialLoading ? (
           <Box sx={styles.loadingContainer}>Loading alerts...</Box>
-        ) : filteredAndSortedAlerts.length === 0 ? (
+        ) : deduplicatedAlerts.length === 0 ? (
           <Box sx={styles.emptyContainer}>
             {selectedView === 'news' ? 'No news available' : 'No alerts available'}
           </Box>
         ) : (
           <>
-            {filteredAndSortedAlerts.map((alert) => (
+            {deduplicatedAlerts.map((alert) => (
               <AlertsCard
                 key={`${alert.alert_id}-${alert.alert_type}`}
                 alert={alert}

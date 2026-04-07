@@ -92,9 +92,9 @@ export const portfolioQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioStocksDetails(apiClient, portfolioId),
   }),
-  stocksDetailsUser: () => ({
-    queryKey: PORTFOLIO_QUERY_KEYS.USER_STOCKS_DETAILS(),
-    queryFn: (apiClient: AxiosInstance) => getUserStocksDetails(apiClient),
+  stocksDetailsUser: (country?: string) => ({
+    queryKey: [...PORTFOLIO_QUERY_KEYS.USER_STOCKS_DETAILS(), country],
+    queryFn: (apiClient: AxiosInstance) => getUserStocksDetails(apiClient, country),
   }),
   stocksMetricsDetails: (stockId: number) => ({
     queryKey: PORTFOLIO_QUERY_KEYS.STOCKS_METRICS_DETAILS(stockId),

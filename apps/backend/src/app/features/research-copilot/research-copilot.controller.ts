@@ -9,6 +9,7 @@ import {
     ReportSharing,
 } from '@ef-workspace/shared-utility';
 import type { Response } from 'express';
+import axios from 'axios';
 
 @Controller('research-copilot')
 export class ResearchCopilotController {
@@ -91,30 +92,106 @@ export class ResearchCopilotController {
         @Query('stockId', ParseIntPipe) stockId: number,
         @Query('date') date: string,
         @Res() res: Response
-    ) {
+    ): Promise<void> {
         try {
-            const streamResponse = await this.service.getStockReportStream(stockId, date);
+            let streamResponse = await this.service.getStockReportStream(stockId, date);
 
-            // Set headers for PDF display
+            // Metadata headers captured from the 302 or initial 200 response
+            const metadataHeaders = [
+                'x-report-date',
+                'x-requested-date',
+                'x-report-date-note',
+                'X-Report-Date',
+                'X-Requested-Date',
+                'X-Report-Date-Note'
+            ];
+
+            const setMetadataHeaders = (sourceHeaders: any) => {
+                metadataHeaders.forEach(header => {
+                    const value = sourceHeaders[header] || sourceHeaders[header.toLowerCase()];
+                    if (value) {
+                        res.setHeader(header, value);
+                    }
+                });
+            };
+
+            // Handle 302 Redirect (S3 Presigned URL)
+            if (streamResponse.status === 302 || streamResponse.status === 301) {
+                const s3Url = streamResponse.headers.location;
+
+                if (!s3Url) {
+                    res.status(500).json({ detail: 'Redirect location missing from report service' });
+                    return;
+                }
+
+                // IMPORTANT: Capture metadata headers from the 302 response before we follow it
+                setMetadataHeaders(streamResponse.headers);
+
+                // IMPORTANT: Create a NEW request to S3 WITHOUT the Authorization header
+                try {
+                    streamResponse = await axios.get(s3Url, {
+                        responseType: 'stream',
+                        timeout: 60000,
+                        // DO NOT include Authorization header here to avoid S3 SignatureMismatch
+                        headers: {
+                            'ngrok-skip-browser-warning': 'true',
+                        }
+                    });
+                } catch (s3Error: any) {
+                    console.error('Error fetching redirected S3 report:', s3Error.message);
+                    res.status(502).json({ detail: 'Failed to retrieve report from storage' });
+                    return;
+                }
+            } else {
+                // For 200 OK responses (direct from Lambda), set metadata headers directly
+                setMetadataHeaders(streamResponse.headers);
+            }
+
+            // Set final PDF headers
             res.setHeader('Content-Type', 'application/pdf');
             res.setHeader('Content-Disposition', 'inline; filename="report.pdf"');
 
-            // Handle errors on the stream to prevent process crashes
+            // Handle errors on the final stream to prevent process crashes
             streamResponse.data.on('error', (err: Error) => {
                 console.error('Stream error:', err);
                 if (!res.headersSent) {
-                    res.status(500).send('Error in stream');
+                    res.status(500).json({ detail: 'Error in report stream' });
                 }
                 res.end();
             });
 
             // Pipe the data from axios stream to the client response
             streamResponse.data.pipe(res);
-        } catch (error) {
+        } catch (error: any) {
             console.error('Error in getStockReport controller:', error);
-            if (!res.headersSent) {
-                res.status(500).send('Error fetching report');
+
+            if (res.headersSent) {
+                return;
             }
+
+            // Handle structured error responses from the AWS endpoint (400, 404)
+            if (error.response && (error.response.status === 400 || error.response.status === 404)) {
+                if (error.response.data && typeof error.response.data.on === 'function') {
+                    let errorData = '';
+                    error.response.data.on('data', (chunk: Buffer) => {
+                        errorData += chunk.toString();
+                    });
+                    error.response.data.on('end', () => {
+                        try {
+                            const parsed = JSON.parse(errorData);
+                            res.status(error.response.status).json(parsed);
+                        } catch (e) {
+                            res.status(error.response.status).json({ detail: errorData || 'Report service error' });
+                        }
+                    });
+                    return;
+                }
+
+                res.status(error.response.status).json(error.response.data || { detail: 'Report not found' });
+                return;
+            }
+
+            res.status(500).json({ detail: 'Error fetching report' });
         }
     }
 }

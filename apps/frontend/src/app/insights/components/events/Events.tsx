@@ -42,8 +42,14 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
   }, [globalTimeframe]);
 
   const filteredNews: EventData[] = useMemo(() => {
+    const seenIds = new Set<number>();
 
     return news
+      .filter((item) => {
+        if (!item.news_id || seenIds.has(item.news_id)) return false;
+        seenIds.add(item.news_id);
+        return true;
+      })
       .map((item) => {
         const dt = item.published_date ? new Date(item.published_date) : null;
         const dateString =

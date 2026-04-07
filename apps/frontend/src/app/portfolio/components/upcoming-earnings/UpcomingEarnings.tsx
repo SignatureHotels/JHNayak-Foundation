@@ -20,13 +20,14 @@ interface UpcomingEarningsProps {
 const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry }: UpcomingEarningsProps) => {
   const styles = useUpcomingEarningsStyles();
   
-  const portfolioEarningsQuery = usePortfolioUpcomingEarnings(portfolioId);
-  const userEarningsQuery = useUserUpcomingEarnings(activeCountry);
+  const portfolioEarningsQuery = usePortfolioUpcomingEarnings(portfolioId, true);
+  const userEarningsQuery = useUserUpcomingEarnings(activeCountry, true);
 
   const {
     data: portfolioUpcomingEarnings,
     isLoading,
     error,
+    ref,
   } = viewMode === 'portfolio' ? portfolioEarningsQuery : userEarningsQuery;
 
   // Filter out past dates, deduplicate, and sort by date using API data directly
@@ -73,7 +74,7 @@ const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry 
 
   if (isLoading) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
@@ -89,7 +90,7 @@ const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry 
 
   if (error || (!isLoading && sortedEarnings.length === 0)) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
@@ -108,7 +109,7 @@ const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry 
   }
 
   return (
-    <CardLayout height="100%">
+    <CardLayout ref={ref} height="100%">
       <Box sx={styles.container}>
         <Stack direction="row" sx={styles.headerStack}>
           <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />

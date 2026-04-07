@@ -179,7 +179,6 @@ const EditPortfolio = ({ open, onClose, portfolio, onSave, onIngestionTriggered 
 
             onSave(portfolio.portfolio_id, portfolioName, selectedStocks);
         }
-        onClose();
     };
 
     const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {

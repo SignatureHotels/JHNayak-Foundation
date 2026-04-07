@@ -192,7 +192,6 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
             onAdd(selectedStocks, selectedPortfolioId, name);
             setSelectedStocks([]);
             setError(null);
-            onClose();
         }
     };
 

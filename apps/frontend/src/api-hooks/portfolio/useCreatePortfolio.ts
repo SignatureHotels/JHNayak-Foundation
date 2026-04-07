@@ -23,6 +23,10 @@ export const useCreatePortfolio = () => {
             queryClient.invalidateQueries({
                 queryKey: ['user-portfolios'],
             });
+            // Invalidate all portfolio-related queries (summary, details, sector allocation, etc)
+            queryClient.invalidateQueries({
+                queryKey: ['portfolio'],
+            });
         },
     });
 };

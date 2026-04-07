@@ -3,6 +3,8 @@ import { TextField, Box, CircularProgress } from '@mui/material';
 import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { useUpdatePortfolioStockQuantity } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockQuantity';
+import { useUserPortfolios } from '../../../../api-hooks/portfolio/useUserPortfolios';
+import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { formatNumber } from '../../../../utils';
 import { useStocksGridStyles } from './StocksGrid.styles';
 
@@ -16,6 +18,8 @@ const EditableQuantityCell = (
   const inputRef = useRef<HTMLInputElement>(null);
   const styles = useStocksGridStyles();
   const updateMutation = useUpdatePortfolioStockQuantity();
+  const { data: userProfile } = useProfile();
+  const { data: portfolios = [] } = useUserPortfolios(userProfile?.user_id || 0);
 
   // Focus input when entering edit mode
   useEffect(() => {
@@ -26,6 +30,11 @@ const EditableQuantityCell = (
   }, [isEditing]);
 
   const handleDoubleClick = () => {
+    if (portfolios.length === 0) {
+      params.context.onNoPortfolio?.();
+      return;
+    }
+
     if (!params.data?.portfolio_id || !params.data?.stock_id) {
       return;
     }
