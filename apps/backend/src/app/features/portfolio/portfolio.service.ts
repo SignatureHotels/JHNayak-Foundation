@@ -20,6 +20,7 @@ import {
   PortfolioSummary,
   MarketSummary,
   PortfolioAiAnalysis,
+  MarketAiAnalysis,
   PortfolioStocksEvents,
   StockMetricsDetails,
   IndustryAverageMetricValues,
@@ -48,6 +49,7 @@ export class PortfolioService extends BaseService {
   private readonly logger = new Logger(PortfolioService.name);
   private readonly cache = new Map<string, { data: any; expiry: number }>();
   private readonly CACHE_TTL = 300000; // 5 minutes in milliseconds
+  private readonly MARKET_CACHE_TTL = 900000; // 15 minutes in milliseconds for intensive market data
 
   constructor(
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
@@ -477,7 +479,7 @@ export class PortfolioService extends BaseService {
     const result = results.rows;
     this.cache.set(cacheKey, {
       data: result,
-      expiry: Date.now() + this.CACHE_TTL,
+      expiry: Date.now() + this.MARKET_CACHE_TTL,
     });
 
     return result;
@@ -781,10 +783,43 @@ export class PortfolioService extends BaseService {
     const targetMarket = (countryName || '').toLowerCase() === 'global' ? 'GLOBAL' : countryName;
     const numUserIdForSummary = Number(userId);
 
-    const marketQueryResults = await this.queryEngine
-      .executeSql<MarketSummary>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKETWISE_SUMMARY
-      )} WHERE market ILIKE ${targetMarket} AND user_id = ${numUserIdForSummary}`;
+    let marketFilter = allowedMarkets
+      ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
+      : sql``;
+
+    if (targetMarket !== 'GLOBAL') {
+      marketFilter = sql`${marketFilter} AND v.country_name ILIKE ${targetMarket}`;
+    }
+
+    const marketQueryResults = await this.queryEngine.executeSql<MarketSummary>`
+      WITH UserStocks AS (
+        SELECT DISTINCT ON (v.stock_id) 
+          v.stock_id,
+          v.value_usd,
+          v.day_price_change_pct,
+          v.sentiment_score,
+          s.sector
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
+        WHERE p.user_id = ${numUserIdForSummary}
+          AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+          ${marketFilter}
+        ORDER BY v.stock_id, v.price_date DESC
+      )
+      SELECT 
+        ${numUserIdForSummary} as user_id,
+        ${targetMarket} as market,
+        COALESCE(SUM(value_usd), 0) as total_value_usd,
+        COALESCE(SUM(value_usd * (day_price_change_pct / 100)), 0) as daily_profit_loss_usd,
+        COALESCE(AVG(day_price_change_pct), 0) as total_return_pct,
+        COALESCE(AVG(sentiment_score), 0) as sentiment_index,
+        COUNT(stock_id)::int as holdings,
+        COUNT(DISTINCT sector)::int as sector_count,
+        0 as total_value_local_curr,
+        0 as daily_profit_loss_local_curr
+      FROM UserStocks
+    `;
 
     const finalMarketData = marketQueryResults.rows;
 
@@ -807,10 +842,39 @@ export class PortfolioService extends BaseService {
 
     this.cache.set(cacheKey, {
       data: finalMarketData,
-      expiry: Date.now() + this.CACHE_TTL,
+      expiry: Date.now() + this.MARKET_CACHE_TTL,
     });
 
     return finalMarketData;
+  }
+
+  async getMarketAiAnalysis(
+    marketName: string,
+    userId?: number
+  ): Promise<MarketAiAnalysis[]> {
+    const cacheKey = `market_ai_${marketName}_${userId || 0}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+
+    const targetMarket = (marketName || '').toLowerCase() === 'global' ? 'GLOBAL' : marketName;
+
+    const marketAiAnalysis = await this.queryEngine.executeSql<MarketAiAnalysis>`
+      SELECT * 
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKET_AI_ANALYSIS)}
+      WHERE market_name ILIKE ${targetMarket}
+        ${userId ? sql`AND user_id = ${userId}` : sql``}
+      ORDER BY created_at DESC
+    `;
+
+    const result = marketAiAnalysis.rows;
+    this.cache.set(cacheKey, {
+      data: result,
+      expiry: Date.now() + this.CACHE_TTL,
+    });
+
+    return result;
   }
 
   async getPortfolioStocksEvents(
@@ -1120,6 +1184,29 @@ export class PortfolioService extends BaseService {
       this.cache.clear();
       return { success: true, count: updateResult.rowCount ?? 0 };
     });
+  }
+
+  async updateStockActionSystemWide(
+    stockId: number,
+    updateRequest: UpdatePortfolioStockActionRequest
+  ): Promise<{ success: boolean; count: number }> {
+    if (!stockId) {
+      throw new BadRequestException('Stock ID is required');
+    }
+    if (!updateRequest.action) {
+      throw new BadRequestException('Action is required');
+    }
+
+    const updateResult = await this.queryEngine.executeSql`
+      UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+      SET 
+        action = ${updateRequest.action},
+        last_updated = CURRENT_TIMESTAMP
+      WHERE stock_id = ${stockId}
+    `;
+
+    this.cache.clear();
+    return { success: true, count: updateResult.rowCount ?? 0 };
   }
 
   private validateUpdateRequest(
@@ -1499,8 +1586,12 @@ export class PortfolioService extends BaseService {
             if (stock) {
               await tx.execute(sql`
                 INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
-                (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, last_updated)
-                VALUES (${portfolioId}, ${stock.stock_id}, 0, 0, ${stock.currency_code}, ${stock.country_name}, NOW())
+                (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, last_updated, action)
+                VALUES (${portfolioId}, ${stock.stock_id}, 0, 0, ${stock.currency_code}, ${stock.country_name}, NOW(), 'Inactive')
+                ON CONFLICT (portfolio_id, stock_id) 
+                DO UPDATE SET 
+                  action = 'Inactive',
+                  last_updated = NOW()
               `);
             }
           }
@@ -1538,6 +1629,7 @@ export class PortfolioService extends BaseService {
           FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
           JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON ps.stock_id = s.stock_id
           WHERE ps.portfolio_id = ${id}
+            AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
         `);
 
         const existingTickersSet = new Set(existingPortfolioStocksResult.rows.map(r => r.ticker));
@@ -1590,8 +1682,12 @@ export class PortfolioService extends BaseService {
             if (stock) {
               await tx.execute(sql`
                 INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
-                (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, last_updated)
-                VALUES (${id}, ${stock.stock_id}, 0, 0, ${stock.currency_code}, ${stock.country_name}, NOW())
+                (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, last_updated, action)
+                VALUES (${id}, ${stock.stock_id}, 0, 0, ${stock.currency_code}, ${stock.country_name}, NOW(), 'Inactive')
+                ON CONFLICT (portfolio_id, stock_id) 
+                DO UPDATE SET 
+                  action = 'Inactive',
+                  last_updated = NOW()
               `);
             }
           }
@@ -1651,7 +1747,7 @@ export class PortfolioService extends BaseService {
         v.*
       FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
       INNER JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
-      WHERE p.user_id = ${userId}
+      WHERE (p.user_id = ${userId} OR p.portfolio_id = 4)
         AND v.action != 'Deleted'
         ${marketFilter}
         ${whereClause}

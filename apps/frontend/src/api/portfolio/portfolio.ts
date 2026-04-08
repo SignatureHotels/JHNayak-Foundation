@@ -8,6 +8,7 @@ import {
   PortfolioSummary,
   MarketSummary,
   PortfolioAiAnalysis,
+  MarketAiAnalysis,
   PortfolioStocksEvents,
   PortfolioStocksDetails,
   StockMetricsDetails,
@@ -148,6 +149,16 @@ export const getPortfolioAiAnalysis = async (
 ): Promise<PortfolioAiAnalysis[]> => {
   const response = await apiClient.get<PortfolioAiAnalysis[]>(
     `/portfolio/ai-analysis/${portfolioId}`
+  );
+  return response.data;
+};
+
+export const getMarketAiAnalysis = async (
+  apiClient: AxiosInstance,
+  marketName: string
+): Promise<MarketAiAnalysis[]> => {
+  const response = await apiClient.get<MarketAiAnalysis[]>(
+    `/portfolio/market-ai-analysis/${encodeURIComponent(marketName)}`
   );
   return response.data;
 };
@@ -315,6 +326,19 @@ export const updateGlobalStockAction = async (
   );
   return response.data;
 };
+
+export const updateSystemWideStockAction = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  updateRequest: UpdatePortfolioStockActionRequest
+): Promise<{ success: boolean; count: number }> => {
+  const response = await apiClient.put<{ success: boolean; count: number }>(
+    `/portfolio/stocks-action-system-wide/${stockId}`,
+    updateRequest
+  );
+  return response.data;
+};
+
 export const getTickerSearch = async (
   apiClient: AxiosInstance,
   query = '',

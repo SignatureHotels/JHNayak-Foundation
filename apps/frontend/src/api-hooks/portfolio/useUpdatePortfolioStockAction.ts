@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { updatePortfolioStockAction, updateGlobalStockAction } from '../../api/portfolio/portfolio';
+import { updatePortfolioStockAction, updateGlobalStockAction, updateSystemWideStockAction } from '../../api/portfolio/portfolio';
 import { useApiClient } from '../../providers/ApiClientProvider';
 import { UpdatePortfolioStockActionRequest } from '@ef-workspace/shared-utility';
 import { useProfile } from '../auth/useAuth';
@@ -14,13 +14,18 @@ export const useUpdatePortfolioStockAction = () => {
             portfolioId,
             stockId,
             request,
-            isGlobal
+            isGlobal,
+            isSystemWide
         }: {
             portfolioId: number;
             stockId: number;
             request: UpdatePortfolioStockActionRequest;
             isGlobal?: boolean;
+            isSystemWide?: boolean;
         }) => {
+            if (isSystemWide) {
+                return updateSystemWideStockAction(apiClient, stockId, request) as Promise<any>;
+            }
             if (isGlobal) {
                 return updateGlobalStockAction(apiClient, profile?.user_id || 0, stockId, request) as Promise<any>;
             }

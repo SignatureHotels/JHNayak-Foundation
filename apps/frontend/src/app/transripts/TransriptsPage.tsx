@@ -119,10 +119,12 @@ const TransriptsPage = () => {
                 selectedGroup={selectedGroup}
                 onGroupSelect={handleGroupSelect}
                 groups={groups}
+                ticker={ticker || ''}
+                companyName={stockDetails?.company_name || ''}
               />
             </Suspense>
             <Suspense fallback={<LoadingFallbackComponents />}>
-              <Summary selectedGroup={selectedGroup} />
+              <Summary selectedGroup={selectedGroup} hasGroups={groups.length > 0} />
             </Suspense>
           </Box>
         </Box>

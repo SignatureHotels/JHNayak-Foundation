@@ -29,7 +29,7 @@ const ReportSummary = () => {
         <Box sx={{ ...styles.content, justifyContent: 'center' }}>
           <Typography color="textSecondary">
             {reports && reports.length === 0
-              ? `No reports available for ${ticker}`
+              ? `Generate report for ${ticker} by clicking generate button`
               : 'Select a report to view details'
             }
           </Typography>

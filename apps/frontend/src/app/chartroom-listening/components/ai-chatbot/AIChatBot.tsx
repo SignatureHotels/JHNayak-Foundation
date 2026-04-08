@@ -42,6 +42,11 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+  // Reset chat state whenever stockId changes to ensure context freshness
+  useEffect(() => {
+    handleNewChat();
+  }, [stockId]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSwitchingSession, setIsSwitchingSession] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);

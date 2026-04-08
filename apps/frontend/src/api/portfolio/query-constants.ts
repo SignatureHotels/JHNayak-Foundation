@@ -35,6 +35,11 @@ export const PORTFOLIO_QUERY_KEYS = {
     'ai-analysis',
     portfolioId,
   ],
+  MARKET_AI_ANALYSIS: (marketName: string) => [
+    'portfolio',
+    'market-ai-analysis',
+    marketName,
+  ],
   PORTFOLIO_STOCKS_EVENTS: (portfolioId: number) => [
     'portfolio',
     'stocks-events',

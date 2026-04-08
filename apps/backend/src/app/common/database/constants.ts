@@ -85,5 +85,6 @@ export const VIEW_NAMES = {
     VW_MARKETWISE_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_marketwise_summary`,
     VW_USER_TO_MARKET_MAPPING: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_user_to_market_mapping`,
     VW_TICKER_SEARCH: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_ticker_search`,
+    VW_MARKET_AI_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_market_ai_analysis`,
   },
 };

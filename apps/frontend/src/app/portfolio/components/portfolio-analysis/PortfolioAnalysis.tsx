@@ -9,26 +9,41 @@ import Icon from '@mdi/react';
 import { mdiCircleMedium } from '@mdi/js';
 import { usePortfolioAnalysisStyles } from './PortfolioAnalysis.styles';
 import { usePortfolioAiAnalysis } from '../../../../api-hooks/portfolio/usePortfolioAiAnalysis';
+import { useMarketAiAnalysis } from '../../../../api-hooks/portfolio/useMarketAiAnalysis';
 import { useMemo } from 'react';
 import { formatTimeAgo } from '../../../../utils';
 
 interface PortfolioAnalysisProps {
   viewMode?: 'market' | 'portfolio';
   portfolioId?: number;
+  activeCountry?: string;
 }
 
-const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0 }: PortfolioAnalysisProps) => {
+const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0, activeCountry = 'Global' }: PortfolioAnalysisProps) => {
   const styles = usePortfolioAnalysisStyles();
   const {
     data: portfolioAiAnalysis,
-    isLoading,
-    error,
-    ref,
-  } = usePortfolioAiAnalysis(portfolioId || 1, true);
+    isLoading: isPortfolioLoading,
+    error: portfolioError,
+    ref: portfolioRef,
+  } = usePortfolioAiAnalysis(portfolioId || 0, viewMode === 'portfolio');
+
+  const {
+    data: marketAiAnalysis,
+    isLoading: isMarketLoading,
+    error: marketError,
+    ref: marketRef,
+  } = useMarketAiAnalysis(activeCountry || '', viewMode === 'market');
+
+  const analysisData = viewMode === 'market' ? marketAiAnalysis : portfolioAiAnalysis;
+  const isLoading = viewMode === 'market' ? isMarketLoading : isPortfolioLoading;
+  const error = viewMode === 'market' ? marketError : portfolioError;
+  const ref = viewMode === 'market' ? marketRef : portfolioRef;
+  const title = viewMode === 'market' ? 'Market Analysis' : 'Portfolio Analysis';
 
   // Filter and process API data directly
   const { qualityEntries, riskEntries, lastUpdated } = useMemo(() => {
-    if (!portfolioAiAnalysis || !Array.isArray(portfolioAiAnalysis)) {
+    if (!analysisData || !Array.isArray(analysisData)) {
       return {
         qualityEntries: [],
         riskEntries: [],
@@ -38,7 +53,7 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0 }: Portfoli
     // ... filtering logic (unchanged)
 
     // 1. Process QUALITY entries
-    const allQuality = portfolioAiAnalysis.filter((item) => {
+    const allQuality = (analysisData as any[]).filter((item) => {
       const cat = (item.analysis_category || '').toLowerCase();
       return cat.includes('quality');
     });
@@ -60,7 +75,7 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0 }: Portfoli
       : [];
 
     // 2. Process RISK entries
-    const allRisk = portfolioAiAnalysis.filter((item) => {
+    const allRisk = (analysisData as any[]).filter((item) => {
       const cat = (item.analysis_category || '').toLowerCase();
       return cat.includes('risk');
     });
@@ -91,15 +106,15 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0 }: Portfoli
       riskEntries,
       lastUpdated,
     };
-  }, [portfolioAiAnalysis]);
+  }, [analysisData]);
 
   const updatedText = lastUpdated ? formatTimeAgo(lastUpdated) : 'Just now';
 
   if (isLoading) {
     return (
-      <CardLayout variant="grey" sx={styles.cardLayout}>
+      <CardLayout ref={ref} variant="grey" sx={styles.cardLayout}>
         <SectionHeader
-          title="Portfolio Analysis"
+          title={title}
           innerHeader
           rightComponent={
             <Typography
@@ -126,9 +141,9 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0 }: Portfoli
 
   if (error) {
     return (
-      <CardLayout variant="grey" sx={styles.cardLayout}>
+      <CardLayout ref={ref} variant="grey" sx={styles.cardLayout}>
         <SectionHeader
-          title="Portfolio Analysis"
+          title={title}
           innerHeader
           rightComponent={
             <Typography
@@ -148,7 +163,7 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0 }: Portfoli
               color="error"
               sx={styles.errorContainer}
             >
-              Failed to load portfolio analysis
+              Failed to load analysis
             </Typography>
           </Grid>
         </Grid>
@@ -159,7 +174,7 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0 }: Portfoli
   return (
     <CardLayout ref={ref} variant="grey" sx={styles.cardLayout}>
       <SectionHeader
-        title="Portfolio Analysis"
+        title={title}
         innerHeader
         rightComponent={
           <Typography variant="body2" color="greenText" sx={styles.updatedText}>

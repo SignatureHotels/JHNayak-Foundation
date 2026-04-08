@@ -22,6 +22,7 @@ import {
   PortfolioSummary,
   MarketSummary,
   PortfolioAiAnalysis,
+  MarketAiAnalysis,
   PortfolioStocksEvents,
   StockMetricsDetails,
   IndustryAverageMetricValues,
@@ -194,6 +195,14 @@ export class PortfolioController {
     return this.portfolioService.getPortfolioAiAnalysis(portfolioId);
   }
 
+  @Get('market-ai-analysis/:marketName')
+  async getMarketAiAnalysis(
+    @Param('marketName') marketName: string,
+    @Request() req: any
+  ): Promise<MarketAiAnalysis[]> {
+    return this.portfolioService.getMarketAiAnalysis(marketName, req.user?.sub);
+  }
+
   @Get('stocks-events/:portfolioId')
   async getPortfolioStocksEvents(
     @Param('portfolioId') portfolioId: number
@@ -287,6 +296,17 @@ export class PortfolioController {
   ): Promise<{ success: boolean; count: number }> {
     return this.portfolioService.updateUserStockActionGlobal(
       userId,
+      stockId,
+      updateRequest
+    );
+  }
+
+  @Put('stocks-action-system-wide/:stockId')
+  async updatePortfolioStockActionSystemWide(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Body() updateRequest: UpdatePortfolioStockActionRequest
+  ): Promise<{ success: boolean; count: number }> {
+    return this.portfolioService.updateStockActionSystemWide(
       stockId,
       updateRequest
     );

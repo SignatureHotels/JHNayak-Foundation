@@ -20,8 +20,8 @@ interface AlertsProps {
 const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsProps) => {
   const styles = useAlertsStyles();
   
-  const portfolioAlertsQuery = usePortfolioAlerts(portfolioId, 100, true);
-  const userAlertsQuery = useUserAlerts(activeCountry, 100, true);
+  const portfolioAlertsQuery = usePortfolioAlerts(portfolioId, 20, true);
+  const userAlertsQuery = useUserAlerts(activeCountry, 20, true);
 
   const {
     data,
