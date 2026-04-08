@@ -13,6 +13,7 @@ import { usePortfolioStocksDetails, useUserStocksDetails } from '../../api-hooks
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
 import { useUserMarkets, useAvailableMarkets } from '../../api-hooks/users';
 import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio';
+import { useActiveMarkets } from '../../api-hooks/portfolio/useActiveMarkets';
 import { UserPortfolio, PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { useProfile } from '../../api-hooks/auth/useAuth';
 import { useQueryClient } from '@tanstack/react-query';
@@ -51,6 +52,7 @@ const PortfolioPage = () => {
   const [viewMode, setViewMode] = useState<'market' | 'portfolio'>('market');
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<number | null>(null);
   const { data: userPortfolios, isLoading: portfoliosLoading } = useUserPortfolios(profile?.user_id);
+  const { data: activeMarketsData } = useActiveMarkets(profile?.user_id || 0);
 
   const activePortfolioId = selectedPortfolioId || (userPortfolios?.[0]?.portfolio_id ?? null);
 
@@ -82,25 +84,46 @@ const PortfolioPage = () => {
 
   const availableCountries = useMemo(() => {
     const userMarkets = userMarketsData?.markets || [];
-    const allSystemMarkets = availableMarketsData?.markets || [];
+    const activeMarkets = activeMarketsData || [];
+
     const hasFullAccess = userMarkets.includes('Global') || userMarkets.length === 0;
 
-    const baseMarkets = hasFullAccess ? allSystemMarkets : userMarkets;
+    // The list should be the intersection of what the user is allowed to see 
+    // AND what they actually have stocks in (except 'Global' which always shows)
+    let filteredCountryList: string[] = [];
 
-    const filteredCountryList = Array.from(new Set(baseMarkets)).filter(Boolean).sort();
+    if (hasFullAccess) {
+      // If user has global access, show ALL active markets
+      filteredCountryList = activeMarkets;
+    } else {
+      // If restricted access, only show active markets that are also in their assigned list
+      filteredCountryList = activeMarkets.filter(m => userMarkets.includes(m));
+    }
 
-    // Ensure Global is first if it exists, then Australia, then others
-    const finalOrder = filteredCountryList.filter(c => c !== 'Global' && c !== 'Australia');
+    // Always ensure 'Global' is present
+    if (!filteredCountryList.includes('Global')) {
+      filteredCountryList.unshift('Global');
+    }
+
+    // Sort alphabetically but keep Global and Australia at start
+    const finalOrder = filteredCountryList
+      .filter(c => c !== 'Global' && c !== 'Australia')
+      .sort();
+
     const result = [];
     if (filteredCountryList.includes('Global')) result.push('Global');
     if (filteredCountryList.includes('Australia')) result.push('Australia');
 
     return [...result, ...finalOrder];
-  }, [userMarketsData, availableMarketsData]);
+  }, [userMarketsData, activeMarketsData]);
 
   useEffect(() => {
     if (viewMode === 'market' && availableCountries.length > 0) {
-      if (!selectedCountry || !availableCountries.includes(selectedCountry)) {
+      // If the current tab (e.g. India) is no longer in the list (e.g. after deleting stocks)
+      // reset back to Global or the first available tab
+      if (selectedCountry && !availableCountries.includes(selectedCountry)) {
+        setSelectedCountry('Global');
+      } else if (!selectedCountry) {
         setSelectedCountry(availableCountries[0]);
       }
     }

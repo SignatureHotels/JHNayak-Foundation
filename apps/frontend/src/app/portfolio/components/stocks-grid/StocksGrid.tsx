@@ -447,7 +447,7 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
 
   const { mutate: updatePortfolio } = useUpdatePortfolio();
-  const { mutate: updateAction } = useUpdatePortfolioStockAction();
+  const { mutate: updateAction, isPending: isUpdatingAction } = useUpdatePortfolioStockAction();
 
   const onSelectionChanged = () => {
     const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
@@ -491,8 +491,11 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
         stockId: stockToDelete.stock_id,
         request: { action: 'Delete' },
         isSystemWide: true
+      }, {
+        onSuccess: () => {
+          setDeleteStockModalOpen(false);
+        }
       });
-      setDeleteStockModalOpen(false);
     }
   };
 
@@ -722,6 +725,7 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
         open={deleteStockModalOpen}
         onClose={() => setDeleteStockModalOpen(false)}
         onDelete={confirmDeleteStock}
+        isLoading={isUpdatingAction}
         stockTicker={stockToDelete?.ticker || ''}
       />
       {noPortfolioModalOpen && (

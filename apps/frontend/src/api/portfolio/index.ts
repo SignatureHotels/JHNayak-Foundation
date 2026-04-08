@@ -19,6 +19,7 @@ import {
   getUserPortfolios,
   createPortfolio,
   getTickerSearch,
+  getActiveMarkets,
 } from './portfolio';
 import { PORTFOLIO_QUERY_KEYS } from './query-constants';
 import {
@@ -135,5 +136,9 @@ export const portfolioQueries = {
   tickerSearch: (query?: string, limit?: number, offset?: number) => ({
     queryKey: [...PORTFOLIO_QUERY_KEYS.TICKER_SEARCH(), query, limit, offset],
     queryFn: (apiClient: AxiosInstance) => getTickerSearch(apiClient, query, limit, offset),
+  }),
+  activeMarkets: (userId: number) => ({
+    queryKey: ['portfolio', 'active-markets', userId],
+    queryFn: (apiClient: AxiosInstance) => getActiveMarkets(apiClient, userId),
   }),
 };

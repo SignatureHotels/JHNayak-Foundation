@@ -55,6 +55,13 @@ export class PortfolioController {
     return this.portfolioService.getUserPortfolios(userId);
   }
 
+  @Get('active-markets/:userId')
+  async getActiveMarkets(
+    @Param('userId', ParseIntPipe) userId: number
+  ): Promise<string[]> {
+    return this.portfolioService.getActiveMarkets(userId);
+  }
+
   @Get('news/:portfolioId')
   @LogMethod()
   async getPortfolioNews(

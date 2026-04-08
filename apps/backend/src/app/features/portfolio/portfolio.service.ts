@@ -75,6 +75,19 @@ export class PortfolioService extends BaseService {
     }
   }
 
+  async getActiveMarkets(userId: number): Promise<string[]> {
+    const result = await this.queryEngine.executeSql<{ country_name: string }>`
+      SELECT DISTINCT v.country_name
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
+      WHERE (p.user_id = ${userId} OR p.portfolio_id = 4)
+        AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+        AND v.country_name IS NOT NULL
+      ORDER BY v.country_name ASC
+    `;
+    return result.rows.map(r => r.country_name);
+  }
+
   async getUserPortfolios(userId: number): Promise<any[]> {
     // Temporarily disabled to stabilize startup
     // await this.ensureUserHasDefaultPortfolio(userId);
@@ -638,7 +651,15 @@ export class PortfolioService extends BaseService {
       SELECT COUNT(DISTINCT v.stock_id) as count
       FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
       JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
+      JOIN (
+        SELECT v.stock_id, MAX(v.action) as action
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
+        WHERE (p.user_id = ${userId} OR p.portfolio_id = 4)
+        GROUP BY v.stock_id
+      ) ph ON v.stock_id = ph.stock_id
       WHERE 1=1 ${marketFilter}
+        AND (ph.action IS NULL OR LOWER(ph.action) != 'delete')
     `;
     const total = parseInt(countQuery.rows[0]?.count || '0', 10);
 
@@ -651,22 +672,22 @@ export class PortfolioService extends BaseService {
           v.company_name,
           s.sector,
           v.country_name,
-          COALESCE(ph.action, 'Inactive') as action,
-          COALESCE(ph.quantity, 0) as quantity,
+          ph.action,
+          ph.quantity,
           v.local_currency,
           v.last_price_local_curr,
           v.last_price_usd,
-          COALESCE(ph.value_usd, 0) as value_usd,
+          ph.value_usd,
           v.day_price_change_pct,
           v.volume_30d,
           v.sentiment_score,
           v.flag_type,
-          COALESCE(ph.priority, 0) as priority,
-          COALESCE(ph.portfolio_id, 0) as portfolio_id,
+          ph.priority,
+          ph.portfolio_id,
           v.price_date
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
-        LEFT JOIN (
+        JOIN (
           -- Aggregate user holdings across portfolios
           SELECT 
             v.stock_id, 
@@ -677,12 +698,12 @@ export class PortfolioService extends BaseService {
             MAX(v.portfolio_id) as portfolio_id
           FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
           JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
-          WHERE p.user_id = ${userId}
-            AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+          WHERE (p.user_id = ${userId} OR p.portfolio_id = 4)
           GROUP BY v.stock_id
         ) ph ON v.stock_id = ph.stock_id
         WHERE 1=1
           ${marketFilter}
+          AND (ph.action IS NULL OR LOWER(ph.action) != 'delete')
         ORDER BY v.stock_id, v.price_date DESC
         LIMIT ${limit} OFFSET ${offset}
       `;
@@ -802,7 +823,7 @@ export class PortfolioService extends BaseService {
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
-        WHERE p.user_id = ${numUserIdForSummary}
+        WHERE (p.user_id = ${numUserIdForSummary} OR p.portfolio_id = 4)
           AND (v.action IS NULL OR LOWER(v.action) != 'delete')
           ${marketFilter}
         ORDER BY v.stock_id, v.price_date DESC
@@ -1748,7 +1769,7 @@ export class PortfolioService extends BaseService {
       FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
       INNER JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
       WHERE (p.user_id = ${userId} OR p.portfolio_id = 4)
-        AND v.action != 'Deleted'
+        AND (v.action IS NULL OR LOWER(v.action) != 'delete')
         ${marketFilter}
         ${whereClause}
       ORDER BY v.ticker, v.price_date DESC
