@@ -8,6 +8,7 @@ import {
   getPortfolioUpcomingEarnings,
   getPortfolioBenchmarkDrawdownValueTrend,
   getPortfolioAiAnalysis,
+  getMarketAiAnalysis,
   getPortfolioStocksEvents,
   getPortfolioStocksDetails,
   getUserStocksDetails,
@@ -81,6 +82,11 @@ export const portfolioQueries = {
     queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_AI_ANALYSIS(portfolioId),
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioAiAnalysis(apiClient, portfolioId),
+  }),
+  marketAiAnalysis: (marketName: string) => ({
+    queryKey: PORTFOLIO_QUERY_KEYS.MARKET_AI_ANALYSIS(marketName),
+    queryFn: (apiClient: AxiosInstance) =>
+      getMarketAiAnalysis(apiClient, marketName),
   }),
   stocksEvents: (portfolioId: number) => ({
     queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_STOCKS_EVENTS(portfolioId),

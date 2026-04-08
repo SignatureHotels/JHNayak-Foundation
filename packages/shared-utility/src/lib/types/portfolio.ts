@@ -446,6 +446,33 @@ export const PortfolioAiAnalysisSchema = {
 
 export type PortfolioAiAnalysis = FromSchema<typeof PortfolioAiAnalysisSchema>;
 
+export const MarketAiAnalysisSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    user_id: {
+      type: 'integer',
+    },
+    market_id: {
+      type: 'integer',
+    },
+    market_name: {
+      type: 'string',
+    },
+    analysis_category: {
+      type: 'string',
+    },
+    analysis_text: {
+      type: 'string',
+    },
+    created_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type MarketAiAnalysis = FromSchema<typeof MarketAiAnalysisSchema>;
+
 export interface PortfolioExecutiveSummarySection {
   section: string;
   summary: string;

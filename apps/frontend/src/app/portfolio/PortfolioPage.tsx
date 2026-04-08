@@ -17,6 +17,7 @@ import { UserPortfolio, PortfolioStocksDetails } from '@ef-workspace/shared-util
 import { useProfile } from '../../api-hooks/auth/useAuth';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircularProgress, Box as MuiBox } from '@mui/material';
+import { useNavigationSync } from '../../context/NavigationSyncContext';
 
 
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
@@ -86,18 +87,7 @@ const PortfolioPage = () => {
 
     const baseMarkets = hasFullAccess ? allSystemMarkets : userMarkets;
 
-    // Also include any countries that already have stocks in current data to be safe
-    const existingCountries = new Set<string>();
-    if (uniqueStocks) {
-      uniqueStocks.forEach((stock) => {
-        if (stock.country_name) {
-          existingCountries.add(stock.country_name);
-        }
-      });
-    }
-
-    const finalSet = new Set<string>([...baseMarkets, ...Array.from(existingCountries)]);
-    const filteredCountryList = Array.from(finalSet).filter(Boolean).sort();
+    const filteredCountryList = Array.from(new Set(baseMarkets)).filter(Boolean).sort();
 
     // Ensure Global is first if it exists, then Australia, then others
     const finalOrder = filteredCountryList.filter(c => c !== 'Global' && c !== 'Australia');
@@ -106,7 +96,7 @@ const PortfolioPage = () => {
     if (filteredCountryList.includes('Australia')) result.push('Australia');
 
     return [...result, ...finalOrder];
-  }, [uniqueStocks, userMarketsData, availableMarketsData]);
+  }, [userMarketsData, availableMarketsData]);
 
   useEffect(() => {
     if (viewMode === 'market' && availableCountries.length > 0) {
@@ -126,6 +116,25 @@ const PortfolioPage = () => {
       return stock.country_name === selectedCountry;
     });
   }, [uniqueStocks, selectedCountry, viewMode]);
+
+  const { setActiveTicker } = useNavigationSync();
+
+  // 1. Sync the first available stock ticker with navigation context
+  useEffect(() => {
+    if (filteredStocks && filteredStocks.length > 0) {
+      const firstStock = filteredStocks[0];
+      if (firstStock.ticker) {
+        setActiveTicker(firstStock.ticker);
+      }
+    }
+    // We intentionally DON'T clear it iffilteredStocks is empty/loading 
+    // to prevent flickering link destinations during tab switches
+  }, [filteredStocks, setActiveTicker]);
+
+  // 2. Clear context only on component unmount (leaving Portfolio Page)
+  useEffect(() => {
+    return () => setActiveTicker(null);
+  }, [setActiveTicker]);
 
   const lastUpdated = useMemo(() => {
     if (!uniqueStocks || uniqueStocks.length === 0) return undefined;
@@ -245,6 +254,7 @@ const PortfolioPage = () => {
         <PortfolioAnalysis
           viewMode={viewMode}
           portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0}
+          activeCountry={activeCountry}
         />
       </Suspense>
 

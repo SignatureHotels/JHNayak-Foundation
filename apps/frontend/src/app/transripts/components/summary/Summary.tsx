@@ -23,6 +23,7 @@ import {
 
 interface SummaryProps {
   selectedGroup: QuarterlyReportGroup | null;
+  hasGroups: boolean;
 }
 
 const parseDuration = (duration: string): number => {
@@ -139,7 +140,7 @@ const processTranscriptData = (
   return merged;
 };
 
-const Summary = ({ selectedGroup }: SummaryProps) => {
+const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
   const styles = useSummaryStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
@@ -458,7 +459,9 @@ const Summary = ({ selectedGroup }: SummaryProps) => {
       <Box sx={styles.container}>
         <Box sx={styles.emptyState}>
           <Typography sx={styles.emptyText}>
-            Select a quarterly report to view summary
+            {!hasGroups
+              ? 'Transcripts will be available soon'
+              : 'Select a quarterly report to view summary'}
           </Typography>
         </Box>
       </Box>

@@ -490,7 +490,7 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
         portfolioId: stockToDelete.portfolio_id || 0,
         stockId: stockToDelete.stock_id,
         request: { action: 'Delete' },
-        isGlobal: stockToDelete.isGlobal
+        isSystemWide: true
       });
       setDeleteStockModalOpen(false);
     }

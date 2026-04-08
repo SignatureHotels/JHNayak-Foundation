@@ -5,12 +5,13 @@ import { mdiArrowRight, mdiMagnify } from '@mdi/js';
 import CommonContainer from '../common-container/CommonContainer';
 import { useNavigationTabStyles } from './NavigationTab.styles';
 import { LoadingFallbackComponents } from '../loading-fallback';
-import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { usePortfolioStocksDetails, useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useProfile } from '../../api-hooks/auth/useAuth';
 import { SearchField } from '../search-field';
 import { themeColors } from '../../theme/palette';
 import GlobalSearchOverlay from '../global-search-overlay/GlobalSearchOverlay';
 import MarketIndex from '../../app/transripts/components/market-index/MarketIndex';
+import { useNavigationSync } from '../../context/NavigationSyncContext';
 
 // Lazy load conditionally rendered components
 const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
@@ -29,36 +30,37 @@ const NavigationTab = () => {
   const styles = useNavigationTabStyles();
   const [searchValue, setSearchValue] = useState('');
   const [isSearchActive, setIsSearchActive] = useState(false);
+  const { activeTicker } = useNavigationSync();
 
   const isResearchCopilot = location.pathname === '/research-copilot';
 
-  // Fetch portfolio stocks to get stock with stock_id: 1
-  const { data: profile } = useProfile();
-  const { data: portfolioStocks } = usePortfolioStocksDetails(profile?.user_id || 0);
+  // Fetch "Global" stocks to provide a sensible fallback destination 
+  // when no specific contextual stock is active
+  const { data: globalStocksQuery } = useUserStocksDetails('Global');
+  const globalStocks = useMemo(() => {
+    return globalStocksQuery?.pages.flatMap((page) => page.data) || [];
+  }, [globalStocksQuery]);
 
-  // Get ticker for stock_id: 1 (default stock)
+  // Determine a default ticker for "Stock Analysis" tab when outside Portfolio page
   const defaultStockTicker = useMemo(() => {
-    if (
-      !portfolioStocks ||
-      !Array.isArray(portfolioStocks) ||
-      portfolioStocks.length === 0
-    ) {
+    if (!globalStocks || globalStocks.length === 0) {
       return null;
     }
-    // Find stock with stock_id: 1, or fallback to first stock sorted by stock_id
-    const stockWithId1 = portfolioStocks.find((stock) => stock.stock_id === 1);
-    if (stockWithId1?.ticker) {
-      return stockWithId1.ticker;
-    }
-    // If stock_id: 1 not found, sort by stock_id and get the first one
-    const sortedStocks = [...portfolioStocks].sort(
-      (a, b) => (a.stock_id ?? 0) - (b.stock_id ?? 0)
-    );
-    return sortedStocks[0]?.ticker || null;
-  }, [portfolioStocks]);
+    // Try to find a primary stock (ID: 1) first, otherwise take the first available
+    const stockWithId1 = globalStocks.find((stock) => stock.stock_id === 1);
+    return stockWithId1?.ticker || globalStocks[0]?.ticker || null;
+  }, [globalStocks]);
 
   const handleStockAnalysisClick = () => {
-    // If we have a default stock ticker, navigate with it
+    // 1. If we have a synchronized ticker from context (v.g. from Portfolio Page), use it
+    if (activeTicker) {
+      navigate(
+        `/stock-analysis/insights?ticker=${encodeURIComponent(activeTicker)}`
+      );
+      return;
+    }
+
+    // 2. Fallback to default stock ticker logic
     if (defaultStockTicker) {
       navigate(
         `/stock-analysis/insights?ticker=${encodeURIComponent(
@@ -66,7 +68,7 @@ const NavigationTab = () => {
         )}`
       );
     } else {
-      // Fallback to insights without ticker (will default to stockId=1)
+      // 3. Absolute fallback to insights without ticker
       navigate('/stock-analysis/insights');
     }
   };
