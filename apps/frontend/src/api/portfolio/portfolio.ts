@@ -65,6 +65,14 @@ export const getUserPortfolios = async (
   return response.data;
 };
 
+export const getActiveMarkets = async (
+  apiClient: AxiosInstance,
+  userId: number
+): Promise<string[]> => {
+  const response = await apiClient.get<string[]>(`/portfolio/active-markets/${userId}`);
+  return response.data;
+};
+
 export const getPortfolioNews = async (
   apiClient: AxiosInstance,
   portfolioId: number,

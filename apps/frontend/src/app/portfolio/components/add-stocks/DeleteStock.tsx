@@ -11,11 +11,12 @@ interface DeleteStockProps {
     open: boolean;
     onClose: () => void;
     onDelete: () => void;
+    isLoading?: boolean;
     stockTicker?: string;
     portfolioName?: string;
 }
 
-const DeleteStock = ({ open, onClose, onDelete, stockTicker, portfolioName }: DeleteStockProps) => {
+const DeleteStock = ({ open, onClose, onDelete, isLoading, stockTicker, portfolioName }: DeleteStockProps) => {
     const theme = useTheme();
     const styles = useAddStocksStyles(theme);
 
@@ -42,27 +43,29 @@ const DeleteStock = ({ open, onClose, onDelete, stockTicker, portfolioName }: De
                         color="fairButton"
                         size="small"
                         sx={{ px: 3, py: 1 }}
+                        disabled={isLoading}
                     >
                         Cancel
                     </Button>
                     <Button
-                        onClick={() => {
-                            onDelete();
-                            onClose();
-                        }}
+                        onClick={onDelete}
                         variant="contained"
+                        disabled={isLoading}
                         sx={{
-                            backgroundColor: 'rgba(255, 82, 82, 0.1)',
+                            backgroundColor: isLoading ? 'rgba(255, 82, 82, 0.05)' : 'rgba(255, 82, 82, 0.1)',
                             color: '#FF5252',
                             px: 3,
                             py: 1,
                             '&:hover': {
                                 backgroundColor: 'rgba(255, 82, 82, 0.2)',
+                            },
+                            '&.Mui-disabled': {
+                                color: 'rgba(255, 82, 82, 0.5)',
                             }
                         }}
                         size="small"
                     >
-                        Remove
+                        {isLoading ? 'Removing...' : 'Remove'}
                     </Button>
                 </Box>
             </Box>
