@@ -334,6 +334,9 @@ export const PortfolioStocksDetailsSchema = {
     flag_description: {
       type: 'string',
     },
+    sentiment_reasons: {
+      type: ['object', 'string', 'null'],
+    },
     price_date: {
       type: 'string',
     },

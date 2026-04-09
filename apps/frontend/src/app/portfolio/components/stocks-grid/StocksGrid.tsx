@@ -23,9 +23,9 @@ import NewPortfolioModal from '../newportfolio-modal/NewPortfolioModal';
 import NoPortfolioModal from '../no-portfolio-modal/NoPortfolioModal';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-import { useUpdatePortfolio } from '../../../../api-hooks/portfolio/useUpdatePortfolio';
 import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockAction';
 import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
+import { useAddStocksToPortfolio } from '../../../../api-hooks/portfolio/useAddStocksToPortfolio';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { StockData, FilterOptions } from '../../utils/types';
@@ -35,6 +35,7 @@ import { getPortfolioStocksDetails, getUserStocksDetails } from '../../../../api
 interface StocksGridProps {
   viewMode: 'market' | 'portfolio';
   selectedCountry?: string;
+  activePortfolioId?: number;
   data?: PortfolioStocksDetails[];
   title?: string;
   onIngestionTriggered?: (jobId: number) => void;
@@ -205,7 +206,7 @@ const getColumnDefs = (
   return cols;
 };
 
-const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngestionTriggered, isLoading: propLoading }: StocksGridProps) => {
+const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propData, title, onIngestionTriggered, isLoading: propLoading }: StocksGridProps) => {
   const styles = useStocksGridStyles();
   const { data: profile } = useProfile();
 
@@ -233,18 +234,25 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
 
   // Fetch real data from API using infinite query
   // Disable internal fetch if propData is provided
-  const portfolioInfiniteQuery = usePortfolioStocksDetails(profile?.user_id || 0, 50, {
-    enabled: !propData && viewMode === 'portfolio'
+  const portfolioInfiniteQuery = usePortfolioStocksDetails(activePortfolioId || 0, 50, {
+    enabled: !propData && viewMode === 'portfolio' && !!activePortfolioId
   });
 
   // Fetch Global Watchlist for Market mode
   const {
     data: globalWatchlistData = [],
     isLoading: isGlobalWatchlistLoading
-  } = useGlobalWatchlist(profile?.user_id || 0, selectedCountry);
+  } = useGlobalWatchlist(profile?.user_id || 0, selectedCountry, {
+    enabled: viewMode === 'market' && activeTab === 'watchlist',
+  });
 
   // Determine which loading states to use
-  const isLoading = propLoading || (!propData && (portfolioInfiniteQuery.isLoading || isGlobalWatchlistLoading));
+  const isWatchlistLoading =
+    viewMode === 'market' &&
+    activeTab === 'watchlist' &&
+    isGlobalWatchlistLoading;
+  const isLoading =
+    propLoading || (!propData && portfolioInfiniteQuery.isLoading) || isWatchlistLoading;
 
   // Helper function to convert sentiment_score to sentiment category
   const getSentimentCategory = (
@@ -277,7 +285,7 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
 
   // Map the infinite query data to a single flat array for helper calculations (deduplication, unique sectors etc.)
   const apiData = useMemo(() => {
-    return portfolioInfiniteQuery.data?.pages.flatMap(page => page.data) || [];
+    return (portfolioInfiniteQuery.data?.pages as any[])?.flatMap(page => page.data) || [];
   }, [portfolioInfiniteQuery.data]);
 
   // Deduplicate stocks by ticker and use API data directly
@@ -446,7 +454,6 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
 
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
 
-  const { mutate: updatePortfolio } = useUpdatePortfolio();
   const { mutate: updateAction, isPending: isUpdatingAction } = useUpdatePortfolioStockAction();
 
   const onSelectionChanged = () => {
@@ -468,12 +475,15 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     setSelectedStocks([]);
   };
 
+  const { mutate: addStocksToPortfolio } = useAddStocksToPortfolio();
+
   const handleAddStocks = (stocks: string[], portfolioId: number, name: string) => {
-    updatePortfolio(
-      { id: portfolioId, request: { name, tickers: stocks } },
+    addStocksToPortfolio(
+      { id: portfolioId, tickers: stocks },
       {
         onSuccess: () => {
           setAddStocksModalOpen(false);
+          // Optional: Invalidate queries is already handled in the hook
         }
       }
     );
@@ -504,40 +514,32 @@ const StocksGrid = ({ viewMode, selectedCountry, data: propData, title, onIngest
     return {
       getRows: async (params: any) => {
         try {
-          const { startRow, successCallback, failCallback } = params;
+          const { startRow } = params;
 
           // Determine which API to call based on view mode
-          // Note: In market mode, we currently use propData. In portfolio mode, we use internal fetch.
           if (propData) {
             const rows = propData.slice(startRow, params.endRow);
-            successCallback(rows, propData.length);
+            params.successCallback(rows, propData.length);
             return;
           }
 
-          // If internal fetch
           const limit = 50;
           const offset = startRow;
 
           let result;
           if (viewMode === 'portfolio') {
-            // We can't easily use TanStack Query's fetchNextPage here because AgGrid handles its own offsets
-            // So we call the API directly or use the query's refetch with params if it was set up for that.
-            // Given the complexity of AgGrid + TanStack infinite, the most reliable way 
-            // is to use the query's fetch logic or the direct API.
-            const response = await getPortfolioStocksDetails(apiClient, profile?.user_id || 0, limit, offset);
-            result = response;
+            result = await getPortfolioStocksDetails(apiClient, activePortfolioId || 0, limit, offset);
           } else {
-            // market mode internal fetch (if any)
-            const response = await getUserStocksDetails(apiClient, selectedCountry, limit, offset);
-            result = response;
+            result = await getUserStocksDetails(apiClient, selectedCountry, limit, offset);
           }
 
-          if (result) {
-            successCallback(result.data, result.total);
+          if (result && result.data) {
+            params.successCallback(result.data, result.total);
           } else {
-            failCallback();
+            params.failCallback();
           }
         } catch (e) {
+          console.error("Grid data fetch failed:", e);
           params.failCallback();
         }
       }

@@ -11,12 +11,12 @@ import EditPortfolio from './components/edit-portfolio/EditPortfolio';
 import { IngestionStatusOverlay } from '../../components/ingestion-status/IngestionStatusOverlay';
 import { usePortfolioStocksDetails, useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
-import { useUserMarkets, useAvailableMarkets } from '../../api-hooks/users';
+import { useUserMarkets } from '../../api-hooks/users';
 import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio';
 import { useActiveMarkets } from '../../api-hooks/portfolio/useActiveMarkets';
 import { UserPortfolio, PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { useProfile } from '../../api-hooks/auth/useAuth';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { CircularProgress, Box as MuiBox } from '@mui/material';
 import { useNavigationSync } from '../../context/NavigationSyncContext';
 
@@ -59,13 +59,15 @@ const PortfolioPage = () => {
   // Fetch stocks data based on view mode (market = all user stocks, portfolio = single portfolio)
   const portfolioStocksQuery = usePortfolioStocksDetails(activePortfolioId || 0, 50, {
     enabled: viewMode === 'portfolio' && !!activePortfolioId,
+    staleTime: 30000,
+    placeholderData: keepPreviousData,
   });
   const userStocksQuery = useUserStocksDetails(selectedCountry, 50, {
     enabled: viewMode === 'market',
+    staleTime: 30000,
+    placeholderData: keepPreviousData,
   });
   const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
-  const { data: availableMarketsData } = useAvailableMarkets();
-
   const stocksData = useMemo(() => {
     const data = viewMode === 'market' ? userStocksQuery.data : portfolioStocksQuery.data;
     return data?.pages.flatMap((page: any) => page.data) || [];
@@ -227,6 +229,7 @@ const PortfolioPage = () => {
         <StocksGrid
           viewMode={viewMode}
           selectedCountry={activeCountry}
+          activePortfolioId={activePortfolioId || 0}
           data={filteredStocks}
           title={viewMode === 'market' ? `${activeCountry} Stocks` : 'Portfolio Stocks'}
           onIngestionTriggered={setActiveJobId}
@@ -256,8 +259,8 @@ const PortfolioPage = () => {
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
           <Suspense fallback={<LoadingFallbackComponents />}>
             <SectorAllocation
-              viewMode="portfolio"
-              portfolioId={activePortfolioId || 0}
+              viewMode={viewMode}
+              portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0}
               activeCountry={activeCountry}
             />
           </Suspense>
@@ -265,8 +268,8 @@ const PortfolioPage = () => {
         <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
           <Suspense fallback={<LoadingFallbackComponents />}>
             <PortfolioValue
-              viewMode="portfolio"
-              portfolioId={activePortfolioId || 0}
+              viewMode={viewMode}
+              portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0}
               activeCountry={activeCountry}
             />
           </Suspense>

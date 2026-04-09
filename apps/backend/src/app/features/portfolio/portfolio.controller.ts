@@ -280,6 +280,14 @@ export class PortfolioController {
     return this.portfolioService.updatePortfolio(id, updateRequest.name, updateRequest.tickers);
   }
 
+  @Post('add-stocks/:id')
+  async addStocksToPortfolio(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() addRequest: { tickers: string[] }
+  ): Promise<any> {
+    return this.portfolioService.addStocksToPortfolio(id, addRequest.tickers);
+  }
+
   @Delete(':id')
   async deletePortfolio(
     @Param('id', ParseIntPipe) id: number

@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Box, Typography, useTheme, Tooltip, Select, MenuItem, SelectChangeEvent, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiTrendingDown, mdiTrendingUp, mdiDeleteOutline, mdiBookmarkOutline, mdiBookmark } from '@mdi/js';
@@ -53,41 +52,39 @@ interface CellRendererProps
   viewMode?: 'market' | 'portfolio';
 }
 
-import { useStocksSentimentLatest } from '../../../../api-hooks/chatroom-listening/useStocksSentimentLatest';
-
 const CellRenderer = ({ cellType, value, node, api, data, viewMode }: CellRendererProps) => {
   const theme = useTheme();
 
-  // Fetch latest sentiment reasons
-  const stockId = data?.stock_id;
-  const { data: sentimentLatestList } = useStocksSentimentLatest(stockId ?? 0);
-
-  const sentimentLatest = useMemo(() => {
-    return sentimentLatestList?.[0] || null;
-  }, [sentimentLatestList]);
-
   // Override value if we have a sentiment reason
   let displayValueForProcessing = value;
+  let rawSentimentReasons = data?.sentiment_reasons as
+    | string
+    | { flag_keyword?: string; keywords?: string[] }
+    | null
+    | undefined;
+
+  if (typeof rawSentimentReasons === 'string') {
+    try {
+      rawSentimentReasons = JSON.parse(rawSentimentReasons);
+    } catch (e) {
+      console.error('Failed to parse sentiment_reasons', e);
+      rawSentimentReasons = null;
+    }
+  }
+
+  const sentimentReasons =
+    rawSentimentReasons && typeof rawSentimentReasons === 'object'
+      ? rawSentimentReasons
+      : null;
 
   // Logic for Flag cell
   if (cellType === 'flag') {
-    let sentimentReasons = sentimentLatest?.sentiment_reasons as any;
-
-    // Parse if it's a string
-    if (typeof sentimentReasons === 'string') {
-      try {
-        sentimentReasons = JSON.parse(sentimentReasons);
-      } catch (e) {
-        console.error('Failed to parse sentiment_reasons', e);
-      }
-    }
-
     if (sentimentReasons?.flag_keyword) {
       displayValueForProcessing = sentimentReasons.flag_keyword;
     } else if (sentimentReasons?.keywords && sentimentReasons.keywords.length > 0) {
       displayValueForProcessing = sentimentReasons.keywords[0];
     } else {
-      displayValueForProcessing = ''; // Clear if no sentiment reason
+      displayValueForProcessing = data?.flag_type || '';
     }
   }
 
@@ -238,15 +235,6 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode }: CellRender
     const flagValue = displayValueForProcessing as string;
 
     // Get all unique flags for tooltip from sentiment reasons
-    let sentimentReasons = sentimentLatest?.sentiment_reasons as any;
-    if (typeof sentimentReasons === 'string') {
-      try {
-        sentimentReasons = JSON.parse(sentimentReasons);
-      } catch (e) {
-        // ignore
-      }
-    }
-
     const keywords = sentimentReasons?.keywords || [];
     const tooltipContent = keywords.length > 0 ? keywords.join(', ') : (flagValue || '');
 
