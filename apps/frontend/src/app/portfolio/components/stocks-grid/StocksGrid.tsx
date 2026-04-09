@@ -23,7 +23,6 @@ import NewPortfolioModal from '../newportfolio-modal/NewPortfolioModal';
 import NoPortfolioModal from '../no-portfolio-modal/NoPortfolioModal';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-import { useUpdatePortfolio } from '../../../../api-hooks/portfolio/useUpdatePortfolio';
 import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockAction';
 import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
 import { useAddStocksToPortfolio } from '../../../../api-hooks/portfolio/useAddStocksToPortfolio';
@@ -243,10 +242,17 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
   const {
     data: globalWatchlistData = [],
     isLoading: isGlobalWatchlistLoading
-  } = useGlobalWatchlist(profile?.user_id || 0, selectedCountry);
+  } = useGlobalWatchlist(profile?.user_id || 0, selectedCountry, {
+    enabled: viewMode === 'market' && activeTab === 'watchlist',
+  });
 
   // Determine which loading states to use
-  const isLoading = propLoading || (!propData && (portfolioInfiniteQuery.isLoading || isGlobalWatchlistLoading));
+  const isWatchlistLoading =
+    viewMode === 'market' &&
+    activeTab === 'watchlist' &&
+    isGlobalWatchlistLoading;
+  const isLoading =
+    propLoading || (!propData && portfolioInfiniteQuery.isLoading) || isWatchlistLoading;
 
   // Helper function to convert sentiment_score to sentiment category
   const getSentimentCategory = (
@@ -448,7 +454,6 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
 
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
 
-  const { mutate: updatePortfolio } = useUpdatePortfolio();
   const { mutate: updateAction, isPending: isUpdatingAction } = useUpdatePortfolioStockAction();
 
   const onSelectionChanged = () => {

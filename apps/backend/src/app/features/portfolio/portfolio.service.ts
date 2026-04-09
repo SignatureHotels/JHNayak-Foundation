@@ -469,27 +469,39 @@ export class PortfolioService extends BaseService {
 
     const allowedMarkets = await this.getAllowedMarkets(userId);
     let marketFilter = allowedMarkets
-      ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
+      ? sql`AND s.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
       : sql``;
 
-    // VW_PORTFOLIO_STOCKS_DETAILS already HAS country_name
     if (countryName && countryName !== 'Global') {
-      marketFilter = sql`${marketFilter} AND v.country_name = ${countryName}`;
+      marketFilter = sql`${marketFilter} AND s.country_name = ${countryName}`;
     }
 
-    // Aggregate by sector across all user portfolios in that market
     const results = await this.queryEngine.executeSql<PortfolioSectorWiseStocksAllocation>`
-      WITH UserStocks AS (
-        SELECT DISTINCT ON (v.stock_id) v.sector, v.value_usd
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
+      WITH portfolio_holdings AS (
+        SELECT
+          ps.stock_id,
+          SUM(ps.quantity) as quantity,
+          MAX(ps.action) as action
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p
+          ON ps.portfolio_id = p.portfolio_id
         WHERE p.user_id = ${userId}
-          AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+        GROUP BY ps.stock_id
+      ),
+      UserStocks AS (
+        SELECT
+          s.sector,
+          ph.quantity * md.price_usd as value_usd
+        FROM portfolio_holdings ph
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+          ON ph.stock_id = s.stock_id
+        JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_LATEST)} md
+          ON ph.stock_id = md.stock_id
+        WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
           ${marketFilter}
-        ORDER BY v.stock_id, v.price_date DESC
       ),
       TotalValue AS (
-        SELECT SUM(value_usd) as total FROM UserStocks
+        SELECT COALESCE(SUM(value_usd), 0) as total FROM UserStocks
       )
       SELECT 
         sector,
@@ -626,13 +638,17 @@ export class PortfolioService extends BaseService {
         LIMIT ${limit} OFFSET ${offset}
       `;
 
+    const enrichedRows = await this.attachLatestSentimentReasons(
+      portfolioStocksDetails.rows
+    );
+
     const numLimit = Number(limit);
     const numOffset = Number(offset);
     const page = Math.floor(numOffset / numLimit) + 1;
     const hasNextPage = numOffset + numLimit < total;
 
     const result = {
-      data: portfolioStocksDetails.rows,
+      data: enrichedRows,
       total,
       page,
       limit: numLimit,
@@ -659,7 +675,32 @@ export class PortfolioService extends BaseService {
       return cached.data;
     }
 
-    const allowedMarkets = await this.getAllowedMarkets(userId);
+    const [allowedMarkets, portfolioIdsResult] = await Promise.all([
+      this.getAllowedMarkets(userId),
+      this.queryEngine.executeSql<{ portfolio_id: number }>`
+        SELECT portfolio_id
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+        WHERE user_id = ${userId} OR portfolio_id = 4
+      `,
+    ]);
+
+    const portfolioIds = portfolioIdsResult.rows
+      .map((row) => Number(row.portfolio_id))
+      .filter((portfolioId) => Number.isFinite(portfolioId));
+
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+
+    if (portfolioIds.length === 0) {
+      return {
+        data: [],
+        total: 0,
+        page: Math.floor(numOffset / numLimit) + 1,
+        limit: numLimit,
+        hasNextPage: false,
+      };
+    }
+
     let marketFilter = allowedMarkets
       ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
       : sql``;
@@ -668,9 +709,41 @@ export class PortfolioService extends BaseService {
       marketFilter = sql`${marketFilter} AND v.country_name = ${country}`;
     }
 
-    // Fetch paginated stocks with total count in the same query using window function
-    const userStocksDetails = await this.queryEngine
-      .executeSql<PortfolioStocksDetails & { total_count: string }>`
+    const [countQuery, userStocksDetails] = await Promise.all([
+      this.queryEngine.executeSql<{ count: string }>`
+        WITH portfolio_holdings AS (
+          SELECT
+            ps.stock_id,
+            MAX(ps.action) as action
+          FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+          WHERE ps.portfolio_id IN (${sql.join(
+            portfolioIds.map((portfolioId) => sql`${portfolioId}`),
+            sql`, `
+          )})
+          GROUP BY ps.stock_id
+        )
+        SELECT COUNT(DISTINCT v.stock_id) as count
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
+        JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
+        WHERE 1=1
+          ${marketFilter}
+          AND (ph.action IS NULL OR LOWER(ph.action) != 'delete')
+      `,
+      this.queryEngine.executeSql<PortfolioStocksDetails>`
+        WITH portfolio_holdings AS (
+          SELECT
+            ps.stock_id,
+            SUM(ps.quantity) as quantity,
+            MAX(ps.priority) as priority,
+            MAX(ps.action) as action,
+            MAX(ps.portfolio_id) as portfolio_id
+          FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+          WHERE ps.portfolio_id IN (${sql.join(
+            portfolioIds.map((portfolioId) => sql`${portfolioId}`),
+            sql`, `
+          )})
+          GROUP BY ps.stock_id
+        )
         SELECT DISTINCT ON (v.stock_id)
           v.stock_id,
           v.ticker,
@@ -682,46 +755,35 @@ export class PortfolioService extends BaseService {
           v.local_currency,
           v.last_price_local_curr,
           v.last_price_usd,
-          ph.value_usd,
+          ph.quantity * v.last_price_usd as value_usd,
           v.day_price_change_pct,
           v.volume_30d,
           v.sentiment_score,
           v.flag_type,
           ph.priority,
           ph.portfolio_id,
-          v.price_date,
-          COUNT(*) OVER() as total_count
+          v.price_date
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
-        JOIN (
-          -- Aggregate user holdings across portfolios
-          SELECT 
-            v.stock_id, 
-            SUM(v.quantity) as quantity, 
-            SUM(v.value_usd) as value_usd, 
-            MAX(v.priority) as priority, 
-            MAX(v.action) as action, 
-            MAX(v.portfolio_id) as portfolio_id
-          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-          JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
-          WHERE (p.user_id = ${userId} OR p.portfolio_id = 4)
-          GROUP BY v.stock_id
-        ) ph ON v.stock_id = ph.stock_id
+        JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
         WHERE 1=1
           ${marketFilter}
           AND (ph.action IS NULL OR LOWER(ph.action) != 'delete')
         ORDER BY v.stock_id, v.price_date DESC
         LIMIT ${limit} OFFSET ${offset}
-      `;
+      `,
+    ]);
 
-    const total = parseInt(userStocksDetails.rows[0]?.total_count || '0', 10);
-    const numLimit = Number(limit);
-    const numOffset = Number(offset);
+    const enrichedRows = await this.attachLatestSentimentReasons(
+      userStocksDetails.rows
+    );
+
+    const total = parseInt(countQuery.rows[0]?.count || '0', 10);
     const page = Math.floor(numOffset / numLimit) + 1;
     const hasNextPage = numOffset + numLimit < total;
 
     const result = {
-      data: userStocksDetails.rows,
+      data: enrichedRows,
       total,
       page,
       limit: numLimit,
@@ -1819,7 +1881,23 @@ export class PortfolioService extends BaseService {
   }
 
   async getGlobalWatchlist(userId: number, country?: string): Promise<PortfolioStocksDetails[]> {
-    const allowedMarkets = await this.getAllowedMarkets(userId);
+    const [allowedMarkets, portfolioIdsResult] = await Promise.all([
+      this.getAllowedMarkets(userId),
+      this.queryEngine.executeSql<{ portfolio_id: number }>`
+        SELECT portfolio_id
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+        WHERE user_id = ${userId} OR portfolio_id = 4
+      `,
+    ]);
+
+    const portfolioIds = portfolioIdsResult.rows
+      .map((row) => Number(row.portfolio_id))
+      .filter((portfolioId) => Number.isFinite(portfolioId));
+
+    if (portfolioIds.length === 0) {
+      return [];
+    }
+
     const marketFilter = allowedMarkets
       ? sql`AND v.country_name IN (${sql.join(allowedMarkets.map(m => sql`${m}`), sql`, `)})`
       : sql``;
@@ -1829,18 +1907,107 @@ export class PortfolioService extends BaseService {
       : sql``;
 
     const globalWatchlist = await this.queryEngine.executeSql<PortfolioStocksDetails>`
-      SELECT DISTINCT ON (v.ticker)
-        v.*
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-      INNER JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON v.portfolio_id = p.portfolio_id
-      WHERE (p.user_id = ${userId} OR p.portfolio_id = 4)
-        AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+      WITH portfolio_holdings AS (
+        SELECT
+          ps.stock_id,
+          SUM(ps.quantity) as quantity,
+          MAX(ps.priority) as priority,
+          MAX(ps.portfolio_id) as portfolio_id,
+          CASE
+            WHEN BOOL_OR(LOWER(COALESCE(ps.action, '')) = 'active') THEN 'Active'
+            WHEN BOOL_OR(LOWER(COALESCE(ps.action, '')) = 'inactive') THEN 'Inactive'
+            ELSE MAX(ps.action)
+          END as action
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        WHERE ps.portfolio_id IN (${sql.join(
+          portfolioIds.map((portfolioId) => sql`${portfolioId}`),
+          sql`, `
+        )})
+        GROUP BY ps.stock_id
+      )
+      SELECT DISTINCT ON (v.stock_id)
+        ph.portfolio_id,
+        v.stock_id,
+        v.ticker,
+        v.company_name,
+        s.sector,
+        v.country_name,
+        ph.action,
+        ph.quantity,
+        v.local_currency,
+        v.last_price_local_curr,
+        v.last_price_usd,
+        v.off_market_price_local_curr,
+        v.off_market_price_usd,
+        ph.quantity * v.last_price_local_curr as value_local_curr,
+        ph.quantity * v.last_price_usd as value_usd,
+        v.day_price_change_local_curr,
+        v.day_price_change_usd,
+        v.day_price_change_pct,
+        v.volume,
+        v.volume_30d,
+        v.off_market_volume,
+        v.off_market_volume_30d,
+        v.sentiment_score,
+        v.sentiment_label,
+        v.flag_type,
+        v.flag_description,
+        v.price_date,
+        ph.priority
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
+      JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
+      WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
         ${marketFilter}
         ${whereClause}
-      ORDER BY v.ticker, v.price_date DESC
+      ORDER BY v.stock_id, v.price_date DESC
     `;
 
-    return globalWatchlist.rows;
+    return this.attachLatestSentimentReasons(globalWatchlist.rows);
+  }
+
+  private async attachLatestSentimentReasons<
+    T extends { stock_id?: number | null; sentiment_reasons?: unknown }
+  >(rows: T[]): Promise<T[]> {
+    if (rows.length === 0) {
+      return rows;
+    }
+
+    const stockIds = Array.from(
+      new Set(
+        rows
+          .map((row) => row.stock_id)
+          .filter((stockId): stockId is number => typeof stockId === 'number')
+      )
+    );
+
+    if (stockIds.length === 0) {
+      return rows;
+    }
+
+    const latestSentimentRows = await this.queryEngine.executeSql<{
+      stock_id: number;
+      sentiment_reasons: unknown;
+    }>`
+      SELECT DISTINCT ON (stock_id)
+        stock_id,
+        sentiment_reasons
+      FROM ${sql.raw(`${SCHEMA_NAMES.TRANSFORM_DB}.stocks_sentiment_analysis`)}
+      WHERE stock_id IN (${sql.join(stockIds.map((stockId) => sql`${stockId}`), sql`, `)})
+      ORDER BY stock_id, analyzed_at DESC
+    `;
+
+    const sentimentByStockId = new Map(
+      latestSentimentRows.rows.map((row) => [row.stock_id, row.sentiment_reasons])
+    );
+
+    return rows.map((row) => ({
+      ...row,
+      sentiment_reasons:
+        typeof row.stock_id === 'number'
+          ? (sentimentByStockId.get(row.stock_id) ?? null)
+          : null,
+    }));
   }
 
   async deleteUserPortfolios(userId: number, tx?: any): Promise<void> {
