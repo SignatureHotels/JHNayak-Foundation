@@ -1,11 +1,11 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, UseInfiniteQueryOptions } from '@tanstack/react-query';
 import { getPortfolioStocksDetails, getUserStocksDetails } from '../../api/portfolio/portfolio';
 import { useApiClient } from '../../providers/ApiClientProvider';
 
 export const usePortfolioStocksDetails = (
   portfolioId: number,
   limit = 50,
-  options?: { enabled?: boolean }
+  options?: Partial<UseInfiniteQueryOptions<any, Error, any, any, any>>
 ) => {
   const apiClient = useApiClient();
 
@@ -22,6 +22,7 @@ export const usePortfolioStocksDetails = (
       if (!lastPage.hasNextPage) return undefined;
       return lastPage.page * limit;
     },
+    ...options,
     enabled: !!portfolioId && (options?.enabled !== undefined ? options.enabled : !!apiClient),
   });
 };
@@ -29,7 +30,7 @@ export const usePortfolioStocksDetails = (
 export const useUserStocksDetails = (
   country?: string,
   limit = 50,
-  options?: { enabled?: boolean }
+  options?: Partial<UseInfiniteQueryOptions<any, Error, any, any, any>>
 ) => {
   const apiClient = useApiClient();
 
@@ -46,7 +47,7 @@ export const useUserStocksDetails = (
       if (!lastPage.hasNextPage) return undefined;
       return lastPage.page * limit;
     },
+    ...options,
     enabled: options?.enabled !== undefined ? options.enabled : !!apiClient,
   });
 };
-

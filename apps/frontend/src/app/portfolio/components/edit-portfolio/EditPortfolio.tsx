@@ -68,8 +68,8 @@ const EditPortfolio = ({ open, onClose, portfolio, onSave, onIngestionTriggered 
         enabled: !!debouncedSearchQuery,
     });
 
-    // Fetch existing stocks for the current portfolio
-    const { data: existingStocksData } = usePortfolioStocksDetails(portfolio?.portfolio_id || 0, 50, {
+    // Fetch existing stocks for the current portfolio - fetch a large amount to ensure we don't accidentally delete un-fetched ones
+    const { data: existingStocksData } = usePortfolioStocksDetails(portfolio?.portfolio_id || 0, 1000, {
         enabled: !!portfolio?.portfolio_id,
     });
 

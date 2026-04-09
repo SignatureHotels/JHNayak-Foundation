@@ -143,17 +143,9 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
         const allExistingStocks = (existingStocksData as any)?.pages?.flatMap((page: any) => page.data || []) || [];
         if (allExistingStocks.length > 0) {
             const uniqueTickers = Array.from(new Set(allExistingStocks.map((s: any) => s.ticker).filter(Boolean) as string[]));
-            // Only update if the database data itself has changed
-            if (JSON.stringify(uniqueTickers) !== JSON.stringify(lastSyncedTickers.current)) {
-                setSelectedStocks(uniqueTickers);
-                lastSyncedTickers.current = uniqueTickers;
-            }
+            lastSyncedTickers.current = uniqueTickers;
         } else if (existingStocksData && allExistingStocks.length === 0) {
-            // If the portfolio is empty, reset
-            if (lastSyncedTickers.current.length > 0) {
-                setSelectedStocks([]);
-                lastSyncedTickers.current = [];
-            }
+            lastSyncedTickers.current = [];
         }
     }, [existingStocksData]);
 
@@ -162,8 +154,16 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
             const portfolio = portfolios.find(p => p.portfolio_id === selectedPortfolioId);
             const name = portfolio?.portfolio_name || '';
 
-            // 1. Check which selected stocks are actually new to the WHOLE system (not just this user's portfolio)
-            const tickersToCheck = selectedStocks.filter(s => !stockSuggestions.some((suggestion: any) => suggestion.ticker === s));
+            // 1. Filter out already existing stocks so we ONLY send new ones
+            const newTickers = selectedStocks.filter(ticker => !lastSyncedTickers.current.includes(ticker));
+            
+            if (newTickers.length === 0) {
+                onClose();
+                return;
+            }
+
+            // 2. Check which selected stocks are actually new to the WHOLE system
+            const tickersToCheck = newTickers.filter(s => !stockSuggestions.some((suggestion: any) => suggestion.ticker === s));
             let tickersToIngest: string[] = [];
 
             if (tickersToCheck.length > 0) {
@@ -172,12 +172,11 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
                     tickersToIngest = tickersToCheck.filter(t => !existenceMap[t]);
                 } catch (e) {
                     console.error('Failed to check stock existence', e);
-                    // Fallback: assume they might be new if check fails
                     tickersToIngest = tickersToCheck;
                 }
             }
 
-            // 2. Trigger ingestion ONLY for truly new tickers
+            // 3. Trigger ingestion ONLY for truly new tickers
             if (tickersToIngest.length > 0) {
                 try {
                     const result = await triggerIngestion({
@@ -191,7 +190,8 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
                 }
             }
 
-            onAdd(selectedStocks, selectedPortfolioId, name);
+            // 4. Call onAdd with ONLY the new tickers
+            onAdd(newTickers, selectedPortfolioId, name);
             setSelectedStocks([]);
             setError(null);
         }

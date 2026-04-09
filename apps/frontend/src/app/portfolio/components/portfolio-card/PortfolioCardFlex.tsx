@@ -4,6 +4,7 @@ import { usePortfolioCardFlexStyles } from './PortfolioCard.styles';
 import { usePortfolioSummary } from '../../../../api-hooks/portfolio/usePortfolioSummary';
 import { useMarketSummary } from '../../../../api-hooks/portfolio/useMarketSummary';
 import { useMemo } from 'react';
+import { keepPreviousData } from '@tanstack/react-query';
 import {
   formatCurrencyCompact,
   formatPercentage,
@@ -29,13 +30,21 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: prop
     data: portfolioSummaryData,
     isLoading: isPortfolioLoading,
     error: portfolioError,
-  } = usePortfolioSummary(portfolioId, { enabled: viewMode === 'portfolio' });
+  } = usePortfolioSummary(portfolioId, { 
+    enabled: viewMode === 'portfolio',
+    staleTime: 60000,
+    placeholderData: keepPreviousData,
+  });
 
   const {
     data: marketSummaryData,
     isLoading: isMarketLoading,
     error: marketError,
-  } = useMarketSummary(countryName || '', { enabled: viewMode === 'market' });
+  } = useMarketSummary(countryName || '', { 
+    enabled: viewMode === 'market',
+    staleTime: 60000,
+    placeholderData: keepPreviousData,
+  });
 
   const isLoading = propLoading || (viewMode === 'portfolio' ? isPortfolioLoading : isMarketLoading);
   const error = viewMode === 'portfolio' ? portfolioError : marketError;

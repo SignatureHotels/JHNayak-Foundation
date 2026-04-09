@@ -82,6 +82,7 @@ export const useStocksGridStyles = () => {
         scrollbar-width: none;
         &::-webkit-scrollbar {
           display: none;
+        }
       }
       & .priority-low {
         background-color: ${alpha(themeColors.warning, 0.12)} !important;

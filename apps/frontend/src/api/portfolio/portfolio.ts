@@ -46,6 +46,15 @@ export const updatePortfolio = async (
   return response.data;
 };
 
+export const addStocksToPortfolio = async (
+  apiClient: AxiosInstance,
+  id: number,
+  request: { tickers: string[] }
+): Promise<any> => {
+  const response = await apiClient.post(`/portfolio/add-stocks/${id}`, request);
+  return response.data;
+};
+
 export const getGlobalWatchlist = async (
   apiClient: AxiosInstance,
   userId: number,

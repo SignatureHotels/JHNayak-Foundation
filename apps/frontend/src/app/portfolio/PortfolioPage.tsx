@@ -16,7 +16,7 @@ import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio
 import { useActiveMarkets } from '../../api-hooks/portfolio/useActiveMarkets';
 import { UserPortfolio, PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { useProfile } from '../../api-hooks/auth/useAuth';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { CircularProgress, Box as MuiBox } from '@mui/material';
 import { useNavigationSync } from '../../context/NavigationSyncContext';
 
@@ -59,9 +59,13 @@ const PortfolioPage = () => {
   // Fetch stocks data based on view mode (market = all user stocks, portfolio = single portfolio)
   const portfolioStocksQuery = usePortfolioStocksDetails(activePortfolioId || 0, 50, {
     enabled: viewMode === 'portfolio' && !!activePortfolioId,
+    staleTime: 30000,
+    placeholderData: keepPreviousData,
   });
   const userStocksQuery = useUserStocksDetails(selectedCountry, 50, {
     enabled: viewMode === 'market',
+    staleTime: 30000,
+    placeholderData: keepPreviousData,
   });
   const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
   const { data: availableMarketsData } = useAvailableMarkets();
@@ -227,6 +231,7 @@ const PortfolioPage = () => {
         <StocksGrid
           viewMode={viewMode}
           selectedCountry={activeCountry}
+          activePortfolioId={activePortfolioId || 0}
           data={filteredStocks}
           title={viewMode === 'market' ? `${activeCountry} Stocks` : 'Portfolio Stocks'}
           onIngestionTriggered={setActiveJobId}
