@@ -92,12 +92,12 @@ export class PortfolioService extends BaseService {
       ORDER BY v.country_name ASC
     `;
     const data = result.rows.map(r => r.country_name);
-    
+
     this.cache.set(cacheKey, {
       data,
       expiry: Date.now() + this.MARKET_CACHE_TTL,
     });
-    
+
     return data;
   }
 
@@ -717,9 +717,9 @@ export class PortfolioService extends BaseService {
             MAX(ps.action) as action
           FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
           WHERE ps.portfolio_id IN (${sql.join(
-            portfolioIds.map((portfolioId) => sql`${portfolioId}`),
-            sql`, `
-          )})
+        portfolioIds.map((portfolioId) => sql`${portfolioId}`),
+        sql`, `
+      )})
           GROUP BY ps.stock_id
         )
         SELECT COUNT(DISTINCT v.stock_id) as count
@@ -739,9 +739,9 @@ export class PortfolioService extends BaseService {
             MAX(ps.portfolio_id) as portfolio_id
           FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
           WHERE ps.portfolio_id IN (${sql.join(
-            portfolioIds.map((portfolioId) => sql`${portfolioId}`),
-            sql`, `
-          )})
+        portfolioIds.map((portfolioId) => sql`${portfolioId}`),
+        sql`, `
+      )})
           GROUP BY ps.stock_id
         )
         SELECT DISTINCT ON (v.stock_id)
@@ -1793,15 +1793,15 @@ export class PortfolioService extends BaseService {
       }
     });
   }
-  
+
   async addStocksToPortfolio(id: number, tickers: string[]): Promise<any> {
     if (!tickers || tickers.length === 0) return { success: true, count: 0 };
-    
+
     return this.database.transaction(async (tx) => {
       try {
         const ownerId = await this.getPortfolioOwnerId(id);
         const allowedMarkets = await this.getAllowedMarkets(ownerId);
-        
+
         const stocksToAddResult = await tx.execute(sql`
           SELECT stock_id, ticker, currency_code, country_name 
           FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
@@ -1920,9 +1920,9 @@ export class PortfolioService extends BaseService {
           END as action
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
         WHERE ps.portfolio_id IN (${sql.join(
-          portfolioIds.map((portfolioId) => sql`${portfolioId}`),
-          sql`, `
-        )})
+      portfolioIds.map((portfolioId) => sql`${portfolioId}`),
+      sql`, `
+    )})
         GROUP BY ps.stock_id
       )
       SELECT DISTINCT ON (v.stock_id)
