@@ -15,7 +15,8 @@ export const useRealtimePrices = (
       enabled: symbols.length > 0 && enabled,
       refetchInterval: 60_000, // 1 minute polling
       refetchIntervalInBackground: true,
-      staleTime: 0,
+      staleTime: 30_000, // 30 seconds stale time for instant navigation
+      placeholderData: (prev) => prev, // Keep previous data during background refreshes
     }
   );
 };

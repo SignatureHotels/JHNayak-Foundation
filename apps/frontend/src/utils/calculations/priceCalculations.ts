@@ -34,14 +34,30 @@ export const calculateIntradayChange = (
   const eodTime = latestEod ? new Date(latestEod.date).getTime() : 0;
   const intradayTime = latestIntraday ? new Date(latestIntraday.date).getTime() : 0;
 
-  // If intraday is more recent or equal, use it (granularity wins)
+  // 1. Select currentPrice: Priority to the most recent timestamp
   if (latestIntraday && intradayTime >= eodTime) {
     currentPrice = latestIntraday.close;
   } else if (latestEod) {
     currentPrice = latestEod.close;
   }
 
-  const previousClose = sortedEod[1].close;
+  // 2. Select previousClose: Find the first EOD record STRICTLY older than currentPrice date
+  // This handles cases where eod[0] is already "yesterday" (like MicroPort 0853.HK)
+  let previousClose: number | undefined;
+
+  if (currentPrice !== undefined && sortedEod.length > 0) {
+    const currentPriceDate = new Date(latestIntraday?.date || latestEod?.date || '').toISOString().split('T')[0];
+
+    // Find first record where eod.date < currentPriceDate
+    const truePreviousEod = sortedEod.find(eod => eod.date < currentPriceDate);
+
+    if (truePreviousEod) {
+      previousClose = truePreviousEod.close;
+    } else {
+      // Fallback: if all EODs are same day or newer (unlikely), use index 1
+      previousClose = sortedEod[1]?.close;
+    }
+  }
 
   if (currentPrice === undefined || previousClose === undefined || previousClose === 0) {
     return {
