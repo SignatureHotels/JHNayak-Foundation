@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
@@ -10,7 +10,10 @@ import { AssumptionsData, ProjectionScenario } from './utils/types';
 import { COMPONENT_LABELS } from './utils/constants';
 import { defaultProjectionTableRequest, defaultEarningsAssumptions as initialEarningsData, defaultCashFlowAssumptions as initialCashFlowData } from './utils/default-table-params';
 import { ProjectionTableRequest } from '@ef-workspace/shared-utility';
-import { formatCurrency } from '../../utils';
+import { formatCurrency, calculateIntradayChange } from '../../utils';
+import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
+import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
+import { themeColors } from '../../theme/palette';
 
 // Lazy load components
 const MicroportSection = lazy(
@@ -53,6 +56,23 @@ const ValuationPage = () => {
   const [draftTableParams, setDraftTableParams] = useState<ProjectionTableRequest>(defaultProjectionTableRequest);
 
   const { data: tableResult, isLoading: isTableLoading } = useProjectionTable(tableParams);
+
+  // Live Price Calculation for the whole page
+  const { data: realtimeBySymbol } = useRealtimePrices([ticker], !!ticker);
+  const { data: eodBySymbol } = useHistoricalPriceEod([ticker], 5, !!ticker);
+
+  const livePriceResult = useMemo(() => {
+    const intradayData = realtimeBySymbol?.[ticker];
+    const eodData = eodBySymbol?.[ticker];
+    return calculateIntradayChange(intradayData, eodData);
+  }, [realtimeBySymbol, eodBySymbol, ticker]);
+
+  const { currentPrice, percentChange, status } = livePriceResult;
+  const isLiveOk = status === 'ok';
+
+  // Shared display price for components
+  const displayPrice = isLiveOk ? currentPrice : stockData?.last_price_local_curr;
+  const displayPercent = isLiveOk ? percentChange : (stockData?.day_price_change_pct ?? 0);
 
   // Update table params when stock changes
   useEffect(() => {
@@ -270,8 +290,10 @@ const ValuationPage = () => {
               <MicroportSection
                 activeMode={activeMode}
                 onModeChange={setActiveMode}
-                stockDetails={stockData}
+                stockDetails={stockData as any}
                 currencyCode={localCurrency}
+                livePrice={displayPrice}
+                livePercent={displayPercent}
               />
             </Suspense>
             <Box sx={styles.contentRow}>
@@ -300,13 +322,13 @@ const ValuationPage = () => {
                 <ProjectionCard
                   activeScenario={tableScenario}
                   onScenarioChange={setTableScenario}
-                  stockPrice={tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd}
+                  stockPrice={displayPrice ?? tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd}
                   marketCap={
                     tableResult?.meta?.market_cap ??
-                    (((tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd) &&
+                    (((displayPrice ?? tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd) &&
                       tableResult?.meta?.shares_outstanding)
-                      ? (tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd ?? 0) *
-                      tableResult.meta.shares_outstanding
+                      ? (displayPrice ?? tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd ?? 0) *
+                      (tableResult?.meta?.shares_outstanding ?? 0)
                       : undefined)
                   }
                   sharesOutstanding={tableResult?.meta?.shares_outstanding}

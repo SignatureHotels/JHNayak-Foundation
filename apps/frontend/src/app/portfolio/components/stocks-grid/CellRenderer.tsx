@@ -106,6 +106,8 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode }: CellRender
     ? (typeof value === 'string' ? parseFloat(value) : (value as number) ?? 0)
     : 0;
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
+  const isNegative = cellType === 'price' ? priceValue < 0 : false;
+  const isNeutral = cellType === 'price' ? priceValue === 0 : false;
   const sentimentValue = cellType === 'sentiment' ? (value as number) ?? 0 : 0;
 
   // For volume, use flag_description if available (e.g. "High", "Medium", "Low")
@@ -195,14 +197,16 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode }: CellRender
 
     return (
       <Box sx={priceStyles.root}>
-        <Icon
-          path={isPositive ? mdiTrendingUp : mdiTrendingDown}
-          size={1}
-          color={priceStyles.iconColor}
-        />
+        {!isNeutral && (
+          <Icon
+            path={isPositive ? mdiTrendingUp : mdiTrendingDown}
+            size={1}
+            color={isPositive ? priceStyles.iconColor : '#FF5252'}
+          />
+        )}
         <Typography
           variant="body1"
-          color={isPositive ? priceStyles.textColor : '#FF5252'}
+          color={isPositive ? priceStyles.textColor : isNegative ? '#FF5252' : themeColors.white}
         >
           {formattedValue}
         </Typography>

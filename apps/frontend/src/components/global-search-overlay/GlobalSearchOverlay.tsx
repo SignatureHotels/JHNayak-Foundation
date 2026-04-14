@@ -10,6 +10,8 @@ import { useProfile } from '../../api-hooks/auth/useAuth';
 import { useUserMarkets } from '../../api-hooks/users/useUserMarkets';
 
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
+import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
+import { calculateIntradayChange } from '../../utils';
 
 interface GlobalSearchOverlayProps {
     onClose: () => void;
@@ -93,6 +95,12 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
         allTickers.length > 0
     );
 
+    // Fetch realtime prices for accuracy
+    const { data: realtimeDataMap = {} } = useRealtimePrices(
+        allTickers,
+        allTickers.length > 0
+    );
+
     const handleSelectTicker = (ticker: string) => {
         const isStockAnalysis = location.pathname.startsWith('/stock-analysis');
         const targetPath = isStockAnalysis ? location.pathname : '/stock-analysis/insights';
@@ -115,23 +123,21 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({ onClose, sear
 
     const getDisplayChangePercent = (stock: any) => {
         const ticker = stock.ticker;
-        if (!ticker || !eodDataMap[ticker]) return stock.day_price_change_pct || 0;
+        if (!ticker) return stock.day_price_change_pct || 0;
 
         const eodRecords = eodDataMap[ticker];
-        const latestEod = [...eodRecords].sort(
-            (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-        )[0];
+        const intradayRecords = realtimeDataMap[ticker];
 
-        if (!latestEod || typeof latestEod.changePercent !== 'number') {
+        const {
+            percentChange: calculatedChangePct,
+            status: calcStatus
+        } = calculateIntradayChange(intradayRecords, eodRecords);
+
+        if (calcStatus !== 'ok') {
             return stock.day_price_change_pct || 0;
         }
 
-        const eodChangePct = latestEod.changePercent;
-        const fallbackChangePct = stock.day_price_change_pct || 0;
-
-        return (eodChangePct !== 0 || fallbackChangePct === 0)
-            ? eodChangePct
-            : fallbackChangePct;
+        return calculatedChangePct;
     };
 
     return (

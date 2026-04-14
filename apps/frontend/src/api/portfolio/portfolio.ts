@@ -27,6 +27,7 @@ import {
   IngestionTriggerRequest,
   IngestionTriggerResponse,
   IngestionStatusResponse,
+  PaginatedResponse,
 } from '@ef-workspace/shared-utility';
 
 export const createPortfolio = async (
@@ -195,8 +196,8 @@ export const getPortfolioStocksDetails = async (
   portfolioId: number,
   limit?: number,
   offset?: number
-): Promise<any> => {
-  const response = await apiClient.get<any>(
+): Promise<PaginatedResponse<PortfolioStocksDetails>> => {
+  const response = await apiClient.get<PaginatedResponse<PortfolioStocksDetails>>(
     `/portfolio/stocks-details/${portfolioId}`,
     { params: { limit, offset } }
   );
@@ -208,8 +209,8 @@ export const getUserStocksDetails = async (
   country?: string,
   limit?: number,
   offset?: number
-): Promise<any> => {
-  const response = await apiClient.get<any>(
+): Promise<PaginatedResponse<PortfolioStocksDetails>> => {
+  const response = await apiClient.get<PaginatedResponse<PortfolioStocksDetails>>(
     '/portfolio/user-stocks-details',
     { params: { country, limit, offset } }
   );
