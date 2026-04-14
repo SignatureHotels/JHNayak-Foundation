@@ -36,3 +36,6 @@ export { formatTime, formatTimeLong } from './formater/formatTime';
 // Number formatting
 export { formatNumber, formatNumberSafe } from './formater/formatNumber';
 
+// Calculations
+export { calculateIntradayChange } from './calculations/priceCalculations';
+

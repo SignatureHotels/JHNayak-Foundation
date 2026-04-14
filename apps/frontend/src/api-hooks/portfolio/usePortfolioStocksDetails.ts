@@ -1,11 +1,12 @@
-import { useInfiniteQuery, UseInfiniteQueryOptions } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { getPortfolioStocksDetails, getUserStocksDetails } from '../../api/portfolio/portfolio';
 import { useApiClient } from '../../providers/ApiClientProvider';
+import { PaginatedResponse, PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 
 export const usePortfolioStocksDetails = (
   portfolioId: number,
   limit = 50,
-  options?: Partial<UseInfiniteQueryOptions<any, Error, any, any, any>>
+  options?: any
 ) => {
   const apiClient = useApiClient();
 
@@ -18,7 +19,7 @@ export const usePortfolioStocksDetails = (
       return getPortfolioStocksDetails(apiClient, portfolioId, limit, pageParam as number);
     },
     initialPageParam: 0,
-    getNextPageParam: (lastPage) => {
+    getNextPageParam: (lastPage: PaginatedResponse<PortfolioStocksDetails>) => {
       if (!lastPage.hasNextPage) return undefined;
       return lastPage.page * limit;
     },
@@ -30,7 +31,7 @@ export const usePortfolioStocksDetails = (
 export const useUserStocksDetails = (
   country?: string,
   limit = 50,
-  options?: Partial<UseInfiniteQueryOptions<any, Error, any, any, any>>
+  options?: any
 ) => {
   const apiClient = useApiClient();
 
@@ -43,7 +44,7 @@ export const useUserStocksDetails = (
       return getUserStocksDetails(apiClient, country, limit, pageParam as number);
     },
     initialPageParam: 0,
-    getNextPageParam: (lastPage) => {
+    getNextPageParam: (lastPage: PaginatedResponse<PortfolioStocksDetails>) => {
       if (!lastPage.hasNextPage) return undefined;
       return lastPage.page * limit;
     },

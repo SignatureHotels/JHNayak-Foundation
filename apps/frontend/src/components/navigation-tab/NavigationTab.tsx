@@ -12,7 +12,6 @@ import { themeColors } from '../../theme/palette';
 import GlobalSearchOverlay from '../global-search-overlay/GlobalSearchOverlay';
 import MarketIndex from '../../app/transripts/components/market-index/MarketIndex';
 import { useNavigationSync } from '../../context/NavigationSyncContext';
-
 // Lazy load conditionally rendered components
 const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
 
@@ -38,7 +37,7 @@ const NavigationTab = () => {
   // when no specific contextual stock is active
   const { data: globalStocksQuery } = useUserStocksDetails('Global');
   const globalStocks = useMemo(() => {
-    return globalStocksQuery?.pages.flatMap((page) => page.data) || [];
+    return (globalStocksQuery?.pages as any[])?.flatMap((page) => page.data) || [];
   }, [globalStocksQuery]);
 
   // Determine a default ticker for "Stock Analysis" tab when outside Portfolio page
