@@ -119,29 +119,21 @@ const SentimentChart = ({
     }
   };
 
-  // Bar Data Calculation for Overlay (kept here as it's UI specific helper, but could be moved too)
+  // Bar Data Calculation for Overlay (Uniform Bars)
   const echartsBarData = useMemo(() => {
     if (sentimentDataPoints.length === 0) return [];
+
     const bars: Array<[number, number, number]> = [];
     const rangeHeight = sentimentRange.max - sentimentRange.min;
+
+    // Fixed height: 15% of chart range
     const fixedBarHeight = rangeHeight * 0.15;
 
     for (let i = 0; i < sentimentDataPoints.length; i++) {
       const current = sentimentDataPoints[i];
-      // Ensure sentimentScore is treated as number, though type is number | null
-      if (current.sentimentScore === null || current.sentimentScore === undefined) continue;
 
-      let shouldShowBar = false;
-      if (i === 0) {
-        shouldShowBar = true;
-      } else {
-        const previous = sentimentDataPoints[i - 1];
-        if (previous.sentimentScore !== null && previous.sentimentScore !== undefined && previous.sentimentScore !== current.sentimentScore) {
-          shouldShowBar = true;
-        }
-      }
-
-      if (shouldShowBar) {
+      // logic: Show bar if there are ANY comments (resolves Apr 4 missing bar issue)
+      if (current.commentCount > 0) {
         const base = sentimentRange.min;
         const top = base + fixedBarHeight;
         bars.push([current.timeValue, base, top]);
