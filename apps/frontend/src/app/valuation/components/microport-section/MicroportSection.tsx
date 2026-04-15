@@ -1,5 +1,5 @@
 import { Box, Typography, Button } from '@mui/material';
-import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { COMPONENT_LABELS } from '../../utils/constants';
@@ -10,8 +10,10 @@ import { formatCurrency, getCurrencySymbol } from '../../../../utils';
 interface MicroportSectionProps {
   activeMode: 'earnings' | 'cash_flow';
   onModeChange: (mode: 'earnings' | 'cash_flow') => void;
-  stockDetails: PortfolioStocksDetails | null;
+  stockDetails: PortfolioStocksDetails | StocksDetails | null;
   currencyCode?: string;
+  livePrice?: number;
+  livePercent?: number;
 }
 
 const MicroportSection = ({
@@ -19,8 +21,20 @@ const MicroportSection = ({
   onModeChange,
   stockDetails,
   currencyCode,
+  livePrice,
+  livePercent,
 }: MicroportSectionProps) => {
   const styles = useMicroportSectionStyles();
+
+  // Prioritize live data from props, fallback to db details
+  const displayPrice = livePrice ?? stockDetails?.last_price_local_curr;
+  const displayPercent = livePercent ?? (stockDetails?.day_price_change_pct ?? 0);
+
+  const getChangeColor = (val: number) => {
+    if (val > 0) return themeColors.green;
+    if (val < 0) return themeColors.red;
+    return themeColors.white; // Neutral state
+  };
 
   const leftComponent = (
     <Box sx={styles.leftSection}>
@@ -41,18 +55,18 @@ const MicroportSection = ({
               color: themeColors.white
             }}
           >
-            {stockDetails?.last_price_local_curr ? formatCurrency(stockDetails.last_price_local_curr, 2, currencyCode).replace(getCurrencySymbol(currencyCode), '') : '0'}
+            {displayPrice ? formatCurrency(displayPrice, 2, currencyCode).replace(getCurrencySymbol(currencyCode), '') : '0'}
           </Typography>
           <Typography
             variant="caption"
             sx={{
               ...styles.stockPercentage,
-              color: (stockDetails?.day_price_change_pct ?? 0) < 0 ? themeColors.red : themeColors.green
+              color: getChangeColor(displayPercent)
             }}
           >
-            {stockDetails?.day_price_change_pct !== undefined && stockDetails?.day_price_change_pct !== null
-              ? `${stockDetails.day_price_change_pct > 0 ? '+' : ''}${Number(stockDetails.day_price_change_pct).toFixed(2)}%`
-              : '+0%'}
+            {displayPercent !== undefined && displayPercent !== null
+              ? `${displayPercent > 0 ? '+' : ''}${Number(displayPercent).toFixed(2)}%`
+              : '0.00%'}
           </Typography>
         </Box>
       </Box>

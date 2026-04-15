@@ -23,6 +23,7 @@ import NewPortfolioModal from '../newportfolio-modal/NewPortfolioModal';
 import NoPortfolioModal from '../no-portfolio-modal/NoPortfolioModal';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockAction';
 import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
 import { useAddStocksToPortfolio } from '../../../../api-hooks/portfolio/useAddStocksToPortfolio';
@@ -34,6 +35,7 @@ import {
 import { StockData, FilterOptions } from '../../utils/types';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
 import { getPortfolioStocksDetails, getUserStocksDetails } from '../../../../api/portfolio/portfolio';
+import { calculateIntradayChange } from '../../../../utils';
 
 interface StocksGridProps {
   viewMode: 'market' | 'portfolio';
@@ -209,7 +211,7 @@ const getColumnDefs = (
   return cols;
 };
 
-const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propData, title, onIngestionTriggered, isLoading: propLoading }: StocksGridProps) => {
+const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propData, title, isLoading: propLoading }: StocksGridProps) => {
   const styles = useStocksGridStyles();
   const { data: profile } = useProfile();
 
@@ -331,6 +333,12 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
     allTickers.length > 0
   );
 
+  // Fetch real-time prices for all tickers for intraday accuracy
+  const { data: realtimeDataMap = {} } = useRealtimePrices(
+    allTickers,
+    allTickers.length > 0
+  );
+
   // Apply filters to stocks data and maintain stock_id ascending order
   // Also merge in the latest EOD data for price change consistency
   const stocksData = useMemo<PortfolioStocksDetails[]>(() => {
@@ -338,35 +346,26 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
       return [];
     }
 
-    // Merge EOD data into the base data
+    // Merge EOD and Realtime data into the base data
     const mergedData = baseStocksData.map(stock => {
       const ticker = stock.ticker;
-      if (!ticker || !eodDataMap[ticker] || eodDataMap[ticker].length === 0) {
-        return stock;
-      }
+      if (!ticker) return stock;
 
-      // Get latest EOD record
       const eodRecords = eodDataMap[ticker];
-      const latestEod = [...eodRecords].sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-      )[0];
+      const intradayRecords = realtimeDataMap[ticker];
 
-      if (!latestEod || typeof latestEod.changePercent !== 'number') {
+      const {
+        percentChange: calculatedChangePct,
+        status: calcStatus
+      } = calculateIntradayChange(intradayRecords, eodRecords);
+
+      if (calcStatus !== 'ok') {
         return stock;
       }
-
-      // Override day_price_change_pct with EOD data if meaningful
-      // logic mirrors StockInsightsLeftCard: use EOD unless 0 and fallback is non-zero
-      const eodChangePct = latestEod.changePercent;
-      const fallbackChangePct = stock.day_price_change_pct || 0;
-
-      const displayChangePct = (eodChangePct !== 0 || fallbackChangePct === 0)
-        ? eodChangePct
-        : fallbackChangePct;
 
       return {
         ...stock,
-        day_price_change_pct: displayChangePct
+        day_price_change_pct: calculatedChangePct
       };
     });
 
@@ -723,7 +722,6 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
           open={addStocksModalOpen}
           onClose={() => setAddStocksModalOpen(false)}
           onAdd={handleAddStocks}
-          onIngestionTriggered={onIngestionTriggered}
         />
       )}
       <DeleteStock
@@ -744,7 +742,6 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
         <NewPortfolioModal
           open={newPortfolioModalOpen}
           onClose={() => setNewPortfolioModalOpen(false)}
-          onIngestionTriggered={onIngestionTriggered}
         />
       )}
     </CardLayout>
