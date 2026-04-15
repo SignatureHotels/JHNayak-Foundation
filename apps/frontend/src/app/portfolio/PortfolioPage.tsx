@@ -2,23 +2,28 @@ import { SectionHeader, LoadingFallbackComponents } from '../../components';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { SectionHeaderComponent } from './components/portfolio-header';
 import { PortfolioCardFlex } from './components/portfolio-card';
-import { lazy, Suspense, useState, useMemo, useEffect } from 'react';
+import { lazy, Suspense, useState, useMemo, useEffect, useCallback } from 'react';
 import { Grid } from '@mui/material';
 import HorizontalNav from './components/horizontal-nav/HorizontalNav';
 import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
 import EditPortfolio from './components/edit-portfolio/EditPortfolio';
-import { IngestionStatusOverlay } from '../../components/ingestion-status/IngestionStatusOverlay';
 import { usePortfolioStocksDetails, useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
 import { useUserMarkets } from '../../api-hooks/users';
 import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio';
 import { useActiveMarkets } from '../../api-hooks/portfolio/useActiveMarkets';
-import { UserPortfolio, PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import {
+  IngestionTriggerResponse,
+  UserPortfolio,
+  PortfolioStocksDetails,
+} from '@ef-workspace/shared-utility';
 import { useProfile } from '../../api-hooks/auth/useAuth';
 import { useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { CircularProgress, Box as MuiBox } from '@mui/material';
 import { useNavigationSync } from '../../context/NavigationSyncContext';
+import { useToast } from '../../providers/ToastProvider';
+import StockIngestionJobsPanel from './components/ingestion-jobs/StockIngestionJobsPanel';
 
 
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
@@ -41,10 +46,11 @@ const PortfolioAnalysis = lazy(
 const PortfolioPage = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [isJobsPanelOpen, setIsJobsPanelOpen] = useState(false);
   const [portfolioToEdit, setPortfolioToEdit] = useState<UserPortfolio | null>(null);
-  const [activeJobId, setActiveJobId] = useState<number | null>(null);
   const { mutate: updatePortfolio } = useUpdatePortfolio();
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const styles = usePortfolioPageStyles();
 
   const { data: profile, isLoading: profileLoading } = useProfile();
@@ -70,7 +76,11 @@ const PortfolioPage = () => {
   const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
   const stocksData = useMemo(() => {
     const data = viewMode === 'market' ? userStocksQuery.data : portfolioStocksQuery.data;
-    return data?.pages.flatMap((page: any) => page.data) || [];
+    return (
+      data?.pages.flatMap(
+        (page: { data: PortfolioStocksDetails[] }) => page.data
+      ) || []
+    );
   }, [viewMode, userStocksQuery.data, portfolioStocksQuery.data]);
 
   const uniqueStocks = useMemo(() => {
@@ -178,6 +188,17 @@ const PortfolioPage = () => {
     // Handle delete portfolio logic here
   };
 
+  const handleIngestionTriggered = useCallback(
+    (_response: IngestionTriggerResponse) => {
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'ingestion-jobs'] });
+      showToast(
+        'Stock ingestion has started. You can track progress from Ingestion Jobs.',
+        'info'
+      );
+    },
+    [queryClient, showToast]
+  );
+
   if (profileLoading || (profile && portfoliosLoading)) {
     return (
       <MuiBox sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
@@ -198,7 +219,8 @@ const PortfolioPage = () => {
             selectedCountry={activeCountry}
             onSelectCountry={setSelectedCountry}
             lastUpdated={lastUpdated}
-            onIngestionTriggered={setActiveJobId}
+            onIngestionTriggered={handleIngestionTriggered}
+            onOpenIngestionJobs={() => setIsJobsPanelOpen(true)}
           />
         }
       />
@@ -232,7 +254,7 @@ const PortfolioPage = () => {
           activePortfolioId={activePortfolioId || 0}
           data={filteredStocks}
           title={viewMode === 'market' ? `${activeCountry} Stocks` : 'Portfolio Stocks'}
-          onIngestionTriggered={setActiveJobId}
+          onIngestionTriggered={handleIngestionTriggered}
           isLoading={viewMode === 'market' ? userStocksQuery.isLoading : portfolioStocksQuery.isLoading}
         />
       </Suspense>
@@ -304,16 +326,13 @@ const PortfolioPage = () => {
             }
           );
         }}
-        onIngestionTriggered={(jobId) => setActiveJobId(jobId)}
+        onIngestionTriggered={handleIngestionTriggered}
       />
 
-      <IngestionStatusOverlay
-        jobId={activeJobId}
-        onClose={() => setActiveJobId(null)}
-        onSuccess={() => {
-          queryClient.invalidateQueries({ queryKey: ['portfolio-stocks-details'] });
-          queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
-        }}
+      <StockIngestionJobsPanel
+        open={isJobsPanelOpen}
+        onClose={() => setIsJobsPanelOpen(false)}
+        portfolios={userPortfolios || []}
       />
     </CommonContainer>
   );

@@ -27,7 +27,10 @@ import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/u
 import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
 import { useAddStocksToPortfolio } from '../../../../api-hooks/portfolio/useAddStocksToPortfolio';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
-import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import {
+  IngestionTriggerResponse,
+  PortfolioStocksDetails,
+} from '@ef-workspace/shared-utility';
 import { StockData, FilterOptions } from '../../utils/types';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
 import { getPortfolioStocksDetails, getUserStocksDetails } from '../../../../api/portfolio/portfolio';
@@ -38,7 +41,7 @@ interface StocksGridProps {
   activePortfolioId?: number;
   data?: PortfolioStocksDetails[];
   title?: string;
-  onIngestionTriggered?: (jobId: number) => void;
+  onIngestionTriggered?: (response: IngestionTriggerResponse) => void;
   isLoading?: boolean;
 }
 

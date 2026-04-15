@@ -26,7 +26,7 @@ import {
   TickerSearch,
   IngestionTriggerRequest,
   IngestionTriggerResponse,
-  IngestionStatusResponse,
+  StockIngestionJobProgress,
 } from '@ef-workspace/shared-utility';
 
 export const createPortfolio = async (
@@ -415,12 +415,15 @@ export const triggerIngestion = async (
   return response.data;
 };
 
-export const getIngestionStatus = async (
+export const getStockIngestionJobs = async (
   apiClient: AxiosInstance,
-  jobId: number
-): Promise<IngestionStatusResponse> => {
-  const response = await apiClient.get<IngestionStatusResponse>(
-    `/portfolio/ingest/status/${jobId}`
+  limit = 50
+): Promise<StockIngestionJobProgress[]> => {
+  const response = await apiClient.get<StockIngestionJobProgress[]>(
+    '/portfolio/ingest/jobs',
+    {
+      params: { limit },
+    }
   );
   return response.data;
 };

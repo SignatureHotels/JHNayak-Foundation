@@ -73,4 +73,5 @@ export const PORTFOLIO_QUERY_KEYS = {
     ],
   STOCKS_FLAGS: (stockId: number) => ['portfolio', 'stocks-flags', stockId],
   TICKER_SEARCH: () => ['portfolio', 'ticker-search'],
+  INGESTION_JOBS: (limit: number) => ['portfolio', 'ingestion-jobs', limit],
 };

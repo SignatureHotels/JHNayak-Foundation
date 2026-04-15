@@ -6,6 +6,7 @@ import {
   Put,
   Delete,
   Body,
+  DefaultValuePipe,
   ParseIntPipe,
   Query,
   Request,
@@ -40,6 +41,7 @@ import {
   type IngestionTriggerRequest,
   type IngestionTriggerResponse,
   type IngestionStatusResponse,
+  type StockIngestionJobProgress,
 } from '@ef-workspace/shared-utility';
 
 import { LogMethod } from '../../common/logger';
@@ -392,5 +394,19 @@ export class PortfolioController {
     @Param('jobId', ParseIntPipe) jobId: number
   ): Promise<IngestionStatusResponse> {
     return this.portfolioService.getExternalIngestionStatus(jobId);
+  }
+
+  @Get('ingest/jobs')
+  async getStockIngestionJobs(
+    @Request() req: any,
+    @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit: number
+  ): Promise<StockIngestionJobProgress[]> {
+    const userEmail = req.user?.email;
+
+    if (!userEmail) {
+      throw new UnauthorizedException('User email not found in request');
+    }
+
+    return this.portfolioService.getStockIngestionJobs(userEmail, limit);
   }
 }

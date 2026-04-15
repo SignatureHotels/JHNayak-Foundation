@@ -22,7 +22,10 @@ import { useTriggerIngestion } from '../../../../api-hooks/portfolio/useTriggerI
 import { useCheckStocksExist } from '../../../../api-hooks/portfolio/useCheckStocksExist';
 import { useUserMarkets } from '../../../../api-hooks/users/useUserMarkets';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
-import { UserPortfolio } from '@ef-workspace/shared-utility';
+import {
+    IngestionTriggerResponse,
+    UserPortfolio
+} from '@ef-workspace/shared-utility';
 import { parseTickersFromCsv } from '../../../../utils/csv-parser';
 
 interface EditPortfolioProps {
@@ -30,7 +33,7 @@ interface EditPortfolioProps {
     onClose: () => void;
     portfolio: UserPortfolio | null;
     onSave: (id: number, name: string, stocks: string[]) => void;
-    onIngestionTriggered?: (jobId: number) => void;
+    onIngestionTriggered?: (response: IngestionTriggerResponse) => void;
 }
 
 const EditPortfolio = ({ open, onClose, portfolio, onSave, onIngestionTriggered }: EditPortfolioProps) => {
@@ -173,7 +176,7 @@ const EditPortfolio = ({ open, onClose, portfolio, onSave, onIngestionTriggered 
                         requested_by: userProfile?.email || '',
                         portfolio_id: portfolio.portfolio_id
                     });
-                    onIngestionTriggered?.(result.job_id);
+                    onIngestionTriggered?.(result);
                 } catch (e) {
                     console.error('Failed to trigger ingestion', e);
                 }

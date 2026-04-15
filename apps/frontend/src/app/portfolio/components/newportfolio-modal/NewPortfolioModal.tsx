@@ -28,12 +28,13 @@ import { useCheckStocksExist } from '../../../../api-hooks/portfolio/useCheckSto
 import { useUserMarkets } from '../../../../api-hooks/users/useUserMarkets';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { useUserPortfolios } from '../../../../api-hooks/portfolio/useUserPortfolios';
+import { IngestionTriggerResponse } from '@ef-workspace/shared-utility';
 import { parseTickersFromCsv } from '../../../../utils/csv-parser';
 
 interface NewPortfolioModalProps {
   open: boolean;
   onClose: () => void;
-  onIngestionTriggered?: (jobId: number) => void;
+  onIngestionTriggered?: (response: IngestionTriggerResponse) => void;
 }
 
 const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolioModalProps) => {
@@ -144,7 +145,7 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
                   requested_by: userProfile?.email || '',
                   portfolio_id: newPortfolioId
                 });
-                onIngestionTriggered?.(result.job_id);
+                onIngestionTriggered?.(result);
               } catch (e) {
                 console.error('Failed to trigger ingestion', e);
               }
