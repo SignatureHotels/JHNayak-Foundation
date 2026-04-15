@@ -94,24 +94,39 @@ const StatusCell = ({
   value?: string | null;
 }) => {
   const label = value ? value.replace(/_/g, ' ') : 'N/A';
+  const statusColor = getStatusColor(value);
 
   return (
     <Box
-      component="span"
       sx={{
-        display: 'inline-flex',
+        display: 'flex',
         alignItems: 'center',
-        px: 1.25,
-        py: 0.5,
-        borderRadius: '999px',
-        backgroundColor: `${getStatusColor(value)}20`,
-        color: getStatusColor(value),
-        fontSize: '0.75rem',
-        fontWeight: 600,
-        textTransform: 'capitalize',
+        height: '100%',
       }}
     >
-      {label}
+      <Box
+        component="span"
+        sx={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 'fit-content',
+          minWidth: 0,
+          px: 1,
+          py: 0.35,
+          borderRadius: '999px',
+          backgroundColor: `${statusColor}18`,
+          border: `1px solid ${statusColor}33`,
+          color: statusColor,
+          fontSize: '0.72rem',
+          lineHeight: 1,
+          fontWeight: 600,
+          letterSpacing: '0.01em',
+          textTransform: 'capitalize',
+        }}
+      >
+        {label}
+      </Box>
     </Box>
   );
 };
@@ -287,7 +302,8 @@ const StockIngestionJobsPanel = ({
       {
         field: 'overall_status',
         headerName: 'Overall',
-        minWidth: 130,
+        minWidth: 108,
+        maxWidth: 126,
         cellRenderer: ({ value }: { value?: string | null }) => (
           <StatusCell value={value} />
         ),
@@ -295,7 +311,8 @@ const StockIngestionJobsPanel = ({
       {
         field: 'core_status',
         headerName: 'Core',
-        minWidth: 120,
+        minWidth: 96,
+        maxWidth: 118,
         cellRenderer: ({ value }: { value?: string | null }) => (
           <StatusCell value={value} />
         ),
@@ -303,7 +320,8 @@ const StockIngestionJobsPanel = ({
       {
         field: 'ai_status',
         headerName: 'AI',
-        minWidth: 120,
+        minWidth: 96,
+        maxWidth: 118,
         cellRenderer: ({ value }: { value?: string | null }) => (
           <StatusCell value={value} />
         ),
