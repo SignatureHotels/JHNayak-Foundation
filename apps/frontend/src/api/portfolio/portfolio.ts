@@ -42,7 +42,10 @@ export const updatePortfolio = async (
   id: number,
   request: UpdatePortfolioRequest
 ): Promise<any> => {
-  const response = await apiClient.put(`/portfolio/edit-portfolio/${id}`, request);
+  const response = await apiClient.put(
+    `/portfolio/edit-portfolio/${id}`,
+    request
+  );
   return response.data;
 };
 
@@ -60,9 +63,12 @@ export const getGlobalWatchlist = async (
   userId: number,
   country?: string
 ): Promise<PortfolioStocksDetails[]> => {
-  const response = await apiClient.get<PortfolioStocksDetails[]>(`/portfolio/global-watchlist/${userId}`, {
-    params: { country },
-  });
+  const response = await apiClient.get<PortfolioStocksDetails[]>(
+    `/portfolio/global-watchlist/${userId}`,
+    {
+      params: { country },
+    }
+  );
   return response.data;
 };
 
@@ -70,7 +76,9 @@ export const getUserPortfolios = async (
   apiClient: AxiosInstance,
   userId: number
 ): Promise<UserPortfolio[]> => {
-  const response = await apiClient.get<UserPortfolio[]>(`/portfolio/user/${userId}`);
+  const response = await apiClient.get<UserPortfolio[]>(
+    `/portfolio/user/${userId}`
+  );
   return response.data;
 };
 
@@ -78,7 +86,9 @@ export const getActiveMarkets = async (
   apiClient: AxiosInstance,
   userId: number
 ): Promise<string[]> => {
-  const response = await apiClient.get<string[]>(`/portfolio/active-markets/${userId}`);
+  const response = await apiClient.get<string[]>(
+    `/portfolio/active-markets/${userId}`
+  );
   return response.data;
 };
 
@@ -209,10 +219,9 @@ export const getUserStocksDetails = async (
   limit?: number,
   offset?: number
 ): Promise<any> => {
-  const response = await apiClient.get<any>(
-    '/portfolio/user-stocks-details',
-    { params: { country, limit, offset } }
-  );
+  const response = await apiClient.get<any>('/portfolio/user-stocks-details', {
+    params: { country, limit, offset },
+  });
   return response.data;
 };
 
@@ -362,9 +371,12 @@ export const getTickerSearch = async (
   limit = 400,
   offset = 0
 ): Promise<TickerSearch[]> => {
-  const response = await apiClient.get<TickerSearch[]>('/portfolio/ticker-search', {
-    params: { q: query, limit, offset },
-  });
+  const response = await apiClient.get<TickerSearch[]>(
+    '/portfolio/ticker-search',
+    {
+      params: { q: query, limit, offset },
+    }
+  );
   return response.data;
 };
 
@@ -372,9 +384,10 @@ export const deletePortfolio = async (
   apiClient: AxiosInstance,
   id: number
 ): Promise<{ success: boolean; portfolio_id: number }> => {
-  const response = await apiClient.delete<{ success: boolean; portfolio_id: number }>(
-    `/portfolio/${id}`
-  );
+  const response = await apiClient.delete<{
+    success: boolean;
+    portfolio_id: number;
+  }>(`/portfolio/${id}`);
   return response.data;
 };
 
