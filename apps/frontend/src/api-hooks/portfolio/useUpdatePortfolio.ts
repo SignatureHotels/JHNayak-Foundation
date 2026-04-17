@@ -14,9 +14,9 @@ export const useUpdatePortfolio = () => {
             queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
             // Invalidate all portfolio-related queries (summary, details, sector allocation, etc)
             // Since all portfolio queries in query-constants start with 'portfolio', a prefix match handles them all.
-            queryClient.invalidateQueries({
-                queryKey: ['portfolio'],
-            });
+            queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+            queryClient.invalidateQueries({ queryKey: ['user'] });
+            queryClient.invalidateQueries({ queryKey: ['global-watchlist'] });
         },
     });
 };

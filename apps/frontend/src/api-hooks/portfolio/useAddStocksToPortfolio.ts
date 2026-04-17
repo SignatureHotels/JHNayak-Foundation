@@ -11,10 +11,10 @@ export const useAddStocksToPortfolio = () => {
       addStocksToPortfolio(apiClient, id, { tickers }),
     onSuccess: (_, variables) => {
       // Invalidate relevant queries to refresh the UI
-      queryClient.invalidateQueries({ queryKey: ['portfolioStocksDetails'] });
-      queryClient.invalidateQueries({ queryKey: ['userPortfolios'] });
-      queryClient.invalidateQueries({ queryKey: ['globalWatchlist'] });
-      queryClient.invalidateQueries({ queryKey: ['activeMarkets'] });
+      queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
+      queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+      queryClient.invalidateQueries({ queryKey: ['user'] });
+      queryClient.invalidateQueries({ queryKey: ['global-watchlist'] });
     },
   });
 };

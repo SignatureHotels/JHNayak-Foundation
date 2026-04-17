@@ -78,9 +78,9 @@ const SectionHeaderComponent = ({
         <CurrencyDropdown />
       </Stack>
       {modalOpen && (
-        <NewPortfolioModal 
-          open={modalOpen} 
-          onClose={handleCloseModal} 
+        <NewPortfolioModal
+          open={modalOpen}
+          onClose={handleCloseModal}
           onIngestionTriggered={onIngestionTriggered}
         />
       )}

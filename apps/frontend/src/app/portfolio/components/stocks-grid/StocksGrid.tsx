@@ -24,6 +24,7 @@ import NoPortfolioModal from '../no-portfolio-modal/NoPortfolioModal';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockAction';
+// import { useDeleteSystemWideStock } from '../../../../api-hooks/portfolio/useDeleteSystemWideStock';
 import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
 import { useAddStocksToPortfolio } from '../../../../api-hooks/portfolio/useAddStocksToPortfolio';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
@@ -85,7 +86,8 @@ const getColumnDefs = (
     ICellRendererParams<PortfolioStocksDetails>
   >,
   viewMode: 'market' | 'portfolio',
-  activeTab: 'country' | 'watchlist'
+  activeTab: 'country' | 'watchlist',
+  isAdmin: boolean
 ): ColDef<PortfolioStocksDetails>[] => {
   const cols: ColDef<PortfolioStocksDetails>[] = [
     {
@@ -230,14 +232,20 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
   const [noPortfolioModalOpen, setNoPortfolioModalOpen] = useState(false);
   const [newPortfolioModalOpen, setNewPortfolioModalOpen] = useState(false);
 
+  const { mutate: updateAction, isPending: isUpdatingAction } = useUpdatePortfolioStockAction();
+  // const { mutate: deleteSystemWideStock, isPending: isDeletingStock } = useDeleteSystemWideStock();
+  const { mutate: addStocksToPortfolioMutation } = useAddStocksToPortfolio();
+
+  const isAdmin = profile?.role?.trim().toLowerCase() === 'admin';
+
   const columnDefs = useMemo(
-    () => getColumnDefs(styles, CompanyCellRenderer, viewMode, activeTab),
-    [styles, viewMode, activeTab]
+    () => getColumnDefs(styles, CompanyCellRenderer, viewMode, activeTab, isAdmin),
+    [styles, viewMode, activeTab, isAdmin]
   );
 
   // Fetch real data from API using infinite query
   // Disable internal fetch if propData is provided
-  const portfolioInfiniteQuery = usePortfolioStocksDetails(activePortfolioId || 0, 50, {
+  const portfolioInfiniteQuery = usePortfolioStocksDetails(activePortfolioId || 0, 500, {
     enabled: !propData && viewMode === 'portfolio' && !!activePortfolioId
   });
 
@@ -457,8 +465,6 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
 
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
 
-  const { mutate: updateAction, isPending: isUpdatingAction } = useUpdatePortfolioStockAction();
-
   const onSelectionChanged = () => {
     const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
     setSelectedRowsCount(selectedRows.length);
@@ -478,18 +484,32 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
     setSelectedStocks([]);
   };
 
-  const { mutate: addStocksToPortfolio } = useAddStocksToPortfolio();
-
   const handleAddStocks = (stocks: string[], portfolioId: number, name: string) => {
-    addStocksToPortfolio(
+    addStocksToPortfolioMutation(
       { id: portfolioId, tickers: stocks },
       {
         onSuccess: () => {
           setAddStocksModalOpen(false);
-          // Optional: Invalidate queries is already handled in the hook
+          // Invalidation handled in hook
         }
       }
     );
+  };
+
+  const handleUpdateStockAction = (
+    portfolioId: number,
+    stockId: number,
+    action: string,
+    isGlobal?: boolean,
+    stock?: PortfolioStocksDetails
+  ) => {
+    updateAction({
+      portfolioId,
+      stockId,
+      request: { action: action as any },
+      isGlobal,
+      stock
+    });
   };
 
   const handleDeleteStock = (stock: PortfolioStocksDetails, isGlobal?: boolean) => {
@@ -502,11 +522,16 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
       updateAction({
         portfolioId: stockToDelete.portfolio_id || 0,
         stockId: stockToDelete.stock_id,
-        request: { action: 'Delete' },
+        request: { action: 'Delete' as any },
         isSystemWide: true
       }, {
         onSuccess: () => {
           setDeleteStockModalOpen(false);
+          // Refresh the grid to remove the deleted row immediately
+          if (gridRef.current?.api) {
+            gridRef.current.api.purgeInfiniteCache();
+            gridRef.current.api.refreshInfiniteCache();
+          }
         }
       });
     }
@@ -526,7 +551,7 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
             return;
           }
 
-          const limit = 50;
+          const limit = 500;
           const offset = startRow;
 
           let result;
@@ -693,8 +718,10 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
         }}
         onSelectionChanged={onSelectionChanged}
         context={{
+          onUpdateAction: handleUpdateStockAction,
           onDeleteStock: handleDeleteStock,
-          onNoPortfolio: () => setNoPortfolioModalOpen(true)
+          onNoPortfolio: () => setNoPortfolioModalOpen(true),
+          isAdmin: isAdmin
         }}
       />
       {compareModalOpen && selectedStocks.length > 0 && (

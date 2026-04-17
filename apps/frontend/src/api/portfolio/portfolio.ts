@@ -365,6 +365,16 @@ export const updateSystemWideStockAction = async (
   return response.data;
 };
 
+export const deleteSystemWideStock = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<{ success: boolean; count: number }> => {
+  const response = await apiClient.delete<{ success: boolean; count: number }>(
+    `/portfolio/stocks-system-wide/${stockId}`
+  );
+  return response.data;
+};
+
 export const getTickerSearch = async (
   apiClient: AxiosInstance,
   query = '',
@@ -448,6 +458,15 @@ export const checkTickersExist = async (
   const response = await apiClient.post<Record<string, boolean>>(
     '/portfolio/check-existence',
     { tickers }
+  );
+  return response.data;
+};
+
+export const flushPortfolioCache = async (
+  apiClient: AxiosInstance
+): Promise<{ success: boolean }> => {
+  const response = await apiClient.delete<{ success: boolean }>(
+    '/portfolio/cache/flush'
   );
   return response.data;
 };

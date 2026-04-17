@@ -50,9 +50,10 @@ interface CellRendererProps
   extends ICellRendererParams<PortfolioStocksDetails> {
   cellType: CellRendererType;
   viewMode?: 'market' | 'portfolio';
+  isAdmin?: boolean;
 }
 
-const CellRenderer = ({ cellType, value, node, api, data, viewMode }: CellRendererProps) => {
+const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin }: CellRendererProps) => {
   const theme = useTheme();
 
   // Override value if we have a sentiment reason
@@ -165,6 +166,12 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode }: CellRender
   };
   const { mutate: updatePriority } = useUpdatePortfolioStockPriority();
   const { mutate: updateAction } = useUpdatePortfolioStockAction();
+  const { isAdmin: contextIsAdmin } = api?.getGridOption('context') || {};
+  const effectiveIsAdmin = isAdmin ?? contextIsAdmin;
+
+  if (cellType === 'action') {
+    // console.log('CellRenderer Action Debug:', { effectiveIsAdmin, isAdmin, contextIsAdmin, ticker: data?.ticker });
+  }
 
   if (cellType === 'checkbox') {
     const handleClick = () => {
@@ -416,7 +423,8 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode }: CellRender
         portfolioId: data.portfolio_id || 0, // Fallback, hook uses isGlobal to ignore it
         stockId: data.stock_id,
         request: { action: nextAction },
-        isGlobal
+        isGlobal,
+        stock: data
       });
     };
 
@@ -457,14 +465,16 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode }: CellRender
             <Icon path={isBookmarked ? mdiBookmark : mdiBookmarkOutline} size={0.8} />
           </Box>
         </Tooltip>
-        <Tooltip title="Delete">
-          <Box
-            sx={{ cursor: 'pointer', color: themeColors.textSecondary, '&:hover': { color: '#FF5252' } }}
-            onClick={handleDelete}
-          >
-            <Icon path={mdiDeleteOutline} size={0.8} />
-          </Box>
-        </Tooltip>
+        {effectiveIsAdmin && (
+          <Tooltip title="Delete">
+            <Box
+              sx={{ cursor: 'pointer', color: themeColors.textSecondary, '&:hover': { color: '#FF5252' } }}
+              onClick={handleDelete}
+            >
+              <Icon path={mdiDeleteOutline} size={0.8} />
+            </Box>
+          </Tooltip>
+        )}
       </Box>
     );
   }

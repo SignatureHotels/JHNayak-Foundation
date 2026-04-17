@@ -10,13 +10,11 @@ export const useDeletePortfolio = () => {
         mutationFn: (id: number) => deletePortfolio(apiClient, id),
         onSuccess: () => {
             // Invalidate user portfolios to refresh any lists
-            queryClient.invalidateQueries({
-                queryKey: ['user-portfolios'],
-            });
+            queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
             // Also invalidate general portfolio data just in case
-            queryClient.invalidateQueries({
-                queryKey: ['portfolio'],
-            });
+            queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+            queryClient.invalidateQueries({ queryKey: ['user'] });
+            queryClient.invalidateQueries({ queryKey: ['global-watchlist'] });
         },
     });
 };

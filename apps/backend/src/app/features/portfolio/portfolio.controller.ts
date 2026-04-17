@@ -11,6 +11,7 @@ import {
   Query,
   Request,
   UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PortfolioService } from './portfolio.service';
 import {
@@ -382,6 +383,17 @@ export class PortfolioController {
     );
   }
 
+  @Delete('stocks-system-wide/:stockId')
+  async deleteSystemWideStock(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Request() req: any
+  ): Promise<{ success: boolean; count: number }> {
+    if (req.user?.role !== 'admin') {
+      throw new ForbiddenException('Only administrators can perform system-wide deletions');
+    }
+    return this.portfolioService.deleteStockSystemWide(stockId);
+  }
+
   @Post('check-existence')
   async checkTickersExist(
     @Body('tickers') tickers: string[]
@@ -408,5 +420,11 @@ export class PortfolioController {
     }
 
     return this.portfolioService.getStockIngestionJobs(userEmail, limit);
+  }
+
+  @Delete('cache/flush')
+  async flushCache(): Promise<{ success: boolean }> {
+    this.portfolioService.flushCache();
+    return { success: true };
   }
 }

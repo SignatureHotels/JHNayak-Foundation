@@ -1,4 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { flushPortfolioCache } from '../../../../api/portfolio/portfolio';
+import { useApiClient } from '../../../../providers/ApiClientProvider';
 import {
   Alert,
   Box,
@@ -235,6 +238,44 @@ const StockIngestionJobsPanel = ({
     refetch,
     dataUpdatedAt,
   } = useStockIngestionJobs(50, pollingIntervalMs, open);
+
+  const queryClient = useQueryClient();
+  const apiClient = useApiClient();
+  const previousJobsObj = useRef<Record<number, string>>({});
+
+  useEffect(() => {
+    if (!jobs.length || !apiClient) return;
+
+    let cacheFlushed = false;
+    const currentJobsObj: Record<number, string> = {};
+
+    jobs.forEach((job) => {
+      currentJobsObj[job.request_id] = job.overall_status ?? 'Started';
+
+      const previousStatus = previousJobsObj.current[job.request_id];
+      const normalizedCurrentStatus = job.overall_status?.toLowerCase() || '';
+
+      // If job transitioned to completed/success recently
+      if (
+        previousStatus &&
+        previousStatus.toLowerCase() !== normalizedCurrentStatus &&
+        ['success', 'completed', 'complete'].includes(normalizedCurrentStatus)
+      ) {
+        if (!cacheFlushed) {
+          flushPortfolioCache(apiClient)
+            .then(() => {
+              // Invalidate the cache for instantaneous UI update!
+              queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+              queryClient.invalidateQueries({ queryKey: ['user'] });
+            })
+            .catch((err) => console.error('Failed to flush cache', err));
+          cacheFlushed = true;
+        }
+      }
+    });
+
+    previousJobsObj.current = currentJobsObj;
+  }, [jobs, apiClient, queryClient]);
 
   const portfolioNameById = useMemo(
     () =>
