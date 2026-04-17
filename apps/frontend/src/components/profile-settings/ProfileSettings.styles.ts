@@ -31,10 +31,24 @@ export const useProfileSettingsStyles = () => {
             color: themeColors.primaryButtonText,
             border: `1px solid ${themeColors.primaryButtonBackground}`,
             textTransform: 'none',
-            marginLeft: 'auto',
+            marginLeft: '12px',
             '&:hover': {
                 backgroundColor: 'rgba(45, 202, 255, 0.2)',
             },
+        },
+        exportButton: {
+            backgroundColor: 'rgba(255, 255, 255, 0.05)',
+            color: themeColors.white,
+            border: `1px solid ${themeColors.grey3}`,
+            textTransform: 'none',
+            marginLeft: 'auto',
+            '&:hover': {
+                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                borderColor: themeColors.white,
+            },
+            [theme.breakpoints.down('sm')]: {
+                marginLeft: 0,
+            }
         },
         sectionCard: {
             backgroundColor: themeColors.black,

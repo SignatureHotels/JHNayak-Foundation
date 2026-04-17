@@ -23,16 +23,18 @@ import NewPortfolioModal from '../newportfolio-modal/NewPortfolioModal';
 import NoPortfolioModal from '../no-portfolio-modal/NoPortfolioModal';
 import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockAction';
+// import { useDeleteSystemWideStock } from '../../../../api-hooks/portfolio/useDeleteSystemWideStock';
 import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
 import { useAddStocksToPortfolio } from '../../../../api-hooks/portfolio/useAddStocksToPortfolio';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
-import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import {
+  IngestionTriggerResponse,
+  PortfolioStocksDetails,
+} from '@ef-workspace/shared-utility';
 import { StockData, FilterOptions } from '../../utils/types';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
 import { getPortfolioStocksDetails, getUserStocksDetails } from '../../../../api/portfolio/portfolio';
-import { calculateIntradayChange } from '../../../../utils';
 
 interface StocksGridProps {
   viewMode: 'market' | 'portfolio';
@@ -40,6 +42,7 @@ interface StocksGridProps {
   activePortfolioId?: number;
   data?: PortfolioStocksDetails[];
   title?: string;
+  onIngestionTriggered?: (response: IngestionTriggerResponse) => void;
   isLoading?: boolean;
 }
 
@@ -83,7 +86,8 @@ const getColumnDefs = (
     ICellRendererParams<PortfolioStocksDetails>
   >,
   viewMode: 'market' | 'portfolio',
-  activeTab: 'country' | 'watchlist'
+  activeTab: 'country' | 'watchlist',
+  isAdmin: boolean
 ): ColDef<PortfolioStocksDetails>[] => {
   const cols: ColDef<PortfolioStocksDetails>[] = [
     {
@@ -207,7 +211,7 @@ const getColumnDefs = (
   return cols;
 };
 
-const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propData, title, isLoading: propLoading }: StocksGridProps) => {
+const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propData, title, onIngestionTriggered, isLoading: propLoading }: StocksGridProps) => {
   const styles = useStocksGridStyles();
   const { data: profile } = useProfile();
 
@@ -228,14 +232,20 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
   const [noPortfolioModalOpen, setNoPortfolioModalOpen] = useState(false);
   const [newPortfolioModalOpen, setNewPortfolioModalOpen] = useState(false);
 
+  const { mutate: updateAction, isPending: isUpdatingAction } = useUpdatePortfolioStockAction();
+  // const { mutate: deleteSystemWideStock, isPending: isDeletingStock } = useDeleteSystemWideStock();
+  const { mutate: addStocksToPortfolioMutation } = useAddStocksToPortfolio();
+
+  const isAdmin = profile?.role?.trim().toLowerCase() === 'admin';
+
   const columnDefs = useMemo(
-    () => getColumnDefs(styles, CompanyCellRenderer, viewMode, activeTab),
-    [styles, viewMode, activeTab]
+    () => getColumnDefs(styles, CompanyCellRenderer, viewMode, activeTab, isAdmin),
+    [styles, viewMode, activeTab, isAdmin]
   );
 
   // Fetch real data from API using infinite query
   // Disable internal fetch if propData is provided
-  const portfolioInfiniteQuery = usePortfolioStocksDetails(activePortfolioId || 0, 50, {
+  const portfolioInfiniteQuery = usePortfolioStocksDetails(activePortfolioId || 0, 500, {
     enabled: !propData && viewMode === 'portfolio' && !!activePortfolioId
   });
 
@@ -329,12 +339,6 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
     allTickers.length > 0
   );
 
-  // Fetch real-time prices for all tickers for intraday accuracy
-  const { data: realtimeDataMap = {} } = useRealtimePrices(
-    allTickers,
-    allTickers.length > 0
-  );
-
   // Apply filters to stocks data and maintain stock_id ascending order
   // Also merge in the latest EOD data for price change consistency
   const stocksData = useMemo<PortfolioStocksDetails[]>(() => {
@@ -342,26 +346,35 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
       return [];
     }
 
-    // Merge EOD and Realtime data into the base data
+    // Merge EOD data into the base data
     const mergedData = baseStocksData.map(stock => {
       const ticker = stock.ticker;
-      if (!ticker) return stock;
-
-      const eodRecords = eodDataMap[ticker];
-      const intradayRecords = realtimeDataMap[ticker];
-
-      const {
-        percentChange: calculatedChangePct,
-        status: calcStatus
-      } = calculateIntradayChange(intradayRecords, eodRecords);
-
-      if (calcStatus !== 'ok') {
+      if (!ticker || !eodDataMap[ticker] || eodDataMap[ticker].length === 0) {
         return stock;
       }
 
+      // Get latest EOD record
+      const eodRecords = eodDataMap[ticker];
+      const latestEod = [...eodRecords].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      )[0];
+
+      if (!latestEod || typeof latestEod.changePercent !== 'number') {
+        return stock;
+      }
+
+      // Override day_price_change_pct with EOD data if meaningful
+      // logic mirrors StockInsightsLeftCard: use EOD unless 0 and fallback is non-zero
+      const eodChangePct = latestEod.changePercent;
+      const fallbackChangePct = stock.day_price_change_pct || 0;
+
+      const displayChangePct = (eodChangePct !== 0 || fallbackChangePct === 0)
+        ? eodChangePct
+        : fallbackChangePct;
+
       return {
         ...stock,
-        day_price_change_pct: calculatedChangePct
+        day_price_change_pct: displayChangePct
       };
     });
 
@@ -452,8 +465,6 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
 
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
 
-  const { mutate: updateAction, isPending: isUpdatingAction } = useUpdatePortfolioStockAction();
-
   const onSelectionChanged = () => {
     const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
     setSelectedRowsCount(selectedRows.length);
@@ -473,18 +484,32 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
     setSelectedStocks([]);
   };
 
-  const { mutate: addStocksToPortfolio } = useAddStocksToPortfolio();
-
   const handleAddStocks = (stocks: string[], portfolioId: number, name: string) => {
-    addStocksToPortfolio(
+    addStocksToPortfolioMutation(
       { id: portfolioId, tickers: stocks },
       {
         onSuccess: () => {
           setAddStocksModalOpen(false);
-          // Optional: Invalidate queries is already handled in the hook
+          // Invalidation handled in hook
         }
       }
     );
+  };
+
+  const handleUpdateStockAction = (
+    portfolioId: number,
+    stockId: number,
+    action: string,
+    isGlobal?: boolean,
+    stock?: PortfolioStocksDetails
+  ) => {
+    updateAction({
+      portfolioId,
+      stockId,
+      request: { action: action as any },
+      isGlobal,
+      stock
+    });
   };
 
   const handleDeleteStock = (stock: PortfolioStocksDetails, isGlobal?: boolean) => {
@@ -497,11 +522,16 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
       updateAction({
         portfolioId: stockToDelete.portfolio_id || 0,
         stockId: stockToDelete.stock_id,
-        request: { action: 'Delete' },
+        request: { action: 'Delete' as any },
         isSystemWide: true
       }, {
         onSuccess: () => {
           setDeleteStockModalOpen(false);
+          // Refresh the grid to remove the deleted row immediately
+          if (gridRef.current?.api) {
+            gridRef.current.api.purgeInfiniteCache();
+            gridRef.current.api.refreshInfiniteCache();
+          }
         }
       });
     }
@@ -521,7 +551,7 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
             return;
           }
 
-          const limit = 50;
+          const limit = 500;
           const offset = startRow;
 
           let result;
@@ -688,8 +718,10 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
         }}
         onSelectionChanged={onSelectionChanged}
         context={{
+          onUpdateAction: handleUpdateStockAction,
           onDeleteStock: handleDeleteStock,
-          onNoPortfolio: () => setNoPortfolioModalOpen(true)
+          onNoPortfolio: () => setNoPortfolioModalOpen(true),
+          isAdmin: isAdmin
         }}
       />
       {compareModalOpen && selectedStocks.length > 0 && (
@@ -718,6 +750,7 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
           open={addStocksModalOpen}
           onClose={() => setAddStocksModalOpen(false)}
           onAdd={handleAddStocks}
+          onIngestionTriggered={onIngestionTriggered}
         />
       )}
       <DeleteStock
@@ -738,6 +771,7 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
         <NewPortfolioModal
           open={newPortfolioModalOpen}
           onClose={() => setNewPortfolioModalOpen(false)}
+          onIngestionTriggered={onIngestionTriggered}
         />
       )}
     </CardLayout>

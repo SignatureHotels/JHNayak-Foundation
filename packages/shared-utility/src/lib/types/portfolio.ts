@@ -848,3 +848,24 @@ export interface IngestionStatusResponse {
   created_at: string;
   updated_at: string;
 }
+
+export interface StockIngestionJobProgress {
+  request_id: number;
+  portfolio_id: number | null;
+  requested_tickers: string[];
+  child_jobs_total: number;
+  child_jobs_started: number;
+  child_jobs_succeeded: number;
+  child_jobs_failed: number;
+  child_jobs_running: number;
+  overall_status: string | null;
+  core_status: string | null;
+  ai_status: string | null;
+  active_stage: string | null;
+  progress_pct: number | null;
+  ui_message: string | null;
+  is_terminal: boolean;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+}

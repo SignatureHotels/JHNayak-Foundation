@@ -2,23 +2,31 @@ import { SectionHeader, LoadingFallbackComponents } from '../../components';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { SectionHeaderComponent } from './components/portfolio-header';
 import { PortfolioCardFlex } from './components/portfolio-card';
-import { lazy, Suspense, useState, useMemo, useEffect } from 'react';
+import { lazy, Suspense, useState, useMemo, useEffect, useCallback } from 'react';
 import { Grid } from '@mui/material';
 import HorizontalNav from './components/horizontal-nav/HorizontalNav';
 import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
 import EditPortfolio from './components/edit-portfolio/EditPortfolio';
-import { IngestionStatusOverlay } from '../../components/ingestion-status/IngestionStatusOverlay';
 import { usePortfolioStocksDetails, useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
 import { useUserMarkets } from '../../api-hooks/users';
 import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio';
 import { useActiveMarkets } from '../../api-hooks/portfolio/useActiveMarkets';
-import { UserPortfolio, PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import {
+  IngestionTriggerResponse,
+  UserPortfolio,
+  PortfolioStocksDetails,
+} from '@ef-workspace/shared-utility';
 import { useProfile } from '../../api-hooks/auth/useAuth';
 import { useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { CircularProgress, Box as MuiBox } from '@mui/material';
 import { useNavigationSync } from '../../context/NavigationSyncContext';
+import { useToast } from '../../providers/ToastProvider';
+import { useApiClient } from '../../providers/ApiClientProvider';
+import { getUserStocksDetails } from '../../api/portfolio/portfolio';
+import StockIngestionJobsPanel from './components/ingestion-jobs/StockIngestionJobsPanel';
+import { useSearchParams } from 'react-router';
 
 
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
@@ -41,16 +49,84 @@ const PortfolioAnalysis = lazy(
 const PortfolioPage = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [isJobsPanelOpen, setIsJobsPanelOpen] = useState(false);
   const [portfolioToEdit, setPortfolioToEdit] = useState<UserPortfolio | null>(null);
-  const [activeJobId, setActiveJobId] = useState<number | null>(null);
   const { mutate: updatePortfolio } = useUpdatePortfolio();
   const queryClient = useQueryClient();
+  const apiClient = useApiClient();
+  const { showToast } = useToast();
   const styles = usePortfolioPageStyles();
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlViewMode = searchParams.get('mode') as 'market' | 'portfolio' | null;
+  const urlCountry = searchParams.get('country');
+  const urlPortfolioId = searchParams.get('portfolioId');
+
+  const localViewMode = localStorage.getItem('ef_portfolio_viewMode') as 'market' | 'portfolio' | null;
+  const localCountry = localStorage.getItem('ef_portfolio_country');
+  const localPortfolioId = localStorage.getItem('ef_portfolio_portfolioId');
+
   const { data: profile, isLoading: profileLoading } = useProfile();
-  const [selectedCountry, setSelectedCountry] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'market' | 'portfolio'>('market');
-  const [selectedPortfolioId, setSelectedPortfolioId] = useState<number | null>(null);
+
+  const initialCountry = urlCountry || localCountry || '';
+  const initialViewMode = urlViewMode || localViewMode || 'market';
+  const initialPortfolioId = urlPortfolioId ? parseInt(urlPortfolioId, 10) : (localPortfolioId ? parseInt(localPortfolioId, 10) : null);
+
+  const [selectedCountry, setSelectedCountryState] = useState<string>(initialCountry);
+  const [viewMode, setViewModeState] = useState<'market' | 'portfolio'>(initialViewMode);
+  const [selectedPortfolioId, setSelectedPortfolioIdState] = useState<number | null>(initialPortfolioId);
+
+  // Sync URL smoothly on mount if we had local storage but no URL params
+  useEffect(() => {
+    if (!urlViewMode || (!urlCountry && viewMode === 'market') || (!urlPortfolioId && viewMode === 'portfolio')) {
+      setSearchParams(prev => {
+        const newParams = new URLSearchParams(prev);
+        newParams.set('mode', viewMode);
+        if (selectedCountry) newParams.set('country', selectedCountry);
+        if (selectedPortfolioId) newParams.set('portfolioId', selectedPortfolioId.toString());
+        return newParams;
+      }, { replace: true });
+    }
+  }, []);
+
+  const setViewMode = useCallback((mode: 'market' | 'portfolio') => {
+    setViewModeState(mode);
+    localStorage.setItem('ef_portfolio_viewMode', mode);
+    setSearchParams(prev => {
+      const newParams = new URLSearchParams(prev);
+      newParams.set('mode', mode);
+      return newParams;
+    });
+  }, [setSearchParams]);
+
+  const setSelectedCountry = useCallback((country: string) => {
+    setSelectedCountryState(country);
+    localStorage.setItem('ef_portfolio_country', country);
+    setSearchParams(prev => {
+      const newParams = new URLSearchParams(prev);
+      newParams.set('country', country);
+      return newParams;
+    });
+  }, [setSearchParams]);
+
+  const setSelectedPortfolioId = useCallback((id: number | null) => {
+    setSelectedPortfolioIdState(id);
+    if (id !== null) {
+      localStorage.setItem('ef_portfolio_portfolioId', id.toString());
+    } else {
+      localStorage.removeItem('ef_portfolio_portfolioId');
+    }
+    setSearchParams(prev => {
+      const newParams = new URLSearchParams(prev);
+      if (id !== null) {
+        newParams.set('portfolioId', id.toString());
+      } else {
+        newParams.delete('portfolioId');
+      }
+      return newParams;
+    });
+  }, [setSearchParams]);
+
   const { data: userPortfolios, isLoading: portfoliosLoading } = useUserPortfolios(profile?.user_id);
   const { data: activeMarketsData } = useActiveMarkets(profile?.user_id || 0);
 
@@ -70,7 +146,11 @@ const PortfolioPage = () => {
   const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
   const stocksData = useMemo(() => {
     const data = viewMode === 'market' ? userStocksQuery.data : portfolioStocksQuery.data;
-    return data?.pages.flatMap((page: any) => page.data) || [];
+    return (
+      data?.pages.flatMap(
+        (page: any) => page.data
+      ) || []
+    );
   }, [viewMode, userStocksQuery.data, portfolioStocksQuery.data]);
 
   const uniqueStocks = useMemo(() => {
@@ -119,6 +199,23 @@ const PortfolioPage = () => {
     return [...result, ...finalOrder];
   }, [userMarketsData, activeMarketsData]);
 
+  // Eager background prefetching for all available markets
+  useEffect(() => {
+    if (viewMode === 'market' && availableCountries.length > 0 && apiClient) {
+      availableCountries.forEach(country => {
+        // Skip the one we are already actively viewing
+        if (country !== selectedCountry) {
+          queryClient.prefetchInfiniteQuery({
+            queryKey: ['user', 'stocks-details', 'infinite', country],
+            queryFn: () => getUserStocksDetails(apiClient, country, 50, 0),
+            initialPageParam: 0,
+            staleTime: 60000,
+          });
+        }
+      });
+    }
+  }, [availableCountries, apiClient, viewMode, queryClient, selectedCountry]);
+
   useEffect(() => {
     if (viewMode === 'market' && availableCountries.length > 0) {
       // If the current tab (e.g. India) is no longer in the list (e.g. after deleting stocks)
@@ -129,7 +226,7 @@ const PortfolioPage = () => {
         setSelectedCountry(availableCountries[0]);
       }
     }
-  }, [viewMode, availableCountries, selectedCountry]);
+  }, [viewMode, availableCountries, selectedCountry, setSelectedCountry]);
 
   const activeCountry = selectedCountry || availableCountries[0] || '';
 
@@ -178,6 +275,17 @@ const PortfolioPage = () => {
     // Handle delete portfolio logic here
   };
 
+  const handleIngestionTriggered = useCallback(
+    (_response: IngestionTriggerResponse) => {
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'ingestion-jobs'] });
+      showToast(
+        'Stock ingestion has started. You can track progress from Ingestion Jobs.',
+        'info'
+      );
+    },
+    [queryClient, showToast]
+  );
+
   if (profileLoading || (profile && portfoliosLoading)) {
     return (
       <MuiBox sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
@@ -198,7 +306,8 @@ const PortfolioPage = () => {
             selectedCountry={activeCountry}
             onSelectCountry={setSelectedCountry}
             lastUpdated={lastUpdated}
-            onIngestionTriggered={setActiveJobId}
+            onIngestionTriggered={handleIngestionTriggered}
+            onOpenIngestionJobs={() => setIsJobsPanelOpen(true)}
           />
         }
       />
@@ -232,7 +341,7 @@ const PortfolioPage = () => {
           activePortfolioId={activePortfolioId || 0}
           data={filteredStocks}
           title={viewMode === 'market' ? `${activeCountry} Stocks` : 'Portfolio Stocks'}
-          onIngestionTriggered={setActiveJobId}
+          onIngestionTriggered={handleIngestionTriggered}
           isLoading={viewMode === 'market' ? userStocksQuery.isLoading : portfolioStocksQuery.isLoading}
         />
       </Suspense>
@@ -304,16 +413,13 @@ const PortfolioPage = () => {
             }
           );
         }}
-        onIngestionTriggered={(jobId) => setActiveJobId(jobId)}
+        onIngestionTriggered={handleIngestionTriggered}
       />
 
-      <IngestionStatusOverlay
-        jobId={activeJobId}
-        onClose={() => setActiveJobId(null)}
-        onSuccess={() => {
-          queryClient.invalidateQueries({ queryKey: ['portfolio-stocks-details'] });
-          queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
-        }}
+      <StockIngestionJobsPanel
+        open={isJobsPanelOpen}
+        onClose={() => setIsJobsPanelOpen(false)}
+        portfolios={userPortfolios || []}
       />
     </CommonContainer>
   );

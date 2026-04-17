@@ -22,6 +22,7 @@ export const useUpdatePortfolioStockAction = () => {
             request: UpdatePortfolioStockActionRequest;
             isGlobal?: boolean;
             isSystemWide?: boolean;
+            stock?: any; // Full stock object for optimistic watchlist updates
         }) => {
             if (isSystemWide) {
                 return updateSystemWideStockAction(apiClient, stockId, request) as Promise<any>;
@@ -31,16 +32,18 @@ export const useUpdatePortfolioStockAction = () => {
             }
             return updatePortfolioStockAction(apiClient, portfolioId, stockId, request) as Promise<any>;
         },
-        onMutate: async ({ portfolioId, stockId, request }) => {
+        onMutate: async ({ portfolioId, stockId, request, stock }) => {
             // Cancel any outgoing refetches (so they don't overwrite our optimistic update)
             await queryClient.cancelQueries({ queryKey: ['portfolio', 'stocks-details', 'infinite'] });
             await queryClient.cancelQueries({ queryKey: ['user', 'stocks-details', 'infinite'] });
             await queryClient.cancelQueries({ queryKey: ['global-watchlist'] });
+            await queryClient.cancelQueries({ queryKey: ['portfolio', 'summary'] });
+            await queryClient.cancelQueries({ queryKey: ['portfolio', 'market-summary'] });
 
             // Snapshot the previous values
             // 1. Portfolio-specific
             const previousPortfolioStocks = queryClient.getQueryData(['portfolio', 'stocks-details', 'infinite', portfolioId]);
-            
+
             // 2. Market View (all possible country caches)
             const previousUserStocks = queryClient.getQueriesData({ queryKey: ['user', 'stocks-details', 'infinite'] });
 
@@ -68,16 +71,24 @@ export const useUpdatePortfolioStockAction = () => {
 
             // Optimistically update global watchlist
             queryClient.setQueriesData({ queryKey: ['global-watchlist'] }, (old: any) => {
-                if (!old) return old;
-                // Global watchlist is currently a flat array
-                if (Array.isArray(old)) {
-                    if (request.action === 'Delete') {
-                        return old.filter((stock: any) => stock.stock_id !== stockId);
+                // If the action is to bookmark (Active), add to the list if not present
+                if (request.action === 'Active') {
+                    if (!old) return stock ? [stock] : [];
+                    if (Array.isArray(old)) {
+                        const exists = old.some((s: any) => s.stock_id === stockId);
+                        if (!exists && stock) {
+                            return [{ ...stock, action: 'Active' }, ...old];
+                        }
+                        return old.map((s: any) => s.stock_id === stockId ? { ...s, action: 'Active' } : s);
                     }
-                    return old.map((stock: any) =>
-                        stock.stock_id === stockId ? { ...stock, action: request.action } : stock
-                    );
                 }
+
+                // If the action is to un-bookmark (Inactive) or Delete, remove from the list
+                if (request.action === 'Inactive' || request.action === 'Delete') {
+                    if (!old || !Array.isArray(old)) return old;
+                    return old.filter((s: any) => s.stock_id !== stockId);
+                }
+
                 return old;
             });
 
@@ -111,13 +122,16 @@ export const useUpdatePortfolioStockAction = () => {
             queryClient.invalidateQueries({
                 queryKey: ['global-watchlist'],
             });
-            
-            // Summaries might need refresh too
+
             queryClient.invalidateQueries({
                 queryKey: ['portfolio', 'summary'],
             });
             queryClient.invalidateQueries({
                 queryKey: ['portfolio', 'market-summary'],
+            });
+            // Also invalidate active markets so tabs accurately reflect remaining countries
+            queryClient.invalidateQueries({
+                queryKey: ['portfolio', 'active-markets'],
             });
         },
     });

@@ -14,6 +14,7 @@ import DeletePortfolio from './DeletePortfolio';
 import { UserPortfolio } from '@ef-workspace/shared-utility';
 import ListOfUsers from './ListOfUsers';
 import { useAdminDeleteUser } from '../../api-hooks/users';
+import Export from './Export';
 
 const ProfileSettings = () => {
     const styles = useProfileSettingsStyles();
@@ -150,9 +151,10 @@ const ProfileSettings = () => {
                         <Typography variant="h5" sx={styles.pageTitle}>Settings</Typography>
                         <Typography variant="body2" sx={styles.pageSubtitle}>Manage your profile and security preferences</Typography>
                     </Box>
+                    <Export />
                     <Button
                         variant="outlined"
-                        sx={styles.saveButton}
+                        sx={{ ...styles.saveButton, marginLeft: '12px' }}
                         onClick={handleDropdownClick}
                         endIcon={<Icon path={mdiChevronDown} size={0.8} />}
                     >

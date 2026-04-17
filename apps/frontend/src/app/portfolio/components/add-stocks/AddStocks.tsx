@@ -24,13 +24,14 @@ import { useTriggerIngestion } from '../../../../api-hooks/portfolio/useTriggerI
 import { useCheckStocksExist } from '../../../../api-hooks/portfolio/useCheckStocksExist';
 import { useUserMarkets } from '../../../../api-hooks/users/useUserMarkets';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
+import { IngestionTriggerResponse } from '@ef-workspace/shared-utility';
 import { parseTickersFromCsv } from '../../../../utils/csv-parser';
 
 interface AddStocksProps {
     open: boolean;
     onClose: () => void;
     onAdd: (stocks: string[], portfolioId: number, name: string) => void;
-    onIngestionTriggered?: (jobId: number) => void;
+    onIngestionTriggered?: (response: IngestionTriggerResponse) => void;
 }
 
 const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProps) => {
@@ -184,7 +185,7 @@ const AddStocks = ({ open, onClose, onAdd, onIngestionTriggered }: AddStocksProp
                         requested_by: userProfile?.email || '',
                         portfolio_id: selectedPortfolioId
                     });
-                    onIngestionTriggered?.(result.job_id);
+                    onIngestionTriggered?.(result);
                 } catch (e) {
                     console.error('Failed to trigger ingestion', e);
                 }

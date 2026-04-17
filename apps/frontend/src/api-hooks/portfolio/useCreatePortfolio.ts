@@ -20,13 +20,11 @@ export const useCreatePortfolio = () => {
         },
         onSuccess: () => {
             // Invalidate the user portfolios query to refetch updated data
-            queryClient.invalidateQueries({
-                queryKey: ['user-portfolios'],
-            });
+            queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
             // Invalidate all portfolio-related queries (summary, details, sector allocation, etc)
-            queryClient.invalidateQueries({
-                queryKey: ['portfolio'],
-            });
+            queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+            queryClient.invalidateQueries({ queryKey: ['user'] });
+            queryClient.invalidateQueries({ queryKey: ['global-watchlist'] });
         },
     });
 };

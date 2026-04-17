@@ -6,10 +6,12 @@ import {
   Put,
   Delete,
   Body,
+  DefaultValuePipe,
   ParseIntPipe,
   Query,
   Request,
   UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PortfolioService } from './portfolio.service';
 import {
@@ -40,6 +42,7 @@ import {
   type IngestionTriggerRequest,
   type IngestionTriggerResponse,
   type IngestionStatusResponse,
+  type StockIngestionJobProgress,
 } from '@ef-workspace/shared-utility';
 
 import { LogMethod } from '../../common/logger';
@@ -380,6 +383,17 @@ export class PortfolioController {
     );
   }
 
+  @Delete('stocks-system-wide/:stockId')
+  async deleteSystemWideStock(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Request() req: any
+  ): Promise<{ success: boolean; count: number }> {
+    if (req.user?.role !== 'admin') {
+      throw new ForbiddenException('Only administrators can perform system-wide deletions');
+    }
+    return this.portfolioService.deleteStockSystemWide(stockId);
+  }
+
   @Post('check-existence')
   async checkTickersExist(
     @Body('tickers') tickers: string[]
@@ -392,5 +406,25 @@ export class PortfolioController {
     @Param('jobId', ParseIntPipe) jobId: number
   ): Promise<IngestionStatusResponse> {
     return this.portfolioService.getExternalIngestionStatus(jobId);
+  }
+
+  @Get('ingest/jobs')
+  async getStockIngestionJobs(
+    @Request() req: any,
+    @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit: number
+  ): Promise<StockIngestionJobProgress[]> {
+    const userEmail = req.user?.email;
+
+    if (!userEmail) {
+      throw new UnauthorizedException('User email not found in request');
+    }
+
+    return this.portfolioService.getStockIngestionJobs(userEmail, limit);
+  }
+
+  @Delete('cache/flush')
+  async flushCache(): Promise<{ success: boolean }> {
+    this.portfolioService.flushCache();
+    return { success: true };
   }
 }

@@ -32,7 +32,7 @@ const DeleteStock = ({ open, onClose, onDelete, isLoading, stockTicker, portfoli
                         Are you sure?
                     </Typography>
                     <Typography sx={styles.sectionSubtitle}>
-                        You want to remove the stock {stockTicker ? <strong>{stockTicker}</strong> : ''} system-wide. This will remove it from all portfolios for all users. Once removed, it will need to be added manually to the stock list again.
+                        You want to remove the stock {stockTicker ? <strong>{stockTicker}</strong> : ''} from the list.
                     </Typography>
                 </Box>
 

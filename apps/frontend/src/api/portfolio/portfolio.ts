@@ -26,8 +26,7 @@ import {
   TickerSearch,
   IngestionTriggerRequest,
   IngestionTriggerResponse,
-  IngestionStatusResponse,
-  PaginatedResponse,
+  StockIngestionJobProgress,
 } from '@ef-workspace/shared-utility';
 
 export const createPortfolio = async (
@@ -43,7 +42,10 @@ export const updatePortfolio = async (
   id: number,
   request: UpdatePortfolioRequest
 ): Promise<any> => {
-  const response = await apiClient.put(`/portfolio/edit-portfolio/${id}`, request);
+  const response = await apiClient.put(
+    `/portfolio/edit-portfolio/${id}`,
+    request
+  );
   return response.data;
 };
 
@@ -61,9 +63,12 @@ export const getGlobalWatchlist = async (
   userId: number,
   country?: string
 ): Promise<PortfolioStocksDetails[]> => {
-  const response = await apiClient.get<PortfolioStocksDetails[]>(`/portfolio/global-watchlist/${userId}`, {
-    params: { country },
-  });
+  const response = await apiClient.get<PortfolioStocksDetails[]>(
+    `/portfolio/global-watchlist/${userId}`,
+    {
+      params: { country },
+    }
+  );
   return response.data;
 };
 
@@ -71,7 +76,9 @@ export const getUserPortfolios = async (
   apiClient: AxiosInstance,
   userId: number
 ): Promise<UserPortfolio[]> => {
-  const response = await apiClient.get<UserPortfolio[]>(`/portfolio/user/${userId}`);
+  const response = await apiClient.get<UserPortfolio[]>(
+    `/portfolio/user/${userId}`
+  );
   return response.data;
 };
 
@@ -79,7 +86,9 @@ export const getActiveMarkets = async (
   apiClient: AxiosInstance,
   userId: number
 ): Promise<string[]> => {
-  const response = await apiClient.get<string[]>(`/portfolio/active-markets/${userId}`);
+  const response = await apiClient.get<string[]>(
+    `/portfolio/active-markets/${userId}`
+  );
   return response.data;
 };
 
@@ -196,8 +205,8 @@ export const getPortfolioStocksDetails = async (
   portfolioId: number,
   limit?: number,
   offset?: number
-): Promise<PaginatedResponse<PortfolioStocksDetails>> => {
-  const response = await apiClient.get<PaginatedResponse<PortfolioStocksDetails>>(
+): Promise<any> => {
+  const response = await apiClient.get<any>(
     `/portfolio/stocks-details/${portfolioId}`,
     { params: { limit, offset } }
   );
@@ -209,11 +218,10 @@ export const getUserStocksDetails = async (
   country?: string,
   limit?: number,
   offset?: number
-): Promise<PaginatedResponse<PortfolioStocksDetails>> => {
-  const response = await apiClient.get<PaginatedResponse<PortfolioStocksDetails>>(
-    '/portfolio/user-stocks-details',
-    { params: { country, limit, offset } }
-  );
+): Promise<any> => {
+  const response = await apiClient.get<any>('/portfolio/user-stocks-details', {
+    params: { country, limit, offset },
+  });
   return response.data;
 };
 
@@ -357,15 +365,28 @@ export const updateSystemWideStockAction = async (
   return response.data;
 };
 
+export const deleteSystemWideStock = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<{ success: boolean; count: number }> => {
+  const response = await apiClient.delete<{ success: boolean; count: number }>(
+    `/portfolio/stocks-system-wide/${stockId}`
+  );
+  return response.data;
+};
+
 export const getTickerSearch = async (
   apiClient: AxiosInstance,
   query = '',
   limit = 400,
   offset = 0
 ): Promise<TickerSearch[]> => {
-  const response = await apiClient.get<TickerSearch[]>('/portfolio/ticker-search', {
-    params: { q: query, limit, offset },
-  });
+  const response = await apiClient.get<TickerSearch[]>(
+    '/portfolio/ticker-search',
+    {
+      params: { q: query, limit, offset },
+    }
+  );
   return response.data;
 };
 
@@ -373,9 +394,10 @@ export const deletePortfolio = async (
   apiClient: AxiosInstance,
   id: number
 ): Promise<{ success: boolean; portfolio_id: number }> => {
-  const response = await apiClient.delete<{ success: boolean; portfolio_id: number }>(
-    `/portfolio/${id}`
-  );
+  const response = await apiClient.delete<{
+    success: boolean;
+    portfolio_id: number;
+  }>(`/portfolio/${id}`);
   return response.data;
 };
 
@@ -416,12 +438,15 @@ export const triggerIngestion = async (
   return response.data;
 };
 
-export const getIngestionStatus = async (
+export const getStockIngestionJobs = async (
   apiClient: AxiosInstance,
-  jobId: number
-): Promise<IngestionStatusResponse> => {
-  const response = await apiClient.get<IngestionStatusResponse>(
-    `/portfolio/ingest/status/${jobId}`
+  limit = 50
+): Promise<StockIngestionJobProgress[]> => {
+  const response = await apiClient.get<StockIngestionJobProgress[]>(
+    '/portfolio/ingest/jobs',
+    {
+      params: { limit },
+    }
   );
   return response.data;
 };
@@ -433,6 +458,15 @@ export const checkTickersExist = async (
   const response = await apiClient.post<Record<string, boolean>>(
     '/portfolio/check-existence',
     { tickers }
+  );
+  return response.data;
+};
+
+export const flushPortfolioCache = async (
+  apiClient: AxiosInstance
+): Promise<{ success: boolean }> => {
+  const response = await apiClient.delete<{ success: boolean }>(
+    '/portfolio/cache/flush'
   );
   return response.data;
 };

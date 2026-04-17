@@ -57,6 +57,19 @@ export const useSectionHeaderComponentStyles = () => {
         backgroundColor: alpha(themeColors.lightBlue, 0.2),
       },
     },
+    ingestionJobsButton: {
+      border: `1px solid ${alpha(themeColors.white, 0.15)}`,
+      color: themeColors.white,
+      ...commonStyles.borderRadius(1),
+      ...commonStyles.paddingX(2),
+      ...commonStyles.paddingY(0.75),
+      textTransform: 'none' as const,
+      fontSize: '0.875rem',
+      backgroundColor: alpha(themeColors.white, 0.04),
+      '&:hover': {
+        backgroundColor: alpha(themeColors.white, 0.08),
+      },
+    },
   };
 };
 

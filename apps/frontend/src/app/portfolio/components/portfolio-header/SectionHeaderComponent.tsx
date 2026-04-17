@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Button, Stack, Box, Typography } from '@mui/material';
+import { IngestionTriggerResponse } from '@ef-workspace/shared-utility';
 import Icon from '@mdi/react';
+import { mdiViewListOutline } from '@mdi/js';
 import { ComponentIcons } from '../../utils/constants';
 import { CurrencyDropdown } from '../currency-dropdown';
 import { LastTimeIndicator } from '../lasttime-indicator';
@@ -15,7 +17,8 @@ interface SectionHeaderComponentProps {
   selectedCountry?: string;
   onSelectCountry?: (country: string) => void;
   lastUpdated?: string;
-  onIngestionTriggered?: (jobId: number) => void;
+  onIngestionTriggered?: (response: IngestionTriggerResponse) => void;
+  onOpenIngestionJobs?: () => void;
 }
 
 const SectionHeaderComponent = ({
@@ -26,6 +29,7 @@ const SectionHeaderComponent = ({
   onSelectCountry,
   lastUpdated,
   onIngestionTriggered,
+  onOpenIngestionJobs,
 }: SectionHeaderComponentProps) => {
   const [modalOpen, setModalOpen] = useState(false);
   const styles = useSectionHeaderComponentStyles();
@@ -58,6 +62,13 @@ const SectionHeaderComponent = ({
         <LastTimeIndicator lastUpdated={lastUpdated} />
 
         <Button
+          startIcon={<Icon path={mdiViewListOutline} size={0.9} />}
+          sx={styles.ingestionJobsButton}
+          onClick={onOpenIngestionJobs}
+        >
+          Ingestion Jobs
+        </Button>
+        <Button
           startIcon={<Icon path={ComponentIcons.PLUS} size={1} />}
           sx={styles.newPortfolioButton}
           onClick={handleOpenModal}
@@ -67,9 +78,9 @@ const SectionHeaderComponent = ({
         <CurrencyDropdown />
       </Stack>
       {modalOpen && (
-        <NewPortfolioModal 
-          open={modalOpen} 
-          onClose={handleCloseModal} 
+        <NewPortfolioModal
+          open={modalOpen}
+          onClose={handleCloseModal}
           onIngestionTriggered={onIngestionTriggered}
         />
       )}
