@@ -24,7 +24,7 @@ const InsightsPage = () => {
   // Get stockId from ticker in URL (or default to first stock)
   const { stockId, ticker, stockData } = useStockFromTicker();
 
-  const [globalTimeframe, setGlobalTimeframe] = useState<Timeframe>('1m');
+  const [globalTimeframe, setGlobalTimeframe] = useState<Timeframe>('2m');
 
   return (
     <Box sx={styles.pageContainer}>

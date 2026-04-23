@@ -16,10 +16,11 @@ const Summary = lazy(() => import('./components/summary/Summary'));
 const TransriptsPage = () => {
   const styles = useTransriptsPageStyles();
   // Use central stock resolution
-  const { ticker, stockId, stockData: stockDetails, isLoading: isStockLoading } = useStockFromTicker();
+  const { ticker, providerTicker, stockId, stockData: stockDetails, isLoading: isStockLoading } = useStockFromTicker();
+  const effectiveTicker = providerTicker || ticker;
 
   const { data: transcriptsData, isLoading: isTranscriptsLoading } =
-    useTranscripts(ticker || '', true, stockId);
+    useTranscripts(effectiveTicker || '', true, stockId);
 
   const [selectedGroup, setSelectedGroup] =
     useState<QuarterlyReportGroup | null>(null);
@@ -27,13 +28,13 @@ const TransriptsPage = () => {
   // Reset selection when ticker changes
   useEffect(() => {
     setSelectedGroup(null);
-  }, [ticker]);
+  }, [effectiveTicker]);
 
   const groups: QuarterlyReportGroup[] = useMemo(() => {
-    if (!transcriptsData || transcriptsData.length === 0 || !ticker) return [];
+    if (!transcriptsData || transcriptsData.length === 0 || !effectiveTicker) return [];
 
     // Filter by ticker to be absolutely sure we don't show stale data
-    const filteredData = transcriptsData.filter((t) => t.ticker === ticker);
+    const filteredData = transcriptsData.filter((t) => t.ticker === effectiveTicker);
     if (filteredData.length === 0) return [];
 
     const groupedMap: { [key: string]: QuarterlyReportGroup } = {};
@@ -90,7 +91,7 @@ const TransriptsPage = () => {
       // Then by quarter desc (assuming Q4 > Q3 > Q2 > Q1)
       return b.quarter.localeCompare(a.quarter);
     });
-  }, [transcriptsData, stockDetails, ticker]);
+  }, [transcriptsData, stockDetails, effectiveTicker]);
 
   useEffect(() => {
     if (groups.length > 0 && !selectedGroup) {
@@ -111,7 +112,7 @@ const TransriptsPage = () => {
       <CommonContainer>
         <Box sx={styles.contentContainer}>
           <Box sx={{ position: 'relative', zIndex: 100 }}>
-            <TranscriptHeader />
+            <TranscriptHeader stockDetails={stockDetails as any} />
           </Box>
           <Box sx={styles.mainContent}>
             <Suspense fallback={<LoadingFallbackComponents />}>

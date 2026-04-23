@@ -61,7 +61,7 @@ export class PortfolioController {
   @Get('active-markets/:userId')
   async getActiveMarkets(
     @Param('userId', ParseIntPipe) userId: number
-  ): Promise<string[]> {
+  ): Promise<any[]> {
     return this.portfolioService.getActiveMarkets(userId);
   }
 
@@ -116,9 +116,47 @@ export class PortfolioController {
     @Param('portfolioId') portfolioId: number,
     @Request() req: any,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
+    @Query('action') action?: string,
+    @Query('include_sentiment_reasons') includeSentimentReasons?: string
   ): Promise<any> {
-    return this.portfolioService.getPortfolioStocksDetails(portfolioId, req.user?.sub, limit, offset);
+    const includeSr = includeSentimentReasons !== 'false';
+    return this.portfolioService.getPortfolioStocksDetails(
+      portfolioId,
+      req.user?.sub,
+      limit,
+      offset,
+      action,
+      includeSr
+    );
+  }
+
+  @Get('holdings-identifiers/:portfolioId')
+  async getPortfolioHoldingsIdentifiers(
+    @Param('portfolioId', ParseIntPipe) portfolioId: number,
+    @Request() req: any
+  ): Promise<{ ticker: string; canonical_ticker: string | null }[]> {
+    if (!req.user?.sub) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.portfolioService.getPortfolioHoldingsIdentifiers(
+      portfolioId,
+      Number(req.user.sub)
+    );
+  }
+
+  @Get('deleted-holdings-identifiers/:portfolioId')
+  async getPortfolioSoftDeletedHoldingsIdentifiers(
+    @Param('portfolioId', ParseIntPipe) portfolioId: number,
+    @Request() req: any
+  ): Promise<{ ticker: string; canonical_ticker: string | null }[]> {
+    if (!req.user?.sub) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return this.portfolioService.getPortfolioSoftDeletedHoldingsIdentifiers(
+      portfolioId,
+      Number(req.user.sub)
+    );
   }
 
   @Get('user-stocks-details')
@@ -127,9 +165,19 @@ export class PortfolioController {
     @Request() req: any,
     @Query('country') country?: string,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
+    @Query('action') action?: string,
+    @Query('include_sentiment_reasons') includeSentimentReasons?: string
   ): Promise<any> {
-    return this.portfolioService.getUserStocksDetails(req.user?.sub, country, limit, offset);
+    const includeSr = includeSentimentReasons !== 'false';
+    return this.portfolioService.getUserStocksDetails(
+      req.user?.sub,
+      country,
+      limit,
+      offset,
+      action,
+      includeSr
+    );
   }
 
   @Get('user-news')
@@ -272,23 +320,45 @@ export class PortfolioController {
     @Body() createRequest: CreatePortfolioRequest,
     @Request() req: any
   ): Promise<any> {
-    return this.portfolioService.createPortfolio(req.user.sub, createRequest.name, createRequest.tickers);
+    return this.portfolioService.createPortfolio(
+      req.user.sub,
+      createRequest.name,
+      req.user?.email,
+      createRequest.tickers,
+      createRequest.catalog_ids,
+      createRequest.canonical_tickers
+    );
   }
 
   @Put('edit-portfolio/:id')
   async updatePortfolio(
     @Param('id', ParseIntPipe) id: number,
-    @Body() updateRequest: UpdatePortfolioRequest
+    @Body() updateRequest: UpdatePortfolioRequest,
+    @Request() req: any
   ): Promise<any> {
-    return this.portfolioService.updatePortfolio(id, updateRequest.name, updateRequest.tickers);
+    return this.portfolioService.updatePortfolio(
+      id,
+      updateRequest.name,
+      req.user?.email,
+      updateRequest.tickers,
+      updateRequest.catalog_ids,
+      updateRequest.canonical_tickers
+    );
   }
 
   @Post('add-stocks/:id')
   async addStocksToPortfolio(
     @Param('id', ParseIntPipe) id: number,
-    @Body() addRequest: { tickers: string[] }
+    @Body() addRequest: { tickers: string[]; catalog_ids?: string[]; canonical_tickers?: string[] },
+    @Request() req: any
   ): Promise<any> {
-    return this.portfolioService.addStocksToPortfolio(id, addRequest.tickers);
+    return this.portfolioService.addStocksToPortfolio(
+      id,
+      addRequest.tickers,
+      req.user?.email,
+      addRequest.catalog_ids,
+      addRequest.canonical_tickers
+    );
   }
 
   @Delete(':id')
@@ -379,7 +449,9 @@ export class PortfolioController {
     return this.portfolioService.triggerExternalIngestion(
       body.tickers,
       userEmail,
-      body.portfolio_id
+      body.portfolio_id,
+      body.catalog_ids,
+      body.canonical_tickers
     );
   }
 

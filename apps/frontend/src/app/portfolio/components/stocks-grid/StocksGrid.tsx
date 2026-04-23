@@ -1,5 +1,18 @@
-import { useState, useRef, lazy, Suspense, useMemo, useEffect } from 'react';
-import { ColDef, ICellRendererParams } from 'ag-grid-community';
+import {
+  useState,
+  useRef,
+  lazy,
+  Suspense,
+  useMemo,
+  useEffect,
+  useCallback,
+} from 'react';
+import {
+  ColDef,
+  ICellRendererParams,
+  IDatasource,
+  IGetRowsParams,
+} from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useNavigate } from 'react-router';
 import { themeColors } from '../../../../theme/palette';
@@ -8,10 +21,7 @@ import { formatCurrency } from '../../../../utils';
 import { CellRenderer } from './';
 import EditableQuantityCell from './EditableQuantityCell';
 import FilterStocks from './FilterStocks';
-import {
-  SectionHeader,
-  LoadingFallbackComponents,
-} from '../../../../components';
+import { LoadingFallbackComponents } from '../../../../components';
 import { CommonGrid } from '../../../../components/common-grid';
 import { Box, Button, Typography } from '@mui/material';
 import Icon from '@mdi/react';
@@ -21,8 +31,6 @@ import AddStocks from '../add-stocks/AddStocks';
 import DeleteStock from '../add-stocks/DeleteStock';
 import NewPortfolioModal from '../newportfolio-modal/NewPortfolioModal';
 import NoPortfolioModal from '../no-portfolio-modal/NoPortfolioModal';
-import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePortfolioStocksDetails';
-import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockAction';
 // import { useDeleteSystemWideStock } from '../../../../api-hooks/portfolio/useDeleteSystemWideStock';
 import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
@@ -32,9 +40,13 @@ import {
   IngestionTriggerResponse,
   PortfolioStocksDetails,
 } from '@ef-workspace/shared-utility';
+import { AddedStockSummary } from '../add-stocks/ExistingStockNtification';
 import { StockData, FilterOptions } from '../../utils/types';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
-import { getPortfolioStocksDetails, getUserStocksDetails } from '../../../../api/portfolio/portfolio';
+import {
+  getPortfolioStocksDetails,
+  getUserStocksDetails,
+} from '../../../../api/portfolio/portfolio';
 
 interface StocksGridProps {
   viewMode: 'market' | 'portfolio';
@@ -42,9 +54,47 @@ interface StocksGridProps {
   activePortfolioId?: number;
   data?: PortfolioStocksDetails[];
   title?: string;
-  onIngestionTriggered?: (response: IngestionTriggerResponse) => void;
+  onIngestionTriggered?: (
+    response: IngestionTriggerResponse,
+    existingMetadata?: AddedStockSummary[]
+  ) => void;
+  /** Increment (e.g. after ingestion cache flush) to purge infinite cache and refetch from API. */
+  gridRefreshToken?: number;
   isLoading?: boolean;
+  fetchNextPage?: (...args: any[]) => any;
+  hasNextPage?: boolean;
+  isFetchingNextPage?: boolean;
 }
+
+const portfolioStockUpdatedMs = (row: PortfolioStocksDetails): number => {
+  const raw = row.last_updated;
+  if (raw == null || raw === '') return 0;
+  const t = new Date(String(raw)).getTime();
+  return Number.isNaN(t) ? 0 : t;
+};
+
+/** Matches backend: priority desc, then portfolio_stocks.last_updated desc, then stock_id desc. */
+const sortStocksByPriorityThenLastUpdatedThenStockId = (
+  rows: PortfolioStocksDetails[]
+): PortfolioStocksDetails[] => {
+  return [...rows].sort((a, b) => {
+    const priorityA = a.priority ?? 0;
+    const priorityB = b.priority ?? 0;
+    if (priorityA !== priorityB) {
+      return priorityB - priorityA;
+    }
+
+    const ta = portfolioStockUpdatedMs(a);
+    const tb = portfolioStockUpdatedMs(b);
+    if (ta !== tb) {
+      return tb - ta;
+    }
+
+    const stockIdA = a.stock_id ?? 0;
+    const stockIdB = b.stock_id ?? 0;
+    return stockIdB - stockIdA;
+  });
+};
 
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
@@ -59,12 +109,9 @@ const CompanyCellRenderer = (
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation(); // Prevent row selection
-    if (params.data?.ticker) {
-      navigate(
-        `/stock-analysis/insights?ticker=${encodeURIComponent(
-          params.data.ticker
-        )}`
-      );
+    const ticker = params.data?.canonical_ticker || params.data?.ticker;
+    if (ticker) {
+      navigate(`/stock-analysis/insights?ticker=${encodeURIComponent(ticker)}`);
     }
   };
 
@@ -91,12 +138,23 @@ const getColumnDefs = (
 ): ColDef<PortfolioStocksDetails>[] => {
   const cols: ColDef<PortfolioStocksDetails>[] = [
     {
-      field: 'ticker',
+      field: 'canonical_ticker',
       headerName: 'Ticker',
       flex: 1,
       minWidth: 40,
       cellStyle: styles.tickerCell,
       headerStyle: styles.tickerHeader,
+      // Fallback to ticker if canonical is missing
+      valueGetter: (params) =>
+        params.data?.canonical_ticker || params.data?.ticker || '',
+    },
+    {
+      field: 'country_name_display',
+      headerName: 'Country',
+      flex: 1,
+      minWidth: 100,
+      cellStyle: styles.centeredCell,
+      headerStyle: styles.centeredHeader,
     },
     {
       field: 'company_name',
@@ -211,7 +269,15 @@ const getColumnDefs = (
   return cols;
 };
 
-const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propData, title, onIngestionTriggered, isLoading: propLoading }: StocksGridProps) => {
+const StocksGrid = ({
+  viewMode,
+  selectedCountry,
+  activePortfolioId,
+  data: propData,
+  title,
+  onIngestionTriggered,
+  gridRefreshToken = 0,
+}: StocksGridProps) => {
   const styles = useStocksGridStyles();
   const { data: profile } = useProfile();
 
@@ -222,48 +288,91 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
     sentiments: [],
     marketCaps: [],
   });
-  const [activeTab, setActiveTab] = useState<'country' | 'watchlist'>('country');
+  const [activeTab, setActiveTab] = useState<'country' | 'watchlist'>(
+    'country'
+  );
+
+  /** Watchlist tab is commented out in the UI; avoid leaving the grid on watchlist-only data. */
+  useEffect(() => {
+    if (activeTab === 'watchlist') {
+      setActiveTab('country');
+    }
+  }, [activeTab]);
   const [addStocksModalOpen, setAddStocksModalOpen] = useState(false);
   const [deleteStockModalOpen, setDeleteStockModalOpen] = useState(false);
-  const [stockToDelete, setStockToDelete] = useState<(PortfolioStocksDetails & { isGlobal?: boolean }) | null>(null);
+  const [stockToDelete, setStockToDelete] = useState<
+    (PortfolioStocksDetails & { isGlobal?: boolean }) | null
+  >(null);
   const [selectedRowsCount, setSelectedRowsCount] = useState(0);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
-  const [selectedStocks, setSelectedStocks] = useState<PortfolioStocksDetails[]>([]);
+  const [selectedStocks, setSelectedStocks] = useState<
+    PortfolioStocksDetails[]
+  >([]);
   const [noPortfolioModalOpen, setNoPortfolioModalOpen] = useState(false);
   const [newPortfolioModalOpen, setNewPortfolioModalOpen] = useState(false);
 
-  const { mutate: updateAction, isPending: isUpdatingAction } = useUpdatePortfolioStockAction();
+  const { mutate: updateAction, isPending: isUpdatingAction } =
+    useUpdatePortfolioStockAction();
   // const { mutate: deleteSystemWideStock, isPending: isDeletingStock } = useDeleteSystemWideStock();
   const { mutate: addStocksToPortfolioMutation } = useAddStocksToPortfolio();
 
   const isAdmin = profile?.role?.trim().toLowerCase() === 'admin';
 
+  /** Server + cache block size for infinite scroll (larger ⇒ fewer HTTP calls while scrolling). */
+  const INFINITE_BLOCK_SIZE = 50;
+  const [totalCount, setTotalCount] = useState(0);
+  /** Bumped to force a new infinite datasource instance so AG Grid refetches (e.g. after priority sort change). */
+  const [infiniteDsEpoch, setInfiniteDsEpoch] = useState(0);
+
+  /** In-memory cache for infinite row blocks (offset → rows). Speeds Next/Previous without extra API calls. */
+  const blockCacheRef = useRef(
+    new Map<number, { rows: PortfolioStocksDetails[]; total: number }>()
+  );
+  const prefetchInFlightRef = useRef(new Set<number>());
+  /** Latest portfolio/country/tab; used to discard stale async prefetches after navigation. */
+  const dataGridScopeRef = useRef('');
+  /** Incremented on cache clear so in-flight prefetches do not write after purge. */
+  const blockCacheEpochRef = useRef(0);
+
+  const clearBlockCache = useCallback(() => {
+    blockCacheEpochRef.current += 1;
+    blockCacheRef.current.clear();
+    prefetchInFlightRef.current.clear();
+  }, []);
+
+  /** Assigned after `refreshGridData` is defined; used by handlers declared above it. */
+  const refreshGridDataRef = useRef<() => void>(() => undefined);
+
+  dataGridScopeRef.current = `${viewMode}|${activePortfolioId ?? ''}|${
+    selectedCountry ?? ''
+  }|${activeTab}`;
+
+  const scrollGridToTop = useCallback(() => {
+    requestAnimationFrame(() => {
+      const api = gridRef.current?.api;
+      if (!api) return;
+      try {
+        api.ensureIndexVisible(0, 'top');
+      } catch {
+        /* empty grid */
+      }
+    });
+  }, []);
+
   const columnDefs = useMemo(
-    () => getColumnDefs(styles, CompanyCellRenderer, viewMode, activeTab, isAdmin),
+    () =>
+      getColumnDefs(styles, CompanyCellRenderer, viewMode, activeTab, isAdmin),
     [styles, viewMode, activeTab, isAdmin]
   );
 
-  // Fetch real data from API using infinite query
-  // Disable internal fetch if propData is provided
-  const portfolioInfiniteQuery = usePortfolioStocksDetails(activePortfolioId || 0, 500, {
-    enabled: !propData && viewMode === 'portfolio' && !!activePortfolioId
-  });
-
   // Fetch Global Watchlist for Market mode
-  const {
-    data: globalWatchlistData = [],
-    isLoading: isGlobalWatchlistLoading
-  } = useGlobalWatchlist(profile?.user_id || 0, selectedCountry, {
-    enabled: viewMode === 'market' && activeTab === 'watchlist',
-  });
-
-  // Determine which loading states to use
-  const isWatchlistLoading =
-    viewMode === 'market' &&
-    activeTab === 'watchlist' &&
-    isGlobalWatchlistLoading;
-  const isLoading =
-    propLoading || (!propData && portfolioInfiniteQuery.isLoading) || isWatchlistLoading;
+  const { data: globalWatchlistData = [] } = useGlobalWatchlist(
+    profile?.user_id || 0,
+    selectedCountry,
+    {
+      enabled: viewMode === 'market' && activeTab === 'watchlist',
+    }
+  );
 
   // Helper function to convert sentiment_score to sentiment category
   const getSentimentCategory = (
@@ -294,99 +403,31 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
     return 'Neutral';
   };
 
-  // Map the infinite query data to a single flat array for helper calculations (deduplication, unique sectors etc.)
-  const apiData = useMemo(() => {
-    return (portfolioInfiniteQuery.data?.pages as any[])?.flatMap(page => page.data) || [];
-  }, [portfolioInfiniteQuery.data]);
-
-  // Deduplicate stocks by ticker and use API data directly
-  // Always sort by stock_id in ascending order
+  // Client-side data mode support (used only when rowData is provided via props).
   const baseStocksData = useMemo<PortfolioStocksDetails[]>(() => {
-    let data: PortfolioStocksDetails[] = [];
+    const data = propData ?? [];
+    return sortStocksByPriorityThenLastUpdatedThenStockId(data);
+  }, [propData]);
 
-    if (propData) {
-      data = propData; // Use prop data if provided
-    } else if (apiData && Array.isArray(apiData) && apiData.length > 0) {
-      // Deduplicate by stock_id - use a Map to keep only the first occurrence
-      const uniqueStocksMap = new Map<number, PortfolioStocksDetails>();
-      apiData.forEach((item) => {
-        const stockId = item.stock_id;
-        // Check for null or undefined explicitly, allowing 0
-        if (stockId != null && !uniqueStocksMap.has(stockId)) {
-          uniqueStocksMap.set(stockId, item);
-        }
-      });
-      data = Array.from(uniqueStocksMap.values());
-    }
-
-    // Sort by stock_id in ascending order
-    return data.sort((a, b) => {
-      const stockIdA = a.stock_id ?? 0;
-      const stockIdB = b.stock_id ?? 0;
-      return stockIdA - stockIdB;
-    });
-  }, [apiData, propData]);
-
-  // Extract all unique tickers for EOD data fetching
-  const allTickers = useMemo(() => {
-    return Array.from(new Set(baseStocksData.map(s => s.ticker || '').filter(Boolean)));
-  }, [baseStocksData]);
-
-  // Fetch EOD data for all tickers to get consistent "Day Change%" with StockInsightsLeftCard
-  const { data: eodDataMap = {} } = useHistoricalPriceEod(
-    allTickers,
-    7, // Fetch last 7 days to ensure we get the latest close
-    allTickers.length > 0
-  );
-
-  // Apply filters to stocks data and maintain stock_id ascending order
-  // Also merge in the latest EOD data for price change consistency
+  // Apply filters for client-side mode only.
   const stocksData = useMemo<PortfolioStocksDetails[]>(() => {
     if (!baseStocksData || baseStocksData.length === 0) {
       return [];
     }
 
-    // Merge EOD data into the base data
-    const mergedData = baseStocksData.map(stock => {
-      const ticker = stock.ticker;
-      if (!ticker || !eodDataMap[ticker] || eodDataMap[ticker].length === 0) {
-        return stock;
-      }
-
-      // Get latest EOD record
-      const eodRecords = eodDataMap[ticker];
-      const latestEod = [...eodRecords].sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-      )[0];
-
-      if (!latestEod || typeof latestEod.changePercent !== 'number') {
-        return stock;
-      }
-
-      // Override day_price_change_pct with EOD data if meaningful
-      // logic mirrors StockInsightsLeftCard: use EOD unless 0 and fallback is non-zero
-      const eodChangePct = latestEod.changePercent;
-      const fallbackChangePct = stock.day_price_change_pct || 0;
-
-      const displayChangePct = (eodChangePct !== 0 || fallbackChangePct === 0)
-        ? eodChangePct
-        : fallbackChangePct;
-
-      return {
-        ...stock,
-        day_price_change_pct: displayChangePct
-      };
-    });
-
     // Apply tab filtering
-    let tabFilteredData = mergedData;
+    let tabFilteredData = baseStocksData;
     if (activeTab === 'watchlist') {
       // If we are in market mode, we use globalWatchlistData (fetched from backend which now filters by 'Active')
       // However, we still filter here for consistency and for cases where data might stay in cache
       if (viewMode === 'market') {
-        tabFilteredData = globalWatchlistData.filter(stock => stock.action === 'Active');
+        tabFilteredData = globalWatchlistData.filter(
+          (stock) => stock.action === 'Active'
+        );
       } else {
-        tabFilteredData = mergedData.filter(stock => stock.action === 'Active');
+        tabFilteredData = baseStocksData.filter(
+          (stock) => stock.action === 'Active'
+        );
       }
     }
 
@@ -399,62 +440,37 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
     const filteredData = !hasActiveFilters
       ? tabFilteredData
       : tabFilteredData.filter((stock) => {
-        // Filter by sector
-        if (filters.sectors.length > 0) {
-          const stockSector = stock.sector;
-          if (!stockSector || !filters.sectors.includes(stockSector)) {
-            return false;
+          // Filter by sector
+          if (filters.sectors.length > 0) {
+            const stockSector = stock.sector;
+            if (!stockSector || !filters.sectors.includes(stockSector)) {
+              return false;
+            }
           }
-        }
 
-        // Filter by sentiment
-        if (filters.sentiments.length > 0) {
-          const sentimentCategory = getSentimentCategory(
-            stock.sentiment_score,
-            stock.sentiment_label || undefined
-          );
-          if (!filters.sentiments.includes(sentimentCategory)) {
-            return false;
+          // Filter by sentiment
+          if (filters.sentiments.length > 0) {
+            const sentimentCategory = getSentimentCategory(
+              stock.sentiment_score,
+              stock.sentiment_label || undefined
+            );
+            if (!filters.sentiments.includes(sentimentCategory)) {
+              return false;
+            }
           }
-        }
 
-        return true;
-      });
+          return true;
+        });
 
-    // Ensure filtered data is still sorted by priority (Descending) and stock_id (Ascending)
-    const sortedDetails = [...filteredData].sort((a, b) => {
-      // Primary Sort: Priority (3: High, 2: Medium, 1: Low, 0: Neutral) - Descending
-      const priorityA = a.priority ?? 0;
-      const priorityB = b.priority ?? 0;
-      if (priorityA !== priorityB) {
-        return priorityB - priorityA;
-      }
-
-      // Secondary Sort: stock_id - Ascending
-      const stockIdA = a.stock_id ?? 0;
-      const stockIdB = b.stock_id ?? 0;
-      return stockIdA - stockIdB;
-    });
-
-    // Custom requirement: Swap positions of '0853.HK' (typically 1st) and '9618.HK' (typically 3rd)
-    const microportIndex = sortedDetails.findIndex((s) => s.ticker === '0853.HK');
-    const jdIndex = sortedDetails.findIndex((s) => s.ticker === '9618.HK');
-
-    if (microportIndex !== -1 && jdIndex !== -1) {
-      const temp = sortedDetails[microportIndex];
-      sortedDetails[microportIndex] = sortedDetails[jdIndex];
-      sortedDetails[jdIndex] = temp;
-    }
-
-    return sortedDetails;
-  }, [baseStocksData, filters, eodDataMap, activeTab]);
+    return sortStocksByPriorityThenLastUpdatedThenStockId(filteredData);
+  }, [baseStocksData, filters, activeTab, viewMode, globalWatchlistData]);
 
   // Extract available sectors from data
   const availableSectors = useMemo(() => {
     if (!baseStocksData) return [];
 
     const sectors = new Set<string>();
-    baseStocksData.forEach(stock => {
+    baseStocksData.forEach((stock) => {
       if (stock.sector) {
         sectors.add(stock.sector);
       }
@@ -484,14 +500,26 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
     setSelectedStocks([]);
   };
 
-  const handleAddStocks = (stocks: string[], portfolioId: number, name: string) => {
+  const handleAddStocks = (
+    stocks: string[],
+    portfolioId: number,
+    name: string,
+    catalog_ids?: string[],
+    canonical_tickers?: string[],
+    metadata?: AddedStockSummary[]
+  ) => {
     addStocksToPortfolioMutation(
-      { id: portfolioId, tickers: stocks },
+      { id: portfolioId, tickers: stocks, catalog_ids, canonical_tickers },
       {
-        onSuccess: () => {
+        onSuccess: (response: any) => {
           setAddStocksModalOpen(false);
-          // Invalidation handled in hook
-        }
+          // Refresh the grid so the newly added stock appears immediately
+          // (Ag-Grid Infinite Row Model bypasses React Query cache so we must force a refresh)
+          refreshGridDataRef.current();
+          if (onIngestionTriggered) {
+            onIngestionTriggered(response, metadata);
+          }
+        },
       }
     );
   };
@@ -508,37 +536,90 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
       stockId,
       request: { action: action as any },
       isGlobal,
-      stock
+      stock,
     });
   };
 
-  const handleDeleteStock = (stock: PortfolioStocksDetails, isGlobal?: boolean) => {
+  const handleDeleteStock = (
+    stock: PortfolioStocksDetails,
+    isGlobal?: boolean
+  ) => {
     setStockToDelete({ ...stock, isGlobal });
     setDeleteStockModalOpen(true);
   };
 
   const confirmDeleteStock = () => {
     if (stockToDelete && stockToDelete.stock_id) {
-      updateAction({
-        portfolioId: stockToDelete.portfolio_id || 0,
-        stockId: stockToDelete.stock_id,
-        request: { action: 'Delete' as any },
-        isSystemWide: true
-      }, {
-        onSuccess: () => {
-          setDeleteStockModalOpen(false);
-          // Refresh the grid to remove the deleted row immediately
-          if (gridRef.current?.api) {
-            gridRef.current.api.purgeInfiniteCache();
-            gridRef.current.api.refreshInfiniteCache();
-          }
+      updateAction(
+        {
+          portfolioId: stockToDelete.portfolio_id || 0,
+          stockId: stockToDelete.stock_id,
+          request: { action: 'Delete' as any },
+          isSystemWide: true,
+        },
+        {
+          onSuccess: () => {
+            setDeleteStockModalOpen(false);
+            refreshGridDataRef.current();
+          },
         }
-      });
+      );
     }
   };
 
   // Implementation of infinite row model datasource
   const dataSource = useMemo(() => {
+    const loadBlock = async (
+      offset: number
+    ): Promise<{
+      rows: PortfolioStocksDetails[];
+      total: number;
+      hasNextPage: boolean;
+    } | null> => {
+      if (viewMode === 'portfolio' && !activePortfolioId) {
+        return null;
+      }
+      if (viewMode === 'market' && !selectedCountry) {
+        return null;
+      }
+      const scopeAtFetch = dataGridScopeRef.current;
+      let result;
+      if (viewMode === 'portfolio') {
+        result = await getPortfolioStocksDetails(
+          apiClient,
+          activePortfolioId || 0,
+          profile?.user_id,
+          INFINITE_BLOCK_SIZE,
+          offset,
+          activeTab === 'watchlist' ? 'Active' : undefined,
+          false
+        );
+      } else {
+        result = await getUserStocksDetails(
+          apiClient,
+          selectedCountry,
+          profile?.user_id,
+          INFINITE_BLOCK_SIZE,
+          offset,
+          activeTab === 'watchlist' ? 'Active' : undefined,
+          true
+        );
+      }
+      if (dataGridScopeRef.current !== scopeAtFetch) {
+        return null;
+      }
+      if (!result?.data) {
+        return null;
+      }
+      const rows = sortStocksByPriorityThenLastUpdatedThenStockId(result.data);
+      const total = result.total || 0;
+      const hasNext =
+        typeof result.hasNextPage === 'boolean'
+          ? result.hasNextPage
+          : offset + INFINITE_BLOCK_SIZE < total;
+      return { rows, total, hasNextPage: hasNext };
+    };
+
     return {
       getRows: async (params: any) => {
         try {
@@ -546,120 +627,249 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
 
           // Determine which API to call based on view mode
           if (propData) {
-            const rows = propData.slice(startRow, params.endRow);
+            const sortedPropData =
+              sortStocksByPriorityThenLastUpdatedThenStockId(propData);
+            const rows = sortedPropData.slice(startRow, params.endRow);
             params.successCallback(rows, propData.length);
             return;
           }
 
-          const limit = 500;
-          const offset = startRow;
+          const offset = params.startRow;
 
-          let result;
-          if (viewMode === 'portfolio') {
-            result = await getPortfolioStocksDetails(apiClient, activePortfolioId || 0, limit, offset);
-          } else {
-            result = await getUserStocksDetails(apiClient, selectedCountry, limit, offset);
+          // During rapid portfolio/country switches, avoid sending invalid requests.
+          if (viewMode === 'portfolio' && !activePortfolioId) {
+            params.successCallback([], 0);
+            return;
+          }
+          if (viewMode === 'market' && !selectedCountry) {
+            params.successCallback([], 0);
+            return;
           }
 
-          if (result && result.data) {
-            params.successCallback(result.data, result.total);
+          const cached = blockCacheRef.current.get(offset);
+          if (cached) {
+            if (gridRef.current?.api) {
+              gridRef.current.api.hideOverlay();
+            }
+            setTotalCount((prev) =>
+              prev !== cached.total ? cached.total : prev
+            );
+            params.successCallback(cached.rows, cached.total);
+            return;
+          }
+
+          if (startRow === 0 && gridRef.current?.api) {
+            gridRef.current.api.showLoadingOverlay();
+          }
+
+          const scopeAtRow = dataGridScopeRef.current;
+          const block = await loadBlock(offset);
+
+          if (gridRef.current?.api) {
+            gridRef.current.api.hideOverlay();
+          }
+
+          if (block) {
+            blockCacheRef.current.set(offset, {
+              rows: block.rows,
+              total: block.total,
+            });
+            setTotalCount((prev) =>
+              prev !== block.total ? block.total : prev
+            );
+            params.successCallback(block.rows, block.total);
+
+            const schedulePrefetchFrom = (fromOffset: number) => {
+              if (
+                !block.hasNextPage ||
+                fromOffset >= block.total ||
+                blockCacheRef.current.has(fromOffset) ||
+                prefetchInFlightRef.current.has(fromOffset)
+              ) {
+                return;
+              }
+              const prefetchEpoch = blockCacheEpochRef.current;
+              prefetchInFlightRef.current.add(fromOffset);
+              void (async () => {
+                try {
+                  let o = fromOffset;
+                  let depth = 0;
+                  const maxChain = 40;
+                  while (
+                    depth < maxChain &&
+                    dataGridScopeRef.current === scopeAtRow &&
+                    prefetchEpoch === blockCacheEpochRef.current &&
+                    o < block.total
+                  ) {
+                    if (blockCacheRef.current.has(o)) {
+                      o += INFINITE_BLOCK_SIZE;
+                      depth += 1;
+                      continue;
+                    }
+                    const nextBlock = await loadBlock(o);
+                    if (
+                      !nextBlock ||
+                      dataGridScopeRef.current !== scopeAtRow ||
+                      prefetchEpoch !== blockCacheEpochRef.current
+                    ) {
+                      break;
+                    }
+                    blockCacheRef.current.set(o, {
+                      rows: nextBlock.rows,
+                      total: nextBlock.total,
+                    });
+                    if (!nextBlock.hasNextPage) {
+                      break;
+                    }
+                    o += INFINITE_BLOCK_SIZE;
+                    depth += 1;
+                  }
+                } finally {
+                  prefetchInFlightRef.current.delete(fromOffset);
+                }
+              })();
+            };
+
+            schedulePrefetchFrom(offset + INFINITE_BLOCK_SIZE);
           } else {
             params.failCallback();
           }
         } catch (e) {
-          console.error("Grid data fetch failed:", e);
+          console.error('Grid data fetch failed:', e);
+          if (gridRef.current?.api) {
+            gridRef.current.api.hideOverlay();
+          }
           params.failCallback();
         }
-      }
+      },
     };
-  }, [propData, viewMode, profile?.user_id, selectedCountry]);
+  }, [
+    propData,
+    viewMode,
+    profile?.user_id,
+    selectedCountry,
+    activePortfolioId,
+    apiClient,
+    activeTab,
+  ]);
 
-  // Clear grid selections and refresh when filters are reset
-  useEffect(() => {
-    const hasActiveFilters =
-      filters.sectors.length > 0 ||
-      filters.sentiments.length > 0 ||
-      filters.marketCaps.length > 0;
+  const gridInfiniteDatasource = useMemo(() => {
+    void infiniteDsEpoch;
+    return {
+      getRows: (params: IGetRowsParams) => dataSource.getRows(params),
+    } as IDatasource;
+  }, [dataSource, infiniteDsEpoch]);
 
-    // If filters are cleared (reset), clear grid selections and scroll to top
-    if (!hasActiveFilters && gridRef.current?.api) {
-      gridRef.current.api.deselectAll();
-      // gridRef.current.api.ensureIndexVisible(0, 'top'); // Not applicable for infinite model easily
+  /** Full reload of infinite rows (new sort order from API). New datasource identity + purge. */
+  const refreshGridData = useCallback(() => {
+    clearBlockCache();
+    if (propData) {
+      scrollGridToTop();
+      return;
     }
-  }, [filters]);
+    const api = gridRef.current?.api;
+    if (api) {
+      api.purgeInfiniteCache();
+    }
+    setInfiniteDsEpoch((n) => n + 1);
+    scrollGridToTop();
+  }, [clearBlockCache, propData, scrollGridToTop]);
 
-  if (isLoading) {
-    return (
-      <CardLayout variant="grey" sx={styles.cardLayout}>
-        <Box sx={styles.headerContainer}>
-          <SectionHeader title={title || "Stocks"} innerHeader />
-        </Box>
-        <Box sx={styles.loadingContainer}>
-          <LoadingFallbackComponents />
-        </Box>
-      </CardLayout>
-    );
-  }
+  refreshGridDataRef.current = refreshGridData;
 
-  if (portfolioInfiniteQuery.error) {
-    return (
-      <CardLayout variant="grey" sx={styles.cardLayout}>
-        <Box sx={styles.headerContainer}>
-          <SectionHeader title={title || "Stocks"} innerHeader />
-        </Box>
-        <Box sx={styles.errorContainer}>
-          <Typography variant="body2" color="error">
-            Failed to load stocks data
-          </Typography>
-        </Box>
-      </CardLayout>
-    );
-  }
+  // Trigger loading overlay immediately when market or portfolio changes to prevent blank screen
+  useEffect(() => {
+    if (gridRef.current?.api && !propData) {
+      gridRef.current.api.showLoadingOverlay();
+    }
+  }, [selectedCountry, activePortfolioId, viewMode, propData]);
+
+  // Reset infinite grid when filters, tab or data source changes
+  useEffect(() => {
+    if (propData) return;
+    refreshGridData();
+  }, [
+    selectedCountry,
+    activePortfolioId,
+    viewMode,
+    filters,
+    activeTab,
+    propData,
+    refreshGridData,
+  ]);
+
+  /** Infinite row model keeps its own block cache; React Query invalidation alone does not refetch the grid. */
+  useEffect(() => {
+    if (propData) return;
+    if (!gridRefreshToken) return;
+    refreshGridData();
+  }, [gridRefreshToken, propData, refreshGridData]);
 
   return (
     <CardLayout variant="grey" sx={styles.cardLayout}>
-      <Box sx={{ ...styles.headerContainer, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Box
+        sx={{
+          ...styles.headerContainer,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
         <Box sx={{ display: 'flex', gap: 3 }}>
           <Typography
             variant="h6"
             sx={{
               cursor: 'pointer',
-              color: activeTab === 'country' ? themeColors.lightBlue : themeColors.textSecondary,
+              color:
+                activeTab === 'country'
+                  ? themeColors.lightBlue
+                  : themeColors.textSecondary,
               position: 'relative',
-              '&::after': activeTab === 'country' ? {
-                content: '""',
-                position: 'absolute',
-                bottom: -8,
-                left: 0,
-                width: '100%',
-                height: 2,
-                backgroundColor: themeColors.lightBlue,
-              } : {},
+              '&::after':
+                activeTab === 'country'
+                  ? {
+                      content: '""',
+                      position: 'absolute',
+                      bottom: -8,
+                      left: 0,
+                      width: '100%',
+                      height: 2,
+                      backgroundColor: themeColors.lightBlue,
+                    }
+                  : {},
             }}
             onClick={() => setActiveTab('country')}
           >
-            {title || "Stocks"}
+            {title || 'Stocks'}
           </Typography>
+          {/* Watchlist Stocks tab — temporarily disabled
           <Typography
             variant="h6"
             sx={{
               cursor: 'pointer',
-              color: activeTab === 'watchlist' ? themeColors.lightBlue : themeColors.textSecondary,
+              color:
+                activeTab === 'watchlist'
+                  ? themeColors.lightBlue
+                  : themeColors.textSecondary,
               position: 'relative',
-              '&::after': activeTab === 'watchlist' ? {
-                content: '""',
-                position: 'absolute',
-                bottom: -8,
-                left: 0,
-                width: '100%',
-                height: 2,
-                backgroundColor: themeColors.lightBlue,
-              } : {},
+              '&::after':
+                activeTab === 'watchlist'
+                  ? {
+                      content: '""',
+                      position: 'absolute',
+                      bottom: -8,
+                      left: 0,
+                      width: '100%',
+                      height: 2,
+                      backgroundColor: themeColors.lightBlue,
+                    }
+                  : {},
             }}
             onClick={() => setActiveTab('watchlist')}
           >
             Watchlist Stocks
           </Typography>
+          */}
         </Box>
         <Box sx={styles.headerActions}>
           <Button
@@ -697,9 +907,12 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
       </Box>
       <CommonGrid
         ref={gridRef}
-        rowModelType={propData ? "clientSide" : "infinite"}
+        rowModelType={propData ? 'clientSide' : 'infinite'}
+        pagination={false}
+        cacheBlockSize={INFINITE_BLOCK_SIZE}
+        maxConcurrentDatasourceRequests={3}
         rowData={propData ? stocksData : undefined}
-        datasource={propData ? undefined : dataSource}
+        datasource={propData ? undefined : gridInfiniteDatasource}
         columnDefs={columnDefs}
         getRowClass={(params) => {
           const p = params.data?.priority;
@@ -721,7 +934,9 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
           onUpdateAction: handleUpdateStockAction,
           onDeleteStock: handleDeleteStock,
           onNoPortfolio: () => setNoPortfolioModalOpen(true),
-          isAdmin: isAdmin
+          isAdmin: isAdmin,
+          activePortfolioId,
+          refreshGrid: refreshGridData,
         }}
       />
       {compareModalOpen && selectedStocks.length > 0 && (
@@ -731,7 +946,7 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
             onClose={handleCloseModal}
             selectedStocks={selectedStocks.map(
               (stock): StockData => ({
-                ticker: stock.ticker || '',
+                ticker: stock.canonical_ticker || stock.ticker || '',
                 company: stock.company_name || '',
                 quantity: stock.quantity || 0,
                 lastPrice: stock.last_price_usd || 0,
@@ -758,7 +973,9 @@ const StocksGrid = ({ viewMode, selectedCountry, activePortfolioId, data: propDa
         onClose={() => setDeleteStockModalOpen(false)}
         onDelete={confirmDeleteStock}
         isLoading={isUpdatingAction}
-        stockTicker={stockToDelete?.ticker || ''}
+        stockTicker={
+          stockToDelete?.canonical_ticker || stockToDelete?.ticker || ''
+        }
       />
       {noPortfolioModalOpen && (
         <NoPortfolioModal

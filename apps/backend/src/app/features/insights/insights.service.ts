@@ -45,6 +45,19 @@ export class InsightsService {
   }
 
   /**
+   * FMP historical/intraday APIs expect LSE symbols as ".L"; our catalog often uses ".GB".
+   * Request FMP with the mapped symbol but keep the response keyed by the original symbol
+   * so chart metadata (`stock_ticker`) still matches the app / DB ticker.
+   */
+  private mapSymbolForFmpRequest(symbol: string): string {
+    const s = symbol.trim();
+    if (/\.GB$/i.test(s)) {
+      return s.replace(/\.GB$/i, '.L');
+    }
+    return s;
+  }
+
+  /**
    * Static mapping for chart metadata. This keeps the mapping in one place while
    * the backend integration with a persistent store is pending. Keys are
    * upper-cased tickers to keep lookups case-insensitive.
@@ -116,7 +129,23 @@ export class InsightsService {
         local_currency: 'JPY',
         target_currency: 'USD',
       },
+       '5216.JP': {
+        stock_ticker: '5216.T',
+        peer_ticker: '5214.T',
+        benchmark_ticker: '^N225',
+        forex_pairs: ['JPYUSD', 'USDJPY'],
+        local_currency: 'JPY',
+        target_currency: 'USD',
+      },
       '6098.T': {
+        stock_ticker: '6098.T',
+        peer_ticker: '2181.T',
+        benchmark_ticker: '^N225',
+        forex_pairs: ['JPYUSD', 'USDJPY'],
+        local_currency: 'JPY',
+        target_currency: 'USD',
+      },
+      '6098.JP': {
         stock_ticker: '6098.T',
         peer_ticker: '2181.T',
         benchmark_ticker: '^N225',
@@ -276,10 +305,14 @@ export class InsightsService {
       throw new BadRequestException('Ticker is required');
     }
 
-    const stocksDetailsData = await this.queryEngine
-      .executeSql<StocksDetails>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-      )} WHERE ticker LIKE ${'%' + ticker} LIMIT 1`;
+    const stocksDetailsData = await this.queryEngine.executeSql<StocksDetails>`
+      SELECT * 
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} 
+      WHERE canonical_ticker = ${ticker} 
+         OR ticker = ${ticker} 
+         OR ticker LIKE ${'%' + ticker} 
+      LIMIT 1
+    `;
 
     return stocksDetailsData.rows[0] || null;
   }
@@ -332,7 +365,7 @@ export class InsightsService {
       benchmark = '^KS11';
       if (!dbDetails?.local_currency) localCurr = 'KRW';
       forex = ['KRWUSD', 'USDKRW'];
-    } else if (upperTicker.endsWith('.T')) {
+    } else if (upperTicker.endsWith('.T') || upperTicker.endsWith('.JP')) {
       benchmark = '^N225';
       if (!dbDetails?.local_currency) localCurr = 'JPY';
       forex = ['JPYUSD', 'USDJPY'];
@@ -356,6 +389,10 @@ export class InsightsService {
       benchmark = '^GDAXI'; // DAX
       if (!dbDetails?.local_currency) localCurr = 'EUR';
       forex = ['EURUSD', 'USDEUR'];
+    } else if (upperTicker.endsWith('.GB')) {
+      benchmark = '^FTSE';
+      if (!dbDetails?.local_currency) localCurr = 'GBP';
+      forex = ['GBPUSD', 'USDGBP'];
     } else {
       // If no suffix match, and no DB currency, default to USD and EURUSD/USDEUR
       if (!dbDetails?.local_currency) {
@@ -425,7 +462,7 @@ export class InsightsService {
       const from = twoDaysAgo.toISOString().split('T')[0];
 
       const params: any = {
-        symbol,
+        symbol: this.mapSymbolForFmpRequest(symbol),
         apikey: apiKey,
         from,
         to,
@@ -603,7 +640,7 @@ export class InsightsService {
         try {
           const response = await axios.get(url, {
             params: {
-              symbol,
+              symbol: this.mapSymbolForFmpRequest(symbol),
               apikey: apiKey,
             },
           });

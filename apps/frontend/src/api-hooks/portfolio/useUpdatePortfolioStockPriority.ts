@@ -108,6 +108,9 @@ export const useUpdatePortfolioStockPriority = () => {
             queryClient.invalidateQueries({
                 queryKey: ['portfolio', 'market-summary'],
             });
+            queryClient.invalidateQueries({
+                queryKey: ['portfolio', 'holdings-identifiers'],
+            });
         },
     });
 };

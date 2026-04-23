@@ -16,18 +16,41 @@ export const PortfolioSchema = {
 
 export type Portfolio = FromSchema<typeof PortfolioSchema>;
 
+/**
+ * Aligned with semantic `vw_ticker_search` (and optional legacy fields from search API mappers).
+ */
 export const TickerSearchSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    id: { type: 'string', format: 'uuid' },
-    symbol: { type: 'string' },
-    company_name: { type: 'string' },
-    exchange_code: { type: 'string' },
-    currency: { type: 'string' },
-    country: { type: 'string' },
-    fmp_available: { type: 'boolean' },
-    data_source: { type: 'string' },
+    // vw_ticker_search columns
+    id: { type: ['string', 'null'] },
+    symbol: { type: ['string', 'null'] },
+    company_name: { type: ['string', 'null'] },
+    exchange_code: { type: ['string', 'null'] },
+    currency: { type: ['string', 'null'] },
+    country: { type: ['string', 'null'] },
+    fmp_available: { type: ['boolean', 'null'] },
+    data_source: { type: ['string', 'null'] },
+    canonical_symbol: { type: ['string', 'null'] },
+    base_symbol: { type: ['string', 'null'] },
+    market_code: { type: ['string', 'null'] },
+    country_code: { type: ['string', 'null'] },
+    country_name_display: { type: ['string', 'null'] },
+    provider_name: { type: ['string', 'null'] },
+    provider_symbol: { type: ['string', 'null'] },
+    provider_exchange_code: { type: ['string', 'null'] },
+    stock_id: { type: ['integer', 'null'] },
+    is_primary_resolution: { type: ['boolean', 'null'] },
+    is_active: { type: ['boolean', 'null'] },
+    alias_type: { type: ['string', 'null'] },
+    is_ambiguous: { type: ['boolean', 'null'] },
+    canonical_ticker: { type: ['string', 'null'] },
+    // Legacy / external search API fields (kept for backward compatibility)
+    catalog_id: { type: ['string', 'null'] },
+    ticker: { type: ['string', 'null'] },
+    provider_ticker: { type: ['string', 'null'] },
+    country_name: { type: ['string', 'null'] },
   },
 } as const;
 export type TickerSearch = FromSchema<typeof TickerSearchSchema>;
@@ -107,6 +130,9 @@ export const PortfolioStocksMarketNewsSchema = {
     market_name: {
       type: 'string',
     },
+    canonical_ticker: {
+      type: ['string', 'null'],
+    },
   },
 } as const;
 
@@ -160,6 +186,9 @@ export const PortfolioStocksMarketAlertsSchema = {
     market_name: {
       type: 'string',
     },
+    canonical_ticker: {
+      type: ['string', 'null'],
+    },
   },
 } as const;
 
@@ -203,6 +232,9 @@ export const PortfolioStocksUpcomingEarningsSchema = {
     },
     market_name: {
       type: 'string',
+    },
+    canonical_ticker: {
+      type: ['string', 'null'],
     },
   },
 } as const;
@@ -344,6 +376,19 @@ export const PortfolioStocksDetailsSchema = {
       type: 'integer',
       default: 0,
     },
+    canonical_ticker: {
+      type: ['string', 'null'],
+    },
+    country_name_display: {
+      type: ['string', 'null'],
+    },
+    catalog_id: {
+      type: ['string', 'null'],
+    },
+    /** From ingest_db.portfolio_stocks; used for recency ordering in the grid. */
+    last_updated: {
+      type: ['string', 'null'],
+    },
   },
 } as const;
 
@@ -396,6 +441,9 @@ export const MarketSummarySchema = {
   properties: {
 
     country_name: {
+      type: 'string',
+    },
+    market_display: {
       type: 'string',
     },
     total_value_local_curr: {
@@ -673,6 +721,18 @@ export const CreatePortfolioRequestSchema = {
         type: 'string',
       },
     },
+    catalog_ids: {
+      type: 'array',
+      items: {
+        type: 'string',
+      },
+    },
+    canonical_tickers: {
+      type: 'array',
+      items: {
+        type: 'string',
+      },
+    },
   },
 } as const;
 
@@ -721,6 +781,8 @@ export const UpdatePortfolioRequestSchema = {
   properties: {
     name: { type: 'string' },
     tickers: { type: 'array', items: { type: 'string' } },
+    catalog_ids: { type: 'array', items: { type: 'string' } },
+    canonical_tickers: { type: 'array', items: { type: 'string' } },
   },
 } as const;
 
@@ -828,7 +890,9 @@ export type UpdatePortfolioStockPriorityResponse = FromSchema<
  * Ingestion Pipeline Types
  */
 export interface IngestionTriggerRequest {
-  tickers: string[];
+  tickers?: string[];
+  catalog_ids?: string[];
+  canonical_tickers?: string[];
   requested_by?: string;
   portfolio_id?: number;
 }
@@ -837,12 +901,20 @@ export interface IngestionTriggerResponse {
   job_id: number;
   status: string;
   tickers: string[];
+  canonical_tickers?: string[];
+  catalog_ids?: string[];
+  original_input_tickers?: string[];
+  execution_tickers?: string[];
   message: string;
 }
 
 export interface IngestionStatusResponse {
   job_id: number;
   tickers: string[];
+  execution_tickers?: string[];
+  canonical_tickers?: string[];
+  original_input_tickers?: string[];
+  catalog_ids?: string[];
   status: 'running' | 'success' | 'failed';
   error_message: string | null;
   created_at: string;
@@ -853,6 +925,10 @@ export interface StockIngestionJobProgress {
   request_id: number;
   portfolio_id: number | null;
   requested_tickers: string[];
+  canonical_tickers?: string[];
+  catalog_ids?: string[];
+  original_input_tickers?: string[];
+  execution_tickers?: string[];
   child_jobs_total: number;
   child_jobs_started: number;
   child_jobs_succeeded: number;

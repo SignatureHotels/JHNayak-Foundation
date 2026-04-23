@@ -9,15 +9,16 @@ import { LastTimeIndicator } from '../lasttime-indicator';
 import { useSectionHeaderComponentStyles } from './SectionHeaderComponent.styles';
 
 import NewPortfolioModal from '../newportfolio-modal/NewPortfolioModal';
+import { AddedStockSummary } from '../add-stocks/ExistingStockNtification';
 
 interface SectionHeaderComponentProps {
   viewMode: 'market' | 'portfolio';
   onViewModeChange: (mode: 'market' | 'portfolio') => void;
-  countries?: string[];
+  countries?: any[];
   selectedCountry?: string;
   onSelectCountry?: (country: string) => void;
   lastUpdated?: string;
-  onIngestionTriggered?: (response: IngestionTriggerResponse) => void;
+  onIngestionTriggered?: (response: IngestionTriggerResponse, existingMetadata?: AddedStockSummary[]) => void;
   onOpenIngestionJobs?: () => void;
 }
 

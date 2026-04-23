@@ -30,9 +30,9 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: prop
     data: portfolioSummaryData,
     isLoading: isPortfolioLoading,
     error: portfolioError,
-  } = usePortfolioSummary(portfolioId, { 
+  } = usePortfolioSummary(portfolioId, {
     enabled: viewMode === 'portfolio',
-    staleTime: 60000,
+    staleTime: 2000,
     placeholderData: keepPreviousData,
   });
 
@@ -40,9 +40,9 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: prop
     data: marketSummaryData,
     isLoading: isMarketLoading,
     error: marketError,
-  } = useMarketSummary(countryName || '', { 
+  } = useMarketSummary(countryName || '', {
     enabled: viewMode === 'market',
-    staleTime: 60000,
+    staleTime: 2000,
     placeholderData: keepPreviousData,
   });
 

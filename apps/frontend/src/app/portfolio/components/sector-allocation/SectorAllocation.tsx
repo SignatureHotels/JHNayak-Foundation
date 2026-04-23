@@ -16,23 +16,15 @@ const SectorAllocation = ({
   portfolioId = 0,
   activeCountry,
 }: SectorAllocationProps) => {
-  const portfolioAllocationQuery = usePortfolioSectorWiseAllocation(
-    portfolioId,
-    true,
-    { enabled: viewMode === 'portfolio' }
-  );
-  const userAllocationQuery = useUserSectorWiseAllocation(
-    activeCountry,
-    true,
-    { enabled: viewMode === 'market' }
-  );
-
   const {
     data: sectorAllocationData,
     isLoading,
     error,
     ref,
-  } = viewMode === 'portfolio' ? portfolioAllocationQuery : userAllocationQuery;
+  } = usePortfolioSectorWiseAllocation(
+    portfolioId,
+    true
+  );
 
   if (isLoading) {
     return (

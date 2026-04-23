@@ -38,6 +38,7 @@ interface SentimentScoreProps {
   onReactionChange?: (filter: string) => void;
   customDateRange?: { start: Date | null; end: Date | null };
   onCustomDateChange?: (range: { start: Date | null; end: Date | null }) => void;
+  ticker?: string;
 }
 
 const SentimentScore = ({
@@ -54,10 +55,9 @@ const SentimentScore = ({
   onReactionChange,
   customDateRange,
   onCustomDateChange,
+  ticker = '',
 }: SentimentScoreProps) => {
   const styles = useSentimentScoreStyles();
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isDateModalOpen, setDateModalOpen] = useState(false);

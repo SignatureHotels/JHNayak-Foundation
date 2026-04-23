@@ -10,15 +10,16 @@ import {
 } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useSectionHeaderStyles } from './TranscriptHeader.styles';
-import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
+import { StocksDetails } from '@ef-workspace/shared-utility';
 import GlobalSearchOverlay from '../../../../components/global-search-overlay/GlobalSearchOverlay';
 
-const SectionHeader = () => {
+interface TranscriptHeaderProps {
+  stockDetails?: StocksDetails | null;
+}
+
+const SectionHeader = ({ stockDetails }: TranscriptHeaderProps) => {
   const styles = useSectionHeaderStyles();
   const [searchValue, setSearchValue] = useState('');
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
-  const { data: stockDetails } = useStocksDetails(ticker);
   const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
 
   const handleSearch = () => {
@@ -36,7 +37,7 @@ const SectionHeader = () => {
         <Box sx={styles.centerWrapper}>
           {stockDetails?.company_name && (
             <Typography sx={styles.title}>
-              {stockDetails.company_name}
+              {stockDetails.canonical_ticker || stockDetails.ticker ? `${stockDetails.canonical_ticker || stockDetails.ticker} - ` : ''}{stockDetails.company_name}
             </Typography>
           )}
         </Box>

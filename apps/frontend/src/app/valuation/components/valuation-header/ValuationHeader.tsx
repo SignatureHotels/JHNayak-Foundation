@@ -6,15 +6,16 @@ import CardLayout from '../../../../components/card-layout/CardLayout';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useValuationHeaderStyles } from './ValuationHeader.styles';
-import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
+import { StocksDetails } from '@ef-workspace/shared-utility';
 import GlobalSearchOverlay from '../../../../components/global-search-overlay/GlobalSearchOverlay';
 
-const ValuationHeader = () => {
+interface ValuationHeaderProps {
+  stockDetails?: StocksDetails | null;
+}
+
+const ValuationHeader = ({ stockDetails }: ValuationHeaderProps) => {
   const styles = useValuationHeaderStyles();
   const [searchValue, setSearchValue] = useState('');
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
-  const { data: stockDetails } = useStocksDetails(ticker);
   const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
 
   const handleSearch = () => {
@@ -32,7 +33,7 @@ const ValuationHeader = () => {
         <Box sx={styles.centerWrapper}>
           {stockDetails?.company_name && (
             <Typography variant="h4" sx={styles.title}>
-              {stockDetails.company_name}
+              {stockDetails.canonical_ticker || stockDetails.ticker ? `${stockDetails.canonical_ticker || stockDetails.ticker} - ` : ''}{stockDetails.company_name}
             </Typography>
           )}
         </Box>

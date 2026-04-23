@@ -3,11 +3,10 @@ import { useHorizontalNavStyles } from './HorizontalNav.styles';
 import Icon from '@mdi/react';
 import { mdiPencilOutline } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
-import { UserPortfolio } from '@ef-workspace/shared-utility';
 
 interface HorizontalNavProps {
     mode: 'market' | 'portfolio';
-    items: string[] | UserPortfolio[];
+    items: any[];
     selectedId: string | number | null;
     onSelect: (id: string | number) => void;
     onEdit?: (id: number) => void;
@@ -24,15 +23,36 @@ const HorizontalNav = ({ mode, items, selectedId, onSelect, onEdit, isLoading }:
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', py: 1 }}>
                         <CircularProgress size={20} sx={{ color: themeColors.lightBlue, mr: 1 }} />
                         <Typography variant="body2" sx={{ color: themeColors.textSecondary }}>
-                            Loading markets...
+                            {mode === 'portfolio'
+                                ? 'Loading portfolios...'
+                                : 'Loading markets...'}
                         </Typography>
                     </Box>
                 ) : (
-                    items.map((item) => {
+                    items.map((item: any) => {
                     const isString = typeof item === 'string';
-                    const label = isString ? item : item.portfolio_name;
-                    const id = isString ? item : item.portfolio_id;
-                    const isSelected = selectedId === id;
+                    let label = isString ? item : item.portfolio_name;
+                    let id = isString ? item : item.portfolio_id;
+
+                    // Handle market objects { name, display_name }
+                    if (!isString && item.display_name) {
+                        label = item.display_name;
+                        id = item.name;
+                    }
+
+                    // Portfolio tabs use numeric ids; market tabs use strings (e.g. "Global").
+                    // Number("Global") is NaN — must fall back to string equality for markets.
+                    const bothNumeric =
+                        selectedId != null &&
+                        id != null &&
+                        Number.isFinite(Number(selectedId)) &&
+                        Number.isFinite(Number(id));
+                    const isSelected =
+                        selectedId != null &&
+                        id != null &&
+                        (bothNumeric
+                            ? Number(selectedId) === Number(id)
+                            : String(selectedId) === String(id));
 
                     return (
                         <Button

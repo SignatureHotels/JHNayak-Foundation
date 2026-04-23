@@ -34,7 +34,7 @@ const FundamentalHeader = () => {
         <Box sx={styles.centerWrapper}>
           {stockDetails?.company_name && (
             <Typography variant="h4" sx={styles.title}>
-              {stockDetails.company_name}
+              {stockDetails.canonical_ticker || stockDetails.ticker ? `${stockDetails.canonical_ticker || stockDetails.ticker} - ` : ''}{stockDetails.company_name}
             </Typography>
           )}
         </Box>

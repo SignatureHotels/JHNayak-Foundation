@@ -156,6 +156,32 @@ export const useStocksGridStyles = () => {
         backgroundColor: alpha(themeColors.white, 0.05),
       },
     },
+    paginationContainer: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(1),
+      marginRight: theme.spacing(2),
+    },
+    paginationButton: {
+      color: themeColors.white,
+      borderColor: alpha(themeColors.white, 0.2),
+      textTransform: 'none' as const,
+      minWidth: 'auto',
+      padding: theme.spacing(0.5, 1),
+      '&:hover': {
+        borderColor: themeColors.lightBlue,
+        backgroundColor: alpha(themeColors.lightBlue, 0.1),
+      },
+      '&.Mui-disabled': {
+        color: alpha(themeColors.white, 0.3),
+        borderColor: alpha(themeColors.white, 0.1),
+      },
+    },
+    paginationText: {
+      color: themeColors.textSecondary,
+      userSelect: 'none' as const,
+      marginRight: theme.spacing(1),
+    },
   };
 };
 

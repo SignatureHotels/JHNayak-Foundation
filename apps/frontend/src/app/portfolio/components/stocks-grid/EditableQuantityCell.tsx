@@ -95,27 +95,14 @@ const EditableQuantityCell = (
       {
         onSuccess: () => {
           setIsEditing(false);
-          // The query invalidation will automatically refresh the grid
+          const gridContext =
+            params.context || params.api?.getGridOption('context');
+          queueMicrotask(() => {
+            gridContext?.refreshGrid?.();
+          });
         },
         onError: (error: unknown) => {
           console.error('Failed to update quantity:', error);
-
-          // Extract error message for better user feedback
-          let errorMessage = 'Failed to update quantity. Please try again.';
-
-          // ... error handling ...
-          if (error && typeof error === 'object') {
-            // ... existing error logic ...
-            if (
-              'response' in error &&
-              error.response &&
-              typeof error.response === 'object'
-            ) {
-              // ...
-            }
-          }
-
-          // Reset to original value on error
           setEditValue(params.value != null ? String(Number(params.value)) : '');
           setIsEditing(false);
         },

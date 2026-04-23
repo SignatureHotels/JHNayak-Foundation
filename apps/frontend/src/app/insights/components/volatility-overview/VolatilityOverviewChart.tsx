@@ -106,6 +106,7 @@ const VolatilityOverviewChart = ({
       case 'today': days = 1; break;
       case '1w': days = 7; break;
       case '1m': days = 30; break;
+      case '2m': days = 60; break;
       case '6m': days = 180; break;
       case '1y': days = 365; break;
       case '5y': days = 1825; break;

@@ -35,7 +35,7 @@ const ValuationPage = () => {
   const [activeMode, setActiveMode] = useState<'earnings' | 'cash_flow'>('earnings');
 
   // get stock data
-  const { stockData, stockId, ticker } = useStockFromTicker();
+  const { stockData, stockId, ticker, providerTicker } = useStockFromTicker();
   const localCurrency = stockData?.local_currency;
 
   // Assumptions Logic
@@ -57,15 +57,16 @@ const ValuationPage = () => {
 
   const { data: tableResult, isLoading: isTableLoading } = useProjectionTable(tableParams);
 
-  // Live Price Calculation for the whole page
-  const { data: realtimeBySymbol } = useRealtimePrices([ticker], !!ticker);
-  const { data: eodBySymbol } = useHistoricalPriceEod([ticker], 5, !!ticker);
+  // Live Price Calculation for the whole page (use providerTicker for APIs)
+  const { data: realtimeBySymbol } = useRealtimePrices(providerTicker ? [providerTicker] : [], !!providerTicker);
+  const { data: eodBySymbol } = useHistoricalPriceEod(providerTicker ? [providerTicker] : [], 5, !!providerTicker);
 
   const livePriceResult = useMemo(() => {
-    const intradayData = realtimeBySymbol?.[ticker];
-    const eodData = eodBySymbol?.[ticker];
+    if (!providerTicker) return { currentPrice: 0, percentChange: 0, status: 'error' };
+    const intradayData = realtimeBySymbol?.[providerTicker];
+    const eodData = eodBySymbol?.[providerTicker];
     return calculateIntradayChange(intradayData, eodData);
-  }, [realtimeBySymbol, eodBySymbol, ticker]);
+  }, [realtimeBySymbol, eodBySymbol, providerTicker]);
 
   const { currentPrice, percentChange, status } = livePriceResult;
   const isLiveOk = status === 'ok';
@@ -80,15 +81,15 @@ const ValuationPage = () => {
       setTableParams(prev => ({
         ...prev,
         stock_id: stockId,
-        ticker: ticker
+        ticker: providerTicker || ticker
       }));
       setDraftTableParams(prev => ({
         ...prev,
         stock_id: stockId,
-        ticker: ticker
+        ticker: providerTicker || ticker
       }));
     }
-  }, [stockId, ticker]);
+  }, [stockId, ticker, providerTicker]);
 
   const handleCalculate = () => {
     if (!stockId || !ticker) return;
@@ -100,7 +101,7 @@ const ValuationPage = () => {
 
       setEarningsParams({
         stock_id: stockId,
-        ticker: ticker,
+        ticker: providerTicker || ticker,
         assumptions: {
           eps_growth: growth,
           terminal_pe: pe,
@@ -115,7 +116,7 @@ const ValuationPage = () => {
 
       setCashFlowParams({
         stock_id: stockId,
-        ticker: ticker,
+        ticker: providerTicker || ticker,
         assumptions: {
           fcf_growth: growth,
           fcf_yield: yieldVal,
@@ -283,7 +284,7 @@ const ValuationPage = () => {
       <CommonContainer>
         <Box sx={styles.contentContainer}>
           <Box sx={styles.headerWrapper}>
-            <ValuationHeader />
+            <ValuationHeader stockDetails={stockData as any} />
           </Box>
           <Box sx={styles.valuationContainer}>
             <Suspense fallback={<LoadingFallbackComponents />}>
