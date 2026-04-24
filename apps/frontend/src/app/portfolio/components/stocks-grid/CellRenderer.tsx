@@ -1,6 +1,6 @@
 import { Box, Typography, useTheme, Tooltip, Select, MenuItem, SelectChangeEvent, alpha } from '@mui/material';
 import Icon from '@mdi/react';
-import { mdiTrendingDown, mdiTrendingUp, mdiDeleteOutline, mdiBookmarkOutline, mdiBookmark } from '@mdi/js';
+import { mdiTrendingDown, mdiTrendingUp, mdiDeleteOutline } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import {
@@ -53,7 +53,7 @@ interface CellRendererProps
   isAdmin?: boolean;
 }
 
-const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin }: CellRendererProps) => {
+const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, context }: CellRendererProps) => {
   const theme = useTheme();
 
   // Override value if we have a sentiment reason
@@ -334,11 +334,28 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin }: C
       const nextPriority = Number(event.target.value);
       if (!data?.stock_id) return;
 
+      // Instant optimistic update: directly mutate the node data and redraw the row.
+      if (node && node.data) {
+        node.data = { ...node.data, priority: nextPriority };
+        if (api) {
+          api.redrawRows({ rowNodes: [node] });
+        }
+      }
+
+      const gridContext = context || api?.getGridOption('context');
+
       updatePriority({
         portfolioId: data.portfolio_id || 0,
         stockId: data.stock_id,
         request: { priority: nextPriority },
         isGlobal,
+      }, {
+        onSuccess: () => {
+          // Defer until after mutation settles so list refetch sees updated DB + cache invalidation.
+          queueMicrotask(() => {
+            gridContext?.refreshGrid?.();
+          });
+        }
       });
     };
 
@@ -411,22 +428,42 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin }: C
   }
 
   if (cellType === 'action') {
-    const isBookmarked = data?.action === 'Active';
     const isGlobal = viewMode === 'market';
+
+    /* Bookmark toggle — temporarily disabled
+    const actionValue = (data?.action || '').toString().trim().toLowerCase();
+    const isBookmarked = actionValue === 'active' || actionValue === 'bookmarked';
 
     const handleBookmarkToggle = (e: React.MouseEvent) => {
       e.stopPropagation();
       if (!data?.stock_id) return;
 
       const nextAction = isBookmarked ? 'Inactive' : 'Active';
+      const gridContext = context || api?.getGridOption('context');
+      const portfolioId = data.portfolio_id || gridContext?.activePortfolioId || 0;
+
+      if (node && node.data) {
+        node.data = { ...node.data, action: nextAction };
+        if (api) {
+          api.redrawRows({ rowNodes: [node] });
+        }
+      }
+
       updateAction({
-        portfolioId: data.portfolio_id || 0, // Fallback, hook uses isGlobal to ignore it
+        portfolioId,
         stockId: data.stock_id,
         request: { action: nextAction },
         isGlobal,
         stock: data
+      }, {
+        onSuccess: () => {
+          queueMicrotask(() => {
+            gridContext?.refreshGrid?.();
+          });
+        }
       });
     };
+    */
 
     const handleDelete = (e: React.MouseEvent) => {
       e.stopPropagation();
@@ -453,6 +490,7 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin }: C
 
     return (
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+        {/* Bookmark control — temporarily disabled
         <Tooltip title={isBookmarked ? "Remove Bookmark" : "Bookmark"}>
           <Box
             sx={{
@@ -465,6 +503,7 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin }: C
             <Icon path={isBookmarked ? mdiBookmark : mdiBookmarkOutline} size={0.8} />
           </Box>
         </Tooltip>
+        */}
         {effectiveIsAdmin && (
           <Tooltip title="Delete">
             <Box

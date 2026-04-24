@@ -7,6 +7,7 @@ import {
   formatCurrencyTrillion,
 } from '../../../../utils';
 import { useUpcomingEarningCardStyles } from './UpcomingEarnings.styles';
+import { useNavigate } from 'react-router';
 
 interface UpcomingEarningCardProps {
   upcomingEarning: PortfolioStocksUpcomingEarnings;
@@ -14,16 +15,24 @@ interface UpcomingEarningCardProps {
 
 const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
   const styles = useUpcomingEarningCardStyles();
+  const navigate = useNavigate();
   const earningsDate = upcomingEarning.earnings_date || '';
   const estimatedEps = upcomingEarning.estimated_eps_usd || 0;
 
+  const handleClick = () => {
+    const ticker = upcomingEarning.canonical_ticker || upcomingEarning.ticker;
+    if (ticker) {
+      navigate(`/stock-analysis/insights?ticker=${encodeURIComponent(ticker)}`);
+    }
+  };
+
   return (
     <CardLayout>
-      <Box sx={styles.root}>
+      <Box sx={{ ...styles.root, cursor: 'pointer' }} onClick={handleClick}>
         <Box sx={styles.companyContainer}>
           <Box sx={styles.companyTitle}>
             <Typography variant="body1" color="whiteText">
-              {upcomingEarning.ticker || ''}
+              {upcomingEarning.canonical_ticker || upcomingEarning.ticker || ''}
             </Typography>
             <Chip
               label={formatCurrencyTrillion(estimatedEps, 2)}

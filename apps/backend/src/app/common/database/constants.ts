@@ -86,6 +86,7 @@ export const VIEW_NAMES = {
     VW_USER_TO_MARKET_MAPPING: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_user_to_market_mapping`,
     VW_TICKER_SEARCH: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_ticker_search`,
     VW_MARKET_AI_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_market_ai_analysis`,
+    /** Ingestion jobs list API — `vw_stock_ingestion_request_progress` (not `vw_stock_ingestion_job_progress`). */
     VW_STOCK_INGESTION_JOB_PROGRESS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stock_ingestion_request_progress`,
   },
 };

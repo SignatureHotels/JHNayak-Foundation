@@ -52,7 +52,11 @@ export const updatePortfolio = async (
 export const addStocksToPortfolio = async (
   apiClient: AxiosInstance,
   id: number,
-  request: { tickers: string[] }
+  request: {
+    tickers: string[];
+    catalog_ids?: string[];
+    canonical_tickers?: string[];
+  }
 ): Promise<any> => {
   const response = await apiClient.post(`/portfolio/add-stocks/${id}`, request);
   return response.data;
@@ -200,15 +204,47 @@ export const getPortfolioStocksEvents = async (
   return response.data;
 };
 
+export const getPortfolioHoldingsIdentifiers = async (
+  apiClient: AxiosInstance,
+  portfolioId: number
+): Promise<{ ticker: string; canonical_ticker: string | null }[]> => {
+  const response = await apiClient.get<
+    { ticker: string; canonical_ticker: string | null }[]
+  >(`/portfolio/holdings-identifiers/${portfolioId}`);
+  return response.data;
+};
+
+export const getPortfolioSoftDeletedHoldingsIdentifiers = async (
+  apiClient: AxiosInstance,
+  portfolioId: number
+): Promise<{ ticker: string; canonical_ticker: string | null }[]> => {
+  const response = await apiClient.get<
+    { ticker: string; canonical_ticker: string | null }[]
+  >(`/portfolio/deleted-holdings-identifiers/${portfolioId}`);
+  return response.data;
+};
+
 export const getPortfolioStocksDetails = async (
   apiClient: AxiosInstance,
   portfolioId: number,
+  userId?: number,
   limit?: number,
-  offset?: number
+  offset?: number,
+  action?: string,
+  /** When false, skips an extra DB round-trip for sentiment_reasons (grid list). Default true. */
+  includeSentimentReasons = true
 ): Promise<any> => {
   const response = await apiClient.get<any>(
     `/portfolio/stocks-details/${portfolioId}`,
-    { params: { limit, offset } }
+    {
+      params: {
+        limit,
+        offset,
+        userId,
+        action,
+        include_sentiment_reasons: includeSentimentReasons,
+      },
+    }
   );
   return response.data;
 };
@@ -216,11 +252,21 @@ export const getPortfolioStocksDetails = async (
 export const getUserStocksDetails = async (
   apiClient: AxiosInstance,
   country?: string,
+  userId?: number,
   limit?: number,
-  offset?: number
+  offset?: number,
+  action?: string,
+  includeSentimentReasons = true
 ): Promise<any> => {
   const response = await apiClient.get<any>('/portfolio/user-stocks-details', {
-    params: { country, limit, offset },
+    params: {
+      country,
+      limit,
+      offset,
+      userId,
+      action,
+      include_sentiment_reasons: includeSentimentReasons,
+    },
   });
   return response.data;
 };

@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useMemo,
+  useState,
+  useEffect,
+  useRef,
+} from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { flushPortfolioCache } from '../../../../api/portfolio/portfolio';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
@@ -11,6 +18,7 @@ import {
   IconButton,
   MenuItem,
   Select,
+  Snackbar,
   Stack,
   Tooltip,
   Typography,
@@ -30,6 +38,11 @@ type StockIngestionJobsPanelProps = {
   open: boolean;
   onClose: () => void;
   portfolios: UserPortfolio[];
+  /** When Core succeeds for one of these request IDs, `onTrackedJobCoreSuccess` runs (no snackbar). */
+  trackedIngestionJobIds?: readonly number[];
+  onTrackedJobCoreSuccess?: (job: StockIngestionJobProgress) => void;
+  /** After server cache flush + query invalidation (e.g. Core / Overall success). */
+  onAfterCacheFlush?: () => void;
 };
 
 type StockIngestionJobRow = StockIngestionJobProgress & {
@@ -58,7 +71,7 @@ const formatDateTime = (value?: string | null) => {
   }).format(parsed);
 };
 
-const formatRequestedTickers = (tickers: string[]) => {
+const formatTickerListForLabel = (tickers: string[]) => {
   if (!tickers || tickers.length === 0) {
     return 'N/A';
   }
@@ -70,13 +83,64 @@ const formatRequestedTickers = (tickers: string[]) => {
   return `${tickers.slice(0, 4).join(', ')} +${tickers.length - 4} more`;
 };
 
+/** API may expose canonical tickers as snake_case or camelCase depending on serialization. */
+const canonicalTickersFromJob = (job: StockIngestionJobProgress): string[] => {
+  const j = job as StockIngestionJobProgress & { canonicalTickers?: string[] };
+  const raw = j.canonical_tickers ?? j.canonicalTickers;
+  return Array.isArray(raw)
+    ? raw.map((s) => String(s).trim()).filter(Boolean)
+    : [];
+};
+
+/** Prefer canonical per index for grid export / sort label; fall back to requested. */
+const primaryTickerLabelsForJob = (job: StockIngestionJobProgress) => {
+  const req = job.requested_tickers || [];
+  const can = canonicalTickersFromJob(job);
+  const n = Math.max(req.length, can.length);
+  const labels: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const c = can[i]?.trim();
+    const r = req[i]?.trim();
+    const main = c || r;
+    if (main) labels.push(main);
+  }
+  return labels;
+};
+
+/** One row per index: bold line = canonical when present else requested; second line = requested when it differs from canonical. */
+const zipIngestionTickerRows = (
+  requestedTickers: string[],
+  canonicalTickers: string[]
+) => {
+  const n = Math.max(requestedTickers.length, canonicalTickers.length);
+  const rows: { main: string; sub?: string }[] = [];
+  for (let i = 0; i < n; i++) {
+    const req = requestedTickers[i]?.trim();
+    const can = canonicalTickers[i]?.trim();
+    const main = can || req || '';
+    if (!main) continue;
+    const sub = req && can && can !== req ? req : undefined;
+    rows.push({ main, sub });
+  }
+  return rows;
+};
+
 const formatChildJobsSummary = (job: StockIngestionJobProgress) =>
   `${job.child_jobs_succeeded}/${job.child_jobs_total} succeeded • ${job.child_jobs_running} running • ${job.child_jobs_failed} failed`;
+
+const isPipelineSuccessStatus = (status?: string | null) => {
+  const s = status?.toLowerCase().replace(/_/g, ' ') ?? '';
+  return ['success', 'succeeded', 'completed', 'complete'].includes(s);
+};
 
 const getStatusColor = (status?: string | null) => {
   const normalizedStatus = status?.toLowerCase() ?? '';
 
-  if (['success', 'completed', 'complete'].includes(normalizedStatus)) {
+  if (
+    ['success', 'succeeded', 'completed', 'complete'].includes(
+      normalizedStatus
+    )
+  ) {
     return themeColors.green;
   }
 
@@ -91,11 +155,7 @@ const getStatusColor = (status?: string | null) => {
   return themeColors.textSecondary;
 };
 
-const StatusCell = ({
-  value,
-}: {
-  value?: string | null;
-}) => {
+const StatusCell = ({ value }: { value?: string | null }) => {
   const label = value ? value.replace(/_/g, ' ') : 'N/A';
   const statusColor = getStatusColor(value);
 
@@ -167,55 +227,106 @@ const TextWithTooltip = ({
   );
 };
 
-const TickersTooltipContent = ({ tickers }: { tickers: string[] }) => (
+const TickersTooltipContent = ({
+  rows,
+}: {
+  rows: { main: string; sub?: string }[];
+}) => (
   <Box
     sx={{
       maxWidth: 360,
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: 0.75,
       py: 0.25,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 1,
     }}
   >
-    {tickers.map((ticker) => (
+    {rows.map((row, i) => (
       <Box
-        key={ticker}
-        component="span"
-        sx={{
-          px: 1,
-          py: 0.5,
-          borderRadius: '999px',
-          backgroundColor: 'rgba(255,255,255,0.08)',
-          fontSize: '0.75rem',
-          lineHeight: 1.2,
-        }}
+        key={`${row.main}-${i}`}
+        sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}
       >
-        {ticker}
+        <Box
+          component="span"
+          sx={{
+            px: 1,
+            py: 0.5,
+            borderRadius: '999px',
+            backgroundColor: 'rgba(255,255,255,0.08)',
+            fontSize: '0.75rem',
+            lineHeight: 1.2,
+            width: 'fit-content',
+          }}
+        >
+          {row.main}
+        </Box>
+        {row.sub ? (
+          <Typography variant="caption" sx={{ opacity: 0.85, pl: 0.5 }}>
+            Requested: {row.sub}
+          </Typography>
+        ) : null}
       </Box>
     ))}
   </Box>
 );
 
-const TickersCell = ({ tickers, label }: { tickers: string[]; label: string }) => {
-  if (!tickers.length) {
+const TickersCell = ({
+  requestedTickers,
+  canonicalTickers,
+}: {
+  requestedTickers: string[];
+  canonicalTickers: string[];
+}) => {
+  const rows = zipIngestionTickerRows(requestedTickers, canonicalTickers);
+  if (!rows.length) {
     return <TextWithTooltip value="N/A" />;
   }
 
   return (
-    <Tooltip title={<TickersTooltipContent tickers={tickers} />} arrow>
-      <Typography
-        variant="body2"
+    <Tooltip title={<TickersTooltipContent rows={rows} />} arrow>
+      <Box
         sx={{
           display: 'flex',
-          alignItems: 'center',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          gap: 0.35,
+          minWidth: 0,
           height: '100%',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
+          py: 0.5,
         }}
       >
-        {label}
-      </Typography>
+        {rows.map((row, idx) => (
+          <Box key={`${row.main}-${idx}`} sx={{ minWidth: 0 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                fontWeight: 600,
+                lineHeight: 1.25,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {row.main}
+            </Typography>
+            {row.sub ? (
+              <Typography
+                variant="caption"
+                sx={{
+                  display: 'block',
+                  color: themeColors.textSecondary,
+                  lineHeight: 1.2,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Requested: {row.sub}
+              </Typography>
+            ) : null}
+          </Box>
+        ))}
+      </Box>
     </Tooltip>
   );
 };
@@ -224,6 +335,9 @@ const StockIngestionJobsPanel = ({
   open,
   onClose,
   portfolios,
+  trackedIngestionJobIds = [],
+  onTrackedJobCoreSuccess,
+  onAfterCacheFlush,
 }: StockIngestionJobsPanelProps) => {
   const [pollingIntervalSec, setPollingIntervalSec] =
     useState<PollingIntervalOption>(10);
@@ -237,45 +351,126 @@ const StockIngestionJobsPanel = ({
     error,
     refetch,
     dataUpdatedAt,
-  } = useStockIngestionJobs(50, pollingIntervalMs, open);
+  } = useStockIngestionJobs(50, pollingIntervalMs, true);
 
   const queryClient = useQueryClient();
   const apiClient = useApiClient();
   const previousJobsObj = useRef<Record<number, string>>({});
+  const previousCoreByRequestId = useRef<Record<number, string>>({});
+  const coreSnapshotsInitialized = useRef(false);
+  const announcedCoreSuccessRequestIds = useRef<Set<number>>(new Set());
+
+  const [coreSuccessSnackbarOpen, setCoreSuccessSnackbarOpen] = useState(false);
+  const [coreSuccessSnackbarMessage, setCoreSuccessSnackbarMessage] =
+    useState('');
 
   useEffect(() => {
     if (!jobs.length || !apiClient) return;
 
-    let cacheFlushed = false;
+    const flushOnce = (flag: { v: boolean }) => {
+      if (flag.v) return;
+      flag.v = true;
+      flushPortfolioCache(apiClient)
+        .then(() => {
+          queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+          queryClient.invalidateQueries({ queryKey: ['user'] });
+          onAfterCacheFlush?.();
+        })
+        .catch((err) => {
+          console.error('Failed to flush cache', err);
+          onAfterCacheFlush?.();
+        });
+    };
+
+    if (!coreSnapshotsInitialized.current) {
+      jobs.forEach((job) => {
+        previousJobsObj.current[job.request_id] =
+          job.overall_status ?? 'Started';
+        previousCoreByRequestId.current[job.request_id] = job.core_status ?? '';
+      });
+      coreSnapshotsInitialized.current = true;
+      return;
+    }
+
+    const flushFlag = { v: false };
     const currentJobsObj: Record<number, string> = {};
+    const coreSuccessLabels: string[] = [];
 
     jobs.forEach((job) => {
-      currentJobsObj[job.request_id] = job.overall_status ?? 'Started';
+      const id = job.request_id;
+      currentJobsObj[id] = job.overall_status ?? 'Started';
 
-      const previousStatus = previousJobsObj.current[job.request_id];
-      const normalizedCurrentStatus = job.overall_status?.toLowerCase() || '';
+      const previousOverall = previousJobsObj.current[id];
+      const normalizedOverall = (job.overall_status || '').toLowerCase();
 
-      // If job transitioned to completed/success recently
       if (
-        previousStatus &&
-        previousStatus.toLowerCase() !== normalizedCurrentStatus &&
-        ['success', 'completed', 'complete'].includes(normalizedCurrentStatus)
+        previousOverall &&
+        previousOverall.toLowerCase() !== normalizedOverall &&
+        isPipelineSuccessStatus(job.overall_status)
       ) {
-        if (!cacheFlushed) {
-          flushPortfolioCache(apiClient)
-            .then(() => {
-              // Invalidate the cache for instantaneous UI update!
-              queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-              queryClient.invalidateQueries({ queryKey: ['user'] });
-            })
-            .catch((err) => console.error('Failed to flush cache', err));
-          cacheFlushed = true;
+        flushOnce(flushFlag);
+      }
+
+      const hadCoreSnapshot = Object.prototype.hasOwnProperty.call(
+        previousCoreByRequestId.current,
+        id
+      );
+      const prevCore = hadCoreSnapshot
+        ? previousCoreByRequestId.current[id]
+        : undefined;
+      const currCore = job.core_status ?? '';
+
+      const isTrackedJob =
+        !!onTrackedJobCoreSuccess &&
+        trackedIngestionJobIds.length > 0 &&
+        trackedIngestionJobIds.includes(id);
+
+      /** Fire when Core becomes success: either we saw a prior non-success core, or this tracked job appears already Core-success (missed intermediate polls). */
+      const coreTransitionedToSuccess =
+        isPipelineSuccessStatus(currCore) &&
+        !announcedCoreSuccessRequestIds.current.has(id) &&
+        (hadCoreSnapshot
+          ? !isPipelineSuccessStatus(prevCore ?? '')
+          : isTrackedJob && isPipelineSuccessStatus(currCore));
+
+      if (coreTransitionedToSuccess) {
+        announcedCoreSuccessRequestIds.current.add(id);
+        flushOnce(flushFlag);
+        if (isTrackedJob) {
+          onTrackedJobCoreSuccess(job);
+        } else if (!onTrackedJobCoreSuccess) {
+          const labels = primaryTickerLabelsForJob(job);
+          coreSuccessLabels.push(
+            labels.length > 0 ? labels.join(', ') : `request ${id}`
+          );
         }
       }
+
+      previousCoreByRequestId.current[id] = currCore;
     });
 
     previousJobsObj.current = currentJobsObj;
-  }, [jobs, apiClient, queryClient]);
+
+    if (coreSuccessLabels.length > 0) {
+      const tickersText =
+        coreSuccessLabels.length === 1
+          ? coreSuccessLabels[0]
+          : `${coreSuccessLabels.length} jobs (${coreSuccessLabels
+              .slice(0, 2)
+              .join('; ')}${coreSuccessLabels.length > 2 ? '…' : ''})`;
+      setCoreSuccessSnackbarMessage(
+        `Core pipeline succeeded for ${tickersText}. Stock data is saved — open this portfolio or find the ticker under its country in Market Stocks.`
+      );
+      setCoreSuccessSnackbarOpen(true);
+    }
+  }, [
+    jobs,
+    apiClient,
+    queryClient,
+    onTrackedJobCoreSuccess,
+    trackedIngestionJobIds,
+    onAfterCacheFlush,
+  ]);
 
   const portfolioNameById = useMemo(
     () =>
@@ -290,16 +485,25 @@ const StockIngestionJobsPanel = ({
 
   const rowData = useMemo<StockIngestionJobRow[]>(
     () =>
-      jobs.map((job) => ({
-        ...job,
-        portfolio_name:
-          (job.portfolio_id
-            ? portfolioNameById.get(job.portfolio_id)
-            : undefined) ?? `Portfolio #${job.portfolio_id ?? 'N/A'}`,
-        requested_tickers_label: formatRequestedTickers(job.requested_tickers),
-        child_jobs_summary: formatChildJobsSummary(job),
-        updated_at_label: formatDateTime(job.updated_at),
-      })),
+      jobs.map((job) => {
+        const canonical_tickers = canonicalTickersFromJob(job);
+        const jobNorm: StockIngestionJobProgress = {
+          ...job,
+          canonical_tickers,
+        };
+        return {
+          ...jobNorm,
+          portfolio_name:
+            (job.portfolio_id
+              ? portfolioNameById.get(job.portfolio_id)
+              : undefined) ?? `Portfolio #${job.portfolio_id ?? 'N/A'}`,
+          requested_tickers_label: formatTickerListForLabel(
+            primaryTickerLabelsForJob(jobNorm)
+          ),
+          child_jobs_summary: formatChildJobsSummary(jobNorm),
+          updated_at_label: formatDateTime(jobNorm.updated_at),
+        };
+      }),
     [jobs, portfolioNameById]
   );
   const getRowId = useCallback(
@@ -327,16 +531,10 @@ const StockIngestionJobsPanel = ({
         headerName: 'Tickers',
         minWidth: 240,
         flex: 1.6,
-        cellRenderer: ({
-          data,
-          value,
-        }: {
-          data?: StockIngestionJobRow;
-          value?: unknown;
-        }) => (
+        cellRenderer: ({ data }: { data?: StockIngestionJobRow }) => (
           <TickersCell
-            tickers={data?.requested_tickers || []}
-            label={typeof value === 'string' ? value : 'N/A'}
+            requestedTickers={data?.requested_tickers || []}
+            canonicalTickers={data ? canonicalTickersFromJob(data) : []}
           />
         ),
       },
@@ -411,173 +609,204 @@ const StockIngestionJobsPanel = ({
   );
 
   return (
-    <Drawer
-      anchor="right"
-      open={open}
-      onClose={onClose}
-      PaperProps={{
-        sx: {
-          width: { xs: '100%', lg: 1180 },
-          backgroundColor: themeColors.black,
-          color: themeColors.white,
-          borderLeft: `1px solid ${themeColors.grey3}`,
-        },
-      }}
-    >
-      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <Box
-          sx={{
-            px: 3,
-            py: 2.5,
-            borderBottom: `1px solid ${themeColors.grey3}`,
-          }}
-        >
-          <Stack
-            direction="row"
-            justifyContent="space-between"
-            alignItems="center"
-            spacing={2}
+    <Fragment>
+      <Drawer
+        anchor="right"
+        open={open}
+        onClose={onClose}
+        PaperProps={{
+          sx: {
+            width: { xs: '100%', lg: 1180 },
+            backgroundColor: themeColors.black,
+            color: themeColors.white,
+            borderLeft: `1px solid ${themeColors.grey3}`,
+          },
+        }}
+      >
+        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+          <Box
+            sx={{
+              px: 3,
+              py: 2.5,
+              borderBottom: `1px solid ${themeColors.grey3}`,
+            }}
           >
-            <Box>
-              <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                Stock Ingestion Jobs
-              </Typography>
-              <Typography variant="body2" color={themeColors.textSecondary}>
-                Track recent stock add requests and their current pipeline status.
-              </Typography>
-            </Box>
-
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <Typography variant="body2" color={themeColors.textSecondary}>
-                Auto-refresh
-              </Typography>
-              <Select
-                size="small"
-                value={pollingIntervalSec}
-                onChange={(event) =>
-                  setPollingIntervalSec(
-                    event.target.value as PollingIntervalOption
-                  )
-                }
-                sx={{
-                  minWidth: 96,
-                  color: themeColors.white,
-                  '.MuiOutlinedInput-notchedOutline': {
-                    borderColor: themeColors.grey3,
-                  },
-                }}
-              >
-                {POLLING_INTERVAL_OPTIONS.map((value) => (
-                  <MenuItem key={value} value={value}>
-                    {value === 'off' ? 'Off' : `${value}s`}
-                  </MenuItem>
-                ))}
-              </Select>
-              <Button
-                variant="outlined"
-                size="small"
-                onClick={() => void refetch()}
-                disabled={isRefetching}
-                startIcon={
-                  isRefetching ? (
-                    <CircularProgress size={14} color="inherit" />
-                  ) : (
-                    <Icon path={mdiRefresh} size={0.8} />
-                  )
-                }
-                sx={{
-                  textTransform: 'none',
-                  color: themeColors.white,
-                  borderColor: themeColors.grey3,
-                }}
-              >
-                Refresh
-              </Button>
-              <IconButton onClick={onClose} sx={{ color: themeColors.white }}>
-                <Icon path={mdiClose} size={1} />
-              </IconButton>
-            </Stack>
-          </Stack>
-
-          <Typography
-            variant="caption"
-            sx={{ display: 'block', mt: 1, color: themeColors.textSecondary }}
-          >
-            {dataUpdatedAt
-              ? `Last updated ${formatDateTime(new Date(dataUpdatedAt).toISOString())}`
-              : 'No data fetched yet'}
-          </Typography>
-        </Box>
-
-        <Box sx={{ flex: 1, px: 3, py: 2 }}>
-          {error && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              Failed to load ingestion jobs. Please try again.
-            </Alert>
-          )}
-
-          {isLoading && jobs.length === 0 ? (
-            <Box
-              sx={{
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              alignItems="center"
+              spacing={2}
             >
-              <CircularProgress />
-            </Box>
-          ) : (
-            <CommonGrid<StockIngestionJobRow>
-              rowData={rowData}
-              columnDefs={columnDefs}
-              getRowId={getRowId}
-              defaultColDef={{
-                sortable: true,
-                resizable: true,
-              }}
-              animateRows
-              suppressScrollOnNewData
-              noRowsOverlayComponent={() => (
-                <Box sx={{ p: 3 }}>
-                  <Typography variant="body2" color={themeColors.textSecondary}>
-                    No stock ingestion jobs found yet.
-                  </Typography>
-                </Box>
-              )}
-              containerSx={{
-                height: '100%',
-                '& .ag-root-wrapper': {
-                  border: `1px solid ${themeColors.grey3}`,
-                  borderRadius: 2,
-                  overflow: 'hidden',
-                },
-                '& .ag-header-cell:first-of-type .ag-header-cell-comp-wrapper': {
-                  paddingLeft: '12px',
-                },
-                '& .ag-cell:first-of-type': {
-                  paddingLeft: '12px',
-                },
-                '& .ag-cell-wrapper': {
-                  alignItems: 'center',
-                },
-                '& .ag-cell[col-id="ui_message"]': {
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                  Stock Ingestion Jobs
+                </Typography>
+                <Typography variant="body2" color={themeColors.textSecondary}>
+                  Track recent stock add requests and their current pipeline
+                  status.
+                </Typography>
+              </Box>
+
+              <Stack direction="row" spacing={1.5} alignItems="center">
+                <Typography variant="body2" color={themeColors.textSecondary}>
+                  Auto-refresh
+                </Typography>
+                <Select
+                  size="small"
+                  value={pollingIntervalSec}
+                  onChange={(event) =>
+                    setPollingIntervalSec(
+                      event.target.value as PollingIntervalOption
+                    )
+                  }
+                  sx={{
+                    minWidth: 96,
+                    color: themeColors.white,
+                    '.MuiOutlinedInput-notchedOutline': {
+                      borderColor: themeColors.grey3,
+                    },
+                  }}
+                >
+                  {POLLING_INTERVAL_OPTIONS.map((value) => (
+                    <MenuItem key={value} value={value}>
+                      {value === 'off' ? 'Off' : `${value}s`}
+                    </MenuItem>
+                  ))}
+                </Select>
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => void refetch()}
+                  disabled={isRefetching}
+                  startIcon={
+                    isRefetching ? (
+                      <CircularProgress size={14} color="inherit" />
+                    ) : (
+                      <Icon path={mdiRefresh} size={0.8} />
+                    )
+                  }
+                  sx={{
+                    textTransform: 'none',
+                    color: themeColors.white,
+                    borderColor: themeColors.grey3,
+                  }}
+                >
+                  Refresh
+                </Button>
+                <IconButton onClick={onClose} sx={{ color: themeColors.white }}>
+                  <Icon path={mdiClose} size={1} />
+                </IconButton>
+              </Stack>
+            </Stack>
+
+            <Typography
+              variant="caption"
+              sx={{ display: 'block', mt: 1, color: themeColors.textSecondary }}
+            >
+              {dataUpdatedAt
+                ? `Last updated ${formatDateTime(
+                    new Date(dataUpdatedAt).toISOString()
+                  )}`
+                : 'No data fetched yet'}
+            </Typography>
+          </Box>
+
+          <Box sx={{ flex: 1, px: 3, py: 2 }}>
+            {error && (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                Failed to load ingestion jobs. Please try again.
+              </Alert>
+            )}
+
+            {isLoading && jobs.length === 0 ? (
+              <Box
+                sx={{
+                  height: '100%',
                   display: 'flex',
-                  alignItems: 'flex-start',
-                },
-                '& .ag-cell[col-id="requested_tickers_label"]': {
-                  overflow: 'visible',
-                },
-              }}
-              themeParams={{
-                cellHorizontalPadding: 12,
-              }}
-              height="calc(100vh - 180px)"
-            />
-          )}
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <CircularProgress />
+              </Box>
+            ) : (
+              <CommonGrid<StockIngestionJobRow>
+                rowData={rowData}
+                columnDefs={columnDefs}
+                getRowId={getRowId}
+                defaultColDef={{
+                  sortable: true,
+                  resizable: true,
+                }}
+                animateRows
+                suppressScrollOnNewData
+                noRowsOverlayComponent={() => (
+                  <Box sx={{ p: 3 }}>
+                    <Typography
+                      variant="body2"
+                      color={themeColors.textSecondary}
+                    >
+                      No stock ingestion jobs found yet.
+                    </Typography>
+                  </Box>
+                )}
+                containerSx={{
+                  height: '100%',
+                  '& .ag-root-wrapper': {
+                    border: `1px solid ${themeColors.grey3}`,
+                    borderRadius: 2,
+                    overflow: 'hidden',
+                  },
+                  '& .ag-header-cell:first-of-type .ag-header-cell-comp-wrapper':
+                    {
+                      paddingLeft: '12px',
+                    },
+                  '& .ag-cell:first-of-type': {
+                    paddingLeft: '12px',
+                  },
+                  '& .ag-cell-wrapper': {
+                    alignItems: 'center',
+                  },
+                  '& .ag-cell[col-id="ui_message"]': {
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                  },
+                  '& .ag-cell[col-id="requested_tickers_label"]': {
+                    overflow: 'visible',
+                  },
+                  '& .ag-cell[col-id="requested_tickers_label"] .ag-cell-wrapper':
+                    {
+                      alignItems: 'flex-start',
+                    },
+                }}
+                themeParams={{
+                  cellHorizontalPadding: 12,
+                }}
+                height="calc(100vh - 180px)"
+              />
+            )}
+          </Box>
         </Box>
-      </Box>
-    </Drawer>
+      </Drawer>
+      <Snackbar
+        open={coreSuccessSnackbarOpen}
+        autoHideDuration={9000}
+        onClose={(_, reason) => {
+          if (reason === 'clickaway') return;
+          setCoreSuccessSnackbarOpen(false);
+        }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          severity="success"
+          variant="filled"
+          onClose={() => setCoreSuccessSnackbarOpen(false)}
+          sx={{ maxWidth: 560, alignItems: 'center' }}
+        >
+          {coreSuccessSnackbarMessage}
+        </Alert>
+      </Snackbar>
+    </Fragment>
   );
 };
 

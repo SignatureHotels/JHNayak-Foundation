@@ -31,6 +31,7 @@ const Alerts = ({ stockId, globalTimeframe }: AlertsProps) => {
     if (globalTimeframe === 'today') return today;
     if (globalTimeframe === '1w') return subDays(today, 7);
     if (globalTimeframe === '1m') return subDays(today, 30);
+    if (globalTimeframe === '2m') return subDays(today, 60);
     if (globalTimeframe === '6m') return subDays(today, 180);
     if (globalTimeframe === '1y') return subDays(today, 365);
     if (globalTimeframe === '5y') return subDays(today, 1825);

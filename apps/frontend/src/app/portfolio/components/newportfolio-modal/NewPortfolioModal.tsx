@@ -23,23 +23,24 @@ import { usePortfolioStocksDetails } from '../../../../api-hooks/portfolio/usePo
 import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
 import { useCreatePortfolio } from '../../../../api-hooks/portfolio/useCreatePortfolio';
 import { useTickerSearch } from '../../../../api-hooks/portfolio/useTickerSearch';
-import { useTriggerIngestion } from '../../../../api-hooks/portfolio/useTriggerIngestion';
 import { useCheckStocksExist } from '../../../../api-hooks/portfolio/useCheckStocksExist';
 import { useUserMarkets } from '../../../../api-hooks/users/useUserMarkets';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { useUserPortfolios } from '../../../../api-hooks/portfolio/useUserPortfolios';
 import { IngestionTriggerResponse } from '@ef-workspace/shared-utility';
 import { parseTickersFromCsv } from '../../../../utils/csv-parser';
+import { formatStockOptionLabel } from '../../utils/formatStockOptionLabel';
+import { AddedStockSummary } from '../add-stocks/ExistingStockNtification';
 
 interface NewPortfolioModalProps {
   open: boolean;
   onClose: () => void;
-  onIngestionTriggered?: (response: IngestionTriggerResponse) => void;
+  onIngestionTriggered?: (response: IngestionTriggerResponse, existingMetadata?: AddedStockSummary[]) => void;
 }
 
 const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolioModalProps) => {
   const [portfolioName, setPortfolioName] = useState('');
-  const [selectedStocks, setSelectedStocks] = useState<string[]>([]);
+  const [selectedStocks, setSelectedStocks] = useState<{ ticker: string; canonicalTicker: string; catalogId?: string | null; companyName?: string; marketName?: string }[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +73,7 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
   });
 
   const options = useMemo(() => {
-    const uniqueStocks = new Map<string, { ticker: string; company: string; label: string; country?: string }>();
+    const uniqueStocks = new Map<string, { ticker: string; canonicalTicker: string; catalogId?: string | null; company: string; label: string; country?: string }>();
     const allowedCountries = userMarkets;
     const hasFullAccess = allowedCountries.includes('Global') || allowedCountries.length === 0;
 
@@ -80,23 +81,29 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
     const isAllowed = (country?: string) => hasFullAccess || (country && allowedCountries.includes(country));
 
     stockSuggestions.forEach(stock => {
-      if (stock.ticker && !uniqueStocks.has(stock.ticker) && isAllowed(stock.country_name)) {
-        uniqueStocks.set(stock.ticker, {
-          ticker: stock.ticker,
+      const displayTicker = stock.canonical_ticker || stock.ticker;
+      if (displayTicker && !uniqueStocks.has(displayTicker) && isAllowed(stock.country_name_display || stock.country_name)) {
+        uniqueStocks.set(displayTicker, {
+          ticker: stock.ticker || '',
+          canonicalTicker: displayTicker,
+          catalogId: null,
           company: stock.company_name || '',
-          label: stock.ticker,
-          country: stock.country_name
+          label: formatStockOptionLabel(displayTicker, stock.company_name),
+          country: stock.country_name_display || stock.country_name || ''
         });
       }
     });
 
     tickerSearchData.forEach(stock => {
-      if (stock.symbol && !uniqueStocks.has(stock.symbol) && isAllowed(stock.country)) {
-        uniqueStocks.set(stock.symbol, {
-          ticker: stock.symbol,
+      const displayTicker = stock.canonical_ticker || stock.ticker || stock.symbol || '';
+      if (displayTicker && !uniqueStocks.has(displayTicker) && isAllowed(stock.country_name || stock.country)) {
+        uniqueStocks.set(displayTicker, {
+          ticker: stock.ticker || stock.symbol || '',
+          canonicalTicker: displayTicker,
+          catalogId: stock.catalog_id || null,
           company: stock.company_name || '',
-          label: stock.symbol,
-          country: stock.country
+          label: formatStockOptionLabel(displayTicker, stock.company_name),
+          country: stock.country_name || stock.country || ''
         });
       }
     });
@@ -105,51 +112,47 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
   }, [stockSuggestions, tickerSearchData, userMarkets]);
 
   const { mutate: createPortfolio, isPending: isCreating } = useCreatePortfolio();
-  const { mutateAsync: triggerIngestion, isPending: isIngesting } = useTriggerIngestion();
   const { mutateAsync: checkExist, isPending: isCheckingExist } = useCheckStocksExist();
 
-  const isProcessing = isCreating || isIngesting || isCheckingExist;
+  const isProcessing = isCreating || isCheckingExist;
 
   const handleCreate = async () => {
     if (!portfolioName) return;
 
-    // 1. Check which selected stocks are truly new to the whole system
-    const internalSymbols = new Set(stockSuggestions.map(s => s.ticker).filter(Boolean));
-    const tickersToCheck = selectedStocks.filter(s => !internalSymbols.has(s));
-    let tickersToIngest: string[] = [];
-
-    if (tickersToCheck.length > 0) {
-      try {
-        const existenceMap = await checkExist(tickersToCheck);
-        tickersToIngest = tickersToCheck.filter(t => !existenceMap[t]);
-      } catch (e) {
-        console.error('Failed to check stock existence', e);
-        // Fallback to old behavior if check fails
-        tickersToIngest = tickersToCheck;
-      }
-    }
+    // 1. Separate selected stocks into those that need ingestion and those already in shared suggestions
+    const internalCanonicalTickers = new Set(stockSuggestions.map(s => s.canonical_ticker || s.ticker).filter(Boolean));
+    const newStocks = selectedStocks.filter(s => !internalCanonicalTickers.has(s.canonicalTicker));
+    
+    // Separate into those with catalog_id and those without (for ingestion trigger)
+    const stocksToIngestWithIds = newStocks.filter(s => s.catalogId);
+    const stocksToIngestWithTickers = newStocks.filter(s => !s.catalogId);
 
     try {
       // 2. Create the portfolio first to get a portfolio_id
       createPortfolio(
-        { name: portfolioName, tickers: selectedStocks },
+        { 
+          name: portfolioName, 
+          tickers: selectedStocks.map(s => s.ticker),
+          catalog_ids: selectedStocks.map(s => s.catalogId!).filter(Boolean),
+          canonical_tickers: selectedStocks.map(s => s.canonicalTicker).filter(Boolean)
+        },
         {
           onSuccess: async (data: any) => {
             const newPortfolioId = data.portfolio_id;
 
-            // 3. Trigger ingestion for truly new tickers if any
-            if (tickersToIngest.length > 0 && newPortfolioId) {
-              try {
-                const result = await triggerIngestion({
-                  tickers: tickersToIngest,
-                  requested_by: userProfile?.email || '',
-                  portfolio_id: newPortfolioId
-                });
-                onIngestionTriggered?.(result);
-              } catch (e) {
-                console.error('Failed to trigger ingestion', e);
-              }
+            // Capture metadata for the success modal
+            const metadata: AddedStockSummary[] = selectedStocks.map(s => ({
+              ticker: s.canonicalTicker,
+              companyName: s.companyName || s.canonicalTicker,
+              marketName: s.marketName || 'Global',
+              status: 'Added' as const
+            }));
+
+            // If we have an ingestion response, it's handled via the trigger callback
+            if (onIngestionTriggered) {
+              onIngestionTriggered({ jobs: data.jobs || [] } as any, metadata);
             }
+
 
             // 3. Reset form and close
             setPortfolioName('');
@@ -177,37 +180,55 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
         const tickers = await parseTickersFromCsv(file);
         if (tickers.length > 0) {
           // Filter out existing ones and combine
-          const newUniqueTickers = tickers.filter((t: string) => !selectedStocks.includes(t));
+          const newUniqueTickers = tickers.filter((t: string) => !selectedStocks.some(s => s.ticker === t || s.canonicalTicker === t));
           
-          if (newUniqueTickers.length > 0) {
-            const allowedCountries = userMarkets;
-            const hasFullAccess = allowedCountries.includes('Global') || allowedCountries.length === 0;
+                      if (newUniqueTickers.length > 0) {
+                        const allowedCountries = userMarkets;
+                        const hasFullAccess = allowedCountries.includes('Global') || allowedCountries.length === 0;
 
-            if (!hasFullAccess) {
-              const rejectedTickers: string[] = [];
-              const authorizedTickers: string[] = [];
+                        if (!hasFullAccess) {
+                            const rejectedTickers: string[] = [];
+                            const authorizedTickers: string[] = [];
 
-              newUniqueTickers.forEach(ticker => {
-                // Find stock in suggestions to get its country
-                const stockInfo = stockSuggestions.find(s => s.ticker === ticker);
-                if (stockInfo && stockInfo.country_name && !allowedCountries.includes(stockInfo.country_name)) {
-                  rejectedTickers.push(`${ticker} (${stockInfo.country_name})`);
-                } else {
-                  authorizedTickers.push(ticker);
-                }
-              });
+                            newUniqueTickers.forEach(ticker => {
+                                // Find stock in suggestions to get its country
+                                const stockInfo = stockSuggestions.find(s => s.ticker === ticker || s.canonical_ticker === ticker);
+                                if (stockInfo && (stockInfo.country_name_display || stockInfo.country_name) && !allowedCountries.includes((stockInfo.country_name_display || stockInfo.country_name) || '')) {
+                                    rejectedTickers.push(`${ticker} (${stockInfo.country_name_display || stockInfo.country_name})`);
+                                } else {
+                                    authorizedTickers.push(ticker);
+                                }
+                            });
 
-              if (rejectedTickers.length > 0) {
-                setError(`Market Restriction: The following stocks were skipped because they belong to unauthorized markets: ${rejectedTickers.join(', ')}`);
-                if (authorizedTickers.length > 0) {
-                  setSelectedStocks(prev => [...prev, ...authorizedTickers]);
-                }
-                return;
-              }
-            }
-            
-            setSelectedStocks(prev => [...prev, ...newUniqueTickers]);
-          }
+                            if (rejectedTickers.length > 0) {
+                                setError(`Market Restriction: The following stocks were skipped because they belong to unauthorized markets: ${rejectedTickers.join(', ')}`);
+                                if (authorizedTickers.length > 0) {
+                                  setSelectedStocks(prev => [...prev, ...authorizedTickers.map(t => {
+                                    const info = stockSuggestions.find(s => s.ticker === t || s.canonical_ticker === t) as any;
+                                    return { 
+                                      ticker: info?.ticker || t, 
+                                      canonicalTicker: info?.canonical_ticker || t,
+                                      catalogId: info?.catalog_id || null,
+                                      companyName: info?.company_name || '',
+                                      marketName: info?.country_name_display || info?.country_name || '',
+                                    };
+                                  })]);
+                                }
+                                return;
+                            }
+                        }
+                        
+                        setSelectedStocks(prev => [...prev, ...newUniqueTickers.map(t => {
+                          const info = stockSuggestions.find(s => s.ticker === t || s.canonical_ticker === t) as any;
+                          return { 
+                            ticker: info?.ticker || t, 
+                            canonicalTicker: info?.canonical_ticker || t,
+                            catalogId: info?.catalog_id || null,
+                            companyName: info?.company_name || '',
+                            marketName: info?.country_name_display || info?.country_name || '',
+                          };
+                        })]);
+                    }
         }
       } catch (e) {
         console.error('Failed to parse CSV:', e);
@@ -272,32 +293,31 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
               renderTags={() => null}
               options={options}
               getOptionLabel={(option) => typeof option === 'string' ? option : option.label}
-              isOptionEqualToValue={(option, value) => 
-                (typeof option === 'string' ? option : option.ticker) === 
-                (typeof value === 'string' ? value : value.ticker)
-              }
-              filterOptions={(options, params) => {
-                const { inputValue } = params;
-                return options.filter(option =>
-                  option.ticker.toLowerCase().includes(inputValue.toLowerCase()) ||
-                  option.company.toLowerCase().includes(inputValue.toLowerCase())
-                );
-              }}
-              value={selectedStocks.map(s => options.find(o => o.ticker === s) || { ticker: s, company: '', label: s })}
+              value={selectedStocks.map(s => options.find(o => o.canonicalTicker === s.canonicalTicker) || { ticker: s.ticker, canonicalTicker: s.canonicalTicker, catalogId: s.catalogId, company: s.companyName || '', label: formatStockOptionLabel(s.canonicalTicker, s.companyName), country: s.marketName || '' })}
               onInputChange={(_, newValue) => {
                 setSearchQuery(newValue);
               }}
               onChange={(_, newValue) => {
                 setError(null);
-                const tickers = newValue.map(v => typeof v === 'string' ? v : v.ticker);
+                const items = newValue.map(v => {
+                    if (typeof v === 'string') return { ticker: v, canonicalTicker: v };
+                    return { 
+                        ticker: v.ticker, 
+                        canonicalTicker: v.canonicalTicker,
+                        catalogId: v.catalogId,
+                        companyName: v.company,
+                        marketName: v.country
+                    };
+                });
 
                 // Check for duplicates or market restrictions
-                if (tickers.length > selectedStocks.length) {
+                if (items.length > selectedStocks.length) {
                   const lastAddedValue = newValue[newValue.length - 1];
                   const ticker = typeof lastAddedValue === 'string' ? lastAddedValue : lastAddedValue.ticker;
+                  const canonicalTicker = typeof lastAddedValue === 'string' ? lastAddedValue : lastAddedValue.canonicalTicker;
                   const country = typeof lastAddedValue === 'string' ? undefined : lastAddedValue.country;
 
-                  if (ticker && selectedStocks.includes(ticker)) {
+                  if (canonicalTicker && selectedStocks.some(s => s.canonicalTicker === canonicalTicker)) {
                     setError('Stock is already present on this portfolio');
                     return;
                   }
@@ -311,7 +331,7 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
                   }
                 }
 
-                setSelectedStocks(tickers);
+                setSelectedStocks(items);
               }}
               renderInput={(params) => (
                 <TextField
@@ -322,25 +342,25 @@ const NewPortfolioModal = ({ open, onClose, onIngestionTriggered }: NewPortfolio
                 />
               )}
               renderOption={(props, option) => (
-                <Box component="li" {...props} key={option.ticker} sx={{ py: 1 }}>
+                <Box component="li" {...props} key={option.catalogId || option.canonicalTicker} sx={{ py: 1 }}>
                   <Typography variant="body2" sx={{ fontWeight: '500' }}>
-                    {option.ticker} {option.company ? `(${option.company})` : ''}
+                    {option.label}
                   </Typography>
                 </Box>
               )}
             />
             <Box sx={styles.chipContainer}>
-              {selectedStocks.map((ticker) => {
-                const isOriginal = lastSyncedTickers.current.includes(ticker);
+              {selectedStocks.map((stock) => {
+                const isOriginal = lastSyncedTickers.current.includes(stock.canonicalTicker);
                 if (isOriginal) return null;
 
-                const isNewIngestion = !stockSuggestions.some(s => s.ticker === ticker);
+                const isNewIngestion = !stockSuggestions.some(s => (s.canonical_ticker || s.ticker) === stock.canonicalTicker);
                 return (
                   <Chip
-                    key={ticker}
-                    label={ticker}
+                    key={stock.canonicalTicker}
+                    label={formatStockOptionLabel(stock.canonicalTicker, stock.companyName)}
                     onDelete={() => {
-                      setSelectedStocks(prev => prev.filter(t => t !== ticker));
+                      setSelectedStocks(prev => prev.filter(t => t.canonicalTicker !== stock.canonicalTicker));
                     }}
                     sx={isNewIngestion ? styles.newStockChip : styles.stockChip}
                   />

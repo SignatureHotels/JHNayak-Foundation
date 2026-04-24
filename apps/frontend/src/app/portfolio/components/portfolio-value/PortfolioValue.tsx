@@ -22,25 +22,16 @@ const PortfolioValue = ({
   const [showBenchmark] = useState(false);
   const [showDrawdown] = useState(false);
 
-  const portfolioTrendQuery = usePortfolioBenchmarkDrawdownValueTrend(
-    portfolioId,
-    90,
-    true,
-    { enabled: viewMode === 'portfolio' }
-  );
-  const userTrendQuery = useUserBenchmarkDrawdownValueTrend(
-    activeCountry,
-    90,
-    true,
-    { enabled: viewMode === 'market' }
-  );
-
   const {
     data: apiData,
     isLoading,
     error,
     ref,
-  } = viewMode === 'portfolio' ? portfolioTrendQuery : userTrendQuery;
+  } = usePortfolioBenchmarkDrawdownValueTrend(
+    portfolioId,
+    90,
+    true
+  );
 
   if (isLoading) {
     return (

@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Typography, Button, Select, MenuItem } from '@mui/material';
 import { ChartLabels } from '../../utils/constants';
 import { useChartHeaderStyles } from './InsightsChart.styles';
+import type { Timeframe } from '../../utils/historical-price-transform';
 
 interface ChartHeaderProps {
   showForex: boolean;
@@ -16,10 +17,8 @@ interface ChartHeaderProps {
   benchmarkLabel?: string;
   peerLabel?: string;
   marketLabel?: string;
-  timeframe: 'today' | '1w' | '1m' | '6m' | '1y' | '5y' | '10y';
-  onTimeframeChange: (
-    value: 'today' | '1w' | '1m' | '6m' | '1y' | '5y' | '10y'
-  ) => void;
+  timeframe: Timeframe;
+  onTimeframeChange: (value: Timeframe) => void;
   rsiValue?: number;
 }
 
@@ -57,16 +56,13 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
       <Select
         size="small"
         value={timeframe}
-        onChange={(e) =>
-          onTimeframeChange(
-            e.target.value as 'today' | '1w' | '1m' | '6m' | '1y' | '5y' | '10y'
-          )
-        }
+        onChange={(e) => onTimeframeChange(e.target.value as Timeframe)}
         sx={styles.timeframeSelect}
       >
         <MenuItem value="today">1 Day</MenuItem>
         <MenuItem value="1w">1 Week</MenuItem>
         <MenuItem value="1m">1 Month</MenuItem>
+        <MenuItem value="2m">2 Months</MenuItem>
         <MenuItem value="6m">6 Months</MenuItem>
         <MenuItem value="1y">1 Year</MenuItem>
         <MenuItem value="5y">5 Years</MenuItem>

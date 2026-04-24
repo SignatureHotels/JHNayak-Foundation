@@ -95,7 +95,19 @@ export const useUpdatePortfolioStockAction = () => {
             // Optimistically update user stocks details (Market view - all countries)
             queryClient.setQueriesData({ queryKey: ['user', 'stocks-details', 'infinite'] }, updateInfiniteData);
 
-            return { previousPortfolioStocks, previousUserStocks };
+            // Snapshot and Optimistically update portfolio summary
+            const previousSummary = queryClient.getQueryData(['portfolio', 'summary', portfolioId]);
+            if (portfolioId && request.action === 'Delete') {
+                queryClient.setQueryData(['portfolio', 'summary', portfolioId], (old: any) => {
+                    if (!old) return old;
+                    return {
+                        ...old,
+                        totalHoldings: Math.max(0, (old.totalHoldings || 0) - 1)
+                    };
+                });
+            }
+
+            return { previousPortfolioStocks, previousUserStocks, previousSummary };
         },
         onError: (err, variables, context: any) => {
             // Rollback to the previous state on error
@@ -110,28 +122,32 @@ export const useUpdatePortfolioStockAction = () => {
                     queryClient.setQueryData(queryKey, data);
                 });
             }
+            if (context?.previousSummary && variables.portfolioId) {
+                queryClient.setQueryData(['portfolio', 'summary', variables.portfolioId], context.previousSummary);
+            }
         },
-        onSettled: (data, error, variables) => {
-            // Invalidate specifically the list queries
-            queryClient.invalidateQueries({
+        onSettled: async (data, error, variables) => {
+            // Invalidate and REFORTCE refetch for both portfolio and user stock details
+            await queryClient.invalidateQueries({
                 queryKey: ['portfolio', 'stocks-details', 'infinite'],
+                exact: false
             });
-            queryClient.invalidateQueries({
+            await queryClient.invalidateQueries({
                 queryKey: ['user', 'stocks-details', 'infinite'],
+                exact: false
             });
-            queryClient.invalidateQueries({
-                queryKey: ['global-watchlist'],
-            });
-
-            queryClient.invalidateQueries({
-                queryKey: ['portfolio', 'summary'],
-            });
-            queryClient.invalidateQueries({
-                queryKey: ['portfolio', 'market-summary'],
-            });
+            // Update summary stats to reflect any changes
+            queryClient.invalidateQueries({ queryKey: ['portfolio', 'summary'] });
+            queryClient.invalidateQueries({ queryKey: ['portfolio', 'market-summary'] });
             // Also invalidate active markets so tabs accurately reflect remaining countries
             queryClient.invalidateQueries({
                 queryKey: ['portfolio', 'active-markets'],
+            });
+            queryClient.invalidateQueries({
+                queryKey: ['portfolio', 'holdings-identifiers'],
+            });
+            queryClient.invalidateQueries({
+                queryKey: ['portfolio', 'holdings-soft-deleted'],
             });
         },
     });

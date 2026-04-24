@@ -16,7 +16,15 @@ export const usePortfolioStocksDetails = (
       if (!apiClient) {
         throw new Error('API client cannot be empty');
       }
-      return getPortfolioStocksDetails(apiClient, portfolioId, limit, pageParam as number);
+      return getPortfolioStocksDetails(
+        apiClient,
+        portfolioId,
+        undefined,
+        limit,
+        pageParam as number,
+        undefined,
+        false
+      );
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage: PaginatedResponse<PortfolioStocksDetails>) => {
@@ -41,7 +49,15 @@ export const useUserStocksDetails = (
       if (!apiClient) {
         throw new Error('API client cannot be empty');
       }
-      return getUserStocksDetails(apiClient, country, limit, pageParam as number);
+      return getUserStocksDetails(
+        apiClient,
+        country,
+        undefined,
+        limit,
+        pageParam as number,
+        undefined,
+        true
+      );
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage: PaginatedResponse<PortfolioStocksDetails>) => {

@@ -2,32 +2,97 @@ import { SectionHeader, LoadingFallbackComponents } from '../../components';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { SectionHeaderComponent } from './components/portfolio-header';
 import { PortfolioCardFlex } from './components/portfolio-card';
-import { lazy, Suspense, useState, useMemo, useEffect, useCallback } from 'react';
+import {
+  lazy,
+  Suspense,
+  useState,
+  useMemo,
+  useEffect,
+  useCallback,
+  useRef,
+} from 'react';
 import { Grid } from '@mui/material';
 import HorizontalNav from './components/horizontal-nav/HorizontalNav';
 import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
 import EditPortfolio from './components/edit-portfolio/EditPortfolio';
-import { usePortfolioStocksDetails, useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
 import { useUserMarkets } from '../../api-hooks/users';
 import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio';
 import { useActiveMarkets } from '../../api-hooks/portfolio/useActiveMarkets';
 import {
   IngestionTriggerResponse,
+  StockIngestionJobProgress,
   UserPortfolio,
-  PortfolioStocksDetails,
 } from '@ef-workspace/shared-utility';
 import { useProfile } from '../../api-hooks/auth/useAuth';
-import { useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { CircularProgress, Box as MuiBox } from '@mui/material';
-import { useNavigationSync } from '../../context/NavigationSyncContext';
-import { useToast } from '../../providers/ToastProvider';
+import { useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../../providers/ApiClientProvider';
-import { getUserStocksDetails } from '../../api/portfolio/portfolio';
+import {
+  flushPortfolioCache,
+  getPortfolioStocksDetails,
+} from '../../api/portfolio/portfolio';
+import { CircularProgress, Box as MuiBox } from '@mui/material';
 import StockIngestionJobsPanel from './components/ingestion-jobs/StockIngestionJobsPanel';
 import { useSearchParams } from 'react-router';
+import SuccessSummaryModal, {
+  AddedStockSummary,
+  SuccessSummaryModalVariant,
+} from './components/add-stocks/ExistingStockNtification';
 
+const extractIngestionJobIds = (response: unknown): number[] => {
+  const r = response as Record<string, unknown>;
+  const ids: number[] = [];
+  const push = (v: unknown) => {
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+      ids.push(v);
+      return;
+    }
+    if (typeof v === 'string' && /^\d+$/.test(v)) {
+      const n = parseInt(v, 10);
+      if (n > 0) ids.push(n);
+    }
+  };
+  push(r?.job_id);
+  push(r?.request_id);
+  const jobs = r?.jobs;
+  if (Array.isArray(jobs)) {
+    for (const item of jobs) {
+      if (typeof item === 'number') push(item);
+      else if (item && typeof item === 'object') {
+        const o = item as Record<string, unknown>;
+        push(o.job_id);
+        push(o.request_id);
+      }
+    }
+  }
+  return [...new Set(ids)];
+};
+
+const tickerNorm = (t: string) => t.trim().toLowerCase();
+
+const summariesFromIngestionJob = (
+  job: StockIngestionJobProgress
+): AddedStockSummary[] => {
+  const req = job.requested_tickers || [];
+  const rawCan = job.canonical_tickers;
+  const can = Array.isArray(rawCan)
+    ? rawCan.map((s) => String(s).trim()).filter(Boolean)
+    : [];
+  const n = Math.max(req.length, can.length);
+  const out: AddedStockSummary[] = [];
+  for (let i = 0; i < n; i++) {
+    const ticker = (can[i] || req[i] || '').trim();
+    if (!ticker) continue;
+    out.push({
+      ticker,
+      companyName: ticker,
+      marketName: 'Global',
+      status: 'Added',
+    });
+  }
+  return out;
+};
 
 const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
 const News = lazy(() => import('./components/news/News'));
@@ -54,8 +119,16 @@ const PortfolioPage = () => {
   const { mutate: updatePortfolio } = useUpdatePortfolio();
   const queryClient = useQueryClient();
   const apiClient = useApiClient();
-  const { showToast } = useToast();
   const styles = usePortfolioPageStyles();
+
+  const [successModalOpen, setSuccessModalOpen] = useState(false);
+  const [successModalData, setSuccessModalData] = useState<AddedStockSummary[]>([]);
+  const [successModalVariant, setSuccessModalVariant] =
+    useState<SuccessSummaryModalVariant>('full_success');
+  const [trackedIngestionJobIds, setTrackedIngestionJobIds] = useState<number[]>(
+    []
+  );
+  const [stocksGridRefreshToken, setStocksGridRefreshToken] = useState(0);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const urlViewMode = searchParams.get('mode') as 'market' | 'portfolio' | null;
@@ -67,6 +140,40 @@ const PortfolioPage = () => {
   const localPortfolioId = localStorage.getItem('ef_portfolio_portfolioId');
 
   const { data: profile, isLoading: profileLoading } = useProfile();
+
+  const bumpStocksGridRefresh = useCallback(() => {
+    setStocksGridRefreshToken((n) => n + 1);
+    void queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+    void queryClient.invalidateQueries({
+      queryKey: ['portfolio', 'holdings-identifiers'],
+    });
+    void queryClient.invalidateQueries({ queryKey: ['user'] });
+    void queryClient.invalidateQueries({ queryKey: ['global-watchlist'] });
+    void queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
+    const uid = profile?.user_id;
+    if (uid) {
+      void queryClient.invalidateQueries({
+        queryKey: ['portfolio', 'active-markets', uid],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['user_markets', uid] });
+    } else {
+      void queryClient.invalidateQueries({
+        queryKey: ['portfolio', 'active-markets'],
+      });
+    }
+  }, [queryClient, profile?.user_id]);
+
+  const successModalVariantRef = useRef(successModalVariant);
+  successModalVariantRef.current = successModalVariant;
+
+  const handleSuccessModalClose = useCallback(() => {
+    const wasFullSuccess = successModalVariantRef.current === 'full_success';
+    setSuccessModalOpen(false);
+    if (wasFullSuccess) {
+      setIsJobsPanelOpen(false);
+      bumpStocksGridRefresh();
+    }
+  }, [bumpStocksGridRefresh]);
 
   const initialCountry = urlCountry || localCountry || '';
   const initialViewMode = urlViewMode || localViewMode || 'market';
@@ -130,142 +237,128 @@ const PortfolioPage = () => {
   const { data: userPortfolios, isLoading: portfoliosLoading } = useUserPortfolios(profile?.user_id);
   const { data: activeMarketsData } = useActiveMarkets(profile?.user_id || 0);
 
-  const activePortfolioId = selectedPortfolioId || (userPortfolios?.[0]?.portfolio_id ?? null);
-
-  // Fetch stocks data based on view mode (market = all user stocks, portfolio = single portfolio)
-  const portfolioStocksQuery = usePortfolioStocksDetails(activePortfolioId || 0, 50, {
-    enabled: viewMode === 'portfolio' && !!activePortfolioId,
-    staleTime: 30000,
-    placeholderData: keepPreviousData,
-  });
-  const userStocksQuery = useUserStocksDetails(selectedCountry, 50, {
-    enabled: viewMode === 'market',
-    staleTime: 30000,
-    placeholderData: keepPreviousData,
-  });
-  const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
-  const stocksData = useMemo(() => {
-    const data = viewMode === 'market' ? userStocksQuery.data : portfolioStocksQuery.data;
-    return (
-      data?.pages.flatMap(
-        (page: any) => page.data
-      ) || []
+  const defaultPortfolioId = useMemo(() => {
+    if (!userPortfolios?.length) return null;
+    const defaultNamed = userPortfolios.find(
+      (p) => p.portfolio_name?.trim().toLowerCase() === 'default'
     );
-  }, [viewMode, userStocksQuery.data, portfolioStocksQuery.data]);
+    return Number(defaultNamed?.portfolio_id ?? userPortfolios[0].portfolio_id);
+  }, [userPortfolios]);
 
-  const uniqueStocks = useMemo(() => {
-    if (!stocksData) return [];
-    const uniqueMap = new Map();
-    stocksData.forEach((stock: PortfolioStocksDetails) => {
-      if (stock.stock_id && !uniqueMap.has(stock.stock_id)) {
-        uniqueMap.set(stock.stock_id, stock);
-      }
-    });
-    return Array.from(uniqueMap.values());
-  }, [stocksData]);
+  /** Keep URL/state aligned with a portfolio the user actually has (prefer "Default", else first). */
+  useEffect(() => {
+    if (viewMode !== 'portfolio' || portfoliosLoading || !userPortfolios?.length) {
+      return;
+    }
+    const validIds = new Set(userPortfolios.map((p) => Number(p.portfolio_id)));
+    const current =
+      selectedPortfolioId != null ? Number(selectedPortfolioId) : NaN;
+    const next =
+      Number.isFinite(current) && validIds.has(current)
+        ? current
+        : (defaultPortfolioId ?? Number(userPortfolios[0].portfolio_id));
+
+    if (next !== selectedPortfolioId) {
+      setSelectedPortfolioId(next);
+    }
+  }, [
+    viewMode,
+    portfoliosLoading,
+    userPortfolios,
+    selectedPortfolioId,
+    defaultPortfolioId,
+    setSelectedPortfolioId,
+  ]);
+
+  const activePortfolioId =
+    selectedPortfolioId != null &&
+    userPortfolios?.some((p) => Number(p.portfolio_id) === Number(selectedPortfolioId))
+      ? Number(selectedPortfolioId)
+      : defaultPortfolioId;
+
+  const activePortfolio = userPortfolios?.find(
+    (p) => Number(p.portfolio_id) === Number(activePortfolioId)
+  );
+  const activePortfolioName = activePortfolio?.portfolio_name || 'Portfolio Stocks';
+
+  const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
 
   const availableCountries = useMemo(() => {
     const userMarkets = userMarketsData?.markets || [];
-    const activeMarkets = activeMarketsData || [];
+    const activeMarketsObjs = (activeMarketsData || []) as any[];
 
     const hasFullAccess = userMarkets.includes('Global') || userMarkets.length === 0;
 
-    // The list should be the intersection of what the user is allowed to see 
-    // AND what they actually have stocks in (except 'Global' which always shows)
-    let filteredCountryList: string[] = [];
+    // Deduplicate active markets by display_name, prioritizing the selectedCountry
+    const uniqueActiveMarkets: { name: string; display_name: string }[] = [];
+    const seenDisplayNames = new Set<string>();
+
+    // Priority 1: Add the selected country if it exists
+    const selectedMarket = activeMarketsObjs.find(m => m.name === selectedCountry);
+    if (selectedMarket) {
+      uniqueActiveMarkets.push(selectedMarket);
+      seenDisplayNames.add(selectedMarket.display_name);
+    }
+
+    // Priority 2: Add others
+    activeMarketsObjs.forEach(m => {
+      if (!seenDisplayNames.has(m.display_name)) {
+        uniqueActiveMarkets.push(m);
+        seenDisplayNames.add(m.display_name);
+      }
+    });
+
+    let filteredCountryList: { name: string; display_name: string }[] = [];
 
     if (hasFullAccess) {
-      // If user has global access, show ALL active markets
-      filteredCountryList = activeMarkets;
+      filteredCountryList = uniqueActiveMarkets;
     } else {
-      // If restricted access, only show active markets that are also in their assigned list
-      filteredCountryList = activeMarkets.filter(m => userMarkets.includes(m));
+      filteredCountryList = uniqueActiveMarkets.filter(m => userMarkets.includes(m.name));
     }
 
     // Always ensure 'Global' is present
-    if (!filteredCountryList.includes('Global')) {
-      filteredCountryList.unshift('Global');
+    if (!filteredCountryList.some(m => m.display_name === 'Global')) {
+      filteredCountryList.unshift({ name: 'Global', display_name: 'Global' });
     }
 
-    // Sort alphabetically but keep Global and Australia at start
-    const finalOrder = filteredCountryList
-      .filter(c => c !== 'Global' && c !== 'Australia')
-      .sort();
+    // Standardize: Use display_name as the primary identifier (name) for selection
+    const standardizedList = filteredCountryList.map(m => ({
+      name: m.display_name, // Use display_name as the ID passed to setSelectedCountry
+      display_name: m.display_name,
+      internal_name: m.name // Keep original name if ever needed
+    }));
+
+    // Sort alphabetically by display_name but keep Global and Australia at start
+    const finalOrder = standardizedList
+      .filter(c => c.display_name !== 'Global' && c.display_name !== 'Australia')
+      .sort((a, b) => a.display_name.localeCompare(b.display_name));
 
     const result = [];
-    if (filteredCountryList.includes('Global')) result.push('Global');
-    if (filteredCountryList.includes('Australia')) result.push('Australia');
+    const globalMarket = standardizedList.find(m => m.display_name === 'Global');
+    if (globalMarket) result.push(globalMarket);
+
+    const australiaMarket = standardizedList.find(m => m.display_name === 'Australia');
+    if (australiaMarket) result.push(australiaMarket);
 
     return [...result, ...finalOrder];
   }, [userMarketsData, activeMarketsData]);
-
-  // Eager background prefetching for all available markets
-  useEffect(() => {
-    if (viewMode === 'market' && availableCountries.length > 0 && apiClient) {
-      availableCountries.forEach(country => {
-        // Skip the one we are already actively viewing
-        if (country !== selectedCountry) {
-          queryClient.prefetchInfiniteQuery({
-            queryKey: ['user', 'stocks-details', 'infinite', country],
-            queryFn: () => getUserStocksDetails(apiClient, country, 50, 0),
-            initialPageParam: 0,
-            staleTime: 60000,
-          });
-        }
-      });
-    }
-  }, [availableCountries, apiClient, viewMode, queryClient, selectedCountry]);
 
   useEffect(() => {
     if (viewMode === 'market' && availableCountries.length > 0) {
       // If the current tab (e.g. India) is no longer in the list (e.g. after deleting stocks)
       // reset back to Global or the first available tab
-      if (selectedCountry && !availableCountries.includes(selectedCountry)) {
+      const availableNames = availableCountries.map(m => (m as any).name);
+      if (selectedCountry && !availableNames.includes(selectedCountry)) {
         setSelectedCountry('Global');
       } else if (!selectedCountry) {
-        setSelectedCountry(availableCountries[0]);
+        setSelectedCountry(availableNames[0]);
       }
     }
   }, [viewMode, availableCountries, selectedCountry, setSelectedCountry]);
 
-  const activeCountry = selectedCountry || availableCountries[0] || '';
+  const activeCountry = selectedCountry || (availableCountries[0] as any)?.name || '';
 
-  const filteredStocks = useMemo(() => {
-    if (!uniqueStocks) return [];
-    if (viewMode === 'portfolio') return uniqueStocks;
-    return uniqueStocks.filter((stock) => {
-      if (selectedCountry === 'Global') return true;
-      return stock.country_name === selectedCountry;
-    });
-  }, [uniqueStocks, selectedCountry, viewMode]);
-
-  const { setActiveTicker } = useNavigationSync();
-
-  // 1. Sync the first available stock ticker with navigation context
-  useEffect(() => {
-    if (filteredStocks && filteredStocks.length > 0) {
-      const firstStock = filteredStocks[0];
-      if (firstStock.ticker) {
-        setActiveTicker(firstStock.ticker);
-      }
-    }
-    // We intentionally DON'T clear it iffilteredStocks is empty/loading 
-    // to prevent flickering link destinations during tab switches
-  }, [filteredStocks, setActiveTicker]);
-
-  // 2. Clear context only on component unmount (leaving Portfolio Page)
-  useEffect(() => {
-    return () => setActiveTicker(null);
-  }, [setActiveTicker]);
-
-  const lastUpdated = useMemo(() => {
-    if (!uniqueStocks || uniqueStocks.length === 0) return undefined;
-    const dates = uniqueStocks
-      .map((s) => (s.price_date ? new Date(s.price_date).getTime() : 0))
-      .filter((t) => t > 0);
-    if (dates.length === 0) return undefined;
-    return new Date(Math.max(...dates)).toISOString();
-  }, [uniqueStocks]);
+  const lastUpdated = undefined;
 
   const handleCloseDeleteModal = () => {
     setDeleteModalOpen(false);
@@ -275,15 +368,114 @@ const PortfolioPage = () => {
     // Handle delete portfolio logic here
   };
 
-  const handleIngestionTriggered = useCallback(
-    (_response: IngestionTriggerResponse) => {
-      queryClient.invalidateQueries({ queryKey: ['portfolio', 'ingestion-jobs'] });
-      showToast(
-        'Stock ingestion has started. You can track progress from Ingestion Jobs.',
-        'info'
-      );
+  const handleTrackedJobCoreSuccess = useCallback(
+    async (job: StockIngestionJobProgress) => {
+      const rid = job.request_id;
+      setTrackedIngestionJobIds((prev) => prev.filter((x) => x !== rid));
+      const baseRows = summariesFromIngestionJob(job);
+      const modalRows =
+        baseRows.length > 0
+          ? baseRows
+          : [
+              {
+                ticker: `Request ${rid}`,
+                companyName: 'Stock',
+                marketName: 'Global',
+                status: 'Added' as const,
+              },
+            ];
+      const pid = job.portfolio_id;
+
+      setSuccessModalVariant('full_success');
+      setSuccessModalData(modalRows);
+      setSuccessModalOpen(true);
+
+      let rows = modalRows;
+      if (apiClient) {
+        try {
+          await flushPortfolioCache(apiClient);
+        } catch {
+          /* panel may have flushed; continue */
+        }
+      }
+
+      if (apiClient && pid != null && rows.length > 0) {
+        try {
+          const res = await getPortfolioStocksDetails(
+            apiClient,
+            pid,
+            profile?.user_id,
+            500,
+            0,
+            undefined,
+            false
+          );
+          const list = (res?.data ?? []) as Array<{
+            ticker?: string;
+            canonical_ticker?: string | null;
+            company_name?: string;
+            country_name_display?: string;
+            country_name?: string;
+          }>;
+          const countryByTicker = new Map<string, string>();
+          const companyByTicker = new Map<string, string>();
+          for (const row of list) {
+            const disp =
+              row.country_name_display || row.country_name || 'Global';
+            const company = row.company_name?.trim();
+            for (const raw of [row.ticker, row.canonical_ticker]) {
+              if (!raw) continue;
+              const k = tickerNorm(String(raw));
+              countryByTicker.set(k, disp);
+              if (company) companyByTicker.set(k, company);
+            }
+          }
+          rows = rows.map((r) => {
+            const k = tickerNorm(r.ticker);
+            return {
+              ...r,
+              marketName: countryByTicker.get(k) ?? r.marketName,
+              companyName: companyByTicker.get(k) ?? r.companyName,
+            };
+          });
+          setSuccessModalData(rows);
+        } catch {
+          /* keep modal rows from job */
+        }
+      }
     },
-    [queryClient, showToast]
+    [apiClient, profile?.user_id]
+  );
+
+  const handleIngestionTriggered = useCallback(
+    (response: IngestionTriggerResponse, existingStocks: AddedStockSummary[] = []) => {
+      queryClient.invalidateQueries({ queryKey: ['portfolio', 'ingestion-jobs'] });
+
+      const jobIds = extractIngestionJobIds(response);
+      const jobTickers = response.canonical_tickers || response.tickers || [];
+      const inProgressStocks: AddedStockSummary[] = jobTickers.map((ticker) => ({
+        ticker,
+        companyName: 'New Stock',
+        marketName: 'Global',
+        status: 'Ingesting' as const,
+      }));
+
+      const finalSummary = [...existingStocks, ...inProgressStocks];
+
+      if (finalSummary.length === 0) {
+        return;
+      }
+
+      if (jobIds.length > 0) {
+        setTrackedIngestionJobIds((prev) => [...new Set([...prev, ...jobIds])]);
+        setSuccessModalVariant('ingestion_track');
+      } else {
+        setSuccessModalVariant('full_success');
+      }
+      setSuccessModalData(finalSummary);
+      setSuccessModalOpen(true);
+    },
+    [queryClient]
   );
 
   if (profileLoading || (profile && portfoliosLoading)) {
@@ -302,7 +494,7 @@ const PortfolioPage = () => {
           <SectionHeaderComponent
             viewMode={viewMode}
             onViewModeChange={setViewMode}
-            countries={availableCountries}
+            countries={availableCountries as any[]}
             selectedCountry={activeCountry}
             onSelectCountry={setSelectedCountry}
             lastUpdated={lastUpdated}
@@ -314,7 +506,7 @@ const PortfolioPage = () => {
 
       <HorizontalNav
         mode={viewMode}
-        items={viewMode === 'market' ? availableCountries : (userPortfolios || [])}
+        items={(viewMode === 'market' ? availableCountries : (userPortfolios || [])) as any[]}
         selectedId={viewMode === 'market' ? activeCountry : activePortfolioId}
         onSelect={(id: string | number) => viewMode === 'market' ? setSelectedCountry(id as string) : setSelectedPortfolioId(id as number)}
         onEdit={(id) => {
@@ -324,14 +516,14 @@ const PortfolioPage = () => {
             setEditModalOpen(true);
           }
         }}
-        isLoading={viewMode === 'market' ? userStocksQuery.isLoading : portfoliosLoading}
+        isLoading={portfoliosLoading}
       />
 
       <PortfolioCardFlex
         viewMode={viewMode}
         portfolioId={activePortfolioId || 0}
         countryName={activeCountry}
-        isLoading={viewMode === 'market' ? userStocksQuery.isLoading : portfolioStocksQuery.isLoading}
+        isLoading={portfoliosLoading}
       />
 
       <Suspense fallback={<LoadingFallbackComponents />}>
@@ -339,10 +531,11 @@ const PortfolioPage = () => {
           viewMode={viewMode}
           selectedCountry={activeCountry}
           activePortfolioId={activePortfolioId || 0}
-          data={filteredStocks}
-          title={viewMode === 'market' ? `${activeCountry} Stocks` : 'Portfolio Stocks'}
+          data={undefined}
+          title={viewMode === 'market' ? `${activeCountry} Stocks` : activePortfolioName}
           onIngestionTriggered={handleIngestionTriggered}
-          isLoading={viewMode === 'market' ? userStocksQuery.isLoading : portfolioStocksQuery.isLoading}
+          gridRefreshToken={stocksGridRefreshToken}
+          isLoading={false}
         />
       </Suspense>
 
@@ -369,7 +562,7 @@ const PortfolioPage = () => {
           <Suspense fallback={<LoadingFallbackComponents />}>
             <SectorAllocation
               viewMode={viewMode}
-              portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0}
+              portfolioId={activePortfolioId || 0}
               activeCountry={activeCountry}
             />
           </Suspense>
@@ -378,7 +571,7 @@ const PortfolioPage = () => {
           <Suspense fallback={<LoadingFallbackComponents />}>
             <PortfolioValue
               viewMode={viewMode}
-              portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0}
+              portfolioId={activePortfolioId || 0}
               activeCountry={activeCountry}
             />
           </Suspense>
@@ -403,12 +596,22 @@ const PortfolioPage = () => {
         open={editModalOpen}
         onClose={() => setEditModalOpen(false)}
         portfolio={portfolioToEdit}
-        onSave={(id: number, name: string, stocks: string[]) => {
+        onSave={(
+          id: number,
+          name: string,
+          stocks: string[],
+          catalog_ids?: string[],
+          canonical_tickers?: string[],
+          metadata?: AddedStockSummary[]
+        ) => {
           updatePortfolio(
-            { id, request: { name, tickers: stocks } },
+            { id, request: { name, tickers: stocks, catalog_ids, canonical_tickers } },
             {
-              onSuccess: () => {
+              onSuccess: (response: any) => {
                 setEditModalOpen(false);
+                if (handleIngestionTriggered) {
+                  handleIngestionTriggered(response, metadata);
+                }
               }
             }
           );
@@ -420,6 +623,17 @@ const PortfolioPage = () => {
         open={isJobsPanelOpen}
         onClose={() => setIsJobsPanelOpen(false)}
         portfolios={userPortfolios || []}
+        trackedIngestionJobIds={trackedIngestionJobIds}
+        onTrackedJobCoreSuccess={handleTrackedJobCoreSuccess}
+        onAfterCacheFlush={bumpStocksGridRefresh}
+      />
+
+      <SuccessSummaryModal
+        open={successModalOpen}
+        onClose={handleSuccessModalClose}
+        stocks={successModalData}
+        variant={successModalVariant}
+        onOpenIngestionJobs={() => setIsJobsPanelOpen(true)}
       />
     </CommonContainer>
   );

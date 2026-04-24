@@ -66,7 +66,7 @@ const ChartRoomListeningPage = () => {
   }>({ start: null, end: null });
 
   // Get stockId using the central hook
-  const { stockId: resolvedStockId } = useStockFromTicker();
+  const { stockId: resolvedStockId, providerTicker, stockData } = useStockFromTicker();
   const stockId = resolvedStockId || 1; // Fallback to 1 for testing if not found
 
   // Handle bar like click
@@ -196,7 +196,7 @@ const ChartRoomListeningPage = () => {
     <Box sx={styles.pageContainer}>
       <CommonContainer>
         <Box sx={styles.contentContainer}>
-          <SectionHeader />
+          <SectionHeader stockDetails={stockData as any} />
           <Box sx={styles.mainContent}>
             {!stockId ? (
               <LoadingFallbackComponents />
@@ -222,6 +222,7 @@ const ChartRoomListeningPage = () => {
                             barFilterType={barFilterState.filterType}
                             activeFilters={activeFilters}
                             stockId={stockId}
+                            ticker={providerTicker}
                             timeFilter={timeFilter}
                             onTimeChange={setTimeFilter}
                             reactionFilter={reactionFilter}

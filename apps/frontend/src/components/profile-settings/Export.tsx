@@ -17,7 +17,13 @@ const Export = () => {
             setIsExporting(true);
             // Fetch a large limit to cover all assigned stocks
             // Fetching Global view ensures we get all stocks across assigned markets
-            const response = await getUserStocksDetails(apiClient, 'Global', 2000, 0);
+            const response = await getUserStocksDetails(
+                apiClient,
+                'Global',
+                undefined,
+                2000,
+                0
+            );
 
             if (response && response.data && response.data.length > 0) {
                 const fullName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : '';

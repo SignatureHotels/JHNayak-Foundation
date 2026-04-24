@@ -341,6 +341,12 @@ export const StocksDetailsSchema = {
     last_price_usd: {
       type: 'number',
     },
+    off_market_price_local_curr: {
+      type: 'number',
+    },
+    off_market_price_usd: {
+      type: 'number',
+    },
     day_price_change_local_curr: {
       type: 'number',
     },
@@ -356,10 +362,37 @@ export const StocksDetailsSchema = {
     volume_30d: {
       type: ['integer', 'null'],
     },
+    off_market_volume: {
+      type: ['integer', 'null'],
+    },
+    off_market_volume_30d: {
+      type: ['integer', 'null'],
+    },
     sentiment_score: {
       type: ['number', 'null'],
     },
     sentiment_label: {
+      type: ['string', 'null'],
+    },
+    flag_type: {
+      type: ['string', 'null'],
+    },
+    flag_description: {
+      type: ['string', 'null'],
+    },
+    price_date: {
+      type: ['string', 'null'],
+    },
+    country_name: {
+      type: ['string', 'null'],
+    },
+    country_name_display: {
+      type: ['string', 'null'],
+    },
+    canonical_ticker: {
+      type: ['string', 'null'],
+    },
+    action: {
       type: ['string', 'null'],
     },
     stock_flags: {

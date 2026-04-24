@@ -69,8 +69,7 @@ const StockInsightsLeftCard = ({
   }, [alerts]);
 
   // Use API data or fallback to defaults
-  const companyName =
-    stocksDetails?.company_name || 'Sunshine Lake Pharma Co., Ltd.';
+  const companyName = stocksDetails?.company_name || '...';
 
   const mostRecentAfterMarket = useMemo(() => {
     if (!afterMarketData || afterMarketData.length === 0) return undefined;
@@ -124,11 +123,13 @@ const StockInsightsLeftCard = ({
   const alertDate =
     mostRecentAlert?.alert_date || mostRecentAlert?.created_at || '';
 
+  const displayTicker = stocksDetails?.canonical_ticker || stocksDetails?.ticker || ticker;
+
   return (
     <Box sx={styles.leftCard}>
       <Box sx={styles.headerLeft}>
         <Typography variant="h6" sx={styles.companyName}>
-          {companyName}
+          {displayTicker ? `${displayTicker} - ` : ''} {companyName}
         </Typography>
         <Typography variant="body2" sx={styles.overlayLabel}>
           {COMPONENT_LABELS.PRICE_VOLATILITY_OVERLAY}

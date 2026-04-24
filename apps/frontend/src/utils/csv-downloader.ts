@@ -53,10 +53,16 @@ export const downloadCsv = (data: any[], fileName: string) => {
 export const exportStocksToCsv = (stocks: any[], userName?: string) => {
     const formattedStocks = stocks.map(stock => ({
         'Stock ID': stock.stock_id,
-        'Ticker': stock.ticker,
+        'Ticker':
+            stock.canonical_ticker?.trim() ||
+            stock.ticker?.trim() ||
+            '',
         'Company Name': stock.company_name,
         'Sector': stock.sector || 'N/A',
-        'Country': stock.country_name,
+        'Country':
+            stock.country_name_display?.trim() ||
+            stock.country_name?.trim() ||
+            '',
         'Local Currency': stock.local_currency,
         'Latest Price (Local)': stock.last_price_local_curr,
         'Latest Price (USD)': stock.last_price_usd,

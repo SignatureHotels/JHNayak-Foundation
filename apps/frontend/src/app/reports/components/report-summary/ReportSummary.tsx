@@ -11,10 +11,11 @@ const ReportSummary = () => {
   const styles = useReportSummaryStyles();
   const [searchParams] = useSearchParams();
   const reportId = searchParams.get('reportId');
-  const { ticker } = useStockFromTicker();
+  const { ticker, providerTicker } = useStockFromTicker();
+  const effectiveTicker = providerTicker || ticker;
 
   // Get report details to find the file_url
-  const { data: reports, isLoading: isReportsLoading } = useCompanyReports(ticker, undefined, undefined, !!ticker);
+  const { data: reports, isLoading: isReportsLoading } = useCompanyReports(effectiveTicker, undefined, undefined, !!effectiveTicker);
 
   const selectedReport = useMemo(() => {
     return reports?.find(r => String(r.report_id) === reportId);
@@ -29,7 +30,7 @@ const ReportSummary = () => {
         <Box sx={{ ...styles.content, justifyContent: 'center' }}>
           <Typography color="textSecondary">
             {reports && reports.length === 0
-              ? `Generate report for ${ticker} by clicking generate button`
+              ? `Generate report for ${stockDetails?.canonical_ticker || ticker} by clicking generate button`
               : 'Select a report to view details'
             }
           </Typography>

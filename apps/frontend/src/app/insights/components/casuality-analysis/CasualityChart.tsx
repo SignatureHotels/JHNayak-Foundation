@@ -30,6 +30,7 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
     if (globalTimeframe === 'today') days = 0; // Today
     else if (globalTimeframe === '1w') days = 7;
     else if (globalTimeframe === '1m') days = 30;
+    else if (globalTimeframe === '2m') days = 60;
     else if (globalTimeframe === '6m') days = 180;
     else if (globalTimeframe === '1y') days = 365;
     else if (globalTimeframe === '5y') days = 1825;

@@ -13,8 +13,9 @@ const ReportsCards = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedReportId = searchParams.get('reportId');
   // Use central stock resolution
-  const { ticker, stockData: stockDetails } = useStockFromTicker();
-  const { data: reports } = useCompanyReports(ticker || '');
+  const { ticker, providerTicker, stockData: stockDetails } = useStockFromTicker();
+  const effectiveTicker = providerTicker || ticker;
+  const { data: reports } = useCompanyReports(effectiveTicker || '');
 
   // State to track expanded categories - closed by default
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
