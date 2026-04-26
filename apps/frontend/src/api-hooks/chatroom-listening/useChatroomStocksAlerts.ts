@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { startOfDay, endOfDay } from 'date-fns';
 import { getTimeRange } from '../../app/chartroom-listening/utils/dateFilters';
 
-export type AlertsViewType = 'all' | 'news' | 'alerts';
+export type AlertsViewType = 'all' | 'news' | 'alerts' | 'announcements';
 
 export const useChatroomStocksAlerts = (
   stockId: number,
@@ -42,6 +42,8 @@ export const useChatroomStocksAlerts = (
         return 'NEWS';
       case 'alerts':
         return 'CHATROOM'; // 'CHATROOM' represents alerts in DB
+      case 'announcements':
+        return 'COMPANY_ANNOUNCEMENT';
       default:
         return undefined;
     }

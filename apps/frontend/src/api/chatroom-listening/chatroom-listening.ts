@@ -38,6 +38,9 @@ export interface FilteredSentimentDateResult {
   date: string;
   total_messages: number;
   avg_sentiment_score: number;
+  /** Session split from chatroom filtered-sentiment API (optional). */
+  premarket_sentiment?: number | null;
+  postmarket_sentiment?: number | null;
   sentiment_label: string;
   strong_positive_count: number;
   positive_count: number;

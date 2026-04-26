@@ -102,10 +102,32 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
   // Calculate all necessary values upfront to avoid conditional hook calls
   const isSelected =
     cellType === 'checkbox' ? node?.isSelected() || false : false;
-  // Convert priceValue to number, handling string values from API
-  const priceValue = cellType === 'price'
-    ? (typeof value === 'string' ? parseFloat(value) : (value as number) ?? 0)
-    : 0;
+
+  const rawDbDayPct =
+    cellType === 'price'
+      ? typeof value === 'string'
+        ? parseFloat(value)
+        : (value as number) ?? 0
+      : 0;
+  const tickerKeyForLive =
+    cellType === 'price'
+      ? (data?.canonical_ticker || data?.ticker || '').trim()
+      : '';
+  const gridCtx = context as
+    | { gridLiveDayPctByTicker?: Record<string, number> }
+    | undefined;
+  const liveDayPctFromFmp =
+    cellType === 'price' && tickerKeyForLive
+      ? gridCtx?.gridLiveDayPctByTicker?.[tickerKeyForLive]
+      : undefined;
+  // Prefer same intraday+EOD logic as Insights / Global Search when FMP data is available
+  const priceValue =
+    cellType !== 'price'
+      ? 0
+      : liveDayPctFromFmp !== undefined && Number.isFinite(liveDayPctFromFmp)
+        ? liveDayPctFromFmp
+        : rawDbDayPct;
+
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
   const isNegative = cellType === 'price' ? priceValue < 0 : false;
   const isNeutral = cellType === 'price' ? priceValue === 0 : false;
@@ -193,8 +215,8 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
   }
 
   if (cellType === 'price') {
-    // day_price_change_pct is already in percentage format from database (e.g., 3.94 = 3.94%)
-    // Just add % sign - no conversion needed
+    // Value is a percentage (e.g. 3.94 => 3.94%). May come from DB or from grid context
+    // `gridLiveDayPctByTicker` (FMP-backed, same as Insights / global search) when present.
     // Ensure priceValue is a valid number
     const numValue = typeof priceValue === 'number' && !isNaN(priceValue)
       ? priceValue

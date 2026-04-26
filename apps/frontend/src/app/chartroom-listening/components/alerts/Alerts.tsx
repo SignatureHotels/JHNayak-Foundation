@@ -82,7 +82,11 @@ const Alerts = ({
           <Box sx={styles.loadingContainer}>Loading alerts...</Box>
         ) : deduplicatedAlerts.length === 0 ? (
           <Box sx={styles.emptyContainer}>
-            {selectedView === 'news' ? 'No news available' : 'No alerts available'}
+            {selectedView === 'news' 
+              ? 'No news available' 
+              : selectedView === 'announcements' 
+                ? 'No announcements available' 
+                : 'No alerts available'}
           </Box>
         ) : (
           <>

@@ -44,7 +44,9 @@ export const useFilterSectionStyles = () => {
     filtersContainer: {
       ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
-      width: '100%',
+      flexWrap: 'wrap' as const,
+      flex: '1 1 auto',
+      minWidth: 0,
     },
     filtersContainerModal: {
       ...commonStyles.flexRowGap(2),
@@ -52,11 +54,57 @@ export const useFilterSectionStyles = () => {
       flexShrink: 0,
       paddingRight: theme.spacing(5),
     },
-    rsiText: {
-      color: themeColors.green,
-      // fontSize and fontWeight handled by Typography variant="body2"
-      lineHeight: 1.5,
-      paddingRight: theme.spacing(5),
+    sessionRsiCluster: {
+      ...commonStyles.flexRowGap(1.5),
+      ...commonStyles.flexAlignCenter,
+      flexShrink: 0,
+    },
+    sessionToggleGroup: {
+      minWidth: 120,
+      '& .MuiOutlinedInput-root': {
+        color: themeColors.white,
+        backgroundColor: themeColors.grey2,
+        borderRadius: theme.spacing(0.5),
+        fontSize: '0.75rem',
+        height: 32,
+        '& .MuiOutlinedInput-notchedOutline': {
+          borderColor: alpha(themeColors.white, 0.1),
+        },
+        '&:hover .MuiOutlinedInput-notchedOutline': {
+          borderColor: alpha(themeColors.white, 0.2),
+        },
+        '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+          borderColor: alpha(themeColors.white, 0.3),
+        },
+      },
+      '& .MuiSvgIcon-root': {
+        color: themeColors.white,
+      },
+    },
+    sessionSelect: {
+      '& .MuiSelect-select': {
+        padding: theme.spacing(0.5, 1.5),
+      },
+    },
+    menuPaper: {
+      backgroundColor: themeColors.grey2,
+      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      borderRadius: theme.spacing(0.5),
+      marginTop: theme.spacing(0.5),
+      '& .MuiMenuItem-root': {
+        fontSize: '0.75rem',
+        color: themeColors.white,
+        padding: theme.spacing(0.5, 1),
+        '&:hover': {
+          backgroundColor: alpha(themeColors.white, 0.05),
+        },
+        '& .MuiCheckbox-root': {
+          color: alpha(themeColors.white, 0.3),
+          '&.Mui-checked': {
+            color: themeColors.green,
+          },
+        },
+      },
     },
     legendContainer: {
       ...commonStyles.flexRowGap(2),
@@ -83,6 +131,18 @@ export const useFilterSectionStyles = () => {
     titleWithRSI: {
       ...commonStyles.flexRowGap(2),
       ...commonStyles.flexAlignCenter,
+    },
+    /** Modal title row: title left, RSI right within the growing title area */
+    modalTitleStrip: {
+      ...commonStyles.flexRowGap(2),
+      ...commonStyles.flexAlignCenter,
+      flex: '1 1 auto',
+      minWidth: 0,
+      ...commonStyles.flexJustifyBetween,
+    },
+    headerRsi: {
+      flexShrink: 0,
+      paddingRight: theme.spacing(5),
     },
     fullscreenButton: {
       color: themeColors.white,

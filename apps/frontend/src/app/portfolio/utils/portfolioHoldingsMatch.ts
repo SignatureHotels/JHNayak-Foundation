@@ -151,6 +151,39 @@ export function isHeldInPortfolio(
   return false;
 }
 
+/** Part before the first ".", e.g. `INFY` from `INFY.NS` (uppercased). */
+export function tickerBaseKey(s: string): string {
+  const n = normalizeTickerKey(s);
+  const i = n.indexOf('.');
+  return i >= 0 ? n.slice(0, i) : n;
+}
+
+/**
+ * Treats a resolved CSV/search row as already held if it matches a portfolio symbol, or
+ * if it is the same equity under a different listing suffix (e.g. `INFY.IN` vs `INFY.NS`).
+ */
+export function isResolvedRowAlreadyInPortfolio(
+  ticker: string,
+  canonicalTicker: string,
+  portfolioSymbols: Set<string>
+): boolean {
+  if (isHeldInPortfolio(ticker, canonicalTicker, portfolioSymbols)) {
+    return true;
+  }
+  const rowBases = new Set<string>();
+  const t = normalizeTickerKey(ticker || '');
+  const c = normalizeTickerKey(canonicalTicker || '');
+  if (t) rowBases.add(tickerBaseKey(t));
+  if (c) rowBases.add(tickerBaseKey(c));
+  for (const held of portfolioSymbols) {
+    if (!held) continue;
+    const hb = tickerBaseKey(held);
+    if (hb.length < 1) continue;
+    if (rowBases.has(hb)) return true;
+  }
+  return false;
+}
+
 /** True when any selected row matches a symbol in `symbolSet` (e.g. soft-deleted holdings). */
 export function selectedStocksOverlapSymbolSet(
   selected: ReadonlyArray<{ ticker: string; canonicalTicker: string }>,
@@ -158,7 +191,7 @@ export function selectedStocksOverlapSymbolSet(
 ): boolean {
   if (!selected.length || symbolSet.size === 0) return false;
   return selected.some((s) =>
-    isHeldInPortfolio(s.ticker, s.canonicalTicker, symbolSet)
+    isResolvedRowAlreadyInPortfolio(s.ticker, s.canonicalTicker, symbolSet)
   );
 }
 
@@ -174,7 +207,7 @@ export function csvSoftDeletedRestoreSummary(
 ): string | null {
   if (!rawCsvTickers.length || softDeletedSymbolSet.size === 0) return null;
   const hits = rawCsvTickers.filter((t) =>
-    isHeldInPortfolio(t.trim(), t.trim(), softDeletedSymbolSet)
+    isResolvedRowAlreadyInPortfolio(t.trim(), t.trim(), softDeletedSymbolSet)
   );
   if (hits.length === 0) return null;
   const preview =

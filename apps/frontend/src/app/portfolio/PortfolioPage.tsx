@@ -116,7 +116,8 @@ const PortfolioPage = () => {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [isJobsPanelOpen, setIsJobsPanelOpen] = useState(false);
   const [portfolioToEdit, setPortfolioToEdit] = useState<UserPortfolio | null>(null);
-  const { mutate: updatePortfolio } = useUpdatePortfolio();
+  const { mutate: updatePortfolio, isPending: isUpdatePortfolioPending } =
+    useUpdatePortfolio();
   const queryClient = useQueryClient();
   const apiClient = useApiClient();
   const styles = usePortfolioPageStyles();
@@ -596,6 +597,7 @@ const PortfolioPage = () => {
         open={editModalOpen}
         onClose={() => setEditModalOpen(false)}
         portfolio={portfolioToEdit}
+        isSaving={isUpdatePortfolioPending}
         onSave={(
           id: number,
           name: string,

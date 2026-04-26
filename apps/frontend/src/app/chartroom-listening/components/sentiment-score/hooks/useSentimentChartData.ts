@@ -12,11 +12,15 @@ import { isSameDay } from 'date-fns';
 import { useStockChartMetadata } from '../../../../../api-hooks/insights/useStockChartMetadata';
 import { useAfterMarketData } from '../../../../../api-hooks/insights/useAfterMarketData';
 
+export type SessionSentimentOverlay = string[];
+
 export interface UseSentimentChartDataProps {
     stockId: number;
     ticker?: string;
     timeFilter: string;
     reactionFilter: string;
+    /** Which session line(s) to show alongside avg sentiment. Defaults to ['overall']. */
+    sessionSentimentOverlay?: SessionSentimentOverlay;
     activeFilters?: {
         countries: string[];
         platforms: string[];
@@ -37,6 +41,7 @@ export const useSentimentChartData = ({
     ticker,
     timeFilter,
     reactionFilter,
+    sessionSentimentOverlay = ['overall'],
     activeFilters,
     customDateRange,
 }: UseSentimentChartDataProps) => {
@@ -272,6 +277,8 @@ export const useSentimentChartData = ({
                 analysis_description: 'Daily Average',
                 analyzed_by: 'LLM_AGGREGATED',
                 total_messages: result.total_messages, // Add aggregate count
+                premarket_sentiment: result.premarket_sentiment ?? null,
+                postmarket_sentiment: result.postmarket_sentiment ?? null,
                 // Mock message fields
                 country: null,
                 platform: null,
@@ -343,7 +350,9 @@ export const useSentimentChartData = ({
                 sentiment_label: d.sentiment_label,
                 analysis_description: d.analysis_description,
                 analyzed_by: d.analyzed_by,
-                total_messages: d.total_messages // Preserve total_messages
+                total_messages: d.total_messages, // Preserve total_messages
+                premarket_sentiment: (d as any).premarket_sentiment ?? null,
+                postmarket_sentiment: (d as any).postmarket_sentiment ?? null,
             }));
         }
 
@@ -391,6 +400,23 @@ export const useSentimentChartData = ({
         }
 
         const aggregatedSentimentMap = new Map<number, { sum: number; count: number; timestamp: string; label: string; totalMessages: number }>();
+        const aggregatedPremarketMap = new Map<number, { sum: number; count: number }>();
+        const aggregatedPostmarketMap = new Map<number, { sum: number; count: number }>();
+
+        const mergeSessionScore = (
+            map: Map<number, { sum: number; count: number }>,
+            bucketKey: number,
+            score: unknown
+        ) => {
+            if (typeof score !== 'number' || Number.isNaN(score)) return;
+            const existingSession = map.get(bucketKey);
+            if (existingSession) {
+                existingSession.sum += score;
+                existingSession.count += 1;
+            } else {
+                map.set(bucketKey, { sum: score, count: 1 });
+            }
+        };
 
         // Relaxed filter for counting purposes - we want to count aggregated messages even if sentiment is null?
         // Actually, the previous filter dropped items with null sentiment.
@@ -408,6 +434,9 @@ export const useSentimentChartData = ({
             if (!item.analyzed_at) return;
             const time = new Date(item.analyzed_at).getTime();
             const bucketTime = Math.floor(time / bucketSize) * bucketSize;
+
+            mergeSessionScore(aggregatedPremarketMap, bucketTime, (item as any).premarket_sentiment);
+            mergeSessionScore(aggregatedPostmarketMap, bucketTime, (item as any).postmarket_sentiment);
 
             const existing = aggregatedSentimentMap.get(bucketTime);
             // item can have total_messages from the API result
@@ -518,6 +547,14 @@ export const useSentimentChartData = ({
                     isAfterMarket = true;
                 }
 
+                const bucketMs = new Date(data.timestamp).getTime();
+                const preAgg = aggregatedPremarketMap.get(bucketMs);
+                const postAgg = aggregatedPostmarketMap.get(bucketMs);
+                const premarketSentiment =
+                    preAgg && preAgg.count > 0 ? preAgg.sum / preAgg.count : null;
+                const postmarketSentiment =
+                    postAgg && postAgg.count > 0 ? postAgg.sum / postAgg.count : null;
+
                 return {
                     timestamp: data.timestamp,
                     time: new Date(data.timestamp),
@@ -526,6 +563,8 @@ export const useSentimentChartData = ({
                     epsType,
                     commentCount,
                     isAfterMarket,
+                    premarketSentiment,
+                    postmarketSentiment,
                 };
             })
             .sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -549,6 +588,8 @@ export const useSentimentChartData = ({
                         epsType: null,
                         commentCount: 0,
                         isAfterMarket: true,
+                        premarketSentiment: null,
+                        postmarketSentiment: null,
                     });
                 }
             });
@@ -641,6 +682,8 @@ export const useSentimentChartData = ({
         epsType: d.epsType,
         commentCount: d.commentCount,
         isAfterMarket: d.isAfterMarket,
+        premarketSentiment: d.premarketSentiment,
+        postmarketSentiment: d.postmarketSentiment,
     }));
 
     const sentimentDataPoints = useMemo(() => {
@@ -648,10 +691,33 @@ export const useSentimentChartData = ({
     }, [transformedData]);
 
     const echartsSentimentData = useMemo(() => {
+        if (!sessionSentimentOverlay.includes('overall') && !sessionSentimentOverlay.includes('all')) return [];
         return transformedData
             .map(d => d.sentimentScore !== null ? [d.timeValue, d.sentimentScore] : null)
             .filter((d): d is [number, number] => d !== null);
-    }, [transformedData]);
+    }, [transformedData, sessionSentimentOverlay]);
+
+    const echartsPremarketData = useMemo(() => {
+        if (!sessionSentimentOverlay.includes('premarket') && !sessionSentimentOverlay.includes('all')) return [];
+        return transformedData
+            .map(d => {
+                const v = d.premarketSentiment;
+                if (typeof v !== 'number' || Number.isNaN(v)) return null;
+                return [d.timeValue, v] as [number, number];
+            })
+            .filter((d): d is [number, number] => d !== null);
+    }, [transformedData, sessionSentimentOverlay]);
+
+    const echartsPostmarketData = useMemo(() => {
+        if (!sessionSentimentOverlay.includes('postmarket') && !sessionSentimentOverlay.includes('all')) return [];
+        return transformedData
+            .map(d => {
+                const v = d.postmarketSentiment;
+                if (typeof v !== 'number' || Number.isNaN(v)) return null;
+                return [d.timeValue, v] as [number, number];
+            })
+            .filter((d): d is [number, number] => d !== null);
+    }, [transformedData, sessionSentimentOverlay]);
 
     const echartsPriceData = useMemo(() => {
         return transformedData.map(d => {
@@ -796,6 +862,8 @@ export const useSentimentChartData = ({
     return {
         transformedData,
         echartsSentimentData,
+        echartsPremarketData,
+        echartsPostmarketData,
         echartsPriceData,
         echartsEventData, // Export new data
         matchingTimestamps,

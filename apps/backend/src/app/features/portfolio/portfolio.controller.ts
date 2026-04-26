@@ -77,7 +77,7 @@ export class PortfolioController {
 
   @Get('sector-wise-allocation/:portfolioId')
   async getSectorWisePortfolioStocksAllocation(
-    @Param('portfolioId') portfolioId: number
+    @Param('portfolioId', ParseIntPipe) portfolioId: number
   ): Promise<PortfolioSectorWiseStocksAllocation[]> {
     return this.portfolioService.getSectorWisePortfolioStocksAllocation(
       portfolioId
@@ -293,12 +293,17 @@ export class PortfolioController {
   async updatePortfolioStockQuantity(
     @Param('portfolioId', ParseIntPipe) portfolioId: number,
     @Param('stockId', ParseIntPipe) stockId: number,
-    @Body() updateRequest: UpdatePortfolioStockQuantityRequest
+    @Body() updateRequest: UpdatePortfolioStockQuantityRequest,
+    @Request() req: any
   ): Promise<UpdatePortfolioStockQuantityResponse> {
+    if (!req.user?.sub) {
+      throw new UnauthorizedException('Authentication required');
+    }
     return this.portfolioService.updatePortfolioStockQuantity(
       portfolioId,
       stockId,
-      updateRequest
+      updateRequest,
+      Number(req.user.sub)
     );
   }
 

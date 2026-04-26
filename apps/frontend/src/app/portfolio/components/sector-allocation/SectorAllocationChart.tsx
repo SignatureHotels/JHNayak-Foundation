@@ -14,10 +14,31 @@ const SectorAllocationChart = ({ data }: SectorAllocationChartProps) => {
     if (!data || !Array.isArray(data)) {
       return [];
     }
-    return data.map((item) => ({
-      sector: item.sector,
-      allocation: parseFloat(item.allocation_pct?.toString() ?? '0'),
-    }));
+    const rows = data
+      .map((item) => ({
+        sector: String(item.sector ?? '').trim(),
+        allocation: parseFloat(item.allocation_pct?.toString() ?? '0'),
+      }))
+      .filter(
+        (item) =>
+          item.sector.length > 0 &&
+          Number.isFinite(item.allocation) &&
+          item.allocation > 0
+      );
+
+    // One row per sector (defensive if API ever duplicates — sum allocations)
+    const bySector = new Map<string, { sector: string; allocation: number }>();
+    for (const row of rows) {
+      const prev = bySector.get(row.sector);
+      bySector.set(row.sector, {
+        sector: row.sector,
+        allocation: (prev?.allocation ?? 0) + row.allocation,
+      });
+    }
+
+    return Array.from(bySector.values()).sort(
+      (a, b) => b.allocation - a.allocation
+    );
   }, [data]);
 
   const chartOptions = useMemo<AgChartOptions>(() => {

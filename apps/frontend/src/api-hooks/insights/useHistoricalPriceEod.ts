@@ -5,7 +5,8 @@ import { HistoricalEodRecord } from '../../api/insights/insights';
 export const useHistoricalPriceEod = (
   symbols: string[],
   days?: number,
-  enabled = true
+  enabled = true,
+  options?: { staleTime?: number }
 ) => {
   const query = insightsQueries.historicalPriceEod(symbols, days);
   return useApiQuery<Record<string, HistoricalEodRecord[]>>(
@@ -14,7 +15,7 @@ export const useHistoricalPriceEod = (
     false,
     {
       enabled: symbols.length > 0 && enabled,
-      staleTime: 5 * 60_000, // cache 5 minutes
+      staleTime: options?.staleTime ?? 5 * 60_000,
       placeholderData: (prev) => prev,
     }
   );

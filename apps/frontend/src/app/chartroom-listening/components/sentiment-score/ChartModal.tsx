@@ -6,6 +6,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import FilterSection from '../filter-section/FilterSection';
 import SentimentChart from './SentimentChart';
 import { useChartModalStyles } from './SentimentScore.styles';
+import type { SessionSentimentOverlay } from './hooks/useSentimentChartData';
 
 interface ChatRoomFilterState {
   countries: string[];
@@ -26,6 +27,8 @@ interface ChartModalProps {
   activeFilters?: ChatRoomFilterState;
   rsiValue?: number;
   customDateRange?: { start: Date | null; end: Date | null };
+  sessionSentimentOverlay?: SessionSentimentOverlay;
+  onSessionSentimentOverlayChange?: (value: SessionSentimentOverlay) => void;
 }
 
 const ChartModal = ({
@@ -40,6 +43,8 @@ const ChartModal = ({
   activeFilters,
   rsiValue,
   customDateRange,
+  sessionSentimentOverlay = ['overall'],
+  onSessionSentimentOverlayChange,
 }: ChartModalProps) => {
   const styles = useChartModalStyles();
 
@@ -76,6 +81,8 @@ const ChartModal = ({
             initialReactionFilter={reactionFilter}
             rsiValue={rsiValue}
             customDateRange={customDateRange}
+            sessionSentimentOverlay={sessionSentimentOverlay}
+            onSessionSentimentOverlayChange={onSessionSentimentOverlayChange}
           />
           <Box sx={styles.chartContainer}>
             <SentimentChart
@@ -83,6 +90,7 @@ const ChartModal = ({
               ticker={ticker}
               timeFilter={timeFilter}
               reactionFilter={reactionFilter}
+              sessionSentimentOverlay={sessionSentimentOverlay}
               legendPosition="none"
               activeFilters={activeFilters}
               customDateRange={customDateRange}

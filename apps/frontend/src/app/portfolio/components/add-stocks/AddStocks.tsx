@@ -9,6 +9,7 @@ import {
   useTheme,
   Chip,
   Alert,
+  CircularProgress,
 } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiClose, mdiFileDocumentOutline } from '@mdi/js';
@@ -30,11 +31,10 @@ import { parseTickersFromCsv } from '../../../../utils/csv-parser';
 import { formatStockOptionLabel } from '../../utils/formatStockOptionLabel';
 import {
   buildPortfolioSymbolSet,
-  classifyCsvTickerMarketAccess,
   countryLabelFromRow,
   hasFullMarketAccess,
   isCountryAllowedForUserMarkets,
-  isHeldInPortfolio,
+  isResolvedRowAlreadyInPortfolio,
   marketDenialMessageForCountry,
   normalizeTickerKey,
   resolveCountryForTickerKey,
@@ -42,10 +42,17 @@ import {
   csvSoftDeletedRestoreSummary,
 } from '../../utils/portfolioHoldingsMatch';
 import { AddedStockSummary } from './ExistingStockNtification';
+import { useApiClient } from '../../../../providers/ApiClientProvider';
+import {
+  resolveCsvTickersForImport,
+  type CsvResolvedStockRow,
+} from '../../utils/resolveCsvTickersWithSearch';
 
 interface AddStocksProps {
   open: boolean;
   onClose: () => void;
+  /** True while add-stocks API call is in flight (show processing on primary action). */
+  isSubmitting?: boolean;
   onAdd: (
     stocks: string[],
     portfolioId: number,
@@ -63,6 +70,7 @@ interface AddStocksProps {
 const AddStocks = ({
   open,
   onClose,
+  isSubmitting = false,
   onAdd,
   onIngestionTriggered,
 }: AddStocksProps) => {
@@ -85,9 +93,11 @@ const AddStocks = ({
   const [marketAccessNotice, setMarketAccessNotice] = useState<string | null>(
     null
   );
+  const [isCsvResolving, setIsCsvResolving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const apiClient = useApiClient();
   const { data: userProfile } = useProfile();
   const { data: userMarketsResponse } = useUserMarkets(
     userProfile?.user_id || 0
@@ -192,7 +202,7 @@ const AddStocks = ({
     });
 
     return strongMatches.some((stock) =>
-      isHeldInPortfolio(
+      isResolvedRowAlreadyInPortfolio(
         stock.ticker || stock.symbol || '',
         stock.canonical_ticker || stock.ticker || stock.symbol || '',
         softDeletedSymbolSet
@@ -241,7 +251,7 @@ const AddStocks = ({
       if (
         displayTicker &&
         !uniqueStocks.has(displayTicker) &&
-        !isHeldInPortfolio(
+        !isResolvedRowAlreadyInPortfolio(
           stock.ticker || '',
           stock.canonical_ticker || stock.ticker || '',
           portfolioSymbolSet
@@ -267,7 +277,7 @@ const AddStocks = ({
       if (
         displayTicker &&
         !uniqueStocks.has(displayTicker) &&
-        !isHeldInPortfolio(
+        !isResolvedRowAlreadyInPortfolio(
           rawTicker,
           stock.canonical_ticker || displayTicker,
           portfolioSymbolSet
@@ -292,7 +302,14 @@ const AddStocks = ({
   const alreadyInPortfolioSearchHint = useMemo(() => {
     if (!holdingsReady) return null;
     const instantKey = normalizeTickerKey(searchQuery.trim());
-    if (instantKey && portfolioSymbolSet.has(instantKey)) {
+    if (
+      instantKey &&
+      isResolvedRowAlreadyInPortfolio(
+        instantKey,
+        instantKey,
+        portfolioSymbolSet
+      )
+    ) {
       const denied = marketDenialMessageForCountry(
         userMarkets,
         resolveCountryForTickerKey(
@@ -322,7 +339,7 @@ const AddStocks = ({
 
       if (strongMatches.length > 0) {
         const heldStrong = strongMatches.filter((stock) =>
-          isHeldInPortfolio(
+          isResolvedRowAlreadyInPortfolio(
             stock.ticker || stock.symbol || '',
             stock.canonical_ticker || stock.ticker || stock.symbol || '',
             portfolioSymbolSet
@@ -356,7 +373,7 @@ const AddStocks = ({
       }
     }
 
-    if (portfolioSymbolSet.has(qn)) {
+    if (isResolvedRowAlreadyInPortfolio(qn, qn, portfolioSymbolSet)) {
       const denied = marketDenialMessageForCountry(
         userMarkets,
         resolveCountryForTickerKey(qn, stockSuggestions, tickerSearchData)
@@ -385,15 +402,18 @@ const AddStocks = ({
 
   useEffect(() => {
     if (!open) {
+      setSelectedStocks([]);
       setCsvInfoMessage(null);
       setError(null);
       setMarketAccessNotice(null);
       setSearchQuery('');
       setDebouncedSearchQuery('');
+      setIsCsvResolving(false);
     }
   }, [open]);
 
   const handleAddStock = async () => {
+    if (isSubmitting || isCsvResolving) return;
     if (selectedPortfolioId) {
       if (!holdingsReady) {
         setError(
@@ -408,7 +428,11 @@ const AddStocks = ({
       const name = portfolio?.portfolio_name || '';
 
       const duplicates = selectedStocks.filter((s) =>
-        isHeldInPortfolio(s.ticker, s.canonicalTicker, portfolioSymbolSet)
+        isResolvedRowAlreadyInPortfolio(
+          s.ticker,
+          s.canonicalTicker,
+          portfolioSymbolSet
+        )
       );
 
       if (duplicates.length > 0) {
@@ -491,7 +515,6 @@ const AddStocks = ({
         newStocks.map((s) => s.canonicalTicker).filter(Boolean),
         metadata
       );
-      setSelectedStocks([]);
       setError(null);
       setCsvInfoMessage(null);
       setMarketAccessNotice(null);
@@ -607,104 +630,140 @@ const AddStocks = ({
           return;
         }
 
-        if (!hasFullMarketAccess(userMarkets)) {
-          const rejectedMarket: string[] = [];
-          const unverified: string[] = [];
-          const authorizedTickers: string[] = [];
-
-          for (const ticker of newUniqueTickers) {
-            const cls = classifyCsvTickerMarketAccess(
-              ticker,
-              userMarkets,
-              stockSuggestions
-            );
-            if (cls.kind === 'authorized') {
-              authorizedTickers.push(ticker);
-            } else if (cls.kind === 'rejected_market') {
-              rejectedMarket.push(`${ticker} (${cls.countryLabel})`);
-            } else {
-              unverified.push(ticker);
-            }
-          }
-
-          const noticeParts: string[] = [];
-          if (rejectedMarket.length > 0) {
-            noticeParts.push(
-              `You don't have access to add ${
-                rejectedMarket.length
-              } stock(s). They were removed from your import: ${rejectedMarket.join(
-                ', '
-              )}.`
-            );
-          }
-          if (unverified.length > 0) {
-            noticeParts.push(
-              `${
-                unverified.length
-              } ticker(s) were not on your watchlist, so market access could not be verified and they were skipped: ${unverified.join(
-                ', '
-              )}.`
-            );
-          }
-          if (noticeParts.length > 0) {
-            setMarketAccessNotice(noticeParts.join(' '));
-            setError(null);
-          }
-
-          if (authorizedTickers.length === 0) {
-            resetFileInput();
-            return;
-          }
-
-          flushCsvMessages(authorizedTickers);
-
-          setSelectedStocks((prev) => [
-            ...prev,
-            ...authorizedTickers.map((t) => {
-              const info = stockSuggestions.find(
-                (s) =>
-                  normalizeTickerKey(s.ticker || '') ===
-                    normalizeTickerKey(t) ||
-                  normalizeTickerKey(s.canonical_ticker || '') ===
-                    normalizeTickerKey(t)
-              );
-              const c = info?.canonical_ticker || t;
-              return {
-                ticker: info?.ticker || t,
-                canonicalTicker: c,
-                catalogId: info?.catalog_id ?? null,
-                companyName: info?.company_name || '',
-                marketName:
-                  info?.country_name_display || info?.country_name || '',
-              };
-            }),
-          ]);
+        if (!apiClient) {
+          setError(
+            'Application client is not ready. Refresh the page and try your CSV again.'
+          );
           resetFileInput();
           return;
         }
 
-        flushCsvMessages(newUniqueTickers);
+        setIsCsvResolving(true);
+        setError(null);
+        setMarketAccessNotice(null);
+        try {
+          const { resolved, notFound } = await resolveCsvTickersForImport(
+            apiClient,
+            newUniqueTickers,
+            stockSuggestions
+          );
 
-        setSelectedStocks((prev) => [
-          ...prev,
-          ...newUniqueTickers.map((t) => {
-            const info = stockSuggestions.find(
-              (s) =>
-                normalizeTickerKey(s.ticker || '') === normalizeTickerKey(t) ||
-                normalizeTickerKey(s.canonical_ticker || '') ===
-                  normalizeTickerKey(t)
+          let toAdd: CsvResolvedStockRow[] = resolved;
+
+          if (!hasFullMarketAccess(userMarkets)) {
+            const allowed: CsvResolvedStockRow[] = [];
+            const marketRejected: string[] = [];
+            for (const r of resolved) {
+              const m = (r.marketName || '').trim();
+              if (isCountryAllowedForUserMarkets(m || undefined, userMarkets)) {
+                allowed.push(r);
+              } else {
+                marketRejected.push(
+                  formatStockOptionLabel(
+                    r.canonicalTicker,
+                    r.companyName || r.canonicalTicker
+                  ) + (m ? ` — ${m}` : '')
+                );
+              }
+            }
+            toAdd = allowed;
+            if (marketRejected.length > 0) {
+              setMarketAccessNotice(
+                `You don't have access to add ${marketRejected.length} of these (market): ${marketRejected.join(
+                  ', '
+                )}.`
+              );
+            }
+          }
+
+          const alreadyHeldFromCsv: string[] = [];
+          const toAddFresh: CsvResolvedStockRow[] = [];
+          for (const r of toAdd) {
+            if (
+              isResolvedRowAlreadyInPortfolio(
+                r.ticker,
+                r.canonicalTicker,
+                portfolioSymbolSet
+              )
+            ) {
+              alreadyHeldFromCsv.push(
+                formatStockOptionLabel(
+                  r.canonicalTicker,
+                  r.companyName || r.canonicalTicker
+                )
+              );
+            } else {
+              toAddFresh.push(r);
+            }
+          }
+          toAdd = toAddFresh;
+
+          const parts = [...infoParts];
+          if (alreadyHeldFromCsv.length > 0) {
+            parts.push(
+              `Skipped ${
+                alreadyHeldFromCsv.length
+              } already in this portfolio: ${alreadyHeldFromCsv.join(', ')}.`
             );
-            return {
-              ticker: info?.ticker || t,
-              canonicalTicker: info?.canonical_ticker || t,
-              catalogId: info?.catalog_id || null,
-              companyName: info?.company_name || '',
-              marketName:
-                info?.country_name_display || info?.country_name || '',
-            };
-          }),
-        ]);
-        resetFileInput();
+          }
+          if (notFound.length > 0) {
+            parts.push(
+              `Not in ticker search (no match / unavailable): ${notFound.join(
+                ', '
+              )}. Those rows were not added.`
+            );
+          }
+          if (
+            toAdd.length > 0 &&
+            softDeletedIdentifiersReady &&
+            softDeletedSymbolSet.size > 0
+          ) {
+            const soft = csvSoftDeletedRestoreSummary(
+              toAdd.map((r) => r.canonicalTicker),
+              softDeletedSymbolSet
+            );
+            if (soft) {
+              parts.push(soft);
+            }
+          }
+          if (parts.length > 0) {
+            setCsvInfoMessage(parts.join(' '));
+          } else {
+            setCsvInfoMessage(null);
+          }
+
+          if (toAdd.length > 0) {
+            setSelectedStocks((prev) => {
+              const keys = new Set(
+                prev.map((p) => normalizeTickerKey(p.canonicalTicker))
+              );
+              const out = [...prev];
+              for (const r of toAdd) {
+                const k = normalizeTickerKey(r.canonicalTicker);
+                if (keys.has(k)) {
+                  continue;
+                }
+                keys.add(k);
+                out.push({
+                  ticker: r.ticker,
+                  canonicalTicker: r.canonicalTicker,
+                  catalogId: r.catalogId,
+                  companyName: r.companyName,
+                  marketName: r.marketName,
+                });
+              }
+              return out;
+            });
+          }
+        } catch (e) {
+          console.error('CSV ticker lookup failed:', e);
+          setError(
+            'Could not look up tickers for this CSV. Check your network and try again.'
+          );
+        } finally {
+          setIsCsvResolving(false);
+          resetFileInput();
+        }
       } catch (e) {
         console.error('Failed to parse CSV:', e);
         setError(
@@ -718,7 +777,11 @@ const AddStocks = ({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={(_, reason) => {
+        if (isSubmitting || isCsvResolving) return;
+        onClose();
+      }}
+      disableEscapeKeyDown={isSubmitting || isCsvResolving}
       sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
     >
       <Box sx={styles.modalPaper}>
@@ -729,7 +792,9 @@ const AddStocks = ({
           <IconButton
             onClick={onClose}
             size="small"
+            disabled={isSubmitting || isCsvResolving}
             sx={{ color: themeColors.textSecondary }}
+            aria-label="Close"
           >
             <Icon path={mdiClose} size={1} />
           </IconButton>
@@ -743,6 +808,7 @@ const AddStocks = ({
           <Box sx={styles.section}>
             <Typography sx={styles.sectionTitle}>Choose Portfolio</Typography>
             <Autocomplete
+              disabled={isSubmitting || isCsvResolving}
               options={portfolioOptions}
               getOptionLabel={(option) => option.label}
               value={
@@ -800,6 +866,7 @@ const AddStocks = ({
             <Autocomplete
               multiple
               freeSolo
+              disabled={isSubmitting || isCsvResolving}
               renderTags={() => null}
               options={holdingsReady ? stockOptions : []}
               getOptionLabel={(option) =>
@@ -898,7 +965,7 @@ const AddStocks = ({
                     const cKey = nt(canonicalTicker || ticker);
                     const tKey = nt(ticker);
 
-                    const inPortfolio = isHeldInPortfolio(
+                    const inPortfolio = isResolvedRowAlreadyInPortfolio(
                       ticker,
                       canonicalTicker,
                       portfolioSymbolSet
@@ -1063,7 +1130,7 @@ const AddStocks = ({
             <Box sx={styles.chipContainer}>
               {selectedStocks.map((stock) => {
                 if (
-                  isHeldInPortfolio(
+                  isResolvedRowAlreadyInPortfolio(
                     stock.ticker,
                     stock.canonicalTicker,
                     portfolioSymbolSet
@@ -1134,6 +1201,16 @@ const AddStocks = ({
             <Typography sx={styles.sectionSubtitle}>
               Upload bulk stocks in this portfolio.
             </Typography>
+            {isCsvResolving && (
+              <Alert
+                severity="info"
+                sx={{ ...styles.errorAlert, mb: 1 }}
+                icon={<CircularProgress size={20} color="inherit" />}
+              >
+                Looking up each ticker in the search directory. This can take a
+                few seconds…
+              </Alert>
+            )}
 
             <input
               type="file"
@@ -1144,8 +1221,16 @@ const AddStocks = ({
             />
 
             <Box
-              sx={styles.uploadZone}
-              onClick={() => fileInputRef.current?.click()}
+              sx={{
+                ...styles.uploadZone,
+                opacity: isSubmitting || isCsvResolving ? 0.55 : 1,
+                pointerEvents: isSubmitting || isCsvResolving ? 'none' : 'auto',
+              }}
+              onClick={() => {
+                if (!isSubmitting && !isCsvResolving) {
+                  fileInputRef.current?.click();
+                }
+              }}
             >
               <Icon
                 path={mdiFileDocumentOutline}
@@ -1166,6 +1251,7 @@ const AddStocks = ({
             variant="contained"
             color="fairButton"
             size="small"
+            disabled={isSubmitting || isCsvResolving}
           >
             Cancel
           </Button>
@@ -1175,12 +1261,25 @@ const AddStocks = ({
             color="primary"
             size="small"
             disabled={
+              isSubmitting ||
+              isCsvResolving ||
               selectedStocks.length === 0 ||
               !selectedPortfolioId ||
               !holdingsReady
             }
+            startIcon={
+              isSubmitting || isCsvResolving ? (
+                <CircularProgress size={14} color="inherit" />
+              ) : undefined
+            }
           >
-            {!holdingsReady ? 'Loading…' : 'Add Stocks'}
+            {!holdingsReady
+              ? 'Loading…'
+              : isCsvResolving
+                ? 'Looking up tickers…'
+                : isSubmitting
+                  ? 'Processing…'
+                  : 'Add Stocks'}
           </Button>
         </Box>
       </Box>

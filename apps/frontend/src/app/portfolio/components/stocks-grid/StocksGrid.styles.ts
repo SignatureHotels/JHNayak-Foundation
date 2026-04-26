@@ -66,11 +66,12 @@ export const useStocksGridStyles = () => {
       textAlign: 'center' as const,
     },
     flagCell: {
-      ...commonStyles.paddingX(1.5),
+      ...commonStyles.paddingX(1),
+      textAlign: 'left' as const,
     },
     flagHeader: {
-      ...commonStyles.paddingX(1.5),
-      textAlign: 'center' as const,
+      ...commonStyles.paddingX(1.2),
+      textAlign: 'left' as const,
     },
     gridContainerStyle: {
       height: '618px',
@@ -237,7 +238,8 @@ export const useCellRendererStyles = (
         justifyContent: 'center',
         width: '100%',
       }),
-      ...(type === 'sentiment' || type === 'flag' ? { justifyContent: 'center' } : {}),
+      ...(type === 'sentiment' ? { justifyContent: 'center' } : {}),
+      ...(type === 'flag' ? { justifyContent: 'flex-start' } : {}),
     },
   };
 

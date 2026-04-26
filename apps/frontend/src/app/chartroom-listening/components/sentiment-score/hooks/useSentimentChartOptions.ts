@@ -9,6 +9,9 @@ interface UseSentimentChartOptionsProps {
     transformedData: any[];
     echartsSentimentData: any[];
     echartsPriceData: any[];
+    echartsPremarketData?: [number, number][];
+    echartsPostmarketData?: [number, number][];
+    sessionSentimentOverlay?: string[];
     echartsEventData?: any[]; // Added prop
     matchingTimestamps: Set<number>;
     sentimentRange: { min: number; max: number };
@@ -27,6 +30,9 @@ export const useSentimentChartOptions = ({
     transformedData,
     echartsSentimentData,
     echartsPriceData,
+    echartsPremarketData = [],
+    echartsPostmarketData = [],
+    sessionSentimentOverlay = ['overall'],
     echartsEventData = [], // Default empty
     matchingTimestamps,
     sentimentRange,
@@ -40,6 +46,8 @@ export const useSentimentChartOptions = ({
     formatTimeLabel,
     currencyCode
 }: UseSentimentChartOptionsProps) => {
+
+    // Logic for session series names and colors moved into the series array constructor
 
     // Derived comments data from transformedData directly (since messages are not fully loaded)
     const echartsCommentsData = useMemo(() => {
@@ -68,7 +76,7 @@ export const useSentimentChartOptions = ({
                 containLabel: true,
             },
             xAxis: {
-                type: 'time', // Fixed vertical lines issue
+                type: 'time' as const, // Fixed vertical lines issue
                 axisPointer: {
                     label: {
                         formatter: (params: any) => {
@@ -244,6 +252,20 @@ export const useSentimentChartOptions = ({
                         content += `Sentiment Score: ${sentimentParam.value[1].toFixed(2)}<br/>`;
                     }
 
+                    const premarketParam = params.find(
+                        (p: { seriesName?: string }) => p.seriesName === 'Premarket Sentiment'
+                    ) as { value?: [number, number] } | undefined;
+                    if (premarketParam?.value) {
+                        content += `Premarket: ${premarketParam.value[1].toFixed(2)}<br/>`;
+                    }
+
+                    const postmarketParam = params.find(
+                        (p: { seriesName?: string }) => p.seriesName === 'Postmarket Sentiment'
+                    ) as { value?: [number, number] } | undefined;
+                    if (postmarketParam?.value) {
+                        content += `Postmarket: ${postmarketParam.value[1].toFixed(2)}<br/>`;
+                    }
+
                     if (priceParam?.value) {
                         content += `Stock Price: ${formatCurrency(priceParam.value[1], 2, currencyCode)}<br/>`;
                         if (priceParam.value[2] !== null) {
@@ -291,7 +313,7 @@ export const useSentimentChartOptions = ({
             series: [
                 {
                     name: 'Sentiment Score',
-                    type: 'line',
+                    type: 'line' as const,
                     yAxisIndex: 0,
                     smooth: 0.6,
                     step: false,
@@ -311,9 +333,61 @@ export const useSentimentChartOptions = ({
                     progressive: 400,
                     progressiveThreshold: 3000,
                 },
+                ...(echartsPremarketData.length > 0
+                    ? [
+                        {
+                            name: 'Premarket Sentiment',
+                            type: 'line' as const,
+                            yAxisIndex: 0,
+                            smooth: 0.6,
+                            step: false,
+                            showSymbol: false,
+                            connectNulls: true,
+                            data: echartsPremarketData,
+                            itemStyle: {
+                                color: themeColors.warning,
+                            },
+                            lineStyle: {
+                                color: themeColors.warning,
+                                width: 2,
+                                type: 'dashed' as const,
+                            },
+                            z: 3,
+                            animation: true,
+                            animationDuration: 2500,
+                            animationEasing: 'cubicOut' as const,
+                        },
+                    ]
+                    : []),
+                ...(echartsPostmarketData.length > 0
+                    ? [
+                        {
+                            name: 'Postmarket Sentiment',
+                            type: 'line' as const,
+                            yAxisIndex: 0,
+                            smooth: 0.6,
+                            step: false,
+                            showSymbol: false,
+                            connectNulls: true,
+                            data: echartsPostmarketData,
+                            itemStyle: {
+                                color: themeColors.primaryButtonText,
+                            },
+                            lineStyle: {
+                                color: themeColors.primaryButtonText,
+                                width: 2,
+                                type: 'dashed' as const,
+                            },
+                            z: 3,
+                            animation: true,
+                            animationDuration: 2500,
+                            animationEasing: 'cubicOut' as const,
+                        },
+                    ]
+                    : []),
                 {
                     name: 'Stock Price',
-                    type: 'line',
+                    type: 'line' as const,
                     data: echartsPriceData,
                     showSymbol: false,
                     yAxisIndex: 1,
@@ -333,7 +407,7 @@ export const useSentimentChartOptions = ({
                 },
                 {
                     name: 'Comments',
-                    type: 'line',
+                    type: 'line' as const,
                     data: echartsCommentsData,
                     symbol: 'none',
                     yAxisIndex: 2,
@@ -352,7 +426,7 @@ export const useSentimentChartOptions = ({
                 },
                 {
                     name: 'Events',
-                    type: 'scatter',
+                    type: 'scatter' as const,
                     symbolSize: 12,
                     yAxisIndex: 1, // Use Price Axis (Right)
                     itemStyle: {
@@ -374,12 +448,14 @@ export const useSentimentChartOptions = ({
                     z: 20, // High Z-Index for clicking
                     cursor: 'pointer',
                 },
-            ],
+            ] as any,
         };
     }, [
         transformedData,
         echartsSentimentData,
         echartsPriceData,
+        echartsPremarketData,
+        echartsPostmarketData,
         echartsCommentsData,
         echartsEventData, // Dependency
         matchingTimestamps,
@@ -389,7 +465,10 @@ export const useSentimentChartOptions = ({
         barFilterDate,
         barFilterType,
         filteredChatMessages,
-        timeFilter
+        timeFilter,
+        currencyCode,
+        startDate,
+        endDate,
     ]);
 
     return { chartOptions, echartsCommentsData };

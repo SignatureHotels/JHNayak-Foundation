@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Box, Typography, Menu, MenuItem } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
-import { mdiMenuDown, mdiNewspaperVariantOutline } from '@mdi/js';
+import { mdiMenuDown, mdiNewspaperVariantOutline, mdiBullhornOutline } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
 import { useAlertsHeaderStyles } from './Alerts.styles';
 import { AlertsViewType } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
@@ -33,6 +33,7 @@ const AlertsHeader = ({ totalAlerts, selectedView, onViewChange }: AlertsHeaderP
 
   const getViewLabel = (view: AlertsViewType) => {
     switch (view) {
+      case 'announcements': return 'Announcements';
       case 'news': return 'News';
       case 'alerts': return 'Alerts';
       case 'all': default: return `${COMPONENT_LABELS.ALERT} & News`;
@@ -41,6 +42,7 @@ const AlertsHeader = ({ totalAlerts, selectedView, onViewChange }: AlertsHeaderP
 
   const getCountLabel = (view: AlertsViewType) => {
     switch (view) {
+      case 'announcements': return 'Announcements';
       case 'news': return 'News';
       case 'alerts': return 'Alerts';
       case 'all': default: return `${COMPONENT_LABELS.ALERTS} & News`;
@@ -49,6 +51,7 @@ const AlertsHeader = ({ totalAlerts, selectedView, onViewChange }: AlertsHeaderP
 
   const getHeaderIcon = (view: AlertsViewType) => {
     switch (view) {
+      case 'announcements': return mdiBullhornOutline;
       case 'news': return mdiNewspaperVariantOutline;
       case 'alerts': return COMPONENT_ICONS.ALERT;
       default: return COMPONENT_ICONS.ALERT;
@@ -88,6 +91,9 @@ const AlertsHeader = ({ totalAlerts, selectedView, onViewChange }: AlertsHeaderP
           )}
           {selectedView !== 'alerts' && (
             <MenuItem onClick={() => handleSelect('alerts')}>Alerts</MenuItem>
+          )}
+          {selectedView !== 'announcements' && (
+            <MenuItem onClick={() => handleSelect('announcements')}>Announcements</MenuItem>
           )}
         </Menu>
       </Box>
