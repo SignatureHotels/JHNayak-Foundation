@@ -20,7 +20,10 @@ import {
   getStocksNews,
   getTechnicalIndicatorRSI,
 } from './insights';
-import { INSIGHTS_QUERY_KEYS } from './query-constants';
+import {
+  INSIGHTS_QUERY_KEYS,
+  normalizeInsightsSymbolList,
+} from './query-constants';
 
 export const insightsQueries = {
   stocksIndicators: (stockId: number) => ({
@@ -83,16 +86,22 @@ export const insightsQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getStockChartMetadata(apiClient, ticker),
   }),
-  realtimePrices: (symbols: string[]) => ({
-    queryKey: INSIGHTS_QUERY_KEYS.REALTIME_PRICES(symbols),
-    queryFn: (apiClient: AxiosInstance) =>
-      getRealTimePrices(apiClient, symbols),
-  }),
-  historicalPriceEod: (symbols: string[], days?: number) => ({
-    queryKey: INSIGHTS_QUERY_KEYS.HISTORICAL_PRICE_EOD(symbols, days),
-    queryFn: (apiClient: AxiosInstance) =>
-      getHistoricalPriceEod(apiClient, symbols, days),
-  }),
+  realtimePrices: (symbols: string[]) => {
+    const normalized = normalizeInsightsSymbolList(symbols);
+    return {
+      queryKey: INSIGHTS_QUERY_KEYS.REALTIME_PRICES(normalized),
+      queryFn: (apiClient: AxiosInstance) =>
+        getRealTimePrices(apiClient, normalized),
+    };
+  },
+  historicalPriceEod: (symbols: string[], days?: number) => {
+    const normalized = normalizeInsightsSymbolList(symbols);
+    return {
+      queryKey: INSIGHTS_QUERY_KEYS.HISTORICAL_PRICE_EOD(normalized, days),
+      queryFn: (apiClient: AxiosInstance) =>
+        getHistoricalPriceEod(apiClient, normalized, days),
+    };
+  },
   stocksPriceVolatility: (stockId: number, period?: string) => ({
     queryKey: INSIGHTS_QUERY_KEYS.STOCKS_PRICE_VOLATILITY(stockId, period),
     queryFn: (apiClient: AxiosInstance) =>

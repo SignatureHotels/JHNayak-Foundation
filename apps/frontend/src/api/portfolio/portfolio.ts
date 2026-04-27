@@ -256,7 +256,8 @@ export const getUserStocksDetails = async (
   limit?: number,
   offset?: number,
   action?: string,
-  includeSentimentReasons = true
+  /** Pass `true` to merge latest `stocks_sentiment_analysis` (extra round-trip). Default: omit / false. */
+  includeSentimentReasons = false
 ): Promise<any> => {
   const response = await apiClient.get<any>('/portfolio/user-stocks-details', {
     params: {
@@ -265,7 +266,7 @@ export const getUserStocksDetails = async (
       offset,
       userId,
       action,
-      include_sentiment_reasons: includeSentimentReasons,
+      ...(includeSentimentReasons ? { include_sentiment_reasons: true } : {}),
     },
   });
   return response.data;

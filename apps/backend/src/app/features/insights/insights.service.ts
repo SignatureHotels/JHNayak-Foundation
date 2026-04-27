@@ -30,6 +30,13 @@ import axios from 'axios';
 export class InsightsService {
   private readonly baseUrl: string;
 
+  /**
+   * `getRealTimePrices` used to `Promise.all` one DB lookup per symbol (`getStocksDetails` via
+   * `resolveFmpListSymbolAndKey`), exhausting the small pg pool and causing "timeout exceeded when
+   * trying to connect" and TLSSocket MaxListeners warnings. FMP is also more stable with bounded fan-out.
+   */
+  private static readonly INTRADAY_SYMBOL_CONCURRENCY = 4;
+
   constructor(private readonly queryEngine: QueryEngine) {
     this.baseUrl = process.env.FMP_BASE_URL || '';
   }
@@ -468,6 +475,54 @@ export class InsightsService {
   }
 
   /**
+   * One symbol: DB resolve (FMP listing) + FMP or internal intraday. Not run unbounded in parallel.
+   */
+  private async fetchIntradayOneMinForSymbol(
+    symbol: string,
+    baseUrl1Min: string,
+    internalTicker: string,
+    twoDaysAgo: Date,
+    now: Date
+  ): Promise<{ clientKey: string; data: unknown[] }> {
+    if (symbol.toUpperCase() === internalTicker && this.baseUrl) {
+      try {
+        const intradayData = await this.getInternalIntradayData(symbol);
+        return { clientKey: symbol, data: intradayData };
+      } catch {
+        return { clientKey: symbol, data: [] };
+      }
+    }
+
+    const apiKey = this.requireEnv('INTRADAY_1MIN_API');
+    const url = baseUrl1Min;
+    const to = now.toISOString().split('T')[0];
+    const from = twoDaysAgo.toISOString().split('T')[0];
+
+    const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
+
+    const params: Record<string, string> = {
+      symbol: fmpSymbol,
+      apikey: apiKey,
+      from,
+      to,
+    };
+
+    try {
+      const response = await axios.get(url, { params });
+      const cutoffTime = twoDaysAgo.getTime();
+      const data = Array.isArray(response.data) ? response.data : [];
+      const filteredData = data.filter((item: { date?: string }) => {
+        if (!item.date) return false;
+        const itemTime = new Date(item.date).getTime();
+        return itemTime >= cutoffTime;
+      });
+      return { clientKey: symbol, data: filteredData };
+    } catch {
+      return { clientKey: symbol, data: [] };
+    }
+  }
+
+  /**
    * Proxy to Financial Modeling Prep 1-minute intraday endpoint.
    * Supports comma-separated symbols for batching.
    * Response object keys are the same strings as in `symbolsParam` (any market); values are
@@ -487,67 +542,26 @@ export class InsightsService {
       .filter(Boolean);
 
     const INTERNAL_TICKER = '6887.HK';
+    const now = new Date();
+    const twoDaysAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
-    // Fetch each symbol in parallel
-    const requests = symbols.map(async (symbol) => {
-      // 1. Check if it's internal
-      if (symbol.toUpperCase() === INTERNAL_TICKER && this.baseUrl) {
-        try {
-          const intradayData = await this.getInternalIntradayData(symbol);
-          return { clientKey: symbol, data: intradayData };
-        } catch (error) {
-          return { clientKey: symbol, data: [] };
-        }
-      }
-
-      // 2. Standard FMP
-      const apiKey = this.requireEnv('INTRADAY_1MIN_API');
-      const url = baseUrl1Min;
-
-      // Calculate date range for the last 48 hours to optimize fetch size
-      // FMP accepts YYYY-MM-DD
-      const now = new Date();
-      const twoDaysAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-      const to = now.toISOString().split('T')[0];
-      const from = twoDaysAgo.toISOString().split('T')[0];
-
-      const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
-
-      const params: any = {
-        symbol: fmpSymbol,
-        apikey: apiKey,
-        from,
-        to,
-      };
-
-      try {
-        const response = await axios.get(url, { params });
-
-        // Filter to last 48 hours to minimize payload size
-        // FMP 1min endpoint can return large datasets otherwise
-        const cutoffTime = twoDaysAgo.getTime();
-        const data = Array.isArray(response.data) ? response.data : [];
-        const filteredData = data.filter((item: any) => {
-          if (!item.date) return false;
-          // Treat date loosely; 48h buffer is large enough for timezone diffs
-          const itemTime = new Date(item.date).getTime();
-          return itemTime >= cutoffTime;
-        });
-
-        // Key by client request symbol (e.g. HOC.GB) not FMP listing (HOC.L) so grid/overlay can look up
-        return {
-          clientKey: symbol,
-          data: filteredData,
-        };
-      } catch (error) {
-        return {
-          clientKey: symbol,
-          data: [],
-        };
-      }
-    });
-
-    const results = await Promise.all(requests);
+    const batchSize = InsightsService.INTRADAY_SYMBOL_CONCURRENCY;
+    const results: { clientKey: string; data: unknown[] }[] = [];
+    for (let i = 0; i < symbols.length; i += batchSize) {
+      const chunk = symbols.slice(i, i + batchSize);
+      const part = await Promise.all(
+        chunk.map((symbol) =>
+          this.fetchIntradayOneMinForSymbol(
+            symbol,
+            baseUrl1Min,
+            INTERNAL_TICKER,
+            twoDaysAgo,
+            now
+          )
+        )
+      );
+      results.push(...part);
+    }
     const merged = results.reduce(
       (acc, curr) => ({ ...acc, [curr.clientKey]: curr.data }),
       {} as Record<string, unknown[]>

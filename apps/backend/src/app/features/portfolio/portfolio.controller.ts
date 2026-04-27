@@ -169,7 +169,8 @@ export class PortfolioController {
     @Query('action') action?: string,
     @Query('include_sentiment_reasons') includeSentimentReasons?: string
   ): Promise<any> {
-    const includeSr = includeSentimentReasons !== 'false';
+    /** Opt-in: list views use `vw_stocks_details` row sentiment; enrichment adds an extra query. */
+    const includeSr = includeSentimentReasons === 'true';
     return this.portfolioService.getUserStocksDetails(
       req.user?.sub,
       country,

@@ -319,6 +319,9 @@ export interface StockInsightsAiSummaryJSON {
   metadata?: Record<string, any>;
 }
 
+/**
+ * Aligned with semantic `vw_stocks_details` (no `portfolio_id`, `sector`, or position `value_*` columns).
+ */
 export const StocksDetailsSchema = {
   type: 'object',
   additionalProperties: false,
@@ -331,6 +334,21 @@ export const StocksDetailsSchema = {
     },
     company_name: {
       type: 'string',
+    },
+    country_name: {
+      type: ['string', 'null'],
+    },
+    action: {
+      type: ['string', 'null'],
+    },
+    quantity: {
+      type: 'number',
+    },
+    priority: {
+      type: 'integer',
+    },
+    last_updated: {
+      type: ['string', 'null'],
     },
     local_currency: {
       type: 'string',
@@ -357,16 +375,16 @@ export const StocksDetailsSchema = {
       type: 'number',
     },
     volume: {
-      type: 'integer',
+      type: 'number',
     },
     volume_30d: {
-      type: ['integer', 'null'],
+      type: ['number', 'null'],
     },
     off_market_volume: {
-      type: ['integer', 'null'],
+      type: ['number', 'null'],
     },
     off_market_volume_30d: {
-      type: ['integer', 'null'],
+      type: ['number', 'null'],
     },
     sentiment_score: {
       type: ['number', 'null'],
@@ -383,20 +401,14 @@ export const StocksDetailsSchema = {
     price_date: {
       type: ['string', 'null'],
     },
-    country_name: {
-      type: ['string', 'null'],
-    },
     country_name_display: {
       type: ['string', 'null'],
     },
     canonical_ticker: {
       type: ['string', 'null'],
     },
-    action: {
-      type: ['string', 'null'],
-    },
-    stock_flags: {
-      type: ['string', 'null'],
+    sentiment_reasons: {
+      type: ['object', 'string', 'null'],
     },
   },
 } as const;

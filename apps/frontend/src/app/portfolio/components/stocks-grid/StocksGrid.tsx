@@ -26,7 +26,13 @@ import EditableQuantityCell from './EditableQuantityCell';
 import FilterStocks from './FilterStocks';
 import { LoadingFallbackComponents } from '../../../../components';
 import { CommonGrid } from '../../../../components/common-grid';
-import { Box, Button, Typography, alpha, CircularProgress } from '@mui/material';
+import {
+  Box,
+  Button,
+  Typography,
+  alpha,
+  CircularProgress,
+} from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiCompareHorizontal, mdiPlus } from '@mdi/js';
 import { useStocksGridStyles } from './StocksGrid.styles';
@@ -46,6 +52,7 @@ import {
 import { AddedStockSummary } from '../add-stocks/ExistingStockNtification';
 import { StockData, FilterOptions } from '../../utils/types';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
+import { throttle } from 'lodash';
 import {
   getPortfolioStocksDetails,
   getUserStocksDetails,
@@ -107,6 +114,10 @@ const sortStocksByPriorityThenLastUpdatedThenStockId = (
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
 );
+
+/** Safety cap if the grid reports an unusually large displayed range. */
+const GRID_VIEWPORT_MAX_REALTIME_SYMBOLS = 40;
+const VIEWPORT_REALTIME_THROTTLE_MS = 120;
 
 // Company cell renderer component using API types directly
 const CompanyCellRenderer = (
@@ -537,6 +548,7 @@ const StocksGrid = ({
       const to = last + BUFFER;
       const tickers = new Set<string>();
       for (let i = from; i <= to; i++) {
+        if (tickers.size >= GRID_VIEWPORT_MAX_REALTIME_SYMBOLS) break;
         const node = api.getDisplayedRowAtIndex(i);
         const row = node?.data;
         // FMP/realtime keys align with `ingest_db.stocks.ticker` (listing), not always `canonical_ticker`
@@ -557,6 +569,23 @@ const StocksGrid = ({
     []
   );
 
+  const throttledReadViewport = useMemo(
+    () =>
+      throttle(
+        (api: GridApi<PortfolioStocksDetails>) => readViewportTickers(api),
+        VIEWPORT_REALTIME_THROTTLE_MS,
+        { leading: true, trailing: true }
+      ),
+    [readViewportTickers]
+  );
+
+  useEffect(
+    () => () => {
+      throttledReadViewport.cancel();
+    },
+    [throttledReadViewport]
+  );
+
   const scheduleViewportRead = useCallback(() => {
     if (viewportRafRef.current != null) {
       window.cancelAnimationFrame(viewportRafRef.current);
@@ -565,9 +594,9 @@ const StocksGrid = ({
       viewportRafRef.current = null;
       const api = gridRef.current?.api;
       if (!api) return;
-      readViewportTickers(api);
+      throttledReadViewport(api);
     });
-  }, [readViewportTickers]);
+  }, [throttledReadViewport]);
 
   const fmpSymbols = useMemo(() => {
     if (fmpViewportTickers.length === 0) return [];
@@ -759,8 +788,7 @@ const StocksGrid = ({
           profile?.user_id,
           INFINITE_BLOCK_SIZE,
           offset,
-          activeTab === 'watchlist' ? 'Active' : undefined,
-          true
+          activeTab === 'watchlist' ? 'Active' : undefined
         );
       }
       if (dataGridScopeRef.current !== scopeAtFetch) {
@@ -1153,7 +1181,11 @@ const StocksGrid = ({
                 lastPrice: stock.last_price_usd || 0,
                 value: stock.value_usd || 0,
                 dailyChange: (() => {
-                  const tk = (stock.ticker || stock.canonical_ticker || '').trim();
+                  const tk = (
+                    stock.ticker ||
+                    stock.canonical_ticker ||
+                    ''
+                  ).trim();
                   const live =
                     tk && gridLiveDayPctByTicker[tk] !== undefined
                       ? gridLiveDayPctByTicker[tk]
