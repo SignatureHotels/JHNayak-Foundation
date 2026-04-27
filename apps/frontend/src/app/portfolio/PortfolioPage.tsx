@@ -39,6 +39,7 @@ import SuccessSummaryModal, {
   AddedStockSummary,
   SuccessSummaryModalVariant,
 } from './components/add-stocks/ExistingStockNtification';
+import { enrichAddedStockSummariesFromPortfolioRows } from './utils/portfolioHoldingsMatch';
 
 const extractIngestionJobIds = (response: unknown): number[] => {
   const r = response as Record<string, unknown>;
@@ -68,8 +69,6 @@ const extractIngestionJobIds = (response: unknown): number[] => {
   }
   return [...new Set(ids)];
 };
-
-const tickerNorm = (t: string) => t.trim().toLowerCase();
 
 const summariesFromIngestionJob = (
   job: StockIngestionJobProgress
@@ -110,24 +109,28 @@ const PortfolioAnalysis = lazy(
   () => import('./components/portfolio-analysis/PortfolioAnalysis')
 );
 
-
 const PortfolioPage = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [isJobsPanelOpen, setIsJobsPanelOpen] = useState(false);
-  const [portfolioToEdit, setPortfolioToEdit] = useState<UserPortfolio | null>(null);
-  const { mutate: updatePortfolio } = useUpdatePortfolio();
+  const [portfolioToEdit, setPortfolioToEdit] = useState<UserPortfolio | null>(
+    null
+  );
+  const { mutate: updatePortfolio, isPending: isUpdatePortfolioPending } =
+    useUpdatePortfolio();
   const queryClient = useQueryClient();
   const apiClient = useApiClient();
   const styles = usePortfolioPageStyles();
 
   const [successModalOpen, setSuccessModalOpen] = useState(false);
-  const [successModalData, setSuccessModalData] = useState<AddedStockSummary[]>([]);
-  const [successModalVariant, setSuccessModalVariant] =
-    useState<SuccessSummaryModalVariant>('full_success');
-  const [trackedIngestionJobIds, setTrackedIngestionJobIds] = useState<number[]>(
+  const [successModalData, setSuccessModalData] = useState<AddedStockSummary[]>(
     []
   );
+  const [successModalVariant, setSuccessModalVariant] =
+    useState<SuccessSummaryModalVariant>('full_success');
+  const [trackedIngestionJobIds, setTrackedIngestionJobIds] = useState<
+    number[]
+  >([]);
   const [stocksGridRefreshToken, setStocksGridRefreshToken] = useState(0);
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -135,7 +138,10 @@ const PortfolioPage = () => {
   const urlCountry = searchParams.get('country');
   const urlPortfolioId = searchParams.get('portfolioId');
 
-  const localViewMode = localStorage.getItem('ef_portfolio_viewMode') as 'market' | 'portfolio' | null;
+  const localViewMode = localStorage.getItem('ef_portfolio_viewMode') as
+    | 'market'
+    | 'portfolio'
+    | null;
   const localCountry = localStorage.getItem('ef_portfolio_country');
   const localPortfolioId = localStorage.getItem('ef_portfolio_portfolioId');
 
@@ -177,64 +183,91 @@ const PortfolioPage = () => {
 
   const initialCountry = urlCountry || localCountry || '';
   const initialViewMode = urlViewMode || localViewMode || 'market';
-  const initialPortfolioId = urlPortfolioId ? parseInt(urlPortfolioId, 10) : (localPortfolioId ? parseInt(localPortfolioId, 10) : null);
+  const initialPortfolioId = urlPortfolioId
+    ? parseInt(urlPortfolioId, 10)
+    : localPortfolioId
+    ? parseInt(localPortfolioId, 10)
+    : null;
 
-  const [selectedCountry, setSelectedCountryState] = useState<string>(initialCountry);
-  const [viewMode, setViewModeState] = useState<'market' | 'portfolio'>(initialViewMode);
-  const [selectedPortfolioId, setSelectedPortfolioIdState] = useState<number | null>(initialPortfolioId);
+  const [selectedCountry, setSelectedCountryState] =
+    useState<string>(initialCountry);
+  const [viewMode, setViewModeState] = useState<'market' | 'portfolio'>(
+    initialViewMode
+  );
+  const [selectedPortfolioId, setSelectedPortfolioIdState] = useState<
+    number | null
+  >(initialPortfolioId);
 
   // Sync URL smoothly on mount if we had local storage but no URL params
   useEffect(() => {
-    if (!urlViewMode || (!urlCountry && viewMode === 'market') || (!urlPortfolioId && viewMode === 'portfolio')) {
-      setSearchParams(prev => {
-        const newParams = new URLSearchParams(prev);
-        newParams.set('mode', viewMode);
-        if (selectedCountry) newParams.set('country', selectedCountry);
-        if (selectedPortfolioId) newParams.set('portfolioId', selectedPortfolioId.toString());
-        return newParams;
-      }, { replace: true });
+    if (
+      !urlViewMode ||
+      (!urlCountry && viewMode === 'market') ||
+      (!urlPortfolioId && viewMode === 'portfolio')
+    ) {
+      setSearchParams(
+        (prev) => {
+          const newParams = new URLSearchParams(prev);
+          newParams.set('mode', viewMode);
+          if (selectedCountry) newParams.set('country', selectedCountry);
+          if (selectedPortfolioId)
+            newParams.set('portfolioId', selectedPortfolioId.toString());
+          return newParams;
+        },
+        { replace: true }
+      );
     }
   }, []);
 
-  const setViewMode = useCallback((mode: 'market' | 'portfolio') => {
-    setViewModeState(mode);
-    localStorage.setItem('ef_portfolio_viewMode', mode);
-    setSearchParams(prev => {
-      const newParams = new URLSearchParams(prev);
-      newParams.set('mode', mode);
-      return newParams;
-    });
-  }, [setSearchParams]);
+  const setViewMode = useCallback(
+    (mode: 'market' | 'portfolio') => {
+      setViewModeState(mode);
+      localStorage.setItem('ef_portfolio_viewMode', mode);
+      setSearchParams((prev) => {
+        const newParams = new URLSearchParams(prev);
+        newParams.set('mode', mode);
+        return newParams;
+      });
+    },
+    [setSearchParams]
+  );
 
-  const setSelectedCountry = useCallback((country: string) => {
-    setSelectedCountryState(country);
-    localStorage.setItem('ef_portfolio_country', country);
-    setSearchParams(prev => {
-      const newParams = new URLSearchParams(prev);
-      newParams.set('country', country);
-      return newParams;
-    });
-  }, [setSearchParams]);
+  const setSelectedCountry = useCallback(
+    (country: string) => {
+      setSelectedCountryState(country);
+      localStorage.setItem('ef_portfolio_country', country);
+      setSearchParams((prev) => {
+        const newParams = new URLSearchParams(prev);
+        newParams.set('country', country);
+        return newParams;
+      });
+    },
+    [setSearchParams]
+  );
 
-  const setSelectedPortfolioId = useCallback((id: number | null) => {
-    setSelectedPortfolioIdState(id);
-    if (id !== null) {
-      localStorage.setItem('ef_portfolio_portfolioId', id.toString());
-    } else {
-      localStorage.removeItem('ef_portfolio_portfolioId');
-    }
-    setSearchParams(prev => {
-      const newParams = new URLSearchParams(prev);
+  const setSelectedPortfolioId = useCallback(
+    (id: number | null) => {
+      setSelectedPortfolioIdState(id);
       if (id !== null) {
-        newParams.set('portfolioId', id.toString());
+        localStorage.setItem('ef_portfolio_portfolioId', id.toString());
       } else {
-        newParams.delete('portfolioId');
+        localStorage.removeItem('ef_portfolio_portfolioId');
       }
-      return newParams;
-    });
-  }, [setSearchParams]);
+      setSearchParams((prev) => {
+        const newParams = new URLSearchParams(prev);
+        if (id !== null) {
+          newParams.set('portfolioId', id.toString());
+        } else {
+          newParams.delete('portfolioId');
+        }
+        return newParams;
+      });
+    },
+    [setSearchParams]
+  );
 
-  const { data: userPortfolios, isLoading: portfoliosLoading } = useUserPortfolios(profile?.user_id);
+  const { data: userPortfolios, isLoading: portfoliosLoading } =
+    useUserPortfolios(profile?.user_id);
   const { data: activeMarketsData } = useActiveMarkets(profile?.user_id || 0);
 
   const defaultPortfolioId = useMemo(() => {
@@ -247,7 +280,11 @@ const PortfolioPage = () => {
 
   /** Keep URL/state aligned with a portfolio the user actually has (prefer "Default", else first). */
   useEffect(() => {
-    if (viewMode !== 'portfolio' || portfoliosLoading || !userPortfolios?.length) {
+    if (
+      viewMode !== 'portfolio' ||
+      portfoliosLoading ||
+      !userPortfolios?.length
+    ) {
       return;
     }
     const validIds = new Set(userPortfolios.map((p) => Number(p.portfolio_id)));
@@ -256,7 +293,7 @@ const PortfolioPage = () => {
     const next =
       Number.isFinite(current) && validIds.has(current)
         ? current
-        : (defaultPortfolioId ?? Number(userPortfolios[0].portfolio_id));
+        : defaultPortfolioId ?? Number(userPortfolios[0].portfolio_id);
 
     if (next !== selectedPortfolioId) {
       setSelectedPortfolioId(next);
@@ -272,14 +309,17 @@ const PortfolioPage = () => {
 
   const activePortfolioId =
     selectedPortfolioId != null &&
-    userPortfolios?.some((p) => Number(p.portfolio_id) === Number(selectedPortfolioId))
+    userPortfolios?.some(
+      (p) => Number(p.portfolio_id) === Number(selectedPortfolioId)
+    )
       ? Number(selectedPortfolioId)
       : defaultPortfolioId;
 
   const activePortfolio = userPortfolios?.find(
     (p) => Number(p.portfolio_id) === Number(activePortfolioId)
   );
-  const activePortfolioName = activePortfolio?.portfolio_name || 'Portfolio Stocks';
+  const activePortfolioName =
+    activePortfolio?.portfolio_name || 'Portfolio Stocks';
 
   const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
 
@@ -287,21 +327,24 @@ const PortfolioPage = () => {
     const userMarkets = userMarketsData?.markets || [];
     const activeMarketsObjs = (activeMarketsData || []) as any[];
 
-    const hasFullAccess = userMarkets.includes('Global') || userMarkets.length === 0;
+    const hasFullAccess =
+      userMarkets.includes('Global') || userMarkets.length === 0;
 
     // Deduplicate active markets by display_name, prioritizing the selectedCountry
     const uniqueActiveMarkets: { name: string; display_name: string }[] = [];
     const seenDisplayNames = new Set<string>();
 
     // Priority 1: Add the selected country if it exists
-    const selectedMarket = activeMarketsObjs.find(m => m.name === selectedCountry);
+    const selectedMarket = activeMarketsObjs.find(
+      (m) => m.name === selectedCountry
+    );
     if (selectedMarket) {
       uniqueActiveMarkets.push(selectedMarket);
       seenDisplayNames.add(selectedMarket.display_name);
     }
 
     // Priority 2: Add others
-    activeMarketsObjs.forEach(m => {
+    activeMarketsObjs.forEach((m) => {
       if (!seenDisplayNames.has(m.display_name)) {
         uniqueActiveMarkets.push(m);
         seenDisplayNames.add(m.display_name);
@@ -313,31 +356,39 @@ const PortfolioPage = () => {
     if (hasFullAccess) {
       filteredCountryList = uniqueActiveMarkets;
     } else {
-      filteredCountryList = uniqueActiveMarkets.filter(m => userMarkets.includes(m.name));
+      filteredCountryList = uniqueActiveMarkets.filter((m) =>
+        userMarkets.includes(m.name)
+      );
     }
 
     // Always ensure 'Global' is present
-    if (!filteredCountryList.some(m => m.display_name === 'Global')) {
+    if (!filteredCountryList.some((m) => m.display_name === 'Global')) {
       filteredCountryList.unshift({ name: 'Global', display_name: 'Global' });
     }
 
     // Standardize: Use display_name as the primary identifier (name) for selection
-    const standardizedList = filteredCountryList.map(m => ({
+    const standardizedList = filteredCountryList.map((m) => ({
       name: m.display_name, // Use display_name as the ID passed to setSelectedCountry
       display_name: m.display_name,
-      internal_name: m.name // Keep original name if ever needed
+      internal_name: m.name, // Keep original name if ever needed
     }));
 
     // Sort alphabetically by display_name but keep Global and Australia at start
     const finalOrder = standardizedList
-      .filter(c => c.display_name !== 'Global' && c.display_name !== 'Australia')
+      .filter(
+        (c) => c.display_name !== 'Global' && c.display_name !== 'Australia'
+      )
       .sort((a, b) => a.display_name.localeCompare(b.display_name));
 
     const result = [];
-    const globalMarket = standardizedList.find(m => m.display_name === 'Global');
+    const globalMarket = standardizedList.find(
+      (m) => m.display_name === 'Global'
+    );
     if (globalMarket) result.push(globalMarket);
 
-    const australiaMarket = standardizedList.find(m => m.display_name === 'Australia');
+    const australiaMarket = standardizedList.find(
+      (m) => m.display_name === 'Australia'
+    );
     if (australiaMarket) result.push(australiaMarket);
 
     return [...result, ...finalOrder];
@@ -347,7 +398,7 @@ const PortfolioPage = () => {
     if (viewMode === 'market' && availableCountries.length > 0) {
       // If the current tab (e.g. India) is no longer in the list (e.g. after deleting stocks)
       // reset back to Global or the first available tab
-      const availableNames = availableCountries.map(m => (m as any).name);
+      const availableNames = availableCountries.map((m) => (m as any).name);
       if (selectedCountry && !availableNames.includes(selectedCountry)) {
         setSelectedCountry('Global');
       } else if (!selectedCountry) {
@@ -356,7 +407,8 @@ const PortfolioPage = () => {
     }
   }, [viewMode, availableCountries, selectedCountry, setSelectedCountry]);
 
-  const activeCountry = selectedCountry || (availableCountries[0] as any)?.name || '';
+  const activeCountry =
+    selectedCountry || (availableCountries[0] as any)?.name || '';
 
   const lastUpdated = undefined;
 
@@ -417,27 +469,7 @@ const PortfolioPage = () => {
             country_name_display?: string;
             country_name?: string;
           }>;
-          const countryByTicker = new Map<string, string>();
-          const companyByTicker = new Map<string, string>();
-          for (const row of list) {
-            const disp =
-              row.country_name_display || row.country_name || 'Global';
-            const company = row.company_name?.trim();
-            for (const raw of [row.ticker, row.canonical_ticker]) {
-              if (!raw) continue;
-              const k = tickerNorm(String(raw));
-              countryByTicker.set(k, disp);
-              if (company) companyByTicker.set(k, company);
-            }
-          }
-          rows = rows.map((r) => {
-            const k = tickerNorm(r.ticker);
-            return {
-              ...r,
-              marketName: countryByTicker.get(k) ?? r.marketName,
-              companyName: companyByTicker.get(k) ?? r.companyName,
-            };
-          });
+          rows = enrichAddedStockSummariesFromPortfolioRows(rows, list);
           setSuccessModalData(rows);
         } catch {
           /* keep modal rows from job */
@@ -448,17 +480,24 @@ const PortfolioPage = () => {
   );
 
   const handleIngestionTriggered = useCallback(
-    (response: IngestionTriggerResponse, existingStocks: AddedStockSummary[] = []) => {
-      queryClient.invalidateQueries({ queryKey: ['portfolio', 'ingestion-jobs'] });
+    (
+      response: IngestionTriggerResponse,
+      existingStocks: AddedStockSummary[] = []
+    ) => {
+      queryClient.invalidateQueries({
+        queryKey: ['portfolio', 'ingestion-jobs'],
+      });
 
       const jobIds = extractIngestionJobIds(response);
       const jobTickers = response.canonical_tickers || response.tickers || [];
-      const inProgressStocks: AddedStockSummary[] = jobTickers.map((ticker) => ({
-        ticker,
-        companyName: 'New Stock',
-        marketName: 'Global',
-        status: 'Ingesting' as const,
-      }));
+      const inProgressStocks: AddedStockSummary[] = jobTickers.map(
+        (ticker) => ({
+          ticker,
+          companyName: 'New Stock',
+          marketName: 'Global',
+          status: 'Ingesting' as const,
+        })
+      );
 
       const finalSummary = [...existingStocks, ...inProgressStocks];
 
@@ -480,7 +519,14 @@ const PortfolioPage = () => {
 
   if (profileLoading || (profile && portfoliosLoading)) {
     return (
-      <MuiBox sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+      <MuiBox
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '100vh',
+        }}
+      >
         <CircularProgress />
       </MuiBox>
     );
@@ -506,11 +552,21 @@ const PortfolioPage = () => {
 
       <HorizontalNav
         mode={viewMode}
-        items={(viewMode === 'market' ? availableCountries : (userPortfolios || [])) as any[]}
+        items={
+          (viewMode === 'market'
+            ? availableCountries
+            : userPortfolios || []) as any[]
+        }
         selectedId={viewMode === 'market' ? activeCountry : activePortfolioId}
-        onSelect={(id: string | number) => viewMode === 'market' ? setSelectedCountry(id as string) : setSelectedPortfolioId(id as number)}
+        onSelect={(id: string | number) =>
+          viewMode === 'market'
+            ? setSelectedCountry(id as string)
+            : setSelectedPortfolioId(id as number)
+        }
         onEdit={(id) => {
-          const portfolio = userPortfolios?.find((p: UserPortfolio) => p.portfolio_id === id);
+          const portfolio = userPortfolios?.find(
+            (p: UserPortfolio) => p.portfolio_id === id
+          );
           if (portfolio) {
             setPortfolioToEdit(portfolio);
             setEditModalOpen(true);
@@ -532,7 +588,11 @@ const PortfolioPage = () => {
           selectedCountry={activeCountry}
           activePortfolioId={activePortfolioId || 0}
           data={undefined}
-          title={viewMode === 'market' ? `${activeCountry} Stocks` : activePortfolioName}
+          title={
+            viewMode === 'market'
+              ? `${activeCountry} Stocks`
+              : activePortfolioName
+          }
           onIngestionTriggered={handleIngestionTriggered}
           gridRefreshToken={stocksGridRefreshToken}
           isLoading={false}
@@ -542,17 +602,35 @@ const PortfolioPage = () => {
       <Grid container spacing={2} sx={styles.firstGridContainer}>
         <Grid size={{ xs: 12, md: 8, lg: 6, xl: 6 }} sx={styles.gridItemSmall}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <News viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
+            <News
+              viewMode={viewMode}
+              portfolioId={
+                viewMode === 'portfolio' ? activePortfolioId || 0 : 0
+              }
+              activeCountry={activeCountry}
+            />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} sx={styles.gridItemSmall}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <UpcomingEarnings viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
+            <UpcomingEarnings
+              viewMode={viewMode}
+              portfolioId={
+                viewMode === 'portfolio' ? activePortfolioId || 0 : 0
+              }
+              activeCountry={activeCountry}
+            />
           </Suspense>
         </Grid>
         <Grid size={{ xs: 12, md: 4, lg: 3, xl: 3 }} sx={styles.gridItemSmall}>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <Alerts viewMode={viewMode} portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0} activeCountry={activeCountry} />
+            <Alerts
+              viewMode={viewMode}
+              portfolioId={
+                viewMode === 'portfolio' ? activePortfolioId || 0 : 0
+              }
+              activeCountry={activeCountry}
+            />
           </Suspense>
         </Grid>
       </Grid>
@@ -581,7 +659,7 @@ const PortfolioPage = () => {
       <Suspense fallback={<LoadingFallbackComponents />}>
         <PortfolioAnalysis
           viewMode={viewMode}
-          portfolioId={viewMode === 'portfolio' ? (activePortfolioId || 0) : 0}
+          portfolioId={viewMode === 'portfolio' ? activePortfolioId || 0 : 0}
           activeCountry={activeCountry}
         />
       </Suspense>
@@ -596,6 +674,7 @@ const PortfolioPage = () => {
         open={editModalOpen}
         onClose={() => setEditModalOpen(false)}
         portfolio={portfolioToEdit}
+        isSaving={isUpdatePortfolioPending}
         onSave={(
           id: number,
           name: string,
@@ -605,14 +684,22 @@ const PortfolioPage = () => {
           metadata?: AddedStockSummary[]
         ) => {
           updatePortfolio(
-            { id, request: { name, tickers: stocks, catalog_ids, canonical_tickers } },
+            {
+              id,
+              request: {
+                name,
+                tickers: stocks,
+                catalog_ids,
+                canonical_tickers,
+              },
+            },
             {
               onSuccess: (response: any) => {
                 setEditModalOpen(false);
                 if (handleIngestionTriggered) {
                   handleIngestionTriggered(response, metadata);
                 }
-              }
+              },
             }
           );
         }}

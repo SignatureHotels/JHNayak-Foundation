@@ -284,8 +284,9 @@ export class PortfolioService extends BaseService {
       return cached.data;
     }
 
-    const sectorWisePortfolioStocksAllocation = await this.queryEngine
-      .executeSql<PortfolioSectorWiseStocksAllocation>`
+    try {
+      const sectorWisePortfolioStocksAllocation = await this.queryEngine
+        .executeSql<PortfolioSectorWiseStocksAllocation>`
         SELECT * 
         FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
@@ -294,13 +295,26 @@ export class PortfolioService extends BaseService {
         WHERE portfolio_id = ${portfolioId}
       `;
 
-    const result = sectorWisePortfolioStocksAllocation.rows;
-    this.cache.set(cacheKey, {
-      data: result,
-      expiry: Date.now() + this.CACHE_TTL,
-    });
+      const result = sectorWisePortfolioStocksAllocation.rows;
+      this.cache.set(cacheKey, {
+        data: result,
+        expiry: Date.now() + this.CACHE_TTL,
+      });
 
-    return result;
+      return result;
+    } catch (error: unknown) {
+      const fromCause = this.extractDatabaseError(error);
+      const errObj = error as { code?: string; message?: string };
+      const code = fromCause?.code ?? errObj?.code;
+      const message =
+        fromCause?.message ?? errObj?.message ?? String(error);
+      this.logger.error(
+        `getSectorWisePortfolioStocksAllocation failed portfolioId=${portfolioId} view=${VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION} pgCode=${code ?? 'n/a'}: ${message}`
+      );
+      throw new InternalServerErrorException(
+        'Failed to load sector allocation for this portfolio'
+      );
+    }
   }
 
   async getPortfolioAlerts(
@@ -639,12 +653,13 @@ export class PortfolioService extends BaseService {
       WITH portfolio_holdings AS (
         SELECT
           ps.stock_id,
-          SUM(ps.quantity) as quantity,
+          MAX(ps.quantity) as quantity,
           MAX(ps.action) as action
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p
           ON ps.portfolio_id = p.portfolio_id
         WHERE p.user_id = ${userId}
+          AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
         GROUP BY ps.stock_id
       ),
       UserStocks AS (
@@ -854,7 +869,7 @@ export class PortfolioService extends BaseService {
   ): Promise<any> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_stocks_details_${portfolioId}_${userId || 0}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}`;
+    const cacheKey = `portfolio_stocks_details_${portfolioId}_${userId || 0}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}_exclPeerTrue1`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -877,6 +892,12 @@ export class PortfolioService extends BaseService {
       ? sql`AND LOWER(ps.action) = ${actionFilter.toLowerCase()}`
       : sql``;
 
+    /** Exclude rows where is_peer is TRUE (peer lines); keep FALSE/NULL. ingest_db.stocks.is_peer. */
+    const stockPeerJoinOnV = sql`
+        INNER JOIN ${sql.raw(
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s ON v.stock_id = s.stock_id AND s.is_peer IS NOT TRUE`;
+
     // Full-access users: count from base table (indexed) instead of scanning the heavy details view.
     const useFastCount = !allowedMarkets;
 
@@ -884,6 +905,8 @@ export class PortfolioService extends BaseService {
       ? this.queryEngine.executeSql<{ count: string }>`
         SELECT COUNT(*)::text as count
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        INNER JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+          ON ps.stock_id = s.stock_id AND s.is_peer IS NOT TRUE
         WHERE ps.portfolio_id = ${portfolioId}
           AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
           ${watchlistFilterOnPs}
@@ -893,6 +916,7 @@ export class PortfolioService extends BaseService {
         FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
       )} v
+        ${stockPeerJoinOnV}
         WHERE v.portfolio_id = ${portfolioId}
           AND (v.action IS NULL OR LOWER(v.action) != 'delete')
           ${marketFilter}
@@ -907,6 +931,7 @@ export class PortfolioService extends BaseService {
           FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
       )} v
+          ${stockPeerJoinOnV}
           WHERE v.portfolio_id = ${portfolioId}
             AND (v.action IS NULL OR LOWER(v.action) != 'delete')
             ${marketFilter}
@@ -970,7 +995,7 @@ export class PortfolioService extends BaseService {
     actionFilter?: string,
     includeSentimentReasons = true
   ): Promise<any> {
-    const cacheKey = `user_stocks_details_${userId}_${country || 'Global'}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}`;
+    const cacheKey = `user_stocks_details_${userId}_${country || 'Global'}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}_exclPeerTrue1`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -1031,12 +1056,16 @@ export class PortfolioService extends BaseService {
         portfolioIds.map((portfolioId) => sql`${portfolioId}`),
         sql`, `
       )})
+            AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
           GROUP BY ps.stock_id
         )
         SELECT COUNT(DISTINCT v.stock_id) as count
         FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
       )} v
+        INNER JOIN ${sql.raw(
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+      )} s ON v.stock_id = s.stock_id AND s.is_peer IS NOT TRUE
         JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
         WHERE 1=1
           ${marketFilter}
@@ -1048,7 +1077,7 @@ export class PortfolioService extends BaseService {
         WITH portfolio_holdings AS (
           SELECT
             ps.stock_id,
-            SUM(ps.quantity) as quantity,
+            MAX(ps.quantity) as quantity,
             MAX(ps.priority) as priority,
             MAX(ps.action) as action,
             MAX(ps.portfolio_id) as portfolio_id,
@@ -1060,6 +1089,7 @@ export class PortfolioService extends BaseService {
         portfolioIds.map((portfolioId) => sql`${portfolioId}`),
         sql`, `
       )})
+            AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
           GROUP BY ps.stock_id
         )
         SELECT * FROM (
@@ -1092,7 +1122,7 @@ export class PortfolioService extends BaseService {
       )} v
           JOIN ${sql.raw(
         TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-      )} s ON v.stock_id = s.stock_id
+      )} s ON v.stock_id = s.stock_id AND s.is_peer IS NOT TRUE
           JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
           WHERE 1=1
             ${marketFilter}
@@ -1434,19 +1464,22 @@ export class PortfolioService extends BaseService {
   async updatePortfolioStockQuantity(
     portfolioId: number,
     stockId: number,
-    updateRequest: UpdatePortfolioStockQuantityRequest
+    updateRequest: UpdatePortfolioStockQuantityRequest,
+    requestingUserId: number
   ): Promise<UpdatePortfolioStockQuantityResponse> {
     this.validateUpdateRequest(portfolioId, stockId, updateRequest);
 
     const existing = await this.getExistingPortfolioStock(portfolioId, stockId);
 
     try {
-      const result = await this.doUpdatePortfolioStock(
-        existing,
-        updateRequest.quantity
+      const result = await this.doUpdatePortfolioStockQuantityByStockIdGlobally(
+        stockId,
+        updateRequest.quantity,
+        portfolioId,
+        requestingUserId
       );
-      const ownerId = await this.getPortfolioOwnerId(portfolioId);
-      this.clearUserCache(ownerId);
+      // Affects every portfolio row for this stock — drop in-memory caches entirely.
+      this.cache.clear();
       return result;
     } catch (error: unknown) {
       return this.handleUpdateError(error, existing, updateRequest.quantity);
@@ -1821,6 +1854,49 @@ export class PortfolioService extends BaseService {
     return updateResult.rows[0];
   }
 
+  /**
+   * Sets the same quantity on every non-deleted `portfolio_stocks` row for this `stock_id`
+   * (all portfolios / all users). Caller must still pass a valid (portfolioId, stockId) pair
+   * for validation and API shape.
+   */
+  private async doUpdatePortfolioStockQuantityByStockIdGlobally(
+    stockId: number,
+    quantity: number,
+    preferredPortfolioIdForResponse: number,
+    requestingUserId: number
+  ): Promise<UpdatePortfolioStockQuantityResponse> {
+    const updateResult = await this.queryEngine
+      .executeSql<UpdatePortfolioStockQuantityResponse>`
+      UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+      SET 
+        quantity = ${quantity},
+        last_updated = CURRENT_TIMESTAMP
+      WHERE ps.stock_id = ${stockId}
+        AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+      RETURNING 
+        ps.portfolio_stock_id,
+        ps.portfolio_id,
+        ps.stock_id,
+        ps.quantity,
+        ps.last_updated
+    `;
+
+    if (!updateResult.rows.length) {
+      throw new BadRequestException(
+        `No active holdings found for stock_id ${stockId}`
+      );
+    }
+
+    this.logger.warn(
+      `portfolio_stocks: quantity=${quantity} applied to stock_id=${stockId} for ${updateResult.rows.length} row(s); requestedByUserId=${requestingUserId}`
+    );
+
+    const preferred = updateResult.rows.find(
+      (r) => r.portfolio_id === preferredPortfolioIdForResponse
+    );
+    return (preferred ?? updateResult.rows[0]) as UpdatePortfolioStockQuantityResponse;
+  }
+
   private async handleUpdateError(
     error: unknown,
     existing: {
@@ -1832,6 +1908,10 @@ export class PortfolioService extends BaseService {
     quantity: number
   ): Promise<UpdatePortfolioStockQuantityResponse> {
     this.logger.error('Error updating portfolio stock quantity:', error);
+
+    if (error instanceof BadRequestException || error instanceof ForbiddenException) {
+      throw error;
+    }
 
     const dbError = this.extractDatabaseError(error);
 
@@ -2492,28 +2572,105 @@ export class PortfolioService extends BaseService {
 
     this.logger.log(`Smart Ingestion: processing ${identifiersCount} stocks for portfolio ${id}`);
 
-    const { existing, missing } = await this.findExistingStocksByIdentifiers(
+    const ownerId = await this.getPortfolioOwnerId(id);
+
+    const softDeletedRestores = await this.findSoftDeletedStocksToRestore(
+      id,
       tickers,
-      catalogIds,
       canonicalTickers
     );
+    const restoredStockIds = new Set(
+      softDeletedRestores.map((r: { stock_id: number }) => r.stock_id)
+    );
+    const preferredStockIdBySymbol = new Map<string, number>();
+    for (const r of softDeletedRestores) {
+      const k = this.normalizePortfolioSymbol(
+        (r as { canonical_ticker?: string; ticker?: string }).canonical_ticker ||
+          (r as { ticker?: string }).ticker
+      );
+      if (k) {
+        preferredStockIdBySymbol.set(k, (r as { stock_id: number }).stock_id);
+      }
+    }
 
-    // Restore market authorization check for existing stocks
-    const ownerId = await this.getPortfolioOwnerId(id);
+    const satisfiedKeys = new Set<string>();
+    for (const r of softDeletedRestores) {
+      for (const raw of [...(tickers || []), ...(canonicalTickers || [])]) {
+        if (this.inputMatchesStockRow(raw, r)) {
+          satisfiedKeys.add(this.normalizePortfolioSymbol(raw));
+        }
+      }
+    }
+
+    if (softDeletedRestores.length > 0) {
+      this.logger.log(
+        `Restoring ${softDeletedRestores.length} soft-deleted portfolio row(s) for portfolio ${id} (no duplicate listings / ingest for these symbols)`
+      );
+    }
+
+    const { existing, missing: rawMissing } =
+      await this.findExistingStocksByIdentifiers(
+        tickers,
+        catalogIds,
+        canonicalTickers
+      );
+
+    const existingToUpsert = existing.filter((row: any) => {
+      if (restoredStockIds.has(row.stock_id)) {
+        return false;
+      }
+      const sym = this.normalizePortfolioSymbol(
+        row.canonical_ticker || row.ticker
+      );
+      const preferred = sym ? preferredStockIdBySymbol.get(sym) : undefined;
+      if (preferred != null && row.stock_id !== preferred) {
+        return false;
+      }
+      return true;
+    });
+
+    for (const row of existingToUpsert) {
+      for (const raw of [...(tickers || []), ...(canonicalTickers || [])]) {
+        if (this.inputMatchesStockRow(raw, row)) {
+          satisfiedKeys.add(this.normalizePortfolioSymbol(raw));
+        }
+      }
+    }
+
+    const allStocksForMarketCheck = [
+      ...softDeletedRestores,
+      ...existingToUpsert,
+    ];
+
     const allowedMarkets = await this.getAllowedMarkets(ownerId);
     if (allowedMarkets) {
-      const unauthorized = existing.filter(s => s.country_name && !allowedMarkets.includes(s.country_name));
+      const unauthorized = allStocksForMarketCheck.filter(
+        (s) => s.country_name && !allowedMarkets.includes(s.country_name)
+      );
       if (unauthorized.length > 0) {
-        const unauthorizedTickers = unauthorized.map(s => s.ticker).join(', ');
+        const unauthorizedTickers = unauthorized.map((s) => s.ticker).join(', ');
         throw new ForbiddenException(
           `You are not authorized to add stocks from the following markets: ${unauthorizedTickers}`
         );
       }
     }
 
-    if (existing.length > 0) {
-      this.logger.log(`Adding ${existing.length} existing stocks directly to portfolio ${id}`);
-      for (const stock of existing) {
+    for (const stock of softDeletedRestores) {
+      await this.database.execute(sql`
+        INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
+        (portfolio_id, stock_id, last_updated, action, quantity, avg_buy_price, currency_code, country_name, country_name_display)
+        VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', 0, 0, ${stock.local_currency || 'USD'}, ${stock.country_name || null}, ${stock.country_name_display || null})
+        ON CONFLICT (portfolio_id, stock_id) 
+        DO UPDATE SET action = 'Inactive', last_updated = NOW(), country_name_display = EXCLUDED.country_name_display
+        WHERE LOWER(${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}.action) = 'delete'
+      `);
+    }
+
+    if (existingToUpsert.length > 0) {
+      this.logger.log(
+        `Adding ${existingToUpsert.length} existing stocks directly to portfolio ${id}`
+      );
+      for (const stock of existingToUpsert) {
         await this.database.execute(sql`
           INSERT INTO ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
           (portfolio_id, stock_id, last_updated, action, quantity, avg_buy_price, currency_code, country_name, country_name_display)
@@ -2525,25 +2682,60 @@ export class PortfolioService extends BaseService {
       }
     }
 
-    let ingestionResponse: any = { success: true, count: existing.length };
+    const hasStringIdentifiers =
+      (tickers?.length || 0) + (canonicalTickers?.length || 0) > 0;
+    const stringIdentifiersSatisfied =
+      hasStringIdentifiers &&
+      (tickers || []).every((t) =>
+        satisfiedKeys.has(this.normalizePortfolioSymbol(t))
+      ) &&
+      (canonicalTickers || []).every((t) =>
+        satisfiedKeys.has(this.normalizePortfolioSymbol(t))
+      );
 
-    if (missing.tickers.length > 0 || missing.catalogIds.length > 0 || missing.canonicalTickers.length > 0) {
-      this.logger.log(`Triggering ingestion for ${missing.tickers.length + missing.catalogIds.length + missing.canonicalTickers.length} new stocks`);
+    const ingestionMissing = {
+      tickers: (tickers || []).filter(
+        (t) => !satisfiedKeys.has(this.normalizePortfolioSymbol(t))
+      ),
+      canonicalTickers: (canonicalTickers || []).filter(
+        (t) => !satisfiedKeys.has(this.normalizePortfolioSymbol(t))
+      ),
+      catalogIds:
+        stringIdentifiersSatisfied && hasStringIdentifiers
+          ? []
+          : rawMissing.catalogIds || [],
+    };
+
+    let ingestionResponse: any = {
+      success: true,
+      count: softDeletedRestores.length + existingToUpsert.length,
+    };
+
+    if (
+      ingestionMissing.tickers.length > 0 ||
+      ingestionMissing.catalogIds.length > 0 ||
+      ingestionMissing.canonicalTickers.length > 0
+    ) {
+      this.logger.log(
+        `Triggering ingestion for ${ingestionMissing.tickers.length + ingestionMissing.catalogIds.length + ingestionMissing.canonicalTickers.length} new stocks`
+      );
       ingestionResponse = await this.triggerExternalIngestion(
-        missing.tickers,
+        ingestionMissing.tickers,
         requestedBy,
         id,
-        missing.catalogIds,
-        missing.canonicalTickers
+        ingestionMissing.catalogIds,
+        ingestionMissing.canonicalTickers
       );
     }
 
-    const existingMetadata = existing.map(s => ({
-      ticker: s.canonical_ticker || s.ticker,
-      companyName: 'Existing Stock', // We could fetch more details if needed
-      marketName: s.country_name_display || 'Global',
-      status: 'Added'
-    }));
+    const existingMetadata = [...softDeletedRestores, ...existingToUpsert].map(
+      (s) => ({
+        ticker: s.canonical_ticker || s.ticker,
+        companyName: 'Existing Stock',
+        marketName: s.country_name_display || 'Global',
+        status: 'Added',
+      })
+    );
 
     // CRITICAL: Clear the backend cache for the owner so the new stock appears in UI immediately
     this.clearUserCache(ownerId);
@@ -2595,7 +2787,8 @@ export class PortfolioService extends BaseService {
     userId: number,
     country?: string
   ): Promise<PortfolioStocksDetails[]> {
-    const cacheKey = `global_watchlist_${userId}_${country || 'Global'}`;
+    // Market names only: ingest_db.stocks.is_peer must be FALSE (excludes TRUE and NULL).
+    const cacheKey = `global_watchlist_${userId}_ispeer_false_${country || 'Global'}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -2635,7 +2828,7 @@ export class PortfolioService extends BaseService {
       WITH portfolio_holdings AS (
         SELECT
           ps.stock_id,
-          SUM(ps.quantity) as quantity,
+          MAX(ps.quantity) as quantity,
           MAX(ps.priority) as priority,
           MAX(ps.portfolio_id) as portfolio_id,
           CASE
@@ -2644,10 +2837,14 @@ export class PortfolioService extends BaseService {
             ELSE MAX(ps.action)
           END as action
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        INNER JOIN ${sql.raw(
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+      )} s_ps ON ps.stock_id = s_ps.stock_id AND s_ps.is_peer = false
         WHERE ps.portfolio_id IN (${sql.join(
         portfolioIds.map((portfolioId) => sql`${portfolioId}`),
         sql`, `
       )})
+          AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
         GROUP BY ps.stock_id
       )
       SELECT *
@@ -2686,7 +2883,7 @@ export class PortfolioService extends BaseService {
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
         JOIN ${sql.raw(
         TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-      )} s ON v.stock_id = s.stock_id
+      )} s ON v.stock_id = s.stock_id AND s.is_peer = false
         JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
         WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
           ${marketFilter}
@@ -2832,6 +3029,69 @@ export class PortfolioService extends BaseService {
     return result;
   }
 
+  private normalizePortfolioSymbol(s: string | null | undefined): string {
+    if (s == null) return '';
+    const t = s.trim();
+    return t ? t.toUpperCase() : '';
+  }
+
+  private inputMatchesStockRow(
+    input: string,
+    row: { ticker?: string | null; canonical_ticker?: string | null }
+  ): boolean {
+    const n = this.normalizePortfolioSymbol(input);
+    if (!n) return false;
+    return (
+      n === this.normalizePortfolioSymbol(row.ticker) ||
+      n === this.normalizePortfolioSymbol(row.canonical_ticker)
+    );
+  }
+
+  /**
+   * Rows in portfolio_stocks for this portfolio with action = Delete whose ticker/canonical
+   * match the request. Used to reactivate the exact prior stock_id instead of another listing
+   * of the same symbol or the external ingest pipeline.
+   */
+  private async findSoftDeletedStocksToRestore(
+    portfolioId: number,
+    tickers: string[],
+    canonicalTickers: string[] = []
+  ): Promise<any[]> {
+    const allInputs = [
+      ...new Set(
+        [...(tickers || []), ...(canonicalTickers || [])]
+          .map((x) => this.normalizePortfolioSymbol(x))
+          .filter(Boolean)
+      ),
+    ];
+    if (allInputs.length === 0) {
+      return [];
+    }
+
+    const result = await this.queryEngine.executeSql<any>`
+      SELECT s.stock_id, s.ticker, s.canonical_ticker, s.country_name, det.country_name_display, det.local_currency
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+        ON ps.stock_id = s.stock_id
+      LEFT JOIN ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} det ON s.stock_id = det.stock_id
+      WHERE ps.portfolio_id = ${portfolioId}
+        AND LOWER(COALESCE(ps.action, '')) = 'delete'
+    `;
+
+    const seen = new Set<number>();
+    return result.rows.filter((row: any) => {
+      if (seen.has(row.stock_id)) return false;
+      const hit =
+        allInputs.includes(this.normalizePortfolioSymbol(row.ticker)) ||
+        allInputs.includes(this.normalizePortfolioSymbol(row.canonical_ticker));
+      if (!hit) return false;
+      seen.add(row.stock_id);
+      return true;
+    });
+  }
+
   private async findExistingStocksByIdentifiers(
     tickers: string[] = [],
     catalogIds: string[] = [],
@@ -2840,28 +3100,47 @@ export class PortfolioService extends BaseService {
     existing: any[];
     missing: { tickers: string[]; catalogIds: string[]; canonicalTickers: string[] }
   }> {
-    const allInputTickers = [...new Set(tickers || [])];
+    const allInputStrings = [
+      ...new Set(
+        [...(tickers || []), ...(canonicalTickers || [])]
+          .map((t) => (t != null ? String(t).trim() : ''))
+          .filter((t) => t.length > 0)
+      ),
+    ];
 
-    if (allInputTickers.length === 0) {
-      return { existing: [], missing: { tickers: [], catalogIds: [], canonicalTickers: [] } };
+    if (allInputStrings.length === 0) {
+      return {
+        existing: [],
+        missing: {
+          tickers: [],
+          catalogIds: catalogIds && catalogIds.length > 0 ? [...catalogIds] : [],
+          canonicalTickers: [],
+        },
+      };
     }
 
     const result = await this.queryEngine.executeSql<any>`
       SELECT s.stock_id, s.ticker, s.canonical_ticker, s.country_name, det.country_name_display, det.local_currency
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
       LEFT JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} det ON s.stock_id = det.stock_id
-      WHERE s.ticker IN (${sql.join(allInputTickers.map(t => sql`${t}`), sql`, `)})
-         OR s.canonical_ticker IN (${sql.join(allInputTickers.map(t => sql`${t}`), sql`, `)})
+      WHERE s.ticker IN (${sql.join(
+        allInputStrings.map((t) => sql`${t}`),
+        sql`, `
+      )})
+         OR s.canonical_ticker IN (${sql.join(
+        allInputStrings.map((t) => sql`${t}`),
+        sql`, `
+      )})
     `;
 
     const existing = result.rows;
-    const existingTickers = new Set(existing.map(s => s.ticker?.toUpperCase().trim()));
-    const existingCanonical = new Set(existing.map(s => s.canonical_ticker?.toUpperCase().trim()));
+    const rowSatisfiesInput = (input: string) =>
+      existing.some((row) => this.inputMatchesStockRow(input, row));
 
     const missing = {
-      tickers: (tickers || []).filter(t => !existingTickers.has(t.toUpperCase().trim()) && !existingCanonical.has(t.toUpperCase().trim())),
-      catalogIds: catalogIds || [],
-      canonicalTickers: (canonicalTickers || []).filter(t => !existingCanonical.has(t.toUpperCase().trim()) && !existingTickers.has(t.toUpperCase().trim()))
+      tickers: (tickers || []).filter((t) => !rowSatisfiesInput(t)),
+      catalogIds: catalogIds && catalogIds.length > 0 ? [...catalogIds] : [],
+      canonicalTickers: (canonicalTickers || []).filter((t) => !rowSatisfiesInput(t)),
     };
 
     return { existing, missing };

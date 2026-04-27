@@ -17,6 +17,7 @@ import {
   Drawer,
   IconButton,
   MenuItem,
+  Popover,
   Select,
   Snackbar,
   Stack,
@@ -25,7 +26,7 @@ import {
 } from '@mui/material';
 import { ColDef, GetRowIdParams } from 'ag-grid-community';
 import Icon from '@mdi/react';
-import { mdiClose, mdiRefresh } from '@mdi/js';
+import { mdiClose, mdiFormatListBulleted, mdiRefresh } from '@mdi/js';
 import {
   StockIngestionJobProgress,
   UserPortfolio,
@@ -227,18 +228,27 @@ const TextWithTooltip = ({
   );
 };
 
-const TickersTooltipContent = ({
+/**
+ * Full ticker list: scrollable in popover so 20+ symbols never blow up layout
+ * or create a full-screen hover tooltip.
+ */
+const TickersDetailContent = ({
   rows,
+  maxHeight = 'min(50vh, 360px)',
 }: {
   rows: { main: string; sub?: string }[];
+  maxHeight?: string;
 }) => (
   <Box
     sx={{
-      maxWidth: 360,
-      py: 0.25,
+      maxWidth: 400,
+      maxHeight,
+      overflowY: 'auto',
+      py: 0.5,
+      pr: 0.5,
       display: 'flex',
       flexDirection: 'column',
-      gap: 1,
+      gap: 0.75,
     }}
   >
     {rows.map((row, i) => (
@@ -250,18 +260,23 @@ const TickersTooltipContent = ({
           component="span"
           sx={{
             px: 1,
-            py: 0.5,
+            py: 0.45,
             borderRadius: '999px',
             backgroundColor: 'rgba(255,255,255,0.08)',
             fontSize: '0.75rem',
-            lineHeight: 1.2,
+            lineHeight: 1.25,
             width: 'fit-content',
+            maxWidth: '100%',
+            wordBreak: 'break-word',
           }}
         >
           {row.main}
         </Box>
         {row.sub ? (
-          <Typography variant="caption" sx={{ opacity: 0.85, pl: 0.5 }}>
+          <Typography
+            variant="caption"
+            sx={{ opacity: 0.88, pl: 0.5, lineHeight: 1.35, wordBreak: 'break-word' }}
+          >
             Requested: {row.sub}
           </Typography>
         ) : null}
@@ -270,64 +285,168 @@ const TickersTooltipContent = ({
   </Box>
 );
 
+/** In-cell: show a few full rows; beyond this use summary + "view all" popover. */
+const INLINE_TICKER_ROW_CAP = 3;
+
 const TickersCell = ({
+  requestId,
   requestedTickers,
   canonicalTickers,
 }: {
+  requestId?: number;
   requestedTickers: string[];
   canonicalTickers: string[];
 }) => {
+  const [listAnchor, setListAnchor] = useState<HTMLElement | null>(null);
   const rows = zipIngestionTickerRows(requestedTickers, canonicalTickers);
   if (!rows.length) {
     return <TextWithTooltip value="N/A" />;
   }
 
+  const mainLabels = rows.map((r) => r.main);
+  const summaryText = formatTickerListForLabel(mainLabels);
+  const useCompactSummary = rows.length > INLINE_TICKER_ROW_CAP;
+
+  const listOpen = Boolean(listAnchor);
+
   return (
-    <Tooltip title={<TickersTooltipContent rows={rows} />} arrow>
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          gap: 0.35,
-          minWidth: 0,
-          height: '100%',
-          py: 0.5,
-        }}
-      >
-        {rows.map((row, idx) => (
-          <Box key={`${row.main}-${idx}`} sx={{ minWidth: 0 }}>
-            <Typography
-              variant="body2"
-              sx={{
-                fontWeight: 600,
-                lineHeight: 1.25,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {row.main}
-            </Typography>
-            {row.sub ? (
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 0.5,
+        minWidth: 0,
+        width: '100%',
+        height: '100%',
+        py: 0.5,
+      }}
+    >
+      <Box sx={{ minWidth: 0, flex: 1, overflow: 'hidden' }}>
+        {useCompactSummary ? (
+          <Tooltip
+            title="Open the list to see all symbols and requested aliases"
+            enterDelay={400}
+          >
+            <Box>
               <Typography
-                variant="caption"
+                variant="body2"
                 sx={{
-                  display: 'block',
-                  color: themeColors.textSecondary,
-                  lineHeight: 1.2,
+                  fontWeight: 600,
+                  lineHeight: 1.35,
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
                   overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
+                  wordBreak: 'break-word',
                 }}
               >
-                Requested: {row.sub}
+                {summaryText}
               </Typography>
-            ) : null}
+              <Typography
+                variant="caption"
+                sx={{ color: themeColors.textSecondary, display: 'block', mt: 0.15 }}
+              >
+                {rows.length} symbols — use list
+              </Typography>
+            </Box>
+          </Tooltip>
+        ) : (
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              gap: 0.35,
+              minWidth: 0,
+            }}
+          >
+            {rows.map((row, idx) => (
+              <Box key={`${row.main}-${idx}`} sx={{ minWidth: 0 }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    fontWeight: 600,
+                    lineHeight: 1.25,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {row.main}
+                </Typography>
+                {row.sub ? (
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      display: 'block',
+                      color: themeColors.textSecondary,
+                      lineHeight: 1.2,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Requested: {row.sub}
+                  </Typography>
+                ) : null}
+              </Box>
+            ))}
           </Box>
-        ))}
+        )}
       </Box>
-    </Tooltip>
+
+      <IconButton
+        type="button"
+        size="small"
+        onClick={(e) => {
+          e.stopPropagation();
+          setListAnchor(e.currentTarget);
+        }}
+        aria-label={
+          requestId != null
+            ? `View all ${rows.length} tickers for request ${requestId}`
+            : `View all ${rows.length} tickers`
+        }
+        sx={{
+          flexShrink: 0,
+          color: themeColors.lightBlue,
+          p: 0.35,
+          '&:hover': { backgroundColor: 'rgba(255,255,255,0.06)' },
+        }}
+      >
+        <Icon path={mdiFormatListBulleted} size={0.8} />
+      </IconButton>
+
+      <Popover
+        open={listOpen}
+        anchorEl={listAnchor}
+        onClose={() => setListAnchor(null)}
+        onClick={(e) => e.stopPropagation()}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        slotProps={{
+          paper: {
+            sx: {
+              backgroundColor: themeColors.grey2,
+              border: `1px solid ${themeColors.grey3}`,
+              maxWidth: 440,
+            },
+          },
+        }}
+      >
+        <Box sx={{ p: 1.5, pt: 1 }}>
+          <Typography
+            variant="subtitle2"
+            sx={{ fontWeight: 600, mb: 1, color: themeColors.primaryText }}
+          >
+            {rows.length} ticker{rows.length === 1 ? '' : 's'}
+            {requestId != null ? ` · request ${requestId}` : ''}
+          </Typography>
+          <TickersDetailContent rows={rows} />
+        </Box>
+      </Popover>
+    </Box>
   );
 };
 
@@ -531,8 +650,11 @@ const StockIngestionJobsPanel = ({
         headerName: 'Tickers',
         minWidth: 240,
         flex: 1.6,
+        autoHeight: true,
+        wrapText: true,
         cellRenderer: ({ data }: { data?: StockIngestionJobRow }) => (
           <TickersCell
+            requestId={data?.request_id}
             requestedTickers={data?.requested_tickers || []}
             canonicalTickers={data ? canonicalTickersFromJob(data) : []}
           />
@@ -770,9 +892,6 @@ const StockIngestionJobsPanel = ({
                   '& .ag-cell[col-id="ui_message"]': {
                     display: 'flex',
                     alignItems: 'flex-start',
-                  },
-                  '& .ag-cell[col-id="requested_tickers_label"]': {
-                    overflow: 'visible',
                   },
                   '& .ag-cell[col-id="requested_tickers_label"] .ag-cell-wrapper':
                     {

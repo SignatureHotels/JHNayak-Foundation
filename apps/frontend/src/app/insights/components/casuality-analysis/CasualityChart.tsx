@@ -5,12 +5,12 @@ import type { EChartsOption } from 'echarts';
 import { ChartConfig } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useCasualityChartStyles } from './CasualityChart.styles';
-import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
-import { subDays, startOfDay, format, isSameDay } from 'date-fns';
+import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { subDays, startOfDay, format, isSameDay, parseISO } from 'date-fns';
 import { Timeframe } from '../../utils/historical-price-transform';
 
 import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
@@ -22,7 +22,11 @@ interface CasualityChartProps {
   globalTimeframe: Timeframe;
 }
 
-const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProps) => {
+const CasualityChart = ({
+  stockId,
+  ticker,
+  globalTimeframe,
+}: CasualityChartProps) => {
   const styles = useCasualityChartStyles();
 
   const startDateIso = useMemo(() => {
@@ -42,24 +46,41 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
   // Metadata for realtime transform and currency
   const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker);
 
-  // Realtime Prices
-  const symbols = useMemo(() => ticker ? [ticker] : [], [ticker]);
+  // Realtime: use FMP listing symbol from metadata (.L for UK), not URL canonical (.GB)
+  const symbols = useMemo(
+    () => (metadata?.stock_ticker ? [metadata.stock_ticker] : []),
+    [metadata?.stock_ticker]
+  );
   const {
     data: realtimeBySymbol,
     isLoading: realtimeLoading,
     isError: realtimeError,
-  } = useRealtimePrices(symbols, !!ticker);
+  } = useRealtimePrices(symbols, !!ticker && symbols.length > 0 && !!metadata);
 
   const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
 
+  const eodDaysToFetch = useMemo((): number | undefined => {
+    if (isToday) return undefined;
+    const map: Record<Exclude<Timeframe, 'today'>, number> = {
+      '1w': 10,
+      '1m': 35,
+      '2m': 68,
+      '6m': 185,
+      '1y': 370,
+      '5y': 1850,
+      '10y': 3700,
+    };
+    return map[globalTimeframe];
+  }, [isToday, globalTimeframe]);
+
   const {
-    data: priceHistory = [],
-    isLoading: priceLoading,
-    isError: priceError,
-  } = useStocksPriceDataHistory(
-    stockId,
-    { startDate: startDateIso },
-    !!stockId
+    data: historicalEod = {},
+    isLoading: eodLoading,
+    isError: eodError,
+  } = useHistoricalPriceEod(
+    symbols,
+    eodDaysToFetch,
+    !isToday && !!ticker && symbols.length > 0 && !!metadata
   );
 
   const {
@@ -73,31 +94,36 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
       if (!metadata || !realtimeBySymbol) return [];
       // transformRealtimeToChart returns PriceChartPoint[]
       // We map it to { time, price } to match existing local structure
-      const realPoints = transformRealtimeToChart(realtimeBySymbol, metadata, 0); // 0 = no limit
+      const realPoints = transformRealtimeToChart(
+        realtimeBySymbol,
+        metadata,
+        0
+      ); // 0 = no limit
 
       const startOfToday = startOfDay(new Date());
-      const filteredRealPoints = realPoints.filter(p => p.time >= startOfToday);
+      const filteredRealPoints = realPoints.filter(
+        (p) => p.time >= startOfToday
+      );
 
       return filteredRealPoints
-        .filter(p => typeof p.stock === 'number')
-        .map(p => ({
+        .filter((p) => typeof p.stock === 'number')
+        .map((p) => ({
           time: p.time,
-          price: p.stock as number
+          price: p.stock as number,
         }))
         .sort((a, b) => a.time.getTime() - b.time.getTime());
     }
 
     const startObj = new Date(startDateIso);
-    const historicalPoints = priceHistory
-      .filter((p) => p.price_local_curr != null)
-      .map((p) => {
-        const dateStr = p.price_date ?? p.captured_at;
+    const eodRows = metadata?.stock_ticker
+      ? historicalEod[metadata.stock_ticker] ?? []
+      : [];
+    const historicalPoints = eodRows
+      .map((row) => {
+        const day = startOfDay(parseISO(row.date));
         return {
-          time: new Date(dateStr as string),
-          price:
-            typeof p.price_local_curr === 'number'
-              ? p.price_local_curr
-              : parseFloat(String(p.price_local_curr)) || 0,
+          time: day,
+          price: row.close,
         };
       })
       .filter((p) => !Number.isNaN(p.time.getTime()) && p.time >= startObj)
@@ -105,7 +131,11 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
 
     // Append Realtime Point to Historical Series if available and newer
     if (!isToday && metadata && realtimeBySymbol) {
-      const realPoints = transformRealtimeToChart(realtimeBySymbol, metadata, 1);
+      const realPoints = transformRealtimeToChart(
+        realtimeBySymbol,
+        metadata,
+        1
+      );
       const latestReal = realPoints[realPoints.length - 1];
       const lastHist = historicalPoints[historicalPoints.length - 1];
 
@@ -115,7 +145,9 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
 
         if (lastHist) {
           // Check if same day
-          const isSameDay = format(lastHist.time, 'yyyy-MM-dd') === format(latestReal.time, 'yyyy-MM-dd');
+          const isSameDay =
+            format(lastHist.time, 'yyyy-MM-dd') ===
+            format(latestReal.time, 'yyyy-MM-dd');
 
           if (isSameDay) {
             // Update existing point
@@ -125,28 +157,32 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
             // New day, append
             historicalPoints.push({
               time: latestReal.time,
-              price: latestReal.stock as number
+              price: latestReal.stock as number,
             });
           }
         } else if (realTime > lastHistTime) {
           // No history, append
           historicalPoints.push({
             time: latestReal.time,
-            price: latestReal.stock as number
+            price: latestReal.stock as number,
           });
         }
       }
     }
 
     // Append/Update After-Market Data
-    if (!isToday && Array.isArray(afterMarketData) && afterMarketData.length > 0) {
+    if (
+      !isToday &&
+      Array.isArray(afterMarketData) &&
+      afterMarketData.length > 0
+    ) {
       const sortedAfterMarket = [...afterMarketData].sort(
         (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
       );
 
       // Create a map of after-market data by date for efficient lookup
-      const afterMarketMap = new Map<string, typeof sortedAfterMarket[0]>();
-      sortedAfterMarket.forEach(am => {
+      const afterMarketMap = new Map<string, (typeof sortedAfterMarket)[0]>();
+      sortedAfterMarket.forEach((am) => {
         const dateKey = format(new Date(am.date), 'yyyy-MM-dd');
         afterMarketMap.set(dateKey, am);
       });
@@ -171,7 +207,10 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
 
       // Second pass: Append remaining
       if (afterMarketMap.size > 0) {
-        const lastHistTime = historicalPoints.length > 0 ? historicalPoints[historicalPoints.length - 1].time.getTime() : 0;
+        const lastHistTime =
+          historicalPoints.length > 0
+            ? historicalPoints[historicalPoints.length - 1].time.getTime()
+            : 0;
 
         afterMarketMap.forEach((amData, dateKey) => {
           const amTime = new Date(amData.date);
@@ -191,7 +230,14 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
     }
 
     return historicalPoints;
-  }, [priceHistory, startDateIso, isToday, metadata, realtimeBySymbol, afterMarketData]);
+  }, [
+    historicalEod,
+    startDateIso,
+    isToday,
+    metadata,
+    realtimeBySymbol,
+    afterMarketData,
+  ]);
 
   const eventMarkers = useMemo(() => {
     const startTs = new Date(startDateIso).getTime();
@@ -221,7 +267,10 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
     rawEvents.forEach((ev) => {
       const lastGroup = grouped[grouped.length - 1];
       // Check if same time (within 1 min to be safe, but exact string match from API implies exact match)
-      if (lastGroup && Math.abs(lastGroup.time.getTime() - ev.time.getTime()) < 60 * 1000) {
+      if (
+        lastGroup &&
+        Math.abs(lastGroup.time.getTime() - ev.time.getTime()) < 60 * 1000
+      ) {
         lastGroup.events.push(ev);
         lastGroup.count += 1;
         // Update label to indicate multiple events
@@ -251,7 +300,8 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
         // If grouped and clicked, try opening the first one or handle appropriately
         // For now, we open the first one if the group specifically doesn't have a single source set
         const firstSource = data.events[0].source;
-        if (firstSource) window.open(firstSource, '_blank', 'noopener,noreferrer');
+        if (firstSource)
+          window.open(firstSource, '_blank', 'noopener,noreferrer');
       }
     }
   };
@@ -291,7 +341,8 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
         appendToBody: true,
         enterable: true, // Allow mouse to enter tooltip
         hideDelay: 800, // Give user more time to move cursor into tooltip
-        extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; backdrop-filter: blur(4px); max-width: 320px; white-space: normal; z-index: 9999; pointer-events: auto;',
+        extraCssText:
+          'box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-radius: 8px; backdrop-filter: blur(4px); max-width: 320px; white-space: normal; z-index: 9999; pointer-events: auto;',
         formatter: (params: any) => {
           if (!Array.isArray(params)) return '';
           const date = new Date(params[0].axisValue);
@@ -299,10 +350,16 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
           const dateStr = format(date, dateFormat);
 
           // Find the corresponding data point to check if it's after-market
-          const dataPoint = pricePoints.find(p => p.time.getTime() === date.getTime());
+          const dataPoint = pricePoints.find(
+            (p) => p.time.getTime() === date.getTime()
+          );
           const isAM = (dataPoint as any)?.isAfterMarket;
 
-          let html = `<div style="font-weight:bold;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.2);padding-bottom:3px;">${dateStr}${isAM ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>' : ''}</div>`;
+          let html = `<div style="font-weight:bold;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.2);padding-bottom:3px;">${dateStr}${
+            isAM
+              ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
+              : ''
+          }</div>`;
 
           params.forEach((p) => {
             if (p.seriesName === 'Price') {
@@ -320,14 +377,24 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
               if (data.events && data.events.length > 0) {
                 data.events.forEach((e: any) => {
                   html += `<div style="margin-top:4px;color:#ddd;font-size:11px;">
-                    <div style="font-weight:600;margin-bottom:1px;">• ${e.label}</div>
-                    ${e.source ? `<a href="${e.source}" target="_blank" style="color:${ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR};text-decoration:underline;cursor:pointer;">Read Source</a>` : ''}
+                    <div style="font-weight:600;margin-bottom:1px;">• ${
+                      e.label
+                    }</div>
+                    ${
+                      e.source
+                        ? `<a href="${e.source}" target="_blank" style="color:${ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR};text-decoration:underline;cursor:pointer;">Read Source</a>`
+                        : ''
+                    }
                   </div>`;
                 });
               } else {
                 html += `<div style="margin-top:4px;color:#ddd;font-size:11px;">
                   <div>• ${data.label}</div>
-                  ${data.source ? `<a href="${data.source}" target="_blank" style="color:${ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR};text-decoration:underline;cursor:pointer;">Read Source</a>` : ''}
+                  ${
+                    data.source
+                      ? `<a href="${data.source}" target="_blank" style="color:${ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR};text-decoration:underline;cursor:pointer;">Read Source</a>`
+                      : ''
+                  }
                 </div>`;
               }
 
@@ -405,23 +472,31 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
               borderColor: themeColors.white,
               borderWidth: 2,
               shadowBlur: 10,
-              shadowColor: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR
-            }
+              shadowColor: ChartConfig.CASUALITY_CHART.CAUSALITY_2_COLOR,
+            },
           },
           data: eventMarkers.map((group) => {
             // Align marker explicitly to nearest price's TIME to ensure it sits ON the line vertex
-            let nearest = pricePoints.find((p) => isSameDay(p.time, group.time));
+            let nearest = pricePoints.find((p) =>
+              isSameDay(p.time, group.time)
+            );
 
             if (!nearest) {
               // Fallback: find the point with the minimum absolute time difference
               nearest = pricePoints.reduce((prev, curr) => {
-                const prevDiff = Math.abs(prev.time.getTime() - group.time.getTime());
-                const currDiff = Math.abs(curr.time.getTime() - group.time.getTime());
+                const prevDiff = Math.abs(
+                  prev.time.getTime() - group.time.getTime()
+                );
+                const currDiff = Math.abs(
+                  curr.time.getTime() - group.time.getTime()
+                );
                 return currDiff < prevDiff ? curr : prev;
               });
             }
 
-            const xVal = nearest ? nearest.time.getTime() : group.time.getTime();
+            const xVal = nearest
+              ? nearest.time.getTime()
+              : group.time.getTime();
             const yVal = nearest ? nearest.price : 0;
 
             return {
@@ -443,13 +518,13 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
   return (
     <Box sx={styles.chartContainer}>
       <Box sx={styles.chartWrapper}>
-        {(isToday ? realtimeLoading : priceLoading) || eventsLoading ? (
+        {(isToday ? realtimeLoading : eodLoading) || eventsLoading ? (
           <Box
             sx={{ color: 'text.secondary', textAlign: 'center', width: '100%' }}
           >
             Loading chart...
           </Box>
-        ) : (isToday ? realtimeError : priceError) || eventsError ? (
+        ) : (isToday ? realtimeError : eodError) || eventsError ? (
           <Box sx={{ color: 'error.main', textAlign: 'center', width: '100%' }}>
             Unable to load data
           </Box>
@@ -466,7 +541,7 @@ const CasualityChart = ({ stockId, ticker, globalTimeframe }: CasualityChartProp
             notMerge
             lazyUpdate
             onEvents={{
-              click: onChartClick
+              click: onChartClick,
             }}
           />
         )}

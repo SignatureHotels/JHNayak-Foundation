@@ -2,7 +2,6 @@ import { SectionHeader, LoadingFallbackComponents } from '../../../../components
 import { CardLayout } from '../../../../components/card-layout';
 import { SectorAllocationChart } from './';
 import { usePortfolioSectorWiseAllocation } from '../../../../api-hooks/portfolio/usePortfolioSectorWiseAllocation';
-import { useUserSectorWiseAllocation } from '../../../../api-hooks/portfolio/useUserPortfolioData';
 import { Box, Typography } from '@mui/material';
 
 interface SectorAllocationProps {

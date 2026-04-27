@@ -55,35 +55,23 @@ const InsightsChart = ({
     isError: metaError,
   } = useStockChartMetadata(ticker || '', !!ticker);
 
-  // Derived metadata with fallback for unknown tickers
-  const effectiveMeta = useMemo(() => {
-    if (metadata) return metadata;
-    if (!ticker) return null;
-    return {
-      stock_ticker: ticker,
-      peer_ticker: '',
-      benchmark_ticker: '',
-      forex_pairs: [],
-      local_currency: 'USD',
-      target_currency: 'USD',
-    };
-  }, [metadata, ticker]);
+  // Use server metadata only: `stock_ticker` must match FMP response keys (provider listing, e.g. STX.AX),
+  // not the URL canonical (STX.AU), or intraday / EOD series do not line up in transformRealtimeToChart.
+  const effectiveMeta = useMemo(() => metadata ?? null, [metadata]);
 
   const symbols = useMemo(() => {
-    // For raw symbols used in fetching, we use the fallback metadata if the API metadata isn't ready
-    const metaToUse = effectiveMeta;
-    if (!metaToUse) return [];
+    if (!metadata) return [];
     return Array.from(
       new Set(
         [
-          metaToUse.stock_ticker,
-          metaToUse.peer_ticker,
-          metaToUse.benchmark_ticker,
-          metaToUse.forex_pairs?.[0],
+          metadata.stock_ticker,
+          metadata.peer_ticker,
+          metadata.benchmark_ticker,
+          metadata.forex_pairs?.[0],
         ].filter((s): s is string => !!s)
       )
     );
-  }, [effectiveMeta]);
+  }, [metadata]);
 
   const isToday = timeframe === 'today';
   const isHistorical = timeframe !== 'today';
@@ -93,7 +81,10 @@ const InsightsChart = ({
     data: realtimeBySymbol,
     isLoading: realtimeLoading,
     isError: realtimeError,
-  } = useRealtimePrices(symbols, !!ticker);
+  } = useRealtimePrices(
+    symbols,
+    !!ticker && symbols.length > 0 && !!metadata
+  );
 
   const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
 
@@ -141,7 +132,7 @@ const InsightsChart = ({
   } = useHistoricalPriceEod(
     symbols,
     daysToFetch,
-    timeframe !== 'today' && symbols.length > 0
+    timeframe !== 'today' && symbols.length > 0 && !!metadata
   );
 
   // Use StocksPriceDataHistory for the MAIN stock to ensure consistency with other charts
@@ -149,15 +140,15 @@ const InsightsChart = ({
     useStocksPriceDataHistory(
       stockId,
       { startDate: startDateIso },
-      timeframe !== 'today' && !!stockId
+      timeframe !== 'today' && !!stockId && !!metadata
     );
 
   // Fetch RSI Data
   const { data: rsiData } = useTechnicalIndicatorRSI(
-    ticker || '',
+    metadata?.stock_ticker || ticker || '',
     '1min',
     14,
-    !!ticker
+    !!ticker && !!metadata
   );
 
   const latestRSI = useMemo(() => {

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box, Typography, Skeleton } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router';
 import Icon from '@mdi/react';
@@ -12,6 +12,11 @@ import { useUserMarkets } from '../../api-hooks/users/useUserMarkets';
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
 import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
 import { calculateIntradayChange } from '../../utils';
+import {
+  shouldPollIntradayForInsights,
+  INTRADAY_GRID_REFETCH_MS,
+  INTRADAY_GRID_STALE_TIME_MS,
+} from '../../app/portfolio/utils/equityMarketSession';
 
 interface GlobalSearchOverlayProps {
   onClose: () => void;
@@ -49,18 +54,19 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
 
     const seen = new Set();
     let filtered = stockDetails.filter((stock) => {
-      const displayTicker = stock.canonical_ticker || stock.ticker;
+      // One row per catalog symbol (same as grid Ticker column), not listing-only key
+      const rowKey = (stock.canonical_ticker || stock.ticker || '').trim();
       const country = stock.country_name_display || stock.country_name;
 
       // Check uniqueness
-      if (!displayTicker || seen.has(displayTicker)) return false;
+      if (!rowKey || seen.has(rowKey)) return false;
 
       // Check market authorization
       const isAuthorized =
         hasFullAccess || (!!country && userMarkets.includes(country));
       if (!isAuthorized) return false;
 
-      seen.add(displayTicker);
+      seen.add(rowKey);
       return true;
     });
 
@@ -92,12 +98,23 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     return sorted;
   }, [stockDetails, searchQuery, userMarketsResponse]);
 
-  // Extract unique tickers for EOD data fetching
+  /** Listing symbols for FMP (same as StocksGrid viewport) — not shown in the card title */
   const allTickers = useMemo(() => {
     return uniqueStocks
-      .map((s) => s.canonical_ticker || s.ticker || '')
+      .map((s) => (s.ticker || s.canonical_ticker || '').trim())
       .filter(Boolean);
   }, [uniqueStocks]);
+
+  const [sessionClock, setSessionClock] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setSessionClock((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const pollIntraday = useMemo(() => {
+    void sessionClock;
+    return shouldPollIntradayForInsights('Global');
+  }, [sessionClock]);
 
   // Fetch EOD data for consistency
   const { data: eodDataMap = {} } = useHistoricalPriceEod(
@@ -106,10 +123,15 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     allTickers.length > 0
   );
 
-  // Fetch realtime prices for accuracy
+  // Realtime: poll only when any major session is open (many tickers — use grid-style cadence)
   const { data: realtimeDataMap = {} } = useRealtimePrices(
     allTickers,
-    allTickers.length > 0
+    allTickers.length > 0,
+    {
+      refetchInterval: pollIntraday ? INTRADAY_GRID_REFETCH_MS : false,
+      refetchIntervalInBackground: false,
+      staleTime: pollIntraday ? INTRADAY_GRID_STALE_TIME_MS : 60_000,
+    }
   );
 
   const handleSelectTicker = (ticker: string) => {
@@ -121,34 +143,55 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     onClose();
   };
 
-  const formatPrice = (price: number | undefined, currency: string = 'USD') => {
+  const formatPrice = (price: number | undefined, currency = 'USD') => {
     if (price === undefined || price === null) return '-';
     try {
       return new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: currency,
       }).format(price);
-    } catch (e) {
+    } catch {
       // Fallback if currency code is invalid
       return `${currency} ${price.toFixed(2)}`;
     }
   };
 
-  const getDisplayChangePercent = (stock: any) => {
-    const ticker = stock.canonical_ticker || stock.ticker;
-    if (!ticker) return stock.day_price_change_pct || 0;
-
-    const eodRecords = eodDataMap[ticker];
-    const intradayRecords = realtimeDataMap[ticker];
-
-    const { percentChange: calculatedChangePct, status: calcStatus } =
-      calculateIntradayChange(intradayRecords, eodRecords);
-
-    if (calcStatus !== 'ok') {
-      return stock.day_price_change_pct || 0;
+  /** Day % + live price: use `ticker` (ingest listing) for realtime/EOD map keys, like the grid. */
+  const getIntradayDisplay = (stock: {
+    canonical_ticker?: string | null;
+    ticker?: string | null;
+    day_price_change_pct?: number | null;
+    last_price_local_curr?: number | null;
+    local_currency?: string | null;
+  }) => {
+    const feedSymbol = (stock.ticker || stock.canonical_ticker || '').trim();
+    if (!feedSymbol) {
+      return {
+        changePct: stock.day_price_change_pct || 0,
+        priceValue: stock.last_price_local_curr,
+      };
     }
 
-    return calculatedChangePct;
+    const eodRecords = eodDataMap[feedSymbol];
+    const intradayRecords = realtimeDataMap[feedSymbol];
+
+    const {
+      percentChange: calculatedChangePct,
+      status: calcStatus,
+      currentPrice,
+    } = calculateIntradayChange(intradayRecords, eodRecords);
+
+    if (calcStatus !== 'ok') {
+      return {
+        changePct: stock.day_price_change_pct || 0,
+        priceValue: stock.last_price_local_curr,
+      };
+    }
+
+    return {
+      changePct: calculatedChangePct,
+      priceValue: currentPrice ?? stock.last_price_local_curr,
+    };
   };
 
   return (
@@ -170,23 +213,24 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
                   sx={{ borderRadius: 2, bgcolor: 'grey.800' }}
                 />
               ))
-            : uniqueStocks.map((stock) => (
-                <RecommendationCard
-                  key={stock.stock_id}
-                  ticker={stock.canonical_ticker || stock.ticker || ''}
-                  name={stock.company_name || ''}
-                  price={formatPrice(
-                    stock.last_price_local_curr,
-                    stock.local_currency || 'USD'
-                  )}
-                  changePercent={getDisplayChangePercent(stock)}
-                  onClick={() =>
-                    handleSelectTicker(
-                      stock.canonical_ticker || stock.ticker || ''
-                    )
-                  }
-                />
-              ))}
+            : uniqueStocks.map((stock) => {
+                const { changePct, priceValue } = getIntradayDisplay(stock);
+                const displayTicker =
+                  stock.canonical_ticker || stock.ticker || '';
+                return (
+                  <RecommendationCard
+                    key={stock.stock_id}
+                    ticker={displayTicker}
+                    name={stock.company_name || ''}
+                    price={formatPrice(
+                      priceValue ?? undefined,
+                      stock.local_currency || 'USD'
+                    )}
+                    changePercent={changePct}
+                    onClick={() => handleSelectTicker(displayTicker)}
+                  />
+                );
+              })}
         </Box>
       </Box>
     </Box>

@@ -136,8 +136,8 @@ export class ChatroomListeningService {
       throw new BadRequestException('Stock ID is required');
     }
 
-    // Default to 'CHATROOM' and 'NEWS' if no types specified
-    let typesToFilter: string[] = ['CHATROOM', 'NEWS'];
+    // Default to 'CHATROOM', 'NEWS', and 'COMPANY_ANNOUNCEMENT' if no types specified
+    let typesToFilter: string[] = ['CHATROOM', 'NEWS', 'COMPANY_ANNOUNCEMENT'];
     if (alertTypes && Array.isArray(alertTypes) && alertTypes.length > 0) {
       typesToFilter = alertTypes;
     }
@@ -148,7 +148,7 @@ export class ChatroomListeningService {
     const queries: any[] = [];
 
     // --- 1. News Query (from vw_portfolio_stocks_market_news) ---
-    // Only if 'NEWS' is requested
+    // Only if 'NEWS' is requested (Standard News)
     if (typesToFilter.includes('NEWS')) {
       const newsConditions = [sql`stock_id = ${stockId}`];
 
@@ -185,12 +185,32 @@ export class ChatroomListeningService {
     }
 
     // --- 2. Alerts Query (from vw_portfolio_stocks_market_alerts) ---
-    // Only if 'CHATROOM' is requested (which covers 'Alerts')
-    if (typesToFilter.includes('CHATROOM')) {
+    // Includes CHATROOM alerts, COMPANY_ANN, and Influencer News
+    const alertSourceTypes = typesToFilter.filter(t => t !== 'NEWS' || (t === 'NEWS' && typesToFilter.length === 1));
+    // Note: If user ONLY selected NEWS, we use the news query above. 
+    // If they selected ALL or specific types from market_alerts, we use this query.
+
+    const marketAlertsRequested = typesToFilter.some(t => t === 'CHATROOM' || t === 'COMPANY_ANNOUNCEMENT' || t === 'NEWS');
+
+    if (marketAlertsRequested) {
       const alertsConditions = [sql`stock_id = ${stockId}`];
 
-      // Logic: Include 'CHATROOM' type alerts OR 'Top Influencer' descriptions (which are technically marked as NEWS in this table currently but we treat them as Alerts for UI)
-      alertsConditions.push(sql`(alert_type = 'CHATROOM' OR (alert_type = 'NEWS' AND description LIKE 'Top Influencer%'))`);
+      // Build OR condition for types
+      const typeOrConditions = [];
+      if (typesToFilter.includes('CHATROOM')) {
+        typeOrConditions.push(sql`alert_type = 'CHATROOM'`);
+      }
+      if (typesToFilter.includes('COMPANY_ANNOUNCEMENT')) {
+        typeOrConditions.push(sql`alert_type = 'COMPANY_ANNOUNCEMENT'`);
+      }
+      if (typesToFilter.includes('NEWS')) {
+        // Specifically for influencer news in the alerts table
+        typeOrConditions.push(sql`(alert_type = 'NEWS' AND description LIKE 'Top Influencer%')`);
+      }
+
+      if (typeOrConditions.length > 0) {
+        alertsConditions.push(sql`(${sql.join(typeOrConditions, sql` OR `)})`);
+      }
 
       if (startDate) {
         alertsConditions.push(sql`alert_date >= ${startDate}::timestamp`);

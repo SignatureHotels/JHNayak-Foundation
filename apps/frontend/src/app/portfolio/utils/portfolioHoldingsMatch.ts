@@ -151,6 +151,39 @@ export function isHeldInPortfolio(
   return false;
 }
 
+/** Part before the first ".", e.g. `INFY` from `INFY.NS` (uppercased). */
+export function tickerBaseKey(s: string): string {
+  const n = normalizeTickerKey(s);
+  const i = n.indexOf('.');
+  return i >= 0 ? n.slice(0, i) : n;
+}
+
+/**
+ * Treats a resolved CSV/search row as already held if it matches a portfolio symbol, or
+ * if it is the same equity under a different listing suffix (e.g. `INFY.IN` vs `INFY.NS`).
+ */
+export function isResolvedRowAlreadyInPortfolio(
+  ticker: string,
+  canonicalTicker: string,
+  portfolioSymbols: Set<string>
+): boolean {
+  if (isHeldInPortfolio(ticker, canonicalTicker, portfolioSymbols)) {
+    return true;
+  }
+  const rowBases = new Set<string>();
+  const t = normalizeTickerKey(ticker || '');
+  const c = normalizeTickerKey(canonicalTicker || '');
+  if (t) rowBases.add(tickerBaseKey(t));
+  if (c) rowBases.add(tickerBaseKey(c));
+  for (const held of portfolioSymbols) {
+    if (!held) continue;
+    const hb = tickerBaseKey(held);
+    if (hb.length < 1) continue;
+    if (rowBases.has(hb)) return true;
+  }
+  return false;
+}
+
 /** True when any selected row matches a symbol in `symbolSet` (e.g. soft-deleted holdings). */
 export function selectedStocksOverlapSymbolSet(
   selected: ReadonlyArray<{ ticker: string; canonicalTicker: string }>,
@@ -158,8 +191,73 @@ export function selectedStocksOverlapSymbolSet(
 ): boolean {
   if (!selected.length || symbolSet.size === 0) return false;
   return selected.some((s) =>
-    isHeldInPortfolio(s.ticker, s.canonicalTicker, symbolSet)
+    isResolvedRowAlreadyInPortfolio(s.ticker, s.canonicalTicker, symbolSet)
   );
+}
+
+/** Row from getPortfolioStocksDetails (e.g. vw_portfolio_stocks_details). */
+export type PortfolioStockCountryRow = {
+  ticker?: string | null;
+  canonical_ticker?: string | null;
+  company_name?: string | null;
+  country_name_display?: string | null;
+  country_name?: string | null;
+};
+
+/**
+ * Match a summary/job ticker to a portfolio row (exact symbol or same base, e.g. ENEL vs ENEL.MI.IT).
+ */
+export function findMatchingPortfolioStockRow(
+  lookupTicker: string,
+  rows: readonly PortfolioStockCountryRow[]
+): PortfolioStockCountryRow | undefined {
+  const q = lookupTicker.trim();
+  if (!q || rows.length === 0) return undefined;
+  for (const row of rows) {
+    const symSet = buildPortfolioSymbolSet([
+      {
+        ticker: row.ticker || '',
+        canonical_ticker: row.canonical_ticker ?? null,
+      },
+    ]);
+    if (isResolvedRowAlreadyInPortfolio(q, q, symSet)) {
+      return row;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Fills the success modal’s per-row `marketName` from portfolio detail rows, which use
+ * `country_name_display` and `country_name` — not a separate “market” column on the API.
+ * (See `getPortfolioStocksDetails` / `PortfolioStocksDetails`.)
+ */
+export function enrichAddedStockSummariesFromPortfolioRows<
+  T extends {
+    ticker: string;
+    companyName: string;
+    marketName: string;
+    status?: 'Added' | 'Ingesting';
+  }
+>(summaries: T[], list: readonly PortfolioStockCountryRow[]): T[] {
+  if (!list.length) return summaries;
+  return summaries.map((s) => {
+    const row = findMatchingPortfolioStockRow(s.ticker, list);
+    if (!row) {
+      return s;
+    }
+    const displayCountry = (
+      row.country_name_display ||
+      row.country_name ||
+      ''
+    ).trim();
+    const company = row.company_name?.trim();
+    return {
+      ...s,
+      marketName: displayCountry || s.marketName,
+      companyName: company && company.length > 0 ? company : s.companyName,
+    };
+  });
 }
 
 const CSV_SOFT_DELETED_PREVIEW_MAX = 15;
@@ -174,7 +272,7 @@ export function csvSoftDeletedRestoreSummary(
 ): string | null {
   if (!rawCsvTickers.length || softDeletedSymbolSet.size === 0) return null;
   const hits = rawCsvTickers.filter((t) =>
-    isHeldInPortfolio(t.trim(), t.trim(), softDeletedSymbolSet)
+    isResolvedRowAlreadyInPortfolio(t.trim(), t.trim(), softDeletedSymbolSet)
   );
   if (hits.length === 0) return null;
   const preview =

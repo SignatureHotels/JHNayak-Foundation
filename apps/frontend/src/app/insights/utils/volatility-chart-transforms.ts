@@ -1,6 +1,20 @@
 import { StocksPriceVolatility } from '@ef-workspace/shared-utility';
 import { StocksPriceDataHistory } from '@ef-workspace/shared-utility';
 import { startOfDay } from 'date-fns';
+import type { HistoricalEodRecord } from '../../../api/insights/insights';
+
+/** Map FMP EOD (via insights API) into the shape expected by {@link buildVolatilityChartPoints}. */
+export function eodRowsToPriceHistoryForVolChart(
+  rows: HistoricalEodRecord[] | undefined
+): StocksPriceDataHistory[] {
+  if (!rows?.length) return [];
+  return rows.map((row) => ({
+    price_date: row.date,
+    captured_at: row.date,
+    price_local_curr: row.close,
+    closing_price_local_curr: row.close,
+  })) as StocksPriceDataHistory[];
+}
 
 export interface VolatilityChartPoint {
   time: Date;

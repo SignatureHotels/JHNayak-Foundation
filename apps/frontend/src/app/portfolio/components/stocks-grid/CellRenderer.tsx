@@ -1,11 +1,18 @@
-import { Box, Typography, useTheme, Tooltip, Select, MenuItem, SelectChangeEvent, alpha } from '@mui/material';
+import {
+  Box,
+  Typography,
+  useTheme,
+  Tooltip,
+  Select,
+  MenuItem,
+  SelectChangeEvent,
+  alpha,
+} from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiTrendingDown, mdiTrendingUp, mdiDeleteOutline } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
-import {
-  formatAmount,
-} from '../../../../utils';
+import { formatAmount } from '../../../../utils';
 import {
   useCellRendererStyles,
   getTooltipPopperStyles,
@@ -44,7 +51,14 @@ const getVolumeLevel = (
   }
 };
 
-type CellRendererType = 'price' | 'sentiment' | 'flag' | 'checkbox' | 'volume' | 'action' | 'priority';
+type CellRendererType =
+  | 'price'
+  | 'sentiment'
+  | 'flag'
+  | 'checkbox'
+  | 'volume'
+  | 'action'
+  | 'priority';
 
 interface CellRendererProps
   extends ICellRendererParams<PortfolioStocksDetails> {
@@ -53,7 +67,16 @@ interface CellRendererProps
   isAdmin?: boolean;
 }
 
-const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, context }: CellRendererProps) => {
+const CellRenderer = ({
+  cellType,
+  value,
+  node,
+  api,
+  data,
+  viewMode,
+  isAdmin,
+  context,
+}: CellRendererProps) => {
   const theme = useTheme();
 
   // Override value if we have a sentiment reason
@@ -82,7 +105,10 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
   if (cellType === 'flag') {
     if (sentimentReasons?.flag_keyword) {
       displayValueForProcessing = sentimentReasons.flag_keyword;
-    } else if (sentimentReasons?.keywords && sentimentReasons.keywords.length > 0) {
+    } else if (
+      sentimentReasons?.keywords &&
+      sentimentReasons.keywords.length > 0
+    ) {
       displayValueForProcessing = sentimentReasons.keywords[0];
     } else {
       displayValueForProcessing = data?.flag_type || '';
@@ -102,10 +128,33 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
   // Calculate all necessary values upfront to avoid conditional hook calls
   const isSelected =
     cellType === 'checkbox' ? node?.isSelected() || false : false;
-  // Convert priceValue to number, handling string values from API
-  const priceValue = cellType === 'price'
-    ? (typeof value === 'string' ? parseFloat(value) : (value as number) ?? 0)
-    : 0;
+
+  const rawDbDayPct =
+    cellType === 'price'
+      ? typeof value === 'string'
+        ? parseFloat(value)
+        : (value as number) ?? 0
+      : 0;
+  // Match ingest listing ticker for FMP response keys (see StocksGrid viewport symbols)
+  const tickerKeyForLive =
+    cellType === 'price'
+      ? (data?.ticker || data?.canonical_ticker || '').trim()
+      : '';
+  const gridCtx = context as
+    | { gridLiveDayPctByTicker?: Record<string, number> }
+    | undefined;
+  const liveDayPctFromFmp =
+    cellType === 'price' && tickerKeyForLive
+      ? gridCtx?.gridLiveDayPctByTicker?.[tickerKeyForLive]
+      : undefined;
+  // Prefer same intraday+EOD logic as Insights / Global Search when FMP data is available
+  const priceValue =
+    cellType !== 'price'
+      ? 0
+      : liveDayPctFromFmp !== undefined && Number.isFinite(liveDayPctFromFmp)
+      ? liveDayPctFromFmp
+      : rawDbDayPct;
+
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
   const isNegative = cellType === 'price' ? priceValue < 0 : false;
   const isNeutral = cellType === 'price' ? priceValue === 0 : false;
@@ -145,7 +194,7 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
     textColor: 'greenText' | 'redText';
   };
   const sentimentStyles = useCellRendererStyles('sentiment', {
-    sentimentValue: cellType === 'sentiment' ? sentimentValue : 0
+    sentimentValue: cellType === 'sentiment' ? sentimentValue : 0,
   }) as {
     root: Record<string, unknown>;
     sentimentBadge: Record<string, unknown>;
@@ -193,12 +242,11 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
   }
 
   if (cellType === 'price') {
-    // day_price_change_pct is already in percentage format from database (e.g., 3.94 = 3.94%)
-    // Just add % sign - no conversion needed
+    // Value is a percentage (e.g. 3.94 => 3.94%). May come from DB or from grid context
+    // `gridLiveDayPctByTicker` (FMP-backed, same as Insights / global search) when present.
     // Ensure priceValue is a valid number
-    const numValue = typeof priceValue === 'number' && !isNaN(priceValue)
-      ? priceValue
-      : 0;
+    const numValue =
+      typeof priceValue === 'number' && !isNaN(priceValue) ? priceValue : 0;
     // Format to 2 decimal places to match database precision, add + sign for positive values
     const formattedValue = `${numValue >= 0 ? '+' : ''}${numValue.toFixed(2)}%`;
 
@@ -213,7 +261,13 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
         )}
         <Typography
           variant="body1"
-          color={isPositive ? priceStyles.textColor : isNegative ? '#FF5252' : themeColors.white}
+          color={
+            isPositive
+              ? priceStyles.textColor
+              : isNegative
+              ? '#FF5252'
+              : themeColors.white
+          }
         >
           {formattedValue}
         </Typography>
@@ -247,7 +301,8 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
 
     // Get all unique flags for tooltip from sentiment reasons
     const keywords = sentimentReasons?.keywords || [];
-    const tooltipContent = keywords.length > 0 ? keywords.join(', ') : (flagValue || '');
+    const tooltipContent =
+      keywords.length > 0 ? keywords.join(', ') : flagValue || '';
 
     if (!flagValue) {
       return <Box sx={flagStyles.root} />;
@@ -320,7 +375,8 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
     return (
       <Box sx={volumeStyles.root}>
         <Typography variant="body1" sx={volumeStyles.text}>
-          {VOLUME_LEVELS[volumeValue as keyof typeof VOLUME_LEVELS] || volumeValue}
+          {VOLUME_LEVELS[volumeValue as keyof typeof VOLUME_LEVELS] ||
+            volumeValue}
         </Typography>
       </Box>
     );
@@ -344,19 +400,22 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
 
       const gridContext = context || api?.getGridOption('context');
 
-      updatePriority({
-        portfolioId: data.portfolio_id || 0,
-        stockId: data.stock_id,
-        request: { priority: nextPriority },
-        isGlobal,
-      }, {
-        onSuccess: () => {
-          // Defer until after mutation settles so list refetch sees updated DB + cache invalidation.
-          queueMicrotask(() => {
-            gridContext?.refreshGrid?.();
-          });
+      updatePriority(
+        {
+          portfolioId: data.portfolio_id || 0,
+          stockId: data.stock_id,
+          request: { priority: nextPriority },
+          isGlobal,
+        },
+        {
+          onSuccess: () => {
+            // Defer until after mutation settles so list refetch sees updated DB + cache invalidation.
+            queueMicrotask(() => {
+              gridContext?.refreshGrid?.();
+            });
+          },
         }
-      });
+      );
     };
 
     return (
@@ -385,16 +444,20 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
               padding: '4px 8px',
               display: 'flex',
               alignItems: 'center',
-              color: priority === 1 ? themeColors.warning :
-                priority === 2 ? themeColors.flagFill :
-                  priority === 3 ? themeColors.lightBlue :
-                    themeColors.textSecondary,
+              color:
+                priority === 1
+                  ? themeColors.warning
+                  : priority === 2
+                  ? themeColors.flagFill
+                  : priority === 3
+                  ? themeColors.lightBlue
+                  : themeColors.textSecondary,
               fontWeight: priority > 0 ? 600 : 400,
             },
             '& .MuiSvgIcon-root': {
               color: themeColors.textSecondary,
               right: 0,
-            }
+            },
           }}
           MenuProps={{
             PaperProps: {
@@ -419,9 +482,15 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
           }}
         >
           <MenuItem value={0}>Neutral</MenuItem>
-          <MenuItem value={1} sx={{ color: themeColors.warning }}>Low</MenuItem>
-          <MenuItem value={2} sx={{ color: themeColors.flagFill }}>Medium</MenuItem>
-          <MenuItem value={3} sx={{ color: themeColors.lightBlue }}>High</MenuItem>
+          <MenuItem value={1} sx={{ color: themeColors.warning }}>
+            Low
+          </MenuItem>
+          <MenuItem value={2} sx={{ color: themeColors.flagFill }}>
+            Medium
+          </MenuItem>
+          <MenuItem value={3} sx={{ color: themeColors.lightBlue }}>
+            High
+          </MenuItem>
         </Select>
       </Box>
     );
@@ -468,7 +537,7 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
     const handleDelete = (e: React.MouseEvent) => {
       e.stopPropagation();
 
-      // If Global mode, we trigger the bulk delete via the mutation directly 
+      // If Global mode, we trigger the bulk delete via the mutation directly
       // or using the same confirmation modal if available in context.
       // The user specially asked for "bulk update" for delete too.
       // To be safe and consistent, let's trigger the context onDeleteStock if exists,
@@ -483,13 +552,21 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
           portfolioId: data.portfolio_id || 0,
           stockId: data.stock_id,
           request: { action: 'Delete' },
-          isGlobal
+          isGlobal,
         });
       }
     };
 
     return (
-      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          gap: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '100%',
+        }}
+      >
         {/* Bookmark control — temporarily disabled
         <Tooltip title={isBookmarked ? "Remove Bookmark" : "Bookmark"}>
           <Box
@@ -507,7 +584,11 @@ const CellRenderer = ({ cellType, value, node, api, data, viewMode, isAdmin, con
         {effectiveIsAdmin && (
           <Tooltip title="Delete">
             <Box
-              sx={{ cursor: 'pointer', color: themeColors.textSecondary, '&:hover': { color: '#FF5252' } }}
+              sx={{
+                cursor: 'pointer',
+                color: themeColors.textSecondary,
+                '&:hover': { color: '#FF5252' },
+              }}
               onClick={handleDelete}
             >
               <Icon path={mdiDeleteOutline} size={0.8} />
