@@ -49,10 +49,7 @@ const SuccessSummaryModal = ({
     const markets = stocks.map((s) => s.marketName).filter(Boolean);
     const uniq = Array.from(new Set(markets));
     const nonGlobal = uniq.filter(
-      (m) =>
-        m !== 'Global' &&
-        m !== '—' &&
-        m.trim() !== ''
+      (m) => m !== 'Global' && m !== '—' && m.trim() !== ''
     );
     if (nonGlobal.length > 0) return nonGlobal;
     return uniq;
