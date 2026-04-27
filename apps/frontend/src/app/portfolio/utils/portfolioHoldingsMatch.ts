@@ -195,6 +195,71 @@ export function selectedStocksOverlapSymbolSet(
   );
 }
 
+/** Row from getPortfolioStocksDetails (e.g. vw_portfolio_stocks_details). */
+export type PortfolioStockCountryRow = {
+  ticker?: string | null;
+  canonical_ticker?: string | null;
+  company_name?: string | null;
+  country_name_display?: string | null;
+  country_name?: string | null;
+};
+
+/**
+ * Match a summary/job ticker to a portfolio row (exact symbol or same base, e.g. ENEL vs ENEL.MI.IT).
+ */
+export function findMatchingPortfolioStockRow(
+  lookupTicker: string,
+  rows: readonly PortfolioStockCountryRow[]
+): PortfolioStockCountryRow | undefined {
+  const q = lookupTicker.trim();
+  if (!q || rows.length === 0) return undefined;
+  for (const row of rows) {
+    const symSet = buildPortfolioSymbolSet([
+      {
+        ticker: row.ticker || '',
+        canonical_ticker: row.canonical_ticker ?? null,
+      },
+    ]);
+    if (isResolvedRowAlreadyInPortfolio(q, q, symSet)) {
+      return row;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Fills the success modal’s per-row `marketName` from portfolio detail rows, which use
+ * `country_name_display` and `country_name` — not a separate “market” column on the API.
+ * (See `getPortfolioStocksDetails` / `PortfolioStocksDetails`.)
+ */
+export function enrichAddedStockSummariesFromPortfolioRows<
+  T extends {
+    ticker: string;
+    companyName: string;
+    marketName: string;
+    status?: 'Added' | 'Ingesting';
+  }
+>(summaries: T[], list: readonly PortfolioStockCountryRow[]): T[] {
+  if (!list.length) return summaries;
+  return summaries.map((s) => {
+    const row = findMatchingPortfolioStockRow(s.ticker, list);
+    if (!row) {
+      return s;
+    }
+    const displayCountry = (
+      row.country_name_display ||
+      row.country_name ||
+      ''
+    ).trim();
+    const company = row.company_name?.trim();
+    return {
+      ...s,
+      marketName: displayCountry || s.marketName,
+      companyName: company && company.length > 0 ? company : s.companyName,
+    };
+  });
+}
+
 const CSV_SOFT_DELETED_PREVIEW_MAX = 15;
 
 /**

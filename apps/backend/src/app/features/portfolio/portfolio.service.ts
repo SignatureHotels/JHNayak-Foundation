@@ -869,7 +869,7 @@ export class PortfolioService extends BaseService {
   ): Promise<any> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_stocks_details_${portfolioId}_${userId || 0}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}`;
+    const cacheKey = `portfolio_stocks_details_${portfolioId}_${userId || 0}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}_exclPeerTrue1`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -892,6 +892,12 @@ export class PortfolioService extends BaseService {
       ? sql`AND LOWER(ps.action) = ${actionFilter.toLowerCase()}`
       : sql``;
 
+    /** Exclude rows where is_peer is TRUE (peer lines); keep FALSE/NULL. ingest_db.stocks.is_peer. */
+    const stockPeerJoinOnV = sql`
+        INNER JOIN ${sql.raw(
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s ON v.stock_id = s.stock_id AND s.is_peer IS NOT TRUE`;
+
     // Full-access users: count from base table (indexed) instead of scanning the heavy details view.
     const useFastCount = !allowedMarkets;
 
@@ -899,6 +905,8 @@ export class PortfolioService extends BaseService {
       ? this.queryEngine.executeSql<{ count: string }>`
         SELECT COUNT(*)::text as count
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        INNER JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+          ON ps.stock_id = s.stock_id AND s.is_peer IS NOT TRUE
         WHERE ps.portfolio_id = ${portfolioId}
           AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
           ${watchlistFilterOnPs}
@@ -908,6 +916,7 @@ export class PortfolioService extends BaseService {
         FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
       )} v
+        ${stockPeerJoinOnV}
         WHERE v.portfolio_id = ${portfolioId}
           AND (v.action IS NULL OR LOWER(v.action) != 'delete')
           ${marketFilter}
@@ -922,6 +931,7 @@ export class PortfolioService extends BaseService {
           FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
       )} v
+          ${stockPeerJoinOnV}
           WHERE v.portfolio_id = ${portfolioId}
             AND (v.action IS NULL OR LOWER(v.action) != 'delete')
             ${marketFilter}
@@ -985,7 +995,7 @@ export class PortfolioService extends BaseService {
     actionFilter?: string,
     includeSentimentReasons = true
   ): Promise<any> {
-    const cacheKey = `user_stocks_details_${userId}_${country || 'Global'}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}`;
+    const cacheKey = `user_stocks_details_${userId}_${country || 'Global'}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}_exclPeerTrue1`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -1053,6 +1063,9 @@ export class PortfolioService extends BaseService {
         FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
       )} v
+        INNER JOIN ${sql.raw(
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+      )} s ON v.stock_id = s.stock_id AND s.is_peer IS NOT TRUE
         JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
         WHERE 1=1
           ${marketFilter}
@@ -1109,7 +1122,7 @@ export class PortfolioService extends BaseService {
       )} v
           JOIN ${sql.raw(
         TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-      )} s ON v.stock_id = s.stock_id
+      )} s ON v.stock_id = s.stock_id AND s.is_peer IS NOT TRUE
           JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
           WHERE 1=1
             ${marketFilter}
@@ -2774,7 +2787,8 @@ export class PortfolioService extends BaseService {
     userId: number,
     country?: string
   ): Promise<PortfolioStocksDetails[]> {
-    const cacheKey = `global_watchlist_${userId}_${country || 'Global'}`;
+    // Market names only: ingest_db.stocks.is_peer must be FALSE (excludes TRUE and NULL).
+    const cacheKey = `global_watchlist_${userId}_ispeer_false_${country || 'Global'}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -2823,6 +2837,9 @@ export class PortfolioService extends BaseService {
             ELSE MAX(ps.action)
           END as action
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        INNER JOIN ${sql.raw(
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+      )} s_ps ON ps.stock_id = s_ps.stock_id AND s_ps.is_peer = false
         WHERE ps.portfolio_id IN (${sql.join(
         portfolioIds.map((portfolioId) => sql`${portfolioId}`),
         sql`, `
@@ -2866,7 +2883,7 @@ export class PortfolioService extends BaseService {
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
         JOIN ${sql.raw(
         TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-      )} s ON v.stock_id = s.stock_id
+      )} s ON v.stock_id = s.stock_id AND s.is_peer = false
         JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
         WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
           ${marketFilter}

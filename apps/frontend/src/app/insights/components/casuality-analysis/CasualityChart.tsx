@@ -5,12 +5,12 @@ import type { EChartsOption } from 'echarts';
 import { ChartConfig } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useCasualityChartStyles } from './CasualityChart.styles';
-import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
-import { subDays, startOfDay, format, isSameDay } from 'date-fns';
+import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { subDays, startOfDay, format, isSameDay, parseISO } from 'date-fns';
 import { Timeframe } from '../../utils/historical-price-transform';
 
 import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
@@ -46,24 +46,41 @@ const CasualityChart = ({
   // Metadata for realtime transform and currency
   const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker);
 
-  // Realtime Prices
-  const symbols = useMemo(() => (ticker ? [ticker] : []), [ticker]);
+  // Realtime: use FMP listing symbol from metadata (.L for UK), not URL canonical (.GB)
+  const symbols = useMemo(
+    () => (metadata?.stock_ticker ? [metadata.stock_ticker] : []),
+    [metadata?.stock_ticker]
+  );
   const {
     data: realtimeBySymbol,
     isLoading: realtimeLoading,
     isError: realtimeError,
-  } = useRealtimePrices(symbols, !!ticker);
+  } = useRealtimePrices(symbols, !!ticker && symbols.length > 0 && !!metadata);
 
   const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
 
+  const eodDaysToFetch = useMemo((): number | undefined => {
+    if (isToday) return undefined;
+    const map: Record<Exclude<Timeframe, 'today'>, number> = {
+      '1w': 10,
+      '1m': 35,
+      '2m': 68,
+      '6m': 185,
+      '1y': 370,
+      '5y': 1850,
+      '10y': 3700,
+    };
+    return map[globalTimeframe];
+  }, [isToday, globalTimeframe]);
+
   const {
-    data: priceHistory = [],
-    isLoading: priceLoading,
-    isError: priceError,
-  } = useStocksPriceDataHistory(
-    stockId,
-    { startDate: startDateIso },
-    !!stockId
+    data: historicalEod = {},
+    isLoading: eodLoading,
+    isError: eodError,
+  } = useHistoricalPriceEod(
+    symbols,
+    eodDaysToFetch,
+    !isToday && !!ticker && symbols.length > 0 && !!metadata
   );
 
   const {
@@ -98,16 +115,15 @@ const CasualityChart = ({
     }
 
     const startObj = new Date(startDateIso);
-    const historicalPoints = priceHistory
-      .filter((p) => p.price_local_curr != null)
-      .map((p) => {
-        const dateStr = p.price_date ?? p.captured_at;
+    const eodRows = metadata?.stock_ticker
+      ? historicalEod[metadata.stock_ticker] ?? []
+      : [];
+    const historicalPoints = eodRows
+      .map((row) => {
+        const day = startOfDay(parseISO(row.date));
         return {
-          time: new Date(dateStr as string),
-          price:
-            typeof p.price_local_curr === 'number'
-              ? p.price_local_curr
-              : parseFloat(String(p.price_local_curr)) || 0,
+          time: day,
+          price: row.close,
         };
       })
       .filter((p) => !Number.isNaN(p.time.getTime()) && p.time >= startObj)
@@ -215,7 +231,7 @@ const CasualityChart = ({
 
     return historicalPoints;
   }, [
-    priceHistory,
+    historicalEod,
     startDateIso,
     isToday,
     metadata,
@@ -502,13 +518,13 @@ const CasualityChart = ({
   return (
     <Box sx={styles.chartContainer}>
       <Box sx={styles.chartWrapper}>
-        {(isToday ? realtimeLoading : priceLoading) || eventsLoading ? (
+        {(isToday ? realtimeLoading : eodLoading) || eventsLoading ? (
           <Box
             sx={{ color: 'text.secondary', textAlign: 'center', width: '100%' }}
           >
             Loading chart...
           </Box>
-        ) : (isToday ? realtimeError : priceError) || eventsError ? (
+        ) : (isToday ? realtimeError : eodError) || eventsError ? (
           <Box sx={{ color: 'error.main', textAlign: 'center', width: '100%' }}>
             Unable to load data
           </Box>

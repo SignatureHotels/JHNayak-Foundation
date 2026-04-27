@@ -280,7 +280,9 @@ const SentimentChart = ({
         isAnimating={isAnimating}
         legendPosition={legendPosition}
         sessionSentimentOverlay={sessionSentimentOverlay}
-        showSessionSentimentLegend={echartsPremarketData.length > 0 || echartsPostmarketData.length > 0}
+        showSessionSentimentLegend={
+          echartsPremarketData.length > 0 || echartsPostmarketData.length > 0
+        }
       />
 
       {selectedBarIndex !== null &&

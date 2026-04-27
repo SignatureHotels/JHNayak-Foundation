@@ -65,6 +65,14 @@ export const useSentimentChartData = ({
         'last-6-months': 220,
     };
 
+    // Resolve FMP listing symbol (e.g. HOC.L) — must match insights API response keys, not URL canonical (HOC.GB)
+    const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker);
+    const currencyCode = metadata?.local_currency;
+    const priceSymbols = useMemo(
+        () => (metadata?.stock_ticker ? [metadata.stock_ticker] : []),
+        [metadata?.stock_ticker]
+    );
+
     // Check if the current range includes "Today"
     const isTodayIncluded = useMemo(() => {
         if (!startDate || !endDate) return false;
@@ -79,14 +87,20 @@ export const useSentimentChartData = ({
 
     // Enable realtime fetch if isToday OR range includes today
     const { data: realtimeBySymbol, isLoading: isRealtimeLoading } =
-        useRealtimePrices(ticker ? [ticker] : [], Boolean(ticker) && (isToday || isTodayIncluded));
+        useRealtimePrices(
+            priceSymbols,
+            Boolean(ticker) &&
+            priceSymbols.length > 0 &&
+            !!metadata &&
+            (isToday || isTodayIncluded)
+        );
 
     // Historical EOD for non-today ranges
     const { data: eodBySymbol = {}, isLoading: isEodLoading } =
         useHistoricalPriceEod(
-            ticker ? [ticker] : [],
+            priceSymbols,
             isToday ? undefined : eodDaysLookup[timeFilter],
-            Boolean(ticker) && !isToday
+            Boolean(ticker) && !isToday && priceSymbols.length > 0 && !!metadata
         );
 
     // Prepare filters for global API calls (fallback)
@@ -101,10 +115,6 @@ export const useSentimentChartData = ({
 
     const { data: globalSentimentData = [], isLoading: isLoadingGlobalSentiment } =
         useStocksSentimentAnalysis(stockId, sentimentFilters);
-
-    // Fetch metadata for currency
-    const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker);
-    const currencyCode = metadata?.local_currency;
 
     // After-Market data for price line
     const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
@@ -158,10 +168,11 @@ export const useSentimentChartData = ({
         );
     }, [activeFilters]);
 
-    // Price data selection
+    // Price data selection (index by FMP listing symbol from metadata)
     const priceDataToUse = useMemo(() => {
-        if (isToday && ticker) {
-            const rt: RealTimePriceRecord[] = realtimeBySymbol?.[ticker] || [];
+        const sym = metadata?.stock_ticker || ticker || '';
+        if (isToday && sym) {
+            const rt: RealTimePriceRecord[] = realtimeBySymbol?.[sym] || [];
             if (Array.isArray(rt) && rt.length > 0) {
                 return rt.map((r) => ({
                     stock_id: stockId,
@@ -169,7 +180,7 @@ export const useSentimentChartData = ({
                     captured_at: r.date || new Date().toISOString(),
                 }));
             }
-            const eod = eodBySymbol[ticker || ''];
+            const eod = eodBySymbol[sym];
             if (Array.isArray(eod) && eod.length > 0) {
                 return eod.map((row) => ({
                     stock_id: stockId,
@@ -178,7 +189,7 @@ export const useSentimentChartData = ({
                 }));
             }
         } else {
-            const eod = eodBySymbol[ticker || ''];
+            const eod = eodBySymbol[sym];
             let combined: PriceRow[] = [];
 
             if (Array.isArray(eod) && eod.length > 0) {
@@ -191,8 +202,8 @@ export const useSentimentChartData = ({
 
             // If range includes today, append the LAST known realtime price to show "fresh" data
             // This fixes the "lag" where it only showed yesterday's close
-            if (isTodayIncluded && realtimeBySymbol?.[ticker || '']) {
-                const rt = realtimeBySymbol[ticker || ''] || [];
+            if (isTodayIncluded && realtimeBySymbol?.[sym]) {
+                const rt = realtimeBySymbol[sym] || [];
                 if (rt.length > 0) {
                     // Sort to get latest
                     const latest = [...rt].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
@@ -214,7 +225,15 @@ export const useSentimentChartData = ({
             return combined;
         }
         return [];
-    }, [isToday, ticker, realtimeBySymbol, eodBySymbol, stockId, isTodayIncluded]);
+    }, [
+        isToday,
+        ticker,
+        metadata?.stock_ticker,
+        realtimeBySymbol,
+        eodBySymbol,
+        stockId,
+        isTodayIncluded,
+    ]);
 
     // Track After-Market flags in a more persistent way during chartData construction
     const afterMarketMap = useMemo(() => {

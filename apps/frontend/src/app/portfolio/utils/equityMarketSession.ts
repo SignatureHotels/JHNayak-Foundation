@@ -161,3 +161,24 @@ export function shouldPollIntradayForPortfolioGrid(
 
   return anyMajorSessionOpen(now);
 }
+
+/** Poll interval (ms) when a relevant cash session is open — aligns with 1m FMP bars without hammering the API. */
+export const INTRADAY_LIVE_REFETCH_MS = 30_000;
+/** Keep cache short while polling so the Day % column updates visibly between intervals. */
+export const INTRADAY_LIVE_STALE_TIME_MS = 12_000;
+/** Slightly looser for large viewport batches (many parallel FMP calls per tick). */
+export const INTRADAY_GRID_REFETCH_MS = 60_000;
+export const INTRADAY_GRID_STALE_TIME_MS = 20_000;
+
+/**
+ * Stock Analysis header / single-symbol views: use market-tab session rules for the
+ * stock’s display country, or any major session when unknown (e.g. still loading).
+ */
+export function shouldPollIntradayForInsights(
+  countryNameDisplay: string | undefined | null
+): boolean {
+  return shouldPollIntradayForPortfolioGrid(
+    countryNameDisplay?.trim() || 'Global',
+    'market'
+  );
+}

@@ -45,14 +45,19 @@ export class InsightsService {
   }
 
   /**
-   * FMP historical/intraday APIs expect LSE symbols as ".L"; our catalog often uses ".GB".
-   * Request FMP with the mapped symbol but keep the response keyed by the original symbol
-   * so chart metadata (`stock_ticker`) still matches the app / DB ticker.
+   * FMP listing symbols differ from catalog tickers for some regions (e.g. LSE ".L" vs ".GB",
+   * ASX ".AX" vs ".AU"). Use the mapped symbol only for HTTP params to FMP — intraday/EOD
+   * JSON returned to the client is keyed by the *requested* ticker (see `getRealTimePrices`,
+   * `getHistoricalPriceEod`) so grids and overlays can look up by `canonical_ticker`.
    */
   private mapSymbolForFmpRequest(symbol: string): string {
     const s = symbol.trim();
     if (/\.GB$/i.test(s)) {
       return s.replace(/\.GB$/i, '.L');
+    }
+    // Canonical/catalog may use .AU; FMP list symbols for ASX use .AX
+    if (/\.AU$/i.test(s)) {
+      return s.replace(/\.AU$/i, '.AX');
     }
     return s;
   }
@@ -342,54 +347,79 @@ export class InsightsService {
       throw new BadRequestException('Ticker is required');
     }
     const hardcoded = this.chartMetadataByTicker[ticker.toUpperCase()]; // Using existing class member for consistency
-    if (hardcoded) return hardcoded;
+    if (hardcoded) {
+      return {
+        ...hardcoded,
+        stock_ticker: this.mapSymbolForFmpRequest(hardcoded.stock_ticker),
+        peer_ticker: hardcoded.peer_ticker
+          ? this.mapSymbolForFmpRequest(hardcoded.peer_ticker)
+          : hardcoded.peer_ticker,
+      };
+    }
 
     // Fallback for unknown tickers: derive from suffix or database
-    const upperTicker = ticker.toUpperCase();
     let benchmark = '^GSPC'; // S&P 500 default
     let localCurr = 'USD';
     let forex: string[] = []; // Initialize as empty, will be populated
 
     // Try to get actual currency from database if available
     const dbDetails = await this.getStocksDetails(ticker);
+    // FMP listing symbol: e.g. HOC.L and STX.AX, not catalog canonical HOC.GB / STX.AU.
+    const fmpStockTicker = this.mapSymbolForFmpRequest(
+      dbDetails?.ticker?.trim() || ticker
+    );
+    // Use listing symbol for region heuristics so .AX in DB lines up with FMP (URL may be .AU).
+    const symbolForRegionRules = (
+      dbDetails?.ticker?.trim() || ticker
+    ).toUpperCase();
+
     if (dbDetails?.local_currency) {
       localCurr = dbDetails.local_currency;
     }
 
     // Determine benchmark and forex based on suffix, prioritizing DB currency if not set by suffix
-    if (upperTicker.endsWith('.HK')) {
+    if (symbolForRegionRules.endsWith('.HK')) {
       benchmark = '^HSI';
       if (!dbDetails?.local_currency) localCurr = 'HKD';
       forex = ['HKDUSD', 'USDHKD'];
-    } else if (upperTicker.endsWith('.KS')) {
+    } else if (symbolForRegionRules.endsWith('.KS')) {
       benchmark = '^KS11';
       if (!dbDetails?.local_currency) localCurr = 'KRW';
       forex = ['KRWUSD', 'USDKRW'];
-    } else if (upperTicker.endsWith('.T') || upperTicker.endsWith('.JP')) {
+    } else if (
+      symbolForRegionRules.endsWith('.T') ||
+      symbolForRegionRules.endsWith('.JP')
+    ) {
       benchmark = '^N225';
       if (!dbDetails?.local_currency) localCurr = 'JPY';
       forex = ['JPYUSD', 'USDJPY'];
-    } else if (upperTicker.endsWith('.AX')) {
+    } else if (
+      symbolForRegionRules.endsWith('.AX') ||
+      symbolForRegionRules.endsWith('.AU')
+    ) {
       benchmark = '^AXJO';
       if (!dbDetails?.local_currency) localCurr = 'AUD';
       forex = ['AUDUSD', 'USDAUD'];
-    } else if (upperTicker.endsWith('.NS')) {
+    } else if (symbolForRegionRules.endsWith('.NS')) {
       benchmark = '^NSEI'; // Nifty 50
       if (!dbDetails?.local_currency) localCurr = 'INR';
       forex = ['INRUSD', 'USDINR'];
-    } else if (upperTicker.endsWith('.BO')) {
+    } else if (symbolForRegionRules.endsWith('.BO')) {
       benchmark = '^BSESN'; // Sensex
       if (!dbDetails?.local_currency) localCurr = 'INR';
       forex = ['INRUSD', 'USDINR'];
-    } else if (upperTicker.endsWith('.ST')) {
+    } else if (symbolForRegionRules.endsWith('.ST')) {
       benchmark = '^OMX'; // Stockholm
       if (!dbDetails?.local_currency) localCurr = 'SEK';
       forex = ['SEKUSD', 'USDSEK'];
-    } else if (upperTicker.endsWith('.DE')) {
+    } else if (symbolForRegionRules.endsWith('.DE')) {
       benchmark = '^GDAXI'; // DAX
       if (!dbDetails?.local_currency) localCurr = 'EUR';
       forex = ['EURUSD', 'USDEUR'];
-    } else if (upperTicker.endsWith('.GB')) {
+    } else if (
+      symbolForRegionRules.endsWith('.GB') ||
+      symbolForRegionRules.endsWith('.L')
+    ) {
       benchmark = '^FTSE';
       if (!dbDetails?.local_currency) localCurr = 'GBP';
       forex = ['GBPUSD', 'USDGBP'];
@@ -410,7 +440,7 @@ export class InsightsService {
 
     // Standard fallback structure
     return {
-      stock_ticker: ticker,
+      stock_ticker: fmpStockTicker,
       peer_ticker: '', // No peer by default for unknown
       benchmark_ticker: benchmark,
       forex_pairs: forex,
@@ -420,8 +450,28 @@ export class InsightsService {
   }
 
   /**
+   * Resolves the FMP/feed symbol for a user-facing ticker (e.g. catalog HOC.GB → HOC.L).
+   * `getRealTimePrices` / `getHistoricalPriceEod` key their JSON by the *requested* symbol
+   * so clients can look up with canonical/catalog tickers; insights may still request the
+   * listing symbol (HOC.L) and receive the same key.
+   */
+  private async resolveFmpListSymbolAndKey(requested: string): Promise<{
+    fmpSymbol: string;
+  }> {
+    const details = await this.getStocksDetails(requested);
+    if (details?.ticker?.trim()) {
+      const fmpSymbol = this.mapSymbolForFmpRequest(details.ticker.trim());
+      return { fmpSymbol };
+    }
+    const fmpSymbol = this.mapSymbolForFmpRequest(requested);
+    return { fmpSymbol };
+  }
+
+  /**
    * Proxy to Financial Modeling Prep 1-minute intraday endpoint.
    * Supports comma-separated symbols for batching.
+   * Response object keys are the same strings as in `symbolsParam` (any market); values are
+   * FMP-shaped bars fetched using `mapSymbolForFmpRequest` / DB-resolved listing symbols.
    */
   async getRealTimePrices(symbolsParam: string) {
     if (!symbolsParam || symbolsParam.trim() === '') {
@@ -444,9 +494,9 @@ export class InsightsService {
       if (symbol.toUpperCase() === INTERNAL_TICKER && this.baseUrl) {
         try {
           const intradayData = await this.getInternalIntradayData(symbol);
-          return { symbol, data: intradayData };
+          return { clientKey: symbol, data: intradayData };
         } catch (error) {
-          return { symbol, data: [] };
+          return { clientKey: symbol, data: [] };
         }
       }
 
@@ -461,8 +511,10 @@ export class InsightsService {
       const to = now.toISOString().split('T')[0];
       const from = twoDaysAgo.toISOString().split('T')[0];
 
+      const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
+
       const params: any = {
-        symbol: this.mapSymbolForFmpRequest(symbol),
+        symbol: fmpSymbol,
         apikey: apiKey,
         from,
         to,
@@ -482,23 +534,34 @@ export class InsightsService {
           return itemTime >= cutoffTime;
         });
 
+        // Key by client request symbol (e.g. HOC.GB) not FMP listing (HOC.L) so grid/overlay can look up
         return {
-          symbol,
+          clientKey: symbol,
           data: filteredData,
         };
       } catch (error) {
         return {
-          symbol,
+          clientKey: symbol,
           data: [],
         };
       }
     });
 
     const results = await Promise.all(requests);
-    return results.reduce(
-      (acc, curr) => ({ ...acc, [curr.symbol]: curr.data }),
-      {}
+    const merged = results.reduce(
+      (acc, curr) => ({ ...acc, [curr.clientKey]: curr.data }),
+      {} as Record<string, unknown[]>
     );
+    // Internal HK feed: duplicate under canonical 6887.HK so lookups match DB tickers
+    if (merged[INTERNAL_TICKER] === undefined) {
+      const internalKey = Object.keys(merged).find(
+        (k) => k.toUpperCase() === INTERNAL_TICKER
+      );
+      if (internalKey !== undefined) {
+        merged[INTERNAL_TICKER] = merged[internalKey];
+      }
+    }
+    return merged;
   }
 
   /**
@@ -604,6 +667,7 @@ export class InsightsService {
    * Proxy to FMP historical EOD (full) endpoint for one or more symbols.
    * Special handling for 6887.HK to fetch from internal DB.
    * Optionally filters by the last N days (days param).
+   * Response keys match `symbolsParam` (any market) plus canonical `6887.HK` for internal data.
    */
   async getHistoricalPriceEod(symbolsParam: string, days?: number) {
     if (!symbolsParam || symbolsParam.trim() === '') {
@@ -622,8 +686,13 @@ export class InsightsService {
     const INTERNAL_TICKER = '6887.HK';
     const INTERNAL_STOCK_ID = 2; // Sunshine Lake Pharma Co., Ltd.
 
-    const internalSymbols = allSymbols.filter((s) => s === INTERNAL_TICKER);
-    const externalSymbols = allSymbols.filter((s) => s !== INTERNAL_TICKER);
+    // Match realtime path: case-insensitive so 6887.hk and 6887.HK both use internal history
+    const internalSymbols = allSymbols.filter(
+      (s) => s.toUpperCase() === INTERNAL_TICKER
+    );
+    const externalSymbols = allSymbols.filter(
+      (s) => s.toUpperCase() !== INTERNAL_TICKER
+    );
 
     const bySymbol: Record<string, unknown> = {};
 
@@ -637,10 +706,11 @@ export class InsightsService {
 
       const requests = externalSymbols.map(async (symbol) => {
         const url = baseUrlHistorical;
+        const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
         try {
           const response = await axios.get(url, {
             params: {
-              symbol: this.mapSymbolForFmpRequest(symbol),
+              symbol: fmpSymbol,
               apikey: apiKey,
             },
           });
@@ -654,17 +724,17 @@ export class InsightsService {
             : data;
 
           return {
-            symbol,
+            clientKey: symbol,
             data: filtered,
           };
         } catch (error) {
-          return { symbol, data: [] };
+          return { clientKey: symbol, data: [] };
         }
       });
 
       const results = await Promise.all(requests);
       results.forEach((item) => {
-        bySymbol[item.symbol] = item.data;
+        bySymbol[item.clientKey] = item.data;
       });
     }
 
@@ -718,10 +788,17 @@ export class InsightsService {
         internalSymbols.forEach((sym) => {
           bySymbol[sym] = mappedData;
         });
+        // Canonical key so clients using 6887.HK always find data (request may differ by case)
+        if (internalSymbols.length > 0) {
+          bySymbol[INTERNAL_TICKER] = mappedData;
+        }
       } catch (error) {
         internalSymbols.forEach((sym) => {
           bySymbol[sym] = [];
         });
+        if (internalSymbols.length > 0) {
+          bySymbol[INTERNAL_TICKER] = [];
+        }
       }
     }
 
@@ -854,6 +931,11 @@ export class InsightsService {
       throw new BadRequestException('symbol query param is required');
     }
 
+    const details = await this.getStocksDetails(symbol);
+    const fmpSymbol = this.mapSymbolForFmpRequest(
+      details?.ticker?.trim() || symbol
+    );
+
     const apiKey = this.requireEnv('INTRADAY_1MIN_API');
     // Base URL for technical indicators
     const url = `https://financialmodelingprep.com/stable/technical-indicators/rsi`;
@@ -861,7 +943,7 @@ export class InsightsService {
     try {
       const response = await axios.get(url, {
         params: {
-          symbol,
+          symbol: fmpSymbol,
           timeframe,
           periodLength: period,
           apikey: apiKey,

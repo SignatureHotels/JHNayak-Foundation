@@ -9,7 +9,8 @@ export const useGlobalWatchlist = (
 ) => {
   const apiClient = useApiClient();
   return useQuery({
-    queryKey: ['global-watchlist', userId, country],
+    // `ispeer_false`: API returns only rows with ingest_db.stocks.is_peer = false.
+    queryKey: ['global-watchlist', 'ispeer_false', userId, country],
     queryFn: () => getGlobalWatchlist(apiClient, userId, country),
     enabled: (options?.enabled ?? true) && !!userId,
   });

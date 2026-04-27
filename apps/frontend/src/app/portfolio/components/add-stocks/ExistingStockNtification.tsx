@@ -12,9 +12,15 @@ import Icon from '@mdi/react';
 import { mdiClose, mdiCheckCircle, mdiInformationOutline } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
 
+/**
+ * Shown in the post-add success modal. The API does not expose a `marketName` field;
+ * for rows hydrated from `getPortfolioStocksDetails`, this is filled from
+ * `country_name_display` (then `country_name`), i.e. the same country tab label as in Market Stocks.
+ */
 export interface AddedStockSummary {
   ticker: string;
   companyName: string;
+  /** Display country: from portfolio row `country_name_display` / `country_name` when available; else user/market context (e.g. "Global"). */
   marketName: string;
   status: 'Added' | 'Ingesting';
 }
@@ -41,7 +47,15 @@ const SuccessSummaryModal = ({
 
   const uniqueMarkets = useMemo(() => {
     const markets = stocks.map((s) => s.marketName).filter(Boolean);
-    return Array.from(new Set(markets));
+    const uniq = Array.from(new Set(markets));
+    const nonGlobal = uniq.filter(
+      (m) =>
+        m !== 'Global' &&
+        m !== '—' &&
+        m.trim() !== ''
+    );
+    if (nonGlobal.length > 0) return nonGlobal;
+    return uniq;
   }, [stocks]);
 
   const hasIngestingStocks = useMemo(() => {
