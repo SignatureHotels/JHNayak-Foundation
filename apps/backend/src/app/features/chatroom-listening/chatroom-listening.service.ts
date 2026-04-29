@@ -136,139 +136,53 @@ export class ChatroomListeningService {
       throw new BadRequestException('Stock ID is required');
     }
 
-    // Default to 'CHATROOM', 'NEWS', and 'COMPANY_ANNOUNCEMENT' if no types specified
     let typesToFilter: string[] = ['CHATROOM', 'NEWS', 'COMPANY_ANNOUNCEMENT'];
-    if (alertTypes && Array.isArray(alertTypes) && alertTypes.length > 0) {
+    if (Array.isArray(alertTypes) && alertTypes.length > 0) {
       typesToFilter = alertTypes;
     }
 
-    console.log(`[ChatroomListening] Filtering alerts startDate: ${startDate}, endDate: ${endDate}, inputTypes: ${JSON.stringify(alertTypes)}, finalTypes: ${typesToFilter.join(', ')}`);
-
-    // We will build two separate queries and combined them with UNION ALL
-    const queries: any[] = [];
-
-    // --- 1. News Query (from vw_portfolio_stocks_market_news) ---
-    // Only if 'NEWS' is requested (Standard News)
-    if (typesToFilter.includes('NEWS')) {
-      const newsConditions = [sql`stock_id = ${stockId}`];
-
-      if (startDate) {
-        newsConditions.push(sql`published_date >= ${startDate}::timestamp`);
-      }
-      if (endDate) {
-        newsConditions.push(sql`published_date <= ${endDate}::timestamp`);
-      }
-
-      const newsWhere = sql.join(newsConditions, sql` AND `);
-
-      const newsQuery = sql`
-        SELECT * FROM (
-          SELECT DISTINCT ON (news_id)
-            portfolio_id,
-            news_id as alert_id,
-            stock_id,
-            stock_symbol,
-            'NEWS' as alert_type, -- Hardcoded as NEWS
-            headline as description, -- Map headline to description
-            source,
-            published_date as alert_date, -- Map published_date to alert_date
-            'Medium' as severity, -- Default
-            url,
-            'Active' as status, -- Default
-            created_at
-          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS)}
-          WHERE ${newsWhere}
-          ORDER BY news_id, published_date DESC
-        ) as sub_news
-      `;
-      queries.push(newsQuery);
+    const conditions = [sql`stock_id = ${stockId}`];
+    if (typesToFilter.length > 0) {
+      const normalizedTypes = typesToFilter.map((type) => type.toUpperCase());
+      const typeConditions = normalizedTypes.map(
+        (type) => sql`UPPER(alert_type) = ${type}`
+      );
+      conditions.push(sql`(${sql.join(typeConditions, sql` OR `)})`);
     }
-
-    // --- 2. Alerts Query (from vw_portfolio_stocks_market_alerts) ---
-    // Includes CHATROOM alerts, COMPANY_ANN, and Influencer News
-    const alertSourceTypes = typesToFilter.filter(t => t !== 'NEWS' || (t === 'NEWS' && typesToFilter.length === 1));
-    // Note: If user ONLY selected NEWS, we use the news query above. 
-    // If they selected ALL or specific types from market_alerts, we use this query.
-
-    const marketAlertsRequested = typesToFilter.some(t => t === 'CHATROOM' || t === 'COMPANY_ANNOUNCEMENT' || t === 'NEWS');
-
-    if (marketAlertsRequested) {
-      const alertsConditions = [sql`stock_id = ${stockId}`];
-
-      // Build OR condition for types
-      const typeOrConditions = [];
-      if (typesToFilter.includes('CHATROOM')) {
-        typeOrConditions.push(sql`alert_type = 'CHATROOM'`);
-      }
-      if (typesToFilter.includes('COMPANY_ANNOUNCEMENT')) {
-        typeOrConditions.push(sql`alert_type = 'COMPANY_ANNOUNCEMENT'`);
-      }
-      if (typesToFilter.includes('NEWS')) {
-        // Specifically for influencer news in the alerts table
-        typeOrConditions.push(sql`(alert_type = 'NEWS' AND description LIKE 'Top Influencer%')`);
-      }
-
-      if (typeOrConditions.length > 0) {
-        alertsConditions.push(sql`(${sql.join(typeOrConditions, sql` OR `)})`);
-      }
-
-      if (startDate) {
-        alertsConditions.push(sql`alert_date >= ${startDate}::timestamp`);
-      }
-      if (endDate) {
-        alertsConditions.push(sql`alert_date <= ${endDate}::timestamp`);
-      }
-
-      const alertsWhere = sql.join(alertsConditions, sql` AND `);
-
-      const alertsQuery = sql`
-        SELECT * FROM (
-          SELECT DISTINCT ON (alert_id)
-            portfolio_id,
-            alert_id,
-            stock_id,
-            stock_symbol,
-            alert_type,
-            description,
-            source,
-            alert_date,
-            severity,
-            url,
-            status,
-            created_at
-          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS)}
-          WHERE ${alertsWhere}
-          ORDER BY alert_id, alert_date DESC
-        ) as sub_alerts
-      `;
-      queries.push(alertsQuery);
+    if (startDate) {
+      conditions.push(sql`alert_date >= ${startDate}::timestamp`);
     }
-
-    if (queries.length === 0) {
-      return {
-        data: [],
-        total: 0,
-        page: 1,
-        limit: Number(limit),
-        hasNextPage: false,
-      };
+    if (endDate) {
+      conditions.push(sql`alert_date <= ${endDate}::timestamp`);
     }
+    const whereClause = sql.join(conditions, sql` AND `);
 
-    // Combine queries with UNION ALL
-    const combinedQuery = queries.length > 1
-      ? sql`(${queries[0]}) UNION ALL (${queries[1]})`
-      : queries[0];
-
-    // Final Query with Order, Limit, Offset
     const finalQuery = sql`
-      SELECT * FROM (${combinedQuery}) as combined_results
+      SELECT * FROM (
+        SELECT DISTINCT ON (alert_id)
+          alert_id,
+          stock_id,
+          stock_symbol,
+          alert_type,
+          description,
+          source,
+          alert_date,
+          severity,
+          url,
+          status,
+          created_at
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS)}
+        WHERE ${whereClause}
+        ORDER BY alert_id, alert_date DESC
+      ) AS sub
       ORDER BY alert_date DESC, created_at DESC
       LIMIT ${limit} OFFSET ${offset}
     `;
 
-    // Count Query
     const countQuery = sql`
-      SELECT COUNT(*) as count FROM (${combinedQuery}) as combined_results
+      SELECT COUNT(DISTINCT alert_id) as count
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS)}
+      WHERE ${whereClause}
     `;
 
     const [rows, countResult] = await Promise.all([

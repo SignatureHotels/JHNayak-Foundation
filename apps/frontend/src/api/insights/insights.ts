@@ -16,6 +16,7 @@ import {
   PaginatedResponse,
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
+  StocksMarketAlerts,
 } from '@ef-workspace/shared-utility';
 
 export const getStocksIndicators = async (
@@ -252,6 +253,42 @@ export const getStocksNews = async (
   >(`/insights/news/${stockId}`, {
     params: { limit, offset },
   });
+  return response.data;
+};
+
+export const getStocksMarketAlerts = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  limit?: number,
+  offset?: number,
+  filters?: {
+    alertType?: string;
+    startDate?: string;
+    endDate?: string;
+    excludeAlertTypes?: string[];
+  }
+): Promise<PaginatedResponse<StocksMarketAlerts>> => {
+  const params: {
+    limit?: number;
+    offset?: number;
+    alertType?: string;
+    startDate?: string;
+    endDate?: string;
+    excludeAlertTypes?: string;
+  } = { limit, offset };
+  if (filters?.alertType) params.alertType = filters.alertType;
+  if (filters?.startDate) params.startDate = filters.startDate;
+  if (filters?.endDate) params.endDate = filters.endDate;
+  if (filters?.excludeAlertTypes && filters.excludeAlertTypes.length > 0) {
+    params.excludeAlertTypes = filters.excludeAlertTypes.join(',');
+  }
+
+  const response = await apiClient.get<PaginatedResponse<StocksMarketAlerts>>(
+    `/insights/stocks-market-alerts/${stockId}`,
+    {
+      params,
+    }
+  );
   return response.data;
 };
 

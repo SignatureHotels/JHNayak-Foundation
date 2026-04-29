@@ -63,17 +63,44 @@ export const useUserAlerts = (
 
 export const useUserUpcomingEarnings = (
   country?: string,
+  limit = 100,
   shouldFetchWhenInView = false,
   options?: { enabled?: boolean }
 ) => {
   return useApiQuery<PortfolioStocksUpcomingEarnings[]>(
-    ['user', 'upcoming-earnings', country],
-    (apiClient) => getUserUpcomingEarnings(apiClient, country),
+    ['user', 'upcoming-earnings', country, limit],
+    (apiClient) => getUserUpcomingEarnings(apiClient, country, limit, 0),
     shouldFetchWhenInView,
     {
       enabled: options?.enabled !== undefined ? options.enabled : true,
     }
   );
+};
+
+export const useUserUpcomingEarningsInfinite = (
+  country?: string,
+  limit = 10,
+  shouldFetchWhenInView = false,
+  options?: { enabled?: boolean }
+) => {
+  return useApiInfiniteQuery<PortfolioStocksUpcomingEarnings[]>({
+    queryKey: ['user', 'upcoming-earnings', 'infinite', country, limit],
+    queryFn: (apiClient, pageParam) => {
+      return getUserUpcomingEarnings(apiClient, country, limit, pageParam);
+    },
+    options: {
+      shouldFetchWhenInView,
+      enabled: options?.enabled !== undefined ? options.enabled : true,
+      initialPageParam: 0,
+      getNextPageParam: (
+        lastPage: PortfolioStocksUpcomingEarnings[],
+        allPages: PortfolioStocksUpcomingEarnings[][]
+      ) => {
+        if (!Array.isArray(lastPage) || lastPage.length < limit) return undefined;
+        return allPages.length * limit;
+      },
+    },
+  });
 };
 
 export const useUserSectorWiseAllocation = (

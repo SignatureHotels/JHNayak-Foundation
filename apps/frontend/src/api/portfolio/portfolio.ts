@@ -300,11 +300,13 @@ export const getUserAlerts = async (
 
 export const getUserUpcomingEarnings = async (
   apiClient: AxiosInstance,
-  country?: string
+  country?: string,
+  limit?: number,
+  offset?: number
 ): Promise<PortfolioStocksUpcomingEarnings[]> => {
   const response = await apiClient.get<PortfolioStocksUpcomingEarnings[]>(
     '/portfolio/user-upcoming-earnings',
-    { params: { country } }
+    { params: { country, limit, offset } }
   );
   return response.data;
 };

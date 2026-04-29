@@ -207,9 +207,16 @@ export class PortfolioController {
   @LogMethod()
   async getUserPortfolioUpcomingEarnings(
     @Request() req: any,
-    @Query('country') country?: string
+    @Query('country') country?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
-    return this.portfolioService.getUserPortfolioUpcomingEarnings(req.user.sub, country);
+    return this.portfolioService.getUserPortfolioUpcomingEarnings(
+      req.user.sub,
+      country,
+      limit,
+      offset
+    );
   }
 
   @Get('user-sector-wise-allocation')

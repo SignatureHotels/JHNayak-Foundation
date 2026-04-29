@@ -20,6 +20,11 @@ const EditableQuantityCell = (
   const updateMutation = useUpdatePortfolioStockQuantity();
   const { data: userProfile } = useProfile();
   const { data: portfolios = [] } = useUserPortfolios(userProfile?.user_id || 0);
+  const gridContext = params.context || params.api?.getGridOption('context');
+  const resolvedPortfolioId =
+    params.data?.portfolio_id && params.data.portfolio_id > 0
+      ? params.data.portfolio_id
+      : Number(gridContext?.activePortfolioId || 0);
 
   // Focus input when entering edit mode
   useEffect(() => {
@@ -35,7 +40,7 @@ const EditableQuantityCell = (
       return;
     }
 
-    if (!params.data?.portfolio_id || !params.data?.stock_id) {
+    if (!resolvedPortfolioId || !params.data?.stock_id) {
       return;
     }
     setIsEditing(true);
@@ -64,7 +69,7 @@ const EditableQuantityCell = (
   };
 
   const handleSave = () => {
-    if (!params.data?.portfolio_id || !params.data?.stock_id) {
+    if (!resolvedPortfolioId || !params.data?.stock_id) {
       setIsEditing(false);
       return;
     }
@@ -88,15 +93,13 @@ const EditableQuantityCell = (
     // Call the mutation using portfolio_id + stock_id as composite key
     updateMutation.mutate(
       {
-        portfolioId: params.data.portfolio_id,
+        portfolioId: resolvedPortfolioId,
         stockId: params.data.stock_id,
         updateRequest: { quantity: newQuantity },
       },
       {
         onSuccess: () => {
           setIsEditing(false);
-          const gridContext =
-            params.context || params.api?.getGridOption('context');
           queueMicrotask(() => {
             gridContext?.refreshGrid?.();
           });

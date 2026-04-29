@@ -4,7 +4,8 @@ import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
 import { EventCard } from './';
 import { useEventsStyles } from './Events.styles';
-import { useStockNews } from '../../../../api-hooks/insights/useStockNews';
+import { useStockAlerts } from '../../../../api-hooks/insights/useStockAlerts';
+import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
 import { EventData } from '../../utils/types';
 import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -19,14 +20,50 @@ interface EventsProps {
 
 const Events = ({ stockId, globalTimeframe }: EventsProps) => {
   const styles = useEventsStyles();
+  const { startDate, endDate } = useMemo(() => {
+    const today = startOfDay(new Date());
+    if (globalTimeframe === 'today') {
+      return { startDate: today.toISOString(), endDate: new Date().toISOString() };
+    }
+    const days =
+      globalTimeframe === '1w'
+        ? 7
+        : globalTimeframe === '1m'
+          ? 30
+          : globalTimeframe === '2m'
+            ? 60
+            : globalTimeframe === '6m'
+              ? 180
+              : globalTimeframe === '1y'
+                ? 365
+                : globalTimeframe === '5y'
+                  ? 1825
+                  : globalTimeframe === '10y'
+                    ? 3650
+                    : null;
+    if (!days) return { startDate: undefined, endDate: undefined };
+    return {
+      startDate: subDays(today, days).toISOString(),
+      endDate: new Date().toISOString(),
+    };
+  }, [globalTimeframe]);
 
   const {
-    data: news = [],
+    data: newsAlerts = [],
     isLoading,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useStockNews(stockId);
+  } = useStockAlerts(stockId, 100, true, {
+    alertType: 'NEWS',
+    startDate,
+    endDate,
+  });
+
+  const {
+    data: stockEvents = [],
+    isLoading: isEventsLoading,
+  } = useStocksEvents(stockId, true);
 
   // Calculate cutoff date first
   const cutoff = useMemo(() => {
@@ -43,33 +80,58 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
   }, [globalTimeframe]);
 
   const filteredNews: EventData[] = useMemo(() => {
-    const seenIds = new Set<number>();
-
-    return news
+    const seenNewsIds = new Set<number>();
+    const mappedNews = newsAlerts
       .filter((item) => {
-        if (!item.news_id || seenIds.has(item.news_id)) return false;
-        seenIds.add(item.news_id);
+        if (!item.alert_id || seenNewsIds.has(item.alert_id)) return false;
+        seenNewsIds.add(item.alert_id);
         return true;
       })
       .map((item) => {
-        const dt = item.published_date ? new Date(item.published_date) : null;
+        const dt = item.alert_date ? new Date(item.alert_date) : null;
         const dateString =
           dt && !isNaN(dt.getTime())
             ? dt.toISOString()
-            : item.published_date || '';
+            : item.alert_date || '';
         const timeString =
           dt && !isNaN(dt.getTime())
             ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : '';
         return {
-          id: String(item.news_id ?? Math.random()),
+          id: `news-${String(item.alert_id ?? Math.random())}`,
           source: item.source || 'News',
-          headline: item.headline || '',
+          headline: item.description || '',
           date: dateString,
           time: timeString,
           url: item.url,
         };
+      });
+
+    const seenEventIds = new Set<number>();
+    const mappedEvents = stockEvents
+      .filter((event) => {
+        if (!event.event_id || seenEventIds.has(event.event_id)) return false;
+        seenEventIds.add(event.event_id);
+        return true;
       })
+      .map((event) => {
+        const dt = event.event_time ? new Date(event.event_time) : null;
+        const dateString =
+          dt && !isNaN(dt.getTime()) ? dt.toISOString() : event.event_time || '';
+        const timeString =
+          dt && !isNaN(dt.getTime())
+            ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : '';
+        return {
+          id: `event-${String(event.event_id)}`,
+          source: event.event_source || 'Event',
+          headline: event.event_description || '',
+          date: dateString,
+          time: timeString,
+        };
+      });
+
+    return [...mappedNews, ...mappedEvents]
       .filter((item) => {
         if (!cutoff) return true;
         if (!item.date) return false;
@@ -80,7 +142,7 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
         const dateB = b.date ? new Date(b.date).getTime() : 0;
         return dateB - dateA;
       });
-  }, [news, cutoff]);
+  }, [newsAlerts, stockEvents, cutoff]);
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -99,11 +161,14 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
     const distanceFromBottom =
       target.scrollHeight - target.scrollTop - target.clientHeight;
 
-    let shouldFetchMore = hasNextPage && !isFetchingNextPage && !scrollFetchTriggeredRef.current;
+    let shouldFetchMore =
+      hasNextPage && !isFetchingNextPage && !scrollFetchTriggeredRef.current;
 
     // Strict cutoff check
-    if (news.length > 0 && cutoff) {
-      const lastRawDate = news[news.length - 1].published_date ? new Date(news[news.length - 1].published_date!) : null;
+    if (newsAlerts.length > 0 && cutoff) {
+      const lastRawDate = newsAlerts[newsAlerts.length - 1].alert_date
+        ? new Date(newsAlerts[newsAlerts.length - 1].alert_date!)
+        : null;
       // If cutoff is AFTER lastRawDate (meaning lastRawDate is older than cutoff)
       if (lastRawDate && isAfter(cutoff, lastRawDate)) {
         shouldFetchMore = false;
@@ -140,7 +205,9 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
             }}
             onScroll={handleScroll}
           >
-            {isLoading && <Box sx={styles.statusText}>Loading...</Box>}
+            {(isLoading || isEventsLoading) && (
+              <Box sx={styles.statusText}>Loading...</Box>
+            )}
             {!isLoading && filteredNews.length === 0 && (
               <Box sx={styles.statusText}>No events or news available</Box>
             )}
@@ -158,8 +225,10 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
                   const event = filteredNews[virtualRow.index];
                   // Hide loader if we passed cutoff
                   let showLoader = hasNextPage && isFetchingNextPage;
-                  if (news.length > 0 && cutoff) {
-                    const lastRawDate = news[news.length - 1].published_date ? new Date(news[news.length - 1].published_date!) : null;
+                  if (newsAlerts.length > 0 && cutoff) {
+                    const lastRawDate = newsAlerts[newsAlerts.length - 1].alert_date
+                      ? new Date(newsAlerts[newsAlerts.length - 1].alert_date!)
+                      : null;
                     if (lastRawDate && isAfter(cutoff, lastRawDate)) {
                       showLoader = false;
                     }

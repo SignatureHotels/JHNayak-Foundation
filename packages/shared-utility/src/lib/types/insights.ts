@@ -448,6 +448,51 @@ export const StocksEventsSchema = {
 
 export type StocksEvents = FromSchema<typeof StocksEventsSchema>;
 
+/**
+ * Aligned with semantic `vw_stocks_market_alerts`.
+ */
+export const StocksMarketAlertsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    alert_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    stock_symbol: {
+      type: 'string',
+    },
+    alert_type: {
+      type: 'string',
+    },
+    description: {
+      type: 'string',
+    },
+    source: {
+      type: 'string',
+    },
+    alert_date: {
+      type: 'string',
+    },
+    severity: {
+      type: 'string',
+    },
+    url: {
+      type: 'string',
+    },
+    status: {
+      type: 'string',
+    },
+    created_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type StocksMarketAlerts = FromSchema<typeof StocksMarketAlertsSchema>;
+
 export const StocksPriceVolatilitySchema = {
   type: 'object',
   additionalProperties: false,

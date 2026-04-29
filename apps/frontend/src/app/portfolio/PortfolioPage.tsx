@@ -330,6 +330,30 @@ const PortfolioPage = () => {
     return activePortfolioId ?? 0;
   }, [viewMode, portfoliosLoading, selectedPortfolioId, activePortfolioId]);
 
+  // Market cards that are portfolio-backed (sector allocation/value trend)
+  // should use a real user portfolio instead of 0.
+  const marketBackedPortfolioId = useMemo(() => {
+    if (viewMode !== 'market') {
+      return dataPortfolioId || 0;
+    }
+    if (selectedPortfolioId != null && Number(selectedPortfolioId) > 0) {
+      return Number(selectedPortfolioId);
+    }
+    if (activePortfolioId != null && Number(activePortfolioId) > 0) {
+      return Number(activePortfolioId);
+    }
+    if (defaultPortfolioId != null && Number(defaultPortfolioId) > 0) {
+      return Number(defaultPortfolioId);
+    }
+    return 0;
+  }, [
+    viewMode,
+    dataPortfolioId,
+    selectedPortfolioId,
+    activePortfolioId,
+    defaultPortfolioId,
+  ]);
+
   const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
 
   const availableCountries = useMemo(() => {
@@ -526,7 +550,10 @@ const PortfolioPage = () => {
     [queryClient]
   );
 
-  if (profileLoading || (profile && portfoliosLoading)) {
+  if (
+    profileLoading ||
+    (viewMode === 'portfolio' && profile && portfoliosLoading)
+  ) {
     return (
       <MuiBox
         sx={{
@@ -598,7 +625,7 @@ const PortfolioPage = () => {
       <StocksGrid
         viewMode={viewMode}
         selectedCountry={activeCountry}
-        activePortfolioId={dataPortfolioId || 0}
+        activePortfolioId={marketBackedPortfolioId}
         data={undefined}
         title={
           viewMode === 'market'
@@ -651,7 +678,7 @@ const PortfolioPage = () => {
           <Suspense fallback={<LoadingFallbackComponents />}>
             <SectorAllocation
               viewMode={viewMode}
-              portfolioId={dataPortfolioId || 0}
+              portfolioId={marketBackedPortfolioId}
               activeCountry={activeCountry}
             />
           </Suspense>
@@ -660,7 +687,7 @@ const PortfolioPage = () => {
           <Suspense fallback={<LoadingFallbackComponents />}>
             <PortfolioValue
               viewMode={viewMode}
-              portfolioId={dataPortfolioId || 0}
+              portfolioId={marketBackedPortfolioId}
               activeCountry={activeCountry}
             />
           </Suspense>

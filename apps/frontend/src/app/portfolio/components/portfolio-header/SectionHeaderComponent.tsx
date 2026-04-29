@@ -4,7 +4,6 @@ import { IngestionTriggerResponse } from '@ef-workspace/shared-utility';
 import Icon from '@mdi/react';
 import { mdiViewListOutline } from '@mdi/js';
 import { ComponentIcons } from '../../utils/constants';
-import { CurrencyDropdown } from '../currency-dropdown';
 import { LastTimeIndicator } from '../lasttime-indicator';
 import { useSectionHeaderComponentStyles } from './SectionHeaderComponent.styles';
 
@@ -76,7 +75,7 @@ const SectionHeaderComponent = ({
         >
           New Portfolio
         </Button>
-        <CurrencyDropdown />
+        {/* Currency selector hidden for now as requested */}
       </Stack>
       {modalOpen && (
         <NewPortfolioModal

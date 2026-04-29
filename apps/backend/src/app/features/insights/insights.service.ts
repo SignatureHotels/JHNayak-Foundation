@@ -20,6 +20,7 @@ import {
   PaginatedResponse,
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
+  StocksMarketAlerts,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -36,9 +37,30 @@ export class InsightsService {
    * trying to connect" and TLSSocket MaxListeners warnings. FMP is also more stable with bounded fan-out.
    */
   private static readonly INTRADAY_SYMBOL_CONCURRENCY = 4;
+  private static readonly HISTORICAL_SYMBOL_CONCURRENCY = 4;
+  private static readonly SYMBOL_RESOLVE_CACHE_TTL_MS = 5 * 60 * 1000;
+  private readonly symbolResolveCache = new Map<
+    string,
+    { fmpSymbol: string; expiresAt: number }
+  >();
 
   constructor(private readonly queryEngine: QueryEngine) {
     this.baseUrl = process.env.FMP_BASE_URL || '';
+  }
+
+  private async mapInBatches<TInput, TOutput>(
+    items: TInput[],
+    batchSize: number,
+    mapper: (item: TInput) => Promise<TOutput>
+  ): Promise<TOutput[]> {
+    const safeBatchSize = Math.max(1, batchSize);
+    const out: TOutput[] = [];
+    for (let i = 0; i < items.length; i += safeBatchSize) {
+      const chunk = items.slice(i, i + safeBatchSize);
+      const part = await Promise.all(chunk.map((item) => mapper(item)));
+      out.push(...part);
+    }
+    return out;
   }
 
   private requireEnv(name: string): string {
@@ -465,12 +487,24 @@ export class InsightsService {
   private async resolveFmpListSymbolAndKey(requested: string): Promise<{
     fmpSymbol: string;
   }> {
-    const details = await this.getStocksDetails(requested);
-    if (details?.ticker?.trim()) {
-      const fmpSymbol = this.mapSymbolForFmpRequest(details.ticker.trim());
-      return { fmpSymbol };
+    const key = requested.trim().toUpperCase();
+    const cached = this.symbolResolveCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { fmpSymbol: cached.fmpSymbol };
     }
-    const fmpSymbol = this.mapSymbolForFmpRequest(requested);
+
+    const details = await this.getStocksDetails(requested);
+    let fmpSymbol: string;
+    if (details?.ticker?.trim()) {
+      fmpSymbol = this.mapSymbolForFmpRequest(details.ticker.trim());
+    } else {
+      fmpSymbol = this.mapSymbolForFmpRequest(requested);
+    }
+
+    this.symbolResolveCache.set(key, {
+      fmpSymbol,
+      expiresAt: Date.now() + InsightsService.SYMBOL_RESOLVE_CACHE_TTL_MS,
+    });
     return { fmpSymbol };
   }
 
@@ -545,23 +579,18 @@ export class InsightsService {
     const now = new Date();
     const twoDaysAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
-    const batchSize = InsightsService.INTRADAY_SYMBOL_CONCURRENCY;
-    const results: { clientKey: string; data: unknown[] }[] = [];
-    for (let i = 0; i < symbols.length; i += batchSize) {
-      const chunk = symbols.slice(i, i + batchSize);
-      const part = await Promise.all(
-        chunk.map((symbol) =>
-          this.fetchIntradayOneMinForSymbol(
-            symbol,
-            baseUrl1Min,
-            INTERNAL_TICKER,
-            twoDaysAgo,
-            now
-          )
+    const results = await this.mapInBatches(
+      symbols,
+      InsightsService.INTRADAY_SYMBOL_CONCURRENCY,
+      (symbol) =>
+        this.fetchIntradayOneMinForSymbol(
+          symbol,
+          baseUrl1Min,
+          INTERNAL_TICKER,
+          twoDaysAgo,
+          now
         )
-      );
-      results.push(...part);
-    }
+    );
     const merged = results.reduce(
       (acc, curr) => ({ ...acc, [curr.clientKey]: curr.data }),
       {} as Record<string, unknown[]>
@@ -718,7 +747,7 @@ export class InsightsService {
           ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
           : null;
 
-      const requests = externalSymbols.map(async (symbol) => {
+      const fetchOneHistorical = async (symbol: string) => {
         const url = baseUrlHistorical;
         const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
         try {
@@ -744,9 +773,13 @@ export class InsightsService {
         } catch (error) {
           return { clientKey: symbol, data: [] };
         }
-      });
+      };
 
-      const results = await Promise.all(requests);
+      const results = await this.mapInBatches(
+        externalSymbols,
+        InsightsService.HISTORICAL_SYMBOL_CONCURRENCY,
+        fetchOneHistorical
+      );
       results.forEach((item) => {
         bySymbol[item.clientKey] = item.data;
       });
@@ -915,6 +948,74 @@ export class InsightsService {
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
       )} 
         WHERE stock_id = ${stockId}
+      `,
+    ]);
+
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    return {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
+  }
+
+  async getStocksMarketAlerts(
+    stockId: number,
+    limit = 250,
+    offset = 0,
+    alertTypes?: string[],
+    startDate?: string,
+    endDate?: string,
+    excludeAlertTypes?: string[]
+  ): Promise<PaginatedResponse<StocksMarketAlerts>> {
+    this.checkStockId(stockId);
+
+    const conditions = [sql`stock_id = ${stockId}`];
+    if (Array.isArray(alertTypes) && alertTypes.length > 0) {
+      const normalizedTypes = alertTypes.map((type) => type.toUpperCase());
+      const typeConditions = normalizedTypes.map(
+        (type) => sql`UPPER(alert_type) = ${type}`
+      );
+      conditions.push(sql`(${sql.join(typeConditions, sql` OR `)})`);
+    }
+    if (Array.isArray(excludeAlertTypes) && excludeAlertTypes.length > 0) {
+      const normalizedExcludes = excludeAlertTypes.map((type) =>
+        type.toUpperCase()
+      );
+      const excludeConditions = normalizedExcludes.map(
+        (type) => sql`UPPER(alert_type) <> ${type}`
+      );
+      conditions.push(sql`(${sql.join(excludeConditions, sql` AND `)})`);
+    }
+    if (startDate) {
+      conditions.push(sql`alert_date >= ${startDate}::timestamp`);
+    }
+    if (endDate) {
+      conditions.push(sql`alert_date <= ${endDate}::timestamp`);
+    }
+    const whereClause = sql.join(conditions, sql` AND `);
+
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<StocksMarketAlerts>`
+        SELECT * FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
+      )}
+        WHERE ${whereClause}
+        ORDER BY alert_date DESC, created_at DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(*) as count FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
+      )}
+        WHERE ${whereClause}
       `,
     ]);
 

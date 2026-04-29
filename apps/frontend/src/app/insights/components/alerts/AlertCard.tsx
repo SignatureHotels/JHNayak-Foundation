@@ -1,12 +1,12 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
-import { PortfolioStocksMarketAlerts } from '@ef-workspace/shared-utility';
+import { StocksMarketAlerts } from '@ef-workspace/shared-utility';
 import { themeColors } from '../../../../theme/palette';
 import { formatShortDate } from '../../../../utils';
 import { useAlertCardStyles } from './Alerts.styles';
 
 interface AlertCardProps {
-  alert: PortfolioStocksMarketAlerts;
+  alert: StocksMarketAlerts;
 }
 
 // Map severity to priority and get color

@@ -16,6 +16,7 @@ import {
   PaginatedResponse,
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
+  StocksMarketAlerts,
 } from '@ef-workspace/shared-utility';
 
 @Controller('insights')
@@ -155,6 +156,34 @@ export class InsightsController {
     @Query('offset') offset?: number
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
     return this.insightsService.getStocksNews(stockId, limit, offset);
+  }
+
+  @Get('stocks-market-alerts/:stockId')
+  async getStocksMarketAlerts(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+    @Query('alertType') alertType?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('excludeAlertTypes') excludeAlertTypes?: string
+  ): Promise<PaginatedResponse<StocksMarketAlerts>> {
+    const types = alertType ? [alertType] : undefined;
+    const excludedTypes = excludeAlertTypes
+      ? excludeAlertTypes
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : undefined;
+    return this.insightsService.getStocksMarketAlerts(
+      stockId,
+      limit,
+      offset,
+      types,
+      startDate,
+      endDate,
+      excludedTypes
+    );
   }
 
   @Get('technical-indicator/rsi')

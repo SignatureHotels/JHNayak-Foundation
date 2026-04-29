@@ -18,6 +18,7 @@ import {
   getInstrumentPriceVolatility,
   getStocksAlerts,
   getStocksNews,
+  getStocksMarketAlerts,
   getTechnicalIndicatorRSI,
 } from './insights';
 import {
@@ -124,6 +125,21 @@ export const insightsQueries = {
     queryKey: INSIGHTS_QUERY_KEYS.STOCKS_NEWS(stockId, limit, offset),
     queryFn: (apiClient: AxiosInstance) =>
       getStocksNews(apiClient, stockId, limit, offset),
+  }),
+  stocksMarketAlerts: (
+    stockId: number,
+    limit?: number,
+    offset?: number,
+    filters?: {
+      alertType?: string;
+      startDate?: string;
+      endDate?: string;
+      excludeAlertTypes?: string[];
+    }
+  ) => ({
+    queryKey: ['insights', 'stocks-market-alerts', stockId, limit, offset, filters],
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksMarketAlerts(apiClient, stockId, limit, offset, filters),
   }),
   technicalIndicatorRSI: (symbol: string, timeframe?: string, period?: number) => ({
     queryKey: INSIGHTS_QUERY_KEYS.TECHNICAL_INDICATOR_RSI(symbol, timeframe, period),

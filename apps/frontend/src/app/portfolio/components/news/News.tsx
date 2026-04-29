@@ -20,8 +20,8 @@ interface NewsProps {
 const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps) => {
   const styles = useNewsStyles();
   
-  const portfolioNewsQuery = usePortfolioNews(portfolioId, 20, true);
-  const userNewsQuery = useUserNews(activeCountry, 20, true);
+  const portfolioNewsQuery = usePortfolioNews(portfolioId, 10, true);
+  const userNewsQuery = useUserNews(activeCountry, 10, true);
 
   const {
     data,

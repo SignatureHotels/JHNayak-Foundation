@@ -11,7 +11,7 @@ const ReportSummary = () => {
   const styles = useReportSummaryStyles();
   const [searchParams] = useSearchParams();
   const reportId = searchParams.get('reportId');
-  const { ticker, providerTicker } = useStockFromTicker();
+  const { ticker, providerTicker, stockData: stockDetails } = useStockFromTicker();
   const effectiveTicker = providerTicker || ticker;
 
   // Get report details to find the file_url
