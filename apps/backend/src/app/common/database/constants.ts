@@ -74,6 +74,7 @@ export const VIEW_NAMES = {
     VW_STOCKS_INSIGHTS_AI_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_insights_ai_summary`,
     VW_STOCKS_DETAILS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_details`,
     VW_STOCKS_EVENTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_events`,
+    VW_STOCKS_MARKET_ALERTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_market_alerts`,
     MV_STOCKS_PRICE_VOLATILITY: `${SCHEMA_NAMES.SEMANTIC_DB}.mv_stocks_price_volatility`,
     MV_INSTRUMENT_PRICE_VOLATILITY: `${SCHEMA_NAMES.SEMANTIC_DB}.mv_instrument_price_volatility`,
     VW_STOCKS_COMPANY_TRANSCRIPTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_transcripts`,

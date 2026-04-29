@@ -23,40 +23,47 @@ interface PortfolioCardFlexProps {
   isLoading?: boolean;
 }
 
-const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: propLoading }: PortfolioCardFlexProps) => {
+const PortfolioCardFlex = ({
+  viewMode,
+  portfolioId,
+  countryName,
+  isLoading: propLoading,
+}: PortfolioCardFlexProps) => {
   const styles = usePortfolioCardFlexStyles();
 
   const {
     data: portfolioSummaryData,
-    isLoading: isPortfolioLoading,
+    isPending: isPortfolioPending,
     error: portfolioError,
   } = usePortfolioSummary(portfolioId, {
-    enabled: viewMode === 'portfolio',
-    staleTime: 2000,
+    enabled: viewMode === 'portfolio' && portfolioId > 0,
+    staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
 
   const {
     data: marketSummaryData,
-    isLoading: isMarketLoading,
+    isPending: isMarketPending,
     error: marketError,
   } = useMarketSummary(countryName || '', {
     enabled: viewMode === 'market',
-    staleTime: 2000,
+    staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
 
-  const isLoading = propLoading || (viewMode === 'portfolio' ? isPortfolioLoading : isMarketLoading);
+  // Full-size spinner: first load with no data, or list-level prop wait (not when showing placeholder)
+  const isLoading =
+    propLoading ||
+    (viewMode === 'portfolio'
+      ? isPortfolioPending && !portfolioSummaryData
+      : isMarketPending && !marketSummaryData);
   const error = viewMode === 'portfolio' ? portfolioError : marketError;
-  const activeData = viewMode === 'portfolio' ? portfolioSummaryData : marketSummaryData;
+  const activeData =
+    viewMode === 'portfolio' ? portfolioSummaryData : marketSummaryData;
 
   // Get the first summary item using API data directly
   const summary = useMemo<PortfolioSummary | MarketSummary | null>(() => {
-    if (
-      !activeData ||
-      !Array.isArray(activeData) ||
-      activeData.length === 0
-    ) {
+    if (!activeData || !Array.isArray(activeData) || activeData.length === 0) {
       return null;
     }
     return activeData[0];
@@ -91,16 +98,16 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: prop
       ? summary.sentiment_index > 0.5
         ? 'positive'
         : summary.sentiment_index < -0.5
-          ? 'negative'
-          : 'neutral'
+        ? 'negative'
+        : 'neutral'
       : 'neutral';
   const sentimentLabel =
     summary?.sentiment_index !== undefined
       ? summary.sentiment_index > 0.5
         ? 'Positive'
         : summary.sentiment_index < -0.5
-          ? 'Negative'
-          : 'Neutral'
+        ? 'Negative'
+        : 'Neutral'
       : 'Neutral';
 
   const holdings = formatNumber(summary?.holdings, 0);
@@ -125,7 +132,15 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: prop
   // Show loading state
   if (isLoading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%', minHeight: '150px' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          width: '100%',
+          minHeight: '150px',
+        }}
+      >
         <CircularProgress sx={{ color: themeColors.lightBlue }} />
       </Box>
     );
@@ -163,8 +178,8 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: prop
                   dailyProfitLossVariant === 'positive'
                     ? 'greenText'
                     : dailyProfitLossVariant === 'negative'
-                      ? 'redText'
-                      : 'whiteText'
+                    ? 'redText'
+                    : 'whiteText'
                 }
               >
                 {dailyProfitLossPercentage}
@@ -174,16 +189,16 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: prop
                   dailyProfitLossVariant === 'positive'
                     ? mdiTrendingUp
                     : dailyProfitLossVariant === 'negative'
-                      ? mdiTrendingDown
-                      : mdiTrendingUp
+                    ? mdiTrendingDown
+                    : mdiTrendingUp
                 }
                 size={1}
                 color={
                   dailyProfitLossVariant === 'positive'
                     ? themeColors.green
                     : dailyProfitLossVariant === 'negative'
-                      ? themeColors.red
-                      : themeColors.white
+                    ? themeColors.red
+                    : themeColors.white
                 }
               />
             </Stack>
@@ -210,7 +225,7 @@ const PortfolioCardFlex = ({ viewMode, portfolioId, countryName, isLoading: prop
         <PortfolioCard
           title={holdings}
           titleSubtext={`${sectorCount}+ Sector`}
-          content={viewMode === 'market' ? 'Market Stocks' : 'Holdings'}
+          content="Holdings"
         />
       </Grid>
     </Grid>

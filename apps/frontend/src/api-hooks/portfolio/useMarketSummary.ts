@@ -12,6 +12,8 @@ export const useMarketSummary = (countryName: string, options?: ApiQueryOptions<
     {
       ...options,
       enabled: (options?.enabled !== undefined ? options.enabled : true) && !!countryName,
+      /** Avoid refetch churn; market summary is server-cached too. */
+      staleTime: options?.staleTime ?? 30_000,
     }
   );
 };

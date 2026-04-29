@@ -217,12 +217,16 @@ const CellRenderer = ({
   const { mutate: updateAction } = useUpdatePortfolioStockAction();
   const { isAdmin: contextIsAdmin } = api?.getGridOption('context') || {};
   const effectiveIsAdmin = isAdmin ?? contextIsAdmin;
+  const isPlaceholderRow = !data || !data.stock_id;
 
   if (cellType === 'action') {
     // console.log('CellRenderer Action Debug:', { effectiveIsAdmin, isAdmin, contextIsAdmin, ticker: data?.ticker });
   }
 
   if (cellType === 'checkbox') {
+    if (isPlaceholderRow) {
+      return null;
+    }
     const handleClick = () => {
       if (node) {
         node.setSelected(!isSelected);
@@ -242,6 +246,9 @@ const CellRenderer = ({
   }
 
   if (cellType === 'price') {
+    if (isPlaceholderRow) {
+      return <Box sx={priceStyles.root} />;
+    }
     // Value is a percentage (e.g. 3.94 => 3.94%). May come from DB or from grid context
     // `gridLiveDayPctByTicker` (FMP-backed, same as Insights / global search) when present.
     // Ensure priceValue is a valid number
@@ -276,6 +283,9 @@ const CellRenderer = ({
   }
 
   if (cellType === 'sentiment') {
+    if (isPlaceholderRow) {
+      return <Box sx={sentimentStyles.root} />;
+    }
     const formattedValue = formatAmount(sentimentValue, 2);
     const displayValue =
       sentimentValue >= 0 ? `+${formattedValue}` : formattedValue;
@@ -296,6 +306,9 @@ const CellRenderer = ({
   }
 
   if (cellType === 'flag') {
+    if (isPlaceholderRow) {
+      return <Box sx={flagStyles.root} />;
+    }
     // Current displayed flag
     const flagValue = displayValueForProcessing as string;
 
@@ -372,6 +385,9 @@ const CellRenderer = ({
   }
 
   if (cellType === 'volume') {
+    if (isPlaceholderRow) {
+      return <Box sx={volumeStyles.root} />;
+    }
     return (
       <Box sx={volumeStyles.root}>
         <Typography variant="body1" sx={volumeStyles.text}>
@@ -383,6 +399,9 @@ const CellRenderer = ({
   }
 
   if (cellType === 'priority') {
+    if (isPlaceholderRow) {
+      return null;
+    }
     const priority = data?.priority ?? 0;
     const isGlobal = viewMode === 'market';
 
@@ -497,6 +516,9 @@ const CellRenderer = ({
   }
 
   if (cellType === 'action') {
+    if (isPlaceholderRow) {
+      return null;
+    }
     const isGlobal = viewMode === 'market';
 
     /* Bookmark toggle — temporarily disabled

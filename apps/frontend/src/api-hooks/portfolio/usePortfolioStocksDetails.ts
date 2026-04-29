@@ -54,9 +54,7 @@ export const useUserStocksDetails = (
         country,
         undefined,
         limit,
-        pageParam as number,
-        undefined,
-        true
+        pageParam as number
       );
     },
     initialPageParam: 0,

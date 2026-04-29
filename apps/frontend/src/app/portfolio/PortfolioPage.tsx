@@ -40,6 +40,7 @@ import SuccessSummaryModal, {
   SuccessSummaryModalVariant,
 } from './components/add-stocks/ExistingStockNtification';
 import { enrichAddedStockSummariesFromPortfolioRows } from './utils/portfolioHoldingsMatch';
+import StocksGrid from './components/stocks-grid/StocksGrid';
 
 const extractIngestionJobIds = (response: unknown): number[] => {
   const r = response as Record<string, unknown>;
@@ -93,7 +94,6 @@ const summariesFromIngestionJob = (
   return out;
 };
 
-const StocksGrid = lazy(() => import('./components/stocks-grid/StocksGrid'));
 const News = lazy(() => import('./components/news/News'));
 const UpcomingEarnings = lazy(
   () => import('./components/upcoming-earnings/UpcomingEarnings')
@@ -321,6 +321,39 @@ const PortfolioPage = () => {
   const activePortfolioName =
     activePortfolio?.portfolio_name || 'Portfolio Stocks';
 
+  /** Summary + grid: use selected portfolio id from URL/state while the portfolio list is still loading so requests run in parallel (avoid waiting for `userPortfolios` before `portfolioId > 0`). */
+  const dataPortfolioId = useMemo(() => {
+    if (viewMode !== 'portfolio') return 0;
+    if (portfoliosLoading && selectedPortfolioId != null) {
+      return Number(selectedPortfolioId);
+    }
+    return activePortfolioId ?? 0;
+  }, [viewMode, portfoliosLoading, selectedPortfolioId, activePortfolioId]);
+
+  // Market cards that are portfolio-backed (sector allocation/value trend)
+  // should use a real user portfolio instead of 0.
+  const marketBackedPortfolioId = useMemo(() => {
+    if (viewMode !== 'market') {
+      return dataPortfolioId || 0;
+    }
+    if (selectedPortfolioId != null && Number(selectedPortfolioId) > 0) {
+      return Number(selectedPortfolioId);
+    }
+    if (activePortfolioId != null && Number(activePortfolioId) > 0) {
+      return Number(activePortfolioId);
+    }
+    if (defaultPortfolioId != null && Number(defaultPortfolioId) > 0) {
+      return Number(defaultPortfolioId);
+    }
+    return 0;
+  }, [
+    viewMode,
+    dataPortfolioId,
+    selectedPortfolioId,
+    activePortfolioId,
+    defaultPortfolioId,
+  ]);
+
   const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
 
   const availableCountries = useMemo(() => {
@@ -517,7 +550,10 @@ const PortfolioPage = () => {
     [queryClient]
   );
 
-  if (profileLoading || (profile && portfoliosLoading)) {
+  if (
+    profileLoading ||
+    (viewMode === 'portfolio' && profile && portfoliosLoading)
+  ) {
     return (
       <MuiBox
         sx={{
@@ -557,7 +593,9 @@ const PortfolioPage = () => {
             ? availableCountries
             : userPortfolios || []) as any[]
         }
-        selectedId={viewMode === 'market' ? activeCountry : activePortfolioId}
+        selectedId={
+          viewMode === 'market' ? activeCountry : dataPortfolioId || activePortfolioId
+        }
         onSelect={(id: string | number) =>
           viewMode === 'market'
             ? setSelectedCountry(id as string)
@@ -577,27 +615,27 @@ const PortfolioPage = () => {
 
       <PortfolioCardFlex
         viewMode={viewMode}
-        portfolioId={activePortfolioId || 0}
+        portfolioId={dataPortfolioId || 0}
         countryName={activeCountry}
-        isLoading={portfoliosLoading}
+        isLoading={
+          viewMode === 'portfolio' ? portfoliosLoading && !dataPortfolioId : false
+        }
       />
 
-      <Suspense fallback={<LoadingFallbackComponents />}>
-        <StocksGrid
-          viewMode={viewMode}
-          selectedCountry={activeCountry}
-          activePortfolioId={activePortfolioId || 0}
-          data={undefined}
-          title={
-            viewMode === 'market'
-              ? `${activeCountry} Stocks`
-              : activePortfolioName
-          }
-          onIngestionTriggered={handleIngestionTriggered}
-          gridRefreshToken={stocksGridRefreshToken}
-          isLoading={false}
-        />
-      </Suspense>
+      <StocksGrid
+        viewMode={viewMode}
+        selectedCountry={activeCountry}
+        activePortfolioId={marketBackedPortfolioId}
+        data={undefined}
+        title={
+          viewMode === 'market'
+            ? `${activeCountry} Stocks`
+            : activePortfolioName
+        }
+        onIngestionTriggered={handleIngestionTriggered}
+        gridRefreshToken={stocksGridRefreshToken}
+        isLoading={false}
+      />
 
       <Grid container spacing={2} sx={styles.firstGridContainer}>
         <Grid size={{ xs: 12, md: 8, lg: 6, xl: 6 }} sx={styles.gridItemSmall}>
@@ -605,7 +643,7 @@ const PortfolioPage = () => {
             <News
               viewMode={viewMode}
               portfolioId={
-                viewMode === 'portfolio' ? activePortfolioId || 0 : 0
+                viewMode === 'portfolio' ? dataPortfolioId || 0 : 0
               }
               activeCountry={activeCountry}
             />
@@ -616,7 +654,7 @@ const PortfolioPage = () => {
             <UpcomingEarnings
               viewMode={viewMode}
               portfolioId={
-                viewMode === 'portfolio' ? activePortfolioId || 0 : 0
+                viewMode === 'portfolio' ? dataPortfolioId || 0 : 0
               }
               activeCountry={activeCountry}
             />
@@ -627,7 +665,7 @@ const PortfolioPage = () => {
             <Alerts
               viewMode={viewMode}
               portfolioId={
-                viewMode === 'portfolio' ? activePortfolioId || 0 : 0
+                viewMode === 'portfolio' ? dataPortfolioId || 0 : 0
               }
               activeCountry={activeCountry}
             />
@@ -640,7 +678,7 @@ const PortfolioPage = () => {
           <Suspense fallback={<LoadingFallbackComponents />}>
             <SectorAllocation
               viewMode={viewMode}
-              portfolioId={activePortfolioId || 0}
+              portfolioId={marketBackedPortfolioId}
               activeCountry={activeCountry}
             />
           </Suspense>
@@ -649,7 +687,7 @@ const PortfolioPage = () => {
           <Suspense fallback={<LoadingFallbackComponents />}>
             <PortfolioValue
               viewMode={viewMode}
-              portfolioId={activePortfolioId || 0}
+              portfolioId={marketBackedPortfolioId}
               activeCountry={activeCountry}
             />
           </Suspense>
@@ -659,7 +697,7 @@ const PortfolioPage = () => {
       <Suspense fallback={<LoadingFallbackComponents />}>
         <PortfolioAnalysis
           viewMode={viewMode}
-          portfolioId={viewMode === 'portfolio' ? activePortfolioId || 0 : 0}
+          portfolioId={viewMode === 'portfolio' ? dataPortfolioId || 0 : 0}
           activeCountry={activeCountry}
         />
       </Suspense>

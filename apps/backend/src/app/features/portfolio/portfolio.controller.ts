@@ -169,7 +169,8 @@ export class PortfolioController {
     @Query('action') action?: string,
     @Query('include_sentiment_reasons') includeSentimentReasons?: string
   ): Promise<any> {
-    const includeSr = includeSentimentReasons !== 'false';
+    /** Opt-in: list views use `vw_stocks_details` row sentiment; enrichment adds an extra query. */
+    const includeSr = includeSentimentReasons === 'true';
     return this.portfolioService.getUserStocksDetails(
       req.user?.sub,
       country,
@@ -206,9 +207,16 @@ export class PortfolioController {
   @LogMethod()
   async getUserPortfolioUpcomingEarnings(
     @Request() req: any,
-    @Query('country') country?: string
+    @Query('country') country?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
-    return this.portfolioService.getUserPortfolioUpcomingEarnings(req.user.sub, country);
+    return this.portfolioService.getUserPortfolioUpcomingEarnings(
+      req.user.sub,
+      country,
+      limit,
+      offset
+    );
   }
 
   @Get('user-sector-wise-allocation')

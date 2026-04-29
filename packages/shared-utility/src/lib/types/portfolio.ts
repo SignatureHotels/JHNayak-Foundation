@@ -284,6 +284,10 @@ export type PortfolioBenchmarkDrawdownValueTrend = FromSchema<
   typeof PortfolioBenchmarkDrawdownValueTrendSchema
 >;
 
+/**
+ * Aligned with semantic `vw_portfolio_stocks_details`.
+ * `catalog_id` is optional and may be supplied by API mappers when not on the view.
+ */
 export const PortfolioStocksDetailsSchema = {
   type: 'object',
   additionalProperties: false,
