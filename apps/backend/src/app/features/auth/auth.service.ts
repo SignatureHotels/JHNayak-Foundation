@@ -4,6 +4,7 @@ import {
   BadRequestException,
   Inject,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { BaseService } from '../../common/base.service';
 import { JwtService } from '@nestjs/jwt';
@@ -11,13 +12,40 @@ import { QueryEngine } from '../../common/query-engine';
 import { MailService } from '../../mail/mail.service';
 import * as bcrypt from 'bcrypt';
 import {
+  ChangePasswordRequest,
   LoginRequest,
+  LogoutResponse,
+  RefreshResponse,
   SignupInitRequest,
   SignupCompleteRequest,
   ResetPasswordRequest,
   LoginResponse,
   SignupResponse,
 } from '@ef-workspace/shared-utility';
+import { AuthSessionService } from './session.service';
+import {
+  getAccessTokenTtl,
+  getRefreshCookieOptions,
+} from './auth.config';
+
+type SessionRequestMetadata = {
+  ip?: string;
+  userAgent?: string;
+};
+
+type AuthenticatedUser = {
+  user_id: number;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: string;
+};
+
+type AccessTokenPayload = {
+  email: string;
+  sub: number;
+  role: string;
+};
 
 @Injectable()
 export class AuthService extends BaseService {
@@ -25,7 +53,9 @@ export class AuthService extends BaseService {
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private queryEngine: QueryEngine,
     private jwtService: JwtService,
-    private mailService: MailService
+    private mailService: MailService,
+    private configService: ConfigService,
+    private authSessionService: AuthSessionService
   ) {
     super(database);
   }
@@ -124,14 +154,17 @@ export class AuthService extends BaseService {
     };
   }
 
-  async login(payload: LoginRequest): Promise<LoginResponse> {
+  async login(
+    payload: LoginRequest,
+    metadata: SessionRequestMetadata
+  ): Promise<{ loginResponse: LoginResponse; refreshToken: string }> {
     const { email, password } = payload;
 
     const result = await this.queryEngine.executeSql`
       SELECT * FROM ingest_db.users WHERE email = ${email}
     `;
 
-    const user: any = result.rows[0];
+    const user = result.rows[0] as AuthenticatedUser & { password: string };
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
@@ -142,18 +175,47 @@ export class AuthService extends BaseService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const payloadJwt = { email: user.email, sub: user.user_id, role: user.role };
-
     return {
-      access_token: this.jwtService.sign(payloadJwt, { expiresIn: '24h' }),
-      user: {
-        user_id: user.user_id,
-        email: user.email,
-        first_name: user.first_name,
-        last_name: user.last_name,
-        role: user.role,
+      refreshToken: (
+        await this.authSessionService.createSession({
+          userId: user.user_id,
+          ip: metadata.ip,
+          userAgent: metadata.userAgent,
+        })
+      ).refreshToken,
+      loginResponse: {
+        access_token: this.signAccessToken(user),
+        user: this.buildLoginUser(user),
       },
     };
+  }
+
+  async refresh(
+    refreshToken: string,
+    metadata: SessionRequestMetadata
+  ): Promise<{ refreshResponse: RefreshResponse; refreshToken: string }> {
+    const rotatedSession = await this.authSessionService.rotateSession(
+      refreshToken,
+      metadata
+    );
+    const user = await this.getAuthenticatedUserById(rotatedSession.session.userId);
+
+    return {
+      refreshToken: rotatedSession.newRefreshToken,
+      refreshResponse: {
+        access_token: this.signAccessToken(user),
+      },
+    };
+  }
+
+  async logout(refreshToken: string): Promise<LogoutResponse> {
+    await this.authSessionService.revokeSessionByRefreshToken(refreshToken);
+    return { success: true, message: 'Logged out successfully' };
+  }
+
+  async logoutAll(userId: number): Promise<LogoutResponse> {
+    await this.authSessionService.revokeAllUserSessions(userId);
+    return { success: true, message: 'Logged out of all sessions' };
   }
 
   async getProfile(userId: number) {
@@ -170,15 +232,15 @@ export class AuthService extends BaseService {
     return result.rows[0];
   }
 
-  verifyToken(token: string): any {
+  verifyToken(token: string): AccessTokenPayload {
     try {
-      return this.jwtService.verify(token);
+      return this.jwtService.verify<AccessTokenPayload>(token);
     } catch (e) {
       throw new UnauthorizedException('Invalid token');
     }
   }
 
-  async changePassword(userId: number, payload: any) {
+  async changePassword(userId: number, payload: ChangePasswordRequest) {
     const { currentPassword, newPassword } = payload;
 
     // Fetch user password
@@ -265,5 +327,42 @@ export class AuthService extends BaseService {
     AuthService.otpStore.delete(email);
 
     return { success: true, message: 'Password reset successfully' };
+  }
+
+  getRefreshCookieOptions() {
+    return getRefreshCookieOptions(this.configService);
+  }
+
+  private signAccessToken(user: AuthenticatedUser) {
+    return this.jwtService.sign(
+      { email: user.email, sub: user.user_id, role: user.role },
+      { expiresIn: getAccessTokenTtl(this.configService) }
+    );
+  }
+
+  private buildLoginUser(user: AuthenticatedUser): LoginResponse['user'] {
+    return {
+      user_id: user.user_id,
+      email: user.email,
+      first_name: user.first_name,
+      last_name: user.last_name,
+      role: user.role,
+    };
+  }
+
+  private async getAuthenticatedUserById(
+    userId: number
+  ): Promise<AuthenticatedUser> {
+    const result = await this.queryEngine.executeSql`
+      SELECT user_id, email, first_name, last_name, role
+      FROM ingest_db.users
+      WHERE user_id = ${userId}
+    `;
+
+    if (result.rows.length === 0) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    return result.rows[0] as AuthenticatedUser;
   }
 }

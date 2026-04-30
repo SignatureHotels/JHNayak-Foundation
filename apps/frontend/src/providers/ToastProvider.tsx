@@ -31,8 +31,9 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
     severity: 'info',
   });
 
-  // Prevent spamming "session expired" if multiple requests 401 at once
+  // Prevent spamming auth-related toasts when multiple requests fail together.
   const lastSessionExpiredAtRef = useRef<number>(0);
+  const lastSessionUnavailableAtRef = useRef<number>(0);
 
   const showToast = useCallback(
     (message: string, severity: ToastSeverity = 'info') => {
@@ -44,18 +45,29 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const handler = (evt: Event) => {
       const custom = evt as CustomEvent<AuthLogoutDetail>;
-      if (custom.detail?.reason !== 'session-expired') return;
-
       const now = Date.now();
-      // 3s cooldown for bursty 401s
-      if (now - lastSessionExpiredAtRef.current < 3000) return;
-      lastSessionExpiredAtRef.current = now;
 
-      showToast(
-        custom.detail.message ||
-          'Your session has expired. Please sign in again.',
-        'warning'
-      );
+      if (custom.detail?.reason === 'session-expired') {
+        if (now - lastSessionExpiredAtRef.current < 3000) return;
+        lastSessionExpiredAtRef.current = now;
+
+        showToast(
+          custom.detail.message ||
+            'Your session has expired. Please sign in again.',
+          'warning'
+        );
+      }
+
+      if (custom.detail?.reason === 'session-service-unavailable') {
+        if (now - lastSessionUnavailableAtRef.current < 3000) return;
+        lastSessionUnavailableAtRef.current = now;
+
+        showToast(
+          custom.detail.message ||
+            'Session service unavailable. Please retry in a moment.',
+          'warning'
+        );
+      }
     };
 
     window.addEventListener(AUTH_LOGOUT_EVENT, handler);

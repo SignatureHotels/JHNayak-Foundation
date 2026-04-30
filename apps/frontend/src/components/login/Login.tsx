@@ -71,8 +71,6 @@ const Login = () => {
       { email, password },
       {
         onSuccess: (data) => {
-          localStorage.setItem('token', data.access_token);
-          // Ideally use a context to update auth state
           const from = (location.state as LocationState | null)?.from;
           const redirectTo =
             (from?.pathname ? `${from.pathname}${from.search || ''}` : null) ??

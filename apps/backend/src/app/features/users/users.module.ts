@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PortfolioModule } from '../portfolio/portfolio.module';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
@@ -7,15 +8,20 @@ import { QueryEngine } from '../../common/query-engine';
 import { DatabaseModule } from '../../common/database/database.module';
 
 import { MailModule } from '../../mail/mail.module';
+import { getAccessTokenTtl, resolveJwtSecret } from '../auth/auth.config';
 
 @Module({
     imports: [
         DatabaseModule,
         MailModule,
         PortfolioModule,
-        JwtModule.register({
-            secret: process.env.JWT_SECRET || 'secretKey',
-            signOptions: { expiresIn: '24h' },
+        JwtModule.registerAsync({
+            imports: [ConfigModule],
+            inject: [ConfigService],
+            useFactory: (configService: ConfigService) => ({
+                secret: resolveJwtSecret(configService),
+                signOptions: { expiresIn: getAccessTokenTtl(configService) },
+            }),
         }),
     ],
     controllers: [UsersController],
