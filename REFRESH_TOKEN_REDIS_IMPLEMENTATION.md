@@ -9,11 +9,17 @@ This file contains implementation-oriented snippets for the Redis approach descr
 - **Refresh token**: opaque random string stored in `HttpOnly` cookie; server stores only `hash(refreshToken)`.
 
 ### Redis keys (summary)
-- `auth:rt:<refreshHash>` → session JSON (TTL = refresh TTL)
-- `auth:sess:<sessionId>` → session JSON (TTL = refresh TTL)
-- `auth:user:<userId>:sessions` → SET of sessionIds
+- `auth:rt:<refreshHash>` → `{ userId, sessionId, familyId }` or session JSON (TTL = refresh TTL)
+- `auth:sess:<sessionId>` → session JSON for one unique login session (TTL = refresh TTL)
+- `auth:user:<userId>:sessions` → SET of sessionIds (no TTL; periodic prune)
+- `auth:family:<familyId>:sessions` → optional SET of sessionIds for family-wide revocation
 - `auth:rt-used:<refreshHash>` → replay marker (short TTL)
 - `auth:lock:refresh:<sessionId>` → rotation lock (short TTL)
+
+### Session rules
+- Every successful login creates a new `sessionId`.
+- Refresh rotation keeps the same `sessionId` and `familyId`; only the refresh token/hash changes.
+- User-level sets are indexes, not the primary session record.
 
 ## Backend - Utilities
 
@@ -122,6 +128,7 @@ async function createSession(params: {
     .set(`auth:rt:${refreshHash}`, JSON.stringify(session), 'EX', params.refreshTtlSeconds)
     .set(`auth:sess:${sessionId}`, JSON.stringify(session), 'EX', params.refreshTtlSeconds)
     .sadd(`auth:user:${params.userId}:sessions`, sessionId)
+    .sadd(`auth:family:${familyId}:sessions`, sessionId)
     .exec();
 
   return { refreshToken, session };
@@ -140,7 +147,8 @@ async function refreshAndRotate(params: {
 }): Promise<{ userId: number; sessionId: string; newRefreshToken: string }> {
   const oldHash = hashRefreshToken(params.refreshToken, process.env.REFRESH_TOKEN_SECRET!);
 
-  // Quick replay marker check
+  // Quick replay marker check. In a stricter implementation, replay should revoke
+  // the whole familyId before returning 401.
   const replayed = await redis.get(`auth:rt-used:${oldHash}`);
   if (replayed) throw new UnauthorizedError('Refresh token reuse detected');
 
@@ -150,7 +158,7 @@ async function refreshAndRotate(params: {
 
   const lockKey = `auth:lock:refresh:${session.sessionId}`;
   const locked = await redis.set(lockKey, crypto.randomUUID(), 'NX', 'EX', 5);
-  if (!locked) throw new UnauthorizedError('Concurrent refresh'); // or retry once
+  if (!locked) throw new ServiceUnavailableError('Refresh already in progress'); // caller can retry once
 
   try {
     const newRefreshToken = generateOpaqueToken(32);
@@ -170,6 +178,7 @@ async function refreshAndRotate(params: {
       .multi()
       .set(`auth:rt:${newHash}`, JSON.stringify(updated), 'EX', params.refreshTtlSeconds)
       .set(`auth:sess:${session.sessionId}`, JSON.stringify(updated), 'EX', params.refreshTtlSeconds)
+      .expire(`auth:family:${session.familyId}:sessions`, params.refreshTtlSeconds)
       .set(`auth:rt-used:${oldHash}`, '1', 'EX', params.replayMarkerSeconds)
       .del(`auth:rt:${oldHash}`)
       .exec();
@@ -195,6 +204,7 @@ async function revokeSessionByCookie(refreshToken: string) {
     .del(`auth:rt:${hash}`)
     .del(`auth:sess:${session.sessionId}`)
     .srem(`auth:user:${session.userId}:sessions`, session.sessionId)
+    .srem(`auth:family:${session.familyId}:sessions`, session.sessionId)
     .set(`auth:rt-used:${hash}`, '1', 'EX', 600)
     .exec();
 }
@@ -216,7 +226,31 @@ async function revokeAllUserSessions(userId: number) {
     tx.del(`auth:rt:${sess.refreshHash}`);
     tx.set(`auth:rt-used:${sess.refreshHash}`, '1', 'EX', 600);
     tx.srem(key, sid);
+    tx.srem(`auth:family:${sess.familyId}:sessions`, sid);
   }
+  await tx.exec();
+}
+```
+
+### Optional: revoke a whole family on replay
+
+```ts
+async function revokeFamily(familyId: string) {
+  const key = `auth:family:${familyId}:sessions`;
+  const sessionIds = await redis.smembers(key);
+  const tx = redis.multi();
+
+  for (const sid of sessionIds) {
+    const raw = await redis.get(`auth:sess:${sid}`);
+    if (!raw) continue;
+    const sess = JSON.parse(raw) as RefreshSession;
+    tx.del(`auth:sess:${sid}`);
+    tx.del(`auth:rt:${sess.refreshHash}`);
+    tx.set(`auth:rt-used:${sess.refreshHash}`, '1', 'EX', 600);
+    tx.srem(`auth:user:${sess.userId}:sessions`, sid);
+    tx.srem(key, sid);
+  }
+
   await tx.exec();
 }
 ```
@@ -285,6 +319,9 @@ api.interceptors.response.use(
 ### Recommended default: fail refresh closed, keep access open
 - If Redis is down, `/auth/refresh` should return `503` (or `401`) and **not** mint new tokens.
 - Existing access tokens remain valid until they naturally expire (10-15m).
+- Default recommendation: if login requires refresh-session creation, fail login closed too.
+- Optional degraded mode: allow login to succeed with access token only and no refresh cookie/session.
+- `logout` / `logout-all` should not claim server-side revocation succeeded if Redis persistence is unavailable.
 - Frontend behavior:
   - if refresh returns `503`, show “Session service unavailable, please retry” and **do not** clear the access token immediately.
   - if access token expires and refresh still fails → force re-login.

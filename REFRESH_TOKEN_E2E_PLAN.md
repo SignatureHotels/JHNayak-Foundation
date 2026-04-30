@@ -15,6 +15,7 @@ Add secure refresh token support across `apps/backend` and `apps/frontend` so us
 - Access token: short-lived JWT (`10-15m`) in `Authorization` header.
 - Refresh token: long-lived rotating token in `HttpOnly` cookie (never JS-readable).
 - Server-side session store: Redis-backed refresh session store (hashed refresh token, TTL, revocation, rotation metadata).
+- Each successful login creates a unique server-side `sessionId`; refresh rotation keeps the same `sessionId` and only changes the refresh token/hash.
 - Rotate refresh token on every refresh call; invalidate old token immediately.
 
 ## Phase 0 - Security Baseline Prereqs
@@ -36,11 +37,19 @@ Add secure refresh token support across `apps/backend` and `apps/frontend` so us
 
 | Key | Type | TTL | Value | Purpose |
 |---|---|---:|---|---|
-| `auth:rt:<refreshHash>` | string (JSON) | refresh TTL | `{ userId, sessionId, familyId, rot, ua, createdIp, lastIp, createdAt, lastUsedAt, status }` | Primary lookup by refresh token hash. |
-| `auth:sess:<sessionId>` | string (JSON) | refresh TTL | same payload + `refreshHash` | Quick revoke by session id (logout). |
-| `auth:user:<userId>:sessions` | set | refresh TTL (or no TTL) | session ids | Logout-all and session enumeration. |
+| `auth:rt:<refreshHash>` | string (JSON) | refresh TTL | `{ userId, sessionId, familyId }` or full session payload | Primary lookup by refresh token hash. |
+| `auth:sess:<sessionId>` | string (JSON) | refresh TTL | `{ userId, sessionId, familyId, rot, ua, createdIp, lastIp, createdAt, lastUsedAt, status, refreshHash }` | Canonical record for one unique user session. |
+| `auth:user:<userId>:sessions` | set | no TTL | session ids | User-level index for logout-all and session enumeration. |
+| `auth:family:<familyId>:sessions` | set | refresh TTL | session ids | Optional family index if replay handling revokes a token family. |
 | `auth:rt-used:<refreshHash>` | string | short (e.g. 10m) | `1` | Replay detection for rotated tokens (deny if presented again). |
 | `auth:lock:refresh:<sessionId>` | string | short (e.g. 5s) | request id | Single-flight rotation lock to avoid race duplicates. |
+
+#### Session Identity Rules
+- New login -> new `sessionId` and typically new `familyId`.
+- Refresh rotation -> same `sessionId`, same `familyId`, new refresh token/hash, increment rotation counter.
+- Current-session logout -> revoke only the matching `sessionId`.
+- Logout-all -> enumerate `auth:user:<userId>:sessions` and revoke each `sessionId`.
+- User-level index keys are helpers; `auth:sess:<sessionId>` remains the source of truth for a single session.
 
 #### Rotation Rule (Atomic)
 - On `/auth/refresh`:
@@ -55,10 +64,11 @@ Add secure refresh token support across `apps/backend` and `apps/frontend` so us
 #### Cleanup
 - TTL expiration handles most cleanup.
 - A periodic job can prune `auth:user:<userId>:sessions` sets by removing missing `auth:sess:<sessionId>` members.
+- If `auth:family:<familyId>:sessions` is used, prune missing session ids there as well.
 
 ## Phase 2 - Backend Auth Endpoints
 - Extend auth APIs:
-  - `POST /auth/login`: authenticate, create session, set refresh cookie, return access token + user.
+  - `POST /auth/login`: authenticate, create a new unique session, set refresh cookie, return access token + user.
   - `POST /auth/refresh`: validate cookie, rotate session/token, return new access token, set new cookie.
   - `POST /auth/logout`: revoke current session and clear refresh cookie.
   - `POST /auth/logout-all` (optional): revoke all sessions for user.
@@ -72,17 +82,21 @@ Add secure refresh token support across `apps/backend` and `apps/frontend` so us
   - hash/verify refresh token
   - create/rotate/revoke session(s)
   - replay detection logic
+- Keep refresh rotation idempotent enough for multi-tab contention:
+  - browser-side single-flight for one tab/process
+  - Redis lock/retry behavior server-side for concurrent refresh attempts across tabs
 - Keep one canonical JWT verify/sign path to avoid drift.
 - Centralize token TTL/cookie config in validated config service.
 
 ## Phase 4 - Frontend Refresh Flow
 - Add Axios `withCredentials: true` to support refresh cookie.
-- Implement response interceptor refresh strategy:
+- Implement shared refresh strategy for all authenticated HTTP clients, not just Axios:
   1. request fails with `401` on protected API
   2. call `/auth/refresh` once (single-flight lock)
   3. retry failed request with new access token
   4. if refresh fails, clear session and redirect to login
 - Queue concurrent 401-failed requests while refresh is running.
+- Update any direct `fetch`/streaming clients to use the same auth refresh flow or an `authFetch` wrapper.
 - Keep deduped logout toast behavior and existing redirect UX.
 
 ## Phase 5 - Frontend State and UI
@@ -114,18 +128,41 @@ Add secure refresh token support across `apps/backend` and `apps/frontend` so us
 - Keep strict CORS allowlist + `credentials: true`.
 - Ensure frontend API URL stays env-driven (no hardcoded domains).
 
+## Phase 7.1 - Redis Failure Policy
+- Recommended default: fail refresh closed, keep existing access tokens usable until natural expiry.
+- If Redis is unavailable:
+  - `POST /auth/refresh` -> `503`; do not mint new access or refresh tokens.
+  - `POST /auth/logout` / `POST /auth/logout-all` -> either `503` or best-effort cookie clear with explicit degraded response; do not claim revocation succeeded unless Redis persistence succeeded.
+  - `POST /auth/login` -> default to fail closed if refresh-session creation is mandatory.
+- Optional degraded login mode (explicitly opt-in, not default):
+  - allow login to return a short-lived access token only
+  - do not create refresh cookie/session
+  - frontend should treat the session as non-renewable and require re-login at access-token expiry
+- Frontend behavior on refresh `503`:
+  - show a "session service unavailable" message
+  - do not immediately clear a still-valid access token
+  - force re-login only after access token expiry and continued refresh failure
+- Operational requirements:
+  - short Redis timeouts and bounded retries
+  - circuit breaker / cooldown around refresh attempts during incident windows
+  - metrics and alerts for refresh failure rate, Redis latency, lock contention, and degraded-login usage
+
 ## Phase 8 - Tests
 - Backend unit:
   - session create/rotate/revoke/replay paths
   - expiry and revoked-token behavior
+  - unique `sessionId` per login, stable `sessionId` across refresh rotations
 - Backend integration/e2e:
   - login sets refresh cookie
   - refresh rotates and invalidates prior token
   - logout clears cookie and blocks refresh
+  - Redis unavailable -> refresh returns `503` and does not mint new tokens
+  - optional degraded login mode behaves as configured
 - Frontend tests:
   - one 401 -> refresh -> retry success
   - concurrent 401s -> single refresh call
   - refresh failure -> logout event + redirect
+  - refresh `503` while access token is still valid -> keep user session until token expiry
 - Security verification:
   - no sensitive logs
   - cookie flags validated per env
@@ -146,12 +183,14 @@ Add secure refresh token support across `apps/backend` and `apps/frontend` so us
 - Replay attack handling when rotated token is reused.
 - Cookie config mismatches across local/staging/prod.
 - Legacy modules still verifying JWT with fallback secrets.
+- Redis outage policy drift between backend behavior and frontend UX.
 
 ## Concrete File-Level Implementation Map (Next Step)
 
 ### Backend
 - `apps/backend/src/app/features/auth/auth.controller.ts`
 - `apps/backend/src/app/features/auth/auth.service.ts`
+- `apps/backend/src/app/features/auth/session.service.ts` (new, recommended)
 - `apps/backend/src/app/features/auth/auth.module.ts`
 - `apps/backend/src/app/middlewares/auth.middleware.ts`
 - `apps/backend/src/app/features/users/users.module.ts` (remove fallback)
@@ -171,7 +210,9 @@ Add secure refresh token support across `apps/backend` and `apps/frontend` so us
 
 ## Definition of Done
 - Short-lived access tokens are transparently refreshed using secure rotating refresh cookies.
+- Each login gets a unique server-side session record that can be revoked independently.
 - Logout and logout-all reliably revoke sessions.
 - Reused/rotated refresh token is rejected and handled safely.
 - Frontend no longer forces re-login on first access-token expiry if refresh is valid.
+- Redis failure behavior is explicit, tested, and does not silently weaken the security model.
 - Auth implementation passes security checklist in `SECURITY-VAPT-STANDARDS.md`.
