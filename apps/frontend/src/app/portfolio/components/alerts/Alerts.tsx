@@ -10,18 +10,39 @@ import { LoadingFallbackComponents } from '../../../../components';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 import { useUserAlerts } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+import { FilterOptions } from '../../utils/types';
 
 interface AlertsProps {
   viewMode?: 'market' | 'portfolio';
   portfolioId?: number;
   activeCountry?: string;
+  stockFilters?: FilterOptions;
 }
 
-const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsProps) => {
+const Alerts = ({
+  viewMode = 'market',
+  portfolioId = 0,
+  activeCountry,
+  stockFilters,
+}: AlertsProps) => {
   const styles = useAlertsStyles();
-  
-  const portfolioAlertsQuery = usePortfolioAlerts(portfolioId, 10, true);
-  const userAlertsQuery = useUserAlerts(activeCountry, 10, true);
+  const isPortfolioView = viewMode === 'portfolio';
+
+  const portfolioAlertsQuery = usePortfolioAlerts(
+    portfolioId,
+    10,
+    isPortfolioView,
+    {
+      sectors: stockFilters?.sectors,
+      sentiments: stockFilters?.sentiments,
+    }
+  );
+  const userAlertsQuery = useUserAlerts(activeCountry, 10, !isPortfolioView, {
+    enabled: !isPortfolioView,
+  }, {
+    sectors: stockFilters?.sectors,
+    sentiments: stockFilters?.sentiments,
+  });
 
   const {
     data,
@@ -31,7 +52,7 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
     hasNextPage,
     isFetchingNextPage,
     ref,
-  } = viewMode === 'portfolio' ? portfolioAlertsQuery : userAlertsQuery;
+  } = isPortfolioView ? portfolioAlertsQuery : userAlertsQuery;
 
   // Flatten the pages
   const allAlerts = useMemo(() => {
@@ -39,6 +60,7 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
   }, [data]);
 
   const parentRef = useRef<HTMLDivElement>(null);
+  const autoFetchGuardRef = useRef<number>(-1);
 
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? allAlerts.length + 1 : allAlerts.length,
@@ -46,9 +68,16 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
     estimateSize: () => 150, // Estimate card height
     overscan: 5,
   });
+  const virtualItems = rowVirtualizer.getVirtualItems();
 
   useEffect(() => {
-    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
+    const scrollEl = parentRef.current;
+    if (!scrollEl) return;
+    const nearBottom =
+      scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 120;
+    if (!nearBottom) return;
+
+    const [lastItem] = [...virtualItems].reverse();
     if (!lastItem) return;
 
     if (
@@ -56,6 +85,8 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
       hasNextPage &&
       !isFetchingNextPage
     ) {
+      if (autoFetchGuardRef.current === allAlerts.length) return;
+      autoFetchGuardRef.current = allAlerts.length;
       fetchNextPage();
     }
   }, [
@@ -63,7 +94,7 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
     fetchNextPage,
     allAlerts.length,
     isFetchingNextPage,
-    rowVirtualizer.getVirtualItems(),
+    virtualItems,
   ]);
 
   if (isLoading) {
@@ -145,7 +176,7 @@ const Alerts = ({ viewMode = 'market', portfolioId = 0, activeCountry }: AlertsP
                   }}
                 >
                   {isLoaderRow ? (
-                    hasNextPage ? (
+                    hasNextPage && isFetchingNextPage ? (
                       <Box sx={{ p: 2, textAlign: 'center' }}>
                         <Typography color="textSecondary">
                           Loading more...

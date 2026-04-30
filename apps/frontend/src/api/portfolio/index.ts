@@ -66,10 +66,18 @@ export const portfolioQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioAlerts(apiClient, portfolioId, limit, offset),
   }),
-  upcomingEarnings: (portfolioId: number) => ({
-    queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_UPCOMING_EARNINGS(portfolioId),
+  upcomingEarnings: (
+    portfolioId: number,
+    sectors?: string[],
+    sentiments?: string[]
+  ) => ({
+    queryKey: [
+      ...PORTFOLIO_QUERY_KEYS.PORTFOLIO_UPCOMING_EARNINGS(portfolioId),
+      (sectors || []).join('|'),
+      (sentiments || []).join('|'),
+    ],
     queryFn: (apiClient: AxiosInstance) =>
-      getPortfolioUpcomingEarnings(apiClient, portfolioId),
+      getPortfolioUpcomingEarnings(apiClient, portfolioId, sectors, sentiments),
   }),
   benchmarkDrawdownTrend: (portfolioId: number, days: number = 90) => ({
     queryKey: [

@@ -268,9 +268,15 @@ export class InsightsService {
   async getInstrumentCorrelationMatrixLatest(
     ticker?: string
   ): Promise<InstrumentCorrelationMatrixLatest[]> {
-    const whereClause = ticker
-      ? sql`WHERE entity_a LIKE ${ticker + '%'} AND entity_b LIKE ${ticker + '%'
-        }`
+    const t = (ticker || '').trim();
+    const base = t.includes('.') ? t.split('.')[0] : t;
+    const whereClause = t
+      ? sql`WHERE (
+          entity_a ILIKE ${t + '%'} OR
+          entity_b ILIKE ${t + '%'} OR
+          entity_a ILIKE ${base + '.%'} OR
+          entity_b ILIKE ${base + '.%'}
+        )`
       : sql``;
 
     const correlationMatrixData = await this.queryEngine

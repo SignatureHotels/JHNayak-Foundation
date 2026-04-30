@@ -79,6 +79,7 @@ interface StocksGridProps {
   fetchNextPage?: (...args: any[]) => any;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
+  onFiltersChange?: (filters: FilterOptions) => void;
 }
 
 const portfolioStockUpdatedMs = (row: PortfolioStocksDetails): number => {
@@ -298,6 +299,7 @@ const getColumnDefs = (
       headerName: 'Action',
       flex: 1,
       minWidth: 100,
+      sortable: false,
       cellStyle: styles.centeredCell,
       headerStyle: styles.centeredHeader,
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
@@ -317,6 +319,7 @@ const StocksGrid = ({
   title,
   onIngestionTriggered,
   gridRefreshToken = 0,
+  onFiltersChange,
 }: StocksGridProps) => {
   const styles = useStocksGridStyles();
   const { data: profile } = useProfile();
@@ -328,6 +331,7 @@ const StocksGrid = ({
     sentiments: [],
     marketCaps: [],
   });
+  const [scopeAvailableSectors, setScopeAvailableSectors] = useState<string[]>([]);
   const filtersKey = useMemo(
     () =>
       JSON.stringify({
@@ -340,6 +344,29 @@ const StocksGrid = ({
   const [activeTab, setActiveTab] = useState<'country' | 'watchlist'>(
     'country'
   );
+  const filterScopeKey = `${viewMode}|${activePortfolioId ?? ''}|${
+    selectedCountry ?? ''
+  }|${activeTab}`;
+  const prevFilterScopeKeyRef = useRef(filterScopeKey);
+
+  useEffect(() => {
+    if (prevFilterScopeKeyRef.current === filterScopeKey) return;
+    prevFilterScopeKeyRef.current = filterScopeKey;
+    setFilters({
+      sectors: [],
+      sentiments: [],
+      marketCaps: [],
+    });
+  }, [filterScopeKey]);
+
+  const extractSectorsFromRows = useCallback((rows: PortfolioStocksDetails[]) => {
+    const sectors = new Set<string>();
+    for (const row of rows) {
+      const sector = (row?.sector || '').trim();
+      if (sector) sectors.add(sector);
+    }
+    return Array.from(sectors).sort((a, b) => a.localeCompare(b));
+  }, []);
 
   /** Watchlist tab is commented out in the UI; avoid leaving the grid on watchlist-only data. */
   useEffect(() => {
@@ -347,6 +374,9 @@ const StocksGrid = ({
       setActiveTab('country');
     }
   }, [activeTab]);
+  useEffect(() => {
+    onFiltersChange?.(filters);
+  }, [filters, onFiltersChange]);
   const [addStocksModalOpen, setAddStocksModalOpen] = useState(false);
   const [deleteStockModalOpen, setDeleteStockModalOpen] = useState(false);
   const [stockToDelete, setStockToDelete] = useState<
@@ -380,26 +410,46 @@ const StocksGrid = ({
   const [isAwaitingFirstRows, setIsAwaitingFirstRows] = useState(
     () => !propData
   );
+  const [activeSort, setActiveSort] = useState<{
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  }>({});
   /** Bumped to force a new infinite datasource instance so AG Grid refetches (e.g. after priority sort change). */
   const [infiniteDsEpoch, setInfiniteDsEpoch] = useState(0);
 
-  /** In-memory cache for infinite row blocks (offset → rows). Speeds Next/Previous without extra API calls. */
-  const blockCacheRef = useRef(
-    new Map<
-      number,
-      { rows: PortfolioStocksDetails[]; total: number; hasNextPage: boolean }
-    >()
+  type BlockCacheEntry = {
+    rows: PortfolioStocksDetails[];
+    total: number;
+    hasNextPage: boolean;
+  };
+  /** Per-scope in-memory block caches so revisiting a portfolio/country is instant. */
+  const blockCacheByScopeRef = useRef(
+    new Map<string, Map<number, BlockCacheEntry>>()
   );
-  const prefetchInFlightRef = useRef(new Set<number>());
+  const prefetchInFlightRef = useRef(new Set<string>());
   /** Latest portfolio/country/tab; used to discard stale async prefetches after navigation. */
   const dataGridScopeRef = useRef('');
+  const prevDataGridScopeRef = useRef('');
   /** Incremented on cache clear so in-flight prefetches do not write after purge. */
   const blockCacheEpochRef = useRef(0);
 
-  const clearBlockCache = useCallback(() => {
+  const getScopeCache = useCallback((scopeKey: string) => {
+    const existing = blockCacheByScopeRef.current.get(scopeKey);
+    if (existing) return existing;
+    const created = new Map<number, BlockCacheEntry>();
+    blockCacheByScopeRef.current.set(scopeKey, created);
+    return created;
+  }, []);
+
+  const clearBlockCache = useCallback((scopeKey?: string) => {
+    const targetScope = scopeKey ?? dataGridScopeRef.current;
     blockCacheEpochRef.current += 1;
-    blockCacheRef.current.clear();
-    prefetchInFlightRef.current.clear();
+    blockCacheByScopeRef.current.set(targetScope, new Map());
+    for (const key of Array.from(prefetchInFlightRef.current)) {
+      if (key.startsWith(`${targetScope}|`)) {
+        prefetchInFlightRef.current.delete(key);
+      }
+    }
     setFmpViewportTickers([]);
   }, []);
 
@@ -408,7 +458,54 @@ const StocksGrid = ({
 
   dataGridScopeRef.current = `${viewMode}|${activePortfolioId ?? ''}|${
     selectedCountry ?? ''
-  }|${activeTab}`;
+  }|${activeTab}|${activeSort.sortBy || 'default'}|${
+    activeSort.sortOrder || 'desc'
+  }|${filtersKey}`;
+
+  useEffect(() => {
+    if (propData) {
+      setScopeAvailableSectors(extractSectorsFromRows(propData));
+      return;
+    }
+    // Keep sector options stable while a sector/sentiment filter is active.
+    // Otherwise options collapse to only the currently selected sector.
+    if (filters.sectors.length > 0 || filters.sentiments.length > 0) {
+      return;
+    }
+    const scopeCache = getScopeCache(dataGridScopeRef.current);
+    const allRows = Array.from(scopeCache.values()).flatMap((entry) => entry.rows);
+    const nextSectors = extractSectorsFromRows(allRows);
+    setScopeAvailableSectors(nextSectors);
+  }, [
+    propData,
+    getScopeCache,
+    extractSectorsFromRows,
+    viewMode,
+    activePortfolioId,
+    selectedCountry,
+    activeTab,
+    activeSort.sortBy,
+    activeSort.sortOrder,
+    filtersKey,
+    filters.sectors.length,
+    filters.sentiments.length,
+  ]);
+
+  useEffect(() => {
+    // Prevent sector options from leaking across market/portfolio switches.
+    if (propData) return;
+    const scopeCache = getScopeCache(dataGridScopeRef.current);
+    const allRows = Array.from(scopeCache.values()).flatMap((entry) => entry.rows);
+    setScopeAvailableSectors(extractSectorsFromRows(allRows));
+  }, [
+    propData,
+    viewMode,
+    activePortfolioId,
+    selectedCountry,
+    activeTab,
+    getScopeCache,
+    extractSectorsFromRows,
+  ]);
 
   const scrollGridToTop = useCallback(() => {
     requestAnimationFrame(() => {
@@ -699,19 +796,10 @@ const StocksGrid = ({
     return out;
   }, [fmpSymbols, realtimeBySymbol]);
 
-  // Extract available sectors from data
   const availableSectors = useMemo(() => {
-    if (!baseStocksData) return [];
-
-    const sectors = new Set<string>();
-    baseStocksData.forEach((stock) => {
-      if (stock.sector) {
-        sectors.add(stock.sector);
-      }
-    });
-
-    return Array.from(sectors).sort();
-  }, [baseStocksData]);
+    if (propData) return extractSectorsFromRows(baseStocksData);
+    return scopeAvailableSectors;
+  }, [propData, baseStocksData, scopeAvailableSectors, extractSectorsFromRows]);
 
   useEffect(() => {
     const api = gridRef.current?.api;
@@ -834,7 +922,11 @@ const StocksGrid = ({
           INFINITE_BLOCK_SIZE,
           offset,
           activeTab === 'watchlist' ? 'Active' : undefined,
-          false
+          false,
+          activeSort.sortBy,
+          activeSort.sortOrder,
+          filters.sectors,
+          filters.sentiments
         );
       } else {
         result = await getUserStocksDetails(
@@ -843,7 +935,12 @@ const StocksGrid = ({
           profile?.user_id,
           INFINITE_BLOCK_SIZE,
           offset,
-          activeTab === 'watchlist' ? 'Active' : undefined
+          activeTab === 'watchlist' ? 'Active' : undefined,
+          false,
+          activeSort.sortBy,
+          activeSort.sortOrder,
+          filters.sectors,
+          filters.sentiments
         );
       }
       if (dataGridScopeRef.current !== scopeAtFetch) {
@@ -852,7 +949,7 @@ const StocksGrid = ({
       if (!result?.data) {
         return null;
       }
-      const rows = sortStocksByPriorityThenLastUpdatedThenStockId(result.data);
+      const rows = result.data;
       const total = result.total || 0;
       const hasNext =
         typeof result.hasNextPage === 'boolean'
@@ -897,8 +994,20 @@ const StocksGrid = ({
             return;
           }
 
-          const cached = blockCacheRef.current.get(offset);
+          const scopeAtRow = dataGridScopeRef.current;
+          const scopeCache = getScopeCache(scopeAtRow);
+          const cached = scopeCache.get(offset);
           if (cached) {
+            if (filters.sectors.length === 0 && filters.sentiments.length === 0) {
+              setScopeAvailableSectors((prev) => {
+                const merged = new Set(prev);
+                for (const row of cached.rows) {
+                  const sector = (row?.sector || '').trim();
+                  if (sector) merged.add(sector);
+                }
+                return Array.from(merged).sort((a, b) => a.localeCompare(b));
+              });
+            }
             params.successCallback(
               cached.rows,
               cached.hasNextPage ? -1 : cached.total
@@ -915,11 +1024,20 @@ const StocksGrid = ({
             gridRef.current.api.showLoadingOverlay();
           }
 
-          const scopeAtRow = dataGridScopeRef.current;
           const block = await loadBlock(offset);
 
           if (block) {
-            blockCacheRef.current.set(offset, {
+            if (filters.sectors.length === 0 && filters.sentiments.length === 0) {
+              setScopeAvailableSectors((prev) => {
+                const merged = new Set(prev);
+                for (const row of block.rows) {
+                  const sector = (row?.sector || '').trim();
+                  if (sector) merged.add(sector);
+                }
+                return Array.from(merged).sort((a, b) => a.localeCompare(b));
+              });
+            }
+            scopeCache.set(offset, {
               rows: block.rows,
               total: block.total,
               hasNextPage: block.hasNextPage,
@@ -935,16 +1053,17 @@ const StocksGrid = ({
             }
 
             const schedulePrefetchFrom = (fromOffset: number) => {
+              const prefetchKey = `${scopeAtRow}|${fromOffset}`;
               if (
                 !block.hasNextPage ||
                 fromOffset >= block.total ||
-                blockCacheRef.current.has(fromOffset) ||
-                prefetchInFlightRef.current.has(fromOffset)
+                scopeCache.has(fromOffset) ||
+                prefetchInFlightRef.current.has(prefetchKey)
               ) {
                 return;
               }
               const prefetchEpoch = blockCacheEpochRef.current;
-              prefetchInFlightRef.current.add(fromOffset);
+              prefetchInFlightRef.current.add(prefetchKey);
               void (async () => {
                 try {
                   // Prefetch only one adjacent block to keep navigation smooth
@@ -957,13 +1076,13 @@ const StocksGrid = ({
                   ) {
                     return;
                   }
-                  blockCacheRef.current.set(fromOffset, {
+                  scopeCache.set(fromOffset, {
                     rows: nextBlock.rows,
                     total: nextBlock.total,
                     hasNextPage: nextBlock.hasNextPage,
                   });
                 } finally {
-                  prefetchInFlightRef.current.delete(fromOffset);
+                  prefetchInFlightRef.current.delete(prefetchKey);
                 }
               })();
             };
@@ -997,6 +1116,11 @@ const StocksGrid = ({
     apiClient,
     activeTab,
     scheduleViewportRead,
+    activeSort.sortBy,
+    activeSort.sortOrder,
+    filters.sectors,
+    filters.sentiments,
+    filtersKey,
   ]);
 
   const gridInfiniteDatasource = useMemo(() => {
@@ -1007,8 +1131,10 @@ const StocksGrid = ({
   }, [dataSource, infiniteDsEpoch]);
 
   /** Full reload of infinite rows (new sort order from API). New datasource identity + purge. */
-  const refreshGridData = useCallback(() => {
-    clearBlockCache();
+  const refreshGridData = useCallback((preserveScopeCache = false) => {
+    if (!preserveScopeCache) {
+      clearBlockCache();
+    }
     if (propData) {
       scrollGridToTop();
       return;
@@ -1033,16 +1159,45 @@ const StocksGrid = ({
   // Reset infinite grid when filters, tab or data source changes
   useEffect(() => {
     if (propData) return;
-    refreshGridData();
+    const currentScope = dataGridScopeRef.current;
+    const previousScope = prevDataGridScopeRef.current;
+    const scopeChanged = previousScope !== '' && previousScope !== currentScope;
+    refreshGridData(scopeChanged);
+    prevDataGridScopeRef.current = currentScope;
   }, [
     selectedCountry,
     activePortfolioId,
     viewMode,
     filters,
     activeTab,
+    activeSort.sortBy,
+    activeSort.sortOrder,
     propData,
     refreshGridData,
   ]);
+
+  const handleSortChanged = useCallback(() => {
+    const api = gridRef.current?.api;
+    if (!api) return;
+    const sortedCols = api
+      .getColumnState()
+      .filter((col) => col.sort === 'asc' || col.sort === 'desc')
+      .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
+    const primarySort = sortedCols[0];
+    const nextSort = {
+      sortBy: primarySort?.colId as string | undefined,
+      sortOrder: primarySort?.sort as 'asc' | 'desc' | undefined,
+    };
+    setActiveSort((prev) => {
+      if (
+        prev.sortBy === nextSort.sortBy &&
+        prev.sortOrder === nextSort.sortOrder
+      ) {
+        return prev;
+      }
+      return nextSort;
+    });
+  }, []);
 
   /** Infinite row model keeps its own block cache; React Query invalidation alone does not refetch the grid. */
   useEffect(() => {
@@ -1131,6 +1286,7 @@ const StocksGrid = ({
           <FilterStocks
             onFilterChange={setFilters}
             availableSectors={availableSectors}
+            scopeKey={filterScopeKey}
           />
           <Button
             startIcon={
@@ -1177,6 +1333,7 @@ const StocksGrid = ({
           rowData={propData ? stocksData : undefined}
           datasource={propData ? undefined : gridInfiniteDatasource}
           columnDefs={columnDefs}
+          defaultColDef={{ sortable: true }}
           getRowClass={(params) => {
             const p = params.data?.priority;
             if (p === 1) return 'priority-low';
@@ -1193,6 +1350,7 @@ const StocksGrid = ({
             headerCheckbox: true,
           }}
           onSelectionChanged={onSelectionChanged}
+          onSortChanged={handleSortChanged}
           onViewportChanged={() => scheduleViewportRead()}
           onFirstDataRendered={() => scheduleViewportRead()}
           onModelUpdated={() => scheduleViewportRead()}

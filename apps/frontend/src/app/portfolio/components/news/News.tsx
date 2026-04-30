@@ -10,18 +10,39 @@ import { LoadingFallbackComponents } from '../../../../components';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 import { useUserNews } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+import { FilterOptions } from '../../utils/types';
 
 interface NewsProps {
   viewMode?: 'market' | 'portfolio';
   portfolioId?: number;
   activeCountry?: string;
+  stockFilters?: FilterOptions;
 }
 
-const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps) => {
+const News = ({
+  viewMode = 'market',
+  portfolioId = 0,
+  activeCountry,
+  stockFilters,
+}: NewsProps) => {
   const styles = useNewsStyles();
-  
-  const portfolioNewsQuery = usePortfolioNews(portfolioId, 10, true);
-  const userNewsQuery = useUserNews(activeCountry, 10, true);
+  const isPortfolioView = viewMode === 'portfolio';
+
+  const portfolioNewsQuery = usePortfolioNews(
+    portfolioId,
+    10,
+    isPortfolioView,
+    {
+      sectors: stockFilters?.sectors,
+      sentiments: stockFilters?.sentiments,
+    }
+  );
+  const userNewsQuery = useUserNews(activeCountry, 10, !isPortfolioView, {
+    enabled: !isPortfolioView,
+  }, {
+    sectors: stockFilters?.sectors,
+    sentiments: stockFilters?.sentiments,
+  });
 
   const {
     data,
@@ -31,7 +52,7 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
     hasNextPage,
     isFetchingNextPage,
     ref,
-  } = viewMode === 'portfolio' ? portfolioNewsQuery : userNewsQuery;
+  } = isPortfolioView ? portfolioNewsQuery : userNewsQuery;
 
   // Flatten the pages
   const allNews = useMemo(() => {
@@ -39,6 +60,7 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
   }, [data]);
 
   const parentRef = useRef<HTMLDivElement>(null);
+  const autoFetchGuardRef = useRef<number>(-1);
 
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? allNews.length + 1 : allNews.length,
@@ -46,9 +68,16 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
     estimateSize: () => 150, // Estimate card height
     overscan: 5,
   });
+  const virtualItems = rowVirtualizer.getVirtualItems();
 
   useEffect(() => {
-    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
+    const scrollEl = parentRef.current;
+    if (!scrollEl) return;
+    const nearBottom =
+      scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 120;
+    if (!nearBottom) return;
+
+    const [lastItem] = [...virtualItems].reverse();
     if (!lastItem) return;
 
     if (
@@ -56,6 +85,8 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
       hasNextPage &&
       !isFetchingNextPage
     ) {
+      if (autoFetchGuardRef.current === allNews.length) return;
+      autoFetchGuardRef.current = allNews.length;
       fetchNextPage();
     }
   }, [
@@ -63,7 +94,7 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
     fetchNextPage,
     allNews.length,
     isFetchingNextPage,
-    rowVirtualizer.getVirtualItems(),
+    virtualItems,
   ]);
 
   if (isLoading) {
@@ -145,7 +176,7 @@ const News = ({ viewMode = 'market', portfolioId = 0, activeCountry }: NewsProps
                   }}
                 >
                   {isLoaderRow ? (
-                    hasNextPage ? (
+                    hasNextPage && isFetchingNextPage ? (
                       <Box sx={{ p: 2, textAlign: 'center' }}>
                         <Typography color="textSecondary">
                           Loading more...

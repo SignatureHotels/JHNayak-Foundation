@@ -11,26 +11,44 @@ import { PortfolioStocksUpcomingEarnings } from '@ef-workspace/shared-utility';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 import { useUserUpcomingEarningsInfinite } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+import { FilterOptions } from '../../utils/types';
 
 interface UpcomingEarningsProps {
   viewMode?: 'market' | 'portfolio';
   portfolioId?: number;
   activeCountry?: string;
+  stockFilters?: FilterOptions;
 }
 
 const UPCOMING_EARNINGS_PAGE_SIZE = 10;
 
-const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry }: UpcomingEarningsProps) => {
+const UpcomingEarnings = ({
+  viewMode = 'market',
+  portfolioId = 0,
+  activeCountry,
+  stockFilters,
+}: UpcomingEarningsProps) => {
   const styles = useUpcomingEarningsStyles();
-  
-  const portfolioEarningsQuery = usePortfolioUpcomingEarnings(portfolioId, true);
+  const isPortfolioView = viewMode === 'portfolio';
+
+  const portfolioEarningsQuery = usePortfolioUpcomingEarnings(
+    portfolioId,
+    isPortfolioView,
+    {
+      sectors: stockFilters?.sectors,
+      sentiments: stockFilters?.sentiments,
+    }
+  );
   const userEarningsQuery = useUserUpcomingEarningsInfinite(
     activeCountry,
     UPCOMING_EARNINGS_PAGE_SIZE,
-    true
+    !isPortfolioView,
+    { enabled: !isPortfolioView },
+    {
+      sectors: stockFilters?.sectors,
+      sentiments: stockFilters?.sentiments,
+    }
   );
-
-  const isPortfolioView = viewMode === 'portfolio';
 
   const {
     data: portfolioUpcomingEarnings,
@@ -105,29 +123,37 @@ const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry 
   }, [sourceEarnings]);
 
   const parentRef = useRef<HTMLDivElement>(null);
+  const canFetchMore = !isPortfolioView && !!hasNextPage;
   const rowVirtualizer = useVirtualizer({
-    count: hasNextPage ? sortedEarnings.length + 1 : sortedEarnings.length,
+    count: canFetchMore ? sortedEarnings.length + 1 : sortedEarnings.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 80,
     overscan: 4,
   });
+  const virtualItems = rowVirtualizer.getVirtualItems();
 
   useEffect(() => {
     if (isPortfolioView) return;
-    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
+    const scrollEl = parentRef.current;
+    if (!scrollEl) return;
+    const nearBottom =
+      scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 120;
+    if (!nearBottom) return;
+
+    const [lastItem] = [...virtualItems].reverse();
     if (!lastItem) return;
     if (
       lastItem.index >= sortedEarnings.length - 1 &&
-      hasNextPage &&
+      canFetchMore &&
       !isFetchingNextPage
     ) {
       fetchNextPage();
     }
   }, [
     isPortfolioView,
-    rowVirtualizer,
+    virtualItems,
     sortedEarnings.length,
-    hasNextPage,
+    canFetchMore,
     isFetchingNextPage,
     fetchNextPage,
   ]);
@@ -212,7 +238,7 @@ const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry 
                     }}
                   >
                     {isLoaderRow ? (
-                      hasNextPage ? (
+                      canFetchMore && isFetchingNextPage ? (
                         <Box sx={{ p: 2, textAlign: 'center' }}>
                           <Typography color="textSecondary">Loading more...</Typography>
                         </Box>

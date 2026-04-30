@@ -19,12 +19,27 @@ export const useUserNews = (
   country?: string,
   limit = 100,
   shouldFetchWhenInView = false,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean },
+  filters?: { sectors?: string[]; sentiments?: string[] }
 ) => {
   return useApiInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
-    queryKey: ['user', 'news', 'infinite', country],
+    queryKey: [
+      'user',
+      'news',
+      'infinite',
+      country,
+      (filters?.sectors || []).join('|'),
+      (filters?.sentiments || []).join('|'),
+    ],
     queryFn: (apiClient, pageParam) => {
-      return getUserNews(apiClient, country, limit, pageParam);
+      return getUserNews(
+        apiClient,
+        country,
+        limit,
+        pageParam,
+        filters?.sectors,
+        filters?.sentiments
+      );
     },
     options: {
       shouldFetchWhenInView,
@@ -42,12 +57,27 @@ export const useUserAlerts = (
   country?: string,
   limit = 100,
   shouldFetchWhenInView = false,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean },
+  filters?: { sectors?: string[]; sentiments?: string[] }
 ) => {
   return useApiInfiniteQuery<PortfolioStocksMarketAlertsPaginated>({
-    queryKey: ['user', 'alerts', 'infinite', country],
+    queryKey: [
+      'user',
+      'alerts',
+      'infinite',
+      country,
+      (filters?.sectors || []).join('|'),
+      (filters?.sentiments || []).join('|'),
+    ],
     queryFn: (apiClient, pageParam) => {
-      return getUserAlerts(apiClient, country, limit, pageParam);
+      return getUserAlerts(
+        apiClient,
+        country,
+        limit,
+        pageParam,
+        filters?.sectors,
+        filters?.sentiments
+      );
     },
     options: {
       shouldFetchWhenInView,
@@ -65,11 +95,27 @@ export const useUserUpcomingEarnings = (
   country?: string,
   limit = 100,
   shouldFetchWhenInView = false,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean },
+  filters?: { sectors?: string[]; sentiments?: string[] }
 ) => {
   return useApiQuery<PortfolioStocksUpcomingEarnings[]>(
-    ['user', 'upcoming-earnings', country, limit],
-    (apiClient) => getUserUpcomingEarnings(apiClient, country, limit, 0),
+    [
+      'user',
+      'upcoming-earnings',
+      country,
+      limit,
+      (filters?.sectors || []).join('|'),
+      (filters?.sentiments || []).join('|'),
+    ],
+    (apiClient) =>
+      getUserUpcomingEarnings(
+        apiClient,
+        country,
+        limit,
+        0,
+        filters?.sectors,
+        filters?.sentiments
+      ),
     shouldFetchWhenInView,
     {
       enabled: options?.enabled !== undefined ? options.enabled : true,
@@ -81,12 +127,28 @@ export const useUserUpcomingEarningsInfinite = (
   country?: string,
   limit = 10,
   shouldFetchWhenInView = false,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean },
+  filters?: { sectors?: string[]; sentiments?: string[] }
 ) => {
   return useApiInfiniteQuery<PortfolioStocksUpcomingEarnings[]>({
-    queryKey: ['user', 'upcoming-earnings', 'infinite', country, limit],
+    queryKey: [
+      'user',
+      'upcoming-earnings',
+      'infinite',
+      country,
+      limit,
+      (filters?.sectors || []).join('|'),
+      (filters?.sentiments || []).join('|'),
+    ],
     queryFn: (apiClient, pageParam) => {
-      return getUserUpcomingEarnings(apiClient, country, limit, pageParam);
+      return getUserUpcomingEarnings(
+        apiClient,
+        country,
+        limit,
+        pageParam,
+        filters?.sectors,
+        filters?.sentiments
+      );
     },
     options: {
       shouldFetchWhenInView,

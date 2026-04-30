@@ -70,9 +70,22 @@ export class PortfolioController {
   async getPortfolioNews(
     @Param('portfolioId') portfolioId: number,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
+    @Query('sector_filters') sectorFilters?: string,
+    @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    return this.portfolioService.getPortfolioNews(portfolioId, limit, offset);
+    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return this.portfolioService.getPortfolioNews(
+      portfolioId,
+      limit,
+      offset,
+      sectors,
+      sentiments
+    );
   }
 
   @Get('sector-wise-allocation/:portfolioId')
@@ -88,16 +101,40 @@ export class PortfolioController {
   async getPortfolioAlerts(
     @Param('portfolioId') portfolioId: number,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
+    @Query('sector_filters') sectorFilters?: string,
+    @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
-    return this.portfolioService.getPortfolioAlerts(portfolioId, limit, offset);
+    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return this.portfolioService.getPortfolioAlerts(
+      portfolioId,
+      limit,
+      offset,
+      sectors,
+      sentiments
+    );
   }
 
   @Get('upcoming-earnings/:portfolioId')
   async getPortfolioUpcomingEarnings(
-    @Param('portfolioId') portfolioId: number
+    @Param('portfolioId') portfolioId: number,
+    @Query('sector_filters') sectorFilters?: string,
+    @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
-    return this.portfolioService.getPortfolioUpcomingEarnings(portfolioId);
+    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return this.portfolioService.getPortfolioUpcomingEarnings(
+      portfolioId,
+      sectors,
+      sentiments
+    );
   }
 
   @Get('benchmark-drawdown-trend/:portfolioId')
@@ -118,16 +155,32 @@ export class PortfolioController {
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
     @Query('action') action?: string,
-    @Query('include_sentiment_reasons') includeSentimentReasons?: string
+    @Query('include_sentiment_reasons') includeSentimentReasons?: string,
+    @Query('sort_by') sortBy?: string,
+    @Query('sort_order') sortOrder?: string,
+    @Query('sector_filters') sectorFilters?: string,
+    @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<any> {
     const includeSr = includeSentimentReasons !== 'false';
+    const sectors = (sectorFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     return this.portfolioService.getPortfolioStocksDetails(
       portfolioId,
       req.user?.sub,
       limit,
       offset,
       action,
-      includeSr
+      includeSr,
+      sortBy,
+      sortOrder,
+      sectors,
+      sentiments
     );
   }
 
@@ -167,17 +220,33 @@ export class PortfolioController {
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
     @Query('action') action?: string,
-    @Query('include_sentiment_reasons') includeSentimentReasons?: string
+    @Query('include_sentiment_reasons') includeSentimentReasons?: string,
+    @Query('sort_by') sortBy?: string,
+    @Query('sort_order') sortOrder?: string,
+    @Query('sector_filters') sectorFilters?: string,
+    @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<any> {
     /** Opt-in: list views use `vw_stocks_details` row sentiment; enrichment adds an extra query. */
     const includeSr = includeSentimentReasons === 'true';
+    const sectors = (sectorFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     return this.portfolioService.getUserStocksDetails(
       req.user?.sub,
       country,
       limit,
       offset,
       action,
-      includeSr
+      includeSr,
+      sortBy,
+      sortOrder,
+      sectors,
+      sentiments
     );
   }
 
@@ -187,9 +256,23 @@ export class PortfolioController {
     @Request() req: any,
     @Query('country') country?: string,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
+    @Query('sector_filters') sectorFilters?: string,
+    @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    return this.portfolioService.getUserPortfolioNews(req.user.sub, country, limit, offset);
+    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return this.portfolioService.getUserPortfolioNews(
+      req.user.sub,
+      country,
+      limit,
+      offset,
+      sectors,
+      sentiments
+    );
   }
 
   @Get('user-alerts')
@@ -198,9 +281,23 @@ export class PortfolioController {
     @Request() req: any,
     @Query('country') country?: string,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
+    @Query('sector_filters') sectorFilters?: string,
+    @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
-    return this.portfolioService.getUserPortfolioAlerts(req.user.sub, country, limit, offset);
+    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return this.portfolioService.getUserPortfolioAlerts(
+      req.user.sub,
+      country,
+      limit,
+      offset,
+      sectors,
+      sentiments
+    );
   }
 
   @Get('user-upcoming-earnings')
@@ -209,13 +306,22 @@ export class PortfolioController {
     @Request() req: any,
     @Query('country') country?: string,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
+    @Query('sector_filters') sectorFilters?: string,
+    @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
+    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     return this.portfolioService.getUserPortfolioUpcomingEarnings(
       req.user.sub,
       country,
       limit,
-      offset
+      offset,
+      sectors,
+      sentiments
     );
   }
 

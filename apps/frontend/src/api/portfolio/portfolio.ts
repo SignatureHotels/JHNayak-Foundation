@@ -100,11 +100,20 @@ export const getPortfolioNews = async (
   apiClient: AxiosInstance,
   portfolioId: number,
   limit?: number,
-  offset?: number
+  offset?: number,
+  sectors?: string[],
+  sentiments?: string[]
 ): Promise<PortfolioStocksMarketNewsPaginated> => {
   const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
     `/portfolio/news/${portfolioId}`,
-    { params: { limit, offset } }
+    {
+      params: {
+        limit,
+        offset,
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
+      },
+    }
   );
   return response.data;
 };
@@ -143,21 +152,38 @@ export const getPortfolioAlerts = async (
   apiClient: AxiosInstance,
   portfolioId: number,
   limit?: number,
-  offset?: number
+  offset?: number,
+  sectors?: string[],
+  sentiments?: string[]
 ): Promise<PortfolioStocksMarketAlertsPaginated> => {
   const response = await apiClient.get<PortfolioStocksMarketAlertsPaginated>(
     `/portfolio/alerts/${portfolioId}`,
-    { params: { limit, offset } }
+    {
+      params: {
+        limit,
+        offset,
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
+      },
+    }
   );
   return response.data;
 };
 
 export const getPortfolioUpcomingEarnings = async (
   apiClient: AxiosInstance,
-  portfolioId: number
+  portfolioId: number,
+  sectors?: string[],
+  sentiments?: string[]
 ): Promise<PortfolioStocksUpcomingEarnings[]> => {
   const response = await apiClient.get<PortfolioStocksUpcomingEarnings[]>(
-    `/portfolio/upcoming-earnings/${portfolioId}`
+    `/portfolio/upcoming-earnings/${portfolioId}`,
+    {
+      params: {
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
+      },
+    }
   );
   return response.data;
 };
@@ -232,7 +258,11 @@ export const getPortfolioStocksDetails = async (
   offset?: number,
   action?: string,
   /** When false, skips an extra DB round-trip for sentiment_reasons (grid list). Default true. */
-  includeSentimentReasons = true
+  includeSentimentReasons = true,
+  sortBy?: string,
+  sortOrder?: 'asc' | 'desc',
+  sectors?: string[],
+  sentiments?: string[]
 ): Promise<any> => {
   const response = await apiClient.get<any>(
     `/portfolio/stocks-details/${portfolioId}`,
@@ -243,6 +273,10 @@ export const getPortfolioStocksDetails = async (
         userId,
         action,
         include_sentiment_reasons: includeSentimentReasons,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
       },
     }
   );
@@ -257,7 +291,11 @@ export const getUserStocksDetails = async (
   offset?: number,
   action?: string,
   /** Pass `true` to merge latest `stocks_sentiment_analysis` (extra round-trip). Default: omit / false. */
-  includeSentimentReasons = false
+  includeSentimentReasons = false,
+  sortBy?: string,
+  sortOrder?: 'asc' | 'desc',
+  sectors?: string[],
+  sentiments?: string[]
 ): Promise<any> => {
   const response = await apiClient.get<any>('/portfolio/user-stocks-details', {
     params: {
@@ -266,6 +304,10 @@ export const getUserStocksDetails = async (
       offset,
       userId,
       action,
+      sort_by: sortBy,
+      sort_order: sortOrder,
+      sector_filters: sectors?.join(','),
+      sentiment_filters: sentiments?.join(','),
       ...(includeSentimentReasons ? { include_sentiment_reasons: true } : {}),
     },
   });
@@ -276,11 +318,21 @@ export const getUserNews = async (
   apiClient: AxiosInstance,
   country?: string,
   limit?: number,
-  offset?: number
+  offset?: number,
+  sectors?: string[],
+  sentiments?: string[]
 ): Promise<PortfolioStocksMarketNewsPaginated> => {
   const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
     '/portfolio/user-news',
-    { params: { country, limit, offset } }
+    {
+      params: {
+        country,
+        limit,
+        offset,
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
+      },
+    }
   );
   return response.data;
 };
@@ -289,11 +341,21 @@ export const getUserAlerts = async (
   apiClient: AxiosInstance,
   country?: string,
   limit?: number,
-  offset?: number
+  offset?: number,
+  sectors?: string[],
+  sentiments?: string[]
 ): Promise<PortfolioStocksMarketAlertsPaginated> => {
   const response = await apiClient.get<PortfolioStocksMarketAlertsPaginated>(
     '/portfolio/user-alerts',
-    { params: { country, limit, offset } }
+    {
+      params: {
+        country,
+        limit,
+        offset,
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
+      },
+    }
   );
   return response.data;
 };
@@ -302,11 +364,21 @@ export const getUserUpcomingEarnings = async (
   apiClient: AxiosInstance,
   country?: string,
   limit?: number,
-  offset?: number
+  offset?: number,
+  sectors?: string[],
+  sentiments?: string[]
 ): Promise<PortfolioStocksUpcomingEarnings[]> => {
   const response = await apiClient.get<PortfolioStocksUpcomingEarnings[]>(
     '/portfolio/user-upcoming-earnings',
-    { params: { country, limit, offset } }
+    {
+      params: {
+        country,
+        limit,
+        offset,
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
+      },
+    }
   );
   return response.data;
 };

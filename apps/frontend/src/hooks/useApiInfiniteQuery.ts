@@ -11,6 +11,9 @@ export interface ApiInfiniteQueryOptions<TData, TError = DefaultError> {
   staleTime?: number;
   gcTime?: number;
   shouldFetchWhenInView?: boolean;
+  refetchOnMount?: boolean | 'always';
+  refetchOnWindowFocus?: boolean;
+  refetchOnReconnect?: boolean;
 }
 
 export function useApiInfiniteQuery<TData = unknown, TError = DefaultError>(params: {
@@ -41,6 +44,9 @@ export function useApiInfiniteQuery<TData = unknown, TError = DefaultError>(para
       : enabledFromOptions ?? true,
     staleTime: options.staleTime,
     gcTime: options.gcTime,
+    refetchOnMount: options.refetchOnMount,
+    refetchOnWindowFocus: options.refetchOnWindowFocus,
+    refetchOnReconnect: options.refetchOnReconnect,
   });
 
   return {

@@ -41,6 +41,7 @@ import SuccessSummaryModal, {
 } from './components/add-stocks/ExistingStockNtification';
 import { enrichAddedStockSummariesFromPortfolioRows } from './utils/portfolioHoldingsMatch';
 import StocksGrid from './components/stocks-grid/StocksGrid';
+import { FilterOptions } from './utils/types';
 
 const extractIngestionJobIds = (response: unknown): number[] => {
   const r = response as Record<string, unknown>;
@@ -132,6 +133,11 @@ const PortfolioPage = () => {
     number[]
   >([]);
   const [stocksGridRefreshToken, setStocksGridRefreshToken] = useState(0);
+  const [stockFilters, setStockFilters] = useState<FilterOptions>({
+    sectors: [],
+    sentiments: [],
+    marketCaps: [],
+  });
 
   const [searchParams, setSearchParams] = useSearchParams();
   const urlViewMode = searchParams.get('mode') as 'market' | 'portfolio' | null;
@@ -635,6 +641,7 @@ const PortfolioPage = () => {
         onIngestionTriggered={handleIngestionTriggered}
         gridRefreshToken={stocksGridRefreshToken}
         isLoading={false}
+        onFiltersChange={setStockFilters}
       />
 
       <Grid container spacing={2} sx={styles.firstGridContainer}>
@@ -646,6 +653,7 @@ const PortfolioPage = () => {
                 viewMode === 'portfolio' ? dataPortfolioId || 0 : 0
               }
               activeCountry={activeCountry}
+              stockFilters={stockFilters}
             />
           </Suspense>
         </Grid>
@@ -657,6 +665,7 @@ const PortfolioPage = () => {
                 viewMode === 'portfolio' ? dataPortfolioId || 0 : 0
               }
               activeCountry={activeCountry}
+              stockFilters={stockFilters}
             />
           </Suspense>
         </Grid>
@@ -668,6 +677,7 @@ const PortfolioPage = () => {
                 viewMode === 'portfolio' ? dataPortfolioId || 0 : 0
               }
               activeCountry={activeCountry}
+              stockFilters={stockFilters}
             />
           </Suspense>
         </Grid>

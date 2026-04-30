@@ -320,7 +320,7 @@ export interface StockInsightsAiSummaryJSON {
 }
 
 /**
- * Aligned with semantic `vw_stocks_details` (no `portfolio_id`, `sector`, or position `value_*` columns).
+ * Aligned with semantic `vw_stocks_details` (no `portfolio_id` or position `value_*` columns).
  */
 export const StocksDetailsSchema = {
   type: 'object',
@@ -334,6 +334,9 @@ export const StocksDetailsSchema = {
     },
     company_name: {
       type: 'string',
+    },
+    sector: {
+      type: ['string', 'null'],
     },
     country_name: {
       type: ['string', 'null'],
