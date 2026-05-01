@@ -11,8 +11,8 @@ export type JwtExpiresIn =
   | `${number}d`;
 
 const DURATION_PATTERN = /^(\d+)(ms|s|m|h|d)$/i;
-const DEFAULT_ACCESS_TOKEN_TTL = '30s';
-const DEFAULT_REFRESH_TOKEN_TTL = '2m';
+const DEFAULT_ACCESS_TOKEN_TTL = '10m';
+const DEFAULT_REFRESH_TOKEN_TTL = '2h';
 const DEFAULT_REFRESH_REUSE_GRACE_MS = 5000;
 
 function parseBoolean(value: string | undefined, fallback: boolean): boolean {
