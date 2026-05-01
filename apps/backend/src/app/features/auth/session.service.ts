@@ -91,6 +91,8 @@ export class AuthSessionService {
         refreshHash,
       };
 
+      this.logger.log('Creating session', session);
+
       await this.redis
         .multi()
         .set(this.getRefreshKey(refreshHash), JSON.stringify(session), 'EX', ttlSeconds)
@@ -99,6 +101,8 @@ export class AuthSessionService {
         .sadd(familyKey, sessionId)
         .expire(familyKey, ttlSeconds)
         .exec();
+
+      this.logger.log('Session created', session);
 
       return { refreshToken, session };
     });
@@ -285,7 +289,12 @@ export class AuthSessionService {
   private async withRedis<T>(operation: () => Promise<T>): Promise<T> {
     try {
       if (this.redis.status === 'wait') {
-        await this.redis.connect();
+        await this.redis.connect((err) => {
+          if (err) {
+            this.logger.error('Error connecting to Redis', err);
+            throw new ServiceUnavailableException('Error connecting to Redis');
+          }
+        });
       }
 
       return await operation();

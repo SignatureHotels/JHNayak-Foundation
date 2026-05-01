@@ -3,6 +3,8 @@ import {
   UnauthorizedException,
   BadRequestException,
   Inject,
+  Logger,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -53,6 +55,7 @@ export class AuthService extends BaseService {
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private queryEngine: QueryEngine,
     private jwtService: JwtService,
+    private logger: Logger,
     private mailService: MailService,
     private configService: ConfigService,
     private authSessionService: AuthSessionService
@@ -174,15 +177,25 @@ export class AuthService extends BaseService {
     if (!isMatch) {
       throw new UnauthorizedException('Invalid credentials');
     }
+    
+    this.logger.log('Creating session for user', user.user_id);
+
+    let refreshToken: string;
+
+    try {
+      const result = await this.authSessionService.createSession({
+        userId: user.user_id,
+        ip: metadata.ip,
+        userAgent: metadata.userAgent,
+      });
+      refreshToken = result.refreshToken;
+    } catch (error) {
+      this.logger.error('Error creating session for user', user.user_id, error);
+      throw new InternalServerErrorException(`Error creating session for user ${error}`);
+    }
 
     return {
-      refreshToken: (
-        await this.authSessionService.createSession({
-          userId: user.user_id,
-          ip: metadata.ip,
-          userAgent: metadata.userAgent,
-        })
-      ).refreshToken,
+      refreshToken,
       loginResponse: {
         access_token: this.signAccessToken(user),
         user: this.buildLoginUser(user),
