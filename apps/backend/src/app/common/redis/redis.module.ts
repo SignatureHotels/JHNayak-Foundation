@@ -33,8 +33,12 @@ function createRedisClient(configService: ConfigService): Redis {
     });
   }
 
+  const host = configService.get<string>('REDIS_HOST')?.trim() || '127.0.0.1';
+  const isTls =
+    configService.get<string>('REDIS_TLS')?.trim().toLowerCase() === 'true';
+
   return new Redis({
-    host: configService.get<string>('REDIS_HOST')?.trim() || '127.0.0.1',
+    host,
     port: Number(configService.get<string>('REDIS_PORT') || 6379),
     username: configService.get<string>('REDIS_USERNAME')?.trim() || undefined,
     password: configService.get<string>('REDIS_PASSWORD')?.trim() || undefined,
@@ -43,6 +47,8 @@ function createRedisClient(configService: ConfigService): Redis {
     maxRetriesPerRequest: 1,
     enableReadyCheck: true,
     retryStrategy: (times) => (times > 2 ? null : Math.min(times * 100, 500)),
+    // SNI required for ElastiCache transit encryption when using host/port config.
+    tls: isTls ? { servername: host } : undefined,
   });
 }
 
