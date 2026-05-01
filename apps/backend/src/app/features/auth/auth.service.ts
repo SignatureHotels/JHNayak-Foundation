@@ -51,11 +51,11 @@ type AccessTokenPayload = {
 
 @Injectable()
 export class AuthService extends BaseService {
+  private readonly logger = new Logger(AuthService.name);
   constructor(
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private queryEngine: QueryEngine,
     private jwtService: JwtService,
-    private logger: Logger,
     private mailService: MailService,
     private configService: ConfigService,
     private authSessionService: AuthSessionService
