@@ -15,12 +15,21 @@ function createRedisClient(configService: ConfigService): Redis {
   const redisUrl = configService.get<string>('REDIS_URL')?.trim();
 
   if (redisUrl) {
+    const parsedUrl = new URL(redisUrl);
+    const isTlsRedis = parsedUrl.protocol === 'rediss:';
+
     return new Redis(redisUrl, {
       lazyConnect: true,
       connectTimeout: 1000,
       maxRetriesPerRequest: 1,
       enableReadyCheck: true,
       retryStrategy: (times) => (times > 2 ? null : Math.min(times * 100, 500)),
+      tls: isTlsRedis
+        ? {
+            // Helps with SNI/hostname validation for TLS-enabled ElastiCache.
+            servername: parsedUrl.hostname,
+          }
+        : undefined,
     });
   }
 
