@@ -9,6 +9,7 @@ import {
     ChatRequestPayload,
     ChatResponse,
 } from '@ef-workspace/shared-utility';
+import { fetchWithAuth } from '../../utils/auth-fetch';
 
 
 
@@ -76,26 +77,19 @@ export const getReportSharing = async (
 export const streamResearchChat = async (
     baseUrl: string, // pass base url from client
     payload: ChatRequestPayload,
-    onChunk: (chunk: Partial<ChatResponse>) => void,
-    token?: string | null
+    onChunk: (chunk: Partial<ChatResponse>) => void
 ): Promise<void> => {
     // Strip trailing slash if present
     const rootUrl = baseUrl.replace(/\/api\/v1\/?$/, '');
     const url = `${rootUrl}/ai-integration/chat/stream`;
 
-    const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-    };
-
-    if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-    }
-
     try {
-        const response = await fetch(url, {
+        const response = await fetchWithAuth(url, {
             method: 'POST',
-            headers,
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'text/event-stream',
+            },
             body: JSON.stringify(payload),
         });
 

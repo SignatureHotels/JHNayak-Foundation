@@ -7,7 +7,6 @@ import {
   DEFAULT_SLOW_REQUEST_THRESHOLD,
 } from './logger.constants';
 import { RequestContextData } from './request-context.service';
-import { Request, Response } from 'express';
 
 function isSlowRequest(responseTime: number, slowRequestThreshold: number) {
   return responseTime > slowRequestThreshold;
@@ -28,7 +27,7 @@ export const pinoHttpConfig = (
     req: () => undefined,
     res: () => undefined,
   },
-  customLogLevel(req: Request, res: Response) {
+  customLogLevel(req: any, res: any) {
     if (res?.statusCode && res.statusCode >= 400) {
       return 'error';
     }
@@ -63,21 +62,21 @@ export const pinoHttpConfig = (
 
   level: mergedOptions.logLevel,
 
-  customSuccessMessage: (req: Request, res: Response) => {
+  customSuccessMessage: (req: any, res: any) => {
     const context = requestContext.getStore();
     return `${mergedOptions.appName}: ${
       context?.traceId
     } : ${req.method?.toUpperCase()} REQUEST_END`;
   },
 
-  customErrorMessage: (req: Request, res: Response, err: Error) => {
+  customErrorMessage: (req: any, res: any, err: Error) => {
     const context = requestContext.getStore();
     return `${mergedOptions.appName}: ${
       context?.traceId
     } : ${req.method?.toUpperCase()} REQUEST_ERROR`;
   },
 
-  customSuccessObject: (req: Request, res: Response, val: any) => {
+  customSuccessObject: (req: any, res: any, val: any) => {
     const context = requestContext.getStore();
     const slowRequest = isSlowRequest(
       val.responseTime,
@@ -98,7 +97,7 @@ export const pinoHttpConfig = (
     return successLog;
   },
 
-  customErrorObject: (req: Request, res: Response, err: Error, val: any) => {
+  customErrorObject: (req: any, res: any, err: Error, val: any) => {
     const context = requestContext.getStore();
     const slowRequest = isSlowRequest(
       val.responseTime,

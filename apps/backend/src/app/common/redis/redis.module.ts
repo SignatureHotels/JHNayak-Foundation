@@ -1,0 +1,73 @@
+import {
+  Global,
+  Inject,
+  Injectable,
+  Module,
+  OnModuleDestroy,
+  Provider,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import Redis from 'ioredis';
+
+import { REDIS_CLIENT } from './redis.constants';
+
+function createRedisClient(configService: ConfigService): Redis {
+  const redisUrl = configService.get<string>('REDIS_URL')?.trim();
+
+  if (redisUrl) {
+    return new Redis(redisUrl, {
+      lazyConnect: true,
+      connectTimeout: 1000,
+      maxRetriesPerRequest: 1,
+      enableReadyCheck: true,
+      retryStrategy: (times) => (times > 2 ? null : Math.min(times * 100, 500)),
+    });
+  }
+
+  return new Redis({
+    host: configService.get<string>('REDIS_HOST')?.trim() || '127.0.0.1',
+    port: Number(configService.get<string>('REDIS_PORT') || 6379),
+    username: configService.get<string>('REDIS_USERNAME')?.trim() || undefined,
+    password: configService.get<string>('REDIS_PASSWORD')?.trim() || undefined,
+    db: Number(configService.get<string>('REDIS_DB') || 0),
+    lazyConnect: true,
+    connectTimeout: 1000,
+    maxRetriesPerRequest: 1,
+    enableReadyCheck: true,
+    retryStrategy: (times) => (times > 2 ? null : Math.min(times * 100, 500)),
+  });
+}
+
+const redisProvider: Provider = {
+  provide: REDIS_CLIENT,
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => createRedisClient(configService),
+};
+
+@Injectable()
+export class RedisService implements OnModuleDestroy {
+  constructor(@Inject(REDIS_CLIENT) private readonly client: Redis) {}
+
+  getClient() {
+    return this.client;
+  }
+
+  async onModuleDestroy() {
+    if (this.client.status === 'end') {
+      return;
+    }
+
+    try {
+      await this.client.quit();
+    } catch {
+      this.client.disconnect(false);
+    }
+  }
+}
+
+@Global()
+@Module({
+  providers: [redisProvider, RedisService],
+  exports: [redisProvider, RedisService],
+})
+export class RedisModule {}

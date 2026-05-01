@@ -81,8 +81,8 @@ const ProfileSettings = () => {
         setIsLogoutModalOpen(false);
     };
 
-    const handleConfirmLogout = () => {
-        logout();
+    const handleConfirmLogout = async () => {
+        await logout();
         setIsLogoutModalOpen(false);
         navigate('/login', { replace: true });
     };

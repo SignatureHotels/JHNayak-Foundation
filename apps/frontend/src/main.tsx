@@ -8,6 +8,7 @@ import { ApiClientProvider } from './providers/ApiClientProvider';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './utils/api-client';
 import { ToastProvider } from './providers/ToastProvider';
+import { AuthProvider } from './providers/AuthProvider';
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
@@ -17,13 +18,15 @@ root.render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ApiClientProvider>
-        <ToastProvider>
-          <ThemeProvider>
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
-          </ThemeProvider>
-        </ToastProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <ThemeProvider>
+              <BrowserRouter>
+                <App />
+              </BrowserRouter>
+            </ThemeProvider>
+          </ToastProvider>
+        </AuthProvider>
       </ApiClientProvider>
     </QueryClientProvider>
   </StrictMode>
