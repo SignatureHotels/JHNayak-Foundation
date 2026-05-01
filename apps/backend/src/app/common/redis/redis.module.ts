@@ -38,7 +38,6 @@ function createRedisClient(configService: ConfigService): Redis {
     port: Number(configService.get<string>('REDIS_PORT') || 6379),
     username: configService.get<string>('REDIS_USERNAME')?.trim() || undefined,
     password: configService.get<string>('REDIS_PASSWORD')?.trim() || undefined,
-    db: Number(configService.get<string>('REDIS_DB') || 0),
     lazyConnect: true,
     connectTimeout: 1000,
     maxRetriesPerRequest: 1,
@@ -50,7 +49,8 @@ function createRedisClient(configService: ConfigService): Redis {
 const redisProvider: Provider = {
   provide: REDIS_CLIENT,
   inject: [ConfigService],
-  useFactory: (configService: ConfigService) => createRedisClient(configService),
+  useFactory: (configService: ConfigService) =>
+    createRedisClient(configService),
 };
 
 @Injectable()
