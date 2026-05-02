@@ -12,7 +12,6 @@ import {
   ICellRendererParams,
   IDatasource,
   IGetRowsParams,
-  type GridApi,
 } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useNavigate } from 'react-router';
@@ -52,7 +51,6 @@ import {
 import { AddedStockSummary } from '../add-stocks/ExistingStockNtification';
 import { StockData, FilterOptions } from '../../utils/types';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
-import { throttle } from 'lodash';
 import {
   getPortfolioStocksDetails,
   getUserStocksDetails,
@@ -140,9 +138,8 @@ const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
 );
 
-/** Safety cap if the grid reports an unusually large displayed range. */
+/** Max tickers per batch for realtime / EOD insights (first visible rows only; not scroll-driven). */
 const GRID_VIEWPORT_MAX_REALTIME_SYMBOLS = 20;
-const VIEWPORT_REALTIME_THROTTLE_MS = 120;
 
 // Company cell renderer component using API types directly
 const CompanyCellRenderer = (
@@ -426,9 +423,10 @@ const StocksGrid = ({
 
   const isAdmin = profile?.role?.trim().toLowerCase() === 'admin';
 
-  /** Tickers currently visible in the grid (+ small buffer) for batched FMP day-change. */
-  const [fmpViewportTickers, setFmpViewportTickers] = useState<string[]>([]);
-  const viewportRafRef = useRef<number | null>(null);
+  /** First-page tickers for FMP realtime/EOD only (updated on scope/load/sort — not on scroll). */
+  const [priceSubscriptionSymbols, setPriceSubscriptionSymbols] = useState<
+    string[]
+  >([]);
 
   /** Server + cache block size for infinite scroll (larger ⇒ fewer HTTP calls while scrolling). */
   const INFINITE_BLOCK_SIZE = 50;
@@ -478,7 +476,7 @@ const StocksGrid = ({
         prefetchInFlightRef.current.delete(key);
       }
     }
-    setFmpViewportTickers([]);
+    setPriceSubscriptionSymbols([]);
   }, []);
 
   /** Assigned after `refreshGridData` is defined; used by handlers declared above it. */
@@ -655,6 +653,42 @@ const StocksGrid = ({
 
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
 
+  const updatePriceSymbolsFromRows = useCallback(
+    (rows: PortfolioStocksDetails[]) => {
+      const tickers = rows
+        .slice(0, GRID_VIEWPORT_MAX_REALTIME_SYMBOLS)
+        .map((r) => (r.ticker || r.canonical_ticker || '').trim())
+        .filter(Boolean);
+      setPriceSubscriptionSymbols((prev) => {
+        const nextKey = [...tickers].sort().join('|');
+        const prevKey = [...prev].sort().join('|');
+        return nextKey === prevKey ? prev : tickers;
+      });
+    },
+    []
+  );
+
+  const refreshPriceSubscriptionSymbols = useCallback(() => {
+    if (propData) {
+      updatePriceSymbolsFromRows(stocksData);
+      return;
+    }
+    const api = gridRef.current?.api;
+    if (!api) return;
+    const tickers: string[] = [];
+    for (let i = 0; i < GRID_VIEWPORT_MAX_REALTIME_SYMBOLS; i++) {
+      const node = api.getDisplayedRowAtIndex(i);
+      const row = node?.data as PortfolioStocksDetails | undefined;
+      const t = (row?.ticker || row?.canonical_ticker || '').trim();
+      if (t) tickers.push(t);
+    }
+    setPriceSubscriptionSymbols((prev) => {
+      const nextKey = [...tickers].sort().join('|');
+      const prevKey = [...prev].sort().join('|');
+      return nextKey === prevKey ? prev : tickers;
+    });
+  }, [propData, stocksData, updatePriceSymbolsFromRows]);
+
   useEffect(() => {
     if (propData) {
       setIsAwaitingFirstRows(false);
@@ -673,7 +707,6 @@ const StocksGrid = ({
     activeTab,
     filtersKey,
     gridRefreshToken,
-    infiniteDsEpoch,
   ]);
 
   const [sessionClock, setSessionClock] = useState(0);
@@ -687,78 +720,24 @@ const StocksGrid = ({
     return shouldPollIntradayForPortfolioGrid(selectedCountry, viewMode);
   }, [selectedCountry, viewMode, sessionClock]);
 
-  const readViewportTickers = useCallback(
-    (api: GridApi<PortfolioStocksDetails>) => {
-      const first = api.getFirstDisplayedRowIndex();
-      const last = api.getLastDisplayedRowIndex();
-      if (first == null || last == null) return;
-      const BUFFER = 3;
-      const from = Math.max(0, first - BUFFER);
-      const to = last + BUFFER;
-      const tickers = new Set<string>();
-      for (let i = from; i <= to; i++) {
-        if (tickers.size >= GRID_VIEWPORT_MAX_REALTIME_SYMBOLS) break;
-        const node = api.getDisplayedRowAtIndex(i);
-        const row = node?.data;
-        // FMP/realtime keys align with `ingest_db.stocks.ticker` (listing), not always `canonical_ticker`
-        const t = (row?.ticker || row?.canonical_ticker || '').trim();
-        if (t) tickers.add(t);
-      }
-      const next = Array.from(tickers).sort();
-      setFmpViewportTickers((prev) => {
-        if (
-          next.length === prev.length &&
-          next.every((v, i) => v === prev[i])
-        ) {
-          return prev;
-        }
-        return next;
-      });
-    },
-    []
-  );
-
-  const throttledReadViewport = useMemo(
-    () =>
-      throttle(
-        (api: GridApi<PortfolioStocksDetails>) => readViewportTickers(api),
-        VIEWPORT_REALTIME_THROTTLE_MS,
-        { leading: true, trailing: true }
-      ),
-    [readViewportTickers]
-  );
-
-  useEffect(
-    () => () => {
-      throttledReadViewport.cancel();
-    },
-    [throttledReadViewport]
-  );
-
-  const scheduleViewportRead = useCallback(() => {
-    if (viewportRafRef.current != null) {
-      window.cancelAnimationFrame(viewportRafRef.current);
-    }
-    viewportRafRef.current = window.requestAnimationFrame(() => {
-      viewportRafRef.current = null;
-      const api = gridRef.current?.api;
-      if (!api) return;
-      throttledReadViewport(api);
-    });
-  }, [throttledReadViewport]);
+  /** Client-side mode: keep subscription tickers aligned with rendered rows. */
+  useEffect(() => {
+    if (!propData) return;
+    refreshPriceSubscriptionSymbols();
+  }, [propData, stocksData, refreshPriceSubscriptionSymbols]);
 
   const fmpSymbols = useMemo(() => {
-    if (fmpViewportTickers.length === 0) return [];
+    if (priceSubscriptionSymbols.length === 0) return [];
     if (propData) {
       const allowed = new Set(
         stocksData
           .map((r) => (r.ticker || r.canonical_ticker || '').trim())
           .filter(Boolean)
       );
-      return fmpViewportTickers.filter((t) => allowed.has(t));
+      return priceSubscriptionSymbols.filter((t) => allowed.has(t));
     }
-    return fmpViewportTickers;
-  }, [propData, stocksData, fmpViewportTickers]);
+    return priceSubscriptionSymbols;
+  }, [propData, stocksData, priceSubscriptionSymbols]);
 
   const { data: realtimeBySymbol = {} } = useRealtimePrices(
     fmpSymbols,
@@ -1010,7 +989,6 @@ const StocksGrid = ({
             const rows = sortedPropData.slice(startRow, params.endRow);
             params.successCallback(rows, propData.length);
             markFirstPageSettled(rows.length);
-            queueMicrotask(() => scheduleViewportRead());
             return;
           }
 
@@ -1047,7 +1025,9 @@ const StocksGrid = ({
               cached.hasNextPage ? -1 : cached.total
             );
             markFirstPageSettled(cached.rows.length);
-            queueMicrotask(() => scheduleViewportRead());
+            if (startRow === 0) {
+              updatePriceSymbolsFromRows(cached.rows);
+            }
             if (gridRef.current?.api) {
               gridRef.current.api.hideOverlay();
             }
@@ -1081,7 +1061,9 @@ const StocksGrid = ({
               block.hasNextPage ? -1 : block.total
             );
             markFirstPageSettled(block.rows.length);
-            queueMicrotask(() => scheduleViewportRead());
+            if (startRow === 0) {
+              updatePriceSymbolsFromRows(block.rows);
+            }
             if (gridRef.current?.api) {
               gridRef.current.api.hideOverlay();
             }
@@ -1150,12 +1132,12 @@ const StocksGrid = ({
     activePortfolioId,
     apiClient,
     activeTab,
-    scheduleViewportRead,
     activeSort.sortBy,
     activeSort.sortOrder,
     filters.sectors,
     filters.sentiments,
     filtersKey,
+    updatePriceSymbolsFromRows,
   ]);
 
   const gridInfiniteDatasource = useMemo(() => {
@@ -1176,7 +1158,7 @@ const StocksGrid = ({
     }
     const api = gridRef.current?.api;
     if (api) {
-      api.purgeInfiniteCache();
+      api.refreshInfiniteCache();
     }
     setInfiniteDsEpoch((n) => n + 1);
     scrollGridToTop();
@@ -1412,9 +1394,6 @@ const StocksGrid = ({
           }}
           onSelectionChanged={onSelectionChanged}
           onSortChanged={handleSortChanged}
-          onViewportChanged={() => scheduleViewportRead()}
-          onFirstDataRendered={() => scheduleViewportRead()}
-          onModelUpdated={() => scheduleViewportRead()}
           context={{
             onUpdateAction: handleUpdateStockAction,
             onDeleteStock: handleDeleteStock,

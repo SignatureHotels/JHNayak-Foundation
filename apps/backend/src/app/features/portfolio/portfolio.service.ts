@@ -72,6 +72,14 @@ function readPgRowField(
 export class PortfolioService extends BaseService {
   private readonly logger = new Logger(PortfolioService.name);
 
+  /** In-memory TTL entries for expensive reads (currently `getGlobalWatchlist`). */
+  private readonly portfolioResponseCache = new Map<
+    string,
+    { data: PortfolioStocksDetails[]; expiry: number }
+  >();
+
+  private readonly CACHE_TTL = 60_000;
+
   constructor(
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private readonly queryEngine: QueryEngine,
@@ -80,12 +88,23 @@ export class PortfolioService extends BaseService {
     super(database);
   }
 
+  /** Invalidate cached global-watchlist entries for a user (portfolio holdings changed). */
+  private clearUserCache(userId: number): void {
+    if (!Number.isFinite(userId)) return;
+    const prefix = `global_watchlist_${userId}_`;
+    for (const key of Array.from(this.portfolioResponseCache.keys())) {
+      if (key.startsWith(prefix)) {
+        this.portfolioResponseCache.delete(key);
+      }
+    }
+  }
+
   private checkPortfolioId(portfolioId: number) {
     if (!portfolioId) {
       throw new BadRequestException('Portfolio ID is required');
     }
   }
-  
+
   /**
    * Market-view tabs: driven by `transform_db.user_to_market_mapping` via {@link getAllowedMarkets}.
    *
@@ -258,8 +277,8 @@ export class PortfolioService extends BaseService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-        ? sql`AND FALSE`
-        : sql`AND ${this.buildAssignedMarketDisplayClause(
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause(
             'det',
             displayLabels
           )}`;
@@ -275,8 +294,8 @@ export class PortfolioService extends BaseService {
         WITH active_stocks AS (
           SELECT DISTINCT ps.stock_id
           FROM ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )} ps
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+    )} ps
           WHERE ps.portfolio_id = ${portfolioId}
             AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
         )
@@ -298,15 +317,15 @@ export class PortfolioService extends BaseService {
           ''::text AS market_name,
           s.canonical_ticker
         FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
-        )} v
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
+    )} v
         JOIN active_stocks a ON a.stock_id = v.stock_id
         JOIN ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-        )} s ON s.stock_id = v.stock_id
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s ON s.stock_id = v.stock_id
         JOIN ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-        )} det ON det.stock_id = v.stock_id
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} det ON det.stock_id = v.stock_id
         WHERE UPPER(COALESCE(v.alert_type, '')) = 'NEWS'
           ${assignmentSql}
           ${sectorFilter}
@@ -370,9 +389,8 @@ export class PortfolioService extends BaseService {
       const code = fromCause?.code ?? errObj?.code;
       const message = fromCause?.message ?? errObj?.message ?? String(error);
       this.logger.error(
-        `getSectorWisePortfolioStocksAllocation failed portfolioId=${portfolioId} view=${
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-            .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
+        `getSectorWisePortfolioStocksAllocation failed portfolioId=${portfolioId} view=${VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+          .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
         } pgCode=${code ?? 'n/a'}: ${message}`
       );
       throw new InternalServerErrorException(
@@ -400,8 +418,8 @@ export class PortfolioService extends BaseService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-        ? sql`AND FALSE`
-        : sql`AND ${this.buildAssignedMarketDisplayClause(
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause(
             'det',
             displayLabels
           )}`;
@@ -417,8 +435,8 @@ export class PortfolioService extends BaseService {
         WITH active_stocks AS (
           SELECT DISTINCT ps.stock_id
           FROM ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )} ps
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+    )} ps
           WHERE ps.portfolio_id = ${portfolioId}
             AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
         )
@@ -439,15 +457,15 @@ export class PortfolioService extends BaseService {
           ''::text AS market_name,
           s.canonical_ticker
         FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
-        )} v
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
+    )} v
         JOIN active_stocks a ON a.stock_id = v.stock_id
         JOIN ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-        )} s ON v.stock_id = s.stock_id
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s ON v.stock_id = s.stock_id
         JOIN ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-        )} det ON det.stock_id = v.stock_id
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} det ON det.stock_id = v.stock_id
         WHERE UPPER(COALESCE(v.alert_type, '')) != 'NEWS'
           ${assignmentSql}
           ${sectorFilter}
@@ -495,8 +513,8 @@ export class PortfolioService extends BaseService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-        ? sql`AND FALSE`
-        : sql`AND ${this.buildAssignedMarketDisplayClause(
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause(
             'det',
             displayLabels
           )}`;
@@ -510,11 +528,11 @@ export class PortfolioService extends BaseService {
         WITH eligible AS (
           SELECT DISTINCT det.stock_id
           FROM ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )} ps
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+      )} ps
           INNER JOIN ${sql.raw(
-            VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-          )} det ON det.stock_id = ps.stock_id
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} det ON det.stock_id = ps.stock_id
           WHERE ps.portfolio_id = ${portfolioId}
             AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
             ${assignmentSql}
@@ -587,19 +605,18 @@ export class PortfolioService extends BaseService {
         : sql`AND v.stock_id IN (
             SELECT DISTINCT det.stock_id
             FROM ${sql.raw(
-              VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-            )} det
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} det
             WHERE 1=1
-            ${
-              !unrestricted
-                ? displayLabels.length === 0
-                  ? sql`AND FALSE`
-                  : sql`AND ${this.buildAssignedMarketDisplayClause(
-                      'det',
-                      displayLabels
-                    )}`
-                : sql``
-            }
+            ${!unrestricted
+            ? displayLabels.length === 0
+              ? sql`AND FALSE`
+              : sql`AND ${this.buildAssignedMarketDisplayClause(
+                'det',
+                displayLabels
+              )}`
+            : sql``
+          }
             ${!isGlobal ? sql`AND det.country_name_display = ${c}` : sql``}
             ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
             ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
@@ -610,11 +627,11 @@ export class PortfolioService extends BaseService {
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketNews>`
         SELECT v.*, s.canonical_ticker
         FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-        )} v
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
+    )} v
         JOIN ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-        )} s ON v.stock_id = s.stock_id
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s ON v.stock_id = s.stock_id
         WHERE 1=1
         ${marketStockScope}
         ORDER BY v.published_date DESC, s.canonical_ticker, v.stock_symbol
@@ -661,19 +678,18 @@ export class PortfolioService extends BaseService {
         : sql`AND v.stock_id IN (
             SELECT DISTINCT det.stock_id
             FROM ${sql.raw(
-              VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-            )} det
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} det
             WHERE 1=1
-            ${
-              !unrestricted
-                ? displayLabels.length === 0
-                  ? sql`AND FALSE`
-                  : sql`AND ${this.buildAssignedMarketDisplayClause(
-                      'det',
-                      displayLabels
-                    )}`
-                : sql``
-            }
+            ${!unrestricted
+            ? displayLabels.length === 0
+              ? sql`AND FALSE`
+              : sql`AND ${this.buildAssignedMarketDisplayClause(
+                'det',
+                displayLabels
+              )}`
+            : sql``
+          }
             ${!isGlobal ? sql`AND det.country_name_display = ${c}` : sql``}
             ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
             ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
@@ -684,11 +700,11 @@ export class PortfolioService extends BaseService {
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
         SELECT DISTINCT ON (v.alert_date, s.canonical_ticker, v.stock_id, v.alert_type) v.*, s.canonical_ticker
         FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-        )} v
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+    )} v
         JOIN ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-        )} s ON v.stock_id = s.stock_id
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s ON v.stock_id = s.stock_id
         WHERE 1=1
         ${marketStockScope}
         ORDER BY v.alert_date DESC, s.canonical_ticker, v.stock_id, v.alert_type, v.created_at DESC
@@ -741,16 +757,15 @@ export class PortfolioService extends BaseService {
           VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
         )} det
         WHERE 1=1
-        ${
-          !unrestricted
+        ${!unrestricted
             ? displayLabels.length === 0
               ? sql`AND FALSE`
               : sql`AND ${this.buildAssignedMarketDisplayClause(
-                  'det',
-                  displayLabels
-                )}`
+                'det',
+                displayLabels
+              )}`
             : sql``
-        }
+          }
         ${!isGlobal ? sql`AND det.country_name_display = ${c}` : sql``}
         ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
         ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
@@ -820,12 +835,12 @@ export class PortfolioService extends BaseService {
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
           ON ph.stock_id = s.stock_id
         JOIN ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-        )} v
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} v
           ON ph.stock_id = v.stock_id
         JOIN ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_LATEST
-        )} md
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_LATEST
+      )} md
           ON ph.stock_id = md.stock_id
         WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
           ${marketFilter}
@@ -1018,17 +1033,17 @@ export class PortfolioService extends BaseService {
 
     const result = await this.queryEngine.executeSql`
       SELECT market_name FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_USER_TO_MARKET_MAPPING
-      )}
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_USER_TO_MARKET_MAPPING
+    )}
       WHERE user_id = ${userId}
     `;
     const rawMarkets = result.rows.map((row: any) => row.market_name);
     const markets = rawMarkets.flatMap((m) =>
       m
         ? (m as string)
-            .split(',')
-            .map((s: string) => s.trim())
-            .filter((s: string) => !!s)
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter((s: string) => !!s)
         : []
     );
 
@@ -1203,8 +1218,8 @@ export class PortfolioService extends BaseService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-        ? sql`AND FALSE`
-        : sql`AND ${this.buildAssignedMarketDisplayClause('v', displayLabels)}`;
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause('v', displayLabels)}`;
 
     // Optional watchlist filter: only show bookmarked (Active) stocks
     const watchlistFilter = actionFilter
@@ -1232,8 +1247,8 @@ export class PortfolioService extends BaseService {
         SELECT * FROM (
           SELECT DISTINCT ON (v.stock_id) v.*
           FROM ${sql.raw(
-            VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
-          )} v
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
+      )} v
           ${viewBaseWhere}
           ORDER BY v.stock_id, v.price_date DESC NULLS LAST
         ) t
@@ -1326,8 +1341,8 @@ export class PortfolioService extends BaseService {
           (v.quantity * v.last_price_local_curr) AS value_local_curr,
           (v.quantity * v.last_price_usd) AS value_usd
         FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-        )} v
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} v
         ${viewWhere}
         ORDER BY v.stock_id, v.price_date DESC NULLS LAST
       ) t
@@ -1467,8 +1482,8 @@ export class PortfolioService extends BaseService {
         COALESCE(m.holdings, 0)::int AS holdings,
         COALESCE(m.sector_count, 0)::int AS sector_count
       FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKETWISE_SUMMARY
-      )} m
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKETWISE_SUMMARY
+    )} m
       WHERE m.user_id = ${numUserId}
         AND ${marketKeyWhere}
       LIMIT 1
@@ -1527,8 +1542,8 @@ export class PortfolioService extends BaseService {
       .executeSql<PortfolioStocksEvents>`
         SELECT * 
         FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
-        )}
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
+      )}
         WHERE portfolio_id = ${portfolioId}
       `;
 
@@ -1543,8 +1558,8 @@ export class PortfolioService extends BaseService {
 
     const portfolioAiAnalysis = await this.queryEngine
       .executeSql<PortfolioAiAnalysis>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
-    )} WHERE portfolio_id = ${portfolioId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
+      )} WHERE portfolio_id = ${portfolioId}`;
 
     const result = portfolioAiAnalysis.rows;
     return result;
@@ -1559,8 +1574,8 @@ export class PortfolioService extends BaseService {
 
     const stocksMetricsDetails = await this.queryEngine
       .executeSql<StockMetricsDetails>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
-    )} WHERE stock_id = ${stockId}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
+      )} WHERE stock_id = ${stockId}`;
 
     return stocksMetricsDetails.rows;
   }
@@ -1574,8 +1589,8 @@ export class PortfolioService extends BaseService {
 
     const industryAverageMetrics = await this.queryEngine
       .executeSql<IndustryAverageMetricValues>`SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
-    )} WHERE sector = ${sector}`;
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
+      )} WHERE sector = ${sector}`;
 
     return industryAverageMetrics.rows;
   }
@@ -1587,8 +1602,8 @@ export class PortfolioService extends BaseService {
 
     const stockFlags = await this.queryEngine.executeSql<PortfolioStockFlag>`
       SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FLAGS
-      )}
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FLAGS
+    )}
       WHERE stock_id = ${stockId}
     `;
 
@@ -1759,9 +1774,9 @@ export class PortfolioService extends BaseService {
           action = ${updateRequest.action},
           last_updated = CURRENT_TIMESTAMP
         WHERE portfolio_id IN (${sql.join(
-          portfolioIds.map((id) => sql`${id}`),
-          sql`, `
-        )})
+        portfolioIds.map((id) => sql`${id}`),
+        sql`, `
+      )})
           AND stock_id = ${stockId}
       `);
 
@@ -1782,12 +1797,11 @@ export class PortfolioService extends BaseService {
           const primaryPortfolioId = portfolioIds[0];
           await tx.execute(sql`
             INSERT INTO ${sql.raw(
-              TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-            )}
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+          )}
             (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, action, last_updated)
-            VALUES (${primaryPortfolioId}, ${stockId}, 0, 0, ${
-            stock.currency_code
-          }, ${stock.country_name}, 'Active', NOW())
+            VALUES (${primaryPortfolioId}, ${stockId}, 0, 0, ${stock.currency_code
+            }, ${stock.country_name}, 'Active', NOW())
           `);
           return { success: true, count: 1 };
         }
@@ -1835,8 +1849,8 @@ export class PortfolioService extends BaseService {
       // Delete from portfolio_stocks
       await tx.execute(sql`
         DELETE FROM ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-        )}
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+      )}
         WHERE stock_id = ${stockId}
       `);
 
@@ -2097,8 +2111,7 @@ export class PortfolioService extends BaseService {
       }
 
       throw new InternalServerErrorException(
-        `Database error: ${
-          dbError.message || 'Unknown database error'
+        `Database error: ${dbError.message || 'Unknown database error'
         } (Code: ${dbError.code})`
       );
     }
@@ -2166,8 +2179,7 @@ export class PortfolioService extends BaseService {
         retryError
       );
       throw new InternalServerErrorException(
-        `Failed to create portfolio after sequence sync: ${
-          dbError.message || 'Unknown error'
+        `Failed to create portfolio after sequence sync: ${dbError.message || 'Unknown error'
         }`
       );
     }
@@ -2208,10 +2220,9 @@ export class PortfolioService extends BaseService {
     } catch (retryError: unknown) {
       this.logger.error('Failed to fix sequence and retry:', retryError);
       throw new InternalServerErrorException(
-        `Duplicate key error: ${
-          dbError.detail ||
-          dbError.message ||
-          'The portfolio_stock_id sequence may be out of sync.'
+        `Duplicate key error: ${dbError.detail ||
+        dbError.message ||
+        'The portfolio_stock_id sequence may be out of sync.'
         }`
       );
     }
@@ -2225,8 +2236,8 @@ export class PortfolioService extends BaseService {
       SELECT setval(
         '${sql.raw(sequenceName)}',
         (SELECT COALESCE(MAX(portfolio_stock_id), 0) + 1 FROM ${sql.raw(
-          tableName
-        )}),
+      tableName
+    )}),
         false
       )
     `;
@@ -2255,8 +2266,8 @@ export class PortfolioService extends BaseService {
           item.id != null
             ? String(item.id)
             : item.catalog_id != null
-            ? String(item.catalog_id)
-            : null,
+              ? String(item.catalog_id)
+              : null,
         symbol: item.symbol,
         company_name: item.company_name || item['company name'],
         exchange_code: item.exchange_code || item['exchange code'],
@@ -2343,8 +2354,7 @@ export class PortfolioService extends BaseService {
         `Error triggering external ingestion: ${error?.message || error}`
       );
       throw new InternalServerErrorException(
-        `Failed to trigger stock ingestion: ${
-          error?.response?.data?.message || error.message
+        `Failed to trigger stock ingestion: ${error?.response?.data?.message || error.message
         }`
       );
     }
@@ -2375,13 +2385,11 @@ export class PortfolioService extends BaseService {
       return response.data;
     } catch (error: any) {
       this.logger.error(
-        `Error fetching ingestion status for job ${jobId}: ${
-          error?.message || error
+        `Error fetching ingestion status for job ${jobId}: ${error?.message || error
         }`
       );
       throw new InternalServerErrorException(
-        `Failed to fetch ingestion status: ${
-          error?.response?.data?.message || error.message
+        `Failed to fetch ingestion status: ${error?.response?.data?.message || error.message
         }`
       );
     }
@@ -2474,8 +2482,7 @@ export class PortfolioService extends BaseService {
       `);
     } catch (error) {
       this.logger.error(
-        `Failed to query stock ingestion jobs from ${semanticViewName}: ${
-          error instanceof Error ? error.message : String(error)
+        `Failed to query stock ingestion jobs from ${semanticViewName}: ${error instanceof Error ? error.message : String(error)
         }`
       );
       throw new InternalServerErrorException(
@@ -2511,7 +2518,7 @@ export class PortfolioService extends BaseService {
         child_jobs_running: Number(typedRow.child_jobs_running ?? 0),
         overall_status:
           typedRow.overall_status === null ||
-          typedRow.overall_status === undefined
+            typedRow.overall_status === undefined
             ? null
             : String(typedRow.overall_status),
         core_status:
@@ -2598,14 +2605,12 @@ export class PortfolioService extends BaseService {
             for (const stock of existing) {
               await tx.execute(sql`
                 INSERT INTO ${sql.raw(
-                  TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-                )}
+                TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+              )}
                 (portfolio_id, stock_id, last_updated, action, quantity, avg_buy_price, currency_code, country_name, country_name_display)
-                VALUES (${portfolioId}, ${
-                stock.stock_id
-              }, NOW(), 'Inactive', 0, 0, ${stock.local_currency || 'USD'}, ${
-                stock.country_name || null
-              }, ${stock.country_name_display || null})
+                VALUES (${portfolioId}, ${stock.stock_id
+                }, NOW(), 'Inactive', 0, 0, ${stock.local_currency || 'USD'}, ${stock.country_name || null
+                }, ${stock.country_name_display || null})
                 ON CONFLICT (portfolio_id, stock_id) 
                 DO UPDATE SET action = 'Inactive', last_updated = NOW(), country_name_display = EXCLUDED.country_name_display
                 WHERE LOWER(${sql.raw(
@@ -2630,7 +2635,7 @@ export class PortfolioService extends BaseService {
           }
         }
 
-        this.cache.clear();
+        this.portfolioResponseCache.clear();
         return { portfolio_id: portfolioId, success: true };
       } catch (error: any) {
         this.logger.error(`Error creating portfolio: ${error.message}`, {
@@ -2679,11 +2684,11 @@ export class PortfolioService extends BaseService {
         }>(sql`
           SELECT ps.stock_id, s.ticker 
           FROM ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )} ps
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+        )} ps
           JOIN ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-          )} s ON ps.stock_id = s.stock_id
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+        )} s ON ps.stock_id = s.stock_id
           WHERE ps.portfolio_id = ${id}
             AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
         `);
@@ -2734,8 +2739,8 @@ export class PortfolioService extends BaseService {
         if (stockIdsToDelete.length > 0) {
           await tx.execute(sql`
               DELETE FROM ${sql.raw(
-                TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-              )}
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+          )}
               WHERE portfolio_id = ${id} AND stock_id IN (${sql.join(
             stockIdsToDelete.map((stockId) => sql`${stockId}`),
             sql`, `
@@ -2877,12 +2882,11 @@ export class PortfolioService extends BaseService {
     for (const stock of softDeletedRestores) {
       await this.database.execute(sql`
         INSERT INTO ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-        )}
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+      )}
         (portfolio_id, stock_id, last_updated, action, quantity, avg_buy_price, currency_code, country_name, country_name_display)
-        VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', 0, 0, ${
-        stock.local_currency || 'USD'
-      }, ${stock.country_name || null}, ${stock.country_name_display || null})
+        VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', 0, 0, ${stock.local_currency || 'USD'
+        }, ${stock.country_name || null}, ${stock.country_name_display || null})
         ON CONFLICT (portfolio_id, stock_id) 
         DO UPDATE SET action = 'Inactive', last_updated = NOW(), country_name_display = EXCLUDED.country_name_display
         WHERE LOWER(${sql.raw(
@@ -2898,12 +2902,11 @@ export class PortfolioService extends BaseService {
       for (const stock of existingToUpsert) {
         await this.database.execute(sql`
           INSERT INTO ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )}
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+        )}
           (portfolio_id, stock_id, last_updated, action, quantity, avg_buy_price, currency_code, country_name, country_name_display)
-          VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', 0, 0, ${
-          stock.local_currency || 'USD'
-        }, ${stock.country_name || null}, ${stock.country_name_display || null})
+          VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', 0, 0, ${stock.local_currency || 'USD'
+          }, ${stock.country_name || null}, ${stock.country_name_display || null})
           ON CONFLICT (portfolio_id, stock_id) 
           DO UPDATE SET action = 'Inactive', last_updated = NOW(), country_name_display = EXCLUDED.country_name_display
           WHERE LOWER(${sql.raw(
@@ -2948,10 +2951,9 @@ export class PortfolioService extends BaseService {
       ingestionMissing.canonicalTickers.length > 0
     ) {
       this.logger.log(
-        `Triggering ingestion for ${
-          ingestionMissing.tickers.length +
-          ingestionMissing.catalogIds.length +
-          ingestionMissing.canonicalTickers.length
+        `Triggering ingestion for ${ingestionMissing.tickers.length +
+        ingestionMissing.catalogIds.length +
+        ingestionMissing.canonicalTickers.length
         } new stocks`
       );
       ingestionResponse = await this.triggerExternalIngestion(
@@ -2988,8 +2990,8 @@ export class PortfolioService extends BaseService {
         // 1. Delete associated stocks first
         await tx.execute(sql`
           DELETE FROM ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )}
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+        )}
           WHERE portfolio_id = ${id}
         `);
 
@@ -3023,10 +3025,9 @@ export class PortfolioService extends BaseService {
     country?: string
   ): Promise<PortfolioStocksDetails[]> {
     // Market names only: ingest_db.stocks.is_peer must be FALSE (excludes TRUE and NULL).
-    const cacheKey = `global_watchlist_${userId}_ispeer_false_disp_${
-      country || 'Global'
-    }`;
-    const cached = this.cache.get(cacheKey);
+    const cacheKey = `global_watchlist_${userId}_ispeer_false_disp_${country || 'Global'
+      }`;
+    const cached = this.portfolioResponseCache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
     }
@@ -3052,8 +3053,8 @@ export class PortfolioService extends BaseService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-        ? sql`AND FALSE`
-        : sql`AND ${this.buildAssignedMarketDisplayClause('v', displayLabels)}`;
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause('v', displayLabels)}`;
 
     const whereClause =
       country && country !== 'Global'
@@ -3075,12 +3076,12 @@ export class PortfolioService extends BaseService {
           END as action
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
         INNER JOIN ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-        )} s_ps ON ps.stock_id = s_ps.stock_id AND s_ps.is_peer = false
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+      )} s_ps ON ps.stock_id = s_ps.stock_id AND s_ps.is_peer = false
         WHERE ps.portfolio_id IN (${sql.join(
-          portfolioIds.map((portfolioId) => sql`${portfolioId}`),
-          sql`, `
-        )})
+        portfolioIds.map((portfolioId) => sql`${portfolioId}`),
+        sql`, `
+      )})
           AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
         GROUP BY ps.stock_id
       )
@@ -3118,11 +3119,11 @@ export class PortfolioService extends BaseService {
           v.price_date,
           ph.priority
         FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-        )} v
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} v
         JOIN ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-        )} s ON v.stock_id = s.stock_id AND s.is_peer = false
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+      )} s ON v.stock_id = s.stock_id AND s.is_peer = false
         JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
         WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
           ${marketFilter}
@@ -3135,7 +3136,7 @@ export class PortfolioService extends BaseService {
     const result = await this.attachLatestSentimentReasons(
       globalWatchlist.rows
     );
-    this.cache.set(cacheKey, {
+    this.portfolioResponseCache.set(cacheKey, {
       data: result,
       expiry: Date.now() + this.CACHE_TTL,
     });
@@ -3170,9 +3171,9 @@ export class PortfolioService extends BaseService {
         sentiment_reasons
       FROM ${sql.raw(`${SCHEMA_NAMES.TRANSFORM_DB}.stocks_sentiment_analysis`)}
       WHERE stock_id IN (${sql.join(
-        stockIds.map((stockId) => sql`${stockId}`),
-        sql`, `
-      )})
+      stockIds.map((stockId) => sql`${stockId}`),
+      sql`, `
+    )})
       ORDER BY stock_id, analyzed_at DESC
     `;
 
@@ -3226,8 +3227,8 @@ export class PortfolioService extends BaseService {
         // Delete stocks first (using the provided transaction or database)
         await executor.execute(sql`
           DELETE FROM ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )}
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+        )}
           WHERE portfolio_id = ${id}
         `);
         // Delete portfolio
@@ -3253,9 +3254,9 @@ export class PortfolioService extends BaseService {
       SELECT ticker 
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
       WHERE ticker IN (${sql.join(
-        tickers.map((t) => sql`${t}`),
-        sql`, `
-      )})
+      tickers.map((t) => sql`${t}`),
+      sql`, `
+    )})
     `;
 
     const existingTickers = new Set(
@@ -3315,8 +3316,8 @@ export class PortfolioService extends BaseService {
       JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
         ON ps.stock_id = s.stock_id
       LEFT JOIN ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-      )} det ON s.stock_id = det.stock_id
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} det ON s.stock_id = det.stock_id
       WHERE ps.portfolio_id = ${portfolioId}
         AND LOWER(COALESCE(ps.action, '')) = 'delete'
     `;
@@ -3369,16 +3370,16 @@ export class PortfolioService extends BaseService {
       SELECT s.stock_id, s.ticker, s.canonical_ticker, s.country_name, det.country_name_display, det.local_currency
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
       LEFT JOIN ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-      )} det ON s.stock_id = det.stock_id
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} det ON s.stock_id = det.stock_id
       WHERE s.ticker IN (${sql.join(
-        allInputStrings.map((t) => sql`${t}`),
-        sql`, `
-      )})
+      allInputStrings.map((t) => sql`${t}`),
+      sql`, `
+    )})
          OR s.canonical_ticker IN (${sql.join(
-           allInputStrings.map((t) => sql`${t}`),
-           sql`, `
-         )})
+      allInputStrings.map((t) => sql`${t}`),
+      sql`, `
+    )})
     `;
 
     const existing = result.rows;
@@ -3405,8 +3406,8 @@ export class PortfolioService extends BaseService {
   private async getPortfolioOwnerId(portfolioId: number): Promise<number> {
     const result = await this.queryEngine.executeSql`
       SELECT user_id FROM ${sql.raw(
-        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO
-      )}
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO
+    )}
       WHERE portfolio_id = ${portfolioId}
     `;
     if (result.rows.length === 0) {
