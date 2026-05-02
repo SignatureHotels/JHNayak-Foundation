@@ -470,7 +470,7 @@ const StockIngestionJobsPanel = ({
     error,
     refetch,
     dataUpdatedAt,
-  } = useStockIngestionJobs(50, pollingIntervalMs, true);
+  } = useStockIngestionJobs(50, pollingIntervalMs, Boolean(open));
 
   const queryClient = useQueryClient();
   const apiClient = useApiClient();
