@@ -174,7 +174,7 @@ const UpcomingEarnings = ({
     );
   }
 
-  if (errorState || (!loadingState && sortedEarnings.length === 0)) {
+  if (errorState) {
     return (
       <CardLayout ref={cardRef} height="100%">
         <Box sx={styles.container}>
@@ -186,7 +186,29 @@ const UpcomingEarnings = ({
           </Stack>
           <Box sx={styles.errorContainer}>
             <Typography variant="body2" color="textSecondary">
-              No upcoming earnings data present
+              Unable to load upcoming earnings
+            </Typography>
+          </Box>
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  if (!loadingState && sortedEarnings.length === 0) {
+    return (
+      <CardLayout ref={cardRef} height="100%">
+        <Box sx={styles.container}>
+          <Stack direction="row" sx={styles.headerStack}>
+            <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
+            <Typography variant="h3" color="whiteText">
+              Upcoming Earnings
+            </Typography>
+          </Stack>
+          <Box sx={styles.errorContainer}>
+            <Typography variant="body2" color="textSecondary">
+              {isPortfolioView
+                ? 'No upcoming earnings for the stocks in this portfolio (based on your assigned markets).'
+                : 'No upcoming earnings data present'}
             </Typography>
           </Box>
         </Box>
@@ -207,53 +229,45 @@ const UpcomingEarnings = ({
           ref={parentRef}
           sx={{ ...styles.earningsList, overflowY: 'auto', height: '100%' }}
         >
-          {sortedEarnings.length === 0 ? (
-            <Box sx={styles.emptyContainer}>
-              <Typography variant="body2" color="textSecondary">
-                No upcoming earnings available
-              </Typography>
-            </Box>
-          ) : (
-            <div
-              style={{
-                height: `${rowVirtualizer.getTotalSize()}px`,
-                width: '100%',
-                position: 'relative',
-              }}
-            >
-              {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                const isLoaderRow = virtualRow.index > sortedEarnings.length - 1;
-                const upcomingEarning = sortedEarnings[virtualRow.index];
-                return (
-                  <div
-                    key={virtualRow.key}
-                    data-index={virtualRow.index}
-                    ref={rowVirtualizer.measureElement}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      transform: `translateY(${virtualRow.start}px)`,
-                    }}
-                  >
-                    {isLoaderRow ? (
-                      canFetchMore && isFetchingNextPage ? (
-                        <Box sx={{ p: 2, textAlign: 'center' }}>
-                          <Typography color="textSecondary">Loading more...</Typography>
-                        </Box>
-                      ) : null
-                    ) : (
-                      <UpcomingEarningCard
-                        key={`${upcomingEarning.ticker || 'earnings'}-${virtualRow.index}`}
-                        upcomingEarning={upcomingEarning}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              const isLoaderRow = virtualRow.index > sortedEarnings.length - 1;
+              const upcomingEarning = sortedEarnings[virtualRow.index];
+              return (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                >
+                  {isLoaderRow ? (
+                    canFetchMore && isFetchingNextPage ? (
+                      <Box sx={{ p: 2, textAlign: 'center' }}>
+                        <Typography color="textSecondary">Loading more...</Typography>
+                      </Box>
+                    ) : null
+                  ) : (
+                    <UpcomingEarningCard
+                      key={`${upcomingEarning.ticker || 'earnings'}-${virtualRow.index}`}
+                      upcomingEarning={upcomingEarning}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </Box>
       </Box>
     </CardLayout>

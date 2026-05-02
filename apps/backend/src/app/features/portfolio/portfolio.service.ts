@@ -134,6 +134,68 @@ export class PortfolioService extends BaseService {
     }
   }
 
+  /**
+   * Market-view tabs: driven by `transform_db.user_to_market_mapping` via {@link getAllowedMarkets}.
+   *
+   * Tabs are **one row per distinct `country_name_display`** from `vw_stocks_details` (see
+   * {@link pickActiveMarketTabsFromCatalog}). Restricted users get **one tab per assigned token**
+   * resolved against the catalog (match `country_name` first, then `country_name_display`) so we
+   * never pull in unrelated regions that shared a loose filter on the full catalog.
+   *
+   * A synthetic **Global** tab is always included; the grid already scopes Global to assigned markets.
+   */
+  private pickActiveMarketTabsFromCatalog(
+    catalog: { name: string; display_name: string }[],
+    allowedMarkets: string[] | null
+  ): { name: string; display_name: string }[] {
+    const normKey = (s: string) => s.trim().toUpperCase();
+
+    if (allowedMarkets === null) {
+      const byDisplayNorm = new Map<
+        string,
+        { name: string; display_name: string }
+      >();
+      for (const row of catalog) {
+        const disp = row.display_name || row.name;
+        const dn = normKey(disp);
+        if (!disp || dn === '') continue;
+        if (!byDisplayNorm.has(dn)) {
+          byDisplayNorm.set(dn, {
+            name: row.name,
+            display_name: disp,
+          });
+        }
+      }
+      return Array.from(byDisplayNorm.values()).sort((a, b) =>
+        (a.display_name || '').localeCompare(b.display_name || '')
+      );
+    }
+
+    const picked: { name: string; display_name: string }[] = [];
+    const seenDisplayNorm = new Set<string>();
+
+    for (const token of allowedMarkets) {
+      const nt = normKey(token);
+      const row = catalog.find(
+        (r) =>
+          !!r.display_name && normKey(r.display_name) === nt
+      );
+      if (!row) continue;
+      const disp = row.display_name || row.name;
+      const dNorm = normKey(disp);
+      if (!disp || seenDisplayNorm.has(dNorm)) continue;
+      seenDisplayNorm.add(dNorm);
+      picked.push({
+        name: row.name,
+        display_name: disp,
+      });
+    }
+
+    return picked.sort((a, b) =>
+      (a.display_name || '').localeCompare(b.display_name || '')
+    );
+  }
+
   async getActiveMarkets(userId: number): Promise<any[]> {
     const cacheKey = `active_markets_${userId}`;
     const cached = this.cache.get(cacheKey);
@@ -141,21 +203,43 @@ export class PortfolioService extends BaseService {
       return cached.data;
     }
 
-    const result = await this.queryEngine.executeSql<{ country_name: string; country_name_display: string }>`
-      SELECT DISTINCT s.country_name, v.country_name_display
-      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
-      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON ps.portfolio_id = p.portfolio_id
-      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON ps.stock_id = s.stock_id
-      JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v ON s.stock_id = v.stock_id
-      WHERE (p.user_id = ${userId} OR p.portfolio_id = 4)
-        AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
-        AND s.country_name IS NOT NULL
+    const catalogResult = await this.queryEngine.executeSql<{
+      country_name: string;
+      country_name_display: string;
+    }>`
+      SELECT DISTINCT v.country_name, v.country_name_display
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
+      WHERE v.country_name IS NOT NULL
+        AND TRIM(COALESCE(v.country_name_display, '')) != ''
       ORDER BY v.country_name_display ASC
     `;
-    const data = result.rows.map((r) => ({
+
+    const catalog = catalogResult.rows.map((r) => ({
       name: r.country_name,
-      display_name: r.country_name_display || r.country_name
+      display_name: (r.country_name_display || r.country_name).trim(),
     }));
+
+    const allowedMarkets = await this.getAllowedMarkets(userId);
+
+    const normKey = (s: string) => s.trim().toUpperCase();
+    let rows = this.pickActiveMarketTabsFromCatalog(catalog, allowedMarkets);
+
+    const hasGlobalTab = rows.some(
+      (m) =>
+        normKey(m.display_name) === 'GLOBAL' || normKey(m.name) === 'GLOBAL'
+    );
+    if (!hasGlobalTab) {
+      rows.unshift({ name: 'Global', display_name: 'Global' });
+    }
+
+    const seenDisplay = new Set<string>();
+    const data: { name: string; display_name: string }[] = [];
+    for (const m of rows) {
+      const key = m.display_name;
+      if (seenDisplay.has(key)) continue;
+      seenDisplay.add(key);
+      data.push(m);
+    }
 
     this.cache.set(cacheKey, {
       data,
@@ -220,11 +304,29 @@ export class PortfolioService extends BaseService {
     limit = 250,
     offset = 0,
     sectors?: string[],
-    sentiments?: string[]
+    sentiments?: string[],
+    userId?: number
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_news_${portfolioId}_${limit}_${offset}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}`;
+    const uid =
+      userId != null && Number.isFinite(Number(userId))
+        ? Number(userId)
+        : NaN;
+    const displayLabels = Number.isFinite(uid)
+      ? await this.resolveAssignmentDisplayLabels(uid)
+      : null;
+    const assignmentSql =
+      displayLabels === null
+        ? sql``
+        : displayLabels.length === 0
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause(
+              'det',
+              displayLabels
+            )}`;
+
+    const cacheKey = `portfolio_news_${portfolioId}_${limit}_${offset}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}_uid_${Number.isFinite(uid) ? uid : 0}_mktDisp`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -262,12 +364,13 @@ export class PortfolioService extends BaseService {
           ''::text AS market_name,
           s.canonical_ticker
         FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
-      )} v
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
+    )} v
         JOIN active_stocks a ON a.stock_id = v.stock_id
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON s.stock_id = v.stock_id
         JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} det ON det.stock_id = v.stock_id
         WHERE UPPER(COALESCE(v.alert_type, '')) = 'NEWS'
+          ${assignmentSql}
           ${sectorFilter}
           ${sentimentFilter}
         ORDER BY COALESCE(v.alert_date, v.created_at) DESC, v.alert_id DESC
@@ -300,15 +403,21 @@ export class PortfolioService extends BaseService {
   }
 
   async getSectorWisePortfolioStocksAllocation(
-    portfolioId: number
+    portfolioId: number,
+    userId?: number
   ): Promise<PortfolioSectorWiseStocksAllocation[]> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_allocation_${portfolioId}`;
+    const numUserId = userId != null ? Number(userId) : NaN;
+    const cacheKey = `portfolio_allocation_${portfolioId}_uid_${Number.isFinite(numUserId) ? numUserId : 0}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
     }
+
+    const userScopeClause = Number.isFinite(numUserId)
+      ? sql`AND user_id = ${numUserId}`
+      : sql``;
 
     try {
       const sectorWisePortfolioStocksAllocation = await this.queryEngine
@@ -319,6 +428,7 @@ export class PortfolioService extends BaseService {
             .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
         )}
         WHERE portfolio_id = ${portfolioId}
+        ${userScopeClause}
       `;
 
       const result = sectorWisePortfolioStocksAllocation.rows;
@@ -348,11 +458,29 @@ export class PortfolioService extends BaseService {
     limit = 250,
     offset = 0,
     sectors?: string[],
-    sentiments?: string[]
+    sentiments?: string[],
+    userId?: number
   ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_alerts_${portfolioId}_${limit}_${offset}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}`;
+    const uid =
+      userId != null && Number.isFinite(Number(userId))
+        ? Number(userId)
+        : NaN;
+    const displayLabels = Number.isFinite(uid)
+      ? await this.resolveAssignmentDisplayLabels(uid)
+      : null;
+    const assignmentSql =
+      displayLabels === null
+        ? sql``
+        : displayLabels.length === 0
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause(
+              'det',
+              displayLabels
+            )}`;
+
+    const cacheKey = `portfolio_alerts_${portfolioId}_${limit}_${offset}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}_uid_${Number.isFinite(uid) ? uid : 0}_mktDisp`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
@@ -389,12 +517,13 @@ export class PortfolioService extends BaseService {
           ''::text AS market_name,
           s.canonical_ticker
         FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
-      )} v
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
+    )} v
         JOIN active_stocks a ON a.stock_id = v.stock_id
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
         JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} det ON det.stock_id = v.stock_id
         WHERE UPPER(COALESCE(v.alert_type, '')) != 'NEWS'
+          ${assignmentSql}
           ${sectorFilter}
           ${sentimentFilter}
         ORDER BY COALESCE(v.alert_date, v.created_at) DESC, v.alert_id DESC
@@ -429,41 +558,57 @@ export class PortfolioService extends BaseService {
   async getPortfolioUpcomingEarnings(
     portfolioId: number,
     sectors?: string[],
-    sentiments?: string[]
+    sentiments?: string[],
+    userId?: number
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_earnings_${portfolioId}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}`;
+    const uid =
+      userId != null && Number.isFinite(Number(userId))
+        ? Number(userId)
+        : NaN;
+    const displayLabels = Number.isFinite(uid)
+      ? await this.resolveAssignmentDisplayLabels(uid)
+      : null;
+    const assignmentSql =
+      displayLabels === null
+        ? sql``
+        : displayLabels.length === 0
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause(
+              'det',
+              displayLabels
+            )}`;
+
+    const cacheKey = `portfolio_earnings_${portfolioId}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}_uid_${Number.isFinite(uid) ? uid : 0}_mktDisp`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
     }
 
+    const earningsView = VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+      .VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS;
+
     const portfolioUpcomingEarnings = await this.queryEngine
       .executeSql<PortfolioStocksUpcomingEarnings>`
-        WITH filtered_stock_ids AS (
+        WITH eligible AS (
           SELECT DISTINCT det.stock_id
-          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} det
-          WHERE 1=1
+          FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+          INNER JOIN ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} det ON det.stock_id = ps.stock_id
+          WHERE ps.portfolio_id = ${portfolioId}
+            AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+            ${assignmentSql}
             ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
             ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
         )
-        SELECT * 
-        FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-          .VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS
-      )}
-        WHERE portfolio_id = ${portfolioId}
-          AND earnings_date >= CURRENT_DATE
-          AND EXISTS (
-            SELECT 1
-            FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
-            WHERE ps.portfolio_id = ${portfolioId}
-              AND ps.stock_id = ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS)}.stock_id
-              AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
-          )
-          AND stock_id IN (SELECT stock_id FROM filtered_stock_ids)
-        ORDER BY earnings_date ASC
+        SELECT e.*
+        FROM ${sql.raw(earningsView)} e
+        WHERE e.portfolio_id = ${portfolioId}
+          AND e.earnings_date >= CURRENT_DATE
+          AND e.stock_id IN (SELECT stock_id FROM eligible)
+        ORDER BY e.earnings_date ASC
       `;
 
     const result = portfolioUpcomingEarnings.rows;
@@ -477,15 +622,21 @@ export class PortfolioService extends BaseService {
 
   async getPortfolioBenchmarkDrawdownValueTrend(
     portfolioId: number,
-    days = 90
+    days = 90,
+    userId?: number
   ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_drawdown_${portfolioId}_${days}`;
+    const numUserId = userId != null ? Number(userId) : NaN;
+    const cacheKey = `portfolio_drawdown_${portfolioId}_${days}_uid_${Number.isFinite(numUserId) ? numUserId : 0}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
     }
+
+    const userScopeClause = Number.isFinite(numUserId)
+      ? sql`AND user_id = ${numUserId}`
+      : sql``;
 
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
@@ -499,6 +650,7 @@ export class PortfolioService extends BaseService {
           .VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
       )}
       WHERE portfolio_id = ${portfolioId}
+        ${userScopeClause}
         AND valuation_date >= ${cutoffDateStr}
       ORDER BY valuation_date ASC
     `;
@@ -527,12 +679,12 @@ export class PortfolioService extends BaseService {
       return cached.data;
     }
 
-    const allowedMarkets = await this.getAllowedMarkets(userId);
+    const displayLabels = await this.resolveAssignmentDisplayLabels(userId);
     const c = (countryName || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
-    const hasAllowedMarkets = !!(allowedMarkets && allowedMarkets.length > 0);
+    const unrestricted = displayLabels === null;
     const marketStockScope =
-      isGlobal && !hasAllowedMarkets
+      isGlobal && unrestricted
         ? sql``
         : sql`AND v.stock_id IN (
             SELECT DISTINCT det.stock_id
@@ -540,13 +692,16 @@ export class PortfolioService extends BaseService {
           VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
         )} det
             WHERE 1=1
-            ${hasAllowedMarkets
-            ? sql`AND det.country_name IN (${sql.join(
-              (allowedMarkets || []).map((m) => sql`${m}`),
-              sql`, `
-            )})`
-            : sql``
-          }
+            ${
+              !unrestricted
+                ? displayLabels.length === 0
+                  ? sql`AND FALSE`
+                  : sql`AND ${this.buildAssignedMarketDisplayClause(
+                      'det',
+                      displayLabels
+                    )}`
+                : sql``
+            }
             ${!isGlobal ? sql`AND det.country_name_display = ${c}` : sql``}
             ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
             ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
@@ -557,8 +712,8 @@ export class PortfolioService extends BaseService {
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketNews>`
         SELECT v.*, s.canonical_ticker
         FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-      )} v
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
+    )} v
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
         WHERE 1=1
         ${marketStockScope}
@@ -606,12 +761,12 @@ export class PortfolioService extends BaseService {
       return cached.data;
     }
 
-    const allowedMarkets = await this.getAllowedMarkets(userId);
+    const displayLabels = await this.resolveAssignmentDisplayLabels(userId);
     const c = (countryName || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
-    const hasAllowedMarkets = !!(allowedMarkets && allowedMarkets.length > 0);
+    const unrestricted = displayLabels === null;
     const marketStockScope =
-      isGlobal && !hasAllowedMarkets
+      isGlobal && unrestricted
         ? sql``
         : sql`AND v.stock_id IN (
             SELECT DISTINCT det.stock_id
@@ -619,13 +774,16 @@ export class PortfolioService extends BaseService {
           VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
         )} det
             WHERE 1=1
-            ${hasAllowedMarkets
-            ? sql`AND det.country_name IN (${sql.join(
-              (allowedMarkets || []).map((m) => sql`${m}`),
-              sql`, `
-            )})`
-            : sql``
-          }
+            ${
+              !unrestricted
+                ? displayLabels.length === 0
+                  ? sql`AND FALSE`
+                  : sql`AND ${this.buildAssignedMarketDisplayClause(
+                      'det',
+                      displayLabels
+                    )}`
+                : sql``
+            }
             ${!isGlobal ? sql`AND det.country_name_display = ${c}` : sql``}
             ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
             ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
@@ -636,8 +794,8 @@ export class PortfolioService extends BaseService {
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
         SELECT DISTINCT ON (v.alert_date, s.canonical_ticker, v.stock_id, v.alert_type) v.*, s.canonical_ticker
         FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-      )} v
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+    )} v
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
         WHERE 1=1
         ${marketStockScope}
@@ -684,27 +842,31 @@ export class PortfolioService extends BaseService {
       return cached.data;
     }
 
-    const allowedMarkets = await this.getAllowedMarkets(userId);
+    const displayLabels = await this.resolveAssignmentDisplayLabels(userId);
     const c = (countryName || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
-    const hasAllowedMarkets = !!(allowedMarkets && allowedMarkets.length > 0);
+    const unrestricted = displayLabels === null;
 
     // For market-specific requests, filter by stock_id membership instead of joining
     // full `vw_stocks_details` rows (which can multiply rows per stock_id).
-    const marketStockScope = isGlobal && !hasAllowedMarkets
-      ? sql``
-      : sql`AND v.stock_id IN (
+    const marketStockScope =
+      isGlobal && unrestricted
+        ? sql``
+        : sql`AND v.stock_id IN (
         SELECT DISTINCT det.stock_id
         FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
       )} det
         WHERE 1=1
-        ${hasAllowedMarkets
-          ? sql`AND det.country_name IN (${sql.join(
-            (allowedMarkets || []).map((m) => sql`${m}`),
-            sql`, `
-          )})`
-          : sql``
+        ${
+          !unrestricted
+            ? displayLabels.length === 0
+              ? sql`AND FALSE`
+              : sql`AND ${this.buildAssignedMarketDisplayClause(
+                  'det',
+                  displayLabels
+                )}`
+            : sql``
         }
         ${!isGlobal ? sql`AND det.country_name_display = ${c}` : sql``}
         ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
@@ -745,13 +907,18 @@ export class PortfolioService extends BaseService {
       return cached.data;
     }
 
-    const allowedMarkets = await this.getAllowedMarkets(userId);
-    let marketFilter = allowedMarkets
-      ? sql`AND s.country_name IN (${sql.join(
-        allowedMarkets.map((m) => sql`${m}`),
-        sql`, `
-      )})`
-      : sql``;
+    const displayLabels = await this.resolveAssignmentDisplayLabels(userId);
+    let marketFilter = sql``;
+    if (displayLabels === null) {
+      marketFilter = sql``;
+    } else if (displayLabels.length === 0) {
+      marketFilter = sql`AND FALSE`;
+    } else {
+      marketFilter = sql`AND ${this.buildAssignedMarketDisplayClause(
+        'v',
+        displayLabels
+      )}`;
+    }
 
     if (countryName && countryName !== 'Global') {
       marketFilter = sql`${marketFilter} AND v.country_name_display = ${countryName}`;
@@ -865,21 +1032,29 @@ export class PortfolioService extends BaseService {
   }
 
   /**
-   * Same market scope as the market stock grid: non-Delete `vw_stocks_details` + optional
-   * `country_name_display` (tab) + optional `allowedMarkets` on `v.country_name`.
+   * Market grid: `country_name_display` tab + optional assignment scope (**resolved display labels only**).
+   * `displayLabels === null` → unrestricted. `[]` → no rows. Otherwise OR-match on `v.country_name_display`.
    */
   private buildVwStocksDetailsMarketFilter(
     country: string | undefined,
-    allowedMarkets: string[] | null
+    displayLabels: string[] | null
   ) {
     const c = (country || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
-    let marketFilter = allowedMarkets
-      ? sql`AND v.country_name IN (${sql.join(
-        allowedMarkets.map((m) => sql`${m}`),
-        sql`, `
-      )})`
-      : sql``;
+
+    let assignmentClause = sql``;
+    if (displayLabels === null) {
+      assignmentClause = sql``;
+    } else if (displayLabels.length === 0) {
+      assignmentClause = sql`AND FALSE`;
+    } else {
+      assignmentClause = sql`AND ${this.buildAssignedMarketDisplayClause(
+        'v',
+        displayLabels
+      )}`;
+    }
+
+    let marketFilter = assignmentClause;
     if (!isGlobal) {
       marketFilter = sql`${marketFilter} AND v.country_name_display = ${c}`;
     }
@@ -988,6 +1163,86 @@ export class PortfolioService extends BaseService {
     return finalMarkets;
   }
 
+  /** Cached distinct regions from `vw_stocks_details` (maps assignment tokens → canonical display labels). */
+  private async getVwStocksCountryCatalog(): Promise<
+    { name: string; display_name: string }[]
+  > {
+    const cacheKey = 'vw_stocks_details_country_catalog_v1';
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiry > Date.now()) {
+      return cached.data;
+    }
+    const catalogResult = await this.queryEngine.executeSql<{
+      country_name: string;
+      country_name_display: string;
+    }>`
+      SELECT DISTINCT v.country_name, v.country_name_display
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
+      WHERE v.country_name IS NOT NULL
+        AND TRIM(COALESCE(v.country_name_display, '')) != ''
+      ORDER BY v.country_name_display ASC
+    `;
+    const catalog = catalogResult.rows.map((r) => ({
+      name: r.country_name,
+      display_name: (r.country_name_display || r.country_name).trim(),
+    }));
+    this.cache.set(cacheKey, {
+      data: catalog,
+      expiry: Date.now() + this.MARKET_CACHE_TTL,
+    });
+    return catalog;
+  }
+
+  /**
+   * Map tokens from `user_to_market_mapping` to canonical **`country_name_display`** strings using the
+   * semantic catalog (matches internal `country_name` OR display so CHINA / China both resolve to one label).
+   */
+  private resolveMarketTokensToDisplayLabels(
+    tokens: string[],
+    catalog: { name: string; display_name: string }[]
+  ): string[] {
+    const normKey = (s: string) => s.trim().toUpperCase();
+    const displays = new Set<string>();
+    for (const token of tokens) {
+      const nt = normKey(token);
+      const row =
+        catalog.find((r) => normKey(r.name) === nt) ||
+        catalog.find(
+          (r) => !!r.display_name && normKey(r.display_name) === nt
+        );
+      if (row?.display_name?.trim()) {
+        displays.add(row.display_name.trim());
+      }
+    }
+    return Array.from(displays);
+  }
+
+  /**
+   * `null` = unrestricted (Global access). Non-null array = filter strictly to these **`country_name_display`** values.
+   * Empty array = restricted user but no catalog match for assignments → no rows.
+   */
+  private async resolveAssignmentDisplayLabels(
+    userId: number
+  ): Promise<string[] | null> {
+    const allowed = await this.getAllowedMarkets(userId);
+    if (allowed === null) return null;
+    const catalog = await this.getVwStocksCountryCatalog();
+    return this.resolveMarketTokensToDisplayLabels(allowed, catalog);
+  }
+
+  /** SQL: row matches one of the resolved display labels (never uses `country_name`). */
+  private buildAssignedMarketDisplayClause(
+    tableAlias: string,
+    displayLabels: string[]
+  ) {
+    const cd = `${tableAlias}.country_name_display`;
+    const parts = displayLabels.map(
+      (d) =>
+        sql`upper(trim(COALESCE(${sql.raw(cd)}, ''))) = upper(trim(${d}))`
+    );
+    return sql`(${sql.join(parts, sql` OR `)})`;
+  }
+
   /**
    * All non-deleted tickers for a portfolio (ingest_db), used for duplicate detection in the UI.
    */
@@ -1054,10 +1309,10 @@ export class PortfolioService extends BaseService {
   }
 
   /**
-   * Portfolio grid: `semantic.vw_portfolio_stocks_details` only (no joins to `ingest_db.stocks` or
-   * `portfolio_stocks`); ordering uses `priority` and `last_updated` on the view row. Peer filtering is
-   * assumed to be encoded in the view. No per-request `getAllowedMarkets` (avoids an extra round-trip; scope is
-   * `portfolio_id` + non-deleted). Portfolio summary: {@link getPortfolioSummary} reads `vw_portfolio_summary`.
+   * Portfolio grid: `semantic.vw_portfolio_stocks_details`. Rows are scoped by `portfolio_id` and,
+   * when the caller passes a user id, by assigned markets only (`country_name_display` vs mapping), matching
+   * `vw_portfolio_summary` / market assignments. Unrestricted users (`Global` or no mapping) see all
+   * holdings in the portfolio.
    */
   async getPortfolioStocksDetails(
     portfolioId: number,
@@ -1073,11 +1328,28 @@ export class PortfolioService extends BaseService {
   ): Promise<any> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_stocks_details_${portfolioId}_${_userId || 0}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}_sort_${sortBy || 'default'}_${sortOrder || 'desc'}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}_fast1`;
+    const cacheKey = `portfolio_stocks_details_${portfolioId}_${_userId || 0}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}_sort_${sortBy || 'default'}_${sortOrder || 'desc'}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}_mktDisp2`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
     }
+
+    const uid =
+      _userId != null && Number.isFinite(Number(_userId))
+        ? Number(_userId)
+        : NaN;
+    const displayLabels = Number.isFinite(uid)
+      ? await this.resolveAssignmentDisplayLabels(uid)
+      : null;
+    const assignedMarketFilter =
+      displayLabels === null
+        ? sql``
+        : displayLabels.length === 0
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause(
+              'v',
+              displayLabels
+            )}`;
 
     // Optional watchlist filter: only show bookmarked (Active) stocks
     const watchlistFilter = actionFilter
@@ -1087,6 +1359,7 @@ export class PortfolioService extends BaseService {
     const viewBaseWhere = sql`
         WHERE v.portfolio_id = ${portfolioId}
           AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+          ${assignedMarketFilter}
           ${watchlistFilter}
     `;
     const sectorFilter = this.buildStocksGridSectorFilterSql(sectors);
@@ -1165,21 +1438,21 @@ export class PortfolioService extends BaseService {
     sectors?: string[],
     sentiments?: string[]
   ): Promise<any> {
-    const cacheKey = `user_stocks_details_${userId}_${country || 'Global'}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}_sort_${sortBy || 'default'}_${sortOrder || 'desc'}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}_vwMkt2`;
+    const cacheKey = `user_stocks_details_${userId}_${country || 'Global'}_${limit}_${offset}_${actionFilter || 'all'}_sr${includeSentimentReasons ? 1 : 0}_sort_${sortBy || 'default'}_${sortOrder || 'desc'}_sec_${(sectors || []).join('|') || 'all'}_sent_${(sentiments || []).join('|') || 'all'}_vwMktDisp`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
     }
 
     /** Market grid: read `vw_stocks_details` directly (per-stock `action` / `quantity` on the view), not `portfolio_stocks`. */
-    const allowedMarkets = await this.getAllowedMarkets(userId);
+    const displayLabels = await this.resolveAssignmentDisplayLabels(userId);
 
     const numLimit = Number(limit);
     const numOffset = Number(offset);
 
     const marketFilter = this.buildVwStocksDetailsMarketFilter(
       country,
-      allowedMarkets
+      displayLabels
     );
 
     // Optional watchlist: filter by row `action` on the view (e.g. Active)
@@ -1259,16 +1532,22 @@ export class PortfolioService extends BaseService {
   ): Promise<PortfolioSummary[]> {
     this.checkPortfolioId(portfolioId);
 
-    const cacheKey = `portfolio_summary_vpsum_${portfolioId}_${userId || 0}`;
+    const numUserId = userId != null ? Number(userId) : NaN;
+    const cacheKey = `portfolio_summary_vpsum_uid_${portfolioId}_${Number.isFinite(numUserId) ? numUserId : 0}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
     }
 
-    // Pre-aggregated in semantic.vw_portfolio_summary (no app-side joins on holdings).
+    const userScopeClause = Number.isFinite(numUserId)
+      ? sql`AND p.user_id = ${numUserId}`
+      : sql``;
+
+    // Pre-aggregated in semantic.vw_portfolio_summary (per user_id + portfolio_id when DS exposes user_id).
     const portfolioSummary = await this.queryEngine
       .executeSql<PortfolioSummary>`
       SELECT
+        p.user_id,
         p.portfolio_id,
         p.portfolio_name,
         COALESCE(p.total_value_local_curr, 0) AS total_value_local_curr,
@@ -1283,12 +1562,14 @@ export class PortfolioService extends BaseService {
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_SUMMARY
       )} p
       WHERE p.portfolio_id = ${portfolioId}
+      ${userScopeClause}
       LIMIT 1
     `;
 
     const mRow = portfolioSummary.rows[0];
     if (!mRow) {
       const empty: PortfolioSummary = {
+        ...(Number.isFinite(numUserId) ? { user_id: numUserId } : {}),
         portfolio_id: portfolioId,
         portfolio_name: '',
         total_value_local_curr: 0,
@@ -1341,9 +1622,10 @@ export class PortfolioService extends BaseService {
     const displayLabel = isGlobal ? 'Global' : cn;
 
     // One query: scoped by logged-in user (JWT) and selected market. UI already limits markets via user mappings.
+    // Tabs pass country_name_display (e.g. "Australia"); vw_marketwise_summary.market is canonical (e.g. "AUSTRALIA").
     const marketKeyWhere = isGlobal
       ? sql`upper(trim(m.market)) = 'GLOBAL'`
-      : sql`m.market = ${cn}`;
+      : sql`upper(trim(m.market)) = upper(trim(${cn}))`;
 
     // Holdings, sector_count, return %, sentiment: use semantic.vw_marketwise_summary only
     // (no aggregate over vw_stocks_details; grid and summary stay aligned with DB semantics)
@@ -2888,14 +3170,14 @@ export class PortfolioService extends BaseService {
     country?: string
   ): Promise<PortfolioStocksDetails[]> {
     // Market names only: ingest_db.stocks.is_peer must be FALSE (excludes TRUE and NULL).
-    const cacheKey = `global_watchlist_${userId}_ispeer_false_${country || 'Global'}`;
+    const cacheKey = `global_watchlist_${userId}_ispeer_false_disp_${country || 'Global'}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiry > Date.now()) {
       return cached.data;
     }
 
-    const [allowedMarkets, portfolioIdsResult] = await Promise.all([
-      this.getAllowedMarkets(userId),
+    const [displayLabels, portfolioIdsResult] = await Promise.all([
+      this.resolveAssignmentDisplayLabels(userId),
       this.queryEngine.executeSql<{ portfolio_id: number }>`
         SELECT portfolio_id
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
@@ -2911,12 +3193,15 @@ export class PortfolioService extends BaseService {
       return [];
     }
 
-    const marketFilter = allowedMarkets
-      ? sql`AND v.country_name IN (${sql.join(
-        allowedMarkets.map((m) => sql`${m}`),
-        sql`, `
-      )})`
-      : sql``;
+    const marketFilter =
+      displayLabels === null
+        ? sql``
+        : displayLabels.length === 0
+          ? sql`AND FALSE`
+          : sql`AND ${this.buildAssignedMarketDisplayClause(
+              'v',
+              displayLabels
+            )}`;
 
     const whereClause =
       country && country !== 'Global'

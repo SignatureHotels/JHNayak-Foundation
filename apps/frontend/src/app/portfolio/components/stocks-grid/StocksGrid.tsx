@@ -112,6 +112,30 @@ const sortStocksByPriorityThenLastUpdatedThenStockId = (
   });
 };
 
+/** Grid context passed to formatters (live last prices from FMP batch). */
+type GridLastPriceContext = {
+  gridLiveLastPriceByTicker?: Record<string, number>;
+};
+
+/**
+ * Same unit price as the **Last** column: intraday live when present, else `last_price_local_curr` / `last_price_usd`.
+ */
+const getGridRowLastUnitPrice = (
+  row: PortfolioStocksDetails,
+  context?: GridLastPriceContext | null
+): number | null => {
+  const tickerKey = (row.ticker || row.canonical_ticker || '').trim();
+  const live =
+    tickerKey && context?.gridLiveLastPriceByTicker
+      ? context.gridLiveLastPriceByTicker[tickerKey]
+      : undefined;
+  const fallback = row.last_price_local_curr ?? row.last_price_usd ?? null;
+  const unit =
+    live !== undefined && Number.isFinite(live) ? live : fallback;
+  if (unit == null || !Number.isFinite(Number(unit))) return null;
+  return Number(unit);
+};
+
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
 );
@@ -202,41 +226,43 @@ const getColumnDefs = (
       cellStyle: styles.numericCell,
       headerStyle: styles.numericHeader,
       valueFormatter: (params) => {
-        // In infinite row model, placeholder/loading rows have no data yet.
         if (!params.data) return '';
         const row = params.data as PortfolioStocksDetails;
-        const tickerKey = (row.ticker || row.canonical_ticker || '').trim();
-        const gridCtx = params.context as
-          | { gridLiveLastPriceByTicker?: Record<string, number> }
-          | undefined;
-        const liveLast =
-          tickerKey && gridCtx?.gridLiveLastPriceByTicker
-            ? gridCtx.gridLiveLastPriceByTicker[tickerKey]
-            : undefined;
-
-        const fallbackLocal =
-          row.last_price_local_curr ?? row.last_price_usd ?? null;
-        const lastPrice =
-          liveLast !== undefined && Number.isFinite(liveLast)
-            ? liveLast
-            : fallbackLocal;
-        if (lastPrice == null) return '';
-
-        const localCurrency = row.local_currency || 'USD';
-        return formatCurrency(lastPrice, 2, localCurrency);
+        const unit = getGridRowLastUnitPrice(
+          row,
+          params.context as GridLastPriceContext | undefined
+        );
+        if (unit == null) return '';
+        return formatCurrency(unit, 2, row.local_currency || 'USD');
       },
     },
     {
-      field: 'value_usd',
+      colId: 'position_value_local',
       headerName: 'Value',
       flex: 1,
       minWidth: 100,
       cellStyle: styles.numericCell,
       headerStyle: styles.numericHeader,
+      valueGetter: (params) => {
+        const row = params.data as PortfolioStocksDetails | undefined;
+        if (!row) return null;
+        const unit = getGridRowLastUnitPrice(
+          row,
+          params.context as GridLastPriceContext | undefined
+        );
+        if (unit == null) return null;
+        return (Number(row.quantity) || 0) * unit;
+      },
       valueFormatter: (params) => {
         if (!params.data) return '';
-        if (params.value == null) return '';
-        return formatCurrency(params.value, 2);
+        const row = params.data as PortfolioStocksDetails;
+        const unit = getGridRowLastUnitPrice(
+          row,
+          params.context as GridLastPriceContext | undefined
+        );
+        if (unit == null) return '';
+        const qty = Number(row.quantity) || 0;
+        return formatCurrency(qty * unit, 2, row.local_currency || 'USD');
       },
     },
     {
@@ -410,6 +436,8 @@ const StocksGrid = ({
   const [isAwaitingFirstRows, setIsAwaitingFirstRows] = useState(
     () => !propData
   );
+  /** Portfolio mode: first page loaded with zero rows (e.g. assigned markets exclude all holdings). */
+  const [portfolioMarketEmpty, setPortfolioMarketEmpty] = useState(false);
   const [activeSort, setActiveSort] = useState<{
     sortBy?: string;
     sortOrder?: 'asc' | 'desc';
@@ -636,6 +664,7 @@ const StocksGrid = ({
   useEffect(() => {
     if (propData) return;
     setIsAwaitingFirstRows(true);
+    setPortfolioMarketEmpty(false);
   }, [
     propData,
     viewMode,
@@ -963,9 +992,14 @@ const StocksGrid = ({
         try {
           const { startRow } = params;
 
-          const markFirstPageSettled = () => {
+          const markFirstPageSettled = (firstPageRowCount: number) => {
             if (startRow === 0) {
               setIsAwaitingFirstRows(false);
+              if (viewMode === 'portfolio' && activePortfolioId) {
+                setPortfolioMarketEmpty(firstPageRowCount === 0);
+              } else {
+                setPortfolioMarketEmpty(false);
+              }
             }
           };
 
@@ -975,7 +1009,7 @@ const StocksGrid = ({
               sortStocksByPriorityThenLastUpdatedThenStockId(propData);
             const rows = sortedPropData.slice(startRow, params.endRow);
             params.successCallback(rows, propData.length);
-            markFirstPageSettled();
+            markFirstPageSettled(rows.length);
             queueMicrotask(() => scheduleViewportRead());
             return;
           }
@@ -985,12 +1019,12 @@ const StocksGrid = ({
           // During rapid portfolio/country switches, avoid sending invalid requests.
           if (viewMode === 'portfolio' && !activePortfolioId) {
             params.successCallback([], 0);
-            markFirstPageSettled();
+            markFirstPageSettled(0);
             return;
           }
           if (viewMode === 'market' && !selectedCountry) {
             params.successCallback([], 0);
-            markFirstPageSettled();
+            markFirstPageSettled(0);
             return;
           }
 
@@ -1012,7 +1046,7 @@ const StocksGrid = ({
               cached.rows,
               cached.hasNextPage ? -1 : cached.total
             );
-            markFirstPageSettled();
+            markFirstPageSettled(cached.rows.length);
             queueMicrotask(() => scheduleViewportRead());
             if (gridRef.current?.api) {
               gridRef.current.api.hideOverlay();
@@ -1046,7 +1080,7 @@ const StocksGrid = ({
               block.rows,
               block.hasNextPage ? -1 : block.total
             );
-            markFirstPageSettled();
+            markFirstPageSettled(block.rows.length);
             queueMicrotask(() => scheduleViewportRead());
             if (gridRef.current?.api) {
               gridRef.current.api.hideOverlay();
@@ -1089,7 +1123,7 @@ const StocksGrid = ({
 
             schedulePrefetchFrom(offset + INFINITE_BLOCK_SIZE);
           } else {
-            markFirstPageSettled();
+            markFirstPageSettled(0);
             if (gridRef.current?.api) {
               gridRef.current.api.hideOverlay();
             }
@@ -1099,6 +1133,7 @@ const StocksGrid = ({
           console.error('Grid data fetch failed:', e);
           if (params.startRow === 0) {
             setIsAwaitingFirstRows(false);
+            setPortfolioMarketEmpty(false);
           }
           if (gridRef.current?.api) {
             gridRef.current.api.hideOverlay();
@@ -1324,6 +1359,32 @@ const StocksGrid = ({
             <CircularProgress size={40} />
           </Box>
         )}
+        {!propData &&
+          !isAwaitingFirstRows &&
+          viewMode === 'portfolio' &&
+          portfolioMarketEmpty && (
+            <Box
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 2,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                bgcolor: (theme) => alpha(theme.palette.background.default, 0.92),
+                pointerEvents: 'none',
+                px: 3,
+              }}
+            >
+              <Typography
+                variant="body2"
+                color="textSecondary"
+                sx={{ textAlign: 'center', maxWidth: 420 }}
+              >
+                There are no stocks in this portfolio for your assigned markets.
+              </Typography>
+            </Box>
+          )}
         <CommonGrid
           ref={gridRef}
           rowModelType={propData ? 'clientSide' : 'infinite'}
@@ -1376,8 +1437,19 @@ const StocksGrid = ({
                 ticker: stock.canonical_ticker || stock.ticker || '',
                 company: stock.company_name || '',
                 quantity: stock.quantity || 0,
-                lastPrice: stock.last_price_usd || 0,
-                value: stock.value_usd || 0,
+                lastPrice: (() => {
+                  const u = getGridRowLastUnitPrice(stock, {
+                    gridLiveLastPriceByTicker,
+                  });
+                  return u ?? stock.last_price_usd ?? 0;
+                })(),
+                value: (() => {
+                  const u = getGridRowLastUnitPrice(stock, {
+                    gridLiveLastPriceByTicker,
+                  });
+                  if (u == null) return stock.value_usd || 0;
+                  return (Number(stock.quantity) || 0) * u;
+                })(),
                 dailyChange: (() => {
                   const tk = (
                     stock.ticker ||

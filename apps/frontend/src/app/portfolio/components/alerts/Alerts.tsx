@@ -113,7 +113,7 @@ const Alerts = ({
     );
   }
 
-  if (error || (!isLoading && allAlerts.length === 0)) {
+  if (error) {
     return (
       <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
@@ -125,7 +125,29 @@ const Alerts = ({
           </Stack>
           <Box sx={styles.errorContainer}>
             <Typography variant="body2" color="textSecondary">
-              No alerts data present
+              Unable to load alerts
+            </Typography>
+          </Box>
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  if (!isLoading && allAlerts.length === 0) {
+    return (
+      <CardLayout ref={ref} height="100%">
+        <Box sx={styles.container}>
+          <Stack direction="row" sx={styles.headerStack}>
+            <Icon path={mdiBell} size={1} color={styles.iconColor} />
+            <Typography variant="h3" color="whiteText">
+              Alerts
+            </Typography>
+          </Stack>
+          <Box sx={styles.errorContainer}>
+            <Typography variant="body2" color="textSecondary">
+              {isPortfolioView
+                ? 'No alerts for the stocks in this portfolio (based on your assigned markets).'
+                : 'No alerts data present'}
             </Typography>
           </Box>
         </Box>

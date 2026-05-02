@@ -23,10 +23,22 @@ export class UsersService extends BaseService {
     }
 
     async getAllUsers(): Promise<GetUsersResponse> {
+        // One row per user; comma-separated markets match AddUser (`market_name.split(',')`).
         const result = await this.queryEngine.executeSql`
-            SELECT u.user_id, u.first_name, u.last_name, u.email, u.role, u.created_at, m.market_name
+            SELECT
+                u.user_id,
+                u.first_name,
+                u.last_name,
+                u.email,
+                u.role,
+                u.created_at,
+                COALESCE(
+                    string_agg(m.market_name, ',' ORDER BY m.market_name),
+                    ''
+                ) AS market_name
             FROM ingest_db.users u
-            LEFT JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_USER_TO_MARKET_MAPPING)} m ON u.user_id = m.user_id
+            LEFT JOIN transform_db.user_to_market_mapping m ON u.user_id = m.user_id
+            GROUP BY u.user_id, u.first_name, u.last_name, u.email, u.role, u.created_at
             ORDER BY u.user_id ASC
         `;
 
@@ -34,39 +46,47 @@ export class UsersService extends BaseService {
     }
 
     async getAvailableMarkets(): Promise<GetAvailableMarketsResponse> {
+        /** Same catalog as portfolio market scoping: human-readable `country_name_display` (not internal `country_name`). */
         const result = await this.queryEngine.executeSql`
-            SELECT DISTINCT country_name as market_name
-            FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)}
-            WHERE country_name IS NOT NULL
+            SELECT DISTINCT TRIM(v.country_name_display) AS market_name
+            FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
+            WHERE v.country_name IS NOT NULL
+              AND TRIM(COALESCE(v.country_name_display, '')) != ''
             ORDER BY market_name ASC
         `;
-        const markets = result.rows.map((row: any) => row.market_name);
+        const markets = (result.rows as { market_name: string }[]).map((row) =>
+            String(row.market_name).trim()
+        ).filter(Boolean);
 
         // Ensure 'Global' is in the list
         if (!markets.includes('Global')) {
             markets.push('Global');
         }
 
-        return { success: true, markets: markets.sort() };
+        return { success: true, markets: markets.sort((a, b) => a.localeCompare(b)) };
     }
 
     async getUserMarkets(userId: number): Promise<GetUserMarketsResponse> {
         const result = await this.queryEngine.executeSql`
             SELECT market_name FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_USER_TO_MARKET_MAPPING)}
             WHERE user_id = ${userId}
-            LIMIT 1
         `;
 
-        let markets: string[] = [];
-        if (result.rows.length > 0) {
-            const row = result.rows[0] as { market_name: string };
-            const marketName = row.market_name;
-            markets = marketName ? marketName.split(',').map(m => m.trim()).filter(m => !!m) : [];
-        }
+        const markets = Array.from(
+            new Set(
+                (result.rows as Array<{ market_name: string | null }>)
+                    .flatMap((row) =>
+                        (row.market_name || '')
+                            .split(',')
+                            .map((m) => m.trim())
+                            .filter((m) => !!m)
+                    )
+            )
+        );
 
         // If no markets are assigned, default to 'Global'
         if (markets.length === 0) {
-            markets = ['Global'];
+            return { success: true, markets: ['Global'] };
         }
 
         return { success: true, markets };
@@ -97,33 +117,82 @@ export class UsersService extends BaseService {
         }
     }
 
-    async updateUserMarkets(userId: number, marketNames: string[], tx?: any) {
+    /**
+     * Normalize API payloads so we always persist every selected market.
+     * Handles arrays, comma-separated strings, and numeric-key objects (`{ "0": "AU", "1": "DE" }`).
+     */
+    private coerceMarketNames(raw: unknown): string[] {
+        if (raw == null) {
+            return [];
+        }
+        if (Array.isArray(raw)) {
+            return Array.from(
+                new Set(
+                    raw.map((m) => String(m ?? '').trim()).filter((m) => !!m)
+                )
+            );
+        }
+        if (typeof raw === 'string') {
+            return Array.from(
+                new Set(
+                    raw.split(',').map((m) => m.trim()).filter((m) => !!m)
+                )
+            );
+        }
+        if (typeof raw === 'object' && raw !== null) {
+            const o = raw as Record<string, unknown>;
+            const numericKeys = Object.keys(o).filter((k) => /^\d+$/.test(k));
+            if (numericKeys.length > 0) {
+                return Array.from(
+                    new Set(
+                        [...numericKeys]
+                            .sort((a, b) => Number(a) - Number(b))
+                            .map((k) => String(o[k] ?? '').trim())
+                            .filter((m) => !!m)
+                    )
+                );
+            }
+        }
+        return [];
+    }
+
+    async updateUserMarkets(userId: number, marketNames: unknown, tx?: any) {
         try {
+            const normalizedMarkets = this.coerceMarketNames(marketNames);
+
+            const insertValues =
+                normalizedMarkets.length > 0
+                    ? sql.join(
+                          normalizedMarkets.map((marketName) =>
+                              sql`(${userId}, ${marketName}, NOW())`
+                          ),
+                          sql`, `
+                      )
+                    : null;
+
             if (tx) {
                 await tx.execute(sql`
                     DELETE FROM transform_db.user_to_market_mapping
                     WHERE user_id = ${userId}
                 `);
 
-                if (marketNames.length > 0) {
-                    const joinedMarkets = marketNames.join(', ');
+                if (insertValues) {
                     await tx.execute(sql`
                         INSERT INTO transform_db.user_to_market_mapping (user_id, market_name, last_updated_date)
-                        VALUES (${userId}, ${joinedMarkets}, NOW())
+                        VALUES ${insertValues}
                     `);
                 }
             } else {
-                await this.queryEngine.executeSql`
+                await this.database.execute(sql`
                     DELETE FROM transform_db.user_to_market_mapping
                     WHERE user_id = ${userId}
-                `;
+                `);
 
-                if (marketNames.length > 0) {
-                    const joinedMarkets = marketNames.join(', ');
-                    await this.queryEngine.executeSql`
+                if (insertValues) {
+                    await this.database.execute(sql`
                         INSERT INTO transform_db.user_to_market_mapping (user_id, market_name, last_updated_date)
-                        VALUES (${userId}, ${joinedMarkets}, NOW())
-                    `;
+                        VALUES ${insertValues}
+                    `);
                 }
             }
 
@@ -220,7 +289,8 @@ Equities First Team
     }
 
     async adminUpdateUser(userId: number, userData: any) {
-        const { firstName, lastName, email, password, role } = userData;
+        const { firstName, lastName, email, password, role, marketNames } = userData;
+        const hasMarketUpdate = Array.isArray(marketNames);
 
         // Domain validation if email is changed
         if (email) {
@@ -264,28 +334,30 @@ Equities First Team
             if (role && role !== currentUser.role) changes.push(`Role: ${currentUser.role} -> ${role}`);
             if (password) changes.push(`Password has been reset`);
 
-            if (changes.length === 0) {
+            if (changes.length === 0 && !hasMarketUpdate) {
                 return { success: true, message: 'No changes detected' };
             }
 
-            const result = await this.queryEngine.executeSql`
-                UPDATE ingest_db.users 
-                SET 
-                    first_name = ${firstName || sql`first_name`},
-                    last_name = ${lastName || sql`last_name`},
-                    email = ${email || sql`email`},
-                    role = ${role || sql`role`},
-                    password = ${password ? await bcrypt.hash(password, 10) : sql`password`}
-                WHERE user_id = ${userId}
-                RETURNING user_id, email, first_name, last_name, role
-            `;
+            let updatedUser: any = currentUser;
 
-            const updatedUser = result.rows[0] as any;
+            if (changes.length > 0) {
+                const result = await this.queryEngine.executeSql`
+                    UPDATE ingest_db.users 
+                    SET 
+                        first_name = ${firstName || sql`first_name`},
+                        last_name = ${lastName || sql`last_name`},
+                        email = ${email || sql`email`},
+                        role = ${role || sql`role`},
+                        password = ${password ? await bcrypt.hash(password, 10) : sql`password`}
+                    WHERE user_id = ${userId}
+                    RETURNING user_id, email, first_name, last_name, role
+                `;
 
-            // Send notification email
-            const loginUrl = `${this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'}/login`;
-            const subject = 'Account Update - Equities First ARGUS';
-            const text = `
+                updatedUser = result.rows[0] as any;
+
+                const loginUrl = `${this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'}/login`;
+                const subject = 'Account Update - Equities First ARGUS';
+                const text = `
 Hello ${updatedUser.first_name},
 
 Your account details on Equities First ARGUS have been updated by an administrator.
@@ -299,13 +371,23 @@ Please login at ${loginUrl} to review your changes.
 
 Best regards,
 Equities First Team
-            `;
+                `;
 
-            await this.mailService.sendUserEmail(updatedUser.email, subject, text);
+                await this.mailService.sendUserEmail(updatedUser.email, subject, text);
+            }
+
+            if (hasMarketUpdate) {
+                await this.updateUserMarkets(userId, marketNames);
+            }
 
             return {
                 success: true,
-                message: 'User updated successfully and notification email sent',
+                message:
+                    changes.length > 0
+                        ? 'User updated successfully and notification email sent'
+                        : hasMarketUpdate
+                          ? 'Market assignments updated successfully'
+                          : 'No changes detected',
                 user: updatedUser
             };
         } catch (error: any) {

@@ -29,6 +29,8 @@ const MarketAssignment = () => {
 
     const { data: userMarketsData, isLoading: isLoadingMarkets } = useUserMarkets(selectedUserId);
 
+    const updateMarketsMutation = useUpdateUserMarkets();
+
     // Local state for pending changes
     const [pendingMarkets, setPendingMarkets] = useState<string[]>([]);
 
@@ -41,8 +43,6 @@ const MarketAssignment = () => {
             setPendingMarkets(['Global']);
         }
     }, [userMarketsData, selectedUserId]);
-
-    const updateMarketsMutation = useUpdateUserMarkets();
 
     const handleAssign = (event: any, newValue: string | null) => {
         if (!newValue) return;

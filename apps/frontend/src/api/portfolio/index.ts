@@ -32,9 +32,11 @@ export const portfolioQueries = {
     queryKey: ['user-portfolios', userId],
     queryFn: (apiClient: AxiosInstance) => getUserPortfolios(apiClient, userId),
   }),
-  sectorWiseAllocation: (portfolioId: number) => ({
-    queryKey:
-      PORTFOLIO_QUERY_KEYS.PORTFOLIO_SECTOR_WISE_ALLOCATION(portfolioId),
+  sectorWiseAllocation: (portfolioId: number, userId?: number) => ({
+    queryKey: [
+      ...PORTFOLIO_QUERY_KEYS.PORTFOLIO_SECTOR_WISE_ALLOCATION(portfolioId),
+      userId ?? 0,
+    ],
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioSectorWiseAllocation(apiClient, portfolioId),
   }),
@@ -79,10 +81,15 @@ export const portfolioQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioUpcomingEarnings(apiClient, portfolioId, sectors, sentiments),
   }),
-  benchmarkDrawdownTrend: (portfolioId: number, days: number = 90) => ({
+  benchmarkDrawdownTrend: (
+    portfolioId: number,
+    days: number = 90,
+    userId?: number
+  ) => ({
     queryKey: [
       ...PORTFOLIO_QUERY_KEYS.PORTFOLIO_BENCHMARK_DRAWDOWN_TREND(portfolioId),
       days,
+      userId ?? 0,
     ],
     queryFn: (apiClient: AxiosInstance) =>
       getPortfolioBenchmarkDrawdownValueTrend(apiClient, portfolioId, days),

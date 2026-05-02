@@ -17,7 +17,6 @@ import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
 import EditPortfolio from './components/edit-portfolio/EditPortfolio';
 import { useUserPortfolios } from '../../api-hooks/portfolio/useUserPortfolios';
-import { useUserMarkets } from '../../api-hooks/users';
 import { useUpdatePortfolio } from '../../api-hooks/portfolio/useUpdatePortfolio';
 import { useActiveMarkets } from '../../api-hooks/portfolio/useActiveMarkets';
 import {
@@ -167,7 +166,9 @@ const PortfolioPage = () => {
       void queryClient.invalidateQueries({
         queryKey: ['portfolio', 'active-markets', uid],
       });
-      void queryClient.invalidateQueries({ queryKey: ['user_markets', uid] });
+      void queryClient.invalidateQueries({
+        queryKey: ['user_markets', uid],
+      });
     } else {
       void queryClient.invalidateQueries({
         queryKey: ['portfolio', 'active-markets'],
@@ -192,8 +193,8 @@ const PortfolioPage = () => {
   const initialPortfolioId = urlPortfolioId
     ? parseInt(urlPortfolioId, 10)
     : localPortfolioId
-    ? parseInt(localPortfolioId, 10)
-    : null;
+      ? parseInt(localPortfolioId, 10)
+      : null;
 
   const [selectedCountry, setSelectedCountryState] =
     useState<string>(initialCountry);
@@ -315,9 +316,9 @@ const PortfolioPage = () => {
 
   const activePortfolioId =
     selectedPortfolioId != null &&
-    userPortfolios?.some(
-      (p) => Number(p.portfolio_id) === Number(selectedPortfolioId)
-    )
+      userPortfolios?.some(
+        (p) => Number(p.portfolio_id) === Number(selectedPortfolioId)
+      )
       ? Number(selectedPortfolioId)
       : defaultPortfolioId;
 
@@ -360,29 +361,22 @@ const PortfolioPage = () => {
     defaultPortfolioId,
   ]);
 
-  const { data: userMarketsData } = useUserMarkets(profile?.user_id || 0);
-
+  /** Tabs for market view: backend merges user-to-market assignments with the semantic catalog (`getActiveMarkets`). */
   const availableCountries = useMemo(() => {
-    const userMarkets = userMarketsData?.markets || [];
     const activeMarketsObjs = (activeMarketsData || []) as any[];
 
-    const hasFullAccess =
-      userMarkets.includes('Global') || userMarkets.length === 0;
-
-    // Deduplicate active markets by display_name, prioritizing the selectedCountry
     const uniqueActiveMarkets: { name: string; display_name: string }[] = [];
     const seenDisplayNames = new Set<string>();
 
-    // Priority 1: Add the selected country if it exists
     const selectedMarket = activeMarketsObjs.find(
-      (m) => m.name === selectedCountry
+      (m) =>
+        m.name === selectedCountry || m.display_name === selectedCountry
     );
     if (selectedMarket) {
       uniqueActiveMarkets.push(selectedMarket);
       seenDisplayNames.add(selectedMarket.display_name);
     }
 
-    // Priority 2: Add others
     activeMarketsObjs.forEach((m) => {
       if (!seenDisplayNames.has(m.display_name)) {
         uniqueActiveMarkets.push(m);
@@ -390,29 +384,18 @@ const PortfolioPage = () => {
       }
     });
 
-    let filteredCountryList: { name: string; display_name: string }[] = [];
+    let filteredCountryList = uniqueActiveMarkets;
 
-    if (hasFullAccess) {
-      filteredCountryList = uniqueActiveMarkets;
-    } else {
-      filteredCountryList = uniqueActiveMarkets.filter((m) =>
-        userMarkets.includes(m.name)
-      );
-    }
-
-    // Always ensure 'Global' is present
     if (!filteredCountryList.some((m) => m.display_name === 'Global')) {
       filteredCountryList.unshift({ name: 'Global', display_name: 'Global' });
     }
 
-    // Standardize: Use display_name as the primary identifier (name) for selection
     const standardizedList = filteredCountryList.map((m) => ({
-      name: m.display_name, // Use display_name as the ID passed to setSelectedCountry
+      name: m.display_name,
       display_name: m.display_name,
-      internal_name: m.name, // Keep original name if ever needed
+      internal_name: m.name,
     }));
 
-    // Sort alphabetically by display_name but keep Global and Australia at start
     const finalOrder = standardizedList
       .filter(
         (c) => c.display_name !== 'Global' && c.display_name !== 'Australia'
@@ -431,7 +414,7 @@ const PortfolioPage = () => {
     if (australiaMarket) result.push(australiaMarket);
 
     return [...result, ...finalOrder];
-  }, [userMarketsData, activeMarketsData]);
+  }, [activeMarketsData, selectedCountry]);
 
   useEffect(() => {
     if (viewMode === 'market' && availableCountries.length > 0) {
@@ -468,13 +451,13 @@ const PortfolioPage = () => {
         baseRows.length > 0
           ? baseRows
           : [
-              {
-                ticker: `Request ${rid}`,
-                companyName: 'Stock',
-                marketName: 'Global',
-                status: 'Added' as const,
-              },
-            ];
+            {
+              ticker: `Request ${rid}`,
+              companyName: 'Stock',
+              marketName: 'Global',
+              status: 'Added' as const,
+            },
+          ];
       const pid = job.portfolio_id;
 
       setSuccessModalVariant('full_success');
@@ -690,6 +673,7 @@ const PortfolioPage = () => {
               viewMode={viewMode}
               portfolioId={marketBackedPortfolioId}
               activeCountry={activeCountry}
+              userId={profile?.user_id}
             />
           </Suspense>
         </Grid>
@@ -699,6 +683,7 @@ const PortfolioPage = () => {
               viewMode={viewMode}
               portfolioId={marketBackedPortfolioId}
               activeCountry={activeCountry}
+              userId={profile?.user_id}
             />
           </Suspense>
         </Grid>

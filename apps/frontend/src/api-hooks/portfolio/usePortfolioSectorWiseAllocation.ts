@@ -5,9 +5,12 @@ import { useApiQuery } from '../../hooks/useApiQuery';
 export const usePortfolioSectorWiseAllocation = (
   portfolioId: number,
   shouldFetchWhenInView = false,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean; userId?: number }
 ) => {
-  const query = portfolioQueries.sectorWiseAllocation(portfolioId);
+  const query = portfolioQueries.sectorWiseAllocation(
+    portfolioId,
+    options?.userId
+  );
   return useApiQuery<PortfolioSectorWiseStocksAllocation[]>(
     query.queryKey,
     query.queryFn,

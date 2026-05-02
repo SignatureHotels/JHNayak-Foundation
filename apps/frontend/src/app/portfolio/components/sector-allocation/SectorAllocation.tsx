@@ -8,22 +8,24 @@ interface SectorAllocationProps {
   viewMode?: 'market' | 'portfolio';
   portfolioId?: number;
   activeCountry?: string;
+  /** Scoped sector rows from semantic view (`user_id` + portfolio); omit before profile loads. */
+  userId?: number;
 }
 
 const SectorAllocation = ({
   viewMode = 'market',
   portfolioId = 0,
   activeCountry,
+  userId,
 }: SectorAllocationProps) => {
   const {
     data: sectorAllocationData,
     isLoading,
     error,
     ref,
-  } = usePortfolioSectorWiseAllocation(
-    portfolioId,
-    true
-  );
+  } = usePortfolioSectorWiseAllocation(portfolioId, true, {
+    userId,
+  });
 
   if (isLoading) {
     return (

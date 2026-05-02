@@ -6,9 +6,13 @@ export const usePortfolioBenchmarkDrawdownValueTrend = (
   portfolioId: number,
   days: number = 90,
   shouldFetchWhenInView = false,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean; userId?: number }
 ) => {
-  const query = portfolioQueries.benchmarkDrawdownTrend(portfolioId, days);
+  const query = portfolioQueries.benchmarkDrawdownTrend(
+    portfolioId,
+    days,
+    options?.userId
+  );
   return useApiQuery<PortfolioBenchmarkDrawdownValueTrend[]>(
     query.queryKey,
     query.queryFn,

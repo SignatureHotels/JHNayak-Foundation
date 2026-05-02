@@ -69,6 +69,7 @@ export class PortfolioController {
   @LogMethod()
   async getPortfolioNews(
     @Param('portfolioId') portfolioId: number,
+    @Request() req: any,
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
     @Query('sector_filters') sectorFilters?: string,
@@ -84,22 +85,26 @@ export class PortfolioController {
       limit,
       offset,
       sectors,
-      sentiments
+      sentiments,
+      req.user?.sub != null ? Number(req.user.sub) : undefined
     );
   }
 
   @Get('sector-wise-allocation/:portfolioId')
   async getSectorWisePortfolioStocksAllocation(
-    @Param('portfolioId', ParseIntPipe) portfolioId: number
+    @Param('portfolioId', ParseIntPipe) portfolioId: number,
+    @Request() req: any
   ): Promise<PortfolioSectorWiseStocksAllocation[]> {
     return this.portfolioService.getSectorWisePortfolioStocksAllocation(
-      portfolioId
+      portfolioId,
+      req.user?.sub != null ? Number(req.user.sub) : undefined
     );
   }
 
   @Get('alerts/:portfolioId')
   async getPortfolioAlerts(
     @Param('portfolioId') portfolioId: number,
+    @Request() req: any,
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
     @Query('sector_filters') sectorFilters?: string,
@@ -115,13 +120,15 @@ export class PortfolioController {
       limit,
       offset,
       sectors,
-      sentiments
+      sentiments,
+      req.user?.sub != null ? Number(req.user.sub) : undefined
     );
   }
 
   @Get('upcoming-earnings/:portfolioId')
   async getPortfolioUpcomingEarnings(
     @Param('portfolioId') portfolioId: number,
+    @Request() req: any,
     @Query('sector_filters') sectorFilters?: string,
     @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
@@ -133,18 +140,21 @@ export class PortfolioController {
     return this.portfolioService.getPortfolioUpcomingEarnings(
       portfolioId,
       sectors,
-      sentiments
+      sentiments,
+      req.user?.sub != null ? Number(req.user.sub) : undefined
     );
   }
 
   @Get('benchmark-drawdown-trend/:portfolioId')
   async getPortfolioBenchmarkDrawdownValueTrend(
     @Param('portfolioId') portfolioId: number,
+    @Request() req: any,
     @Query('days') days?: number
   ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
     return this.portfolioService.getPortfolioBenchmarkDrawdownValueTrend(
       portfolioId,
-      days
+      days,
+      req.user?.sub != null ? Number(req.user.sub) : undefined
     );
   }
 
