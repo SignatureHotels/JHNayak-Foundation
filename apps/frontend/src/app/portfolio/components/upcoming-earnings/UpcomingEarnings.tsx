@@ -11,26 +11,44 @@ import { PortfolioStocksUpcomingEarnings } from '@ef-workspace/shared-utility';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 import { useUserUpcomingEarningsInfinite } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+import { FilterOptions } from '../../utils/types';
 
 interface UpcomingEarningsProps {
   viewMode?: 'market' | 'portfolio';
   portfolioId?: number;
   activeCountry?: string;
+  stockFilters?: FilterOptions;
 }
 
 const UPCOMING_EARNINGS_PAGE_SIZE = 10;
 
-const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry }: UpcomingEarningsProps) => {
+const UpcomingEarnings = ({
+  viewMode = 'market',
+  portfolioId = 0,
+  activeCountry,
+  stockFilters,
+}: UpcomingEarningsProps) => {
   const styles = useUpcomingEarningsStyles();
-  
-  const portfolioEarningsQuery = usePortfolioUpcomingEarnings(portfolioId, true);
+  const isPortfolioView = viewMode === 'portfolio';
+
+  const portfolioEarningsQuery = usePortfolioUpcomingEarnings(
+    portfolioId,
+    isPortfolioView,
+    {
+      sectors: stockFilters?.sectors,
+      sentiments: stockFilters?.sentiments,
+    }
+  );
   const userEarningsQuery = useUserUpcomingEarningsInfinite(
     activeCountry,
     UPCOMING_EARNINGS_PAGE_SIZE,
-    true
+    !isPortfolioView,
+    { enabled: !isPortfolioView },
+    {
+      sectors: stockFilters?.sectors,
+      sentiments: stockFilters?.sentiments,
+    }
   );
-
-  const isPortfolioView = viewMode === 'portfolio';
 
   const {
     data: portfolioUpcomingEarnings,
@@ -105,29 +123,37 @@ const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry 
   }, [sourceEarnings]);
 
   const parentRef = useRef<HTMLDivElement>(null);
+  const canFetchMore = !isPortfolioView && !!hasNextPage;
   const rowVirtualizer = useVirtualizer({
-    count: hasNextPage ? sortedEarnings.length + 1 : sortedEarnings.length,
+    count: canFetchMore ? sortedEarnings.length + 1 : sortedEarnings.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 80,
     overscan: 4,
   });
+  const virtualItems = rowVirtualizer.getVirtualItems();
 
   useEffect(() => {
     if (isPortfolioView) return;
-    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
+    const scrollEl = parentRef.current;
+    if (!scrollEl) return;
+    const nearBottom =
+      scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 120;
+    if (!nearBottom) return;
+
+    const [lastItem] = [...virtualItems].reverse();
     if (!lastItem) return;
     if (
       lastItem.index >= sortedEarnings.length - 1 &&
-      hasNextPage &&
+      canFetchMore &&
       !isFetchingNextPage
     ) {
       fetchNextPage();
     }
   }, [
     isPortfolioView,
-    rowVirtualizer,
+    virtualItems,
     sortedEarnings.length,
-    hasNextPage,
+    canFetchMore,
     isFetchingNextPage,
     fetchNextPage,
   ]);
@@ -148,7 +174,7 @@ const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry 
     );
   }
 
-  if (errorState || (!loadingState && sortedEarnings.length === 0)) {
+  if (errorState) {
     return (
       <CardLayout ref={cardRef} height="100%">
         <Box sx={styles.container}>
@@ -160,7 +186,29 @@ const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry 
           </Stack>
           <Box sx={styles.errorContainer}>
             <Typography variant="body2" color="textSecondary">
-              No upcoming earnings data present
+              Unable to load upcoming earnings
+            </Typography>
+          </Box>
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  if (!loadingState && sortedEarnings.length === 0) {
+    return (
+      <CardLayout ref={cardRef} height="100%">
+        <Box sx={styles.container}>
+          <Stack direction="row" sx={styles.headerStack}>
+            <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
+            <Typography variant="h3" color="whiteText">
+              Upcoming Earnings
+            </Typography>
+          </Stack>
+          <Box sx={styles.errorContainer}>
+            <Typography variant="body2" color="textSecondary">
+              {isPortfolioView
+                ? 'No upcoming earnings for the stocks in this portfolio (based on your assigned markets).'
+                : 'No upcoming earnings data present'}
             </Typography>
           </Box>
         </Box>
@@ -181,53 +229,45 @@ const UpcomingEarnings = ({ viewMode = 'market', portfolioId = 0, activeCountry 
           ref={parentRef}
           sx={{ ...styles.earningsList, overflowY: 'auto', height: '100%' }}
         >
-          {sortedEarnings.length === 0 ? (
-            <Box sx={styles.emptyContainer}>
-              <Typography variant="body2" color="textSecondary">
-                No upcoming earnings available
-              </Typography>
-            </Box>
-          ) : (
-            <div
-              style={{
-                height: `${rowVirtualizer.getTotalSize()}px`,
-                width: '100%',
-                position: 'relative',
-              }}
-            >
-              {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                const isLoaderRow = virtualRow.index > sortedEarnings.length - 1;
-                const upcomingEarning = sortedEarnings[virtualRow.index];
-                return (
-                  <div
-                    key={virtualRow.key}
-                    data-index={virtualRow.index}
-                    ref={rowVirtualizer.measureElement}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      transform: `translateY(${virtualRow.start}px)`,
-                    }}
-                  >
-                    {isLoaderRow ? (
-                      hasNextPage ? (
-                        <Box sx={{ p: 2, textAlign: 'center' }}>
-                          <Typography color="textSecondary">Loading more...</Typography>
-                        </Box>
-                      ) : null
-                    ) : (
-                      <UpcomingEarningCard
-                        key={`${upcomingEarning.ticker || 'earnings'}-${virtualRow.index}`}
-                        upcomingEarning={upcomingEarning}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              const isLoaderRow = virtualRow.index > sortedEarnings.length - 1;
+              const upcomingEarning = sortedEarnings[virtualRow.index];
+              return (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                >
+                  {isLoaderRow ? (
+                    canFetchMore && isFetchingNextPage ? (
+                      <Box sx={{ p: 2, textAlign: 'center' }}>
+                        <Typography color="textSecondary">Loading more...</Typography>
+                      </Box>
+                    ) : null
+                  ) : (
+                    <UpcomingEarningCard
+                      key={`${upcomingEarning.ticker || 'earnings'}-${virtualRow.index}`}
+                      upcomingEarning={upcomingEarning}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </Box>
       </Box>
     </CardLayout>

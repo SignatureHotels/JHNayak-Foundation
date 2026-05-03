@@ -10,7 +10,15 @@ export function useUpdateUserMarkets() {
         mutationFn: ({ userId, marketNames }: { userId: number, marketNames: string[] }) =>
             updateUserMarkets(apiClient, userId, marketNames),
         onSuccess: (_, variables) => {
+            // Avoid stale one-market cache flashing in UI before refetch completes (must match GET /users/:id/markets shape).
+            queryClient.setQueryData(USERS_QUERY_KEYS.user_markets(variables.userId), {
+                success: true,
+                markets: variables.marketNames,
+            });
             queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEYS.user_markets(variables.userId) });
+            queryClient.invalidateQueries({
+                queryKey: ['portfolio', 'active-markets', variables.userId],
+            });
             queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEYS.all_users() });
             
             // Invalidate all market-restricted data types to ensure instant UI updates

@@ -16,6 +16,8 @@ interface VolatilityBenchmarkProps {
 
 const VolatilityBenchmark = ({ stockId, ticker }: VolatilityBenchmarkProps) => {
   const styles = useVolatilityBenchmarkStyles();
+  const escapeRegExp = (value: string) =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   // API call to fetch volatility data
   const {
@@ -30,23 +32,28 @@ const VolatilityBenchmark = ({ stockId, ticker }: VolatilityBenchmarkProps) => {
   const stockName = stocksDetails?.company_name || ticker || 'Stock';
 
   // Transform API data to component format
+  const apiStockSymbol = apiData?.[0]?.stock_symbol;
+  const chartTicker = apiStockSymbol || ticker || 'Stock';
   const transformedData = useMemo(() => {
     if (!apiData || apiData.length === 0) {
       return null;
     }
-    // Use ticker for the bars (fits better), but use stockName for the description (better readability)
-    const result = transformVolatilityData(apiData, '30D', ticker || 'Stock');
+    // Use API stock symbol for bar labels so ticker matches backend view rows.
+    const result = transformVolatilityData(apiData, '30D', chartTicker);
 
     if (result && stockName) {
       // Re-generate description with full stockName for better readability
       return {
         ...result,
-        description: result.description.replace(new RegExp(ticker || 'Stock', 'g'), stockName)
+        description: result.description.replace(
+          new RegExp(escapeRegExp(chartTicker), 'g'),
+          stockName
+        ),
       };
     }
 
     return result;
-  }, [apiData, ticker, stockName]);
+  }, [apiData, chartTicker, stockName]);
 
   // Loading state
   if (isLoading) {

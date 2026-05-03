@@ -19,8 +19,14 @@ const HeatmapRow: React.FC<HeatmapRowProps> = ({
   const styles = useHeatmapRowStyles();
 
   return (
-    <Box sx={styles.row}>
-      <Typography variant="body2" sx={styles.rowLabel}>
+    <Box
+      sx={{
+        ...styles.row,
+        gridTemplateColumns: (theme) =>
+          `${theme.spacing(10)} repeat(${columnLabels.length}, minmax(0, 1fr))`,
+      }}
+    >
+      <Typography variant="body2" sx={styles.rowLabel} noWrap title={rowLabel}>
         {rowLabel}
       </Typography>
       {columnLabels.map((colLabel) => {

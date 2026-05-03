@@ -11,12 +11,14 @@ interface PortfolioValueProps {
   viewMode?: 'market' | 'portfolio';
   portfolioId?: number;
   activeCountry?: string;
+  userId?: number;
 }
 
 const PortfolioValue = ({
   viewMode = 'market',
   portfolioId = 0,
   activeCountry,
+  userId,
 }: PortfolioValueProps) => {
   const styles = usePortfolioValueStyles();
   const [showBenchmark] = useState(false);
@@ -27,11 +29,9 @@ const PortfolioValue = ({
     isLoading,
     error,
     ref,
-  } = usePortfolioBenchmarkDrawdownValueTrend(
-    portfolioId,
-    90,
-    true
-  );
+  } = usePortfolioBenchmarkDrawdownValueTrend(portfolioId, 90, true, {
+    userId,
+  });
 
   if (isLoading) {
     return (

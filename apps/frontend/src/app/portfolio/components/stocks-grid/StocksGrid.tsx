@@ -12,7 +12,6 @@ import {
   ICellRendererParams,
   IDatasource,
   IGetRowsParams,
-  type GridApi,
 } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useNavigate } from 'react-router';
@@ -52,7 +51,6 @@ import {
 import { AddedStockSummary } from '../add-stocks/ExistingStockNtification';
 import { StockData, FilterOptions } from '../../utils/types';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
-import { throttle } from 'lodash';
 import {
   getPortfolioStocksDetails,
   getUserStocksDetails,
@@ -73,12 +71,13 @@ interface StocksGridProps {
     response: IngestionTriggerResponse,
     existingMetadata?: AddedStockSummary[]
   ) => void;
-  /** Increment (e.g. after ingestion cache flush) to purge infinite cache and refetch from API. */
+  /** Increment (e.g. after ingestion) to force the infinite grid to refetch from the API. */
   gridRefreshToken?: number;
   isLoading?: boolean;
   fetchNextPage?: (...args: any[]) => any;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
+  onFiltersChange?: (filters: FilterOptions) => void;
 }
 
 const portfolioStockUpdatedMs = (row: PortfolioStocksDetails): number => {
@@ -111,13 +110,39 @@ const sortStocksByPriorityThenLastUpdatedThenStockId = (
   });
 };
 
+/** Grid context passed to formatters (live last prices from FMP batch). */
+type GridLastPriceContext = {
+  gridLiveLastPriceByTicker?: Record<string, number>;
+};
+
+/**
+ * Same unit price as the **Last** column: intraday live when present, else `last_price_local_curr` / `last_price_usd`.
+ */
+const getGridRowLastUnitPrice = (
+  row: PortfolioStocksDetails,
+  context?: GridLastPriceContext | null
+): number | null => {
+  const tickerKey = (row.ticker || row.canonical_ticker || '').trim();
+  const live =
+    tickerKey && context?.gridLiveLastPriceByTicker
+      ? context.gridLiveLastPriceByTicker[tickerKey]
+      : undefined;
+  const fallback = row.last_price_local_curr ?? row.last_price_usd ?? null;
+  const unit =
+    live !== undefined && Number.isFinite(live) ? live : fallback;
+  if (unit == null || !Number.isFinite(Number(unit))) return null;
+  return Number(unit);
+};
+
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
 );
 
-/** Safety cap if the grid reports an unusually large displayed range. */
+/** Max tickers per batch for realtime / EOD insights (first visible rows only; not scroll-driven). */
 const GRID_VIEWPORT_MAX_REALTIME_SYMBOLS = 20;
-const VIEWPORT_REALTIME_THROTTLE_MS = 120;
+
+/** Collapse rapid infinite-grid scope updates (e.g. country + userId settling) into one cache purge. */
+const INFINITE_SCOPE_REFRESH_DEBOUNCE_MS = 100;
 
 // Company cell renderer component using API types directly
 const CompanyCellRenderer = (
@@ -201,41 +226,43 @@ const getColumnDefs = (
       cellStyle: styles.numericCell,
       headerStyle: styles.numericHeader,
       valueFormatter: (params) => {
-        // In infinite row model, placeholder/loading rows have no data yet.
         if (!params.data) return '';
         const row = params.data as PortfolioStocksDetails;
-        const tickerKey = (row.ticker || row.canonical_ticker || '').trim();
-        const gridCtx = params.context as
-          | { gridLiveLastPriceByTicker?: Record<string, number> }
-          | undefined;
-        const liveLast =
-          tickerKey && gridCtx?.gridLiveLastPriceByTicker
-            ? gridCtx.gridLiveLastPriceByTicker[tickerKey]
-            : undefined;
-
-        const fallbackLocal =
-          row.last_price_local_curr ?? row.last_price_usd ?? null;
-        const lastPrice =
-          liveLast !== undefined && Number.isFinite(liveLast)
-            ? liveLast
-            : fallbackLocal;
-        if (lastPrice == null) return '';
-
-        const localCurrency = row.local_currency || 'USD';
-        return formatCurrency(lastPrice, 2, localCurrency);
+        const unit = getGridRowLastUnitPrice(
+          row,
+          params.context as GridLastPriceContext | undefined
+        );
+        if (unit == null) return '';
+        return formatCurrency(unit, 2, row.local_currency || 'USD');
       },
     },
     {
-      field: 'value_usd',
+      colId: 'position_value_local',
       headerName: 'Value',
       flex: 1,
       minWidth: 100,
       cellStyle: styles.numericCell,
       headerStyle: styles.numericHeader,
+      valueGetter: (params) => {
+        const row = params.data as PortfolioStocksDetails | undefined;
+        if (!row) return null;
+        const unit = getGridRowLastUnitPrice(
+          row,
+          params.context as GridLastPriceContext | undefined
+        );
+        if (unit == null) return null;
+        return (Number(row.quantity) || 0) * unit;
+      },
       valueFormatter: (params) => {
         if (!params.data) return '';
-        if (params.value == null) return '';
-        return formatCurrency(params.value, 2);
+        const row = params.data as PortfolioStocksDetails;
+        const unit = getGridRowLastUnitPrice(
+          row,
+          params.context as GridLastPriceContext | undefined
+        );
+        if (unit == null) return '';
+        const qty = Number(row.quantity) || 0;
+        return formatCurrency(qty * unit, 2, row.local_currency || 'USD');
       },
     },
     {
@@ -298,6 +325,7 @@ const getColumnDefs = (
       headerName: 'Action',
       flex: 1,
       minWidth: 100,
+      sortable: false,
       cellStyle: styles.centeredCell,
       headerStyle: styles.centeredHeader,
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
@@ -317,6 +345,7 @@ const StocksGrid = ({
   title,
   onIngestionTriggered,
   gridRefreshToken = 0,
+  onFiltersChange,
 }: StocksGridProps) => {
   const styles = useStocksGridStyles();
   const { data: profile } = useProfile();
@@ -328,6 +357,7 @@ const StocksGrid = ({
     sentiments: [],
     marketCaps: [],
   });
+  const [scopeAvailableSectors, setScopeAvailableSectors] = useState<string[]>([]);
   const filtersKey = useMemo(
     () =>
       JSON.stringify({
@@ -340,6 +370,29 @@ const StocksGrid = ({
   const [activeTab, setActiveTab] = useState<'country' | 'watchlist'>(
     'country'
   );
+  const filterScopeKey = `${viewMode}|${activePortfolioId ?? ''}|${
+    selectedCountry ?? ''
+  }|${activeTab}`;
+  const prevFilterScopeKeyRef = useRef(filterScopeKey);
+
+  useEffect(() => {
+    if (prevFilterScopeKeyRef.current === filterScopeKey) return;
+    prevFilterScopeKeyRef.current = filterScopeKey;
+    setFilters({
+      sectors: [],
+      sentiments: [],
+      marketCaps: [],
+    });
+  }, [filterScopeKey]);
+
+  const extractSectorsFromRows = useCallback((rows: PortfolioStocksDetails[]) => {
+    const sectors = new Set<string>();
+    for (const row of rows) {
+      const sector = (row?.sector || '').trim();
+      if (sector) sectors.add(sector);
+    }
+    return Array.from(sectors).sort((a, b) => a.localeCompare(b));
+  }, []);
 
   /** Watchlist tab is commented out in the UI; avoid leaving the grid on watchlist-only data. */
   useEffect(() => {
@@ -347,6 +400,9 @@ const StocksGrid = ({
       setActiveTab('country');
     }
   }, [activeTab]);
+  useEffect(() => {
+    onFiltersChange?.(filters);
+  }, [filters, onFiltersChange]);
   const [addStocksModalOpen, setAddStocksModalOpen] = useState(false);
   const [deleteStockModalOpen, setDeleteStockModalOpen] = useState(false);
   const [stockToDelete, setStockToDelete] = useState<
@@ -370,45 +426,85 @@ const StocksGrid = ({
 
   const isAdmin = profile?.role?.trim().toLowerCase() === 'admin';
 
-  /** Tickers currently visible in the grid (+ small buffer) for batched FMP day-change. */
-  const [fmpViewportTickers, setFmpViewportTickers] = useState<string[]>([]);
-  const viewportRafRef = useRef<number | null>(null);
+  /** First-page tickers for FMP realtime/EOD only (updated on scope/load/sort — not on scroll). */
+  const [priceSubscriptionSymbols, setPriceSubscriptionSymbols] = useState<
+    string[]
+  >([]);
 
-  /** Server + cache block size for infinite scroll (larger ⇒ fewer HTTP calls while scrolling). */
+  /** Server / AG Grid block size for infinite scroll (larger ⇒ fewer HTTP calls while scrolling). */
   const INFINITE_BLOCK_SIZE = 50;
   /** In infinite mode: hide placeholder rows until the first block is applied to the grid. */
   const [isAwaitingFirstRows, setIsAwaitingFirstRows] = useState(
     () => !propData
   );
+  /** Portfolio mode: first page loaded with zero rows (e.g. assigned markets exclude all holdings). */
+  const [portfolioMarketEmpty, setPortfolioMarketEmpty] = useState(false);
+  const [activeSort, setActiveSort] = useState<{
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  }>({});
   /** Bumped to force a new infinite datasource instance so AG Grid refetches (e.g. after priority sort change). */
   const [infiniteDsEpoch, setInfiniteDsEpoch] = useState(0);
 
-  /** In-memory cache for infinite row blocks (offset → rows). Speeds Next/Previous without extra API calls. */
-  const blockCacheRef = useRef(
-    new Map<
-      number,
-      { rows: PortfolioStocksDetails[]; total: number; hasNextPage: boolean }
-    >()
+  /** Single key for infinite-grid reloads: avoids redundant purge+refetch when many deps settle at once. */
+  const infiniteReloadScopeKey = useMemo(
+    () =>
+      [
+        viewMode,
+        activePortfolioId ?? '',
+        selectedCountry ?? '',
+        activeTab,
+        filtersKey,
+        activeSort.sortBy ?? '',
+        activeSort.sortOrder ?? '',
+        profile?.user_id ?? '',
+      ].join('|'),
+    [
+      viewMode,
+      activePortfolioId,
+      selectedCountry,
+      activeTab,
+      filtersKey,
+      activeSort.sortBy,
+      activeSort.sortOrder,
+      profile?.user_id,
+    ]
   );
-  const prefetchInFlightRef = useRef(new Set<number>());
-  /** Latest portfolio/country/tab; used to discard stale async prefetches after navigation. */
-  const dataGridScopeRef = useRef('');
-  /** Incremented on cache clear so in-flight prefetches do not write after purge. */
-  const blockCacheEpochRef = useRef(0);
 
-  const clearBlockCache = useCallback(() => {
-    blockCacheEpochRef.current += 1;
-    blockCacheRef.current.clear();
-    prefetchInFlightRef.current.clear();
-    setFmpViewportTickers([]);
-  }, []);
+  const prevInfiniteReloadScopeKeyRef = useRef<string | null>(null);
+
+  /** Latest portfolio/country/tab; used to discard stale async fetches after navigation. */
+  const dataGridScopeRef = useRef('');
 
   /** Assigned after `refreshGridData` is defined; used by handlers declared above it. */
   const refreshGridDataRef = useRef<() => void>(() => undefined);
 
   dataGridScopeRef.current = `${viewMode}|${activePortfolioId ?? ''}|${
     selectedCountry ?? ''
-  }|${activeTab}`;
+  }|${activeTab}|${activeSort.sortBy || 'default'}|${
+    activeSort.sortOrder || 'desc'
+  }|${filtersKey}`;
+
+  useEffect(() => {
+    if (propData) {
+      setScopeAvailableSectors(extractSectorsFromRows(propData));
+    }
+  }, [propData, extractSectorsFromRows]);
+
+  useEffect(() => {
+    // Prevent sector options from leaking across scope changes (aligned with `dataGridScopeRef`).
+    if (propData) return;
+    setScopeAvailableSectors([]);
+  }, [
+    propData,
+    viewMode,
+    activePortfolioId,
+    selectedCountry,
+    activeTab,
+    activeSort.sortBy,
+    activeSort.sortOrder,
+    filtersKey,
+  ]);
 
   const scrollGridToTop = useCallback(() => {
     requestAnimationFrame(() => {
@@ -481,8 +577,8 @@ const StocksGrid = ({
     // Apply tab filtering
     let tabFilteredData = baseStocksData;
     if (activeTab === 'watchlist') {
-      // If we are in market mode, we use globalWatchlistData (fetched from backend which now filters by 'Active')
-      // However, we still filter here for consistency and for cases where data might stay in cache
+      // If we are in market mode, we use globalWatchlistData (fetched from backend which filters by 'Active')
+      // Filter here for consistency with portfolio watchlist behaviour
       if (viewMode === 'market') {
         tabFilteredData = globalWatchlistData.filter(
           (stock) => stock.action === 'Active'
@@ -530,6 +626,42 @@ const StocksGrid = ({
 
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
 
+  const updatePriceSymbolsFromRows = useCallback(
+    (rows: PortfolioStocksDetails[]) => {
+      const tickers = rows
+        .slice(0, GRID_VIEWPORT_MAX_REALTIME_SYMBOLS)
+        .map((r) => (r.ticker || r.canonical_ticker || '').trim())
+        .filter(Boolean);
+      setPriceSubscriptionSymbols((prev) => {
+        const nextKey = [...tickers].sort().join('|');
+        const prevKey = [...prev].sort().join('|');
+        return nextKey === prevKey ? prev : tickers;
+      });
+    },
+    []
+  );
+
+  const refreshPriceSubscriptionSymbols = useCallback(() => {
+    if (propData) {
+      updatePriceSymbolsFromRows(stocksData);
+      return;
+    }
+    const api = gridRef.current?.api;
+    if (!api) return;
+    const tickers: string[] = [];
+    for (let i = 0; i < GRID_VIEWPORT_MAX_REALTIME_SYMBOLS; i++) {
+      const node = api.getDisplayedRowAtIndex(i);
+      const row = node?.data as PortfolioStocksDetails | undefined;
+      const t = (row?.ticker || row?.canonical_ticker || '').trim();
+      if (t) tickers.push(t);
+    }
+    setPriceSubscriptionSymbols((prev) => {
+      const nextKey = [...tickers].sort().join('|');
+      const prevKey = [...prev].sort().join('|');
+      return nextKey === prevKey ? prev : tickers;
+    });
+  }, [propData, stocksData, updatePriceSymbolsFromRows]);
+
   useEffect(() => {
     if (propData) {
       setIsAwaitingFirstRows(false);
@@ -539,6 +671,7 @@ const StocksGrid = ({
   useEffect(() => {
     if (propData) return;
     setIsAwaitingFirstRows(true);
+    setPortfolioMarketEmpty(false);
   }, [
     propData,
     viewMode,
@@ -547,7 +680,6 @@ const StocksGrid = ({
     activeTab,
     filtersKey,
     gridRefreshToken,
-    infiniteDsEpoch,
   ]);
 
   const [sessionClock, setSessionClock] = useState(0);
@@ -561,78 +693,24 @@ const StocksGrid = ({
     return shouldPollIntradayForPortfolioGrid(selectedCountry, viewMode);
   }, [selectedCountry, viewMode, sessionClock]);
 
-  const readViewportTickers = useCallback(
-    (api: GridApi<PortfolioStocksDetails>) => {
-      const first = api.getFirstDisplayedRowIndex();
-      const last = api.getLastDisplayedRowIndex();
-      if (first == null || last == null) return;
-      const BUFFER = 3;
-      const from = Math.max(0, first - BUFFER);
-      const to = last + BUFFER;
-      const tickers = new Set<string>();
-      for (let i = from; i <= to; i++) {
-        if (tickers.size >= GRID_VIEWPORT_MAX_REALTIME_SYMBOLS) break;
-        const node = api.getDisplayedRowAtIndex(i);
-        const row = node?.data;
-        // FMP/realtime keys align with `ingest_db.stocks.ticker` (listing), not always `canonical_ticker`
-        const t = (row?.ticker || row?.canonical_ticker || '').trim();
-        if (t) tickers.add(t);
-      }
-      const next = Array.from(tickers).sort();
-      setFmpViewportTickers((prev) => {
-        if (
-          next.length === prev.length &&
-          next.every((v, i) => v === prev[i])
-        ) {
-          return prev;
-        }
-        return next;
-      });
-    },
-    []
-  );
-
-  const throttledReadViewport = useMemo(
-    () =>
-      throttle(
-        (api: GridApi<PortfolioStocksDetails>) => readViewportTickers(api),
-        VIEWPORT_REALTIME_THROTTLE_MS,
-        { leading: true, trailing: true }
-      ),
-    [readViewportTickers]
-  );
-
-  useEffect(
-    () => () => {
-      throttledReadViewport.cancel();
-    },
-    [throttledReadViewport]
-  );
-
-  const scheduleViewportRead = useCallback(() => {
-    if (viewportRafRef.current != null) {
-      window.cancelAnimationFrame(viewportRafRef.current);
-    }
-    viewportRafRef.current = window.requestAnimationFrame(() => {
-      viewportRafRef.current = null;
-      const api = gridRef.current?.api;
-      if (!api) return;
-      throttledReadViewport(api);
-    });
-  }, [throttledReadViewport]);
+  /** Client-side mode: keep subscription tickers aligned with rendered rows. */
+  useEffect(() => {
+    if (!propData) return;
+    refreshPriceSubscriptionSymbols();
+  }, [propData, stocksData, refreshPriceSubscriptionSymbols]);
 
   const fmpSymbols = useMemo(() => {
-    if (fmpViewportTickers.length === 0) return [];
+    if (priceSubscriptionSymbols.length === 0) return [];
     if (propData) {
       const allowed = new Set(
         stocksData
           .map((r) => (r.ticker || r.canonical_ticker || '').trim())
           .filter(Boolean)
       );
-      return fmpViewportTickers.filter((t) => allowed.has(t));
+      return priceSubscriptionSymbols.filter((t) => allowed.has(t));
     }
-    return fmpViewportTickers;
-  }, [propData, stocksData, fmpViewportTickers]);
+    return priceSubscriptionSymbols;
+  }, [propData, stocksData, priceSubscriptionSymbols]);
 
   const { data: realtimeBySymbol = {} } = useRealtimePrices(
     fmpSymbols,
@@ -699,19 +777,10 @@ const StocksGrid = ({
     return out;
   }, [fmpSymbols, realtimeBySymbol]);
 
-  // Extract available sectors from data
   const availableSectors = useMemo(() => {
-    if (!baseStocksData) return [];
-
-    const sectors = new Set<string>();
-    baseStocksData.forEach((stock) => {
-      if (stock.sector) {
-        sectors.add(stock.sector);
-      }
-    });
-
-    return Array.from(sectors).sort();
-  }, [baseStocksData]);
+    if (propData) return extractSectorsFromRows(baseStocksData);
+    return scopeAvailableSectors;
+  }, [propData, baseStocksData, scopeAvailableSectors, extractSectorsFromRows]);
 
   useEffect(() => {
     const api = gridRef.current?.api;
@@ -756,7 +825,7 @@ const StocksGrid = ({
         onSuccess: (response: any) => {
           setAddStocksModalOpen(false);
           // Refresh the grid so the newly added stock appears immediately
-          // (Ag-Grid Infinite Row Model bypasses React Query cache so we must force a refresh)
+          // (Ag-Grid Infinite Row Model needs an explicit refresh)
           refreshGridDataRef.current();
           if (onIngestionTriggered) {
             onIngestionTriggered(response, metadata);
@@ -834,7 +903,11 @@ const StocksGrid = ({
           INFINITE_BLOCK_SIZE,
           offset,
           activeTab === 'watchlist' ? 'Active' : undefined,
-          false
+          false,
+          activeSort.sortBy,
+          activeSort.sortOrder,
+          filters.sectors,
+          filters.sentiments
         );
       } else {
         result = await getUserStocksDetails(
@@ -843,7 +916,12 @@ const StocksGrid = ({
           profile?.user_id,
           INFINITE_BLOCK_SIZE,
           offset,
-          activeTab === 'watchlist' ? 'Active' : undefined
+          activeTab === 'watchlist' ? 'Active' : undefined,
+          false,
+          activeSort.sortBy,
+          activeSort.sortOrder,
+          filters.sectors,
+          filters.sentiments
         );
       }
       if (dataGridScopeRef.current !== scopeAtFetch) {
@@ -852,7 +930,7 @@ const StocksGrid = ({
       if (!result?.data) {
         return null;
       }
-      const rows = sortStocksByPriorityThenLastUpdatedThenStockId(result.data);
+      const rows = result.data;
       const total = result.total || 0;
       const hasNext =
         typeof result.hasNextPage === 'boolean'
@@ -866,9 +944,14 @@ const StocksGrid = ({
         try {
           const { startRow } = params;
 
-          const markFirstPageSettled = () => {
+          const markFirstPageSettled = (firstPageRowCount: number) => {
             if (startRow === 0) {
               setIsAwaitingFirstRows(false);
+              if (viewMode === 'portfolio' && activePortfolioId) {
+                setPortfolioMarketEmpty(firstPageRowCount === 0);
+              } else {
+                setPortfolioMarketEmpty(false);
+              }
             }
           };
 
@@ -878,8 +961,7 @@ const StocksGrid = ({
               sortStocksByPriorityThenLastUpdatedThenStockId(propData);
             const rows = sortedPropData.slice(startRow, params.endRow);
             params.successCallback(rows, propData.length);
-            markFirstPageSettled();
-            queueMicrotask(() => scheduleViewportRead());
+            markFirstPageSettled(rows.length);
             return;
           }
 
@@ -888,26 +970,12 @@ const StocksGrid = ({
           // During rapid portfolio/country switches, avoid sending invalid requests.
           if (viewMode === 'portfolio' && !activePortfolioId) {
             params.successCallback([], 0);
-            markFirstPageSettled();
+            markFirstPageSettled(0);
             return;
           }
           if (viewMode === 'market' && !selectedCountry) {
             params.successCallback([], 0);
-            markFirstPageSettled();
-            return;
-          }
-
-          const cached = blockCacheRef.current.get(offset);
-          if (cached) {
-            params.successCallback(
-              cached.rows,
-              cached.hasNextPage ? -1 : cached.total
-            );
-            markFirstPageSettled();
-            queueMicrotask(() => scheduleViewportRead());
-            if (gridRef.current?.api) {
-              gridRef.current.api.hideOverlay();
-            }
+            markFirstPageSettled(0);
             return;
           }
 
@@ -915,62 +983,32 @@ const StocksGrid = ({
             gridRef.current.api.showLoadingOverlay();
           }
 
-          const scopeAtRow = dataGridScopeRef.current;
           const block = await loadBlock(offset);
 
           if (block) {
-            blockCacheRef.current.set(offset, {
-              rows: block.rows,
-              total: block.total,
-              hasNextPage: block.hasNextPage,
-            });
+            if (filters.sectors.length === 0 && filters.sentiments.length === 0) {
+              setScopeAvailableSectors((prev) => {
+                const merged = new Set(prev);
+                for (const row of block.rows) {
+                  const sector = (row?.sector || '').trim();
+                  if (sector) merged.add(sector);
+                }
+                return Array.from(merged).sort((a, b) => a.localeCompare(b));
+              });
+            }
             params.successCallback(
               block.rows,
               block.hasNextPage ? -1 : block.total
             );
-            markFirstPageSettled();
-            queueMicrotask(() => scheduleViewportRead());
+            markFirstPageSettled(block.rows.length);
+            if (startRow === 0) {
+              updatePriceSymbolsFromRows(block.rows);
+            }
             if (gridRef.current?.api) {
               gridRef.current.api.hideOverlay();
             }
-
-            const schedulePrefetchFrom = (fromOffset: number) => {
-              if (
-                !block.hasNextPage ||
-                fromOffset >= block.total ||
-                blockCacheRef.current.has(fromOffset) ||
-                prefetchInFlightRef.current.has(fromOffset)
-              ) {
-                return;
-              }
-              const prefetchEpoch = blockCacheEpochRef.current;
-              prefetchInFlightRef.current.add(fromOffset);
-              void (async () => {
-                try {
-                  // Prefetch only one adjacent block to keep navigation smooth
-                  // without flooding API calls on market switches.
-                  const nextBlock = await loadBlock(fromOffset);
-                  if (
-                    !nextBlock ||
-                    dataGridScopeRef.current !== scopeAtRow ||
-                    prefetchEpoch !== blockCacheEpochRef.current
-                  ) {
-                    return;
-                  }
-                  blockCacheRef.current.set(fromOffset, {
-                    rows: nextBlock.rows,
-                    total: nextBlock.total,
-                    hasNextPage: nextBlock.hasNextPage,
-                  });
-                } finally {
-                  prefetchInFlightRef.current.delete(fromOffset);
-                }
-              })();
-            };
-
-            schedulePrefetchFrom(offset + INFINITE_BLOCK_SIZE);
           } else {
-            markFirstPageSettled();
+            markFirstPageSettled(0);
             if (gridRef.current?.api) {
               gridRef.current.api.hideOverlay();
             }
@@ -980,6 +1018,7 @@ const StocksGrid = ({
           console.error('Grid data fetch failed:', e);
           if (params.startRow === 0) {
             setIsAwaitingFirstRows(false);
+            setPortfolioMarketEmpty(false);
           }
           if (gridRef.current?.api) {
             gridRef.current.api.hideOverlay();
@@ -996,7 +1035,12 @@ const StocksGrid = ({
     activePortfolioId,
     apiClient,
     activeTab,
-    scheduleViewportRead,
+    activeSort.sortBy,
+    activeSort.sortOrder,
+    filters.sectors,
+    filters.sentiments,
+    filtersKey,
+    updatePriceSymbolsFromRows,
   ]);
 
   const gridInfiniteDatasource = useMemo(() => {
@@ -1006,20 +1050,20 @@ const StocksGrid = ({
     } as IDatasource;
   }, [dataSource, infiniteDsEpoch]);
 
-  /** Full reload of infinite rows (new sort order from API). New datasource identity + purge. */
+  /** Full reload of infinite rows (new sort order from API). New datasource identity + AG Grid purge. */
   const refreshGridData = useCallback(() => {
-    clearBlockCache();
+    setPriceSubscriptionSymbols([]);
     if (propData) {
       scrollGridToTop();
       return;
     }
     const api = gridRef.current?.api;
     if (api) {
-      api.purgeInfiniteCache();
+      api.refreshInfiniteCache();
     }
     setInfiniteDsEpoch((n) => n + 1);
     scrollGridToTop();
-  }, [clearBlockCache, propData, scrollGridToTop]);
+  }, [propData, scrollGridToTop]);
 
   refreshGridDataRef.current = refreshGridData;
 
@@ -1030,21 +1074,47 @@ const StocksGrid = ({
     }
   }, [selectedCountry, activePortfolioId, viewMode, propData]);
 
-  // Reset infinite grid when filters, tab or data source changes
+  /** Reset infinite grid when scope changes. Skip first run (AG Grid already loads block 0; immediate refresh duplicated offset=0). Debounce rapid scope churn (profile/country settling). */
   useEffect(() => {
     if (propData) return;
-    refreshGridData();
-  }, [
-    selectedCountry,
-    activePortfolioId,
-    viewMode,
-    filters,
-    activeTab,
-    propData,
-    refreshGridData,
-  ]);
+    const next = infiniteReloadScopeKey;
+    const prev = prevInfiniteReloadScopeKeyRef.current;
+    if (prev === null) {
+      prevInfiniteReloadScopeKeyRef.current = next;
+      return;
+    }
+    if (prev === next) return;
+    prevInfiniteReloadScopeKeyRef.current = next;
+    const t = window.setTimeout(() => {
+      refreshGridData();
+    }, INFINITE_SCOPE_REFRESH_DEBOUNCE_MS);
+    return () => window.clearTimeout(t);
+  }, [propData, infiniteReloadScopeKey, refreshGridData]);
 
-  /** Infinite row model keeps its own block cache; React Query invalidation alone does not refetch the grid. */
+  const handleSortChanged = useCallback(() => {
+    const api = gridRef.current?.api;
+    if (!api) return;
+    const sortedCols = api
+      .getColumnState()
+      .filter((col) => col.sort === 'asc' || col.sort === 'desc')
+      .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
+    const primarySort = sortedCols[0];
+    const nextSort = {
+      sortBy: primarySort?.colId as string | undefined,
+      sortOrder: primarySort?.sort as 'asc' | 'desc' | undefined,
+    };
+    setActiveSort((prev) => {
+      if (
+        prev.sortBy === nextSort.sortBy &&
+        prev.sortOrder === nextSort.sortOrder
+      ) {
+        return prev;
+      }
+      return nextSort;
+    });
+  }, []);
+
+  /** Infinite row model does not refetch from React Query invalidation alone. */
   useEffect(() => {
     if (propData) return;
     if (!gridRefreshToken) return;
@@ -1131,6 +1201,7 @@ const StocksGrid = ({
           <FilterStocks
             onFilterChange={setFilters}
             availableSectors={availableSectors}
+            scopeKey={filterScopeKey}
           />
           <Button
             startIcon={
@@ -1168,6 +1239,32 @@ const StocksGrid = ({
             <CircularProgress size={40} />
           </Box>
         )}
+        {!propData &&
+          !isAwaitingFirstRows &&
+          viewMode === 'portfolio' &&
+          portfolioMarketEmpty && (
+            <Box
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 2,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                bgcolor: (theme) => alpha(theme.palette.background.default, 0.92),
+                pointerEvents: 'none',
+                px: 3,
+              }}
+            >
+              <Typography
+                variant="body2"
+                color="textSecondary"
+                sx={{ textAlign: 'center', maxWidth: 420 }}
+              >
+                There are no stocks in this portfolio for your assigned markets.
+              </Typography>
+            </Box>
+          )}
         <CommonGrid
           ref={gridRef}
           rowModelType={propData ? 'clientSide' : 'infinite'}
@@ -1177,6 +1274,7 @@ const StocksGrid = ({
           rowData={propData ? stocksData : undefined}
           datasource={propData ? undefined : gridInfiniteDatasource}
           columnDefs={columnDefs}
+          defaultColDef={{ sortable: true }}
           getRowClass={(params) => {
             const p = params.data?.priority;
             if (p === 1) return 'priority-low';
@@ -1193,9 +1291,7 @@ const StocksGrid = ({
             headerCheckbox: true,
           }}
           onSelectionChanged={onSelectionChanged}
-          onViewportChanged={() => scheduleViewportRead()}
-          onFirstDataRendered={() => scheduleViewportRead()}
-          onModelUpdated={() => scheduleViewportRead()}
+          onSortChanged={handleSortChanged}
           context={{
             onUpdateAction: handleUpdateStockAction,
             onDeleteStock: handleDeleteStock,
@@ -1218,8 +1314,19 @@ const StocksGrid = ({
                 ticker: stock.canonical_ticker || stock.ticker || '',
                 company: stock.company_name || '',
                 quantity: stock.quantity || 0,
-                lastPrice: stock.last_price_usd || 0,
-                value: stock.value_usd || 0,
+                lastPrice: (() => {
+                  const u = getGridRowLastUnitPrice(stock, {
+                    gridLiveLastPriceByTicker,
+                  });
+                  return u ?? stock.last_price_usd ?? 0;
+                })(),
+                value: (() => {
+                  const u = getGridRowLastUnitPrice(stock, {
+                    gridLiveLastPriceByTicker,
+                  });
+                  if (u == null) return stock.value_usd || 0;
+                  return (Number(stock.quantity) || 0) * u;
+                })(),
                 dailyChange: (() => {
                   const tk = (
                     stock.ticker ||

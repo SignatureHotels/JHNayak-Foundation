@@ -5,17 +5,37 @@ import { useApiInfiniteQuery } from '../../hooks/useApiInfiniteQuery';
 export const usePortfolioNews = (
   portfolioId: number,
   limit = 100,
-  shouldFetchWhenInView = false
+  shouldFetchWhenInView = false,
+  filters?: { sectors?: string[]; sentiments?: string[] }
 ) => {
   return useApiInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
-    queryKey: ['portfolio', 'news', 'infinite', portfolioId],
+    queryKey: [
+      'portfolio',
+      'news',
+      'infinite',
+      portfolioId,
+      (filters?.sectors || []).join('|'),
+      (filters?.sentiments || []).join('|'),
+    ],
     queryFn: (apiClient, pageParam) => {
-      return getPortfolioNews(apiClient, portfolioId, limit, pageParam);
+      return getPortfolioNews(
+        apiClient,
+        portfolioId,
+        limit,
+        pageParam,
+        filters?.sectors,
+        filters?.sentiments
+      );
     },
     options: {
       shouldFetchWhenInView,
       enabled: !!portfolioId,
       initialPageParam: 0,
+      staleTime: 5 * 60 * 1000,
+      gcTime: 30 * 60 * 1000,
+      refetchOnMount: false,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
       getNextPageParam: (lastPage: PortfolioStocksMarketNewsPaginated) => {
         if (!lastPage.hasNextPage) return undefined;
         return lastPage.page * limit;

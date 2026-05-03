@@ -10,8 +10,12 @@ export const useUpdateUser = () => {
             const response = await api.put(`/users/${userId}`, userData);
             return response.data;
         },
-        onSuccess: () => {
+        onSuccess: (_, { userId, userData }) => {
             queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEYS.all_users() });
+            if (Array.isArray(userData?.marketNames)) {
+                queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEYS.user_markets(userId) });
+                queryClient.invalidateQueries({ queryKey: ['market-summary'] });
+            }
         },
     });
 };

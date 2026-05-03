@@ -59,6 +59,9 @@ export const PortfolioSectorWiseStocksAllocationSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    user_id: {
+      type: 'integer',
+    },
     portfolio_id: {
       type: 'integer',
     },
@@ -404,6 +407,9 @@ export const PortfolioSummarySchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    user_id: {
+      type: 'integer',
+    },
     portfolio_id: {
       type: 'integer',
     },
