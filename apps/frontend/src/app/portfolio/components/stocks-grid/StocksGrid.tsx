@@ -141,6 +141,9 @@ const CompareStocksModal = lazy(
 /** Max tickers per batch for realtime / EOD insights (first visible rows only; not scroll-driven). */
 const GRID_VIEWPORT_MAX_REALTIME_SYMBOLS = 20;
 
+/** Collapse rapid infinite-grid scope updates (e.g. country + userId settling) into one cache purge. */
+const INFINITE_SCOPE_REFRESH_DEBOUNCE_MS = 100;
+
 // Company cell renderer component using API types directly
 const CompanyCellRenderer = (
   params: ICellRendererParams<PortfolioStocksDetails>
@@ -442,6 +445,33 @@ const StocksGrid = ({
   }>({});
   /** Bumped to force a new infinite datasource instance so AG Grid refetches (e.g. after priority sort change). */
   const [infiniteDsEpoch, setInfiniteDsEpoch] = useState(0);
+
+  /** Single key for infinite-grid reloads: avoids redundant purge+refetch when many deps settle at once. */
+  const infiniteReloadScopeKey = useMemo(
+    () =>
+      [
+        viewMode,
+        activePortfolioId ?? '',
+        selectedCountry ?? '',
+        activeTab,
+        filtersKey,
+        activeSort.sortBy ?? '',
+        activeSort.sortOrder ?? '',
+        profile?.user_id ?? '',
+      ].join('|'),
+    [
+      viewMode,
+      activePortfolioId,
+      selectedCountry,
+      activeTab,
+      filtersKey,
+      activeSort.sortBy,
+      activeSort.sortOrder,
+      profile?.user_id,
+    ]
+  );
+
+  const prevInfiniteReloadScopeKeyRef = useRef<string | null>(null);
 
   /** Latest portfolio/country/tab; used to discard stale async fetches after navigation. */
   const dataGridScopeRef = useRef('');
@@ -1044,21 +1074,22 @@ const StocksGrid = ({
     }
   }, [selectedCountry, activePortfolioId, viewMode, propData]);
 
-  // Reset infinite grid when filters, tab or data source changes
+  /** Reset infinite grid when scope changes. Skip first run (AG Grid already loads block 0; immediate refresh duplicated offset=0). Debounce rapid scope churn (profile/country settling). */
   useEffect(() => {
     if (propData) return;
-    refreshGridData();
-  }, [
-    selectedCountry,
-    activePortfolioId,
-    viewMode,
-    filters,
-    activeTab,
-    activeSort.sortBy,
-    activeSort.sortOrder,
-    propData,
-    refreshGridData,
-  ]);
+    const next = infiniteReloadScopeKey;
+    const prev = prevInfiniteReloadScopeKeyRef.current;
+    if (prev === null) {
+      prevInfiniteReloadScopeKeyRef.current = next;
+      return;
+    }
+    if (prev === next) return;
+    prevInfiniteReloadScopeKeyRef.current = next;
+    const t = window.setTimeout(() => {
+      refreshGridData();
+    }, INFINITE_SCOPE_REFRESH_DEBOUNCE_MS);
+    return () => window.clearTimeout(t);
+  }, [propData, infiniteReloadScopeKey, refreshGridData]);
 
   const handleSortChanged = useCallback(() => {
     const api = gridRef.current?.api;
