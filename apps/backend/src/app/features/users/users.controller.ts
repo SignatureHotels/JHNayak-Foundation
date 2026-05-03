@@ -1,7 +1,21 @@
-import { Controller, Get, Post, Delete, Param, Body, Headers, UnauthorizedException, ForbiddenException, Put } from '@nestjs/common';
+import {
+    Controller,
+    Get,
+    Post,
+    Delete,
+    Param,
+    Body,
+    Headers,
+    UnauthorizedException,
+    ForbiddenException,
+    Put,
+    Patch,
+} from '@nestjs/common';
 import { UsersService } from './users.service';
 import type { AssignMarketRequest } from '@ef-workspace/shared-utility';
 import { JwtService } from '@nestjs/jwt';
+import { AdminAddUserDto } from './dto/admin-add-user.dto';
+import { AdminPatchUserDto } from './dto/admin-patch-user.dto';
 
 @Controller('users')
 export class UsersController {
@@ -83,19 +97,22 @@ export class UsersController {
     }
 
     @Post('admin-add')
-    async adminAddUser(@Headers('authorization') authHeader: string, @Body() body: any) {
+    async adminAddUser(
+        @Headers('authorization') authHeader: string,
+        @Body() body: AdminAddUserDto
+    ) {
         this.verifyAdminToken(authHeader);
         return this.usersService.adminAddUser(body);
     }
 
-    @Put(':userId')
-    async adminUpdateUser(
+    @Patch(':userId')
+    async adminPatchUser(
         @Headers('authorization') authHeader: string,
         @Param('userId') userId: string,
-        @Body() body: any
+        @Body() body: AdminPatchUserDto
     ) {
         this.verifyAdminToken(authHeader);
-        return this.usersService.adminUpdateUser(parseInt(userId, 10), body);
+        return this.usersService.adminPatchUser(parseInt(userId, 10), body);
     }
 
     @Delete(':userId')

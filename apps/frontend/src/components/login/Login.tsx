@@ -116,7 +116,7 @@ const Login = () => {
     }
 
     signupCompleteMutation.mutate(
-      { email, otp, password, first_name: firstName, last_name: lastName },
+      { email, otp, password },
       {
         onSuccess: () => {
           alert('Account created successfully! Please sign in.');

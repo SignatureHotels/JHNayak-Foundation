@@ -24,3 +24,13 @@ export interface GetAvailableMarketsResponse {
     success: boolean;
     markets: string[];
 }
+
+/** Partial admin update (PATCH). Only send fields that changed. */
+export interface AdminPatchUserRequest {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    password?: string;
+    role?: string;
+    marketNames?: string[];
+}

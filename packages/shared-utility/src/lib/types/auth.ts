@@ -11,7 +11,7 @@ export interface User {
 
 export interface LoginRequest {
   email: string;
-  password?: string;
+  password: string;
 }
 
 export interface LoginResponse {
@@ -54,9 +54,7 @@ export interface SignupInitRequest {
 export interface SignupCompleteRequest {
   email: string;
   otp: string;
-  password?: string;
-  first_name: string;
-  last_name: string;
+  password: string;
 }
 
 export interface ForgotPasswordRequest {

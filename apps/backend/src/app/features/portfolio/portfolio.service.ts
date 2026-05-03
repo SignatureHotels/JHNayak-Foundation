@@ -72,31 +72,12 @@ function readPgRowField(
 export class PortfolioService extends BaseService {
   private readonly logger = new Logger(PortfolioService.name);
 
-  /** In-memory TTL entries for expensive reads (currently `getGlobalWatchlist`). */
-  private readonly portfolioResponseCache = new Map<
-    string,
-    { data: PortfolioStocksDetails[]; expiry: number }
-  >();
-
-  private readonly CACHE_TTL = 60_000;
-
   constructor(
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private readonly queryEngine: QueryEngine,
     private readonly configService: ConfigService
   ) {
     super(database);
-  }
-
-  /** Invalidate cached global-watchlist entries for a user (portfolio holdings changed). */
-  private clearUserCache(userId: number): void {
-    if (!Number.isFinite(userId)) return;
-    const prefix = `global_watchlist_${userId}_`;
-    for (const key of Array.from(this.portfolioResponseCache.keys())) {
-      if (key.startsWith(prefix)) {
-        this.portfolioResponseCache.delete(key);
-      }
-    }
   }
 
   private checkPortfolioId(portfolioId: number) {
@@ -1054,7 +1035,7 @@ export class PortfolioService extends BaseService {
     return finalMarkets;
   }
 
-  /** Cached distinct regions from `vw_stocks_details` (maps assignment tokens → canonical display labels). */
+  /** Distinct regions from `vw_stocks_details` (maps assignment tokens → canonical display labels). */
   private async getVwStocksCountryCatalog(): Promise<
     { name: string; display_name: string }[]
   > {
@@ -1630,7 +1611,6 @@ export class PortfolioService extends BaseService {
         portfolioId,
         requestingUserId
       );
-      // Affects every portfolio row for this stock — drop in-memory caches entirely.
       return result;
     } catch (error: unknown) {
       return this.handleUpdateError(error, existing, updateRequest.quantity);
@@ -1672,7 +1652,6 @@ export class PortfolioService extends BaseService {
       );
     }
 
-    const ownerId = await this.getPortfolioOwnerId(portfolioId);
     return updateResult.rows[0];
   }
 
@@ -2635,7 +2614,6 @@ export class PortfolioService extends BaseService {
           }
         }
 
-        this.portfolioResponseCache.clear();
         return { portfolio_id: portfolioId, success: true };
       } catch (error: any) {
         this.logger.error(`Error creating portfolio: ${error.message}`, {
@@ -2764,8 +2742,6 @@ export class PortfolioService extends BaseService {
           );
         }
 
-        const ownerId = await this.getPortfolioOwnerId(id);
-        this.clearUserCache(ownerId);
         return { success: true };
       } catch (error: any) {
         this.logger.error(
@@ -2974,9 +2950,6 @@ export class PortfolioService extends BaseService {
       })
     );
 
-    // CRITICAL: Clear the backend cache for the owner so the new stock appears in UI immediately
-    this.clearUserCache(ownerId);
-
     // Attach metadata for the frontend success modal
     return {
       ...ingestionResponse,
@@ -3006,8 +2979,6 @@ export class PortfolioService extends BaseService {
           throw new BadRequestException(`Portfolio with ID ${id} not found`);
         }
 
-        const ownerId = await this.getPortfolioOwnerId(id);
-        this.clearUserCache(ownerId);
         return { success: true, portfolio_id: id };
       } catch (error: any) {
         if (error instanceof BadRequestException) throw error;
@@ -3025,13 +2996,6 @@ export class PortfolioService extends BaseService {
     country?: string
   ): Promise<PortfolioStocksDetails[]> {
     // Market names only: ingest_db.stocks.is_peer must be FALSE (excludes TRUE and NULL).
-    const cacheKey = `global_watchlist_${userId}_ispeer_false_disp_${country || 'Global'
-      }`;
-    const cached = this.portfolioResponseCache.get(cacheKey);
-    if (cached && cached.expiry > Date.now()) {
-      return cached.data;
-    }
-
     const [displayLabels, portfolioIdsResult] = await Promise.all([
       this.resolveAssignmentDisplayLabels(userId),
       this.queryEngine.executeSql<{ portfolio_id: number }>`
@@ -3136,10 +3100,6 @@ export class PortfolioService extends BaseService {
     const result = await this.attachLatestSentimentReasons(
       globalWatchlist.rows
     );
-    this.portfolioResponseCache.set(cacheKey, {
-      data: result,
-      expiry: Date.now() + this.CACHE_TTL,
-    });
     return result;
   }
 
@@ -3201,49 +3161,35 @@ export class PortfolioService extends BaseService {
 
   async deleteUserPortfolios(userId: number, tx?: any): Promise<void> {
     const executor = tx || this.database;
-    try {
-      // 1. Get user email to match against owner_id
-      // We use queryEngine as it's already available in this service
-      const userResult = await this.queryEngine.executeSql`
-        SELECT email FROM ingest_db.users WHERE user_id = ${userId}
-      `;
 
-      if (userResult.rows.length === 0) return;
-      const userEmail = (userResult.rows[0] as any).email;
+    const userResult = await this.queryEngine.executeSql`
+      SELECT email FROM ingest_db.users WHERE user_id = ${userId}
+    `;
 
-      // 2. Get all portfolio IDs for this specific user
-      const portfoliosResult = await executor.execute(sql`
-        SELECT portfolio_id 
-        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-        WHERE owner_id = ${userEmail}
-      `);
+    if (userResult.rows.length === 0) return;
+    const userEmail = (userResult.rows[0] as any).email;
 
-      const portfolioIds = portfoliosResult.rows.map(
-        (r: any) => r.portfolio_id
-      );
+    const portfoliosResult = await executor.execute(sql`
+      SELECT portfolio_id
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+      WHERE owner_id = ${userEmail}
+    `);
 
-      // 3. Delete each portfolio (and its stocks)
-      for (const id of portfolioIds) {
-        // Delete stocks first (using the provided transaction or database)
-        await executor.execute(sql`
-          DELETE FROM ${sql.raw(
+    const portfolioIds = portfoliosResult.rows.map(
+      (r: any) => r.portfolio_id
+    );
+
+    for (const id of portfolioIds) {
+      await executor.execute(sql`
+        DELETE FROM ${sql.raw(
           TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
         )}
-          WHERE portfolio_id = ${id}
-        `);
-        // Delete portfolio
-        await executor.execute(sql`
-          DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-          WHERE portfolio_id = ${id}
-        `);
-      }
-    } catch (error: any) {
-      this.logger.error(
-        `Error deleting portfolios for user ${userId}: ${error.message}`
-      );
-      throw new InternalServerErrorException(
-        'Failed to cleanup user portfolios'
-      );
+        WHERE portfolio_id = ${id}
+      `);
+      await executor.execute(sql`
+        DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+        WHERE portfolio_id = ${id}
+      `);
     }
   }
 
