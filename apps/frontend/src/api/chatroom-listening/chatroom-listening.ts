@@ -1,4 +1,5 @@
 import { AxiosInstance } from 'axios';
+import { fetchWithAuth } from '../../utils/auth-fetch';
 import {
   StocksChatroomFilters,
   StocksSentimentAnalysis,
@@ -279,11 +280,10 @@ export const streamChatSentiment = async function* (
 ): AsyncGenerator<any, void, unknown> {
   const baseUrl = apiClient.defaults.baseURL || '/api'; // Fallback to /api if not set, though it usually is
   // Using fetch because axios doesn't support streaming seamlessly in browser
-  const response = await fetch(`${baseUrl}/ai-integration/chat/stream`, {
+  const response = await fetchWithAuth(`${baseUrl}/ai-integration/chat/stream`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(localStorage.getItem('token') ? { 'Authorization': `Bearer ${localStorage.getItem('token')}` } : {})
     },
     body: JSON.stringify(request)
   });

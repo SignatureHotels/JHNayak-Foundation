@@ -6,36 +6,28 @@ import { AuthService } from './auth.service';
 import { MailModule } from '../../mail/mail.module';
 import { QueryEngine } from '../../common/query-engine';
 import { DatabaseModule } from '../../common/database/database.module';
+import { RedisModule } from '../../common/redis/redis.module';
 import { PortfolioModule } from '../portfolio/portfolio.module';
-
-function resolveJwtSecret(configService: ConfigService): string {
-  const secret = configService.getOrThrow<string>('JWT_SECRET');
-  const trimmed = secret.trim();
-  console.log('trimmed', trimmed);
-  if (!trimmed) {
-    throw new Error(
-      'JWT_SECRET is set but empty; set a strong secret in the environment'
-    );
-  }
-  return trimmed;
-}
+import { getAccessTokenTtl, resolveJwtSecret } from './auth.config';
+import { AuthSessionService } from './session.service';
 
 @Module({
   imports: [
     MailModule,
     DatabaseModule,
+    RedisModule,
     PortfolioModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret: resolveJwtSecret(configService),
-        signOptions: { expiresIn: '24h' },
+        signOptions: { expiresIn: getAccessTokenTtl(configService) },
       }),
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, QueryEngine],
+  providers: [AuthService, QueryEngine, AuthSessionService],
   exports: [AuthService],
 
 })

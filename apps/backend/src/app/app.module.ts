@@ -16,6 +16,7 @@ import { Level } from 'pino';
 import { AppLoggerModule } from './common/logger/logger.module';
 import { ConfigModule } from '@nestjs/config';
 import AuthMiddleware from './middlewares/auth.middleware';
+import { RedisModule } from './common/redis/redis.module';
 
 import { UsersModule } from './features/users/users.module';
 
@@ -35,6 +36,7 @@ import { UsersModule } from './features/users/users.module';
           : 5000,
       }),
     }),
+    RedisModule,
     PortfolioModule,
     ChatroomListeningModule,
     FundamentalsModule,

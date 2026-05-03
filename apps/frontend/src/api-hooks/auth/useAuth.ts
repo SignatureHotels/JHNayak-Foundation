@@ -1,14 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
     LoginResponse,
+    LogoutResponse,
     ResetPasswordRequest,
     AuthResponse,
     SignupInitRequest,
-    SignupCompleteRequest
+    SignupCompleteRequest,
+    User,
 } from '@ef-workspace/shared-utility';
 import { useApiClient } from '../../providers/ApiClientProvider';
+import { useAuthState } from '../../providers/AuthProvider';
+import { clearAccessToken } from '../../utils/auth-storage';
+import { emitAuthLogout } from '../../utils/auth-events';
+import type { AuthAwareRequestConfig } from '../../utils/api-client';
 
 export const useSignupInit = () => {
     const apiClient = useApiClient();
@@ -33,12 +40,14 @@ export const useSignupComplete = () => {
 export const useLogin = () => {
     const apiClient = useApiClient();
     const queryClient = useQueryClient();
+    const { setAuthenticatedToken } = useAuthState();
     return useMutation({
         mutationFn: async (data: LoginRequest) => {
             const response = await apiClient.post<LoginResponse>('/auth/login', data);
             return response.data;
         },
         onSuccess: (data) => {
+            setAuthenticatedToken(data.access_token);
             // Invalidate profile query to ensure fresh fetch
             queryClient.invalidateQueries({ queryKey: ['profile'] });
             // Pre-seed if data is available, otherwise let invalidation handle it
@@ -74,22 +83,33 @@ export const useResetPassword = () => {
 };
 
 export const useLogout = () => {
+    const apiClient = useApiClient();
     const queryClient = useQueryClient();
-    return () => {
-        localStorage.removeItem('token');
-        // Clear all queries to prevent stale data
-        queryClient.clear();
+    return async () => {
+        try {
+            await apiClient.post<LogoutResponse>(
+                '/auth/logout',
+                undefined,
+                { _skipAuthRefresh: true } as AuthAwareRequestConfig
+            );
+        } finally {
+            clearAccessToken();
+            queryClient.clear();
+            emitAuthLogout({ reason: 'manual' });
+        }
     };
 };
 
 export const useProfile = () => {
     const apiClient = useApiClient();
+    const { isAuthenticated } = useAuthState();
     return useQuery({
         queryKey: ['profile'],
         queryFn: async () => {
-            const response = await apiClient.get('/auth/profile');
+            const response = await apiClient.get<User>('/auth/profile');
             return response.data;
         },
+        enabled: isAuthenticated,
         retry: false,
     });
 };
@@ -97,7 +117,7 @@ export const useProfile = () => {
 export const useChangePassword = () => {
     const apiClient = useApiClient();
     return useMutation({
-        mutationFn: async (data: any) => {
+        mutationFn: async (data: ChangePasswordRequest) => {
             const response = await apiClient.post('/auth/change-password', data);
             return response.data;
         },

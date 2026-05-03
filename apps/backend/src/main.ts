@@ -3,7 +3,7 @@
  * This is only a minimal backend to get started.
  */
 
-import { Logger } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 import { NestFactory } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
@@ -31,6 +31,14 @@ async function bootstrap() {
   const corsAllowedOrigins = parseCorsAllowedOrigins();
   const isProduction = process.env.NODE_ENV === 'production';
   const hstsEnabled = isProduction || process.env.ENABLE_HSTS === 'true';
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    })
+  );
 
   app.enableCors({
     origin: (

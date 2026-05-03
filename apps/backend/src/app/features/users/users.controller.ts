@@ -29,7 +29,7 @@ export class UsersController {
         }
 
         try {
-            return this.jwtService.verify(token, { secret: process.env.JWT_SECRET || 'secretKey' });
+            return this.jwtService.verify(token);
         } catch (e) {
             throw new UnauthorizedException('Invalid token');
         }

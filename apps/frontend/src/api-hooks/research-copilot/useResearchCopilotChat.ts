@@ -88,7 +88,6 @@ export const useResearchCopilotChat = (
 
             // Get base URL from apiClient or env
             const baseURL = apiClient.defaults.baseURL || '/api/v1';
-            const token = localStorage.getItem('token');
 
             // Ensure session ID exists (or generate one for the first request)
             const activeSessionId = sessionId || uuidv4();
@@ -231,8 +230,7 @@ export const useResearchCopilotChat = (
 
                     // Capture session ID if present in any chunk
                     if (event.session_id) finalData.session_id = event.session_id;
-                },
-                token
+                }
             );
 
             return finalData; // Return accumulated data for onSuccess

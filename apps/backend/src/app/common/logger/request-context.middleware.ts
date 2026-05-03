@@ -10,6 +10,13 @@ import {
 } from './logger.constants';
 import { RequestContextService } from './request-context.service';
 
+const authRouteRegex = /^\/?auth\/.*/;
+
+function shouldLogRequestBody(req: Request) {
+  const path = req.originalUrl?.split('?')[0] ?? req.url.split('?')[0];
+  return !authRouteRegex.test(path);
+}
+
 /**
  * @RequestContextMiddleware
  * @description - A middleware that sets up the request context for the application.
@@ -43,8 +50,7 @@ export class RequestContextMiddleware implements NestMiddleware {
       method: req.method,
       url: req.url,
       ...(req.query ? { query: req.query } : {}),
-      ...(req.body ? { body: req.body } : {}),
-      ...('cookies' in req && req.cookies ? { cookies: req.cookies } : {}),
+      ...(req.body && shouldLogRequestBody(req) ? { body: req.body } : {}),
     };
 
     this.logger.info(reqLog, `${appName} : ${traceId} : REQUEST_START`);
