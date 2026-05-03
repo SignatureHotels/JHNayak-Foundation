@@ -72,31 +72,12 @@ function readPgRowField(
 export class PortfolioService extends BaseService {
   private readonly logger = new Logger(PortfolioService.name);
 
-  /** In-memory TTL entries for expensive reads (currently `getGlobalWatchlist`). */
-  private readonly portfolioResponseCache = new Map<
-    string,
-    { data: PortfolioStocksDetails[]; expiry: number }
-  >();
-
-  private readonly CACHE_TTL = 60_000;
-
   constructor(
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private readonly queryEngine: QueryEngine,
     private readonly configService: ConfigService
   ) {
     super(database);
-  }
-
-  /** Invalidate cached global-watchlist entries for a user (portfolio holdings changed). */
-  private clearUserCache(userId: number): void {
-    if (!Number.isFinite(userId)) return;
-    const prefix = `global_watchlist_${userId}_`;
-    for (const key of Array.from(this.portfolioResponseCache.keys())) {
-      if (key.startsWith(prefix)) {
-        this.portfolioResponseCache.delete(key);
-      }
-    }
   }
 
   private checkPortfolioId(portfolioId: number) {
@@ -1054,7 +1035,7 @@ export class PortfolioService extends BaseService {
     return finalMarkets;
   }
 
-  /** Cached distinct regions from `vw_stocks_details` (maps assignment tokens → canonical display labels). */
+  /** Distinct regions from `vw_stocks_details` (maps assignment tokens → canonical display labels). */
   private async getVwStocksCountryCatalog(): Promise<
     { name: string; display_name: string }[]
   > {
@@ -1630,7 +1611,6 @@ export class PortfolioService extends BaseService {
         portfolioId,
         requestingUserId
       );
-      // Affects every portfolio row for this stock — drop in-memory caches entirely.
       return result;
     } catch (error: unknown) {
       return this.handleUpdateError(error, existing, updateRequest.quantity);
@@ -1672,7 +1652,6 @@ export class PortfolioService extends BaseService {
       );
     }
 
-    const ownerId = await this.getPortfolioOwnerId(portfolioId);
     return updateResult.rows[0];
   }
 
@@ -2635,7 +2614,6 @@ export class PortfolioService extends BaseService {
           }
         }
 
-        this.portfolioResponseCache.clear();
         return { portfolio_id: portfolioId, success: true };
       } catch (error: any) {
         this.logger.error(`Error creating portfolio: ${error.message}`, {
@@ -2764,8 +2742,6 @@ export class PortfolioService extends BaseService {
           );
         }
 
-        const ownerId = await this.getPortfolioOwnerId(id);
-        this.clearUserCache(ownerId);
         return { success: true };
       } catch (error: any) {
         this.logger.error(
@@ -2974,9 +2950,6 @@ export class PortfolioService extends BaseService {
       })
     );
 
-    // CRITICAL: Clear the backend cache for the owner so the new stock appears in UI immediately
-    this.clearUserCache(ownerId);
-
     // Attach metadata for the frontend success modal
     return {
       ...ingestionResponse,
@@ -3006,8 +2979,6 @@ export class PortfolioService extends BaseService {
           throw new BadRequestException(`Portfolio with ID ${id} not found`);
         }
 
-        const ownerId = await this.getPortfolioOwnerId(id);
-        this.clearUserCache(ownerId);
         return { success: true, portfolio_id: id };
       } catch (error: any) {
         if (error instanceof BadRequestException) throw error;
@@ -3025,13 +2996,6 @@ export class PortfolioService extends BaseService {
     country?: string
   ): Promise<PortfolioStocksDetails[]> {
     // Market names only: ingest_db.stocks.is_peer must be FALSE (excludes TRUE and NULL).
-    const cacheKey = `global_watchlist_${userId}_ispeer_false_disp_${country || 'Global'
-      }`;
-    const cached = this.portfolioResponseCache.get(cacheKey);
-    if (cached && cached.expiry > Date.now()) {
-      return cached.data;
-    }
-
     const [displayLabels, portfolioIdsResult] = await Promise.all([
       this.resolveAssignmentDisplayLabels(userId),
       this.queryEngine.executeSql<{ portfolio_id: number }>`
@@ -3136,10 +3100,6 @@ export class PortfolioService extends BaseService {
     const result = await this.attachLatestSentimentReasons(
       globalWatchlist.rows
     );
-    this.portfolioResponseCache.set(cacheKey, {
-      data: result,
-      expiry: Date.now() + this.CACHE_TTL,
-    });
     return result;
   }
 

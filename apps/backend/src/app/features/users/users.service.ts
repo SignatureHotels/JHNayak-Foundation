@@ -163,11 +163,11 @@ export class UsersService extends BaseService {
             const insertValues =
                 normalizedMarkets.length > 0
                     ? sql.join(
-                          normalizedMarkets.map((marketName) =>
-                              sql`(${userId}, ${marketName}, NOW())`
-                          ),
-                          sql`, `
-                      )
+                        normalizedMarkets.map((marketName) =>
+                            sql`(${userId}, ${marketName}, NOW())`
+                        ),
+                        sql`, `
+                    )
                     : null;
 
             if (tx) {
@@ -386,8 +386,8 @@ Equities First Team
                     changes.length > 0
                         ? 'User updated successfully and notification email sent'
                         : hasMarketUpdate
-                          ? 'Market assignments updated successfully'
-                          : 'No changes detected',
+                            ? 'Market assignments updated successfully'
+                            : 'No changes detected',
                 user: updatedUser
             };
         } catch (error: any) {

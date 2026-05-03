@@ -71,7 +71,7 @@ interface StocksGridProps {
     response: IngestionTriggerResponse,
     existingMetadata?: AddedStockSummary[]
   ) => void;
-  /** Increment (e.g. after ingestion cache flush) to purge infinite cache and refetch from API. */
+  /** Increment (e.g. after ingestion) to force the infinite grid to refetch from the API. */
   gridRefreshToken?: number;
   isLoading?: boolean;
   fetchNextPage?: (...args: any[]) => any;
@@ -428,7 +428,7 @@ const StocksGrid = ({
     string[]
   >([]);
 
-  /** Server + cache block size for infinite scroll (larger ⇒ fewer HTTP calls while scrolling). */
+  /** Server / AG Grid block size for infinite scroll (larger ⇒ fewer HTTP calls while scrolling). */
   const INFINITE_BLOCK_SIZE = 50;
   /** In infinite mode: hide placeholder rows until the first block is applied to the grid. */
   const [isAwaitingFirstRows, setIsAwaitingFirstRows] = useState(
@@ -443,41 +443,8 @@ const StocksGrid = ({
   /** Bumped to force a new infinite datasource instance so AG Grid refetches (e.g. after priority sort change). */
   const [infiniteDsEpoch, setInfiniteDsEpoch] = useState(0);
 
-  type BlockCacheEntry = {
-    rows: PortfolioStocksDetails[];
-    total: number;
-    hasNextPage: boolean;
-  };
-  /** Per-scope in-memory block caches so revisiting a portfolio/country is instant. */
-  const blockCacheByScopeRef = useRef(
-    new Map<string, Map<number, BlockCacheEntry>>()
-  );
-  const prefetchInFlightRef = useRef(new Set<string>());
-  /** Latest portfolio/country/tab; used to discard stale async prefetches after navigation. */
+  /** Latest portfolio/country/tab; used to discard stale async fetches after navigation. */
   const dataGridScopeRef = useRef('');
-  const prevDataGridScopeRef = useRef('');
-  /** Incremented on cache clear so in-flight prefetches do not write after purge. */
-  const blockCacheEpochRef = useRef(0);
-
-  const getScopeCache = useCallback((scopeKey: string) => {
-    const existing = blockCacheByScopeRef.current.get(scopeKey);
-    if (existing) return existing;
-    const created = new Map<number, BlockCacheEntry>();
-    blockCacheByScopeRef.current.set(scopeKey, created);
-    return created;
-  }, []);
-
-  const clearBlockCache = useCallback((scopeKey?: string) => {
-    const targetScope = scopeKey ?? dataGridScopeRef.current;
-    blockCacheEpochRef.current += 1;
-    blockCacheByScopeRef.current.set(targetScope, new Map());
-    for (const key of Array.from(prefetchInFlightRef.current)) {
-      if (key.startsWith(`${targetScope}|`)) {
-        prefetchInFlightRef.current.delete(key);
-      }
-    }
-    setPriceSubscriptionSymbols([]);
-  }, []);
 
   /** Assigned after `refreshGridData` is defined; used by handlers declared above it. */
   const refreshGridDataRef = useRef<() => void>(() => undefined);
@@ -491,21 +458,15 @@ const StocksGrid = ({
   useEffect(() => {
     if (propData) {
       setScopeAvailableSectors(extractSectorsFromRows(propData));
-      return;
     }
-    // Keep sector options stable while a sector/sentiment filter is active.
-    // Otherwise options collapse to only the currently selected sector.
-    if (filters.sectors.length > 0 || filters.sentiments.length > 0) {
-      return;
-    }
-    const scopeCache = getScopeCache(dataGridScopeRef.current);
-    const allRows = Array.from(scopeCache.values()).flatMap((entry) => entry.rows);
-    const nextSectors = extractSectorsFromRows(allRows);
-    setScopeAvailableSectors(nextSectors);
+  }, [propData, extractSectorsFromRows]);
+
+  useEffect(() => {
+    // Prevent sector options from leaking across scope changes (aligned with `dataGridScopeRef`).
+    if (propData) return;
+    setScopeAvailableSectors([]);
   }, [
     propData,
-    getScopeCache,
-    extractSectorsFromRows,
     viewMode,
     activePortfolioId,
     selectedCountry,
@@ -513,24 +474,6 @@ const StocksGrid = ({
     activeSort.sortBy,
     activeSort.sortOrder,
     filtersKey,
-    filters.sectors.length,
-    filters.sentiments.length,
-  ]);
-
-  useEffect(() => {
-    // Prevent sector options from leaking across market/portfolio switches.
-    if (propData) return;
-    const scopeCache = getScopeCache(dataGridScopeRef.current);
-    const allRows = Array.from(scopeCache.values()).flatMap((entry) => entry.rows);
-    setScopeAvailableSectors(extractSectorsFromRows(allRows));
-  }, [
-    propData,
-    viewMode,
-    activePortfolioId,
-    selectedCountry,
-    activeTab,
-    getScopeCache,
-    extractSectorsFromRows,
   ]);
 
   const scrollGridToTop = useCallback(() => {
@@ -604,8 +547,8 @@ const StocksGrid = ({
     // Apply tab filtering
     let tabFilteredData = baseStocksData;
     if (activeTab === 'watchlist') {
-      // If we are in market mode, we use globalWatchlistData (fetched from backend which now filters by 'Active')
-      // However, we still filter here for consistency and for cases where data might stay in cache
+      // If we are in market mode, we use globalWatchlistData (fetched from backend which filters by 'Active')
+      // Filter here for consistency with portfolio watchlist behaviour
       if (viewMode === 'market') {
         tabFilteredData = globalWatchlistData.filter(
           (stock) => stock.action === 'Active'
@@ -852,7 +795,7 @@ const StocksGrid = ({
         onSuccess: (response: any) => {
           setAddStocksModalOpen(false);
           // Refresh the grid so the newly added stock appears immediately
-          // (Ag-Grid Infinite Row Model bypasses React Query cache so we must force a refresh)
+          // (Ag-Grid Infinite Row Model needs an explicit refresh)
           refreshGridDataRef.current();
           if (onIngestionTriggered) {
             onIngestionTriggered(response, metadata);
@@ -1006,34 +949,6 @@ const StocksGrid = ({
             return;
           }
 
-          const scopeAtRow = dataGridScopeRef.current;
-          const scopeCache = getScopeCache(scopeAtRow);
-          const cached = scopeCache.get(offset);
-          if (cached) {
-            if (filters.sectors.length === 0 && filters.sentiments.length === 0) {
-              setScopeAvailableSectors((prev) => {
-                const merged = new Set(prev);
-                for (const row of cached.rows) {
-                  const sector = (row?.sector || '').trim();
-                  if (sector) merged.add(sector);
-                }
-                return Array.from(merged).sort((a, b) => a.localeCompare(b));
-              });
-            }
-            params.successCallback(
-              cached.rows,
-              cached.hasNextPage ? -1 : cached.total
-            );
-            markFirstPageSettled(cached.rows.length);
-            if (startRow === 0) {
-              updatePriceSymbolsFromRows(cached.rows);
-            }
-            if (gridRef.current?.api) {
-              gridRef.current.api.hideOverlay();
-            }
-            return;
-          }
-
           if (startRow === 0 && gridRef.current?.api) {
             gridRef.current.api.showLoadingOverlay();
           }
@@ -1051,11 +966,6 @@ const StocksGrid = ({
                 return Array.from(merged).sort((a, b) => a.localeCompare(b));
               });
             }
-            scopeCache.set(offset, {
-              rows: block.rows,
-              total: block.total,
-              hasNextPage: block.hasNextPage,
-            });
             params.successCallback(
               block.rows,
               block.hasNextPage ? -1 : block.total
@@ -1067,43 +977,6 @@ const StocksGrid = ({
             if (gridRef.current?.api) {
               gridRef.current.api.hideOverlay();
             }
-
-            const schedulePrefetchFrom = (fromOffset: number) => {
-              const prefetchKey = `${scopeAtRow}|${fromOffset}`;
-              if (
-                !block.hasNextPage ||
-                fromOffset >= block.total ||
-                scopeCache.has(fromOffset) ||
-                prefetchInFlightRef.current.has(prefetchKey)
-              ) {
-                return;
-              }
-              const prefetchEpoch = blockCacheEpochRef.current;
-              prefetchInFlightRef.current.add(prefetchKey);
-              void (async () => {
-                try {
-                  // Prefetch only one adjacent block to keep navigation smooth
-                  // without flooding API calls on market switches.
-                  const nextBlock = await loadBlock(fromOffset);
-                  if (
-                    !nextBlock ||
-                    dataGridScopeRef.current !== scopeAtRow ||
-                    prefetchEpoch !== blockCacheEpochRef.current
-                  ) {
-                    return;
-                  }
-                  scopeCache.set(fromOffset, {
-                    rows: nextBlock.rows,
-                    total: nextBlock.total,
-                    hasNextPage: nextBlock.hasNextPage,
-                  });
-                } finally {
-                  prefetchInFlightRef.current.delete(prefetchKey);
-                }
-              })();
-            };
-
-            schedulePrefetchFrom(offset + INFINITE_BLOCK_SIZE);
           } else {
             markFirstPageSettled(0);
             if (gridRef.current?.api) {
@@ -1147,11 +1020,9 @@ const StocksGrid = ({
     } as IDatasource;
   }, [dataSource, infiniteDsEpoch]);
 
-  /** Full reload of infinite rows (new sort order from API). New datasource identity + purge. */
-  const refreshGridData = useCallback((preserveScopeCache = false) => {
-    if (!preserveScopeCache) {
-      clearBlockCache();
-    }
+  /** Full reload of infinite rows (new sort order from API). New datasource identity + AG Grid purge. */
+  const refreshGridData = useCallback(() => {
+    setPriceSubscriptionSymbols([]);
     if (propData) {
       scrollGridToTop();
       return;
@@ -1162,7 +1033,7 @@ const StocksGrid = ({
     }
     setInfiniteDsEpoch((n) => n + 1);
     scrollGridToTop();
-  }, [clearBlockCache, propData, scrollGridToTop]);
+  }, [propData, scrollGridToTop]);
 
   refreshGridDataRef.current = refreshGridData;
 
@@ -1176,11 +1047,7 @@ const StocksGrid = ({
   // Reset infinite grid when filters, tab or data source changes
   useEffect(() => {
     if (propData) return;
-    const currentScope = dataGridScopeRef.current;
-    const previousScope = prevDataGridScopeRef.current;
-    const scopeChanged = previousScope !== '' && previousScope !== currentScope;
-    refreshGridData(scopeChanged);
-    prevDataGridScopeRef.current = currentScope;
+    refreshGridData();
   }, [
     selectedCountry,
     activePortfolioId,
@@ -1216,7 +1083,7 @@ const StocksGrid = ({
     });
   }, []);
 
-  /** Infinite row model keeps its own block cache; React Query invalidation alone does not refetch the grid. */
+  /** Infinite row model does not refetch from React Query invalidation alone. */
   useEffect(() => {
     if (propData) return;
     if (!gridRefreshToken) return;

@@ -575,8 +575,8 @@ const StockIngestionJobsPanel = ({
         coreSuccessLabels.length === 1
           ? coreSuccessLabels[0]
           : `${coreSuccessLabels.length} jobs (${coreSuccessLabels
-              .slice(0, 2)
-              .join('; ')}${coreSuccessLabels.length > 2 ? '…' : ''})`;
+            .slice(0, 2)
+            .join('; ')}${coreSuccessLabels.length > 2 ? '…' : ''})`;
       setCoreSuccessSnackbarMessage(
         `Core pipeline succeeded for ${tickersText}. Stock data is saved — open this portfolio or find the ticker under its country in Market Stocks.`
       );
@@ -827,8 +827,8 @@ const StockIngestionJobsPanel = ({
             >
               {dataUpdatedAt
                 ? `Last updated ${formatDateTime(
-                    new Date(dataUpdatedAt).toISOString()
-                  )}`
+                  new Date(dataUpdatedAt).toISOString()
+                )}`
                 : 'No data fetched yet'}
             </Typography>
           </Box>
@@ -880,9 +880,9 @@ const StockIngestionJobsPanel = ({
                     overflow: 'hidden',
                   },
                   '& .ag-header-cell:first-of-type .ag-header-cell-comp-wrapper':
-                    {
-                      paddingLeft: '12px',
-                    },
+                  {
+                    paddingLeft: '12px',
+                  },
                   '& .ag-cell:first-of-type': {
                     paddingLeft: '12px',
                   },
@@ -894,9 +894,9 @@ const StockIngestionJobsPanel = ({
                     alignItems: 'flex-start',
                   },
                   '& .ag-cell[col-id="requested_tickers_label"] .ag-cell-wrapper':
-                    {
-                      alignItems: 'flex-start',
-                    },
+                  {
+                    alignItems: 'flex-start',
+                  },
                 }}
                 themeParams={{
                   cellHorizontalPadding: 12,
