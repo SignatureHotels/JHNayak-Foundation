@@ -367,9 +367,8 @@ const StocksGrid = ({
   const [activeTab, setActiveTab] = useState<'country' | 'watchlist'>(
     'country'
   );
-  const filterScopeKey = `${viewMode}|${activePortfolioId ?? ''}|${
-    selectedCountry ?? ''
-  }|${activeTab}`;
+  const filterScopeKey = `${viewMode}|${activePortfolioId ?? ''}|${selectedCountry ?? ''
+    }|${activeTab}`;
   const prevFilterScopeKeyRef = useRef(filterScopeKey);
 
   useEffect(() => {
@@ -449,11 +448,9 @@ const StocksGrid = ({
   /** Assigned after `refreshGridData` is defined; used by handlers declared above it. */
   const refreshGridDataRef = useRef<() => void>(() => undefined);
 
-  dataGridScopeRef.current = `${viewMode}|${activePortfolioId ?? ''}|${
-    selectedCountry ?? ''
-  }|${activeTab}|${activeSort.sortBy || 'default'}|${
-    activeSort.sortOrder || 'desc'
-  }|${filtersKey}`;
+  dataGridScopeRef.current = `${viewMode}|${activePortfolioId ?? ''}|${selectedCountry ?? ''
+    }|${activeTab}|${activeSort.sortBy || 'default'}|${activeSort.sortOrder || 'desc'
+    }|${filtersKey}`;
 
   useEffect(() => {
     if (propData) {
@@ -463,6 +460,8 @@ const StocksGrid = ({
 
   useEffect(() => {
     // Prevent sector options from leaking across scope changes (aligned with `dataGridScopeRef`).
+    // Do NOT depend on `filtersKey` — changing sector/sentiment filters must not clear this list;
+    // otherwise the filter panel shows "No sectors in selected scope" while rows still load.
     if (propData) return;
     setScopeAvailableSectors([]);
   }, [
@@ -473,7 +472,6 @@ const StocksGrid = ({
     activeTab,
     activeSort.sortBy,
     activeSort.sortOrder,
-    filtersKey,
   ]);
 
   const scrollGridToTop = useCallback(() => {
@@ -569,27 +567,27 @@ const StocksGrid = ({
     const filteredData = !hasActiveFilters
       ? tabFilteredData
       : tabFilteredData.filter((stock) => {
-          // Filter by sector
-          if (filters.sectors.length > 0) {
-            const stockSector = stock.sector;
-            if (!stockSector || !filters.sectors.includes(stockSector)) {
-              return false;
-            }
+        // Filter by sector
+        if (filters.sectors.length > 0) {
+          const stockSector = stock.sector;
+          if (!stockSector || !filters.sectors.includes(stockSector)) {
+            return false;
           }
+        }
 
-          // Filter by sentiment
-          if (filters.sentiments.length > 0) {
-            const sentimentCategory = getSentimentCategory(
-              stock.sentiment_score,
-              stock.sentiment_label || undefined
-            );
-            if (!filters.sentiments.includes(sentimentCategory)) {
-              return false;
-            }
+        // Filter by sentiment
+        if (filters.sentiments.length > 0) {
+          const sentimentCategory = getSentimentCategory(
+            stock.sentiment_score,
+            stock.sentiment_label || undefined
+          );
+          if (!filters.sentiments.includes(sentimentCategory)) {
+            return false;
           }
+        }
 
-          return true;
-        });
+        return true;
+      });
 
     return sortStocksByPriorityThenLastUpdatedThenStockId(filteredData);
   }, [baseStocksData, filters, activeTab, viewMode, globalWatchlistData]);
@@ -1113,14 +1111,14 @@ const StocksGrid = ({
               '&::after':
                 activeTab === 'country'
                   ? {
-                      content: '""',
-                      position: 'absolute',
-                      bottom: -8,
-                      left: 0,
-                      width: '100%',
-                      height: 2,
-                      backgroundColor: themeColors.lightBlue,
-                    }
+                    content: '""',
+                    position: 'absolute',
+                    bottom: -8,
+                    left: 0,
+                    width: '100%',
+                    height: 2,
+                    backgroundColor: themeColors.lightBlue,
+                  }
                   : {},
             }}
             onClick={() => setActiveTab('country')}
