@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { AdminPatchUserRequest } from '@ef-workspace/shared-utility';
+import type {
+    AdminAddUserResponse,
+    AdminPatchUserRequest,
+    AdminPatchUserResponse,
+} from '@ef-workspace/shared-utility';
 import { useAdminAddUser, useUsers, useUpdateUser, useAdminDeleteUser, useAvailableMarkets } from '../../api-hooks/users';
 import { Box, Typography, Button, IconButton, Alert, Snackbar, MenuItem, Select, CircularProgress, Autocomplete, TextField, Chip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
 import Icon from '@mdi/react';
@@ -12,6 +16,20 @@ interface AddUserProps {
     onCancelEdit?: () => void;
     isModal?: boolean;
 }
+
+const getUsersApiErrorMessage = (error: unknown): string => {
+    if (
+        error &&
+        typeof error === 'object' &&
+        'response' in error
+    ) {
+        const data = (error as { response?: { data?: { message?: string } } })
+            .response?.data;
+        if (data && typeof data.message === 'string') return data.message;
+    }
+    if (error instanceof Error) return error.message;
+    return 'Failed to update user';
+};
 
 const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal }) => {
     const styles = useProfileSettingsStyles();
@@ -159,7 +177,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             updateUserMutation.mutate(
                 { userId: selectedUserId, userData: delta },
                 {
-                    onSuccess: (data: any) => {
+                    onSuccess: (data: AdminPatchUserResponse) => {
                         setSuccessMessage(data.message || 'User updated successfully');
                         setErrorMessage(null);
                         if (isModal && onCancelEdit) {
@@ -168,8 +186,8 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                             }, 1000);
                         }
                     },
-                    onError: (error: any) => {
-                        setErrorMessage(error?.response?.data?.message || 'Failed to update user');
+                    onError: (error: unknown) => {
+                        setErrorMessage(getUsersApiErrorMessage(error));
                     }
                 }
             );
@@ -177,12 +195,12 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             addUserMutation.mutate(
                 userData,
                 {
-                    onSuccess: (data: any) => {
+                    onSuccess: (data: AdminAddUserResponse) => {
                         setSuccessMessage(data.message || 'User created successfully');
                         resetForm();
                     },
-                    onError: (error: any) => {
-                        setErrorMessage(error?.response?.data?.message || 'Failed to create user');
+                    onError: (error: unknown) => {
+                        setErrorMessage(getUsersApiErrorMessage(error));
                     }
                 }
             );

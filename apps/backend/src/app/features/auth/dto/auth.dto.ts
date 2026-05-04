@@ -93,7 +93,7 @@ export class ResetPasswordDto {
 
   @Transform(({ value }) => trimString(value))
   @IsString()
-  @MinLength(1)
+  @MinLength(8)
   @MaxLength(128)
   newPassword!: string;
 }

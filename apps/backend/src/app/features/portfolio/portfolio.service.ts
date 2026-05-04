@@ -227,9 +227,6 @@ export class PortfolioService extends BaseService {
   // }
 
   async getUserPortfolios(userId: number): Promise<any[]> {
-    // Temporarily disabled to stabilize startup
-    // await this.ensureUserHasDefaultPortfolio(userId);
-
     const portfolios = await this.queryEngine.executeSql<any>`
       SELECT portfolio_id, portfolio_name, owner_id, user_id, created_at 
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
@@ -3182,8 +3179,8 @@ export class PortfolioService extends BaseService {
     for (const id of portfolioIds) {
       await executor.execute(sql`
         DELETE FROM ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-        )}
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+      )}
         WHERE portfolio_id = ${id}
       `);
       await executor.execute(sql`
@@ -3341,12 +3338,6 @@ export class PortfolioService extends BaseService {
     };
 
     return { existing, missing };
-  }
-
-  async ensureUserHasDefaultPortfolio(userId: number, tx?: any): Promise<void> {
-    // Transitioned to single shared portfolio (ID 4).
-    // Cloning is no longer required as getUserPortfolios now includes the shared default.
-    return;
   }
 
   private async getPortfolioOwnerId(portfolioId: number): Promise<number> {

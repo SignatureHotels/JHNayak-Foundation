@@ -1,5 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { AdminPatchUserRequest } from '@ef-workspace/shared-utility';
+import type {
+  AdminPatchUserRequest,
+  AdminPatchUserResponse,
+} from '@ef-workspace/shared-utility';
 import api from '../../utils/api-client';
 import { USERS_QUERY_KEYS } from '../../api/users';
 
@@ -13,8 +16,11 @@ export const useUpdateUser = () => {
         }: {
             userId: number;
             userData: AdminPatchUserRequest;
-        }) => {
-            const response = await api.patch(`/users/${userId}`, userData);
+        }): Promise<AdminPatchUserResponse> => {
+            const response = await api.patch<AdminPatchUserResponse>(
+                `/users/${userId}`,
+                userData
+            );
             return response.data;
         },
         onSuccess: (_, { userId, userData }) => {

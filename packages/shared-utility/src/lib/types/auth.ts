@@ -29,6 +29,7 @@ export interface RefreshResponse {
   access_token: string;
 }
 
+/** @deprecated Use `SignupInitRequest` + `SignupCompleteRequest` for the two-step API; do not merge into one body. */
 export interface SignupRequest {
   first_name: string;
   last_name: string;
@@ -64,7 +65,7 @@ export interface ForgotPasswordRequest {
 export interface ResetPasswordRequest {
   email: string;
   otp: string;
-  newPassword?: string;
+  newPassword: string;
 }
 
 export interface ChangePasswordRequest {

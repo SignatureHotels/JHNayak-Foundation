@@ -14,6 +14,7 @@ import { QueryEngine } from '../../common/query-engine';
 import { MailService } from '../../mail/mail.service';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomInt } from 'crypto';
+import { hashPasswordForStorage } from './password-hash';
 import {
   ChangePasswordRequest,
   LogoutResponse,
@@ -91,16 +92,10 @@ export class AuthService extends BaseService {
     let createdPendingUserId: number | undefined;
 
     if (!existingRow) {
-      let placeholderPassword: string;
-      try {
-        placeholderPassword = await bcrypt.hash(
-          `SIGNUP_PENDING:${randomBytes(24).toString('base64url')}`,
-          10
-        );
-      } catch (err) {
-        this.logger.error('Signup placeholder password hash failed', err);
-        throw new InternalServerErrorException('Unable to start signup');
-      }
+      const placeholderPassword = await hashPasswordForStorage(
+        `SIGNUP_PENDING:${randomBytes(24).toString('base64url')}`,
+        this.logger
+      );
 
       try {
         const insert = await this.queryEngine.executeSql`
@@ -189,13 +184,10 @@ export class AuthService extends BaseService {
 
     const userId = (pending.rows[0] as { user_id: number }).user_id;
 
-    let hashedPassword: string;
-    try {
-      hashedPassword = await bcrypt.hash(password, 10);
-    } catch (err) {
-      this.logger.error('Signup password hash failed', err);
-      throw new InternalServerErrorException('Unable to complete signup');
-    }
+    const hashedPassword = await hashPasswordForStorage(
+      password,
+      this.logger
+    );
 
     await this.queryEngine.executeSql`
       UPDATE ingest_db.users
@@ -361,19 +353,11 @@ export class AuthService extends BaseService {
 
     await this.authOtpRedisService.setPasswordResetOtp(normalized, otp);
 
-    try {
-      await this.mailService.sendUserEmail(
-        rowEmail,
-        'Password Reset OTP',
-        `Your OTP for password reset is: ${otp}`
-      );
-    } catch (err) {
-      this.logger.error('Password reset OTP email failed', err);
-      await this.authOtpRedisService.deletePasswordResetOtp(normalized);
-      throw new BadRequestException(
-        'Failed to send OTP email. Please try again.'
-      );
-    }
+    this.mailService.queueUserEmail(
+      rowEmail,
+      'Password Reset OTP',
+      `Your OTP for password reset is: ${otp}`
+    );
 
     return { success: true, message: 'OTP sent to email' };
   }
@@ -381,27 +365,33 @@ export class AuthService extends BaseService {
   async resetPassword(payload: ResetPasswordDto) {
     const { email, otp, newPassword } = payload;
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     const otpOk = await this.authOtpRedisService.consumePasswordResetOtp(
-      email,
+      normalizedEmail,
       otp
     );
     if (!otpOk) {
       throw new BadRequestException('Invalid or expired OTP');
     }
 
-    let hashedPassword: string;
-    try {
-      hashedPassword = await bcrypt.hash(newPassword, 10);
-    } catch (err) {
-      this.logger.error('Reset password hash failed', err);
-      throw new InternalServerErrorException('Unable to reset password');
-    }
+    const hashedPassword = await hashPasswordForStorage(
+      newPassword,
+      this.logger
+    );
 
-    await this.queryEngine.executeSql`
-      UPDATE ingest_db.users 
-      SET password = ${hashedPassword} 
-      WHERE LOWER(email) = ${email}
+    const updated = await this.queryEngine.executeSql`
+      UPDATE ingest_db.users
+      SET password = ${hashedPassword}
+      WHERE LOWER(email) = ${normalizedEmail} AND email_verified = true
+      RETURNING user_id
     `;
+
+    if (updated.rows.length === 0) {
+      throw new BadRequestException(
+        'Could not update password. Request a new reset code.'
+      );
+    }
 
     return { success: true, message: 'Password reset successfully' };
   }
