@@ -212,10 +212,13 @@ export class AuthService extends BaseService {
       WHERE LOWER(email) = ${email} AND email_verified = true
     `;
 
-    const user = result.rows[0] as AuthenticatedUser & { password: string };
+    const user = result.rows[0] as
+      | (AuthenticatedUser & { password: string })
+      | undefined;
 
     if (!user) {
-      throw new BadRequestException('User does not exist');
+      // Same response as wrong password — no user enumeration (VAPT F9).
+      throw new UnauthorizedException('Invalid credentials');
     }
 
     const isMatch = await bcrypt.compare(password, user.password);

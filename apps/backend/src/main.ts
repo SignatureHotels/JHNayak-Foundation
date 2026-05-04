@@ -94,6 +94,14 @@ async function bootstrap() {
     res.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
     next();
   });
+
+  if (process.env.TRUST_PROXY === 'true') {
+    const expressApp = app.getHttpAdapter().getInstance() as {
+      set: (setting: string, val: boolean | number) => void;
+    };
+    expressApp.set('trust proxy', 1);
+  }
+
   // app.setGlobalPrefix('api');
   const port = process.env.PORT || 8080;
   await app.listen(port);

@@ -219,9 +219,6 @@ export class UsersService extends BaseService {
                 }
             }
 
-            // Clear portfolio cache for this user so assignment changes reflect instantly
-            this.portfolioService.clearUserCache(userId);
-
             return { success: true, message: 'Markets updated successfully' };
         } catch (error: any) {
             throw new BadRequestException('Failed to update markets: ' + error.message);
@@ -354,10 +351,20 @@ Equities First Team
         return t.length === 0 ? ['Global'] : t;
     }
 
-    async adminPatchUser(userId: number, dto: AdminPatchUserDto) {
+    async adminPatchUser(
+        userId: number,
+        dto: AdminPatchUserDto,
+        actingAdminUserId: number
+    ) {
         if (!this.adminPatchDeclaresFields(dto)) {
             throw new BadRequestException(
                 'At least one field must be provided to update a user'
+            );
+        }
+
+        if (userId === actingAdminUserId && dto.role !== undefined) {
+            throw new BadRequestException(
+                'You cannot change your own role through this endpoint'
             );
         }
 
