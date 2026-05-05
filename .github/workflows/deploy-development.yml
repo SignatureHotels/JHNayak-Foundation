@@ -46,7 +46,7 @@ jobs:
 
       - name: Verify branch
         run: |
-          if [ "${GITHUB_REF_NAME}" != "main" ]; then
+          if [ "${GITHUB_REF_NAME}" != "dev" ]; then
             echo "Development deploys must run from the main branch."
             exit 1
           fi
