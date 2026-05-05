@@ -65,6 +65,18 @@ const Copilot = ({
   const sidebarHistory: SidebarHistoryItem[] = useMemo(() => {
     if (!historyData || !Array.isArray(historyData)) return [];
 
+    const parseMetadata = (meta: any) => {
+      if (!meta) return {};
+      if (typeof meta === 'string') {
+        try {
+          return JSON.parse(meta);
+        } catch {
+          return {};
+        }
+      }
+      return typeof meta === 'object' ? meta : {};
+    };
+
     // Group items by session_id
     const sessionMap = new Map<string, any[]>();
     historyData.forEach((item: any) => {
@@ -86,9 +98,13 @@ const Copilot = ({
       let text = 'New Chat';
 
       // 1. Try to get title from metadata of any item in session
-      const itemWithHeading = items.find(i => i.metadata?.chat_heading?.text);
+      const itemWithHeading = items.find(i => {
+        const meta = parseMetadata(i.metadata);
+        return !!((meta as any)?.chat_heading?.text || (meta as any)?.chat_heading);
+      });
       if (itemWithHeading) {
-        text = itemWithHeading.metadata.chat_heading.text;
+        const meta = parseMetadata(itemWithHeading.metadata) as any;
+        text = meta?.chat_heading?.text || meta?.chat_heading || text;
       } else {
         // 2. Fallback to parsing first message's question
         try {
