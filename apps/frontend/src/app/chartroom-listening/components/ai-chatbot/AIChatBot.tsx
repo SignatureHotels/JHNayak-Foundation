@@ -375,8 +375,19 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
         chatbot_mode: 'chatroom'
       };
 
+      let streamedSessionId: string | undefined;
+
       for await (const event of streamChatSentiment(streamRequest)) {
         console.log('Received event:', event); // Debug
+
+        // Keep frontend session selection aligned with the backend persisted session id.
+        const eventSessionId =
+          event?.session_id ||
+          event?.data?.session_id ||
+          event?.payload?.session_id;
+        if (eventSessionId) {
+          streamedSessionId = String(eventSessionId);
+        }
 
         // Handle generic status updates from ANY relevant event type
         // Check for answer/message in event, event.data, or event.payload
@@ -410,6 +421,7 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
           event.type === 'final'
         ) {
           const finalData = event.data || event.payload || event;
+          const finalSessionId = finalData?.session_id || streamedSessionId;
 
           let answerText = finalData.final_answer || finalData.answer || 'I could not generate an answer.';
           let causalityText = finalData.causality_analysis;
@@ -435,12 +447,18 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
           // Update the specific message in place
           setMessages((prev) => prev.map(m => m.id === tempAiMsgId ? finalAiMessage : m));
 
+          if (finalSessionId && finalSessionId !== activeSessionId) {
+            setActiveSessionId(String(finalSessionId));
+          }
+
           // Break loop as we have the final answer, unless we want to consume trailing events
           break;
         }
       }
 
-      // Refresh Data (Background) with a slight delay to allow DB persistence/replication
+      // Refresh history immediately, then once more after a delay for eventual consistency.
+      if (refetchSession) refetchSession();
+      if (refetchHistory) refetchHistory();
       setTimeout(() => {
         if (refetchSession) refetchSession();
         if (refetchHistory) refetchHistory();

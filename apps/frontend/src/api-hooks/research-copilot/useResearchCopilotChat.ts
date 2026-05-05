@@ -85,6 +85,7 @@ export const useResearchCopilotChat = (
             setMessages((prev) => [...prev, assistantMsg]);
 
             let finalData: any = {};
+            let streamedSessionId: string | undefined;
 
             // Get base URL from apiClient or env
             const baseURL = apiClient.defaults.baseURL || '/api/v1';
@@ -107,6 +108,14 @@ export const useResearchCopilotChat = (
                     ...(mode === 'stock' ? { stock_id: stockId } : {})
                 },
                 (event: any) => { // Using 'event' instead of 'chunk' to match backend semantics
+                    const eventSessionId =
+                        event?.session_id ||
+                        event?.data?.session_id ||
+                        event?.payload?.session_id;
+                    if (eventSessionId) {
+                        streamedSessionId = String(eventSessionId);
+                        finalData.session_id = String(eventSessionId);
+                    }
 
                     // 1. Handle Status Updates (step_complete, etc.)
                     const statusText =
@@ -155,6 +164,7 @@ export const useResearchCopilotChat = (
                         event.type === 'final'
                     ) {
                         const finalPayload = event.data || event.payload || event;
+                        const finalSessionId = finalPayload?.session_id || streamedSessionId;
                         const finalAnswer = finalPayload.final_answer || finalPayload.answer;
 
                         setMessages((prev) =>
@@ -183,6 +193,9 @@ export const useResearchCopilotChat = (
 
                                     // Update finalData for onSuccess
                                     finalData = { ...finalData, ...finalPayload, answer: finalAnswer };
+                                    if (finalSessionId) {
+                                        finalData.session_id = String(finalSessionId);
+                                    }
 
                                     return updatedMsg;
                                 }
@@ -228,8 +241,7 @@ export const useResearchCopilotChat = (
                         );
                     }
 
-                    // Capture session ID if present in any chunk
-                    if (event.session_id) finalData.session_id = event.session_id;
+                    // Capture session ID if present in any chunk (fallback already handled above)
                 }
             );
 
@@ -249,7 +261,7 @@ export const useResearchCopilotChat = (
             }));
 
             // Sync session ID
-            if (data.session_id && !sessionId) {
+            if (data.session_id && data.session_id !== sessionId) {
                 setSessionId(data.session_id);
             }
 
