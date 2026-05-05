@@ -2,6 +2,10 @@ ingress:
   enabled: true
   className: nginx
   host: dev.argus.bernailab.com
+  tls:
+    - hosts:
+        - dev.argus.bernailab.com
+      secretName: dev-argus-bernailab-com-tls
   backendAnnotations:
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
@@ -59,6 +63,9 @@ backend:
     ENABLE_PERFORMANCE_LOGGING: "true"
     SLOW_REQUEST_THRESHOLD: "5000"
     CORS_ALLOWED_ORIGINS: https://dev.argus.bernailab.com
+    REDIS_HOST: master.bernailab-dev-cache-redis.aovfyu.aps1.cache.amazonaws.com
+    REDIS_PORT: "6379"
+    REDIS_TLS: "true"
   resources:
     requests:
       cpu: 100m
@@ -67,3 +74,19 @@ backend:
       cpu: 500m
       memory: 512Mi
   secretEnv: {}
+
+certManager:
+  issuer:
+    enabled: true
+    name: letsencrypt-dev
+    email: support@bernailab.com
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretName: letsencrypt-dev-account-key
+    solver:
+      ingressClassName: nginx
+  certificate:
+    enabled: true
+    name: dev-argus-bernailab-com
+    secretName: dev-argus-bernailab-com-tls
+    dnsNames:
+      - dev.argus.bernailab.com
