@@ -24,6 +24,26 @@ frontend:
       memory: 256Mi
 
 backend:
+  existingSecretName: ""
+  secretStore:
+    create: true
+    aws:
+      service: SecretsManager
+      region: ap-south-1
+  externalSecret:
+    enabled: true
+    refreshInterval: 1h
+    secretStoreRef:
+      kind: SecretStore
+      name: equities-first-argus-dev-aws-secrets
+    target:
+      name: equities-first-argus-dev-backend-env
+      creationPolicy: Owner
+      deletionPolicy: Retain
+    data: []
+    dataFrom:
+      - extract:
+          key: equities-first/dev/backend
   replicaCount: 1
   image:
     repository: 932453197523.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-backend
