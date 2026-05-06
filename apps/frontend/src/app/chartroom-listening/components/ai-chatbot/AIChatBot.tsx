@@ -51,6 +51,14 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
   const [isSwitchingSession, setIsSwitchingSession] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | undefined>(undefined);
+  /**
+   * Optimistic sidebar sessions.
+   * Backend history can lag after streaming finishes; keep the new session header visible
+   * even if the user navigates to a previous session before persistence completes.
+   */
+  const [optimisticSessions, setOptimisticSessions] = useState<
+    Record<string, { message_text: string; message_time: string }>
+  >({});
   const [pageLimit, setPageLimit] = useState(SESSION_PAGE_SIZE);
 
 
@@ -75,6 +83,32 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
     user?.email || undefined,
     'chatroom'
   );
+
+  // When history catches up, drop optimistic placeholders for sessions now present in DB.
+  useEffect(() => {
+    const historyData = chatHistory?.data || [];
+    if (historyData.length === 0) return;
+    const seen = new Set<string>();
+    for (const item of historyData) {
+      const sid = (item as any)?.session_id;
+      if (typeof sid === 'string' && sid) seen.add(sid);
+    }
+    setOptimisticSessions((prev) => {
+      const keys = Object.keys(prev);
+      if (keys.length === 0) return prev;
+      let changed = false;
+      const next: Record<string, { message_text: string; message_time: string }> = {
+        ...prev,
+      };
+      for (const k of keys) {
+        if (seen.has(k)) {
+          delete next[k];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [chatHistory]);
 
   // Helper to parse history items into messages
   const parseHistoryItems = (items: ChatroomAiChatInteractions[]) => {
@@ -264,19 +298,21 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
 
   const uniqueSessions = useMemo(() => {
     const historyData = chatHistory?.data || [];
-    if (historyData.length === 0) return [];
+    const hasDbHistory = historyData.length > 0;
 
     // Group by session ID
     const sessions = new Map<string, any[]>();
 
-    historyData.forEach(item => {
-      if (item.session_id) {
-        if (!sessions.has(item.session_id)) {
-          sessions.set(item.session_id, []);
+    if (hasDbHistory) {
+      historyData.forEach(item => {
+        if (item.session_id) {
+          if (!sessions.has(item.session_id)) {
+            sessions.set(item.session_id, []);
+          }
+          sessions.get(item.session_id)?.push(item);
         }
-        sessions.get(item.session_id)?.push(item);
-      }
-    });
+      });
+    }
 
     // Create unique session items
     const sessionItems: ChatroomAiChatInteractions[] = [];
@@ -323,9 +359,25 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
       sessionItems.push(displayItem);
     });
 
-    // Sort by latest message time
-    return sessionItems.sort((a, b) => getSafeDate(b.message_time).getTime() - getSafeDate(a.message_time).getTime());
-  }, [chatHistory]);
+    // Merge optimistic sessions (if DB hasn't returned them yet).
+    const existing = new Set(sessionItems.map((s) => s.session_id).filter(Boolean) as string[]);
+    for (const [sid, meta] of Object.entries(optimisticSessions)) {
+      if (!sid || existing.has(sid)) continue;
+      sessionItems.push({
+        session_id: sid,
+        message_text: meta.message_text || 'New Chat',
+        message_time: meta.message_time || new Date().toISOString(),
+        sender_type: 'user',
+      } as ChatroomAiChatInteractions);
+    }
+
+    // Sort by latest message time (DB + optimistic)
+    const sorted = sessionItems.sort(
+      (a, b) => getSafeDate(b.message_time).getTime() - getSafeDate(a.message_time).getTime()
+    );
+
+    return sorted;
+  }, [chatHistory, optimisticSessions]);
 
   const handleSend = async (message: string) => {
     if (!message.trim() || isLoading) return;
@@ -335,6 +387,16 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
     if (!currentSessionId) {
       currentSessionId = uuidv4();
       setActiveSessionId(currentSessionId);
+      // Add optimistic sidebar item immediately (so it doesn't disappear when switching sessions).
+      const nowIso = new Date().toISOString();
+      const heading = message.trim();
+      setOptimisticSessions((prev) => ({
+        ...prev,
+        [currentSessionId as string]: {
+          message_text: heading || 'New Chat',
+          message_time: nowIso,
+        },
+      }));
     }
 
     // Add user message locally (Optimistic)

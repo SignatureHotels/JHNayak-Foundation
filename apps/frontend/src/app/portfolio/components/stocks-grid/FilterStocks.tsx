@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, Typography, Checkbox, Button } from '@mui/material';
 import Icon from '@mdi/react';
 import { useFilterStocksStyles } from './StocksGrid.styles';
@@ -29,8 +29,12 @@ const FilterStocks = ({
     marketCaps: [],
   });
 
-  // Sector options must follow selected market/portfolio scope only.
-  const sectorsToDisplay = availableSectors ?? [];
+  // Keep selected sectors visible even if options refresh late/empty.
+  const sectorsToDisplay = useMemo(() => {
+    const fromScope = availableSectors ?? [];
+    const merged = new Set<string>([...fromScope, ...selectedFilters.sectors]);
+    return Array.from(merged).sort((a, b) => a.localeCompare(b));
+  }, [availableSectors, selectedFilters.sectors]);
 
   useEffect(() => {
     if (sectorsToDisplay.length === 0) return;

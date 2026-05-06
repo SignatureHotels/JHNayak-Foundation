@@ -163,7 +163,7 @@ export class InsightsService {
         local_currency: 'JPY',
         target_currency: 'USD',
       },
-       '5216.JP': {
+      '5216.JP': {
         stock_ticker: '5216.T',
         peer_ticker: '5214.T',
         benchmark_ticker: '^N225',
