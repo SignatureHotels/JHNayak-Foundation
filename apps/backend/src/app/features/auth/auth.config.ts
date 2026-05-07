@@ -148,15 +148,26 @@ export function getRefreshCookieOptions(
     configService.get<string>('AUTH_COOKIE_SECURE'),
     configService.get<string>('NODE_ENV') === 'production'
   );
+  const cookiePath = configService.get<string>('AUTH_COOKIE_PATH')?.trim();
 
   return {
     httpOnly: true,
     secure,
     sameSite,
     domain: domain || undefined,
-    path: '/auth',
+    // Default to "/" so refresh cookie is sent even when API is served behind
+    // a reverse-proxy prefix like "/api" (frontend often uses VITE_API_URL=/api).
+    path: cookiePath || '/',
     maxAge: getRefreshTokenTtlMs(configService),
   };
+}
+
+export function getLegacyRefreshCookieOptions(
+  configService: ConfigService
+): CookieOptions {
+  // Backward-compatible cleanup for previously issued cookies scoped to "/auth".
+  // We clear this path on login/refresh/logout to avoid duplicate-name cookies.
+  return { ...getRefreshCookieOptions(configService), path: '/auth' };
 }
 
 export function readCookieValue(
