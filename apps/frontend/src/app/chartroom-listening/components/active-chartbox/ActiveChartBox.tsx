@@ -120,6 +120,18 @@ const ActiveChartBox = ({
     return generateDateArray(start, end);
   }, [stockId, dateRange.start, dateRange.end, startDate]);
 
+  const hasServerSideFilters = useMemo(() => {
+    if (!activeFilters) return false;
+    return (
+      activeFilters.countries.length > 0 ||
+      activeFilters.platforms.length > 0 ||
+      activeFilters.influencers.length > 0 ||
+      activeFilters.chatRooms.length > 0 ||
+      !!barFilterDate ||
+      reactionFilter !== 'all' ||
+      !!(dateRange.start && dateRange.end)
+    );
+  }, [activeFilters, barFilterDate, reactionFilter, dateRange.start, dateRange.end]);
 
   const apiFilters = useMemo(() => activeFilters ? {
     source_names: (activeFilters.chatRooms && activeFilters.chatRooms.length > 0) ? activeFilters.chatRooms : undefined,
@@ -135,7 +147,8 @@ const ActiveChartBox = ({
     dates,
     apiFilters,
     true, // includeMessages = true
-    true // includeKeywordSamples = true (Matches WordCloud)
+    true, // includeKeywordSamples = true (Matches WordCloud)
+    hasServerSideFilters
   );
 
   const handleFilterSelect = useCallback(
@@ -206,12 +219,13 @@ const ActiveChartBox = ({
           });
         }
       });
-      return items;
+      if (items.length > 0) {
+        return items;
+      }
     }
 
-    // Fallback to default paginated newsChatData if no custom filters active
-    // Check if we SHOULD use newsChatData (i.e. if apiFilters was undefined)
-    if (!apiFilters && newsChatData) {
+    // Fallback to default paginated newsChatData.
+    if (newsChatData) {
       return newsChatData.map(msg => ({
         message_id: msg.message_id,
         stock_id: stockId,
@@ -226,7 +240,7 @@ const ActiveChartBox = ({
     }
 
     return [];
-  }, [filteredApiData, newsChatData, stockId, apiFilters, overrideMessages]);
+  }, [filteredApiData, newsChatData, stockId, overrideMessages]);
 
   const displayedMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
     let items = [...baseMessages];
@@ -234,6 +248,19 @@ const ActiveChartBox = ({
     // Client-side filtering
     // 1. Text Search / Tags
     if (activeFilters) {
+      if (activeFilters.countries.length > 0) {
+        items = items.filter((m) => activeFilters.countries.includes(m.country || ''));
+      }
+      if (activeFilters.platforms.length > 0) {
+        items = items.filter((m) => activeFilters.platforms.includes(m.platform || ''));
+      }
+      if (activeFilters.influencers.length > 0) {
+        items = items.filter((m) => activeFilters.influencers.includes(m.message_author || ''));
+      }
+      if (activeFilters.chatRooms.length > 0) {
+        items = items.filter((m) => activeFilters.chatRooms.includes(m.source_name || ''));
+      }
+
       const { searchQuery, searchTags } = activeFilters;
       if (searchQuery) {
         const lowerQuery = searchQuery.toLowerCase();
@@ -360,26 +387,12 @@ const ActiveChartBox = ({
       return displayedMessages.length;
     }
 
-    // Check if any category filters are active (Country, Platform, etc.)
-    const isAnyCategoryFilterActive = !!(
-      timeFilter ||
-      (dateRange.start && dateRange.end) ||
-      (activeFilters && (
-        activeFilters.countries.length > 0 ||
-        activeFilters.platforms.length > 0 ||
-        activeFilters.chatRooms.length > 0 ||
-        activeFilters.influencers.length > 0
-      ))
-    );
+    return displayedMessages.length;
+  }, [displayedMessages.length, barFilterDate, filter, activeFilters, overrideMessages]);
 
-    if (!isAnyCategoryFilterActive) return newsChatTotal;
-
-    // For server-supported filters (Date range, Platform, etc.), use the sum from stats API
-    if (!filteredApiData || !filteredApiData.date_results) return 0;
-    return filteredApiData.date_results.reduce((acc, curr) => acc + (curr.total_messages || 0), 0);
-  }, [filteredApiData, newsChatTotal, barFilterDate, filter, activeFilters, displayedMessages.length, timeFilter, dateRange, overrideMessages]);
-
-  const isLoadingFinal = isInitialLoading || (isFilteredLoading && displayedMessages.length === 0);
+  const isLoadingFinal =
+    (hasServerSideFilters && isFilteredLoading && displayedMessages.length === 0) ||
+    (!hasServerSideFilters && isInitialLoading);
 
   // --- Virtualization Setup ---
   const parentRef = useRef<HTMLDivElement>(null);
@@ -395,6 +408,7 @@ const ActiveChartBox = ({
 
   // Infinite scroll trigger
   useEffect(() => {
+    if (hasServerSideFilters) return;
     const lastItem = virtualItems[virtualItems.length - 1];
     if (!lastItem) return;
 
@@ -405,7 +419,7 @@ const ActiveChartBox = ({
     ) {
       fetchNextPage();
     }
-  }, [virtualItems, displayedMessages.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [virtualItems, displayedMessages.length, hasNextPage, isFetchingNextPage, fetchNextPage, hasServerSideFilters]);
 
   return (
     <CardLayout variant="black" sx={styles.container}>

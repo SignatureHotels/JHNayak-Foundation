@@ -13,7 +13,6 @@ export const useStockChartMetadata = (
     true,
     {
       enabled: !!ticker && enabled,
-      staleTime: 5 * 60 * 1000, // cache metadata for 5 minutes
     }
   );
 };
