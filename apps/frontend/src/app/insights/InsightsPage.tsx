@@ -36,6 +36,7 @@ const InsightsPage = () => {
             <Box sx={styles.stockInsightsWrapper}>
               <Suspense fallback={<LoadingFallbackComponents />}>
                 <StockInsights
+                  key={effectiveTicker || String(stockId)}
                   stockId={stockId}
                   ticker={effectiveTicker}
                   stockData={
@@ -66,6 +67,7 @@ const InsightsPage = () => {
           </Box>
           <Suspense fallback={<LoadingFallbackComponents />}>
             <CasualityAnalysis
+              key={`casuality-${effectiveTicker || stockId}`}
               stockId={stockId}
               ticker={effectiveTicker}
               globalTimeframe={globalTimeframe}

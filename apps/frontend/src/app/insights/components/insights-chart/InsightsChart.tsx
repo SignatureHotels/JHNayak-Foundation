@@ -219,26 +219,33 @@ const InsightsChart = ({
 
             if (!priceHistory || priceHistory.length === 0) return basePoints;
 
-            // Create a map of Price History for efficient lookup
-            // Key: timestamp (start of day or specific time, usually we want to match by date for EOD)
-            const stockHistoryMap = new Map<number, number>();
-            priceHistory.forEach((p) => {
-              const d = p.price_date
-                ? new Date(p.price_date).getTime()
-                : p.captured_at
-                ? new Date(p.captured_at).getTime()
-                : 0;
-              const val =
-                p.price_local_curr !== undefined
-                  ? typeof p.price_local_curr === 'number'
-                    ? p.price_local_curr
-                    : parseFloat(String(p.price_local_curr))
-                  : undefined;
-
-              if (d > 0 && val !== undefined && !Number.isNaN(val)) {
-                stockHistoryMap.set(d, val);
-              }
-            });
+            // During SPA ticker transitions, EOD can be momentarily empty while DB history is ready.
+            // Bootstrap stock points directly from DB history to avoid transient "No data available".
+            if (basePoints.length === 0) {
+              return priceHistory
+                .map((ph) => {
+                  const dateRaw = ph.price_date || ph.captured_at;
+                  const valRaw = ph.price_local_curr;
+                  if (!dateRaw || valRaw == null) return null;
+                  const dt = new Date(dateRaw);
+                  const val =
+                    typeof valRaw === 'number'
+                      ? valRaw
+                      : parseFloat(String(valRaw));
+                  if (Number.isNaN(dt.getTime()) || Number.isNaN(val)) return null;
+                  if (startDate && dt < startDate) return null;
+                  return {
+                    time: dt,
+                    stock: val,
+                    volume:
+                      typeof ph.volume === 'number'
+                        ? ph.volume
+                        : Number(ph.volume) || 0,
+                  } as PriceChartPoint;
+                })
+                .filter((p): p is PriceChartPoint => p !== null)
+                .sort((a, b) => a.time.getTime() - b.time.getTime());
+            }
 
             // Override stock values in basePoints
             return basePoints.map((p) => {
