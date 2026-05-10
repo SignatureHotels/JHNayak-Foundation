@@ -11,7 +11,6 @@ export const useAfterMarketData = (
         queryKey: ['after-market-data', stockId],
         queryFn: () => getAfterMarketData(apiClient, stockId),
         enabled: enabled && !!stockId,
-        staleTime: 5 * 60 * 1000, // 5 minutes
         refetchOnWindowFocus: false,
     });
 };

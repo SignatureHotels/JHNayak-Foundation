@@ -40,6 +40,35 @@ const cleanFinalAnswer = (text: string) => {
     return text.replace(stepRegex, '').replace(keywordRegex, '').trim();
 };
 
+// Merge streamed content safely when backend may send cumulative chunks.
+const mergeStreamingContent = (existingContent: string, incomingChunk: string) => {
+    const existing = existingContent || '';
+    const incoming = incomingChunk || '';
+
+    if (!incoming) return existing;
+    if (!existing) return incoming;
+
+    // Duplicate/no-op chunk
+    if (incoming === existing) return existing;
+
+    // Cumulative stream mode: backend sends "full text so far"
+    if (incoming.startsWith(existing)) return incoming;
+
+    // Out-of-order shorter cumulative chunk; keep richer content
+    if (existing.startsWith(incoming)) return existing;
+
+    // Delta stream mode with overlap between suffix(existing) and prefix(incoming)
+    const maxOverlap = Math.min(existing.length, incoming.length);
+    for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {
+        if (existing.endsWith(incoming.slice(0, overlap))) {
+            return existing + incoming.slice(overlap);
+        }
+    }
+
+    // Fallback to append for non-overlapping chunks
+    return existing + incoming;
+};
+
 export const useResearchCopilotChat = (
     mode: ChatMode,
     stockId?: number,
@@ -217,7 +246,7 @@ export const useResearchCopilotChat = (
                                 if (msg.id === assistantId) {
                                     return {
                                         ...msg,
-                                        content: msg.content + cleanedChunk,
+                                        content: mergeStreamingContent(String(msg.content || ''), cleanedChunk),
                                         // As soon as we get REAL content, stop blocking the main view
                                         isCustomLoading: false,
                                         loadingStatusText: undefined
@@ -253,12 +282,9 @@ export const useResearchCopilotChat = (
                 setSessionId(data.session_id);
             }
 
-            // TRIGGER REFETCH IMMEDIATELY for header sync
+            // Trigger history refetch after stream completion
             if (refetchHistory) {
-                refetchHistory(); // First one immediate
-                setTimeout(() => {
-                    refetchHistory(); // Secondary one for DB catch-up
-                }, 1000);
+                refetchHistory();
             }
         },
         onError: (error) => {

@@ -10,7 +10,7 @@ export const useStocksDetails = (
   return useApiQuery<StocksDetails | null>(
     query.queryKey,
     query.queryFn,
-    true,
+    false,
     {
       enabled: !!ticker && enabled,
     }

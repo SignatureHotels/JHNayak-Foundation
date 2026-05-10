@@ -355,34 +355,6 @@ export class ChatroomListeningService {
     return sentimentLatest.rows;
   }
 
-  // --- Caching Logic ---
-  private cache = new Map<string, { data: any; timestamp: number }>();
-  private CACHE_TTL = 5 * 60 * 1000; // 5 minutes
-
-  private getCacheKey(prefix: string, ...args: any[]): string {
-    return `${prefix}:${JSON.stringify(args)}`;
-  }
-
-  private getFromCache(key: string): any | null {
-    const cached = this.cache.get(key);
-    if (!cached) return null;
-
-    if (Date.now() - cached.timestamp > this.CACHE_TTL) {
-      this.cache.delete(key);
-      return null;
-    }
-
-    return cached.data;
-  }
-
-  private setCache(key: string, data: any): void {
-    // Basic cleanup if cache gets too large (prevent memory leaks)
-    if (this.cache.size > 1000) {
-      this.cache.clear();
-    }
-    this.cache.set(key, { data, timestamp: Date.now() });
-  }
-
   async getFilteredSentiment(
     stockId: number,
     dates: string[],
@@ -390,16 +362,6 @@ export class ChatroomListeningService {
     includeMessages?: boolean,
     includeKeywordSamples?: boolean
   ): Promise<any> {
-
-    // Sort dates to ensure cache key consistency
-    const sortedDates = [...dates].sort();
-    const cacheKey = this.getCacheKey('filtered-sentiment', stockId, sortedDates, filters, includeMessages, includeKeywordSamples);
-
-    const cachedData = this.getFromCache(cacheKey);
-    if (cachedData) {
-      this.logger.debug(`Cache hit: getFilteredSentiment (stockId=${stockId})`);
-      return cachedData;
-    }
 
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
@@ -430,9 +392,7 @@ export class ChatroomListeningService {
         `ExternalAPI success: filtered-sentiment (durationMs=${duration})`
       );
 
-      const data = response.data;
-      this.setCache(cacheKey, data);
-      return data;
+      return response.data;
 
     } catch (error: any) {
       const duration = Date.now() - startTime;
@@ -445,13 +405,6 @@ export class ChatroomListeningService {
   }
 
   async getStockMetadata(stockId: number): Promise<any> {
-    const cacheKey = this.getCacheKey('stock-metadata', stockId);
-    const cachedData = this.getFromCache(cacheKey);
-    if (cachedData) {
-      this.logger.debug(`Cache hit: getStockMetadata (stockId=${stockId})`);
-      return cachedData;
-    }
-
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
       throw new Error('CHATROOM_API_BASE_URL is not defined');
@@ -468,9 +421,7 @@ export class ChatroomListeningService {
         }
       );
 
-      const data = response.data;
-      this.setCache(cacheKey, data);
-      return data;
+      return response.data;
     } catch (error: any) {
       this.logger.error(
         `ExternalAPI error: stock-metadata (status=${error?.response?.status ?? 'n/a'})`,
@@ -480,7 +431,7 @@ export class ChatroomListeningService {
     }
   }
 
-  async searchStockComments(stockId: number, text: string, topK: number = 20): Promise<any> {
+  async searchStockComments(stockId: number, text: string, topK = 20): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
       throw new Error('CHATROOM_API_BASE_URL is not defined');

@@ -37,6 +37,27 @@ const extractCausalityFromText = (text: string) => {
   return { cleanText: text, causality: null };
 };
 
+// Merge streamed text safely when backend may emit cumulative/repeated chunks.
+const mergeStreamingContent = (existingContent: string, incomingChunk: string) => {
+  const existing = existingContent || '';
+  const incoming = incomingChunk || '';
+
+  if (!incoming) return existing;
+  if (!existing) return incoming;
+  if (incoming === existing) return existing;
+  if (incoming.startsWith(existing)) return incoming;
+  if (existing.startsWith(incoming)) return existing;
+
+  const maxOverlap = Math.min(existing.length, incoming.length);
+  for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {
+    if (existing.endsWith(incoming.slice(0, overlap))) {
+      return existing + incoming.slice(overlap);
+    }
+  }
+
+  return existing + incoming;
+};
+
 const AIChartBot = ({ stockId }: AIChatBotProps) => {
   const styles = useAIChartBotStyles();
   const [searchParams] = useSearchParams();
@@ -51,14 +72,6 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
   const [isSwitchingSession, setIsSwitchingSession] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | undefined>(undefined);
-  /**
-   * Optimistic sidebar sessions.
-   * Backend history can lag after streaming finishes; keep the new session header visible
-   * even if the user navigates to a previous session before persistence completes.
-   */
-  const [optimisticSessions, setOptimisticSessions] = useState<
-    Record<string, { message_text: string; message_time: string }>
-  >({});
   const [pageLimit, setPageLimit] = useState(SESSION_PAGE_SIZE);
 
 
@@ -84,31 +97,26 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
     'chatroom'
   );
 
-  // When history catches up, drop optimistic placeholders for sessions now present in DB.
-  useEffect(() => {
+  const isActiveSessionPersisted = useMemo(() => {
+    if (!activeSessionId) return false;
     const historyData = chatHistory?.data || [];
-    if (historyData.length === 0) return;
-    const seen = new Set<string>();
-    for (const item of historyData) {
-      const sid = (item as any)?.session_id;
-      if (typeof sid === 'string' && sid) seen.add(sid);
-    }
-    setOptimisticSessions((prev) => {
-      const keys = Object.keys(prev);
-      if (keys.length === 0) return prev;
-      let changed = false;
-      const next: Record<string, { message_text: string; message_time: string }> = {
-        ...prev,
-      };
-      for (const k of keys) {
-        if (seen.has(k)) {
-          delete next[k];
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [chatHistory]);
+    return historyData.some((item) => item.session_id === activeSessionId);
+  }, [chatHistory, activeSessionId]);
+
+  // Keep refetching history briefly until the active session is persisted and appears in sidebar.
+  useEffect(() => {
+    if (!activeSessionId || isLoading || isActiveSessionPersisted) return;
+
+    let attempts = 0;
+    const maxAttempts = 8;
+    const interval = setInterval(() => {
+      attempts += 1;
+      refetchHistory?.();
+      if (attempts >= maxAttempts) clearInterval(interval);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [activeSessionId, isLoading, isActiveSessionPersisted, refetchHistory]);
 
   // Helper to parse history items into messages
   const parseHistoryItems = (items: ChatroomAiChatInteractions[]) => {
@@ -288,7 +296,15 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
       // 2. OR we are explicitly switching sessions (so we trust the DB state, even if empty)
       // This prevents the "New Chat" glitch where stale empty DB data wipes out the live chat state.
       if (parsed.length > 0 || isSwitchingSession) {
-        setMessages(parsed);
+        setMessages((prev) => {
+          // Prevent stale DB snapshots from wiping newer in-memory messages.
+          // This commonly happens right after sending a follow-up question when
+          // the latest exchange is visible in UI but not persisted yet.
+          if (!isSwitchingSession && parsed.length < prev.length) {
+            return prev;
+          }
+          return parsed;
+        });
       }
 
       setIsSwitchingSession(false);
@@ -359,25 +375,13 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
       sessionItems.push(displayItem);
     });
 
-    // Merge optimistic sessions (if DB hasn't returned them yet).
-    const existing = new Set(sessionItems.map((s) => s.session_id).filter(Boolean) as string[]);
-    for (const [sid, meta] of Object.entries(optimisticSessions)) {
-      if (!sid || existing.has(sid)) continue;
-      sessionItems.push({
-        session_id: sid,
-        message_text: meta.message_text || 'New Chat',
-        message_time: meta.message_time || new Date().toISOString(),
-        sender_type: 'user',
-      } as ChatroomAiChatInteractions);
-    }
-
     // Sort by latest message time (DB + optimistic)
     const sorted = sessionItems.sort(
       (a, b) => getSafeDate(b.message_time).getTime() - getSafeDate(a.message_time).getTime()
     );
 
     return sorted;
-  }, [chatHistory, optimisticSessions]);
+  }, [chatHistory]);
 
   const handleSend = async (message: string) => {
     if (!message.trim() || isLoading) return;
@@ -387,16 +391,6 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
     if (!currentSessionId) {
       currentSessionId = uuidv4();
       setActiveSessionId(currentSessionId);
-      // Add optimistic sidebar item immediately (so it doesn't disappear when switching sessions).
-      const nowIso = new Date().toISOString();
-      const heading = message.trim();
-      setOptimisticSessions((prev) => ({
-        ...prev,
-        [currentSessionId as string]: {
-          message_text: heading || 'New Chat',
-          message_time: nowIso,
-        },
-      }));
     }
 
     // Add user message locally (Optimistic)
@@ -483,19 +477,20 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
             causalityText = extracted.causality;
           }
 
-          const finalAiMessage: ChatMessage = {
-            id: tempAiMsgId,
-            text: answerText,
-            sender: 'ai',
-            timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
-            causality_analysis: causalityText,
-            chat_data_filename: finalData.chat_data_filename || finalData.final_answer_file,
-            relatedComments: finalData.relevant_messages,
-            isCustomLoading: false // Stop loading
-          };
-
-          // Update the specific message in place
-          setMessages((prev) => prev.map(m => m.id === tempAiMsgId ? finalAiMessage : m));
+          // Update the specific message in place (dedupe-safe for cumulative/repeated final payloads)
+          setMessages((prev) => prev.map((m) => {
+            if (m.id !== tempAiMsgId) return m;
+            return {
+              ...m,
+              text: mergeStreamingContent(String(m.text || ''), String(answerText || '')),
+              sender: 'ai',
+              timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+              causality_analysis: causalityText,
+              chat_data_filename: finalData.chat_data_filename || finalData.final_answer_file,
+              relatedComments: finalData.relevant_messages,
+              isCustomLoading: false // Stop loading
+            } as ChatMessage;
+          }));
 
           // Break loop as we have the final answer, unless we want to consume trailing events
           break;

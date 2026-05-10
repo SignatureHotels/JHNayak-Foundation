@@ -1,5 +1,5 @@
 import { Stack, Box } from '@mui/material';
-import { useMemo, useCallback, useEffect, useState } from 'react';
+import { useMemo, useCallback, useEffect } from 'react';
 import { CopilotHeader, CopilotChatArea, CopilotInput } from './';
 import CopilotHistorySidebar, { SidebarHistoryItem } from './CopilotHistorySidebar';
 import { useCopilotStyles } from './Copilot.styles';
@@ -56,65 +56,33 @@ const Copilot = ({
   isModal = false,
 }: CopilotProps) => {
   const styles = useCopilotStyles(flexHeight);
-  const [optimisticSessions, setOptimisticSessions] = useState<
-    Record<string, { text: string; timestamp: string; cachedMessages?: ChatMessage[] }>
-  >({});
   const { data: user } = useProfile();
 
   // Fetch History for sidebar (limit 500 to get comprehensive list)
-  const { data: historyData } = useResearchCopilotHistory(mode, stockId, 500, 0);
+  const { data: historyData, refetch: refetchCopilotHistory } = useResearchCopilotHistory(mode, stockId, 500, 0);
+
+  const isActiveSessionPersisted = useMemo(() => {
+    if (!sessionId || !Array.isArray(historyData)) return false;
+    return historyData.some((item: any) => String(item?.session_id || '') === sessionId);
+  }, [historyData, sessionId]);
+
+  // Keep syncing history until the current session is persisted and visible in header/sidebar.
+  useEffect(() => {
+    if (!sessionId || isLoading || isActiveSessionPersisted) return;
+
+    let attempts = 0;
+    const maxAttempts = 8;
+    const interval = setInterval(() => {
+      attempts += 1;
+      refetchCopilotHistory?.();
+      if (attempts >= maxAttempts) clearInterval(interval);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [sessionId, isLoading, isActiveSessionPersisted, refetchCopilotHistory]);
 
   // Sync internal refetch with prop refetch if needed, but usually we just want to expose the internal one
   // or use the prop one. Since Copilot is the source of truth for history list, we use the local hook.
-
-  // Track the current session optimistically so the sidebar item doesn't disappear
-  // if the user switches to another session before history persistence catches up.
-  useEffect(() => {
-    if (!sessionId) return;
-    const firstUserMsg = messages.find(
-      (m) => m.role === 'user' && typeof m.content === 'string' && m.content.trim()
-    );
-    if (!firstUserMsg) return;
-    const ts =
-      typeof firstUserMsg.timestamp === 'string' &&
-        !Number.isNaN(new Date(firstUserMsg.timestamp).getTime())
-        ? firstUserMsg.timestamp
-        : new Date().toISOString();
-
-    setOptimisticSessions((prev) => {
-      return {
-        ...prev,
-        [sessionId]: {
-          text: firstUserMsg.content.trim() || 'New Chat',
-          timestamp: ts,
-          cachedMessages: messages,
-        },
-      };
-    });
-  }, [sessionId, messages]);
-
-  // Remove optimistic items when backend history has caught up.
-  useEffect(() => {
-    if (!historyData || !Array.isArray(historyData) || historyData.length === 0) return;
-    const persisted = new Set<string>();
-    historyData.forEach((item: any) => {
-      if (item?.session_id) persisted.add(String(item.session_id));
-    });
-
-    setOptimisticSessions((prev) => {
-      const keys = Object.keys(prev);
-      if (keys.length === 0) return prev;
-      let changed = false;
-      const next = { ...prev };
-      keys.forEach((sid) => {
-        if (persisted.has(sid)) {
-          delete next[sid];
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-  }, [historyData]);
 
   // Map history to sidebar items (Grouped by Session)
   const sidebarHistory: SidebarHistoryItem[] = useMemo(() => {
@@ -168,28 +136,13 @@ const Copilot = ({
       });
     });
 
-    // Add optimistic sessions that are not present in persisted history yet.
-    const existing = new Set(
-      sessions.map((s) => s.session_id).filter(Boolean) as string[]
-    );
-    Object.entries(optimisticSessions).forEach(([sid, meta]) => {
-      if (!sid || existing.has(sid)) return;
-      sessions.push({
-        id: sid,
-        text: meta.text || 'New Chat',
-        timestamp: meta.timestamp || new Date().toISOString(),
-        session_id: sid,
-        originalItem: [],
-      });
-    });
-
     // Sort sessions by latest message time
     const sorted = sessions.sort(
       (a, b) => getSafeDate(b.timestamp).getTime() - getSafeDate(a.timestamp).getTime()
     );
 
     return sorted;
-  }, [historyData, optimisticSessions]);
+  }, [historyData]);
 
   // Handle history item selection
   const handleHistorySelect = useCallback(async (item: SidebarHistoryItem) => {
@@ -201,15 +154,8 @@ const Copilot = ({
     const targetSessionId = item.session_id || '';
     const sessionItemsFromDb = Array.isArray(item.originalItem) ? item.originalItem : [];
 
-    // If this is an optimistic item (no DB items yet), load cached messages if we have them.
     if (targetSessionId && sessionItemsFromDb.length === 0) {
-      const cached = optimisticSessions[targetSessionId]?.cachedMessages;
-      if (cached && cached.length > 0) {
-        onLoadConversation(cached, targetSessionId);
-        return;
-      }
-
-      // Fallback: fetch this session's history from API and parse it.
+      // Fetch this session's history from API and parse it.
       try {
         const username = user?.email;
         if (!username) {
@@ -341,7 +287,7 @@ const Copilot = ({
     } catch (e) {
       console.error('Error during handleHistorySelect:', e);
     }
-  }, [onLoadConversation, optimisticSessions, user?.email, mode, stockId]);
+  }, [onLoadConversation, user?.email, mode, stockId]);
 
   // Handle new chat
   const handleNewChat = useCallback(() => {
