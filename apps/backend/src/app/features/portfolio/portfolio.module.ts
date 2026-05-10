@@ -10,4 +10,4 @@ import { QueryEngine } from '../../common/query-engine';
   controllers: [PortfolioController],
   exports: [PortfolioService],
 })
-export class PortfolioModule {}
+export class PortfolioModule { }

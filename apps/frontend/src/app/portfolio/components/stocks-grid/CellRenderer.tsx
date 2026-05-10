@@ -141,19 +141,30 @@ const CellRenderer = ({
       ? (data?.ticker || data?.canonical_ticker || '').trim()
       : '';
   const gridCtx = context as
-    | { gridLiveDayPctByTicker?: Record<string, number> }
+    | {
+      gridLiveDayPctByTicker?: Record<string, number>;
+      pollIntraday?: boolean;
+      activeSortBy?: string;
+    }
     | undefined;
+  // Keep server-sorted "Day" ordering stable: when sorted by Day column, display DB value
+  // instead of live override to avoid visible order/value mismatch.
+  // For all other sorts, use live Day whenever we have it, even outside polling windows.
+  const shouldUseLiveDay = gridCtx?.activeSortBy !== 'day_price_change_pct';
   const liveDayPctFromFmp =
     cellType === 'price' && tickerKeyForLive
       ? gridCtx?.gridLiveDayPctByTicker?.[tickerKeyForLive]
       : undefined;
-  // Prefer same intraday+EOD logic as Insights / Global Search when FMP data is available
+  // Show realtime Day only while market session polling is active.
+  // Outside session, use DB day_price_change_pct.
   const priceValue =
     cellType !== 'price'
       ? 0
-      : liveDayPctFromFmp !== undefined && Number.isFinite(liveDayPctFromFmp)
-      ? liveDayPctFromFmp
-      : rawDbDayPct;
+      : shouldUseLiveDay &&
+        liveDayPctFromFmp !== undefined &&
+        Number.isFinite(liveDayPctFromFmp)
+        ? liveDayPctFromFmp
+        : rawDbDayPct;
 
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
   const isNegative = cellType === 'price' ? priceValue < 0 : false;
@@ -272,8 +283,8 @@ const CellRenderer = ({
             isPositive
               ? priceStyles.textColor
               : isNegative
-              ? '#FF5252'
-              : themeColors.white
+                ? '#FF5252'
+                : themeColors.white
           }
         >
           {formattedValue}
@@ -467,10 +478,10 @@ const CellRenderer = ({
                 priority === 1
                   ? themeColors.warning
                   : priority === 2
-                  ? themeColors.flagFill
-                  : priority === 3
-                  ? themeColors.lightBlue
-                  : themeColors.textSecondary,
+                    ? themeColors.flagFill
+                    : priority === 3
+                      ? themeColors.lightBlue
+                      : themeColors.textSecondary,
               fontWeight: priority > 0 ? 600 : 400,
             },
             '& .MuiSvgIcon-root': {

@@ -51,6 +51,8 @@ const AIChatBotContent = ({
     }, [messages, isLoading]);
 
     const suggestedQuestions = [
+        'What happend to this stock today?',
+        'What happend to stock this week?',
         'What is the current sentiment around this stock?',
         'How has sentiment changed over the last week?',
         'Is discussion volume abnormal?',

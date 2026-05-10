@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { StocksSentimentAnalysis } from '@ef-workspace/shared-utility';
 import { getTimeRange } from '../../../utils/dateFilters';
 import { useStocksSentimentAnalysis } from '../../../../../api-hooks/chatroom-listening/useStocksSentimentAnalysis';
+import { useStocksPriceDataHistory } from '../../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useRealtimePrices } from '../../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../../api-hooks/insights/useHistoricalPriceEod';
 import { useFilteredSentiment } from '../../../../../api-hooks/chatroom-listening/useFilteredSentiment';
@@ -11,6 +12,7 @@ import { RealTimePriceRecord } from '../../../../../api/insights/insights';
 import { isSameDay } from 'date-fns';
 import { useStockChartMetadata } from '../../../../../api-hooks/insights/useStockChartMetadata';
 import { useAfterMarketData } from '../../../../../api-hooks/insights/useAfterMarketData';
+import { normalizeTickerForInsights } from '../../../../../utils/normalizeTickerForInsights';
 
 export type SessionSentimentOverlay = string[];
 
@@ -48,9 +50,13 @@ export const useSentimentChartData = ({
     // Calculate time range based on filter or custom range
     const { startDate, endDate } = useMemo(() => {
         if (customDateRange?.start && customDateRange?.end) {
+            const start = new Date(customDateRange.start);
+            start.setHours(0, 0, 0, 0);
+            const end = new Date(customDateRange.end);
+            end.setHours(23, 59, 59, 999);
             return {
-                startDate: format(customDateRange.start, 'yyyy-MM-dd'),
-                endDate: format(customDateRange.end, 'yyyy-MM-dd')
+                startDate: start.toISOString(),
+                endDate: end.toISOString()
             };
         }
         return getTimeRange(timeFilter);
@@ -68,10 +74,12 @@ export const useSentimentChartData = ({
     // Resolve FMP listing symbol (e.g. HOC.L) — must match insights API response keys, not URL canonical (HOC.GB)
     const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker);
     const currencyCode = metadata?.local_currency;
-    const priceSymbols = useMemo(
-        () => (metadata?.stock_ticker ? [metadata.stock_ticker] : []),
-        [metadata?.stock_ticker]
-    );
+    const priceSymbols = useMemo(() => {
+        const metaSymbol = metadata?.stock_ticker;
+        if (metaSymbol) return [metaSymbol];
+        const fallback = normalizeTickerForInsights(ticker);
+        return fallback ? [fallback] : [];
+    }, [metadata?.stock_ticker, ticker]);
 
     // Check if the current range includes "Today"
     const isTodayIncluded = useMemo(() => {
@@ -115,6 +123,13 @@ export const useSentimentChartData = ({
 
     const { data: globalSentimentData = [], isLoading: isLoadingGlobalSentiment } =
         useStocksSentimentAnalysis(stockId, sentimentFilters);
+
+    const { data: dbPriceHistory = [], isLoading: isDbPriceLoading } =
+        useStocksPriceDataHistory(
+            stockId,
+            { startDate, endDate },
+            !!stockId
+        );
 
     // After-Market data for price line
     const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
@@ -170,7 +185,25 @@ export const useSentimentChartData = ({
 
     // Price data selection (index by FMP listing symbol from metadata)
     const priceDataToUse = useMemo(() => {
-        const sym = metadata?.stock_ticker || ticker || '';
+        const sym = metadata?.stock_ticker || normalizeTickerForInsights(ticker) || '';
+        const dbMapped: PriceRow[] = Array.isArray(dbPriceHistory)
+            ? dbPriceHistory
+                .map((row: any) => {
+                    const timestamp = row.price_date || row.captured_at;
+                    const rawPrice = row.price_local_curr ?? row.closing_price_local_curr;
+                    if (!timestamp || rawPrice === null || rawPrice === undefined) return null;
+                    const parsedPrice =
+                        typeof rawPrice === 'number' ? rawPrice : parseFloat(String(rawPrice));
+                    if (!Number.isFinite(parsedPrice)) return null;
+                    return {
+                        stock_id: stockId,
+                        price_usd: parsedPrice,
+                        captured_at: timestamp,
+                    } as PriceRow;
+                })
+                .filter((p): p is PriceRow => !!p)
+            : [];
+
         if (isToday && sym) {
             const rt: RealTimePriceRecord[] = realtimeBySymbol?.[sym] || [];
             if (Array.isArray(rt) && rt.length > 0) {
@@ -179,6 +212,9 @@ export const useSentimentChartData = ({
                     price_usd: r.close,
                     captured_at: r.date || new Date().toISOString(),
                 }));
+            }
+            if (dbMapped.length > 0) {
+                return dbMapped;
             }
             const eod = eodBySymbol[sym];
             if (Array.isArray(eod) && eod.length > 0) {
@@ -189,6 +225,9 @@ export const useSentimentChartData = ({
                 }));
             }
         } else {
+            if (dbMapped.length > 0) {
+                return dbMapped;
+            }
             const eod = eodBySymbol[sym];
             let combined: PriceRow[] = [];
 
@@ -233,6 +272,7 @@ export const useSentimentChartData = ({
         eodBySymbol,
         stockId,
         isTodayIncluded,
+        dbPriceHistory,
     ]);
 
     // Track After-Market flags in a more persistent way during chartData construction
@@ -259,29 +299,6 @@ export const useSentimentChartData = ({
 
         const startDateObj = new Date(startDate);
         const endDateObj = new Date(endDate);
-
-        // Capture the last known price BEFORE the start date to initialize the line
-        let initialPrice: number | null = null;
-        if (priceDataToUse.length > 0) {
-            // Sort just to be safe, though usually sorted by API
-            const sortedParams = [...priceDataToUse].sort((a, b) => {
-                const tA = a.captured_at ? new Date(a.captured_at).getTime() : 0;
-                const tB = b.captured_at ? new Date(b.captured_at).getTime() : 0;
-                return tA - tB;
-            });
-
-            // Find last price strictly before startDateObj
-            const prevData = sortedParams.filter(item => {
-                if (!item.captured_at || item.price_usd === null) return false;
-                const d = new Date(item.captured_at);
-                return d < startDateObj;
-            });
-
-            if (prevData.length > 0) {
-                const last = prevData[prevData.length - 1];
-                initialPrice = typeof last.price_usd === 'string' ? parseFloat(last.price_usd) : (last.price_usd || null);
-            }
-        }
 
         let sourceData: any[] = [];
         // let useSource = 'none';
@@ -491,7 +508,6 @@ export const useSentimentChartData = ({
         aggregatedSentiment.forEach((item: StocksSentimentAnalysis) => {
             if (!item.analyzed_at) return;
             // Align sentiment timestamp to bucket as well to match pre-filled map
-            const time = new Date(item.analyzed_at).getTime();
             // Just use the timestamp from the bucket logic which is already aligned
             const timestamp = item.analyzed_at;
 
@@ -513,8 +529,7 @@ export const useSentimentChartData = ({
 
             // Logic: If exact timestamp not found, try to find the bucket it belongs to (for RT data mixing with buckets)
             if (!targetEntry) {
-                const time = new Date(timestamp).getTime();
-                const bucketTime = Math.floor(time / bucketSize) * bucketSize;
+                const bucketTime = Math.floor(new Date(timestamp).getTime() / bucketSize) * bucketSize;
                 const bucketTimestamp = new Date(bucketTime).toISOString();
                 targetEntry = dataMap.get(bucketTimestamp);
             }
@@ -874,7 +889,7 @@ export const useSentimentChartData = ({
 
     }, [events, startDate, endDate, transformedData]); // transformedData dependency ensures we have price points
 
-    const isLoading = isFilteredLoading || (isToday ? isRealtimeLoading : isEodLoading) || (isLoadingGlobalSentiment && !hasActiveFilters && !filteredApiData) || eventsLoading;
+    const isLoading = isFilteredLoading || (isToday ? isRealtimeLoading : isEodLoading) || isDbPriceLoading || (isLoadingGlobalSentiment && !hasActiveFilters && !filteredApiData) || eventsLoading;
 
     const isFetching = isFilteredFetching || isLoadingGlobalSentiment;
 

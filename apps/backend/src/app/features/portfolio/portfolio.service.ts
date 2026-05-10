@@ -922,6 +922,9 @@ export class PortfolioService extends BaseService {
       quantity: 't.quantity',
       last_price_usd: 't.last_price_usd',
       value_usd: 't.value_usd',
+      // Frontend "Value" column uses colId "position_value_local".
+      // Prefer local-currency value; fallback to USD if local is unavailable.
+      position_value_local: 'COALESCE(t.value_local_curr, t.value_usd)',
       day_price_change_pct: 't.day_price_change_pct',
       volume_30d: 't.volume_30d',
       sentiment_score: 't.sentiment_score',
@@ -934,9 +937,11 @@ export class PortfolioService extends BaseService {
       return sql`COALESCE(t.priority, 0) DESC, t.last_updated DESC NULLS LAST, t.stock_id DESC`;
     }
 
-    return sql`COALESCE(t.priority, 0) DESC, ${sql.raw(sortExpr)} ${sql.raw(
+    // Explicit header sort should be primary for asc/desc behavior users expect.
+    // Keep deterministic tie-breakers for stable pagination across requests.
+    return sql`${sql.raw(sortExpr)} ${sql.raw(
       direction
-    )}, t.last_updated DESC NULLS LAST, t.stock_id DESC`;
+    )} NULLS LAST, t.last_updated DESC NULLS LAST, t.stock_id DESC`;
   }
 
   private buildStocksGridSectorFilterSql(sectors?: string[], alias = 't') {

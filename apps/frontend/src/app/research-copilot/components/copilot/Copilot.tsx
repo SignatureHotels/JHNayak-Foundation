@@ -1,5 +1,5 @@
 import { Stack, Box } from '@mui/material';
-import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback, useEffect } from 'react';
 import { CopilotHeader, CopilotChatArea, CopilotInput } from './';
 import CopilotHistorySidebar, { SidebarHistoryItem } from './CopilotHistorySidebar';
 import { useCopilotStyles } from './Copilot.styles';
@@ -8,6 +8,8 @@ import { ChatMessage, ChatResponse, CompanyExecutiveSummary } from '@ef-workspac
 import { UseMutateFunction } from '@tanstack/react-query';
 import { useResearchCopilotHistory } from '../../../../api-hooks/research-copilot/useResearchCopilotHistory';
 import { getSafeDate } from '../../../../utils';
+import apiClient from '../../../../utils/api-client';
+import { useProfile } from '../../../../api-hooks/auth/useAuth';
 
 interface CopilotProps {
   mode?: ChatMode;
@@ -54,9 +56,30 @@ const Copilot = ({
   isModal = false,
 }: CopilotProps) => {
   const styles = useCopilotStyles(flexHeight);
+  const { data: user } = useProfile();
 
   // Fetch History for sidebar (limit 500 to get comprehensive list)
-  const { data: historyData } = useResearchCopilotHistory(mode, stockId, 500, 0);
+  const { data: historyData, refetch: refetchCopilotHistory } = useResearchCopilotHistory(mode, stockId, 500, 0);
+
+  const isActiveSessionPersisted = useMemo(() => {
+    if (!sessionId || !Array.isArray(historyData)) return false;
+    return historyData.some((item: any) => String(item?.session_id || '') === sessionId);
+  }, [historyData, sessionId]);
+
+  // Keep syncing history until the current session is persisted and visible in header/sidebar.
+  useEffect(() => {
+    if (!sessionId || isLoading || isActiveSessionPersisted) return;
+
+    let attempts = 0;
+    const maxAttempts = 8;
+    const interval = setInterval(() => {
+      attempts += 1;
+      refetchCopilotHistory?.();
+      if (attempts >= maxAttempts) clearInterval(interval);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [sessionId, isLoading, isActiveSessionPersisted, refetchCopilotHistory]);
 
   // Sync internal refetch with prop refetch if needed, but usually we just want to expose the internal one
   // or use the prop one. Since Copilot is the source of truth for history list, we use the local hook.
@@ -79,13 +102,15 @@ const Copilot = ({
 
     // Group items by session_id
     const sessionMap = new Map<string, any[]>();
-    historyData.forEach((item: any) => {
-      const sId = item.session_id || 'unknown';
-      if (!sessionMap.has(sId)) {
-        sessionMap.set(sId, []);
-      }
-      sessionMap.get(sId)?.push(item);
-    });
+    if (historyData && Array.isArray(historyData)) {
+      historyData.forEach((item: any) => {
+        const sId = item.session_id || 'unknown';
+        if (!sessionMap.has(sId)) {
+          sessionMap.set(sId, []);
+        }
+        sessionMap.get(sId)?.push(item);
+      });
+    }
 
     const sessions: SidebarHistoryItem[] = [];
 
@@ -130,21 +155,54 @@ const Copilot = ({
     });
 
     // Sort sessions by latest message time
-    return sessions.sort((a, b) => getSafeDate(b.timestamp).getTime() - getSafeDate(a.timestamp).getTime());
+    const sorted = sessions.sort(
+      (a, b) => getSafeDate(b.timestamp).getTime() - getSafeDate(a.timestamp).getTime()
+    );
+
+    return sorted;
   }, [historyData]);
 
   // Handle history item selection
-  const handleHistorySelect = useCallback((item: SidebarHistoryItem) => {
-    const sessionItems = item.originalItem;
-    if (!Array.isArray(sessionItems) || !onLoadConversation) {
-      console.warn('Invalid session items or missing onLoadConversation');
+  const handleHistorySelect = useCallback(async (item: SidebarHistoryItem) => {
+    if (!onLoadConversation) {
+      console.warn('Missing onLoadConversation');
       return;
+    }
+
+    const targetSessionId = item.session_id || '';
+    const sessionItemsFromDb = Array.isArray(item.originalItem) ? item.originalItem : [];
+
+    if (targetSessionId && sessionItemsFromDb.length === 0) {
+      // Fetch this session's history from API and parse it.
+      try {
+        const username = user?.email;
+        if (!username) {
+          console.warn('Cannot fetch history: missing username');
+          return;
+        }
+        const url =
+          mode === 'stock' && stockId
+            ? `/research-copilot/history/${stockId}?username=${encodeURIComponent(
+                username
+              )}&sessionId=${encodeURIComponent(targetSessionId)}`
+            : `/research-copilot/history/portfolio/global?username=${encodeURIComponent(
+                username
+              )}&sessionId=${encodeURIComponent(targetSessionId)}`;
+        const response = await apiClient.get(url);
+        const fetchedItems = Array.isArray(response.data) ? response.data : [];
+        // Re-run normal parsing path with fetched items.
+        item = { ...item, originalItem: fetchedItems };
+      } catch (e) {
+        console.error('Failed to fetch session history:', e);
+        return;
+      }
     }
 
     try {
       const loadedMessages: ChatMessage[] = [];
 
       // Sort session items chronologically
+      const sessionItems = Array.isArray(item.originalItem) ? item.originalItem : [];
       const sortedItems = [...sessionItems].sort((a, b) => {
         const timeA = getSafeDate(a.message_time).getTime();
         const timeB = getSafeDate(b.message_time).getTime();
@@ -247,7 +305,7 @@ const Copilot = ({
     } catch (e) {
       console.error('Error during handleHistorySelect:', e);
     }
-  }, [onLoadConversation, sessionId]);
+  }, [onLoadConversation, user?.email, mode, stockId]);
 
   // Handle new chat
   const handleNewChat = useCallback(() => {

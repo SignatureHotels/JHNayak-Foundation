@@ -186,11 +186,11 @@ export class UsersService extends BaseService {
             const insertValues =
                 normalizedMarkets.length > 0
                     ? sql.join(
-                          normalizedMarkets.map((marketName) =>
-                              sql`(${userId}, ${marketName}, NOW())`
-                          ),
-                          sql`, `
-                      )
+                        normalizedMarkets.map((marketName) =>
+                            sql`(${userId}, ${marketName}, NOW())`
+                        ),
+                        sql`, `
+                    )
                     : null;
 
             if (tx) {

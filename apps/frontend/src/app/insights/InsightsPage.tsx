@@ -22,7 +22,8 @@ const CasualityAnalysis = lazy(
 const InsightsPage = () => {
   const styles = useInsightsPageStyles();
   // Get stockId from ticker in URL (or default to first stock)
-  const { stockId, ticker, stockData } = useStockFromTicker();
+  const { stockId, ticker, providerTicker, stockData } = useStockFromTicker();
+  const effectiveTicker = providerTicker || ticker;
 
   const [globalTimeframe, setGlobalTimeframe] = useState<Timeframe>('2m');
 
@@ -35,8 +36,9 @@ const InsightsPage = () => {
             <Box sx={styles.stockInsightsWrapper}>
               <Suspense fallback={<LoadingFallbackComponents />}>
                 <StockInsights
+                  key={effectiveTicker || String(stockId)}
                   stockId={stockId}
-                  ticker={ticker}
+                  ticker={effectiveTicker}
                   stockData={
                     stockData
                       ? {
@@ -64,7 +66,12 @@ const InsightsPage = () => {
             </Box>
           </Box>
           <Suspense fallback={<LoadingFallbackComponents />}>
-            <CasualityAnalysis stockId={stockId} ticker={ticker} globalTimeframe={globalTimeframe} />
+            <CasualityAnalysis
+              key={`casuality-${effectiveTicker || stockId}`}
+              stockId={stockId}
+              ticker={effectiveTicker}
+              globalTimeframe={globalTimeframe}
+            />
           </Suspense>
           {/* <Suspense fallback={<LoadingFallbackComponents />}>
             <AISummary stockId={stockId} />

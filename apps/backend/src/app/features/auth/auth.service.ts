@@ -33,6 +33,7 @@ import { AuthSessionService } from './session.service';
 import {
   assertAllowedSignupEmailDomain,
   getAccessTokenTtl,
+  getLegacyRefreshCookieOptions,
   getRefreshCookieOptions,
 } from './auth.config';
 
@@ -398,6 +399,10 @@ export class AuthService extends BaseService {
 
   getRefreshCookieOptions() {
     return getRefreshCookieOptions(this.configService);
+  }
+
+  getLegacyRefreshCookieOptions() {
+    return getLegacyRefreshCookieOptions(this.configService);
   }
 
   private signAccessToken(user: AuthenticatedUser) {
