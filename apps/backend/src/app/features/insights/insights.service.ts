@@ -21,6 +21,7 @@ import {
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
   StocksMarketAlerts,
+  StockCausalityNewsFeed,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -366,6 +367,24 @@ export class InsightsService {
       )} WHERE stock_id = ${stockId} ORDER BY event_time DESC, created_at DESC`;
 
     return stocksEventsData.rows;
+  }
+
+  async getStockCausalityNewsFeed(
+    stockId: number,
+    limit = 500,
+    offset = 0
+  ): Promise<StockCausalityNewsFeed[]> {
+    this.checkStockId(stockId);
+
+    const numLimit = Math.min(Math.max(Number(limit) || 500, 1), 2000);
+    const numOffset = Math.max(Number(offset) || 0, 0);
+
+    const result = await this.queryEngine
+      .executeSql<StockCausalityNewsFeed>`SELECT * FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
+      )} WHERE stock_id = ${stockId} ORDER BY published_at DESC NULLS LAST, fetched_at DESC NULLS LAST LIMIT ${numLimit} OFFSET ${numOffset}`;
+
+    return result.rows;
   }
 
   async getStockChartMetadata(

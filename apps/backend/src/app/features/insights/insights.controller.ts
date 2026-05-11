@@ -17,6 +17,7 @@ import {
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
   StocksMarketAlerts,
+  StockCausalityNewsFeed,
 } from '@ef-workspace/shared-utility';
 
 @Controller('insights')
@@ -96,6 +97,19 @@ export class InsightsController {
     @Param('stockId', ParseIntPipe) stockId: number
   ): Promise<StocksEvents[]> {
     return this.insightsService.getStocksEvents(stockId);
+  }
+
+  @Get('stock-causality-news-feed/:stockId')
+  async getStockCausalityNewsFeed(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number
+  ): Promise<StockCausalityNewsFeed[]> {
+    return this.insightsService.getStockCausalityNewsFeed(
+      stockId,
+      limit,
+      offset
+    );
   }
 
   @Get('stock-chart-metadata/:ticker')

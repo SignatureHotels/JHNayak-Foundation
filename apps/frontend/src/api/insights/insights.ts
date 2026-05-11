@@ -17,6 +17,7 @@ import {
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
   StocksMarketAlerts,
+  StockCausalityNewsFeed,
 } from '@ef-workspace/shared-utility';
 
 export const getStocksIndicators = async (
@@ -127,6 +128,25 @@ export const getStocksEvents = async (
 ): Promise<StocksEvents[]> => {
   const response = await apiClient.get<StocksEvents[]>(
     `/insights/stocks-events/${stockId}`
+  );
+  return response.data;
+};
+
+/** `vw_stock_causality_news_feed` — 41 columns; optional pagination. */
+export const getStockCausalityNewsFeed = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  limit?: number,
+  offset?: number
+): Promise<StockCausalityNewsFeed[]> => {
+  const response = await apiClient.get<StockCausalityNewsFeed[]>(
+    `/insights/stock-causality-news-feed/${stockId}`,
+    {
+      params: {
+        ...(limit != null ? { limit } : {}),
+        ...(offset != null ? { offset } : {}),
+      },
+    }
   );
   return response.data;
 };
