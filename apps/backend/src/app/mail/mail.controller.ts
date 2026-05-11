@@ -26,14 +26,13 @@ export class MailController {
             throw new BadRequestException('Recipient email is required');
         }
 
-        // Fire and forget - don't wait for SMTP
-        this.mailService.sendUserEmail(
+        this.mailService.queueUserEmail(
             to,
             subject || 'Research Report',
             message || 'Please find the attached report.',
             htmlBody,
             file
-        ).catch(err => console.error('Background email sending failed:', err));
+        );
 
         return { success: true, message: 'Email queued for sending' };
     }

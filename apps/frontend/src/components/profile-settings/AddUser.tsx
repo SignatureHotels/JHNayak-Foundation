@@ -1,4 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import type {
+    AdminAddUserResponse,
+    AdminPatchUserRequest,
+    AdminPatchUserResponse,
+} from '@ef-workspace/shared-utility';
 import { useAdminAddUser, useUsers, useUpdateUser, useAdminDeleteUser, useAvailableMarkets } from '../../api-hooks/users';
 import { Box, Typography, Button, IconButton, Alert, Snackbar, MenuItem, Select, CircularProgress, Autocomplete, TextField, Chip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
 import Icon from '@mdi/react';
@@ -11,6 +16,20 @@ interface AddUserProps {
     onCancelEdit?: () => void;
     isModal?: boolean;
 }
+
+const getUsersApiErrorMessage = (error: unknown): string => {
+    if (
+        error &&
+        typeof error === 'object' &&
+        'response' in error
+    ) {
+        const data = (error as { response?: { data?: { message?: string } } })
+            .response?.data;
+        if (data && typeof data.message === 'string') return data.message;
+    }
+    if (error instanceof Error) return error.message;
+    return 'Failed to update user';
+};
 
 const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal }) => {
     const styles = useProfileSettingsStyles();
@@ -25,6 +44,14 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
     const [showPassword, setShowPassword] = useState(true);
     const [selectedMarkets, setSelectedMarkets] = useState<string[]>(['Global']);
     const [marketInputValue, setMarketInputValue] = useState('');
+
+    const editSnapshotRef = useRef<{
+        firstName: string;
+        lastName: string;
+        email: string;
+        role: string;
+        marketsKey: string;
+    } | null>(null);
 
     const { data: availableMarketsData } = useAvailableMarkets();
     const availableMarkets = availableMarketsData?.markets || [];
@@ -51,7 +78,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
     useEffect(() => {
         if (selectedUserId && mode === 'edit') {
             const allUsers = usersData?.users || [];
-            const user = allUsers.find(u => u.user_id === selectedUserId);
+            const user = allUsers.find((u) => u.user_id === selectedUserId);
             if (user) {
                 setFirstName(user.first_name || '');
                 setLastName(user.last_name || '');
@@ -62,9 +89,23 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                 const markets = user.market_name
                     ? user.market_name.split(',').map(m => m.trim()).filter(m => !!m)
                     : ['Global'];
-                setSelectedMarkets(markets.length > 0 ? markets : ['Global']);
+                const normalizedMarkets =
+                    markets.length > 0 ? markets : ['Global'];
+                setSelectedMarkets(normalizedMarkets);
+                editSnapshotRef.current = {
+                    firstName: user.first_name || '',
+                    lastName: user.last_name || '',
+                    email: user.email || '',
+                    role: user.role || 'admin',
+                    marketsKey: [...normalizedMarkets]
+                        .sort((a, b) => a.localeCompare(b))
+                        .join('\u0001'),
+                };
+            } else {
+                editSnapshotRef.current = null;
             }
         } else if (mode === 'add') {
+            editSnapshotRef.current = null;
             resetForm();
         }
     }, [selectedUserId, mode, usersData]);
@@ -78,6 +119,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
         setSelectedUserId(null);
         setSelectedMarkets(['Global']);
         setErrorMessage(null);
+        editSnapshotRef.current = null;
     };
 
     const handleAction = () => {
@@ -101,13 +143,41 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
         const userData = { firstName, lastName, email, role, password, marketNames: selectedMarkets };
         if (mode === 'edit') {
             if (!selectedUserId) return;
-            // Only send password if it's explicitly typed
-            if (!password) delete (userData as any).password;
+            const snap = editSnapshotRef.current;
+            if (!snap) {
+                setErrorMessage('User data not ready. Please try again.');
+                return;
+            }
+
+            const delta: AdminPatchUserRequest = {};
+            if (firstName !== snap.firstName) delta.firstName = firstName;
+            if (lastName !== snap.lastName) delta.lastName = lastName;
+            if (email !== snap.email) delta.email = email;
+            if (role !== snap.role) delta.role = role;
+            const marketsKey = [...selectedMarkets]
+                .map((m) => m.trim())
+                .filter(Boolean)
+                .sort((a, b) => a.localeCompare(b))
+                .join('\u0001');
+            if (marketsKey !== snap.marketsKey) {
+                delta.marketNames = [...selectedMarkets]
+                    .map((m) => m.trim())
+                    .filter(Boolean);
+            }
+            if (password) {
+                delta.password = password;
+            }
+
+            if (Object.keys(delta).length === 0) {
+                setSuccessMessage('No changes to save');
+                setErrorMessage(null);
+                return;
+            }
 
             updateUserMutation.mutate(
-                { userId: selectedUserId, userData },
+                { userId: selectedUserId, userData: delta },
                 {
-                    onSuccess: (data: any) => {
+                    onSuccess: (data: AdminPatchUserResponse) => {
                         setSuccessMessage(data.message || 'User updated successfully');
                         setErrorMessage(null);
                         if (isModal && onCancelEdit) {
@@ -116,8 +186,8 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                             }, 1000);
                         }
                     },
-                    onError: (error: any) => {
-                        setErrorMessage(error?.response?.data?.message || 'Failed to update user');
+                    onError: (error: unknown) => {
+                        setErrorMessage(getUsersApiErrorMessage(error));
                     }
                 }
             );
@@ -125,12 +195,12 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             addUserMutation.mutate(
                 userData,
                 {
-                    onSuccess: (data: any) => {
+                    onSuccess: (data: AdminAddUserResponse) => {
                         setSuccessMessage(data.message || 'User created successfully');
                         resetForm();
                     },
-                    onError: (error: any) => {
-                        setErrorMessage(error?.response?.data?.message || 'Failed to create user');
+                    onError: (error: unknown) => {
+                        setErrorMessage(getUsersApiErrorMessage(error));
                     }
                 }
             );

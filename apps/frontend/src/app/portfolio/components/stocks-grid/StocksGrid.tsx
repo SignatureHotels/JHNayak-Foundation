@@ -489,7 +489,6 @@ const StocksGrid = ({
   );
 
   const prevInfiniteReloadScopeKeyRef = useRef<string | null>(null);
-
   /** Latest portfolio/country/tab; used to discard stale async fetches after navigation. */
   const dataGridScopeRef = useRef('');
 
@@ -518,6 +517,7 @@ const StocksGrid = ({
     activeTab,
     activeSort.sortBy,
     activeSort.sortOrder,
+    filtersKey,
   ]);
 
   const scrollGridToTop = useCallback(() => {

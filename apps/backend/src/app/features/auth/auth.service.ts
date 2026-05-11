@@ -13,19 +13,25 @@ import { JwtService } from '@nestjs/jwt';
 import { QueryEngine } from '../../common/query-engine';
 import { MailService } from '../../mail/mail.service';
 import * as bcrypt from 'bcrypt';
+import { randomBytes, randomInt } from 'crypto';
+import { hashPasswordForStorage } from './password-hash';
 import {
   ChangePasswordRequest,
-  LoginRequest,
   LogoutResponse,
   RefreshResponse,
-  SignupInitRequest,
-  SignupCompleteRequest,
-  ResetPasswordRequest,
   LoginResponse,
   SignupResponse,
 } from '@ef-workspace/shared-utility';
+import {
+  LoginDto,
+  ResetPasswordDto,
+  SignupCompleteDto,
+  SignupInitDto,
+} from './dto/auth.dto';
+import { AuthOtpRedisService } from './auth-otp-redis.service';
 import { AuthSessionService } from './session.service';
 import {
+  assertAllowedSignupEmailDomain,
   getAccessTokenTtl,
   getLegacyRefreshCookieOptions,
   getRefreshCookieOptions,
@@ -59,41 +65,78 @@ export class AuthService extends BaseService {
     private jwtService: JwtService,
     private mailService: MailService,
     private configService: ConfigService,
-    private authSessionService: AuthSessionService
+    private authSessionService: AuthSessionService,
+    private authOtpRedisService: AuthOtpRedisService
   ) {
     super(database);
   }
 
-  async initiateSignup(payload: SignupInitRequest): Promise<SignupResponse> {
-    const { email } = payload;
-    const allowedDomains = [
-      'equitiesfirst.com',
-      'buysideresearch.net',
-      'bernailab.com',
-    ];
-    const domain = email.split('@')[1];
+  async initiateSignup(payload: SignupInitDto): Promise<SignupResponse> {
+    const { email, first_name, last_name } = payload;
+    assertAllowedSignupEmailDomain(email, this.configService);
 
-    if (!domain || !allowedDomains.includes(domain.toLowerCase())) {
-      throw new BadRequestException(
-        'Email domain not allowed. Access restricted to approved domains.'
-      );
-    }
-
-    // Check if user exists
-    const existingUser = await this.queryEngine.executeSql`
-      SELECT user_id FROM ingest_db.users WHERE email = ${email}
+    const existing = await this.queryEngine.executeSql`
+      SELECT user_id, email_verified
+      FROM ingest_db.users
+      WHERE LOWER(email) = ${email}
     `;
 
-    if (existingUser.rows.length > 0) {
+    const existingRow = existing.rows[0] as
+      | { user_id: number; email_verified: boolean }
+      | undefined;
+
+    if (existingRow?.email_verified === true) {
       throw new BadRequestException('User already exists');
     }
 
-    // Generate OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expires = Date.now() + 10 * 60 * 1000; // 10 mins
+    const otp = randomInt(100_000, 1_000_000).toString();
+    let createdPendingUserId: number | undefined;
 
-    // Store OTP with prefix to distinguish from password reset
-    AuthService.otpStore.set(`signup_${email}`, { otp, expires });
+    if (!existingRow) {
+      const placeholderPassword = await hashPasswordForStorage(
+        `SIGNUP_PENDING:${randomBytes(24).toString('base64url')}`,
+        this.logger
+      );
+
+      try {
+        const insert = await this.queryEngine.executeSql`
+          INSERT INTO ingest_db.users (
+            first_name,
+            last_name,
+            email,
+            password,
+            email_verified,
+            created_at
+          )
+          VALUES (
+            ${first_name},
+            ${last_name},
+            ${email},
+            ${placeholderPassword},
+            false,
+            NOW()
+          )
+          RETURNING user_id
+        `;
+        createdPendingUserId = (insert.rows[0] as { user_id: number }).user_id;
+      } catch (err) {
+        this.logger.error('Signup pending user insert failed', err);
+        throw new BadRequestException(
+          'Could not start signup. If you already started, try completing verification or use a different email.'
+        );
+      }
+    }
+
+    try {
+      await this.authOtpRedisService.setSignupOtp(email, otp);
+    } catch (err) {
+      if (createdPendingUserId != null) {
+        await this.queryEngine.executeSql`
+          DELETE FROM ingest_db.users WHERE user_id = ${createdPendingUserId}
+        `;
+      }
+      throw err;
+    }
 
     try {
       await this.mailService.sendUserEmail(
@@ -101,8 +144,14 @@ export class AuthService extends BaseService {
         'Account Verification OTP',
         `Your OTP for account creation is: ${otp}`
       );
-    } catch (error) {
-      AuthService.otpStore.delete(`signup_${email}`);
+    } catch (err) {
+      this.logger.error('Signup OTP email send failed', err);
+      await this.authOtpRedisService.deleteSignupOtp(email);
+      if (createdPendingUserId != null) {
+        await this.queryEngine.executeSql`
+          DELETE FROM ingest_db.users WHERE user_id = ${createdPendingUserId}
+        `;
+      }
       throw new BadRequestException(
         'Failed to send OTP email. Please try again.'
       );
@@ -114,82 +163,78 @@ export class AuthService extends BaseService {
     };
   }
 
-  async completeSignup(
-    payload: SignupCompleteRequest
-  ): Promise<SignupResponse> {
-    const { email, password, first_name, last_name, otp } = payload;
+  async completeSignup(payload: SignupCompleteDto): Promise<SignupResponse> {
+    const { email, password, otp } = payload;
 
-    // Verify OTP
-    const stored = AuthService.otpStore.get(`signup_${email}`);
-    if (!stored || stored.otp !== otp) {
-      throw new BadRequestException('Invalid OTP');
-    }
-
-    if (Date.now() > stored.expires) {
-      AuthService.otpStore.delete(`signup_${email}`);
-      throw new BadRequestException('OTP expired');
-    }
-
-    // Double check user existence to be safe
-    const existingUser = await this.queryEngine.executeSql`
-      SELECT user_id FROM ingest_db.users WHERE email = ${email}
+    const pending = await this.queryEngine.executeSql`
+      SELECT user_id
+      FROM ingest_db.users
+      WHERE LOWER(email) = ${email} AND email_verified = false
     `;
 
-    if (existingUser.rows.length > 0) {
-      throw new BadRequestException('User already exists');
+    if (pending.rows.length === 0) {
+      throw new BadRequestException(
+        'No pending signup for this email, or the account is already verified.'
+      );
     }
 
-    const hashedPassword = await bcrypt.hash(password || '', 10);
+    const otpOk = await this.authOtpRedisService.consumeSignupOtp(email, otp);
+    if (!otpOk) {
+      throw new BadRequestException('Invalid or expired OTP');
+    }
 
-    const result = await this.queryEngine.executeSql`
-      INSERT INTO ingest_db.users (first_name, last_name, email, password, created_at)
-      VALUES (${first_name}, ${last_name}, ${email}, ${hashedPassword}, NOW())
-      RETURNING user_id, email
+    const userId = (pending.rows[0] as { user_id: number }).user_id;
+
+    const hashedPassword = await hashPasswordForStorage(
+      password,
+      this.logger
+    );
+
+    await this.queryEngine.executeSql`
+      UPDATE ingest_db.users
+      SET password = ${hashedPassword}, email_verified = true
+      WHERE user_id = ${userId} AND email_verified = false
     `;
 
-    // Clear OTP after successful creation
-    AuthService.otpStore.delete(`signup_${email}`);
-
-    const newUser = result.rows[0] as any;
     return {
       success: true,
       message: 'User created successfully',
-      user: { user_id: newUser.user_id, email: newUser.email },
     };
   }
 
   async login(
-    payload: LoginRequest,
+    payload: LoginDto,
     metadata: SessionRequestMetadata
   ): Promise<{ loginResponse: LoginResponse; refreshToken: string }> {
     const { email, password } = payload;
 
     const result = await this.queryEngine.executeSql`
-      SELECT * FROM ingest_db.users WHERE email = ${email}
+      SELECT * FROM ingest_db.users
+      WHERE LOWER(email) = ${email} AND email_verified = true
     `;
 
     const user = result.rows[0] as AuthenticatedUser & { password: string };
 
     if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new BadRequestException('User does not exist');
     }
 
-    const isMatch = await bcrypt.compare(password || '', user.password);
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       throw new UnauthorizedException('Invalid credentials');
     }
-    
+
     this.logger.log('Creating session for user', user.user_id);
 
     let refreshToken: string;
 
     try {
-      const result = await this.authSessionService.createSession({
+      const sessionResult = await this.authSessionService.createSession({
         userId: user.user_id,
         ip: metadata.ip,
         userAgent: metadata.userAgent,
       });
-      refreshToken = result.refreshToken;
+      refreshToken = sessionResult.refreshToken;
     } catch (error) {
       this.logger.error('Error creating session for user', user.user_id, error);
       throw new InternalServerErrorException(`Error creating session for user ${error}`);
@@ -274,10 +319,14 @@ export class AuthService extends BaseService {
       throw new UnauthorizedException('Invalid current password');
     }
 
-    // Hash new password
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    let hashedPassword: string;
+    try {
+      hashedPassword = await bcrypt.hash(newPassword, 10);
+    } catch (err) {
+      this.logger.error('Change password hash failed', err);
+      throw new InternalServerErrorException('Unable to update password');
+    }
 
-    // Update password
     await this.queryEngine.executeSql`
         UPDATE ingest_db.users 
         SET password = ${hashedPassword} 
@@ -287,28 +336,26 @@ export class AuthService extends BaseService {
     return { success: true, message: 'Password updated successfully' };
   }
 
-  // Temporary OTP store (In production, use Redis or DB table)
-  private static otpStore: Map<string, { otp: string; expires: number }> =
-    new Map();
-
   async forgotPassword(email: string) {
-    // Verify user exists
+    const normalized = email.trim().toLowerCase();
+
     const result = await this.queryEngine.executeSql`
-      SELECT email FROM ingest_db.users WHERE email = ${email}
+      SELECT email
+      FROM ingest_db.users
+      WHERE LOWER(email) = ${normalized} AND email_verified = true
     `;
 
     if (result.rows.length === 0) {
-      // Don't reveal user existence
       return { success: true, message: 'If email exists, OTP sent' };
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expires = Date.now() + 10 * 60 * 1000; // 10 mins
+    const rowEmail = (result.rows[0] as { email: string }).email;
+    const otp = randomInt(100_000, 1_000_000).toString();
 
-    AuthService.otpStore.set(email, { otp, expires });
+    await this.authOtpRedisService.setPasswordResetOtp(normalized, otp);
 
-    await this.mailService.sendUserEmail(
-      email,
+    this.mailService.queueUserEmail(
+      rowEmail,
       'Password Reset OTP',
       `Your OTP for password reset is: ${otp}`
     );
@@ -316,29 +363,36 @@ export class AuthService extends BaseService {
     return { success: true, message: 'OTP sent to email' };
   }
 
-  async resetPassword(payload: ResetPasswordRequest) {
+  async resetPassword(payload: ResetPasswordDto) {
     const { email, otp, newPassword } = payload;
 
-    const stored = AuthService.otpStore.get(email);
-    if (!stored || stored.otp !== otp) {
-      throw new BadRequestException('Invalid OTP');
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const otpOk = await this.authOtpRedisService.consumePasswordResetOtp(
+      normalizedEmail,
+      otp
+    );
+    if (!otpOk) {
+      throw new BadRequestException('Invalid or expired OTP');
     }
 
-    if (Date.now() > stored.expires) {
-      AuthService.otpStore.delete(email);
-      throw new BadRequestException('OTP expired');
-    }
+    const hashedPassword = await hashPasswordForStorage(
+      newPassword,
+      this.logger
+    );
 
-    // Update Password
-    const hashedPassword = await bcrypt.hash(newPassword || '', 10);
-
-    await this.queryEngine.executeSql`
-      UPDATE ingest_db.users 
-      SET password = ${hashedPassword} 
-      WHERE email = ${email}
+    const updated = await this.queryEngine.executeSql`
+      UPDATE ingest_db.users
+      SET password = ${hashedPassword}
+      WHERE LOWER(email) = ${normalizedEmail} AND email_verified = true
+      RETURNING user_id
     `;
 
-    AuthService.otpStore.delete(email);
+    if (updated.rows.length === 0) {
+      throw new BadRequestException(
+        'Could not update password. Request a new reset code.'
+      );
+    }
 
     return { success: true, message: 'Password reset successfully' };
   }

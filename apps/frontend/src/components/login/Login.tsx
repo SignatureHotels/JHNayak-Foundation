@@ -116,7 +116,7 @@ const Login = () => {
     }
 
     signupCompleteMutation.mutate(
-      { email, otp, password, first_name: firstName, last_name: lastName },
+      { email, otp, password },
       {
         onSuccess: () => {
           alert('Account created successfully! Please sign in.');
@@ -158,11 +158,17 @@ const Login = () => {
       setErrorMsg('Please enter OTP and new password');
       return;
     }
+    if (password.length < 8) {
+      setErrorMsg('Password must be at least 8 characters');
+      return;
+    }
     resetPasswordMutation.mutate(
       { email, otp, newPassword: password },
       {
         onSuccess: () => {
           alert('Password reset successfully!');
+          setOtp('');
+          setPassword('');
           setMode('signin');
         },
         onError: (err: unknown) => {

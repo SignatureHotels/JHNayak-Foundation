@@ -16,6 +16,8 @@ export type ExtendedChatMessage = ChatMessage & {
     steps?: string[];
 };
 
+const HISTORY_REFETCH_RETRY_DELAYS_MS = [1000, 2500, 5000, 9000];
+
 // Helper to detect if a chunk is a 'thinking step' vs actual content
 const isProbablyAStep = (token: string) => {
     if (!token) return false;
@@ -36,7 +38,7 @@ const cleanFinalAnswer = (text: string) => {
     // Regex to match lines starting with step emojis or common step phrases
     const stepRegex = /^[🎯🌐🔧💾🗓️🛠️⚙️🔗🚀✅🔍📝📊📉📈📋📂📡].*?(\n|$)/gm;
     const keywordRegex = /^(Analyzing|Understanding|Searching|Found|Starting|Question scope|Determining the best way|Identifying relevant information|Retrieved|Executing database queries).*?(\n|$)/gm;
-    
+
     return text.replace(stepRegex, '').replace(keywordRegex, '').trim();
 };
 
@@ -114,6 +116,7 @@ export const useResearchCopilotChat = (
             setMessages((prev) => [...prev, assistantMsg]);
 
             let finalData: any = {};
+            let streamedSessionId: string | undefined;
 
             // Get base URL from apiClient or env
             const baseURL = apiClient.defaults.baseURL || '/api/v1';
@@ -136,6 +139,14 @@ export const useResearchCopilotChat = (
                     ...(mode === 'stock' ? { stock_id: stockId } : {})
                 },
                 (event: any) => { // Using 'event' instead of 'chunk' to match backend semantics
+                    const eventSessionId =
+                        event?.session_id ||
+                        event?.data?.session_id ||
+                        event?.payload?.session_id;
+                    if (eventSessionId) {
+                        streamedSessionId = String(eventSessionId);
+                        finalData.session_id = String(eventSessionId);
+                    }
 
                     // 1. Handle Status Updates (step_complete, etc.)
                     const statusText =
@@ -184,6 +195,7 @@ export const useResearchCopilotChat = (
                         event.type === 'final'
                     ) {
                         const finalPayload = event.data || event.payload || event;
+                        const finalSessionId = finalPayload?.session_id || streamedSessionId;
                         const finalAnswer = finalPayload.final_answer || finalPayload.answer;
 
                         setMessages((prev) =>
@@ -212,6 +224,9 @@ export const useResearchCopilotChat = (
 
                                     // Update finalData for onSuccess
                                     finalData = { ...finalData, ...finalPayload, answer: finalAnswer };
+                                    if (finalSessionId) {
+                                        finalData.session_id = String(finalSessionId);
+                                    }
 
                                     return updatedMsg;
                                 }
@@ -225,7 +240,7 @@ export const useResearchCopilotChat = (
                     if (event.answer && !isStepChunk && event.event_type !== 'final' && event.data_type !== 'answer_creation_complete') {
                         const chunkContent = event.answer;
                         const cleanedChunk = cleanFinalAnswer(chunkContent);
-                        
+
                         // If the chunk contained a step that was stripped, handle the leftover
                         if (!cleanedChunk && chunkContent.trim()) {
                             // If it was purely a step, add it to steps
@@ -257,8 +272,7 @@ export const useResearchCopilotChat = (
                         );
                     }
 
-                    // Capture session ID if present in any chunk
-                    if (event.session_id) finalData.session_id = event.session_id;
+                    // session_id capture handled above (top-level, data, payload)
                 }
             );
 
@@ -278,13 +292,18 @@ export const useResearchCopilotChat = (
             }));
 
             // Sync session ID
-            if (data.session_id && !sessionId) {
+            if (data.session_id && data.session_id !== sessionId) {
                 setSessionId(data.session_id);
             }
 
             // Trigger history refetch after stream completion
             if (refetchHistory) {
-                refetchHistory();
+                refetchHistory(); // First one immediate
+                HISTORY_REFETCH_RETRY_DELAYS_MS.forEach((delayMs) => {
+                    setTimeout(() => {
+                        refetchHistory(); // Retry for delayed heading/metadata persistence
+                    }, delayMs);
+                });
             }
         },
         onError: (error) => {

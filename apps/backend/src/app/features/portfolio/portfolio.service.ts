@@ -227,9 +227,6 @@ export class PortfolioService extends BaseService {
   // }
 
   async getUserPortfolios(userId: number): Promise<any[]> {
-    // Temporarily disabled to stabilize startup
-    // await this.ensureUserHasDefaultPortfolio(userId);
-
     const portfolios = await this.queryEngine.executeSql<any>`
       SELECT portfolio_id, portfolio_name, owner_id, user_id, created_at 
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
@@ -3166,49 +3163,35 @@ export class PortfolioService extends BaseService {
 
   async deleteUserPortfolios(userId: number, tx?: any): Promise<void> {
     const executor = tx || this.database;
-    try {
-      // 1. Get user email to match against owner_id
-      // We use queryEngine as it's already available in this service
-      const userResult = await this.queryEngine.executeSql`
-        SELECT email FROM ingest_db.users WHERE user_id = ${userId}
-      `;
 
-      if (userResult.rows.length === 0) return;
-      const userEmail = (userResult.rows[0] as any).email;
+    const userResult = await this.queryEngine.executeSql`
+      SELECT email FROM ingest_db.users WHERE user_id = ${userId}
+    `;
 
-      // 2. Get all portfolio IDs for this specific user
-      const portfoliosResult = await executor.execute(sql`
-        SELECT portfolio_id 
-        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-        WHERE owner_id = ${userEmail}
+    if (userResult.rows.length === 0) return;
+    const userEmail = (userResult.rows[0] as any).email;
+
+    const portfoliosResult = await executor.execute(sql`
+      SELECT portfolio_id
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+      WHERE owner_id = ${userEmail}
+    `);
+
+    const portfolioIds = portfoliosResult.rows.map(
+      (r: any) => r.portfolio_id
+    );
+
+    for (const id of portfolioIds) {
+      await executor.execute(sql`
+        DELETE FROM ${sql.raw(
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+      )}
+        WHERE portfolio_id = ${id}
       `);
-
-      const portfolioIds = portfoliosResult.rows.map(
-        (r: any) => r.portfolio_id
-      );
-
-      // 3. Delete each portfolio (and its stocks)
-      for (const id of portfolioIds) {
-        // Delete stocks first (using the provided transaction or database)
-        await executor.execute(sql`
-          DELETE FROM ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-        )}
-          WHERE portfolio_id = ${id}
-        `);
-        // Delete portfolio
-        await executor.execute(sql`
-          DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-          WHERE portfolio_id = ${id}
-        `);
-      }
-    } catch (error: any) {
-      this.logger.error(
-        `Error deleting portfolios for user ${userId}: ${error.message}`
-      );
-      throw new InternalServerErrorException(
-        'Failed to cleanup user portfolios'
-      );
+      await executor.execute(sql`
+        DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+        WHERE portfolio_id = ${id}
+      `);
     }
   }
 
@@ -3360,12 +3343,6 @@ export class PortfolioService extends BaseService {
     };
 
     return { existing, missing };
-  }
-
-  async ensureUserHasDefaultPortfolio(userId: number, tx?: any): Promise<void> {
-    // Transitioned to single shared portfolio (ID 4).
-    // Cloning is no longer required as getUserPortfolios now includes the shared default.
-    return;
   }
 
   private async getPortfolioOwnerId(portfolioId: number): Promise<number> {
