@@ -19,6 +19,7 @@ interface AIChatBotProps {
 }
 
 const SESSION_PAGE_SIZE = 20;
+const HISTORY_REFETCH_RETRY_DELAYS_MS = [1000, 2500, 5000, 9000];
 
 const extractCausalityFromText = (text: string) => {
   // Regex to match "Need Analysis: True" anywhere in the text, handling markdown/whitespace/newlines
@@ -35,6 +36,27 @@ const extractCausalityFromText = (text: string) => {
     };
   }
   return { cleanText: text, causality: null };
+};
+
+// Merge streamed text safely when backend may emit cumulative/repeated chunks.
+const mergeStreamingContent = (existingContent: string, incomingChunk: string) => {
+  const existing = existingContent || '';
+  const incoming = incomingChunk || '';
+
+  if (!incoming) return existing;
+  if (!existing) return incoming;
+  if (incoming === existing) return existing;
+  if (incoming.startsWith(existing)) return incoming;
+  if (existing.startsWith(incoming)) return existing;
+
+  const maxOverlap = Math.min(existing.length, incoming.length);
+  for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {
+    if (existing.endsWith(incoming.slice(0, overlap))) {
+      return existing + incoming.slice(overlap);
+    }
+  }
+
+  return existing + incoming;
 };
 
 const AIChartBot = ({ stockId }: AIChatBotProps) => {
@@ -75,6 +97,27 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
     user?.email || undefined,
     'chatroom'
   );
+
+  const isActiveSessionPersisted = useMemo(() => {
+    if (!activeSessionId) return false;
+    const historyData = chatHistory?.data || [];
+    return historyData.some((item) => item.session_id === activeSessionId);
+  }, [chatHistory, activeSessionId]);
+
+  // Keep refetching history briefly until the active session is persisted and appears in sidebar.
+  useEffect(() => {
+    if (!activeSessionId || isLoading || isActiveSessionPersisted) return;
+
+    let attempts = 0;
+    const maxAttempts = 8;
+    const interval = setInterval(() => {
+      attempts += 1;
+      refetchHistory?.();
+      if (attempts >= maxAttempts) clearInterval(interval);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [activeSessionId, isLoading, isActiveSessionPersisted, refetchHistory]);
 
   // Helper to parse history items into messages
   const parseHistoryItems = (items: ChatroomAiChatInteractions[]) => {
@@ -254,7 +297,15 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
       // 2. OR we are explicitly switching sessions (so we trust the DB state, even if empty)
       // This prevents the "New Chat" glitch where stale empty DB data wipes out the live chat state.
       if (parsed.length > 0 || isSwitchingSession) {
-        setMessages(parsed);
+        setMessages((prev) => {
+          // Prevent stale DB snapshots from wiping newer in-memory messages.
+          // This commonly happens right after sending a follow-up question when
+          // the latest exchange is visible in UI but not persisted yet.
+          if (!isSwitchingSession && parsed.length < prev.length) {
+            return prev;
+          }
+          return parsed;
+        });
       }
 
       setIsSwitchingSession(false);
@@ -264,19 +315,21 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
 
   const uniqueSessions = useMemo(() => {
     const historyData = chatHistory?.data || [];
-    if (historyData.length === 0) return [];
+    const hasDbHistory = historyData.length > 0;
 
     // Group by session ID
     const sessions = new Map<string, any[]>();
 
-    historyData.forEach(item => {
-      if (item.session_id) {
-        if (!sessions.has(item.session_id)) {
-          sessions.set(item.session_id, []);
+    if (hasDbHistory) {
+      historyData.forEach(item => {
+        if (item.session_id) {
+          if (!sessions.has(item.session_id)) {
+            sessions.set(item.session_id, []);
+          }
+          sessions.get(item.session_id)?.push(item);
         }
-        sessions.get(item.session_id)?.push(item);
-      }
-    });
+      });
+    }
 
     // Create unique session items
     const sessionItems: ChatroomAiChatInteractions[] = [];
@@ -323,8 +376,12 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
       sessionItems.push(displayItem);
     });
 
-    // Sort by latest message time
-    return sessionItems.sort((a, b) => getSafeDate(b.message_time).getTime() - getSafeDate(a.message_time).getTime());
+    // Sort by latest message time (DB + optimistic)
+    const sorted = sessionItems.sort(
+      (a, b) => getSafeDate(b.message_time).getTime() - getSafeDate(a.message_time).getTime()
+    );
+
+    return sorted;
   }, [chatHistory]);
 
   const handleSend = async (message: string) => {
@@ -433,19 +490,20 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
             causalityText = extracted.causality;
           }
 
-          const finalAiMessage: ChatMessage = {
-            id: tempAiMsgId,
-            text: answerText,
-            sender: 'ai',
-            timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
-            causality_analysis: causalityText,
-            chat_data_filename: finalData.chat_data_filename || finalData.final_answer_file,
-            relatedComments: finalData.relevant_messages,
-            isCustomLoading: false // Stop loading
-          };
-
-          // Update the specific message in place
-          setMessages((prev) => prev.map(m => m.id === tempAiMsgId ? finalAiMessage : m));
+          // Update the specific message in place (dedupe-safe for cumulative/repeated final payloads)
+          setMessages((prev) => prev.map((m) => {
+            if (m.id !== tempAiMsgId) return m;
+            return {
+              ...m,
+              text: mergeStreamingContent(String(m.text || ''), String(answerText || '')),
+              sender: 'ai',
+              timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+              causality_analysis: causalityText,
+              chat_data_filename: finalData.chat_data_filename || finalData.final_answer_file,
+              relatedComments: finalData.relevant_messages,
+              isCustomLoading: false // Stop loading
+            } as ChatMessage;
+          }));
 
           if (finalSessionId && finalSessionId !== activeSessionId) {
             setActiveSessionId(String(finalSessionId));
@@ -456,13 +514,16 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
         }
       }
 
-      // Refresh history immediately, then once more after a delay for eventual consistency.
+      // Refresh immediately, then retry a few times because heading metadata
+      // can be persisted after the interaction row appears.
       if (refetchSession) refetchSession();
       if (refetchHistory) refetchHistory();
-      setTimeout(() => {
-        if (refetchSession) refetchSession();
-        if (refetchHistory) refetchHistory();
-      }, 1500);
+      HISTORY_REFETCH_RETRY_DELAYS_MS.forEach((delayMs) => {
+        setTimeout(() => {
+          if (refetchSession) refetchSession();
+          if (refetchHistory) refetchHistory();
+        }, delayMs);
+      });
 
     } catch (error) {
       console.error('Streaming error', error);

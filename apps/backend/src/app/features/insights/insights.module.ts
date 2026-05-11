@@ -9,5 +9,5 @@ import { QueryEngine } from '../../common/query-engine';
   providers: [InsightsService, QueryEngine],
   controllers: [InsightsController],
 })
-export class InsightsModule {}
+export class InsightsModule { }
 

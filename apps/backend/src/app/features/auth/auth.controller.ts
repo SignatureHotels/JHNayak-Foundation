@@ -51,6 +51,12 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response
   ) {
+    // Remove any legacy path-scoped cookie from earlier deployments.
+    res.clearCookie(
+      'refresh_token',
+      this.authService.getLegacyRefreshCookieOptions()
+    );
+
     const loginResult = await this.authService.login(
       body,
       this.getRequestMetadata(req)
@@ -81,6 +87,12 @@ export class AuthController {
       this.getRequestMetadata(req)
     );
 
+    // Remove any legacy path-scoped cookie from earlier deployments.
+    res.clearCookie(
+      'refresh_token',
+      this.authService.getLegacyRefreshCookieOptions()
+    );
+
     res.cookie(
       'refresh_token',
       refreshResult.refreshToken,
@@ -98,6 +110,10 @@ export class AuthController {
   ) {
     const refreshToken = this.getRefreshTokenFromRequest(req);
     res.clearCookie('refresh_token', this.authService.getRefreshCookieOptions());
+    res.clearCookie(
+      'refresh_token',
+      this.authService.getLegacyRefreshCookieOptions()
+    );
 
     if (!refreshToken) {
       return { success: true, message: 'Logged out successfully' };
@@ -114,6 +130,10 @@ export class AuthController {
   ) {
     const decoded = this.requireBearerToken(authHeader);
     res.clearCookie('refresh_token', this.authService.getRefreshCookieOptions());
+    res.clearCookie(
+      'refresh_token',
+      this.authService.getLegacyRefreshCookieOptions()
+    );
     return this.authService.logoutAll(decoded.sub);
   }
 

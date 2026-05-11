@@ -58,7 +58,6 @@ import {
 import {
   shouldPollIntradayForPortfolioGrid,
   INTRADAY_GRID_REFETCH_MS,
-  INTRADAY_GRID_STALE_TIME_MS,
 } from '../../utils/equityMarketSession';
 
 interface StocksGridProps {
@@ -140,6 +139,11 @@ const CompareStocksModal = lazy(
 
 /** Max tickers per batch for realtime / EOD insights (first visible rows only; not scroll-driven). */
 const GRID_VIEWPORT_MAX_REALTIME_SYMBOLS = 20;
+/** Throttle viewport-driven symbol re-subscription during scroll. */
+const GRID_VIEWPORT_SYMBOL_REFRESH_THROTTLE_MS = 250;
+
+/** Collapse rapid infinite-grid scope updates (e.g. country + userId settling) into one cache purge. */
+const INFINITE_SCOPE_REFRESH_DEBOUNCE_MS = 100;
 
 // Company cell renderer component using API types directly
 const CompanyCellRenderer = (
@@ -354,6 +358,23 @@ const StocksGrid = ({
     sentiments: [],
     marketCaps: [],
   });
+  const handleGridFiltersChange = useCallback((next: FilterOptions) => {
+    setFilters((prev) => {
+      const sameSectors =
+        prev.sectors.length === next.sectors.length &&
+        prev.sectors.every((v, i) => v === next.sectors[i]);
+      const sameSentiments =
+        prev.sentiments.length === next.sentiments.length &&
+        prev.sentiments.every((v, i) => v === next.sentiments[i]);
+      const sameMarketCaps =
+        prev.marketCaps.length === next.marketCaps.length &&
+        prev.marketCaps.every((v, i) => v === next.marketCaps[i]);
+      if (sameSectors && sameSentiments && sameMarketCaps) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
   const [scopeAvailableSectors, setScopeAvailableSectors] = useState<string[]>([]);
   const filtersKey = useMemo(
     () =>
@@ -442,6 +463,32 @@ const StocksGrid = ({
   /** Bumped to force a new infinite datasource instance so AG Grid refetches (e.g. after priority sort change). */
   const [infiniteDsEpoch, setInfiniteDsEpoch] = useState(0);
 
+  /** Single key for infinite-grid reloads: avoids redundant purge+refetch when many deps settle at once. */
+  const infiniteReloadScopeKey = useMemo(
+    () =>
+      [
+        viewMode,
+        activePortfolioId ?? '',
+        selectedCountry ?? '',
+        activeTab,
+        filtersKey,
+        activeSort.sortBy ?? '',
+        activeSort.sortOrder ?? '',
+        profile?.user_id ?? '',
+      ].join('|'),
+    [
+      viewMode,
+      activePortfolioId,
+      selectedCountry,
+      activeTab,
+      filtersKey,
+      activeSort.sortBy,
+      activeSort.sortOrder,
+      profile?.user_id,
+    ]
+  );
+
+  const prevInfiniteReloadScopeKeyRef = useRef<string | null>(null);
   /** Latest portfolio/country/tab; used to discard stale async fetches after navigation. */
   const dataGridScopeRef = useRef('');
 
@@ -593,6 +640,7 @@ const StocksGrid = ({
   }, [baseStocksData, filters, activeTab, viewMode, globalWatchlistData]);
 
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
+  const viewportSymbolRefreshTimerRef = useRef<number | null>(null);
 
   const updatePriceSymbolsFromRows = useCallback(
     (rows: PortfolioStocksDetails[]) => {
@@ -617,7 +665,15 @@ const StocksGrid = ({
     const api = gridRef.current?.api;
     if (!api) return;
     const tickers: string[] = [];
-    for (let i = 0; i < GRID_VIEWPORT_MAX_REALTIME_SYMBOLS; i++) {
+    const firstDisplayed = Math.max(0, api.getFirstDisplayedRowIndex?.() ?? 0);
+    const lastDisplayedRaw = api.getLastDisplayedRowIndex?.() ?? firstDisplayed;
+    const lastDisplayed = Math.max(firstDisplayed, lastDisplayedRaw);
+    const endIndex = Math.min(
+      lastDisplayed,
+      firstDisplayed + GRID_VIEWPORT_MAX_REALTIME_SYMBOLS - 1
+    );
+
+    for (let i = firstDisplayed; i <= endIndex; i++) {
       const node = api.getDisplayedRowAtIndex(i);
       const row = node?.data as PortfolioStocksDetails | undefined;
       const t = (row?.ticker || row?.canonical_ticker || '').trim();
@@ -629,6 +685,24 @@ const StocksGrid = ({
       return nextKey === prevKey ? prev : tickers;
     });
   }, [propData, stocksData, updatePriceSymbolsFromRows]);
+
+  const scheduleViewportSymbolRefresh = useCallback(() => {
+    if (propData) return;
+    if (viewportSymbolRefreshTimerRef.current != null) return;
+    viewportSymbolRefreshTimerRef.current = window.setTimeout(() => {
+      viewportSymbolRefreshTimerRef.current = null;
+      refreshPriceSubscriptionSymbols();
+    }, GRID_VIEWPORT_SYMBOL_REFRESH_THROTTLE_MS);
+  }, [propData, refreshPriceSubscriptionSymbols]);
+
+  useEffect(() => {
+    return () => {
+      if (viewportSymbolRefreshTimerRef.current != null) {
+        window.clearTimeout(viewportSymbolRefreshTimerRef.current);
+        viewportSymbolRefreshTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (propData) {
@@ -686,15 +760,13 @@ const StocksGrid = ({
     {
       refetchInterval: pollIntraday ? INTRADAY_GRID_REFETCH_MS : false,
       refetchIntervalInBackground: false,
-      staleTime: pollIntraday ? INTRADAY_GRID_STALE_TIME_MS : 90_000,
     }
   );
 
   const { data: eodBySymbol = {} } = useHistoricalPriceEod(
     fmpSymbols,
     7,
-    fmpSymbols.length > 0,
-    { staleTime: pollIntraday ? 15 * 60_000 : 60 * 60_000 }
+    fmpSymbols.length > 0
   );
 
   const gridLiveDayPctByTicker = useMemo(() => {
@@ -754,7 +826,10 @@ const StocksGrid = ({
     const api = gridRef.current?.api;
     if (!api) return;
     try {
-      api.refreshCells({ columns: ['day_price_change_pct'], force: true });
+      api.refreshCells({
+        columns: ['day_price_change_pct', 'last_price_usd', 'position_value_local'],
+        force: true,
+      });
     } catch {
       /* grid not ready */
     }
@@ -954,10 +1029,12 @@ const StocksGrid = ({
           const block = await loadBlock(offset);
 
           if (block) {
+            const rowsForGrid = block.rows;
+
             if (filters.sectors.length === 0 && filters.sentiments.length === 0) {
               setScopeAvailableSectors((prev) => {
                 const merged = new Set(prev);
-                for (const row of block.rows) {
+                for (const row of rowsForGrid) {
                   const sector = (row?.sector || '').trim();
                   if (sector) merged.add(sector);
                 }
@@ -965,12 +1042,12 @@ const StocksGrid = ({
               });
             }
             params.successCallback(
-              block.rows,
+              rowsForGrid,
               block.hasNextPage ? -1 : block.total
             );
-            markFirstPageSettled(block.rows.length);
+            markFirstPageSettled(rowsForGrid.length);
             if (startRow === 0) {
-              updatePriceSymbolsFromRows(block.rows);
+              updatePriceSymbolsFromRows(rowsForGrid);
             }
             if (gridRef.current?.api) {
               gridRef.current.api.hideOverlay();
@@ -1025,10 +1102,9 @@ const StocksGrid = ({
       scrollGridToTop();
       return;
     }
-    const api = gridRef.current?.api;
-    if (api) {
-      api.refreshInfiniteCache();
-    }
+    // Single reload path: bump datasource identity once.
+    // Avoid combining this with explicit API cache refresh calls, which can duplicate
+    // block-0 requests and create request bursts on initial render/scope changes.
     setInfiniteDsEpoch((n) => n + 1);
     scrollGridToTop();
   }, [propData, scrollGridToTop]);
@@ -1042,21 +1118,22 @@ const StocksGrid = ({
     }
   }, [selectedCountry, activePortfolioId, viewMode, propData]);
 
-  // Reset infinite grid when filters, tab or data source changes
+  /** Reset infinite grid when scope changes. Skip first run (AG Grid already loads block 0; immediate refresh duplicated offset=0). Debounce rapid scope churn (profile/country settling). */
   useEffect(() => {
     if (propData) return;
-    refreshGridData();
-  }, [
-    selectedCountry,
-    activePortfolioId,
-    viewMode,
-    filters,
-    activeTab,
-    activeSort.sortBy,
-    activeSort.sortOrder,
-    propData,
-    refreshGridData,
-  ]);
+    const next = infiniteReloadScopeKey;
+    const prev = prevInfiniteReloadScopeKeyRef.current;
+    if (prev === null) {
+      prevInfiniteReloadScopeKeyRef.current = next;
+      return;
+    }
+    if (prev === next) return;
+    prevInfiniteReloadScopeKeyRef.current = next;
+    const t = window.setTimeout(() => {
+      refreshGridData();
+    }, INFINITE_SCOPE_REFRESH_DEBOUNCE_MS);
+    return () => window.clearTimeout(t);
+  }, [propData, infiniteReloadScopeKey, refreshGridData]);
 
   const handleSortChanged = useCallback(() => {
     const api = gridRef.current?.api;
@@ -1087,6 +1164,9 @@ const StocksGrid = ({
     if (!gridRefreshToken) return;
     refreshGridData();
   }, [gridRefreshToken, propData, refreshGridData]);
+
+  // Intentionally avoid automatic cache-driven reload loops for live updates.
+  // Grid reloads happen only from explicit user actions/scope changes.
 
   return (
     <CardLayout variant="grey" sx={styles.cardLayout}>
@@ -1166,7 +1246,7 @@ const StocksGrid = ({
             Add Stocks
           </Button>
           <FilterStocks
-            onFilterChange={setFilters}
+            onFilterChange={handleGridFiltersChange}
             availableSectors={availableSectors}
             scopeKey={filterScopeKey}
           />
@@ -1259,6 +1339,9 @@ const StocksGrid = ({
           }}
           onSelectionChanged={onSelectionChanged}
           onSortChanged={handleSortChanged}
+          onBodyScroll={scheduleViewportSymbolRefresh as any}
+          onModelUpdated={scheduleViewportSymbolRefresh as any}
+          onFirstDataRendered={scheduleViewportSymbolRefresh as any}
           context={{
             onUpdateAction: handleUpdateStockAction,
             onDeleteStock: handleDeleteStock,
@@ -1268,6 +1351,8 @@ const StocksGrid = ({
             refreshGrid: refreshGridData,
             gridLiveDayPctByTicker,
             gridLiveLastPriceByTicker,
+            pollIntraday,
+            activeSortBy: activeSort.sortBy,
           }}
         />
       </Box>

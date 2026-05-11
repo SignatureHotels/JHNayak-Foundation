@@ -16,6 +16,8 @@ export type ExtendedChatMessage = ChatMessage & {
     steps?: string[];
 };
 
+const HISTORY_REFETCH_RETRY_DELAYS_MS = [1000, 2500, 5000, 9000];
+
 // Helper to detect if a chunk is a 'thinking step' vs actual content
 const isProbablyAStep = (token: string) => {
     if (!token) return false;
@@ -36,8 +38,37 @@ const cleanFinalAnswer = (text: string) => {
     // Regex to match lines starting with step emojis or common step phrases
     const stepRegex = /^[🎯🌐🔧💾🗓️🛠️⚙️🔗🚀✅🔍📝📊📉📈📋📂📡].*?(\n|$)/gm;
     const keywordRegex = /^(Analyzing|Understanding|Searching|Found|Starting|Question scope|Determining the best way|Identifying relevant information|Retrieved|Executing database queries).*?(\n|$)/gm;
-    
+
     return text.replace(stepRegex, '').replace(keywordRegex, '').trim();
+};
+
+// Merge streamed content safely when backend may send cumulative chunks.
+const mergeStreamingContent = (existingContent: string, incomingChunk: string) => {
+    const existing = existingContent || '';
+    const incoming = incomingChunk || '';
+
+    if (!incoming) return existing;
+    if (!existing) return incoming;
+
+    // Duplicate/no-op chunk
+    if (incoming === existing) return existing;
+
+    // Cumulative stream mode: backend sends "full text so far"
+    if (incoming.startsWith(existing)) return incoming;
+
+    // Out-of-order shorter cumulative chunk; keep richer content
+    if (existing.startsWith(incoming)) return existing;
+
+    // Delta stream mode with overlap between suffix(existing) and prefix(incoming)
+    const maxOverlap = Math.min(existing.length, incoming.length);
+    for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {
+        if (existing.endsWith(incoming.slice(0, overlap))) {
+            return existing + incoming.slice(overlap);
+        }
+    }
+
+    // Fallback to append for non-overlapping chunks
+    return existing + incoming;
 };
 
 export const useResearchCopilotChat = (
@@ -209,7 +240,7 @@ export const useResearchCopilotChat = (
                     if (event.answer && !isStepChunk && event.event_type !== 'final' && event.data_type !== 'answer_creation_complete') {
                         const chunkContent = event.answer;
                         const cleanedChunk = cleanFinalAnswer(chunkContent);
-                        
+
                         // If the chunk contained a step that was stripped, handle the leftover
                         if (!cleanedChunk && chunkContent.trim()) {
                             // If it was purely a step, add it to steps
@@ -230,7 +261,7 @@ export const useResearchCopilotChat = (
                                 if (msg.id === assistantId) {
                                     return {
                                         ...msg,
-                                        content: msg.content + cleanedChunk,
+                                        content: mergeStreamingContent(String(msg.content || ''), cleanedChunk),
                                         // As soon as we get REAL content, stop blocking the main view
                                         isCustomLoading: false,
                                         loadingStatusText: undefined
@@ -241,7 +272,7 @@ export const useResearchCopilotChat = (
                         );
                     }
 
-                    // Capture session ID if present in any chunk (fallback already handled above)
+                    // session_id capture handled above (top-level, data, payload)
                 }
             );
 
@@ -265,12 +296,14 @@ export const useResearchCopilotChat = (
                 setSessionId(data.session_id);
             }
 
-            // TRIGGER REFETCH IMMEDIATELY for header sync
+            // Trigger history refetch after stream completion
             if (refetchHistory) {
                 refetchHistory(); // First one immediate
-                setTimeout(() => {
-                    refetchHistory(); // Secondary one for DB catch-up
-                }, 1000);
+                HISTORY_REFETCH_RETRY_DELAYS_MS.forEach((delayMs) => {
+                    setTimeout(() => {
+                        refetchHistory(); // Retry for delayed heading/metadata persistence
+                    }, delayMs);
+                });
             }
         },
         onError: (error) => {
