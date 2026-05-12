@@ -103,12 +103,18 @@ export class InsightsController {
   async getStockCausalityNewsFeed(
     @Param('stockId', ParseIntPipe) stockId: number,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
-  ): Promise<StockCausalityNewsFeed[]> {
+    @Query('offset') offset?: number,
+    @Query('tab') tab?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string
+  ): Promise<PaginatedResponse<StockCausalityNewsFeed>> {
     return this.insightsService.getStockCausalityNewsFeed(
       stockId,
       limit,
-      offset
+      offset,
+      tab,
+      startDate,
+      endDate
     );
   }
 

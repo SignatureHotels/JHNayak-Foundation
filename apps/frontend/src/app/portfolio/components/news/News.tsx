@@ -31,13 +31,13 @@ const News = ({
   const portfolioNewsQuery = usePortfolioNews(
     portfolioId,
     10,
-    isPortfolioView,
+    false,
     {
       sectors: stockFilters?.sectors,
       sentiments: stockFilters?.sentiments,
     }
   );
-  const userNewsQuery = useUserNews(activeCountry, 10, !isPortfolioView, {
+  const userNewsQuery = useUserNews(activeCountry, 10, false, {
     enabled: !isPortfolioView,
   }, {
     sectors: stockFilters?.sectors,

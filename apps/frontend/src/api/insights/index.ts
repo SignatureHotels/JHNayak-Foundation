@@ -85,16 +85,24 @@ export const insightsQueries = {
   }),
   stockCausalityNewsFeed: (
     stockId: number,
-    limit?: number,
-    offset?: number
+    options?: {
+      limit?: number;
+      offset?: number;
+      tab?: string;
+      startDate?: string;
+      endDate?: string;
+    }
   ) => ({
     queryKey: INSIGHTS_QUERY_KEYS.STOCK_CAUSALITY_NEWS_FEED(
       stockId,
-      limit,
-      offset
+      options?.limit,
+      options?.offset,
+      options?.tab,
+      options?.startDate,
+      options?.endDate
     ),
     queryFn: (apiClient: AxiosInstance) =>
-      getStockCausalityNewsFeed(apiClient, stockId, limit, offset),
+      getStockCausalityNewsFeed(apiClient, stockId, options),
   }),
   stockChartMetadata: (ticker: string) => ({
     queryKey: INSIGHTS_QUERY_KEYS.STOCK_CHART_METADATA(ticker),

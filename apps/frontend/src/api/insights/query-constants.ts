@@ -60,13 +60,19 @@ export const INSIGHTS_QUERY_KEYS = {
   STOCK_CAUSALITY_NEWS_FEED: (
     stockId: number,
     limit?: number,
-    offset?: number
+    offset?: number,
+    tab?: string,
+    startDate?: string,
+    endDate?: string
   ) => [
     'insights',
     'stock-causality-news-feed',
     stockId,
     limit ?? 'default',
     offset ?? 0,
+    tab ?? 'direct',
+    startDate ?? '',
+    endDate ?? '',
   ],
   STOCK_CHART_METADATA: (ticker: string) => [
     'insights',

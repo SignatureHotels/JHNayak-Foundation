@@ -1,6 +1,6 @@
 import Icon from '@mdi/react';
 import { CardLayout } from '../../../../components/card-layout';
-import { Box, Typography, IconButton } from '@mui/material';
+import { Box, Stack, Typography, IconButton } from '@mui/material';
 import {
   mdiMinus,
   mdiTrendingDown,
@@ -51,7 +51,12 @@ const NewsCard = ({ news }: NewsCardProps) => {
   const trend = mapSentimentToTrend(news.sentiment_label);
   const iconPath = getIconPath(trend);
   const iconColor = getIconColor(trend);
-  const dateString = news.published_date || news.created_at || '';
+  // API: published_date = COALESCE(published_at, fetched_at); created_at is ingest-oriented fallback
+  const rawDate =
+    (news.published_date && String(news.published_date).trim()) ||
+    (news.created_at && String(news.created_at).trim()) ||
+    '';
+  const formattedDate = formatShortDate(rawDate);
 
   const handleOpenLink = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -75,15 +80,30 @@ const NewsCard = ({ news }: NewsCardProps) => {
             <Icon path={iconPath} size={1} color={iconColor} />
           </Box>
           <Box sx={styles.textContainer}>
-            <Typography variant="body1" color="whiteText">
-              {news.headline || ''}
-            </Typography>
+            <Stack direction="row" sx={styles.headlineRow} alignItems="flex-start">
+              <Typography
+                variant="body1"
+                color="whiteText"
+                sx={styles.headlineText}
+              >
+                {news.headline || ''}
+              </Typography>
+              <Typography
+                variant="body2"
+                color="textSecondary"
+                sx={styles.headlineDate}
+              >
+                {formattedDate || '—'}
+              </Typography>
+            </Stack>
             <Typography
               variant="body2"
               color="whiteText"
               sx={styles.sourceText}
             >
-              {news.source || ''} - {news.canonical_ticker || news.stock_symbol || ''} - {formatShortDate(dateString)}
+              {[news.source, news.canonical_ticker || news.stock_symbol]
+                .filter(Boolean)
+                .join(' · ')}
             </Typography>
           </Box>
           {news.url && (

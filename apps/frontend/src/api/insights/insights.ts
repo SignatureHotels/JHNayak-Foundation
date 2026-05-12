@@ -132,19 +132,28 @@ export const getStocksEvents = async (
   return response.data;
 };
 
-/** `vw_stock_causality_news_feed` — 41 columns; optional pagination. */
+/** `vw_stock_causality_news_feed` — deduped, tab filters, pagination (`tab` default `direct`). */
 export const getStockCausalityNewsFeed = async (
   apiClient: AxiosInstance,
   stockId: number,
-  limit?: number,
-  offset?: number
-): Promise<StockCausalityNewsFeed[]> => {
-  const response = await apiClient.get<StockCausalityNewsFeed[]>(
+  options?: {
+    limit?: number;
+    offset?: number;
+    tab?: string;
+    startDate?: string;
+    endDate?: string;
+  }
+): Promise<PaginatedResponse<StockCausalityNewsFeed>> => {
+  const { limit, offset, tab, startDate, endDate } = options ?? {};
+  const response = await apiClient.get<PaginatedResponse<StockCausalityNewsFeed>>(
     `/insights/stock-causality-news-feed/${stockId}`,
     {
       params: {
         ...(limit != null ? { limit } : {}),
         ...(offset != null ? { offset } : {}),
+        ...(tab != null && tab !== '' ? { tab } : {}),
+        ...(startDate != null && startDate !== '' ? { startDate } : {}),
+        ...(endDate != null && endDate !== '' ? { endDate } : {}),
       },
     }
   );

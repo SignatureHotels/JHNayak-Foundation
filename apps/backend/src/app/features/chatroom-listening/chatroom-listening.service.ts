@@ -132,24 +132,40 @@ export class ChatroomListeningService {
     offset = 0,
     startDate?: string,
     endDate?: string,
-    alertTypes?: string[]
+    alertTypes?: string[],
+    excludeAlertTypes?: string[]
   ): Promise<PaginatedResponse<ChatroomStocksAlerts>> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
-    let typesToFilter: string[] = ['CHATROOM', 'NEWS', 'COMPANY_ANNOUNCEMENT'];
-    if (Array.isArray(alertTypes) && alertTypes.length > 0) {
-      typesToFilter = alertTypes;
-    }
+    const hasPositiveTypes = Array.isArray(alertTypes) && alertTypes.length > 0;
+    const hasExclude =
+      Array.isArray(excludeAlertTypes) && excludeAlertTypes.length > 0;
 
     const conditions = [sql`stock_id = ${stockId}`];
-    if (typesToFilter.length > 0) {
-      const normalizedTypes = typesToFilter.map((type) => type.toUpperCase());
+
+    if (hasPositiveTypes) {
+      const normalizedTypes = alertTypes!.map((type) => type.toUpperCase());
       const typeConditions = normalizedTypes.map(
-        (type) => sql`UPPER(alert_type) = ${type}`
+        (type) => sql`UPPER(TRIM(COALESCE(alert_type, ''))) = ${type}`
       );
       conditions.push(sql`(${sql.join(typeConditions, sql` OR `)})`);
+    } else if (!hasExclude) {
+      const defaultTypes = ['CHATROOM', 'NEWS', 'COMPANY_ANNOUNCEMENT'];
+      const typeConditions = defaultTypes.map(
+        (type) => sql`UPPER(TRIM(COALESCE(alert_type, ''))) = ${type}`
+      );
+      conditions.push(sql`(${sql.join(typeConditions, sql` OR `)})`);
+    }
+
+    if (hasExclude) {
+      const normalizedExcludes = excludeAlertTypes!
+        .map((t) => t.trim().toUpperCase())
+        .filter(Boolean);
+      for (const t of normalizedExcludes) {
+        conditions.push(sql`UPPER(TRIM(COALESCE(alert_type, ''))) <> ${t}`);
+      }
     }
     if (startDate) {
       conditions.push(sql`alert_date >= ${startDate}::timestamp`);

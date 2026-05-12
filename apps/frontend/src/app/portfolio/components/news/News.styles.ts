@@ -68,6 +68,21 @@ export const useNewsCardStyles = () => {
       flex: 1,
       minWidth: 0, // Allows text to shrink and wrap
     },
+    headlineRow: {
+      width: '100%',
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignStart,
+      ...commonStyles.flexJustifyBetween,
+    },
+    headlineText: {
+      flex: 1,
+      minWidth: 0,
+    },
+    headlineDate: {
+      flexShrink: 0,
+      whiteSpace: 'nowrap',
+      marginTop: theme.spacing(0.125),
+    },
     sourceText: {
       ...commonStyles.mt(0.5),
     },
