@@ -22,12 +22,16 @@ function trimString(value: unknown): unknown {
 }
 
 export class LoginDto {
+  /** F7: require presence so `{}` fails ValidationPipe (400), not service/SQL (500). */
   @Transform(({ value }) => trimToLowerEmail(value))
+  @IsNotEmpty()
+  @IsString()
   @IsEmail()
   @MaxLength(254)
   email!: string;
 
   @Transform(({ value }) => trimString(value))
+  @IsNotEmpty()
   @IsString()
   @MinLength(1)
   @MaxLength(128)

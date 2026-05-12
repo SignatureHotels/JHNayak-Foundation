@@ -2,6 +2,8 @@
 
 This document records **how each reported finding was addressed** in code or configuration, so reviewers can map **VAPT item → problem → fix** without reading the full codebase.
 
+**Senior / peer checklist (internal):** Items raised under **F1** (admin role PATCH), **F3** (portfolio IDOR on `:userId`), and **F4** (mutating routes + ownership) were re-checked against the codebase. **F1** and **F3** match the described fixes (controller passes acting admin `sub`; portfolio user routes use **`assertPortfolioUserIdAccess`**). **F4** includes **`POST /portfolio/ingest`** portfolio ownership when **`portfolio_id`** is supplied (**`PortfolioService.ensurePortfolioIngestionAccess`** → **`assertPortfolioWriteAllowed`**), in addition to identity from **`req.user.email`** (body `requested_by` is not trusted).
+
 | ID   | Title (short)                         | Status   |
 |------|----------------------------------------|----------|
 | F1   | Improper validation on user update   | Resolved |
@@ -38,6 +40,8 @@ Update this table and add a new section when a finding is fixed or partially fix
    - **`UsersService.adminPatchUser(userId, dto, actingAdminUserId)`** throws **`BadRequestException`** if **`userId === actingAdminUserId`** and the body includes **`role`**.  
    - Admins can still patch **their own** name, email, password, and markets; **another admin** must change their **role**.
 
+**Senior checklist alignment:** `UsersController.adminPatchUser` calls **`verifyAdminToken`**, passes **`admin.sub`** as **`actingAdminUserId`**, and invalid **`role`** strings fail **`ValidationPipe`** on **`AdminPatchUserDto`** (**HTTP 400**) before the service runs.
+
 ### References
 
 - Controller: `apps/backend/src/app/features/users/users.controller.ts` — passes **`admin.sub`** into **`adminPatchUser`**.  
@@ -71,12 +75,14 @@ Update this table and add a new section when a finding is fixed or partially fix
   - **`PUT portfolio/stocks-priority-global/:userId/:stockId`**
 - **`AuthMiddleware`** payload typing extended to include optional **`role`** (JWT already carried it; used for the admin bypass).
 
+**Senior checklist alignment:** Non-admin callers receive **HTTP 403** when **`:userId` ≠ `JWT.sub`** on the routes listed above; **`admin`** may access another user’s scope (exact role string **`admin`** on the JWT).
+
 ### References
 
 - `apps/backend/src/app/features/portfolio/portfolio.controller.ts` — **`assertPortfolioUserIdAccess`**.  
 - `apps/backend/src/app/middlewares/auth.middleware.ts` — **`JwtPayload`** includes **`role`**.
 
-**Note:** Mutating **`portfolioId`** routes now enforce **owner or `admin`** (and **admin-only** delete of shared portfolio id **4**, system-wide stock actions/deletes, and cache flush). See **F4**.
+**Note:** Mutating **`portfolioId`** routes now enforce **owner or `admin`** (and **admin-only** delete of shared portfolio id **4**, system-wide stock actions/deletes, and admin-only **`DELETE /portfolio/cache/flush`** — currently a no-op). See **F4**.
 
 ---
 
@@ -98,24 +104,30 @@ Update this table and add a new section when a finding is fixed or partially fix
    - **`assertPortfolioWriteAllowed`**: non–shared portfolios — **owner `user_id` matches JWT `sub`** or caller is **`admin`**. Shared default portfolio (**id `4`**) — any authenticated user may mutate rows (same boundary as read-only identifier endpoints); **delete** portfolio **`4`** is **`admin` only**.  
    - Applied to: **quantity**, **stock action**, **priority**, **edit portfolio**, **add stocks**, **delete portfolio** (with shared-portfolio rule above).
 
-4. **High-privilege operations**  
-   - **`DELETE /portfolio/cache/flush`**: **`admin` only** + **`requireAuthUser`**; **`flushCache()`** implemented on **`PortfolioService`** (no-op log until a real cache layer exists).  
+4. **User-scoped mutating routes (controller)**  
+   - **`PUT .../stocks-action-global/:userId/:stockId`** and **`PUT .../stocks-priority-global/:userId/:stockId`** call **`assertPortfolioUserIdAccess`** before the service (same **own `userId` or `admin`** rule as **F3**).
+
+5. **High-privilege operations**  
+   - **`DELETE /portfolio/cache/flush`**: **`admin` only** + **`requireAuthUser`**; **`PortfolioService.flushCache()`** logs completion and is a **no-op** today (in-memory portfolio cache was removed; endpoint retained as an admin-only hook if a cache layer is added later).  
    - **`PUT .../stocks-action-system-wide/:stockId`**: **`admin` only** + **`requireAuthUser`** (in addition to existing system-wide delete guard).  
    - **`DELETE .../stocks-system-wide/:stockId`**: unchanged **`admin`** rule, now preceded by **`requireAuthUser`**.
 
-5. **Ingestion**  
-   - **`POST /portfolio/ingest`**: requires authenticated user with **JWT `email`**; **`body.requested_by` is no longer** accepted as a substitute for identity (prevents unauthenticated or spoofed sender identity if middleware were ever misconfigured).
+6. **Ingestion**  
+   - **`POST /portfolio/ingest`**: requires authenticated user with **JWT `email`** for downstream **`requested_by`**; **`body.requested_by` is not** used as identity (prevents spoofing).  
+   - When **`body.portfolio_id`** is present, **`PortfolioController`** calls **`PortfolioService.ensurePortfolioIngestionAccess`** (delegates to **`assertPortfolioWriteAllowed`**) so only **owner / shared-portfolio rules / `admin`** can trigger ingestion for that portfolio (**HTTP 403** otherwise). Omitted **`portfolio_id`** keeps prior behavior (no portfolio-scoped check).
 
-6. **Mail**  
+7. **Mail**  
    - **`POST /mail/share-report`**: requires **`req.user.sub`** (**401** if missing).
 
-7. **Misc**  
+8. **Misc**  
    - **`POST /portfolio/check-existence`**: requires **`requireAuthUser`**.
+
+**Senior checklist alignment:** System-wide mutations are **admin-only**; **`portfolioId`** mutations use **`assertPortfolioWriteAllowed`** in the service; **`userId`** global mutations use **`assertPortfolioUserIdAccess`** in the controller; **`POST /portfolio/ingest`** ties **`portfolio_id`** to the same write rules when provided.
 
 ### References
 
-- `apps/backend/src/app/features/portfolio/portfolio.controller.ts` — **`requireAuthUser`**, **`flushCache`**, **`updatePortfolioStockActionSystemWide`**, ingest, mutating portfolio handlers.  
-- `apps/backend/src/app/features/portfolio/portfolio.service.ts` — **`assertPortfolioWriteAllowed`**, **`flushCache`**, updated **`deletePortfolio`**, **`updatePortfolio`**, **`addStocksToPortfolio`**, stock mutation methods.  
+- `apps/backend/src/app/features/portfolio/portfolio.controller.ts` — **`requireAuthUser`**, **`assertPortfolioUserIdAccess`**, **`flushCache`**, **`updatePortfolioStockActionSystemWide`**, ingest (with **`ensurePortfolioIngestionAccess`** when **`portfolio_id`** is set), mutating portfolio handlers.  
+- `apps/backend/src/app/features/portfolio/portfolio.service.ts` — **`assertPortfolioWriteAllowed`**, **`ensurePortfolioIngestionAccess`**, **`flushCache`**, **`deletePortfolio`**, **`updatePortfolio`**, **`addStocksToPortfolio`**, stock mutation methods.  
 - `apps/backend/src/app/mail/mail.controller.ts` — **`shareReport`** auth check.  
 - `apps/backend/src/app/middlewares/auth.middleware.ts` — global JWT attachment.
 
@@ -136,16 +148,22 @@ Update this table and add a new section when a finding is fixed or partially fix
 2. **Relationship to F4**  
    - The same **`share-report`** control is summarized under **F4** (mail bullet); **F6** is the dedicated tracking id for this endpoint class.
 
-### Optional hardening (not required to close the “unauthenticated” finding)
+### Hardening (authenticated abuse / upload — implemented)
 
-- **Recipient policy:** restrict **`to`** (e.g. caller’s own email, allowlisted domains, or known users) to limit **authenticated** relay abuse.  
-- **`FileInterceptor`:** explicit **`limits.fileSize`** and **`fileFilter`** (MIME allowlist, e.g. PDF) for upload abuse and type safety.
+1. **`ShareReportDto`** — **`to`** (**`@IsEmail`**, length), **`subject`**, **`message`**, **`htmlBody`** with **`@MaxLength`**; validated by the global **`ValidationPipe`** on **`POST /mail/share-report`**. Optional text fields trim to **`undefined`** when empty after trim.  
+2. **Recipients** — Any address that passes **`@IsEmail`** may be used for **`to`** (product choice: authenticated users can share to arbitrary recipients). Abuse mitigation relies on **auth**, **DTO validation**, and operational controls (rate limits / monitoring — not in this repo).  
+3. **Attachments** — **`FileInterceptor('file', { limits: { fileSize: 5 MiB }, fileFilter })`**: policy constants in **`share-report.constants.ts`** — only **`application/pdf`** / **`application/x-pdf`**, or **`application/octet-stream`** with a **`.pdf`** name, or empty MIME with **`.pdf`** name. Oversized uploads are rejected by Multer limits.  
+4. **Filename** — **`MailService`** uses **`path.basename`** and strips unsafe characters before **`attachments[].filename`**.
 
 ### References
 
-- `apps/backend/src/app/mail/mail.controller.ts` — **`shareReport`** (`@Request`, **`UnauthorizedException`** when unauthenticated).  
+- `apps/backend/src/app/mail/share-report.constants.ts` — **max upload size**, **PDF MIME allowlist** (visible for review).  
+- `apps/backend/src/app/mail/mail.controller.ts` — **`shareReport`**, **`FileInterceptor`** options.  
+- `apps/backend/src/app/mail/dto/share-report.dto.ts` — **`ShareReportDto`**.  
+- `apps/backend/src/app/mail/mail.service.ts` — **`safeAttachmentFilename`**.  
+- `apps/frontend/src/app/research-copilot/components/download/ShareEmailModal.tsx` — pre-fills recipient with the signed-in user’s email when the modal opens.  
 - `apps/backend/src/app/middlewares/auth.middleware.ts` — JWT on **`/mail/*`**.  
-- `apps/backend/src/app/mail/mail.service.ts` — **`queueUserEmail`** (async send).
+- `apps/backend/src/app/mail/mail.service.ts` — **`queueUserEmail`**, **`sendUserEmail`**, **`safeAttachmentFilename`**.
 
 ---
 
@@ -155,23 +173,25 @@ Update this table and add a new section when a finding is fixed or partially fix
 
 - **`POST /auth/login`** with an **empty JSON body** `{}` returned **HTTP 500** (`Internal server error`) instead of **HTTP 400** with validation errors, suggesting missing input validation before the service/DB layer.
 
-### Solution (existing implementation — no code change required)
+### Solution (implemented)
 
 1. **Global `ValidationPipe`** (`apps/backend/src/main.ts`)  
-   - **`whitelist: true`**, **`forbidNonWhitelisted: true`**, **`transform: true`**.  
-   - Malformed or empty bodies for **`LoginDto`** should be rejected with **400** before **`AuthService.login`** runs.
+   - Built via **`createAppValidationPipe()`** (`apps/backend/src/app/common/pipes/app-validation.pipe.ts`): **`whitelist`**, **`forbidNonWhitelisted`**, **`transform`**, **`transformOptions.enableImplicitConversion: false`**.  
+   - Malformed or empty bodies for **`LoginDto`** are rejected with **400** before **`AuthService.login`** runs.
 
 2. **`LoginDto`** (`apps/backend/src/app/features/auth/dto/auth.dto.ts`)  
-   - **`email`**: **`@Transform`** (trim + lower) + **`@IsEmail()`** + **`@MaxLength(254)`**.  
-   - **`password`**: **`@Transform`** (trim) + **`@IsString()`** + **`@MinLength(1)`** + **`@MaxLength(128)`**.  
+   - **`email`**: **`@Transform`** (trim + lower) + **`@IsNotEmpty()`** + **`@IsString()`** + **`@IsEmail()`** + **`@MaxLength(254)`**.  
+   - **`password`**: **`@Transform`** (trim) + **`@IsNotEmpty()`** + **`@IsString()`** + **`@MinLength(1)`** + **`@MaxLength(128)`**.  
    - **`AuthController.login`** types the body as **`LoginDto`**, so the pipe applies to this route.
 
-3. **Deployment note**  
-   - If a pentest still sees **500** on **`{}`**, confirm production runs this **`main.ts`** bootstrap (same global pipe). Optional future hardening: **`@IsNotEmpty()`** on fields or a defensive guard at the top of **`login()`** — not required when the pipe + DTO behave as above.
+3. **Regression tests**  
+   - **`apps/backend/src/app/features/auth/dto/login-auth.validation.spec.ts`** — `validateSync` cases plus **`createAppValidationPipe().transform`** for **`{}`**, partial bodies, unknown fields, and a valid trim/normalize path.  
+   - Run: **`yarn backend:test`** or **`npx nx run @ef-workspace/backend:test`** (uses **`apps/backend/vitest.config.ts`**).
 
 ### References
 
-- `apps/backend/src/main.ts` — **`ValidationPipe`** registration.  
+- `apps/backend/src/main.ts` — **`createAppValidationPipe()`** registration.  
+- `apps/backend/src/app/common/pipes/app-validation.pipe.ts` — shared **`ValidationPipe`** factory.  
 - `apps/backend/src/app/features/auth/dto/auth.dto.ts` — **`LoginDto`**.  
 - `apps/backend/src/app/features/auth/auth.controller.ts` — **`POST login`**.  
 - `docs/user-authentication-security.md` — login checklist (**§1.3**).

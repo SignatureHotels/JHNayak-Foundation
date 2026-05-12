@@ -114,6 +114,21 @@ export class PortfolioService extends BaseService {
   }
 
   /**
+   * Direct `POST /portfolio/ingest` must not target another user's portfolio (same rules as writes).
+   */
+  async ensurePortfolioIngestionAccess(
+    portfolioId: number,
+    requestingUserId: number,
+    role?: string
+  ): Promise<void> {
+    await this.assertPortfolioWriteAllowed(
+      portfolioId,
+      requestingUserId,
+      role
+    );
+  }
+
+  /**
    * Clears any in-process portfolio caches (placeholder if no cache layer is wired).
    */
   flushCache(): void {

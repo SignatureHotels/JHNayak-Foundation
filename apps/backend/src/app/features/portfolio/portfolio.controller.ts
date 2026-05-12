@@ -491,7 +491,7 @@ export class PortfolioController {
     return this.portfolioService.createPortfolio(
       auth.sub,
       createRequest.name,
-      auth.email,
+      auth.email ?? '',
       createRequest.tickers,
       createRequest.catalog_ids,
       createRequest.canonical_tickers
@@ -638,6 +638,15 @@ export class PortfolioController {
     if (!userEmail) {
       throw new UnauthorizedException(
         'Authenticated user email is required for ingestion'
+      );
+    }
+
+    const pid = body.portfolio_id;
+    if (pid !== undefined && pid !== null && Number.isFinite(Number(pid))) {
+      await this.portfolioService.ensurePortfolioIngestionAccess(
+        Number(pid),
+        auth.sub,
+        auth.role
       );
     }
 
