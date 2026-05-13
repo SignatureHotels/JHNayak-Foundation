@@ -59,6 +59,7 @@ export const useChatroomStocksAlerts = (
     }
   }, [viewType]);
 
+  /** Uses insights causality feed (`vw_stock_causality_news_feed`): always `entity_type=stock` + `relation_type=primary_stock` after `mapping_status=valid`; `tab` is `direct` (news) or `announcements`. */
   const usesCausalityFeed = viewType === 'news' || viewType === 'announcements';
 
   const query = useInfiniteQuery<PaginatedResponse<ChatroomStocksAlerts>>({

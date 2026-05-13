@@ -43,7 +43,7 @@ import {
   TABLE_NAMES,
 } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 
 /** Read a column from a raw SQL row when casing or driver shape differs. */
 function readPgRowField(
@@ -78,6 +78,20 @@ export class PortfolioService extends BaseService {
     private readonly configService: ConfigService
   ) {
     super(database);
+  }
+
+  /**
+   * Predicates on causality alias `cf` for portfolio / user market news. Matches Insights
+   * `tab=direct`: valid mapping, **only** `entity_type = stock` and `relation_type = primary_stock`,
+   * excluding `exchange_announcement` rows (calendar-style items are not mixed in here).
+   * A DBeaver query on `canonical_ticker` alone will still show `country` / `country_context` rows;
+   * those are excluded by this predicate set.
+   */
+  private causalityPrimaryStockNewsRowFilters(): SQL {
+    return sql`LOWER(TRIM(COALESCE(cf.mapping_status, ''))) = 'valid'
+      AND LOWER(TRIM(COALESCE(cf.entity_type, ''))) = 'stock'
+      AND LOWER(TRIM(COALESCE(cf.relation_type, ''))) = 'primary_stock'
+      AND LOWER(TRIM(COALESCE(cf.source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`;
   }
 
   private checkPortfolioId(portfolioId: number) {
@@ -239,6 +253,11 @@ export class PortfolioService extends BaseService {
     return portfolios.rows;
   }
 
+  /**
+   * News from `vw_stock_causality_news_feed` for portfolio holdings. Same causality rules as
+   * Insights `tab=direct`: `mapping_status = valid`, `entity_type = stock`, `relation_type = primary_stock`,
+   * and `source_type` distinct from `exchange_announcement` (plus assignment / grid filters on `det`).
+   */
   async getPortfolioNews(
     portfolioId: number,
     limit = 250,
@@ -327,10 +346,7 @@ export class PortfolioService extends BaseService {
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
     )} det ON det.stock_id = cf.stock_id
             WHERE cf.stock_id = a.stock_id
-              AND LOWER(TRIM(COALESCE(cf.mapping_status, ''))) = 'valid'
-              AND LOWER(TRIM(COALESCE(cf.entity_type, ''))) = 'stock'
-              AND LOWER(TRIM(COALESCE(cf.relation_type, ''))) = 'primary_stock'
-              AND LOWER(TRIM(COALESCE(cf.source_type, ''))) IS DISTINCT FROM 'exchange_announcement'
+              AND ${this.causalityPrimaryStockNewsRowFilters()}
               AND COALESCE(cf.published_at, cf.fetched_at)
                 >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
               ${assignmentSql}
@@ -637,6 +653,10 @@ export class PortfolioService extends BaseService {
     return result;
   }
 
+  /**
+   * Market-scoped user news from `vw_stock_causality_news_feed`. Same `stock` / `primary_stock` /
+   * valid-mapping / non-`exchange_announcement` filters as {@link getPortfolioNews}.
+   */
   async getUserPortfolioNews(
     userId: number,
     countryName?: string,
@@ -727,10 +747,7 @@ export class PortfolioService extends BaseService {
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
     )} det ON det.stock_id = cf.stock_id
             WHERE cf.stock_id = es.stock_id
-              AND LOWER(TRIM(COALESCE(cf.mapping_status, ''))) = 'valid'
-              AND LOWER(TRIM(COALESCE(cf.entity_type, ''))) = 'stock'
-              AND LOWER(TRIM(COALESCE(cf.relation_type, ''))) = 'primary_stock'
-              AND LOWER(TRIM(COALESCE(cf.source_type, ''))) IS DISTINCT FROM 'exchange_announcement'
+              AND ${this.causalityPrimaryStockNewsRowFilters()}
               AND COALESCE(cf.published_at, cf.fetched_at)
                 >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
               ${this.buildStocksGridSectorFilterSql(sectors, 'det')}

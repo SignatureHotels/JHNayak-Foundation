@@ -39,9 +39,6 @@ const CAUSALITY_NEWS_FEED_TABS = [
   /** Exchange + issuer IR / newsroom (Chatroom “Announcements”). */
   'announcements',
   'market_news',
-  'sector',
-  'country',
-  'commodity',
 ] as const;
 
 type CausalityNewsFeedTab = (typeof CAUSALITY_NEWS_FEED_TABS)[number];
@@ -255,8 +252,10 @@ export class InsightsService {
   }
 
   /**
-   * WHERE clause for causality news feed: `mapping_status = valid` plus tab-specific
-   * `entity_type` / `relation_type` / `source_type` (see semantic_db.vw_stock_causality_news_feed spec).
+   * WHERE clause for causality news feed: `mapping_status = valid`, always
+   * `entity_type = stock` AND `relation_type = primary_stock`, plus tab-specific
+   * `source_type` (see semantic_db.vw_stock_causality_news_feed spec).
+   * Portfolio news (`getPortfolioNews` / `getUserPortfolioNews`) mirrors `tab=direct` for the same row shape.
    */
   private buildCausalityNewsFeedWhereClause(
     stockId: number,
@@ -269,16 +268,16 @@ export class InsightsService {
     conditions.push(
       sql`LOWER(TRIM(COALESCE(mapping_status, ''))) = 'valid'`
     );
+    conditions.push(
+      sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'stock'`
+    );
+    conditions.push(
+      sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'primary_stock'`
+    );
 
     switch (tab) {
       case 'direct':
         /** Main “News” feed: direct stock rows, excluding regulatory filings (those use `announcements`). */
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'stock'`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'primary_stock'`
-        );
         conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`
         );
@@ -293,34 +292,16 @@ export class InsightsService {
               ? 'bing_rss'
               : 'yahoo_finance_rss';
         conditions.push(
-          sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'stock'`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'primary_stock'`
-        );
-        conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) = ${source}`
         );
         break;
       }
       case 'ir':
         conditions.push(
-          sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'stock'`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'primary_stock'`
-        );
-        conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) IN ('issuer_ir', 'issuer_newsroom')`
         );
         break;
       case 'exchange':
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'stock'`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'primary_stock'`
-        );
         conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'exchange_announcement'`
         );
@@ -328,45 +309,12 @@ export class InsightsService {
       case 'announcements':
         /** Chatroom / “Announcements”: HKEX-style filings only (`exchange` tab shares the same filter). */
         conditions.push(
-          sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'stock'`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'primary_stock'`
-        );
-        conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'exchange_announcement'`
         );
         break;
       case 'market_news':
         conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'market_news'`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'stock'`
-        );
-        break;
-      case 'sector':
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'sector'`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'sector_context'`
-        );
-        break;
-      case 'country':
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'country'`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'country_context'`
-        );
-        break;
-      case 'commodity':
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'commodity'`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'commodity_context'`
         );
         break;
     }

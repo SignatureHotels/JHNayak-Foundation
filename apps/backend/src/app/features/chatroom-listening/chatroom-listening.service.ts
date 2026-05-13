@@ -126,6 +126,15 @@ export class ChatroomListeningService {
     return wordCloudMetrics.rows;
   }
 
+  /**
+   * Paginated rows from `vw_stocks_market_alerts` (chatroom + legacy alert types).
+   *
+   * Chartroom **News** and **Announcements** in the UI do not hit this method: the client
+   * calls `GET /insights/stock-causality-news-feed/:stockId` with `tab=direct` (news) or
+   * `tab=announcements` (exchange filings). That path always applies `mapping_status = valid`,
+   * `entity_type = stock`, and `relation_type = primary_stock`, then tab-specific `source_type`
+   * filters — see `InsightsService.buildCausalityNewsFeedWhereClause`.
+   */
   async getChatroomStocksAlerts(
     stockId: number,
     limit = 250,
