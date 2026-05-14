@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Box, Typography, Tooltip } from '@mui/material';
-import { format } from 'date-fns';
+import { formatShortDate } from '../../../../utils';
 import Icon from '@mdi/react';
 import { mdiNewspaperVariantOutline, mdiBullhornOutline } from '@mdi/js';
 import { COMPONENT_ICONS } from '../../utils/constants';
@@ -158,7 +158,7 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
             )}
             {alert.alert_date && (
               <Typography variant="body2" sx={styles.alertDate}>
-                {format(new Date(alert.alert_date), 'MMM d, yyyy')}
+                {formatShortDate(alert.alert_date)}
               </Typography>
             )}
           </Box>

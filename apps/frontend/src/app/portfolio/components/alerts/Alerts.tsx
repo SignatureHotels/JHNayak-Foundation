@@ -12,6 +12,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useUserAlerts } from '../../../../api-hooks/portfolio/useUserPortfolioData';
 import { FilterOptions } from '../../utils/types';
 
+/** News and company announcements are omitted here; they are loaded via the News widget (causality feed + market alerts). */
+
 interface AlertsProps {
   viewMode?: 'market' | 'portfolio';
   portfolioId?: number;

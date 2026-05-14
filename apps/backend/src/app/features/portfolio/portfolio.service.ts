@@ -43,7 +43,7 @@ import {
   TABLE_NAMES,
 } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 
 /** Read a column from a raw SQL row when casing or driver shape differs. */
 function readPgRowField(
@@ -78,6 +78,20 @@ export class PortfolioService extends BaseService {
     private readonly configService: ConfigService
   ) {
     super(database);
+  }
+
+  /**
+   * Predicates on causality alias `cf` for portfolio / user market news. Matches Insights
+   * `tab=direct`: valid mapping, **only** `entity_type = stock` and `relation_type = primary_stock`,
+   * excluding `exchange_announcement` rows (calendar-style items are not mixed in here).
+   * A DBeaver query on `canonical_ticker` alone will still show `country` / `country_context` rows;
+   * those are excluded by this predicate set.
+   */
+  private causalityPrimaryStockNewsRowFilters(): SQL {
+    return sql`LOWER(TRIM(COALESCE(cf.mapping_status, ''))) = 'valid'
+      AND LOWER(TRIM(COALESCE(cf.entity_type, ''))) = 'stock'
+      AND LOWER(TRIM(COALESCE(cf.relation_type, ''))) = 'primary_stock'
+      AND LOWER(TRIM(COALESCE(cf.source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`;
   }
 
   private checkPortfolioId(portfolioId: number) {
@@ -236,6 +250,11 @@ export class PortfolioService extends BaseService {
     return portfolios.rows;
   }
 
+  /**
+   * News from `vw_stock_causality_news_feed` for portfolio holdings. Same causality rules as
+   * Insights `tab=direct`: `mapping_status = valid`, `entity_type = stock`, `relation_type = primary_stock`,
+   * and `source_type` distinct from `exchange_announcement` (plus assignment / grid filters on `det`).
+   */
   async getPortfolioNews(
     portfolioId: number,
     limit = 250,
@@ -268,6 +287,10 @@ export class PortfolioService extends BaseService {
       sentiments,
       'det'
     );
+    const causalityNewsView = sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
+    );
+    /** Per-stock `LATERAL … LIMIT 150` avoids scanning all causality rows per stock before trimming. */
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketNews>`
         WITH active_stocks AS (
           SELECT DISTINCT ps.stock_id
@@ -276,39 +299,101 @@ export class PortfolioService extends BaseService {
     )} ps
           WHERE ps.portfolio_id = ${portfolioId}
             AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+        ),
+        lateral_news AS (
+          SELECT
+            x.news_item_id,
+            x.stock_id,
+            x.ticker,
+            x.headline,
+            x.source_name,
+            x.source_domain,
+            x.published_at,
+            x.fetched_at,
+            x.canonical_url,
+            x.sentiment_score,
+            x.sentiment_label,
+            x.canonical_ticker,
+            x.sort_ts
+          FROM active_stocks a
+          INNER JOIN LATERAL (
+            SELECT
+              cf.news_item_id,
+              cf.stock_id,
+              cf.ticker,
+              cf.headline,
+              cf.source_name,
+              cf.source_domain,
+              cf.published_at,
+              cf.fetched_at,
+              cf.canonical_url,
+              CASE
+                WHEN trim(both ' ' from coalesce(cf.sentiment_score::text, '')) ~ '^[-+]?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$'
+                THEN trim(both ' ' from cf.sentiment_score::text)::double precision
+                ELSE 0::double precision
+              END AS sentiment_score,
+              cf.sentiment_label,
+              s.canonical_ticker,
+              COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
+            FROM ${causalityNewsView} cf
+            INNER JOIN ${sql.raw(
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s ON s.stock_id = cf.stock_id
+            INNER JOIN ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} det ON det.stock_id = cf.stock_id
+            WHERE cf.stock_id = a.stock_id
+              AND ${this.causalityPrimaryStockNewsRowFilters()}
+              AND COALESCE(cf.published_at, cf.fetched_at)
+                >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
+              ${assignmentSql}
+              ${sectorFilter}
+              ${sentimentFilter}
+            ORDER BY sort_ts DESC NULLS LAST, cf.fetched_at DESC NULLS LAST
+            LIMIT 150
+          ) x ON true
         )
         SELECT
           ${portfolioId}::int AS portfolio_id,
-          COALESCE(v.alert_id, 0)::int AS news_id,
-          v.stock_id,
-          COALESCE(v.stock_symbol, s.ticker)::text AS stock_symbol,
-          COALESCE(v.description, '')::text AS headline,
-          COALESCE(v.description, '')::text AS description,
-          COALESCE(v.source, '')::text AS source,
-          COALESCE(v.alert_date, v.created_at)::text AS published_date,
-          COALESCE(v.url, '')::text AS url,
-          COALESCE(v.stock_symbol, s.ticker, '')::text AS stock_company,
-          0::double precision AS sentiment_score,
-          'Neutral'::text AS sentiment_label,
-          COALESCE(v.created_at, v.alert_date)::text AS created_at,
+          (abs(
+            hashtext(
+              COALESCE(lateral_news.news_item_id::text, '')
+              || '|'
+              || lateral_news.stock_id::text
+              || '|'
+              || COALESCE(
+                lateral_news.published_at::text,
+                lateral_news.fetched_at::text,
+                ''
+              )
+            )
+          ) % 2147483647)::int AS news_id,
+          lateral_news.stock_id,
+          COALESCE(lateral_news.ticker, s2.ticker)::text AS stock_symbol,
+          COALESCE(lateral_news.headline, '')::text AS headline,
+          COALESCE(lateral_news.headline, '')::text AS description,
+          COALESCE(
+            NULLIF(TRIM(COALESCE(lateral_news.source_name, '')), ''),
+            NULLIF(TRIM(COALESCE(lateral_news.source_domain, '')), ''),
+            ''
+          )::text AS source,
+          COALESCE(lateral_news.published_at, lateral_news.fetched_at)::text AS published_date,
+          COALESCE(lateral_news.canonical_url, '')::text AS url,
+          COALESCE(lateral_news.ticker, s2.ticker, '')::text AS stock_company,
+          lateral_news.sentiment_score,
+          COALESCE(
+            NULLIF(TRIM(COALESCE(lateral_news.sentiment_label::text, '')), ''),
+            'Neutral'
+          )::text AS sentiment_label,
+          COALESCE(lateral_news.fetched_at, lateral_news.published_at)::text AS created_at,
           0::int AS user_id,
           ''::text AS market_name,
-          s.canonical_ticker
-        FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
-    )} v
-        JOIN active_stocks a ON a.stock_id = v.stock_id
-        JOIN ${sql.raw(
+          lateral_news.canonical_ticker
+        FROM lateral_news
+        INNER JOIN ${sql.raw(
       TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s ON s.stock_id = v.stock_id
-        JOIN ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-    )} det ON det.stock_id = v.stock_id
-        WHERE UPPER(COALESCE(v.alert_type, '')) = 'NEWS'
-          ${assignmentSql}
-          ${sectorFilter}
-          ${sentimentFilter}
-        ORDER BY COALESCE(v.alert_date, v.created_at) DESC, v.alert_id DESC
+    )} s2 ON s2.stock_id = lateral_news.stock_id
+        ORDER BY lateral_news.sort_ts DESC NULLS LAST, lateral_news.stock_id DESC
         LIMIT ${fetchLimit} OFFSET ${offset}
       `;
 
@@ -444,7 +529,7 @@ export class PortfolioService extends BaseService {
         JOIN ${sql.raw(
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
     )} det ON det.stock_id = v.stock_id
-        WHERE UPPER(COALESCE(v.alert_type, '')) != 'NEWS'
+        WHERE UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
           ${assignmentSql}
           ${sectorFilter}
           ${sentimentFilter}
@@ -565,6 +650,10 @@ export class PortfolioService extends BaseService {
     return result;
   }
 
+  /**
+   * Market-scoped user news from `vw_stock_causality_news_feed`. Same `stock` / `primary_stock` /
+   * valid-mapping / non-`exchange_announcement` filters as {@link getPortfolioNews}.
+   */
   async getUserPortfolioNews(
     userId: number,
     countryName?: string,
@@ -577,11 +666,14 @@ export class PortfolioService extends BaseService {
     const c = (countryName || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
     const unrestricted = displayLabels === null;
-    const marketStockScope =
+    const eligibleStocksCte =
       isGlobal && unrestricted
-        ? sql``
-        : sql`AND v.stock_id IN (
-            SELECT DISTINCT det.stock_id
+        ? sql`eligible_stocks AS (
+            SELECT stock_id
+            FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+          )`
+        : sql`eligible_stocks AS (
+            SELECT DISTINCT det.stock_id AS stock_id
             FROM ${sql.raw(
           VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
         )} det
@@ -600,19 +692,108 @@ export class PortfolioService extends BaseService {
             ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
           )`;
 
+    const causalityNewsViewUser = sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
+    );
+
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
+
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketNews>`
-        SELECT v.*, s.canonical_ticker
-        FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-    )} v
-        JOIN ${sql.raw(
+        WITH ${eligibleStocksCte},
+        lateral_news AS (
+          SELECT
+            x.news_item_id,
+            x.stock_id,
+            x.ticker,
+            x.headline,
+            x.source_name,
+            x.source_domain,
+            x.published_at,
+            x.fetched_at,
+            x.canonical_url,
+            x.sentiment_score,
+            x.sentiment_label,
+            x.canonical_ticker,
+            x.sort_ts
+          FROM eligible_stocks es
+          INNER JOIN LATERAL (
+            SELECT
+              cf.news_item_id,
+              cf.stock_id,
+              cf.ticker,
+              cf.headline,
+              cf.source_name,
+              cf.source_domain,
+              cf.published_at,
+              cf.fetched_at,
+              cf.canonical_url,
+              CASE
+                WHEN trim(both ' ' from coalesce(cf.sentiment_score::text, '')) ~ '^[-+]?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$'
+                THEN trim(both ' ' from cf.sentiment_score::text)::double precision
+                ELSE 0::double precision
+              END AS sentiment_score,
+              cf.sentiment_label,
+              s.canonical_ticker,
+              COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
+            FROM ${causalityNewsViewUser} cf
+            INNER JOIN ${sql.raw(
       TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s ON v.stock_id = s.stock_id
-        WHERE 1=1
-        ${marketStockScope}
-        ORDER BY v.published_date DESC, s.canonical_ticker, v.stock_symbol
+    )} s ON s.stock_id = cf.stock_id
+            INNER JOIN ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} det ON det.stock_id = cf.stock_id
+            WHERE cf.stock_id = es.stock_id
+              AND ${this.causalityPrimaryStockNewsRowFilters()}
+              AND COALESCE(cf.published_at, cf.fetched_at)
+                >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
+              ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
+              ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
+            ORDER BY sort_ts DESC NULLS LAST, cf.fetched_at DESC NULLS LAST
+            LIMIT 150
+          ) x ON true
+        )
+        SELECT
+          0::int AS portfolio_id,
+          (abs(
+            hashtext(
+              COALESCE(lateral_news.news_item_id::text, '')
+              || '|'
+              || lateral_news.stock_id::text
+              || '|'
+              || COALESCE(
+                lateral_news.published_at::text,
+                lateral_news.fetched_at::text,
+                ''
+              )
+            )
+          ) % 2147483647)::int AS news_id,
+          lateral_news.stock_id,
+          COALESCE(lateral_news.ticker, s2.ticker)::text AS stock_symbol,
+          COALESCE(lateral_news.headline, '')::text AS headline,
+          COALESCE(lateral_news.headline, '')::text AS description,
+          COALESCE(
+            NULLIF(TRIM(COALESCE(lateral_news.source_name, '')), ''),
+            NULLIF(TRIM(COALESCE(lateral_news.source_domain, '')), ''),
+            ''
+          )::text AS source,
+          COALESCE(lateral_news.published_at, lateral_news.fetched_at)::text AS published_date,
+          COALESCE(lateral_news.canonical_url, '')::text AS url,
+          COALESCE(lateral_news.ticker, s2.ticker, '')::text AS stock_company,
+          lateral_news.sentiment_score,
+          COALESCE(
+            NULLIF(TRIM(COALESCE(lateral_news.sentiment_label::text, '')), ''),
+            'Neutral'
+          )::text AS sentiment_label,
+          COALESCE(lateral_news.fetched_at, lateral_news.published_at)::text AS created_at,
+          0::int AS user_id,
+          ''::text AS market_name,
+          lateral_news.canonical_ticker
+        FROM lateral_news
+        INNER JOIN ${sql.raw(
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s2 ON s2.stock_id = lateral_news.stock_id
+        ORDER BY lateral_news.sort_ts DESC NULLS LAST, lateral_news.canonical_ticker ASC, lateral_news.ticker ASC
         LIMIT ${fetchLimit} OFFSET ${offset}
       `;
 
@@ -684,6 +865,7 @@ export class PortfolioService extends BaseService {
       TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
     )} s ON v.stock_id = s.stock_id
         WHERE 1=1
+          AND UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
         ${marketStockScope}
         ORDER BY v.alert_date DESC, s.canonical_ticker, v.stock_id, v.alert_type, v.created_at DESC
         LIMIT ${fetchLimit} OFFSET ${offset}

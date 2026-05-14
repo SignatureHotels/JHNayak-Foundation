@@ -4,7 +4,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
 import { EventCard } from './';
 import { useEventsStyles } from './Events.styles';
-import { useStockAlerts } from '../../../../api-hooks/insights/useStockAlerts';
+import { useStockCausalityNewsFeed } from '../../../../api-hooks/insights/useStockCausalityNewsFeed';
 import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
 import { EventData } from '../../utils/types';
 import { useMemo, useRef } from 'react';
@@ -12,6 +12,22 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 
 import { Timeframe } from '../../utils/historical-price-transform';
 import { subDays, startOfDay, isAfter } from 'date-fns';
+import { parseCalendarDateFromTimestampText } from '../../../../utils';
+
+/** Prefer published time; if absent or blank, use fetched time. */
+function newsTimestampForDisplay(published: unknown, fetched: unknown): string {
+  const pub = typeof published === 'string' ? published.trim() : '';
+  const fet = typeof fetched === 'string' ? fetched.trim() : '';
+  return pub || fet || '';
+}
+
+function sortTimeFromRawTimestamp(raw: string): number {
+  if (!raw) return 0;
+  const cal = parseCalendarDateFromTimestampText(raw);
+  if (cal) return cal.getTime();
+  const t = new Date(raw).getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
 
 interface EventsProps {
   stockId: number;
@@ -49,13 +65,13 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
   }, [globalTimeframe]);
 
   const {
-    data: newsAlerts = [],
+    data: causalityNews = [],
     isLoading,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useStockAlerts(stockId, 100, true, {
-    alertType: 'NEWS',
+  } = useStockCausalityNewsFeed(stockId, 100, true, {
+    tab: 'direct',
     startDate,
     endDate,
   });
@@ -80,30 +96,44 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
   }, [globalTimeframe]);
 
   const filteredNews: EventData[] = useMemo(() => {
-    const seenNewsIds = new Set<number>();
-    const mappedNews = newsAlerts
+    const seenNewsKeys = new Set<string>();
+    const mappedNews = causalityNews
       .filter((item) => {
-        if (!item.alert_id || seenNewsIds.has(item.alert_id)) return false;
-        seenNewsIds.add(item.alert_id);
+        const url =
+          typeof item.canonical_url === 'string' ? item.canonical_url.trim() : '';
+        const key = url || `news_item_id:${String(item.news_item_id)}`;
+        if (!key || seenNewsKeys.has(key)) return false;
+        seenNewsKeys.add(key);
         return true;
       })
       .map((item) => {
-        const dt = item.alert_date ? new Date(item.alert_date) : null;
-        const dateString =
-          dt && !isNaN(dt.getTime())
-            ? dt.toISOString()
-            : item.alert_date || '';
+        const url =
+          typeof item.canonical_url === 'string' ? item.canonical_url.trim() : '';
+        const at = newsTimestampForDisplay(item.published_at, item.fetched_at);
+        const cal = parseCalendarDateFromTimestampText(at);
+        const dt =
+          cal ??
+          (at
+            ? (() => {
+                const parsed = new Date(at);
+                return Number.isNaN(parsed.getTime()) ? null : parsed;
+              })()
+            : null);
+        const dateString = at;
         const timeString =
-          dt && !isNaN(dt.getTime())
+          dt && !Number.isNaN(dt.getTime())
             ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : '';
         return {
-          id: `news-${String(item.alert_id ?? Math.random())}`,
-          source: item.source || 'News',
-          headline: item.description || '',
+          id: `news-${url || String(item.news_item_id)}`,
+          source:
+            (typeof item.source_name === 'string' && item.source_name.trim()) ||
+            (typeof item.source_domain === 'string' && item.source_domain.trim()) ||
+            'News',
+          headline: (typeof item.headline === 'string' && item.headline) || '',
           date: dateString,
           time: timeString,
-          url: item.url,
+          url: item.canonical_url,
         };
       });
 
@@ -135,14 +165,12 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
       .filter((item) => {
         if (!cutoff) return true;
         if (!item.date) return false;
-        return isAfter(new Date(item.date), cutoff);
+        return isAfter(new Date(sortTimeFromRawTimestamp(item.date)), cutoff);
       })
       .sort((a, b) => {
-        const dateA = a.date ? new Date(a.date).getTime() : 0;
-        const dateB = b.date ? new Date(b.date).getTime() : 0;
-        return dateB - dateA;
+        return sortTimeFromRawTimestamp(b.date) - sortTimeFromRawTimestamp(a.date);
       });
-  }, [newsAlerts, stockEvents, cutoff]);
+  }, [causalityNews, stockEvents, cutoff]);
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -165,10 +193,14 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
       hasNextPage && !isFetchingNextPage && !scrollFetchTriggeredRef.current;
 
     // Strict cutoff check
-    if (newsAlerts.length > 0 && cutoff) {
-      const lastRawDate = newsAlerts[newsAlerts.length - 1].alert_date
-        ? new Date(newsAlerts[newsAlerts.length - 1].alert_date!)
-        : null;
+    if (causalityNews.length > 0 && cutoff) {
+      const lastRow = causalityNews[causalityNews.length - 1];
+      const lastAt = newsTimestampForDisplay(
+        lastRow.published_at,
+        lastRow.fetched_at
+      );
+      const lastMs = sortTimeFromRawTimestamp(lastAt);
+      const lastRawDate = lastMs ? new Date(lastMs) : null;
       // If cutoff is AFTER lastRawDate (meaning lastRawDate is older than cutoff)
       if (lastRawDate && isAfter(cutoff, lastRawDate)) {
         shouldFetchMore = false;
@@ -225,10 +257,14 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
                   const event = filteredNews[virtualRow.index];
                   // Hide loader if we passed cutoff
                   let showLoader = hasNextPage && isFetchingNextPage;
-                  if (newsAlerts.length > 0 && cutoff) {
-                    const lastRawDate = newsAlerts[newsAlerts.length - 1].alert_date
-                      ? new Date(newsAlerts[newsAlerts.length - 1].alert_date!)
-                      : null;
+                  if (causalityNews.length > 0 && cutoff) {
+                    const last = causalityNews[causalityNews.length - 1];
+                    const lastAt = newsTimestampForDisplay(
+                      last.published_at,
+                      last.fetched_at
+                    );
+                    const lastMs = sortTimeFromRawTimestamp(lastAt);
+                    const lastRawDate = lastMs ? new Date(lastMs) : null;
                     if (lastRawDate && isAfter(cutoff, lastRawDate)) {
                       showLoader = false;
                     }

@@ -91,11 +91,23 @@ export class ChatroomListeningController {
     @Query('offset') offset?: number,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
-    @Query('alertType') alertType?: string
+    @Query('alertType') alertType?: string,
+    @Query('excludeAlertTypes') excludeAlertTypesRaw?: string
   ): Promise<PaginatedResponse<ChatroomStocksAlerts>> {
-    // Ensure alertType is passed as string or undefined
     const types = alertType ? [alertType] : undefined;
-    return this.chatroomListeningService.getChatroomStocksAlerts(stockId, limit, offset, startDate, endDate, types);
+    const excludeAlertTypes = excludeAlertTypesRaw
+      ?.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return this.chatroomListeningService.getChatroomStocksAlerts(
+      stockId,
+      limit,
+      offset,
+      startDate,
+      endDate,
+      types,
+      excludeAlertTypes
+    );
   }
 
   @Get('ai-chat-interactions/:stockId')
