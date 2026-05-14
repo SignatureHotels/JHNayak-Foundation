@@ -17,18 +17,53 @@ interface AddUserProps {
     isModal?: boolean;
 }
 
+const AXIOS_GENERIC_STATUS = /^Request failed with status code \d{3}$/i;
+
+/** Prefer server message; never surface raw Axios status text as the only copy. */
 const getUsersApiErrorMessage = (error: unknown): string => {
-    if (
-        error &&
-        typeof error === 'object' &&
-        'response' in error
-    ) {
-        const data = (error as { response?: { data?: { message?: string } } })
-            .response?.data;
-        if (data && typeof data.message === 'string') return data.message;
+    if (error && typeof error === 'object' && 'response' in error) {
+        const response = (error as { response?: { status?: number; data?: unknown } }).response;
+        const status = response?.status;
+        const data = response?.data as
+            | { message?: string | string[]; error?: string }
+            | undefined;
+
+        if (data) {
+            const msg = data.message;
+            if (typeof msg === 'string' && msg.trim()) return msg.trim();
+            if (Array.isArray(msg) && msg.length > 0) {
+                const joined = msg.filter((m) => typeof m === 'string').join(' ');
+                if (joined.trim()) return joined.trim();
+            }
+            if (typeof data.error === 'string' && data.error.trim()) {
+                return data.error.trim();
+            }
+        }
+
+        if (status === 400) {
+            return 'Invalid or incomplete information. Please review the form and try again.';
+        }
+        if (status === 403) {
+            return 'You do not have permission to perform this action.';
+        }
+        if (status === 404) {
+            return 'The requested resource was not found.';
+        }
+        if (status === 409) {
+            return 'This could not be completed (for example, that email may already be in use).';
+        }
+        if (status !== undefined && status >= 500) {
+            return 'Something went wrong on our side. Please try again later.';
+        }
     }
-    if (error instanceof Error) return error.message;
-    return 'Failed to update user';
+
+    if (error instanceof Error) {
+        if (AXIOS_GENERIC_STATUS.test(error.message)) {
+            return 'The request could not be completed. Please check your input and try again.';
+        }
+        return error.message;
+    }
+    return 'Something went wrong. Please try again.';
 };
 
 const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal }) => {
@@ -56,8 +91,19 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
     const { data: availableMarketsData } = useAvailableMarkets();
     const availableMarkets = availableMarketsData?.markets || [];
 
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [snackbar, setSnackbar] = useState<{
+        open: boolean;
+        message: string;
+        severity: 'success' | 'error';
+    }>({ open: false, message: '', severity: 'success' });
+
+    const showSnackbar = (message: string, severity: 'success' | 'error') => {
+        setSnackbar({ open: true, message, severity });
+    };
+
+    const closeSnackbar = () => {
+        setSnackbar((prev) => ({ ...prev, open: false }));
+    };
 
     const addUserMutation = useAdminAddUser();
     const updateUserMutation = useUpdateUser();
@@ -118,13 +164,12 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
         setPassword('EquetiesFirst@123');
         setSelectedUserId(null);
         setSelectedMarkets(['Global']);
-        setErrorMessage(null);
         editSnapshotRef.current = null;
     };
 
     const handleAction = () => {
         if (!firstName || !lastName || !email || (mode === 'add' && !password)) {
-            setErrorMessage('All fields are required');
+            showSnackbar('All fields are required.', 'error');
             return;
         }
 
@@ -136,7 +181,19 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
         const domain = email.split('@')[1];
 
         if (!domain || !allowedDomains.includes(domain.toLowerCase())) {
-            setErrorMessage('Email domain not allowed. Access restricted to approved domains.');
+            showSnackbar(
+                'Email domain not allowed. Access is restricted to approved domains.',
+                'error'
+            );
+            return;
+        }
+
+        if (mode === 'add' && password.length < 8) {
+            showSnackbar('Password must be at least 8 characters.', 'error');
+            return;
+        }
+        if (mode === 'edit' && password.length > 0 && password.length < 8) {
+            showSnackbar('New password must be at least 8 characters.', 'error');
             return;
         }
 
@@ -145,7 +202,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             if (!selectedUserId) return;
             const snap = editSnapshotRef.current;
             if (!snap) {
-                setErrorMessage('User data not ready. Please try again.');
+                showSnackbar('User data is not ready yet. Please try again.', 'error');
                 return;
             }
 
@@ -169,8 +226,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             }
 
             if (Object.keys(delta).length === 0) {
-                setSuccessMessage('No changes to save');
-                setErrorMessage(null);
+                showSnackbar('No changes to save.', 'success');
                 return;
             }
 
@@ -178,8 +234,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                 { userId: selectedUserId, userData: delta },
                 {
                     onSuccess: (data: AdminPatchUserResponse) => {
-                        setSuccessMessage(data.message || 'User updated successfully');
-                        setErrorMessage(null);
+                        showSnackbar(data.message || 'User updated successfully.', 'success');
                         if (isModal && onCancelEdit) {
                             setTimeout(() => {
                                 onCancelEdit();
@@ -187,7 +242,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                         }
                     },
                     onError: (error: unknown) => {
-                        setErrorMessage(getUsersApiErrorMessage(error));
+                        showSnackbar(getUsersApiErrorMessage(error), 'error');
                     }
                 }
             );
@@ -196,11 +251,11 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                 userData,
                 {
                     onSuccess: (data: AdminAddUserResponse) => {
-                        setSuccessMessage(data.message || 'User created successfully');
+                        showSnackbar(data.message || 'User created successfully.', 'success');
                         resetForm();
                     },
                     onError: (error: unknown) => {
-                        setErrorMessage(getUsersApiErrorMessage(error));
+                        showSnackbar(getUsersApiErrorMessage(error), 'error');
                     }
                 }
             );
@@ -323,7 +378,13 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                         <Typography variant="caption" sx={styles.inputLabel}>User Role</Typography>
                         <Select
                             value={role}
-                            onChange={(e) => setRole(e.target.value as string)}
+                            onChange={(e) => {
+                                const nextRole = e.target.value as string;
+                                setRole(nextRole);
+                                if (nextRole === 'admin') {
+                                    setSelectedMarkets(['Global']);
+                                }
+                            }}
                             sx={{
                                 backgroundColor: themeColors.black,
                                 color: themeColors.white,
@@ -356,12 +417,60 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                                 multiple
                                 options={availableMarkets}
                                 value={selectedMarkets}
-                                onChange={(event, newValue) => {
+                                getOptionDisabled={(option) =>
+                                    role === 'admin' && option !== 'Global'
+                                }
+                                onChange={(_event, newValue) => {
+                                    if (role === 'admin') {
+                                        const onlyGlobal =
+                                            newValue.length === 1 && newValue[0] === 'Global';
+                                        if (onlyGlobal) {
+                                            setSelectedMarkets(['Global']);
+                                            return;
+                                        }
+                                        setRole('country head');
+                                        if (newValue.includes('Global')) {
+                                            setSelectedMarkets(['Global']);
+                                        } else {
+                                            const filtered = newValue
+                                                .filter((m) => m !== 'Global')
+                                                .map((m) => m.trim())
+                                                .filter(Boolean);
+                                            if (filtered.length > 0) {
+                                                setSelectedMarkets(filtered);
+                                            } else {
+                                                const fallback = availableMarkets.find(
+                                                    (m) => m !== 'Global'
+                                                );
+                                                setSelectedMarkets(fallback ? [fallback] : []);
+                                            }
+                                        }
+                                        return;
+                                    }
+                                    // Country Head: Global and specific markets are mutually exclusive. If the user
+                                    // adds a country while Global is selected, MUI passes ['Global', 'Country'] —
+                                    // we must drop Global, not collapse back to Global-only.
+                                    const prev = selectedMarkets;
+                                    const prevHadGlobal = prev.includes('Global');
+                                    const nonGlobalNew = newValue
+                                        .filter((m) => m !== 'Global')
+                                        .map((m) => m.trim())
+                                        .filter(Boolean);
+                                    const added = newValue.filter((m) => !prev.includes(m));
+
+                                    if (added.includes('Global')) {
+                                        setSelectedMarkets(['Global']);
+                                        return;
+                                    }
+                                    if (prevHadGlobal && added.some((m) => m !== 'Global')) {
+                                        setSelectedMarkets(nonGlobalNew);
+                                        return;
+                                    }
                                     if (newValue.includes('Global')) {
                                         setSelectedMarkets(['Global']);
-                                    } else {
-                                        setSelectedMarkets(newValue.filter(m => m !== 'Global'));
+                                        return;
                                     }
+                                    setSelectedMarkets(nonGlobalNew);
                                 }}
                                 inputValue={marketInputValue}
                                 onInputChange={(event, newInputValue) => setMarketInputValue(newInputValue)}
@@ -410,12 +519,6 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                     )}
                 </Box>
             </Box>
-
-            {errorMessage && (
-                <Alert severity="error" sx={{ mt: 2, bgcolor: 'rgba(211, 47, 47, 0.1)', color: '#f44336' }}>
-                    {errorMessage}
-                </Alert>
-            )}
 
             <Button
                 variant="contained"
@@ -466,11 +569,20 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             </Dialog>
 
             <Snackbar
-                open={!!successMessage}
+                open={snackbar.open}
                 autoHideDuration={6000}
-                onClose={() => setSuccessMessage(null)}
-                message={successMessage}
-            />
+                onClose={closeSnackbar}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+            >
+                <Alert
+                    onClose={closeSnackbar}
+                    severity={snackbar.severity}
+                    variant="filled"
+                    sx={{ width: '100%' }}
+                >
+                    {snackbar.message}
+                </Alert>
+            </Snackbar>
         </Box>
     );
 };

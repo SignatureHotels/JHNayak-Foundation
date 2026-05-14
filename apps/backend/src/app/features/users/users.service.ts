@@ -219,6 +219,9 @@ export class UsersService extends BaseService {
                 }
             }
 
+            // Clear portfolio cache for this user so assignment changes reflect instantly (optional: older builds may omit this hook).
+            this.portfolioService.clearUserCache?.(userId);
+
             return { success: true, message: 'Markets updated successfully' };
         } catch (error: any) {
             throw new BadRequestException('Failed to update markets: ' + error.message);
@@ -297,7 +300,6 @@ export class UsersService extends BaseService {
             throw new InternalServerErrorException('Could not create user');
         }
 
-        const loginUrl = `${this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'}/login`;
         const subject = 'Welcome to Equities First - Your Account Credentials';
         const text = `
 Hello ${firstName},
@@ -308,7 +310,7 @@ Your Login Credentials:
 Email: ${email}
 Temporary Password: ${password}
 
-Please login at ${loginUrl} and reset your password in your Profile Settings for security.
+Please sign in to the Equities First ARGUS web application using the credentials above provided by the administrator, then change your password under Profile Settings for security.
 
 Best regards,
 Equities First Team
@@ -522,7 +524,6 @@ Equities First Team
         }
 
         if (changeLines.length > 0) {
-            const loginUrl = `${this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'}/login`;
             const subject = 'Account update — Equities First ARGUS';
             const text = `Hello ${updatedUser.first_name ?? 'User'},
 
@@ -532,7 +533,7 @@ Changes:
 ${changeLines.map((c) => `- ${c}`).join('\n')}
 
 ${plaintextPasswordForEmail ? `New temporary password: ${plaintextPasswordForEmail}\n` : ''}
-Please sign in at ${loginUrl} to review your account.
+Please sign in to the Equities First ARGUS web application to review your account.
 
 Best regards,
 Equities First Team`;

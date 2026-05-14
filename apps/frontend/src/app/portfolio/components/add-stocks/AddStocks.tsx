@@ -40,6 +40,7 @@ import {
   resolveCountryForTickerKey,
   selectedStocksOverlapSymbolSet,
   csvSoftDeletedRestoreSummary,
+  skipClientMarketFilterWhileAssignmentsLoading,
 } from '../../utils/portfolioHoldingsMatch';
 import { AddedStockSummary } from './ExistingStockNtification';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
@@ -99,9 +100,8 @@ const AddStocks = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const apiClient = useApiClient();
   const { data: userProfile } = useProfile();
-  const { data: userMarketsResponse } = useUserMarkets(
-    userProfile?.user_id || 0
-  );
+  const { data: userMarketsResponse, isSuccess: userMarketsQuerySuccess } =
+    useUserMarkets(userProfile?.user_id ?? null);
   const userMarkets = userMarketsResponse?.markets || [];
 
   const {
@@ -170,7 +170,7 @@ const AddStocks = ({
     400,
     0,
     {
-      enabled: !!debouncedSearchQuery,
+      enabled: !!debouncedSearchQuery && userMarketsQuerySuccess,
     }
   );
 
@@ -242,7 +242,10 @@ const AddStocks = ({
         country?: string;
       }
     >();
+    const skipClientFilter =
+      skipClientMarketFilterWhileAssignmentsLoading(userMarketsQuerySuccess);
     const isAllowed = (country?: string) =>
+      skipClientFilter ||
       isCountryAllowedForUserMarkets(country, userMarkets);
 
     // 1. Global watchlist — exclude symbols already in this portfolio (ingest_db)
@@ -274,6 +277,7 @@ const AddStocks = ({
       const displayTicker =
         stock.canonical_ticker || stock.ticker || stock.symbol || '';
       const rawTicker = stock.ticker || stock.symbol || '';
+      const countryLabel = countryLabelFromRow(stock);
       if (
         displayTicker &&
         !uniqueStocks.has(displayTicker) &&
@@ -282,7 +286,7 @@ const AddStocks = ({
           stock.canonical_ticker || displayTicker,
           portfolioSymbolSet
         ) &&
-        isAllowed((stock.country_name || stock.country) ?? undefined)
+        isAllowed(countryLabel)
       ) {
         uniqueStocks.set(displayTicker, {
           ticker: stock.ticker || stock.symbol || '',
@@ -290,13 +294,19 @@ const AddStocks = ({
           catalogId: stock.catalog_id || null,
           company: stock.company_name || '',
           label: formatStockOptionLabel(displayTicker, stock.company_name),
-          country: stock.country_name || stock.country || '',
+          country: countryLabel || '',
         });
       }
     });
 
     return Array.from(uniqueStocks.values());
-  }, [stockSuggestions, tickerSearchData, userMarkets, portfolioSymbolSet]);
+  }, [
+    stockSuggestions,
+    tickerSearchData,
+    userMarkets,
+    userMarketsQuerySuccess,
+    portfolioSymbolSet,
+  ]);
 
   /** Shown under the search field when the query matches a holding that is hidden from the dropdown. */
   const alreadyInPortfolioSearchHint = useMemo(() => {

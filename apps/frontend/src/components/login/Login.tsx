@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box,
   Typography,
@@ -60,6 +60,26 @@ const Login = () => {
     setShowConfirmPassword(!showConfirmPassword);
 
   const [signupStep, setSignupStep] = useState(1); // 1: Details, 2: OTP & Password
+
+  /** Open Forgot password after settings logout (`/login?forgot=1` + optional sessionStorage email). */
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('forgot') !== '1') return;
+    setMode('forgot');
+    setErrorMsg(null);
+    try {
+      const hinted = sessionStorage.getItem('ef_prefill_login_email');
+      if (hinted) {
+        setEmail(hinted);
+        sessionStorage.removeItem('ef_prefill_login_email');
+      }
+    } catch {
+      // private mode / storage blocked
+    }
+    if (location.search) {
+      navigate('/login', { replace: true });
+    }
+  }, [location.search, location.pathname, navigate]);
 
   const handleSignIn = () => {
     setErrorMsg(null);

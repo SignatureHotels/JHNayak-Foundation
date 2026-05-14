@@ -20,6 +20,7 @@ export class MailService {
     /**
      * Fire-and-forget delivery (same pattern as share-report): returns immediately;
      * SMTP runs on the microtask queue so the HTTP handler is not blocked.
+     * Callers supply the final subject/body (including any links) they want delivered.
      */
     queueUserEmail(
         to: string,

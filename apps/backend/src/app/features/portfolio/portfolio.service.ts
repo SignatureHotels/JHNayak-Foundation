@@ -104,6 +104,14 @@ export class PortfolioService extends BaseService {
   }
 
   /**
+   * Invoked when `user_to_market_mapping` changes (e.g. admin market assignment).
+   * Hook for any future server-side caches keyed by user; currently a no-op.
+   */
+  clearUserCache(userId: number): void {
+    void userId;
+  }
+
+  /**
    * Private portfolios: owner or admin. Shared portfolio ({@link SHARED_PORTFOLIO_ID}): any
    * authenticated user may mutate rows (aligned with read access on identifiers); admins bypass.
    */

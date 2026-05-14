@@ -36,9 +36,11 @@ import {
   type CsvResolvedStockRow,
 } from '../../utils/resolveCsvTickersWithSearch';
 import {
+  countryLabelFromRow,
   hasFullMarketAccess,
   isCountryAllowedForUserMarkets,
   normalizeTickerKey,
+  skipClientMarketFilterWhileAssignmentsLoading,
 } from '../../utils/portfolioHoldingsMatch';
 
 interface NewPortfolioModalProps {
@@ -77,9 +79,8 @@ const NewPortfolioModal = ({
   const styles = useNewPortfolioModalStyles();
   const apiClient = useApiClient();
   const { data: userProfile } = useProfile();
-  const { data: userMarketsResponse } = useUserMarkets(
-    userProfile?.user_id || 0
-  );
+  const { data: userMarketsResponse, isSuccess: userMarketsQuerySuccess } =
+    useUserMarkets(userProfile?.user_id ?? null);
   const userMarkets = userMarketsResponse?.markets || [];
 
   useEffect(() => {
@@ -102,7 +103,7 @@ const NewPortfolioModal = ({
     400,
     0,
     {
-      enabled: !!debouncedSearchQuery,
+      enabled: !!debouncedSearchQuery && userMarketsQuerySuccess,
     }
   );
 
@@ -118,7 +119,10 @@ const NewPortfolioModal = ({
         country?: string;
       }
     >();
+    const skipClientFilter =
+      skipClientMarketFilterWhileAssignmentsLoading(userMarketsQuerySuccess);
     const isAllowed = (country?: string) =>
+      skipClientFilter ||
       isCountryAllowedForUserMarkets(country, userMarkets);
 
     stockSuggestions.forEach((stock) => {
@@ -142,10 +146,11 @@ const NewPortfolioModal = ({
     tickerSearchData.forEach((stock) => {
       const displayTicker =
         stock.canonical_ticker || stock.ticker || stock.symbol || '';
+      const countryLabel = countryLabelFromRow(stock);
       if (
         displayTicker &&
         !uniqueStocks.has(displayTicker) &&
-        isAllowed((stock.country_name || stock.country) ?? undefined)
+        isAllowed(countryLabel)
       ) {
         uniqueStocks.set(displayTicker, {
           ticker: stock.ticker || stock.symbol || '',
@@ -153,13 +158,18 @@ const NewPortfolioModal = ({
           catalogId: stock.catalog_id || null,
           company: stock.company_name || '',
           label: formatStockOptionLabel(displayTicker, stock.company_name),
-          country: stock.country_name || stock.country || '',
+          country: countryLabel || '',
         });
       }
     });
 
     return Array.from(uniqueStocks.values());
-  }, [stockSuggestions, tickerSearchData, userMarkets]);
+  }, [
+    stockSuggestions,
+    tickerSearchData,
+    userMarkets,
+    userMarketsQuerySuccess,
+  ]);
 
   const { mutate: createPortfolio, isPending: isCreating } = useCreatePortfolio();
   const { mutateAsync: checkExist, isPending: isCheckingExist } =

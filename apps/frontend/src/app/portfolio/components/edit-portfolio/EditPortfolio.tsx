@@ -45,6 +45,7 @@ import {
   resolveCountryForTickerKey,
   selectedStocksOverlapSymbolSet,
   csvSoftDeletedRestoreSummary,
+  skipClientMarketFilterWhileAssignmentsLoading,
 } from '../../utils/portfolioHoldingsMatch';
 import { AddedStockSummary } from '../add-stocks/ExistingStockNtification';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
@@ -104,9 +105,8 @@ const EditPortfolio = ({
   const lastSyncedTickers = useRef<string[]>([]);
   const apiClient = useApiClient();
   const { data: userProfile } = useProfile();
-  const { data: userMarketsResponse } = useUserMarkets(
-    userProfile?.user_id || 0
-  );
+  const { data: userMarketsResponse, isSuccess: userMarketsQuerySuccess } =
+    useUserMarkets(userProfile?.user_id ?? null);
   const userMarkets = userMarketsResponse?.markets || [];
 
   const {
@@ -172,7 +172,7 @@ const EditPortfolio = ({
     400,
     0,
     {
-      enabled: !!debouncedSearchQuery,
+      enabled: !!debouncedSearchQuery && userMarketsQuerySuccess,
     }
   );
 
@@ -242,7 +242,10 @@ const EditPortfolio = ({
         country?: string;
       }
     >();
+    const skipClientFilter =
+      skipClientMarketFilterWhileAssignmentsLoading(userMarketsQuerySuccess);
     const isAllowed = (country?: string) =>
+      skipClientFilter ||
       isCountryAllowedForUserMarkets(country, userMarkets);
 
     // Watchlist + search only — omit symbols already in this portfolio (same as Add Stocks).
@@ -274,6 +277,7 @@ const EditPortfolio = ({
       const displayTicker =
         stock.canonical_ticker || stock.ticker || stock.symbol || '';
       const rawTicker = stock.ticker || stock.symbol || '';
+      const countryLabel = countryLabelFromRow(stock);
       if (
         displayTicker &&
         !uniqueStocks.has(displayTicker) &&
@@ -282,7 +286,7 @@ const EditPortfolio = ({
           stock.canonical_ticker || displayTicker,
           portfolioSymbolSet
         ) &&
-        isAllowed((stock.country_name || stock.country) ?? undefined)
+        isAllowed(countryLabel)
       ) {
         uniqueStocks.set(displayTicker, {
           ticker: stock.ticker || stock.symbol || '',
@@ -290,13 +294,19 @@ const EditPortfolio = ({
           catalogId: stock.catalog_id || null,
           company: stock.company_name || '',
           label: formatStockOptionLabel(displayTicker, stock.company_name),
-          country: stock.country_name || stock.country || '',
+          country: countryLabel || '',
         });
       }
     });
 
     return Array.from(uniqueStocks.values());
-  }, [stockSuggestions, tickerSearchData, userMarkets, portfolioSymbolSet]);
+  }, [
+    stockSuggestions,
+    tickerSearchData,
+    userMarkets,
+    userMarketsQuerySuccess,
+    portfolioSymbolSet,
+  ]);
 
   const alreadyInPortfolioSearchHint = useMemo(() => {
     if (!holdingsReady) return null;
