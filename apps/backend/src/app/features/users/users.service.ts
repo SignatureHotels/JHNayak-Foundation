@@ -14,7 +14,7 @@ import { MailService } from '../../mail/mail.service';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { BaseService } from '../../common/base.service';
 import { PortfolioService } from '../portfolio/portfolio.service';
-import { assertAllowedSignupEmailDomain } from '../auth/auth.config';
+import { assertAllowedSignupEmailDomain, resolvePublicFrontendBaseUrl } from '../auth/auth.config';
 import { hashPasswordForStorage } from '../auth/password-hash';
 import { AdminAddUserDto } from './dto/admin-add-user.dto';
 import { AdminPatchUserDto } from './dto/admin-patch-user.dto';
@@ -219,8 +219,8 @@ export class UsersService extends BaseService {
                 }
             }
 
-            // Clear portfolio cache for this user so assignment changes reflect instantly
-            this.portfolioService.clearUserCache(userId);
+            // Clear portfolio cache for this user so assignment changes reflect instantly (optional: older builds may omit this hook).
+            this.portfolioService.clearUserCache?.(userId);
 
             return { success: true, message: 'Markets updated successfully' };
         } catch (error: any) {
@@ -300,7 +300,7 @@ export class UsersService extends BaseService {
             throw new InternalServerErrorException('Could not create user');
         }
 
-        const loginUrl = `${this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'}/login`;
+        const loginUrl = `${resolvePublicFrontendBaseUrl(this.configService, this.logger)}/login`;
         const subject = 'Welcome to Equities First - Your Account Credentials';
         const text = `
 Hello ${firstName},
@@ -515,7 +515,7 @@ Equities First Team
         }
 
         if (changeLines.length > 0) {
-            const loginUrl = `${this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'}/login`;
+            const loginUrl = `${resolvePublicFrontendBaseUrl(this.configService, this.logger)}/login`;
             const subject = 'Account update — Equities First ARGUS';
             const text = `Hello ${updatedUser.first_name ?? 'User'},
 

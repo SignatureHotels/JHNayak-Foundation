@@ -87,6 +87,14 @@ export class PortfolioService extends BaseService {
   }
 
   /**
+   * Invoked when `user_to_market_mapping` changes (e.g. admin market assignment).
+   * Hook for any future server-side caches keyed by user; currently a no-op.
+   */
+  clearUserCache(userId: number): void {
+    void userId;
+  }
+
+  /**
    * Market-view tabs: driven by `transform_db.user_to_market_mapping` via {@link getAllowedMarkets}.
    *
    * Tabs are **one row per distinct `country_name_display`** from `vw_stocks_details` (see

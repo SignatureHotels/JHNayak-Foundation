@@ -10,6 +10,7 @@ export class MailService {
     /**
      * Fire-and-forget delivery (same pattern as share-report): returns immediately;
      * SMTP runs on the microtask queue so the HTTP handler is not blocked.
+     * Callers should embed final public URLs in subject/body (e.g. resolve FRONTEND_URL in the feature service before calling here).
      */
     queueUserEmail(
         to: string,
