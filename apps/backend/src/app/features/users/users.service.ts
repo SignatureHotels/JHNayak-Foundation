@@ -14,7 +14,7 @@ import { MailService } from '../../mail/mail.service';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { BaseService } from '../../common/base.service';
 import { PortfolioService } from '../portfolio/portfolio.service';
-import { assertAllowedSignupEmailDomain, resolvePublicFrontendBaseUrl } from '../auth/auth.config';
+import { assertAllowedSignupEmailDomain } from '../auth/auth.config';
 import { hashPasswordForStorage } from '../auth/password-hash';
 import { AdminAddUserDto } from './dto/admin-add-user.dto';
 import { AdminPatchUserDto } from './dto/admin-patch-user.dto';
@@ -300,7 +300,6 @@ export class UsersService extends BaseService {
             throw new InternalServerErrorException('Could not create user');
         }
 
-        const loginUrl = `${resolvePublicFrontendBaseUrl(this.configService, this.logger)}/login`;
         const subject = 'Welcome to Equities First - Your Account Credentials';
         const text = `
 Hello ${firstName},
@@ -311,7 +310,7 @@ Your Login Credentials:
 Email: ${email}
 Temporary Password: ${password}
 
-Please login at ${loginUrl} and reset your password in your Profile Settings for security.
+Please sign in to the Equities First ARGUS web application using the credentials above, then change your password under Profile Settings for security.
 
 Best regards,
 Equities First Team
@@ -515,7 +514,6 @@ Equities First Team
         }
 
         if (changeLines.length > 0) {
-            const loginUrl = `${resolvePublicFrontendBaseUrl(this.configService, this.logger)}/login`;
             const subject = 'Account update — Equities First ARGUS';
             const text = `Hello ${updatedUser.first_name ?? 'User'},
 
@@ -525,7 +523,7 @@ Changes:
 ${changeLines.map((c) => `- ${c}`).join('\n')}
 
 ${plaintextPasswordForEmail ? `New temporary password: ${plaintextPasswordForEmail}\n` : ''}
-Please sign in at ${loginUrl} to review your account.
+Please sign in to the Equities First ARGUS web application to review your account.
 
 Best regards,
 Equities First Team`;

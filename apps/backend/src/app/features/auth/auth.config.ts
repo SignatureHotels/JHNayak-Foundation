@@ -1,4 +1,4 @@
-import { BadRequestException, Logger } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions } from 'express';
 
@@ -194,45 +194,6 @@ export function assertAllowedSignupEmailDomain(
       'Email domain not allowed. Access restricted to approved domains.'
     );
   }
-}
-
-/**
- * Public browser origin for links in outbound email (welcome, admin updates, etc.).
- * Set `FRONTEND_URL` in each environment (e.g. `http://localhost:3000` locally,
- * `https://equitiesfirst.argus.bernailab.com` in production). Optional fallbacks:
- * `PUBLIC_APP_URL`, `APP_BASE_URL`.
- */
-export function resolvePublicFrontendBaseUrl(
-  configService: ConfigService,
-  logger?: Pick<Logger, 'warn'>
-): string {
-  const raw =
-    configService.get<string>('FRONTEND_URL')?.trim() ||
-    configService.get<string>('PUBLIC_APP_URL')?.trim() ||
-    configService.get<string>('APP_BASE_URL')?.trim() ||
-    '';
-  const base = raw.replace(/\/+$/, '');
-  const nodeEnv = (configService.get<string>('NODE_ENV') || '').trim();
-
-  if (!base) {
-    if (nodeEnv === 'production') {
-      logger?.warn(
-        'FRONTEND_URL (or PUBLIC_APP_URL / APP_BASE_URL) is not set. Email links will fall back to http://localhost:3000. Set FRONTEND_URL to your deployed app origin.'
-      );
-    }
-    return 'http://localhost:3000';
-  }
-
-  if (
-    nodeEnv === 'production' &&
-    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/i.test(base)
-  ) {
-    logger?.warn(
-      `FRONTEND_URL is "${base}" in production. Use your public HTTPS origin so email login links are correct.`
-    );
-  }
-
-  return base;
 }
 
 /** TTL for signup and password-reset OTP keys in Redis (seconds only; expiry is Redis EX). */
