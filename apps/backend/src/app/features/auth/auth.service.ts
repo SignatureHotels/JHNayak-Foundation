@@ -12,6 +12,7 @@ import { BaseService } from '../../common/base.service';
 import { JwtService } from '@nestjs/jwt';
 import { QueryEngine } from '../../common/query-engine';
 import { MailService } from '../../mail/mail.service';
+import { escapeHtml, resolvePortalUrl } from '../../mail/transactional-mail.util';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomInt } from 'crypto';
 import { hashPasswordForStorage } from './password-hash';
@@ -55,6 +56,48 @@ type AccessTokenPayload = {
   sub: number;
   role: string;
 };
+
+function buildPasswordResetConfirmationText(params: {
+  greetingName: string;
+  portalUrl?: string;
+}): string {
+  const { greetingName, portalUrl } = params;
+  const linkBlock = portalUrl
+    ? `\nYou can sign in to the Equities First ARGUS AI Portal using this link:\n${portalUrl}\n`
+    : '\nYou can sign in using the application URL provided by your administrator.\n';
+
+  return `Hello ${greetingName},
+
+This confirms that the password for your Equities First ARGUS AI Portal account was successfully changed.
+
+If you made this change, no further action is required.
+${linkBlock}
+If you did not authorize this password change, contact your organization administrator immediately so your account can be secured.
+
+Best regards,
+Equities First Team`;
+}
+
+function buildPasswordResetConfirmationHtml(params: {
+  greetingName: string;
+  portalUrl?: string;
+}): string {
+  const { greetingName, portalUrl } = params;
+  const safeName = escapeHtml(greetingName);
+  const linkBlock = portalUrl
+    ? `<p>You can sign in to the Equities First ARGUS AI Portal using the link below:</p>
+<p><a href="${escapeHtml(portalUrl)}">Equities First ARGUS AI Portal</a><br />
+<span style="color:#333;font-size:13px;">${escapeHtml(portalUrl)}</span></p>`
+    : '<p>Sign in using the application URL provided by your organization.</p>';
+
+  return `<p>Hello ${safeName},</p>
+<p>This confirms that the password for your <strong>Equities First ARGUS AI Portal</strong> account was <strong>successfully changed</strong>.</p>
+<p>If you made this change, no further action is required.</p>
+${linkBlock}
+<p>If you did <strong>not</strong> authorize this password change, please contact your organization administrator immediately so your account can be secured.</p>
+<p>Best regards,<br />
+Equities First Team</p>`;
+}
 
 @Injectable()
 export class AuthService extends BaseService {
@@ -312,14 +355,18 @@ export class AuthService extends BaseService {
 
     // Fetch user password
     const result = await this.queryEngine.executeSql`
-        SELECT password FROM ingest_db.users WHERE user_id = ${userId}
+        SELECT password, email, first_name FROM ingest_db.users WHERE user_id = ${userId}
       `;
 
     if (result.rows.length === 0) {
       throw new UnauthorizedException('User not found');
     }
 
-    const user = result.rows[0] as any;
+    const user = result.rows[0] as {
+      password: string;
+      email: string;
+      first_name: string | null;
+    };
 
     // Verify old password
     const isMatch = await bcrypt.compare(currentPassword, user.password);
@@ -341,6 +388,16 @@ export class AuthService extends BaseService {
         WHERE user_id = ${userId}
       `;
 
+    const greetingName = (user.first_name || 'User').trim() || 'User';
+    const portalUrl = resolvePortalUrl(this.configService);
+    const subject = 'Your Equities First ARGUS password was changed';
+    this.mailService.queueUserEmail(
+      user.email,
+      subject,
+      buildPasswordResetConfirmationText({ greetingName, portalUrl }),
+      buildPasswordResetConfirmationHtml({ greetingName, portalUrl })
+    );
+
     return { success: true, message: 'Password updated successfully' };
   }
 
@@ -348,7 +405,7 @@ export class AuthService extends BaseService {
     const normalized = email.trim().toLowerCase();
 
     const result = await this.queryEngine.executeSql`
-      SELECT email
+      SELECT email, first_name
       FROM ingest_db.users
       WHERE LOWER(email) = ${normalized} AND email_verified = true
     `;
@@ -357,16 +414,41 @@ export class AuthService extends BaseService {
       return { success: true, message: 'If email exists, OTP sent' };
     }
 
-    const rowEmail = (result.rows[0] as { email: string }).email;
+    const row = result.rows[0] as { email: string; first_name: string | null };
+    const rowEmail = row.email;
+    const first = (row.first_name || '').trim();
+    const salutation = first ? `Hello ${first},` : 'Hello,';
     const otp = randomInt(100_000, 1_000_000).toString();
 
     await this.authOtpRedisService.setPasswordResetOtp(normalized, otp);
 
-    this.mailService.queueUserEmail(
-      rowEmail,
-      'Password Reset OTP',
-      `Your OTP for password reset is: ${otp}`
-    );
+    const subject = 'Equities First ARGUS — password reset verification code';
+    const text = `${salutation}
+
+You requested a verification code to reset your password for the Equities First ARGUS AI Portal.
+
+Your one-time code is: ${otp}
+
+Enter this code on the reset password screen together with your new password. This code will expire shortly.
+
+If you did not request a password reset, you can ignore this email.
+
+Best regards,
+Equities First Team`;
+
+    const salutationHtml = first
+      ? `<p>Hello ${escapeHtml(first)},</p>`
+      : '<p>Hello,</p>';
+    const safeOtp = escapeHtml(otp);
+    const html = `${salutationHtml}
+<p>You requested a verification code to reset your password for the <strong>Equities First ARGUS AI Portal</strong>.</p>
+<p style="font-size:20px;letter-spacing:0.15em;margin:20px 0;font-family:ui-monospace,monospace;"><strong>${safeOtp}</strong></p>
+<p>Enter this code on the reset password screen together with your new password. This code will expire shortly.</p>
+<p>If you did not request a password reset, you can ignore this email.</p>
+<p>Best regards,<br />
+Equities First Team</p>`;
+
+    this.mailService.queueUserEmail(rowEmail, subject, text, html);
 
     return { success: true, message: 'OTP sent to email' };
   }
@@ -393,7 +475,7 @@ export class AuthService extends BaseService {
       UPDATE ingest_db.users
       SET password = ${hashedPassword}
       WHERE LOWER(email) = ${normalizedEmail} AND email_verified = true
-      RETURNING user_id
+      RETURNING user_id, email, first_name
     `;
 
     if (updated.rows.length === 0) {
@@ -401,6 +483,22 @@ export class AuthService extends BaseService {
         'Could not update password. Request a new reset code.'
       );
     }
+
+    const row = updated.rows[0] as {
+      user_id: number;
+      email: string;
+      first_name: string | null;
+    };
+
+    const greetingName = (row.first_name || 'User').trim() || 'User';
+    const portalUrl = resolvePortalUrl(this.configService);
+    const subject = 'Your Equities First ARGUS password was changed';
+    this.mailService.queueUserEmail(
+      row.email,
+      subject,
+      buildPasswordResetConfirmationText({ greetingName, portalUrl }),
+      buildPasswordResetConfirmationHtml({ greetingName, portalUrl })
+    );
 
     return { success: true, message: 'Password reset successfully' };
   }

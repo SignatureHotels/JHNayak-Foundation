@@ -11,6 +11,7 @@ import { SCHEMA_NAMES, VIEW_NAMES, TABLE_NAMES } from '../../common/database/con
 import { User, GetUsersResponse, GetUserMarketsResponse, GetAvailableMarketsResponse } from '@ef-workspace/shared-utility';
 import { sql } from 'drizzle-orm';
 import { MailService } from '../../mail/mail.service';
+import { escapeHtml, resolvePortalUrl } from '../../mail/transactional-mail.util';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { BaseService } from '../../common/base.service';
 import { PortfolioService } from '../portfolio/portfolio.service';
@@ -340,22 +341,49 @@ export class UsersService extends BaseService {
         }
 
         const subject = 'Welcome to Equities First - Your Account Credentials';
-        const text = `
-Hello ${firstName},
+        const portalUrl = resolvePortalUrl(this.configService);
+        if (!portalUrl) {
+            this.logger.warn(
+                'Set FRONTEND_URL or CORS_ALLOWED_ORIGINS so admin welcome email can include a sign-in URL'
+            );
+        }
+        const linkInstructionsText = portalUrl
+            ? `Please sign in to the Equities First ARGUS AI Portal using the link below:\n\nEquities First ARGUS AI Portal\n${portalUrl}\n`
+            : 'Please sign in to the Equities First ARGUS AI Portal using the URL supplied by your administrator.\n';
 
-An account has been created for you on Equities First ARGUS.
+        const text = `Hello ${firstName},
 
-Your Login Credentials:
+An account has been created for you on the Equities First ARGUS AI Portal.
+
+Your login credentials are as follows:
+
 Email: ${email}
 Temporary Password: ${password}
 
-Please sign in to the Equities First ARGUS web application using the credentials above provided by the administrator, then change your password under Profile Settings for security.
+${linkInstructionsText}
+
+For security purposes, kindly change your password under Profile Settings after your first login.
 
 Best regards,
-Equities First Team
-                `;
+Equities First Team`;
 
-        this.mailService.queueUserEmail(email, subject, text);
+        const linkInstructionsHtml = portalUrl
+            ? `<p>Please sign in to the Equities First ARGUS AI Portal using the link below:</p>
+<p><a href="${escapeHtml(portalUrl)}">Equities First ARGUS AI Portal</a><br />
+<span style="color:#333;font-size:13px;">${escapeHtml(portalUrl)}</span></p>`
+            : '<p>Please sign in to the Equities First ARGUS AI Portal using the URL supplied by your administrator.</p>';
+
+        const html = `<p>Hello ${escapeHtml(firstName)},</p>
+<p>An account has been created for you on the Equities First ARGUS AI Portal.</p>
+<p>Your login credentials are as follows:</p>
+<p><strong>Email:</strong> ${escapeHtml(email)}<br />
+<strong>Temporary Password:</strong> ${escapeHtml(password)}</p>
+${linkInstructionsHtml}
+<p>For security purposes, kindly change your password under Profile Settings after your first login.</p>
+<p>Best regards,<br />
+Equities First Team</p>`;
+
+        this.mailService.queueUserEmail(email, subject, text, html);
 
         return {
             success: true,

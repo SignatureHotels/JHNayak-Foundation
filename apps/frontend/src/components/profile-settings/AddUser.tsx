@@ -19,6 +19,31 @@ interface AddUserProps {
 
 const AXIOS_GENERIC_STATUS = /^Request failed with status code \d{3}$/i;
 
+/** Strong one-time style password (mixed case, digits, symbols) for new accounts. */
+function generateTemporaryPassword(length = 16): string {
+    const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const lowercase = 'abcdefghijklmnopqrstuvwxyz';
+    const digits = '0123456789';
+    const symbols = '|()%!@#$^&*_+-=[]{};:,.?<>~';
+    const all = uppercase + lowercase + digits + symbols;
+    const cryptoObj = globalThis.crypto;
+    const pick = (chars: string) => {
+        const buf = new Uint32Array(1);
+        cryptoObj.getRandomValues(buf);
+        return chars[buf[0] % chars.length];
+    };
+    const required = [pick(uppercase), pick(lowercase), pick(digits), pick(symbols)];
+    const rest = Array.from({ length: Math.max(0, length - 4) }, () => pick(all));
+    const arr = [...required, ...rest];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const buf = new Uint32Array(1);
+        cryptoObj.getRandomValues(buf);
+        const j = buf[0] % (i + 1);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr.join('');
+}
+
 /** Prefer server message; never surface raw Axios status text as the only copy. */
 const getUsersApiErrorMessage = (error: unknown): string => {
     if (error && typeof error === 'object' && 'response' in error) {
@@ -75,7 +100,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
     const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
     const [role, setRole] = useState('admin');
-    const [password, setPassword] = useState('EquetiesFirst@123');
+    const [password, setPassword] = useState(() => generateTemporaryPassword());
     const [showPassword, setShowPassword] = useState(true);
     const [selectedMarkets, setSelectedMarkets] = useState<string[]>(['Global']);
     const [marketInputValue, setMarketInputValue] = useState('');
@@ -173,7 +198,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
         setLastName('');
         setEmail('');
         setRole('admin');
-        setPassword('EquetiesFirst@123');
+        setPassword(generateTemporaryPassword());
         setSelectedUserId(null);
         setSelectedMarkets(['Global']);
         editSnapshotRef.current = null;
