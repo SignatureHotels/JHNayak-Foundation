@@ -1733,26 +1733,112 @@ export class PortfolioService extends BaseService {
     return finalMarketData;
   }
 
+  /**
+   * Non-admins may only load market AI for assigned regions (display labels).
+   * Global is reserved for admins (aligned with user market assignment rules).
+   */
+  private async assertUserCanAccessMarketAiAnalysis(
+    userId: number,
+    marketName: string,
+    userRole: string | null
+  ): Promise<void> {
+    const role = (userRole ?? '').trim().toLowerCase();
+    if (role === 'admin') {
+      return;
+    }
+
+    const requested = (marketName || '').trim();
+    if (!requested) {
+      throw new BadRequestException('Market name is required');
+    }
+    if (requested.toLowerCase() === 'global') {
+      throw new ForbiddenException(
+        'Global market analysis is not available for your account.'
+      );
+    }
+
+    const labels = await this.resolveAssignmentDisplayLabels(userId);
+    if (!labels || labels.length === 0) {
+      throw new ForbiddenException(
+        'You do not have access to market analysis for this region.'
+      );
+    }
+
+    const norm = (s: string) => s.trim().toLowerCase();
+    const rq = norm(requested);
+    const ok = labels.some((l) => norm(l) === rq);
+    if (!ok) {
+      throw new ForbiddenException(
+        'You do not have access to market analysis for this region.'
+      );
+    }
+  }
+
   async getMarketAiAnalysis(
     marketName: string,
     userId?: number
   ): Promise<MarketAiAnalysis[]> {
+    if (userId == null || userId <= 0) {
+      throw new BadRequestException('Market analysis requires an authenticated user');
+    }
+
+    const roleRow = await this.queryEngine.executeSql<{ role: string }>`
+      SELECT role FROM ingest_db.users WHERE user_id = ${userId}
+    `;
+    const userRole =
+      roleRow.rows.length > 0 ? roleRow.rows[0].role : '';
+    const isAdmin = userRole.trim().toLowerCase() === 'admin';
+
+    await this.assertUserCanAccessMarketAiAnalysis(
+      userId,
+      marketName,
+      userRole
+    );
+
+    const rawName = (marketName || '').trim();
+    const isGlobalRequest = rawName.toLowerCase() === 'global';
+    const view = sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKET_AI_ANALYSIS
+    );
+
+    // Analysis is keyed by market + category in the view; pool by market_name (not user_id).
+    // Admin + Global tab: one latest row per (market_name, analysis_category) across all markets.
+    // Single market: same dedupe for that market only.
+    if (isGlobalRequest && isAdmin) {
+      const marketAiAnalysis = await this.queryEngine
+        .executeSql<MarketAiAnalysis>`
+        SELECT DISTINCT ON (market_name, analysis_category)
+          user_id,
+          market_id,
+          market_name,
+          analysis_category,
+          analysis_text,
+          created_at
+        FROM ${view}
+        WHERE COALESCE(TRIM(market_name), '') <> ''
+        ORDER BY market_name ASC, analysis_category ASC, created_at DESC
+      `;
+      return marketAiAnalysis.rows;
+    }
+
     const targetMarket =
-      (marketName || '').toLowerCase() === 'global' ? 'GLOBAL' : marketName;
+      isGlobalRequest ? 'GLOBAL' : rawName;
 
     const marketAiAnalysis = await this.queryEngine
       .executeSql<MarketAiAnalysis>`
-      SELECT * 
-      FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKET_AI_ANALYSIS
-      )}
+      SELECT DISTINCT ON (market_name, analysis_category)
+        user_id,
+        market_id,
+        market_name,
+        analysis_category,
+        analysis_text,
+        created_at
+      FROM ${view}
       WHERE market_name ILIKE ${targetMarket}
-        ${userId ? sql`AND user_id = ${userId}` : sql``}
-      ORDER BY created_at DESC
+      ORDER BY market_name ASC, analysis_category ASC, created_at DESC
     `;
 
-    const result = marketAiAnalysis.rows;
-    return result;
+    return marketAiAnalysis.rows;
   }
 
   async getPortfolioStocksEvents(

@@ -1,37 +1,30 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { Box, Button, useTheme, ClickAwayListener } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { Box, Button, ClickAwayListener } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
 import { mdiArrowRight, mdiMagnify } from '@mdi/js';
 import CommonContainer from '../common-container/CommonContainer';
 import { useNavigationTabStyles } from './NavigationTab.styles';
-import { LoadingFallbackComponents } from '../loading-fallback';
-import { usePortfolioStocksDetails, useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
-import { useProfile } from '../../api-hooks/auth/useAuth';
+import { useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
 import { SearchField } from '../search-field';
 import { themeColors } from '../../theme/palette';
 import GlobalSearchOverlay from '../global-search-overlay/GlobalSearchOverlay';
 import MarketIndex from '../../app/transripts/components/market-index/MarketIndex';
 import { useNavigationSync } from '../../context/NavigationSyncContext';
-// Lazy load conditionally rendered components
-const UserRevenue = lazy(() => import('../user-revenue/UserRevenue'));
 
 const routes = [
   { path: '/portfolio', label: 'Portfolio' },
   { path: '/stock-analysis/insights', label: 'Stock Analysis' }, // Navigate directly to first tab
-  { path: '/research-copilot', label: 'Portfolio Copilot' },
+  // { path: '/research-copilot', label: 'Portfolio Copilot' },
   // { path: '/earnings', label: 'Earnings' },
 ];
 
 const NavigationTab = () => {
-  const theme = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const styles = useNavigationTabStyles();
   const [searchValue, setSearchValue] = useState('');
   const [isSearchActive, setIsSearchActive] = useState(false);
   const { activeTicker } = useNavigationSync();
-
-  const isResearchCopilot = location.pathname === '/research-copilot';
 
   // Fetch "Global" stocks to provide a sensible fallback destination 
   // when no specific contextual stock is active

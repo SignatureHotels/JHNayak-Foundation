@@ -181,7 +181,20 @@ export class UsersService extends BaseService {
 
     async updateUserMarkets(userId: number, marketNames: unknown, tx?: any) {
         try {
-            const normalizedMarkets = this.coerceMarketNames(marketNames);
+            const normalizedMarkets = tx
+                ? this.coerceMarketNames(marketNames)
+                : await this.assertMarketNamesAllowed(marketNames);
+
+            if (!tx) {
+                const roleRow = await this.queryEngine.executeSql`
+                    SELECT role FROM ingest_db.users WHERE user_id = ${userId}
+                `;
+                if (roleRow.rows.length === 0) {
+                    throw new BadRequestException('User not found');
+                }
+                const userRole = (roleRow.rows[0] as { role: string }).role;
+                this.assertRoleMarketConstraint(userRole, normalizedMarkets);
+            }
 
             const insertValues =
                 normalizedMarkets.length > 0
@@ -248,6 +261,31 @@ export class UsersService extends BaseService {
         return normalized;
     }
 
+    /**
+     * Admin: exactly `['Global']`. Country Head: one or more markets, never `Global`.
+     */
+    private assertRoleMarketConstraint(role: string, markets: string[]): void {
+        const r = role.trim().toLowerCase();
+        if (r === 'admin') {
+            if (!(markets.length === 1 && markets[0] === 'Global')) {
+                throw new BadRequestException(
+                    'Admin users must be assigned exactly the Global market.'
+                );
+            }
+            return;
+        }
+        if (r === 'country head') {
+            if (markets.includes('Global')) {
+                throw new BadRequestException(
+                    'Country Head users cannot be assigned the Global market; choose one or more specific markets.'
+                );
+            }
+            if (markets.length === 0) {
+                throw new BadRequestException('At least one market is required');
+            }
+        }
+    }
+
     async adminAddUser(dto: AdminAddUserDto) {
         const { firstName, lastName, email, password, role, marketNames } = dto;
 
@@ -262,6 +300,7 @@ export class UsersService extends BaseService {
         }
 
         const validatedMarkets = await this.assertMarketNamesAllowed(marketNames);
+        this.assertRoleMarketConstraint(role, validatedMarkets);
         const hashedPassword = await hashPasswordForStorage(password, this.logger);
 
         let newUser: { user_id: number; email: string; role: string };
@@ -477,6 +516,13 @@ Equities First Team
                 changeLines.push('Market assignments were updated');
             }
         }
+
+        const effectiveRole = (dto.role ?? current.role).trim().toLowerCase();
+        const marketsForConstraint =
+            validatedMarkets !== undefined
+                ? validatedMarkets
+                : currentMarkets;
+        this.assertRoleMarketConstraint(effectiveRole, marketsForConstraint);
 
         if (setParts.length === 0 && !marketsChanged) {
             return {
