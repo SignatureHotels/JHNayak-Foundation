@@ -42,7 +42,8 @@ const AlertsHeader = ({ totalAlerts, selectedView, onViewChange }: AlertsHeaderP
 
   const getCountLabel = (view: AlertsViewType) => {
     switch (view) {
-      case 'announcements': return 'Announcements';
+      /** Short label so “{n} …” fits in the header beside the title. */
+      case 'announcements': return 'Annonce';
       case 'news': return 'News';
       case 'alerts': return 'Alerts';
       case 'all': default: return `${COMPONENT_LABELS.ALERTS} & News`;

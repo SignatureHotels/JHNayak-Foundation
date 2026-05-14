@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { format } from 'date-fns';
 import {
     Dialog,
     DialogContent,
@@ -9,18 +10,33 @@ import {
     Box,
     Typography,
     IconButton,
+    Alert,
 } from '@mui/material';
+import { isAxiosError } from 'axios';
 import Icon from '@mdi/react';
 import { ICONS } from '../../utils/constants';
 import { shareReportViaEmail } from '../../../../api/research-copilot/share-report';
-// import { getStockReportPdf } from '../../../../api/research-copilot';
-// import { useApiClient } from '../../../../providers/ApiClientProvider';
+import { getStockReportPdf } from '../../../../api/research-copilot';
+import { useApiClient } from '../../../../providers/ApiClientProvider';
 import { ChatMessage } from '@ef-workspace/shared-utility';
 import ResearchReportPrint from '../print/ResearchReportPrint';
 import { generatePdfBlob } from '../../../../utils/pdf-generator';
 import { useShareEmailModalStyles } from './Download.styles';
 import { CompanyExecutiveSummary, StockInsightsAiSummaryJSON } from '@ef-workspace/shared-utility';
 import { formatCurrency, formatNumber } from '../../../../utils';
+import { useProfile } from '../../../../api-hooks/auth/useAuth';
+import { useToast } from '../../../../providers/ToastProvider';
+
+function formatShareEmailError(err: unknown): string {
+    if (isAxiosError(err)) {
+        const data = err.response?.data as { message?: string | string[] } | undefined;
+        const m = data?.message;
+        if (Array.isArray(m)) return m.join(' ');
+        if (typeof m === 'string' && m.trim()) return m.trim();
+    }
+    if (err instanceof Error && err.message) return err.message;
+    return 'Failed to send email. Please try again.';
+}
 
 interface ShareEmailModalProps {
     open: boolean;
@@ -44,8 +60,16 @@ const ShareEmailModal = ({
     mode = 'stock'
 }: ShareEmailModalProps) => {
     const styles = useShareEmailModalStyles();
-    // const apiClient = useApiClient();
+    const { showToast } = useToast();
+    const { data: profile } = useProfile();
+    const apiClient = useApiClient();
     const [email, setEmail] = useState('');
+
+    useEffect(() => {
+        if (open && profile?.email) {
+            setEmail(profile.email);
+        }
+    }, [open, profile?.email]);
     const [subject, setSubject] = useState(`Research Report: ${stockName}`);
     const [message, setMessage] = useState('Please find the attached research report.');
     const [loadingStatus, setLoadingStatus] = useState<string | null>(null);
@@ -99,23 +123,41 @@ const ShareEmailModal = ({
         try {
             let file: Blob | undefined;
 
-            /*
-            if (mode === 'stock' && stockId) {
+            // Stock mode: attach the same server-generated PDF as the iframe viewer
+            // (html2canvas + ResearchReportPrint is not that PDF and often lacks summary data).
+            if (mode === 'stock' && stockId != null) {
                 try {
-                    setLoadingStatus('Fetching official report...');
-                    const today = new Date().toISOString().split('T')[0];
-                    file = await getStockReportPdf(apiClient, stockId, today);
+                    setLoadingStatus('Fetching report PDF...');
+                    const reportDate = format(new Date(), 'yyyy-MM-dd');
+                    const pdfBlob = await getStockReportPdf(
+                        apiClient,
+                        stockId,
+                        reportDate
+                    );
+                    file =
+                        pdfBlob.type === 'application/pdf'
+                            ? pdfBlob
+                            : new Blob([pdfBlob], { type: 'application/pdf' });
                 } catch (pdfErr) {
-                    console.warn('Failed to fetch official PDF, falling back to generated view:', pdfErr);
-                    setLoadingStatus('Generating fallback PDF...');
+                    console.warn(
+                        'Failed to fetch server report PDF, falling back to generated view:',
+                        pdfErr
+                    );
                     if (printRef.current) {
+                        setLoadingStatus('Generating PDF from summary...');
                         file = await generatePdfBlob(printRef.current);
                     }
                 }
-            } else
-            */
-            if (printRef.current) {
+            } else if (printRef.current) {
                 file = await generatePdfBlob(printRef.current);
+            }
+
+            if (!file || file.size === 0) {
+                const msg =
+                    'Could not generate the report PDF. Close this dialog and try again, or refresh the page.';
+                setError(msg);
+                showToast(msg, 'error');
+                return;
             }
 
             setLoadingStatus('Sending Email...');
@@ -235,20 +277,26 @@ const ShareEmailModal = ({
                 </div>
             `;
 
-            await shareReportViaEmail({
+            const data = await shareReportViaEmail({
                 to: email,
                 subject,
                 message,
                 htmlBody: fullHtml,
                 file: file,
             });
+            const successMsg =
+                (typeof data?.message === 'string' && data.message) ||
+                'Email queued successfully. Check your inbox shortly.';
+            showToast(successMsg, 'success');
             if (onSuccess) {
                 onSuccess();
             }
             onClose();
         } catch (err) {
             console.error('Failed to send email:', err);
-            setError('Failed to send email. Please try again.');
+            const msg = formatShareEmailError(err);
+            setError(msg);
+            showToast(msg, 'error');
         } finally {
             setLoadingStatus(null);
         }
@@ -299,9 +347,9 @@ const ShareEmailModal = ({
                             sx={styles.textField}
                         />
                         {error && (
-                            <Typography color="error" variant="body2">
+                            <Alert severity="error" sx={{ mt: 1 }} onClose={() => setError(null)}>
                                 {error}
-                            </Typography>
+                            </Alert>
                         )}
                     </Box>
                 </DialogContent>

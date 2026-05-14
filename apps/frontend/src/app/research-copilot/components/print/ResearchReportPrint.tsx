@@ -162,6 +162,20 @@ const ResearchReportPrint = ({ messages, executiveSummary, mode = 'stock' }: Res
                 )}
             </div>
 
+            {messages.length > 0 && (
+                <div style={styles.section}>
+                    <div style={styles.sectionTitle}>Research Copilot conversation</div>
+                    <div style={styles.chatContainer}>
+                        {messages.map((m) => (
+                            <div key={m.id} style={styles.chatMessage}>
+                                <div style={styles.role}>{m.role}</div>
+                                <div style={styles.content}>{m.content}</div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
             {/* Growth Chart (Print Friendly Version) */}
             {revenueGrowth && revenueGrowth.length > 0 && (() => {
                 const values = revenueGrowth.map(d => d.growth_million);

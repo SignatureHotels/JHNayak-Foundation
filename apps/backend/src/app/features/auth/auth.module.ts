@@ -28,7 +28,12 @@ import { AuthSessionService } from './session.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, QueryEngine, AuthSessionService, AuthOtpRedisService],
+  providers: [
+    AuthService,
+    QueryEngine,
+    AuthSessionService,
+    AuthOtpRedisService,
+  ],
   exports: [AuthService],
 
 })

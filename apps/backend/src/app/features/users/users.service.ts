@@ -353,10 +353,20 @@ Equities First Team
         return t.length === 0 ? ['Global'] : t;
     }
 
-    async adminPatchUser(userId: number, dto: AdminPatchUserDto) {
+    async adminPatchUser(
+        userId: number,
+        dto: AdminPatchUserDto,
+        actingAdminUserId: number
+    ) {
         if (!this.adminPatchDeclaresFields(dto)) {
             throw new BadRequestException(
                 'At least one field must be provided to update a user'
+            );
+        }
+
+        if (userId === actingAdminUserId && dto.role !== undefined) {
+            throw new BadRequestException(
+                'You cannot change your own role through this endpoint'
             );
         }
 

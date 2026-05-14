@@ -6,6 +6,8 @@ import AlertsCard from './AlertsCard';
 import { useAlertsStyles } from './Alerts.styles';
 import { useChatroomStocksAlerts, AlertsViewType } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
 
+/** News / Announcements load causality rows via insights API (`stock` + `primary_stock`); Alerts / All use chatroom `vw_stocks_market_alerts`. */
+
 interface AlertsProps {
   stockId: number;
   timeFilter: string;
@@ -38,8 +40,7 @@ const Alerts = ({
     isInitialLoading
   } = useChatroomStocksAlerts(stockId, 100, true, timeFilter, customDateRange, selectedView);
 
-  // Alerts are now already filtered by the backend
-  // Deduplicate alerts by ID
+  // Deduplicate by alert_id (causality-backed news/announcements use synthetic ids from the mapper)
   const deduplicatedAlerts = useMemo(() => {
     const seenIds = new Set<number>();
     return alerts.filter((alert) => {

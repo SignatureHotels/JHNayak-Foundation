@@ -12,6 +12,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useUserNews } from '../../../../api-hooks/portfolio/useUserPortfolioData';
 import { FilterOptions } from '../../utils/types';
 
+/** News from `/portfolio/news` or `/portfolio/user-news`: causality rows are restricted server-side to `entity_type=stock` + `relation_type=primary_stock` (see `PortfolioService.causalityPrimaryStockNewsRowFilters`). */
+
 interface NewsProps {
   viewMode?: 'market' | 'portfolio';
   portfolioId?: number;
@@ -31,13 +33,13 @@ const News = ({
   const portfolioNewsQuery = usePortfolioNews(
     portfolioId,
     10,
-    isPortfolioView,
+    false,
     {
       sectors: stockFilters?.sectors,
       sentiments: stockFilters?.sentiments,
     }
   );
-  const userNewsQuery = useUserNews(activeCountry, 10, !isPortfolioView, {
+  const userNewsQuery = useUserNews(activeCountry, 10, false, {
     enabled: !isPortfolioView,
   }, {
     sectors: stockFilters?.sectors,

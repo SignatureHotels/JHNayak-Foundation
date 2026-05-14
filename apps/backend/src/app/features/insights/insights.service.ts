@@ -21,11 +21,39 @@ import {
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
   StocksMarketAlerts,
+  StockCausalityNewsFeed,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import axios from 'axios';
+
+/** Tab / filter for `vw_stock_causality_news_feed` (see product spec). */
+const CAUSALITY_NEWS_FEED_TABS = [
+  'direct',
+  'google',
+  'bing',
+  'yahoo',
+  'ir',
+  'exchange',
+  /** Exchange + issuer IR / newsroom (Chatroom “Announcements”). */
+  'announcements',
+  'market_news',
+] as const;
+
+type CausalityNewsFeedTab = (typeof CAUSALITY_NEWS_FEED_TABS)[number];
+
+function parseCausalityNewsFeedTab(tab: string | undefined): CausalityNewsFeedTab {
+  const normalized = (tab ?? 'direct').trim().toLowerCase();
+  if (
+    (CAUSALITY_NEWS_FEED_TABS as readonly string[]).includes(normalized)
+  ) {
+    return normalized as CausalityNewsFeedTab;
+  }
+  throw new BadRequestException(
+    `Invalid causality news feed tab "${tab ?? ''}". Allowed: ${CAUSALITY_NEWS_FEED_TABS.join(', ')}`
+  );
+}
 
 @Injectable()
 export class InsightsService {
@@ -223,6 +251,88 @@ export class InsightsService {
     }
   }
 
+  /**
+   * WHERE clause for causality news feed: `mapping_status = valid`, always
+   * `entity_type = stock` AND `relation_type = primary_stock`, plus tab-specific
+   * `source_type` (see semantic_db.vw_stock_causality_news_feed spec).
+   * Portfolio news (`getPortfolioNews` / `getUserPortfolioNews`) mirrors `tab=direct` for the same row shape.
+   */
+  private buildCausalityNewsFeedWhereClause(
+    stockId: number,
+    tab: CausalityNewsFeedTab,
+    startDate?: string,
+    endDate?: string
+  ): SQL {
+    const conditions: SQL[] = [sql`stock_id = ${stockId}`];
+
+    conditions.push(
+      sql`LOWER(TRIM(COALESCE(mapping_status, ''))) = 'valid'`
+    );
+    conditions.push(
+      sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'stock'`
+    );
+    conditions.push(
+      sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'primary_stock'`
+    );
+
+    switch (tab) {
+      case 'direct':
+        /** Main “News” feed: direct stock rows, excluding regulatory filings (those use `announcements`). */
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`
+        );
+        break;
+      case 'google':
+      case 'bing':
+      case 'yahoo': {
+        const source =
+          tab === 'google'
+            ? 'google_rss'
+            : tab === 'bing'
+              ? 'bing_rss'
+              : 'yahoo_finance_rss';
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(source_type, ''))) = ${source}`
+        );
+        break;
+      }
+      case 'ir':
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(source_type, ''))) IN ('issuer_ir', 'issuer_newsroom')`
+        );
+        break;
+      case 'exchange':
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'exchange_announcement'`
+        );
+        break;
+      case 'announcements':
+        /** Chatroom / “Announcements”: HKEX-style filings only (`exchange` tab shares the same filter). */
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'exchange_announcement'`
+        );
+        break;
+      case 'market_news':
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'market_news'`
+        );
+        break;
+    }
+
+    if (startDate?.trim()) {
+      conditions.push(
+        sql`COALESCE(published_at, fetched_at) >= ${startDate.trim()}::timestamptz`
+      );
+    }
+    if (endDate?.trim()) {
+      conditions.push(
+        sql`COALESCE(published_at, fetched_at) <= ${endDate.trim()}::timestamptz`
+      );
+    }
+
+    return sql.join(conditions, sql` AND `);
+  }
+
   async getStocksIndicators(stockId: number): Promise<StocksIndicators[]> {
     this.checkStockId(stockId);
 
@@ -366,6 +476,79 @@ export class InsightsService {
       )} WHERE stock_id = ${stockId} ORDER BY event_time DESC, created_at DESC`;
 
     return stocksEventsData.rows;
+  }
+
+  /**
+   * Paginated rows from `vw_stock_causality_news_feed`: dedupe by URL (fallback `news_item_id`),
+   * tab-specific filters, recommended source-type sort, then recency.
+   */
+  async getStockCausalityNewsFeed(
+    stockId: number,
+    limit = 500,
+    offset = 0,
+    tab?: string,
+    startDate?: string,
+    endDate?: string
+  ): Promise<PaginatedResponse<StockCausalityNewsFeed>> {
+    this.checkStockId(stockId);
+
+    const feedTab = parseCausalityNewsFeedTab(tab);
+    const numLimit = Math.min(Math.max(Number(limit) || 500, 1), 2000);
+    const numOffset = Math.max(Number(offset) || 0, 0);
+
+    const viewRef = sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
+    );
+    const dedupKeySql = sql`COALESCE(NULLIF(BTRIM(canonical_url), ''), '::news_item_id::' || news_item_id::text)`;
+    const whereClause = this.buildCausalityNewsFeedWhereClause(
+      stockId,
+      feedTab,
+      startDate,
+      endDate
+    );
+
+    const [rows, countResult] = await Promise.all([
+      this.queryEngine.executeSql<StockCausalityNewsFeed>`
+        SELECT * FROM (
+          SELECT DISTINCT ON (${dedupKeySql}) *
+          FROM ${viewRef}
+          WHERE ${whereClause}
+          ORDER BY ${dedupKeySql}, COALESCE(published_at, fetched_at) DESC NULLS LAST, fetched_at DESC NULLS LAST
+        ) AS deduped
+        ORDER BY
+          CASE
+            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'exchange_announcement' THEN 1
+            WHEN LOWER(TRIM(COALESCE(source_type, ''))) IN ('issuer_ir', 'issuer_newsroom') THEN 2
+            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'google_rss' THEN 3
+            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'bing_rss' THEN 4
+            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'yahoo_finance_rss' THEN 5
+            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'market_news' THEN 6
+            ELSE 9
+          END ASC,
+          COALESCE(published_at, fetched_at) DESC NULLS LAST
+        LIMIT ${numLimit} OFFSET ${numOffset}
+      `,
+      this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(*)::text AS count FROM (
+          SELECT DISTINCT ON (${dedupKeySql}) 1
+          FROM ${viewRef}
+          WHERE ${whereClause}
+          ORDER BY ${dedupKeySql}, COALESCE(published_at, fetched_at) DESC NULLS LAST
+        ) t
+      `,
+    ]);
+
+    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const page = Math.floor(numOffset / numLimit) + 1;
+    const hasNextPage = numOffset + numLimit < total;
+
+    return {
+      data: rows.rows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
   }
 
   async getStockChartMetadata(
