@@ -379,7 +379,7 @@ Equities First Team`;
 <p><strong>Email:</strong> ${escapeHtml(email)}<br />
 <strong>Temporary Password:</strong> ${escapeHtml(password)}</p>
 ${linkInstructionsHtml}
-<p>For security purposes, kindly change your password under Profile Settings after your first login.</p>
+<p>For security purposes, Please change your password under Profile Settings after your first login.</p>
 <p>Best regards,<br />
 Equities First Team</p>`;
 
