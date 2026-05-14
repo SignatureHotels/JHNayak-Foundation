@@ -132,11 +132,23 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                 setRole(user.role || 'admin');
                 setPassword(''); // Don't show hashed password, leave empty for no change
 
-                const markets = user.market_name
-                    ? user.market_name.split(',').map(m => m.trim()).filter(m => !!m)
-                    : ['Global'];
-                const normalizedMarkets =
-                    markets.length > 0 ? markets : ['Global'];
+                const rawMarkets = user.market_name
+                    ? user.market_name.split(',').map((m) => m.trim()).filter((m) => !!m)
+                    : [];
+                const userRole = (user.role || 'admin').trim().toLowerCase();
+                let normalizedMarkets: string[];
+                if (userRole === 'admin') {
+                    normalizedMarkets = ['Global'];
+                } else if (userRole === 'country head') {
+                    normalizedMarkets = rawMarkets.filter((m) => m !== 'Global');
+                    if (normalizedMarkets.length === 0) {
+                        const first = availableMarkets.find((m) => m !== 'Global');
+                        normalizedMarkets = first ? [first] : [];
+                    }
+                } else {
+                    normalizedMarkets =
+                        rawMarkets.length > 0 ? rawMarkets : ['Global'];
+                }
                 setSelectedMarkets(normalizedMarkets);
                 editSnapshotRef.current = {
                     firstName: user.first_name || '',
@@ -154,7 +166,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             editSnapshotRef.current = null;
             resetForm();
         }
-    }, [selectedUserId, mode, usersData]);
+    }, [selectedUserId, mode, usersData, availableMarkets]);
 
     const resetForm = () => {
         setFirstName('');
@@ -197,7 +209,30 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             return;
         }
 
-        const userData = { firstName, lastName, email, role, password, marketNames: selectedMarkets };
+        const marketsPayload = selectedMarkets
+            .map((m) => m.trim())
+            .filter(Boolean);
+        const r = role.trim().toLowerCase();
+        if (r === 'admin') {
+            if (!(marketsPayload.length === 1 && marketsPayload[0] === 'Global')) {
+                showSnackbar('Admin users must be assigned Global only.', 'error');
+                return;
+            }
+        } else if (r === 'country head') {
+            if (marketsPayload.includes('Global')) {
+                showSnackbar(
+                    'Country Head cannot be assigned Global. Choose one or more specific markets.',
+                    'error'
+                );
+                return;
+            }
+            if (marketsPayload.length === 0) {
+                showSnackbar('Country Head requires at least one market.', 'error');
+                return;
+            }
+        }
+
+        const userData = { firstName, lastName, email, role, password, marketNames: marketsPayload };
         if (mode === 'edit') {
             if (!selectedUserId) return;
             const snap = editSnapshotRef.current;
@@ -217,9 +252,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                 .sort((a, b) => a.localeCompare(b))
                 .join('\u0001');
             if (marketsKey !== snap.marketsKey) {
-                delta.marketNames = [...selectedMarkets]
-                    .map((m) => m.trim())
-                    .filter(Boolean);
+                delta.marketNames = marketsPayload;
             }
             if (password) {
                 delta.password = password;
@@ -383,6 +416,13 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                                 setRole(nextRole);
                                 if (nextRole === 'admin') {
                                     setSelectedMarkets(['Global']);
+                                } else if (nextRole === 'country head') {
+                                    setSelectedMarkets((prev) => {
+                                        const noGlobal = prev.filter((m) => m !== 'Global');
+                                        if (noGlobal.length > 0) return noGlobal;
+                                        const first = availableMarkets.find((m) => m !== 'Global');
+                                        return first ? [first] : [];
+                                    });
                                 }
                             }}
                             sx={{
@@ -417,9 +457,11 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                                 multiple
                                 options={availableMarkets}
                                 value={selectedMarkets}
-                                getOptionDisabled={(option) =>
-                                    role === 'admin' && option !== 'Global'
-                                }
+                                getOptionDisabled={(option) => {
+                                    if (role === 'admin') return option !== 'Global';
+                                    if (role === 'country head') return option === 'Global';
+                                    return false;
+                                }}
                                 onChange={(_event, newValue) => {
                                     if (role === 'admin') {
                                         const onlyGlobal =
@@ -447,30 +489,13 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                                         }
                                         return;
                                     }
-                                    // Country Head: Global and specific markets are mutually exclusive. If the user
-                                    // adds a country while Global is selected, MUI passes ['Global', 'Country'] —
-                                    // we must drop Global, not collapse back to Global-only.
-                                    const prev = selectedMarkets;
-                                    const prevHadGlobal = prev.includes('Global');
-                                    const nonGlobalNew = newValue
-                                        .filter((m) => m !== 'Global')
-                                        .map((m) => m.trim())
-                                        .filter(Boolean);
-                                    const added = newValue.filter((m) => !prev.includes(m));
-
-                                    if (added.includes('Global')) {
-                                        setSelectedMarkets(['Global']);
-                                        return;
-                                    }
-                                    if (prevHadGlobal && added.some((m) => m !== 'Global')) {
-                                        setSelectedMarkets(nonGlobalNew);
-                                        return;
-                                    }
-                                    if (newValue.includes('Global')) {
-                                        setSelectedMarkets(['Global']);
-                                        return;
-                                    }
-                                    setSelectedMarkets(nonGlobalNew);
+                                    // Country Head: never assign Global; one or more specific markets only.
+                                    setSelectedMarkets(
+                                        newValue
+                                            .filter((m) => m !== 'Global')
+                                            .map((m) => m.trim())
+                                            .filter(Boolean)
+                                    );
                                 }}
                                 inputValue={marketInputValue}
                                 onInputChange={(event, newInputValue) => setMarketInputValue(newInputValue)}
@@ -513,7 +538,9 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                                 }}
                             />
                             <Typography variant="caption" sx={{ color: themeColors.grey3, mt: 1, display: 'block' }}>
-                                Tip: Selecting "Global" will grant access to all markets.
+                                {role === 'admin'
+                                    ? 'Admin accounts always have Global access (all markets).'
+                                    : 'Country Head: pick one or more specific markets. Global is not available for this role.'}
                             </Typography>
                         </Box>
                     )}

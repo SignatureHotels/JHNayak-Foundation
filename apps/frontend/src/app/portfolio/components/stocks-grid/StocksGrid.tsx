@@ -322,7 +322,10 @@ const getColumnDefs = (
       cellStyle: styles.centeredCell,
       headerStyle: styles.centeredHeader,
     },
-    {
+  ];
+
+  if (isAdmin) {
+    cols.push({
       headerName: 'Action',
       flex: 1,
       minWidth: 100,
@@ -332,8 +335,8 @@ const getColumnDefs = (
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
         <CellRenderer {...params} cellType="action" viewMode={viewMode} />
       ),
-    },
-  ];
+    });
+  }
 
   return cols;
 };

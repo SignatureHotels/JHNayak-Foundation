@@ -151,6 +151,7 @@ const PortfolioPage = () => {
   const localPortfolioId = localStorage.getItem('ef_portfolio_portfolioId');
 
   const { data: profile, isLoading: profileLoading } = useProfile();
+  const isAdmin = profile?.role?.trim().toLowerCase() === 'admin';
 
   const bumpStocksGridRefresh = useCallback(() => {
     setStocksGridRefreshToken((n) => n + 1);
@@ -274,7 +275,7 @@ const PortfolioPage = () => {
   );
 
   const { data: userPortfolios, isLoading: portfoliosLoading } =
-    useUserPortfolios(profile?.user_id);
+    useUserPortfolios(profile?.user_id ?? 0);
   const { data: activeMarketsData } = useActiveMarkets(profile?.user_id || 0);
 
   const defaultPortfolioId = useMemo(() => {
@@ -285,13 +286,14 @@ const PortfolioPage = () => {
     return Number(defaultNamed?.portfolio_id ?? userPortfolios[0].portfolio_id);
   }, [userPortfolios]);
 
-  /** Keep URL/state aligned with a portfolio the user actually has (prefer "Default", else first). */
+  /**
+   * Keep URL/state aligned with a portfolio the current user actually has (prefer "Default", else first).
+   * Runs in **both** market and portfolio mode so a stale `portfolioId` from a prior user/session does not
+   * stay in the URL while market-backed widgets (sector allocation, portfolio value) would otherwise
+   * request another user's portfolio id.
+   */
   useEffect(() => {
-    if (
-      viewMode !== 'portfolio' ||
-      portfoliosLoading ||
-      !userPortfolios?.length
-    ) {
+    if (portfoliosLoading || !userPortfolios?.length) {
       return;
     }
     const validIds = new Set(userPortfolios.map((p) => Number(p.portfolio_id)));
@@ -306,7 +308,6 @@ const PortfolioPage = () => {
       setSelectedPortfolioId(next);
     }
   }, [
-    viewMode,
     portfoliosLoading,
     userPortfolios,
     selectedPortfolioId,
@@ -338,13 +339,11 @@ const PortfolioPage = () => {
   }, [viewMode, portfoliosLoading, selectedPortfolioId, activePortfolioId]);
 
   // Market cards that are portfolio-backed (sector allocation/value trend)
-  // should use a real user portfolio instead of 0.
+  // should use a real user portfolio instead of 0. Prefer `activePortfolioId` (validated against
+  // `userPortfolios`) — not raw `selectedPortfolioId` from the URL, which can belong to a previous user.
   const marketBackedPortfolioId = useMemo(() => {
     if (viewMode !== 'market') {
       return dataPortfolioId || 0;
-    }
-    if (selectedPortfolioId != null && Number(selectedPortfolioId) > 0) {
-      return Number(selectedPortfolioId);
     }
     if (activePortfolioId != null && Number(activePortfolioId) > 0) {
       return Number(activePortfolioId);
@@ -353,13 +352,7 @@ const PortfolioPage = () => {
       return Number(defaultPortfolioId);
     }
     return 0;
-  }, [
-    viewMode,
-    dataPortfolioId,
-    selectedPortfolioId,
-    activePortfolioId,
-    defaultPortfolioId,
-  ]);
+  }, [viewMode, dataPortfolioId, activePortfolioId, defaultPortfolioId]);
 
   /** Tabs for market view: backend merges user-to-market assignments with the semantic catalog (`getActiveMarkets`). */
   const availableCountries = useMemo(() => {
@@ -386,7 +379,11 @@ const PortfolioPage = () => {
 
     let filteredCountryList = uniqueActiveMarkets;
 
-    if (!filteredCountryList.some((m) => m.display_name === 'Global')) {
+    // Only admins may see a Global tab; Country Head / others use assigned markets only.
+    if (
+      isAdmin &&
+      !filteredCountryList.some((m) => m.display_name === 'Global')
+    ) {
       filteredCountryList.unshift({ name: 'Global', display_name: 'Global' });
     }
 
@@ -406,7 +403,9 @@ const PortfolioPage = () => {
     const globalMarket = standardizedList.find(
       (m) => m.display_name === 'Global'
     );
-    if (globalMarket) result.push(globalMarket);
+    if (globalMarket && isAdmin) {
+      result.push(globalMarket);
+    }
 
     const australiaMarket = standardizedList.find(
       (m) => m.display_name === 'Australia'
@@ -414,17 +413,18 @@ const PortfolioPage = () => {
     if (australiaMarket) result.push(australiaMarket);
 
     return [...result, ...finalOrder];
-  }, [activeMarketsData, selectedCountry]);
+  }, [activeMarketsData, selectedCountry, isAdmin]);
 
   useEffect(() => {
     if (viewMode === 'market' && availableCountries.length > 0) {
-      // If the current tab (e.g. India) is no longer in the list (e.g. after deleting stocks)
-      // reset back to Global or the first available tab
+      // If the current tab is no longer in the list, reset to the first tab (Global only when present for admins).
       const availableNames = availableCountries.map((m) => (m as any).name);
+      const fallback = availableNames[0];
+      if (!fallback) return;
       if (selectedCountry && !availableNames.includes(selectedCountry)) {
-        setSelectedCountry('Global');
+        setSelectedCountry(fallback);
       } else if (!selectedCountry) {
-        setSelectedCountry(availableNames[0]);
+        setSelectedCountry(fallback);
       }
     }
   }, [viewMode, availableCountries, selectedCountry, setSelectedCountry]);
