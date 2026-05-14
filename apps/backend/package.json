@@ -74,6 +74,13 @@
             "buildTarget": "@ef-workspace/backend:build:production"
           }
         }
+      },
+      "test": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "npx vitest run --config apps/backend/vitest.config.ts",
+          "cwd": "{workspaceRoot}"
+        }
       }
     }
   },

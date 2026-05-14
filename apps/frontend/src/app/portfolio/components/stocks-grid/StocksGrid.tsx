@@ -507,6 +507,8 @@ const StocksGrid = ({
 
   useEffect(() => {
     // Prevent sector options from leaking across scope changes (aligned with `dataGridScopeRef`).
+    // Do NOT depend on `filtersKey` — changing sector/sentiment filters must not clear this list;
+    // otherwise the filter panel shows "No sectors in selected scope" while rows still load.
     if (propData) return;
     setScopeAvailableSectors([]);
   }, [
@@ -517,7 +519,6 @@ const StocksGrid = ({
     activeTab,
     activeSort.sortBy,
     activeSort.sortOrder,
-    filtersKey,
   ]);
 
   const scrollGridToTop = useCallback(() => {

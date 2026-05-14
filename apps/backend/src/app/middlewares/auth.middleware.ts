@@ -2,7 +2,7 @@ import { Injectable, NestMiddleware } from '@nestjs/common';
 import type { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../features/auth/auth.service';
 
-type JwtPayload = { email: string; sub: number };
+type JwtPayload = { email: string; sub: number; role?: string };
 
 const authRouteRegex = /^\/?auth\/.*/;
 const healthRouteRegex = /^\/?healthz\/?$/;

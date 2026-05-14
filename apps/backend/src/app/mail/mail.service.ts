@@ -1,5 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
+import * as path from 'path';
+
+function safeAttachmentFilename(original?: string): string {
+  const raw = original
+    ? path.basename(String(original).replace(/\\/g, '/'))
+    : 'report.pdf';
+  const cleaned = raw.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+  const base = cleaned.length > 0 ? cleaned : 'report';
+  return /\.pdf$/i.test(base) ? base : `${base}.pdf`;
+}
 
 @Injectable()
 export class MailService {
@@ -36,7 +46,9 @@ export class MailService {
             const attachments = attachment
                 ? [
                     {
-                        filename: attachment.originalname || 'report.pdf',
+                        filename: safeAttachmentFilename(
+                            attachment.originalname
+                        ),
                         content: attachment.buffer,
                     },
                 ]

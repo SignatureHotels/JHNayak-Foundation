@@ -437,7 +437,7 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
       for await (const event of streamChatSentiment(streamRequest)) {
         console.log('Received event:', event); // Debug
 
-        // Keep frontend selection aligned with backend persisted session id.
+        // Keep frontend session selection aligned with the backend persisted session id.
         const eventSessionId =
           event?.session_id ||
           event?.data?.session_id ||

@@ -51,17 +51,52 @@ import { LogMethod } from '../../common/logger';
 export class PortfolioController {
   constructor(private readonly portfolioService: PortfolioService) { }
 
+  /**
+   * IDOR guard: path `userId` must match JWT `sub`, or caller must be `admin`.
+   */
+  private assertPortfolioUserIdAccess(req: { user?: { sub?: unknown; role?: string } }, userId: number): void {
+    const sub = req.user?.sub;
+    if (sub == null) {
+      throw new UnauthorizedException('Unauthorized');
+    }
+    const callerId = Number(sub);
+    if (req.user?.role === 'admin' || callerId === userId) {
+      return;
+    }
+    throw new ForbiddenException(
+      'You can only access portfolio data for your own account'
+    );
+  }
+
+  private requireAuthUser(req: {
+    user?: { sub?: unknown; role?: string; email?: string };
+  }): { sub: number; role?: string; email?: string } {
+    const sub = req.user?.sub;
+    if (sub == null) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    return {
+      sub: Number(sub),
+      role: req.user?.role,
+      email: req.user?.email,
+    };
+  }
+
   @Get('user/:userId')
   async getUserPortfolios(
-    @Param('userId', ParseIntPipe) userId: number
+    @Param('userId', ParseIntPipe) userId: number,
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<any[]> {
+    this.assertPortfolioUserIdAccess(req, userId);
     return this.portfolioService.getUserPortfolios(userId);
   }
 
   @Get('active-markets/:userId')
   async getActiveMarkets(
-    @Param('userId', ParseIntPipe) userId: number
+    @Param('userId', ParseIntPipe) userId: number,
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<any[]> {
+    this.assertPortfolioUserIdAccess(req, userId);
     return this.portfolioService.getActiveMarkets(userId);
   }
 
@@ -420,14 +455,13 @@ export class PortfolioController {
     @Body() updateRequest: UpdatePortfolioStockQuantityRequest,
     @Request() req: any
   ): Promise<UpdatePortfolioStockQuantityResponse> {
-    if (!req.user?.sub) {
-      throw new UnauthorizedException('Authentication required');
-    }
+    const auth = this.requireAuthUser(req);
     return this.portfolioService.updatePortfolioStockQuantity(
       portfolioId,
       stockId,
       updateRequest,
-      Number(req.user.sub)
+      auth.sub,
+      auth.role
     );
   }
 
@@ -435,24 +469,29 @@ export class PortfolioController {
   async updatePortfolioStockAction(
     @Param('portfolioId', ParseIntPipe) portfolioId: number,
     @Param('stockId', ParseIntPipe) stockId: number,
-    @Body() updateRequest: UpdatePortfolioStockActionRequest
+    @Body() updateRequest: UpdatePortfolioStockActionRequest,
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<UpdatePortfolioStockActionResponse> {
+    const auth = this.requireAuthUser(req);
     return this.portfolioService.updatePortfolioStockAction(
       portfolioId,
       stockId,
-      updateRequest
+      updateRequest,
+      auth.sub,
+      auth.role
     );
   }
 
   @Post('create')
   async createPortfolio(
     @Body() createRequest: CreatePortfolioRequest,
-    @Request() req: any
+    @Request() req: { user?: { sub?: unknown; role?: string; email?: string } }
   ): Promise<any> {
+    const auth = this.requireAuthUser(req);
     return this.portfolioService.createPortfolio(
-      req.user.sub,
+      auth.sub,
       createRequest.name,
-      req.user?.email,
+      auth.email ?? '',
       createRequest.tickers,
       createRequest.catalog_ids,
       createRequest.canonical_tickers
@@ -463,15 +502,18 @@ export class PortfolioController {
   async updatePortfolio(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateRequest: UpdatePortfolioRequest,
-    @Request() req: any
+    @Request() req: { user?: { sub?: unknown; role?: string; email?: string } }
   ): Promise<any> {
+    const auth = this.requireAuthUser(req);
     return this.portfolioService.updatePortfolio(
       id,
       updateRequest.name,
-      req.user?.email,
+      auth.email ?? '',
       updateRequest.tickers,
       updateRequest.catalog_ids,
-      updateRequest.canonical_tickers
+      updateRequest.canonical_tickers,
+      auth.sub,
+      auth.role
     );
   }
 
@@ -479,29 +521,36 @@ export class PortfolioController {
   async addStocksToPortfolio(
     @Param('id', ParseIntPipe) id: number,
     @Body() addRequest: { tickers: string[]; catalog_ids?: string[]; canonical_tickers?: string[] },
-    @Request() req: any
+    @Request() req: { user?: { sub?: unknown; role?: string; email?: string } }
   ): Promise<any> {
+    const auth = this.requireAuthUser(req);
     return this.portfolioService.addStocksToPortfolio(
       id,
       addRequest.tickers,
-      req.user?.email,
+      auth.email ?? '',
       addRequest.catalog_ids,
-      addRequest.canonical_tickers
+      addRequest.canonical_tickers,
+      auth.sub,
+      auth.role
     );
   }
 
   @Delete(':id')
   async deletePortfolio(
-    @Param('id', ParseIntPipe) id: number
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<any> {
-    return this.portfolioService.deletePortfolio(id);
+    const auth = this.requireAuthUser(req);
+    return this.portfolioService.deletePortfolio(id, auth.sub, auth.role);
   }
 
   @Get('global-watchlist/:userId')
   async getGlobalWatchlist(
     @Param('userId', ParseIntPipe) userId: number,
-    @Query('country') country?: string
+    @Query('country') country: string | undefined,
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<PortfolioStocksDetails[]> {
+    this.assertPortfolioUserIdAccess(req, userId);
     return this.portfolioService.getGlobalWatchlist(userId, country);
   }
 
@@ -509,8 +558,10 @@ export class PortfolioController {
   async updatePortfolioStockActionGlobal(
     @Param('userId', ParseIntPipe) userId: number,
     @Param('stockId', ParseIntPipe) stockId: number,
-    @Body() updateRequest: UpdatePortfolioStockActionRequest
+    @Body() updateRequest: UpdatePortfolioStockActionRequest,
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<{ success: boolean; count: number }> {
+    this.assertPortfolioUserIdAccess(req, userId);
     return this.portfolioService.updateUserStockActionGlobal(
       userId,
       stockId,
@@ -521,8 +572,15 @@ export class PortfolioController {
   @Put('stocks-action-system-wide/:stockId')
   async updatePortfolioStockActionSystemWide(
     @Param('stockId', ParseIntPipe) stockId: number,
-    @Body() updateRequest: UpdatePortfolioStockActionRequest
+    @Body() updateRequest: UpdatePortfolioStockActionRequest,
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<{ success: boolean; count: number }> {
+    const auth = this.requireAuthUser(req);
+    if (auth.role !== 'admin') {
+      throw new ForbiddenException(
+        'Only administrators can perform system-wide stock action updates'
+      );
+    }
     return this.portfolioService.updateStockActionSystemWide(
       stockId,
       updateRequest
@@ -542,12 +600,16 @@ export class PortfolioController {
   async updatePortfolioStockPriority(
     @Param('portfolioId', ParseIntPipe) portfolioId: number,
     @Param('stockId', ParseIntPipe) stockId: number,
-    @Body() updateRequest: UpdatePortfolioStockPriorityRequest
+    @Body() updateRequest: UpdatePortfolioStockPriorityRequest,
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<UpdatePortfolioStockPriorityResponse> {
+    const auth = this.requireAuthUser(req);
     return this.portfolioService.updatePortfolioStockPriority(
       portfolioId,
       stockId,
-      updateRequest
+      updateRequest,
+      auth.sub,
+      auth.role
     );
   }
 
@@ -555,8 +617,10 @@ export class PortfolioController {
   async updatePortfolioStockPriorityGlobal(
     @Param('userId', ParseIntPipe) userId: number,
     @Param('stockId', ParseIntPipe) stockId: number,
-    @Body() updateRequest: UpdatePortfolioStockPriorityRequest
+    @Body() updateRequest: UpdatePortfolioStockPriorityRequest,
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<{ success: boolean; count: number }> {
+    this.assertPortfolioUserIdAccess(req, userId);
     return this.portfolioService.updateUserStockPriorityGlobal(
       userId,
       stockId,
@@ -567,12 +631,23 @@ export class PortfolioController {
   @Post('ingest')
   async triggerIngestion(
     @Body() body: IngestionTriggerRequest,
-    @Request() req: any
+    @Request() req: { user?: { sub?: unknown; role?: string; email?: string } }
   ): Promise<IngestionTriggerResponse> {
-    const userEmail = req.user?.email || body.requested_by;
-
+    const auth = this.requireAuthUser(req);
+    const userEmail = auth.email?.trim();
     if (!userEmail) {
-      throw new UnauthorizedException('User email not found in request');
+      throw new UnauthorizedException(
+        'Authenticated user email is required for ingestion'
+      );
+    }
+
+    const pid = body.portfolio_id;
+    if (pid !== undefined && pid !== null && Number.isFinite(Number(pid))) {
+      await this.portfolioService.ensurePortfolioIngestionAccess(
+        Number(pid),
+        auth.sub,
+        auth.role
+      );
     }
 
     return this.portfolioService.triggerExternalIngestion(
@@ -587,9 +662,10 @@ export class PortfolioController {
   @Delete('stocks-system-wide/:stockId')
   async deleteSystemWideStock(
     @Param('stockId', ParseIntPipe) stockId: number,
-    @Request() req: any
+    @Request() req: { user?: { sub?: unknown; role?: string } }
   ): Promise<{ success: boolean; count: number }> {
-    if (req.user?.role !== 'admin') {
+    const auth = this.requireAuthUser(req);
+    if (auth.role !== 'admin') {
       throw new ForbiddenException('Only administrators can perform system-wide deletions');
     }
     return this.portfolioService.deleteStockSystemWide(stockId);
@@ -597,8 +673,10 @@ export class PortfolioController {
 
   @Post('check-existence')
   async checkTickersExist(
-    @Body('tickers') tickers: string[]
+    @Body('tickers') tickers: string[],
+    @Request() req: { user?: { sub?: unknown } }
   ): Promise<Record<string, boolean>> {
+    this.requireAuthUser(req);
     return this.portfolioService.checkTickersExist(tickers);
   }
 
@@ -624,7 +702,15 @@ export class PortfolioController {
   }
 
   @Delete('cache/flush')
-  async flushCache(): Promise<{ success: boolean }> {
+  async flushCache(
+    @Request() req: { user?: { sub?: unknown; role?: string } }
+  ): Promise<{ success: boolean }> {
+    const auth = this.requireAuthUser(req);
+    if (auth.role !== 'admin') {
+      throw new ForbiddenException(
+        'Only administrators can flush the portfolio cache'
+      );
+    }
     this.portfolioService.flushCache();
     return { success: true };
   }

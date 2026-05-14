@@ -72,6 +72,9 @@ function readPgRowField(
 export class PortfolioService extends BaseService {
   private readonly logger = new Logger(PortfolioService.name);
 
+  /** Default / shared portfolio id (same as holdings-IDOR guard reads). */
+  private static readonly SHARED_PORTFOLIO_ID = 4;
+
   constructor(
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private readonly queryEngine: QueryEngine,
@@ -98,6 +101,52 @@ export class PortfolioService extends BaseService {
     if (!portfolioId) {
       throw new BadRequestException('Portfolio ID is required');
     }
+  }
+
+  /**
+   * Private portfolios: owner or admin. Shared portfolio ({@link SHARED_PORTFOLIO_ID}): any
+   * authenticated user may mutate rows (aligned with read access on identifiers); admins bypass.
+   */
+  private async assertPortfolioWriteAllowed(
+    portfolioId: number,
+    requestingUserId: number,
+    role?: string
+  ): Promise<void> {
+    this.checkPortfolioId(portfolioId);
+    if (role === 'admin') {
+      return;
+    }
+    const ownerId = await this.getPortfolioOwnerId(portfolioId);
+    if (
+      portfolioId !== PortfolioService.SHARED_PORTFOLIO_ID &&
+      ownerId !== requestingUserId
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to modify this portfolio'
+      );
+    }
+  }
+
+  /**
+   * Direct `POST /portfolio/ingest` must not target another user's portfolio (same rules as writes).
+   */
+  async ensurePortfolioIngestionAccess(
+    portfolioId: number,
+    requestingUserId: number,
+    role?: string
+  ): Promise<void> {
+    await this.assertPortfolioWriteAllowed(
+      portfolioId,
+      requestingUserId,
+      role
+    );
+  }
+
+  /**
+   * Clears any in-process portfolio caches (placeholder if no cache layer is wired).
+   */
+  flushCache(): void {
+    this.logger.log('Portfolio cache flush completed (no-op)');
   }
 
   /**
@@ -1779,9 +1828,15 @@ export class PortfolioService extends BaseService {
     portfolioId: number,
     stockId: number,
     updateRequest: UpdatePortfolioStockQuantityRequest,
-    requestingUserId: number
+    requestingUserId: number,
+    role?: string
   ): Promise<UpdatePortfolioStockQuantityResponse> {
     this.validateUpdateRequest(portfolioId, stockId, updateRequest);
+    await this.assertPortfolioWriteAllowed(
+      portfolioId,
+      requestingUserId,
+      role
+    );
 
     const existing = await this.getExistingPortfolioStockForGlobalUpdate(
       portfolioId,
@@ -1804,7 +1859,9 @@ export class PortfolioService extends BaseService {
   async updatePortfolioStockAction(
     portfolioId: number,
     stockId: number,
-    updateRequest: UpdatePortfolioStockActionRequest
+    updateRequest: UpdatePortfolioStockActionRequest,
+    requestingUserId: number,
+    role?: string
   ): Promise<UpdatePortfolioStockActionResponse> {
     this.checkPortfolioId(portfolioId);
     if (!stockId) {
@@ -1813,6 +1870,12 @@ export class PortfolioService extends BaseService {
     if (!updateRequest.action) {
       throw new BadRequestException('Action is required');
     }
+
+    await this.assertPortfolioWriteAllowed(
+      portfolioId,
+      requestingUserId,
+      role
+    );
 
     const updateResult = await this.queryEngine
       .executeSql<UpdatePortfolioStockActionResponse>`
@@ -1842,7 +1905,9 @@ export class PortfolioService extends BaseService {
   async updatePortfolioStockPriority(
     portfolioId: number,
     stockId: number,
-    updateRequest: UpdatePortfolioStockPriorityRequest
+    updateRequest: UpdatePortfolioStockPriorityRequest,
+    requestingUserId: number,
+    role?: string
   ): Promise<UpdatePortfolioStockPriorityResponse> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
@@ -1850,6 +1915,12 @@ export class PortfolioService extends BaseService {
     if (updateRequest.priority === undefined) {
       throw new BadRequestException('Priority is required');
     }
+
+    await this.assertPortfolioWriteAllowed(
+      portfolioId,
+      requestingUserId,
+      role
+    );
 
     const updateResult = await this.queryEngine
       .executeSql<UpdatePortfolioStockPriorityResponse>`
@@ -2829,9 +2900,13 @@ export class PortfolioService extends BaseService {
     name: string,
     requestedBy: string,
     tickers: string[],
-    catalogIds?: string[],
-    canonicalTickers?: string[]
+    catalogIds: string[] | undefined,
+    canonicalTickers: string[] | undefined,
+    requestingUserId: number,
+    role?: string
   ): Promise<any> {
+    await this.assertPortfolioWriteAllowed(id, requestingUserId, role);
+
     return this.database.transaction(async (tx) => {
       try {
         await tx.execute(sql`
@@ -2941,14 +3016,18 @@ export class PortfolioService extends BaseService {
     id: number,
     tickers: string[],
     requestedBy: string,
-    catalogIds?: string[],
-    canonicalTickers?: string[]
+    catalogIds: string[] | undefined,
+    canonicalTickers: string[] | undefined,
+    requestingUserId: number,
+    role?: string
   ): Promise<any> {
     const identifiersCount =
       (tickers?.length || 0) +
       (catalogIds?.length || 0) +
       (canonicalTickers?.length || 0);
     if (identifiersCount === 0) return { success: true, count: 0 };
+
+    await this.assertPortfolioWriteAllowed(id, requestingUserId, role);
 
     this.logger.log(
       `Smart Ingestion: processing ${identifiersCount} stocks for portfolio ${id}`
@@ -3141,7 +3220,21 @@ export class PortfolioService extends BaseService {
     };
   }
 
-  async deletePortfolio(id: number): Promise<any> {
+  async deletePortfolio(
+    id: number,
+    requestingUserId: number,
+    role?: string
+  ): Promise<any> {
+    if (id === PortfolioService.SHARED_PORTFOLIO_ID) {
+      if (role !== 'admin') {
+        throw new ForbiddenException(
+          'Only administrators can delete the shared default portfolio'
+        );
+      }
+    } else {
+      await this.assertPortfolioWriteAllowed(id, requestingUserId, role);
+    }
+
     return this.database.transaction(async (tx) => {
       try {
         // 1. Delete associated stocks first

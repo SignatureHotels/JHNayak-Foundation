@@ -120,14 +120,16 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 **Location:** `auth.dto.ts`.
 
-#### 3. Distinct errors: unknown user vs wrong password
+#### 3. No user enumeration via login responses
 
 **Status:** Satisfied  
 
 | Condition | HTTP | Exception | Message |
 |-----------|------|-----------|---------|
-| No **verified** user for that email | **400** | `BadRequestException` | **`User does not exist`** |
+| No **verified** user for that email | **401** | `UnauthorizedException` | **`Invalid credentials`** |
 | User exists, **password** wrong | **401** | `UnauthorizedException` | **`Invalid credentials`** |
+
+**Rationale:** Identical status and message prevent callers from inferring whether an email is registered.  
 
 **Location:** `auth.service.ts` — `login` (query uses `email_verified = true`).
 
@@ -244,7 +246,7 @@ flowchart TD
     N --> P["200 — success"]
 ```
 
-**Flow (prose):** ValidationPipe → DTO transforms → empty-patch guard → `SELECT` user + `string_agg` markets → if email in patch: domain + duplicate `SELECT` → delta vs row → `UPDATE` changed columns only → `hashPasswordForStorage` if password → `queueUserEmail`.
+**Flow (prose):** ValidationPipe → DTO transforms → empty-patch guard → **reject `role` in body when `userId` equals the authenticated admin’s `sub`** → `SELECT` user + `string_agg` markets → if email in patch: domain + duplicate `SELECT` → delta vs row → `UPDATE` changed columns only → `hashPasswordForStorage` if password → `queueUserEmail`.
 
 #### Patch checklist
 
@@ -260,6 +262,7 @@ flowchart TD
 | 8 | Strong typing | OK | `CurrentRow`, typed `updatedUser` |
 | 9 | Email async | OK | `queueUserEmail` |
 | 10 | Early exit if no-op | OK | After one read |
+| 11 | No self–role change | OK | `adminPatchUser(userId, dto, actingAdminUserId)` — if `userId === actingAdminUserId` and body includes **`role`**, **400** (`users.service.ts`). Admins may still patch their own **name**, **email**, **password**, **markets**; another admin must change their **role**. |
 
 ---
 
@@ -333,12 +336,12 @@ flowchart TD
 
 **Sign-up:** Two-step DTOs by design; domain in `auth.config`; OTP only in Redis + TTL; pending user in DB; `hashPasswordForStorage` for passwords; deprecated `SignupRequest` unused for API wiring.
 
-**Login:** `LoginDto` sanitization; **400** `User does not exist`; **401** `Invalid credentials`.
+**Login:** `LoginDto` sanitization; **401** `Invalid credentials` for both unknown verified user and wrong password (anti-enumeration).
 
 **Forgot / reset:** Generic response when email unknown; Redis password-reset OTP + TTL; **`queueUserEmail`** on forgot; **`consumePasswordResetOtp`** then **`hashPasswordForStorage`** and verified-only **`UPDATE`** with **`RETURNING`** check; reset password min length **8** on DTO and client.
 
 **Admin ADD:** Validated DTO, domain + hash + markets, transactional insert, `queueUserEmail`, no default-portfolio clone on add.
 
-**Admin PATCH:** Delta PATCH, validated/sanitized DTO, domain + optional duplicate read, `hashPasswordForStorage` when password changes, `queueUserEmail`.
+**Admin PATCH:** Delta PATCH, validated/sanitized DTO, domain + optional duplicate read, `hashPasswordForStorage` when password changes, `queueUserEmail`, no self–role change (`role` omitted or use another admin).
 
 **Admin DELETE:** Single transaction, no inner try/catch in user tx, portfolio cleanup propagates errors, post-commit `queueUserEmail` with clear permanent-deletion copy.
