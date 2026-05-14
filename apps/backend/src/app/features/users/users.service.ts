@@ -310,7 +310,7 @@ Your Login Credentials:
 Email: ${email}
 Temporary Password: ${password}
 
-Please sign in to the Equities First ARGUS web application using the credentials above, then change your password under Profile Settings for security.
+Please sign in to the Equities First ARGUS web application using the credentials above provided by the administrator, then change your password under Profile Settings for security.
 
 Best regards,
 Equities First Team
