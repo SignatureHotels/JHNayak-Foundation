@@ -1,13 +1,10 @@
-/**
- * This is not a production server yet!
- * This is only a minimal backend to get started.
- */
 
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import helmet from 'helmet';
 import { NestFactory } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app/app.module';
+import { createAppValidationPipe } from './app/common/pipes/app-validation.pipe';
 
 function parseCorsAllowedOrigins(): string[] {
   const raw = process.env.CORS_ALLOWED_ORIGINS?.trim();
@@ -32,13 +29,8 @@ async function bootstrap() {
   const isProduction = process.env.NODE_ENV === 'production';
   const hstsEnabled = isProduction || process.env.ENABLE_HSTS === 'true';
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    })
-  );
+  // F7 / input validation: reject malformed bodies with 400 before controllers run.
+  app.useGlobalPipes(createAppValidationPipe());
 
   app.enableCors({
     origin: (
@@ -79,10 +71,10 @@ async function bootstrap() {
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       strictTransportSecurity: hstsEnabled
         ? {
-            maxAge: 31536000,
-            includeSubDomains: true,
-            preload: true,
-          }
+          maxAge: 31536000,
+          includeSubDomains: true,
+          preload: true,
+        }
         : false,
       xFrameOptions: { action: 'deny' },
       xContentTypeOptions: true,
@@ -94,6 +86,14 @@ async function bootstrap() {
     res.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
     next();
   });
+
+  if (process.env.TRUST_PROXY === 'true') {
+    const expressApp = app.getHttpAdapter().getInstance() as {
+      set: (setting: string, val: boolean | number) => void;
+    };
+    expressApp.set('trust proxy', 1);
+  }
+
   // app.setGlobalPrefix('api');
   const port = process.env.PORT || 8080;
   await app.listen(port);

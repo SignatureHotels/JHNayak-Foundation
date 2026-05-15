@@ -25,6 +25,9 @@ import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTech
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
 import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
+import { StockChartMetadata } from '../../../../api/insights/insights';
+import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
+import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 
 interface VolatilityOverviewChartProps {
   stockId: number;
@@ -68,7 +71,25 @@ const VolatilityOverviewChart = ({
     !!ticker && true
   ); // Always fetch meta as we might need it for local currency or realtime
 
-  const localCurrency = chartMeta?.local_currency;
+  const fallbackStockTicker = useMemo(
+    () => normalizeTickerForInsights(ticker),
+    [ticker]
+  );
+
+  const effectiveMeta = useMemo<StockChartMetadata | null>(() => {
+    if (chartMeta) return chartMeta;
+    if (!fallbackStockTicker) return null;
+    return {
+      stock_ticker: fallbackStockTicker,
+      peer_ticker: '',
+      benchmark_ticker: '',
+      forex_pairs: [],
+      local_currency: 'USD',
+      target_currency: 'USD',
+    };
+  }, [chartMeta, fallbackStockTicker]);
+
+  const localCurrency = chartMeta?.local_currency || effectiveMeta?.local_currency;
 
   // Instrument price volatility (use instrumentId = stockId unless specified)
   const {
@@ -79,19 +100,19 @@ const VolatilityOverviewChart = ({
 
   // RSI Data
   const { data: rsiData } = useTechnicalIndicatorRSI(
-    chartMeta?.stock_ticker || ticker || '',
+    effectiveMeta?.stock_ticker || ticker || '',
     '1min',
     14,
-    !!ticker && !!chartMeta
+    !!ticker && !!effectiveMeta?.stock_ticker
   );
 
   // Realtime Prices (fetch always to append latest point to historical)
   const symbols = useMemo(
-    () => (chartMeta?.stock_ticker ? [chartMeta.stock_ticker] : []),
-    [chartMeta?.stock_ticker]
+    () => (effectiveMeta?.stock_ticker ? [effectiveMeta.stock_ticker] : []),
+    [effectiveMeta?.stock_ticker]
   );
   const { data: realtimeBySymbol, isLoading: realtimeLoading } =
-    useRealtimePrices(symbols, !!ticker && symbols.length > 0 && !!chartMeta);
+    useRealtimePrices(symbols, !!ticker && symbols.length > 0);
 
   const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
 
@@ -175,17 +196,33 @@ const VolatilityOverviewChart = ({
   } = useHistoricalPriceEod(
     symbols,
     eodDaysToFetch,
-    !isToday && !!ticker && symbols.length > 0 && !!chartMeta
+    !isToday && !!ticker && symbols.length > 0
   );
 
+  const historyStartDateIso = useMemo(
+    () => historyStartDate.toISOString(),
+    [historyStartDate]
+  );
+
+  const { data: dbPriceHistory = [], isLoading: isLoadingDbPrice } =
+    useStocksPriceDataHistory(
+      stockId,
+      { startDate: historyStartDateIso },
+      !isToday && !!stockId
+    );
+
   const priceHistory = useMemo(
-    () =>
-      eodRowsToPriceHistoryForVolChart(
-        chartMeta?.stock_ticker
-          ? historicalEod[chartMeta.stock_ticker]
+    () => {
+      if (Array.isArray(dbPriceHistory) && dbPriceHistory.length > 0) {
+        return dbPriceHistory;
+      }
+      return eodRowsToPriceHistoryForVolChart(
+        effectiveMeta?.stock_ticker
+          ? historicalEod[effectiveMeta.stock_ticker]
           : undefined
-      ),
-    [historicalEod, chartMeta?.stock_ticker]
+      );
+    },
+    [dbPriceHistory, historicalEod, effectiveMeta?.stock_ticker]
   );
 
   const instrumentVolForChart: {
@@ -228,11 +265,11 @@ const VolatilityOverviewChart = ({
   // Build chart points combining price history and selected instrument vol period
   const chartData = useMemo(() => {
     if (isToday) {
-      if (!realtimeBySymbol || !chartMeta?.stock_ticker) return [];
+      if (!realtimeBySymbol || !effectiveMeta?.stock_ticker) return [];
       // Transform realtime
       const realPoints = transformRealtimeToChart(
         realtimeBySymbol,
-        chartMeta,
+        effectiveMeta,
         0
       );
 
@@ -293,8 +330,8 @@ const VolatilityOverviewChart = ({
     );
 
     // Append Realtime Point if available and newer
-    if (realtimeBySymbol && chartMeta?.stock_ticker) {
-      const rawRecords = realtimeBySymbol[chartMeta.stock_ticker];
+    if (realtimeBySymbol && effectiveMeta?.stock_ticker) {
+      const rawRecords = realtimeBySymbol[effectiveMeta.stock_ticker];
       if (Array.isArray(rawRecords) && rawRecords.length > 0) {
         const latestRecord = [...rawRecords]
           .sort(
@@ -405,7 +442,7 @@ const VolatilityOverviewChart = ({
     historyStartDate,
     isToday,
     realtimeBySymbol,
-    chartMeta,
+    effectiveMeta,
     afterMarketData,
     filteredStocksVol,
     activeVolKey,
@@ -440,7 +477,10 @@ const VolatilityOverviewChart = ({
   const volPad = (volMax - volMin || Math.abs(volMax) || 1) * 0.05;
 
   const isLoading =
-    isLoadingInstVol || isLoadingEod || (isToday ? realtimeLoading : false);
+    isLoadingInstVol ||
+    isLoadingEod ||
+    isLoadingDbPrice ||
+    (isToday ? realtimeLoading : false);
   const hasError = isErrorInstVol || isErrorEod;
   const hasData = chartData.length > 0;
 

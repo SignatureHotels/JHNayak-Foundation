@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Box, Typography, Autocomplete, TextField, Chip, MenuItem, Select, CircularProgress, Button, Snackbar, Alert } from '@mui/material';
 import { useProfileSettingsStyles } from './ProfileSettings.styles';
 import { useUsers, useUserMarkets, useUpdateUserMarkets, useAvailableMarkets } from '../../api-hooks/users';
@@ -16,6 +16,13 @@ const MarketAssignment = () => {
     // Convert users list to options, filtering out only the logged-in user
     const users = (usersData?.users || []).filter(user => user.user_id !== currentUser?.user_id);
     const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+
+    const selectedUser = useMemo(
+        () => users.find((u) => u.user_id === selectedUserId) ?? null,
+        [users, selectedUserId]
+    );
+    const targetIsAdmin = selectedUser?.role?.trim().toLowerCase() === 'admin';
+    const targetIsCountryHead = selectedUser?.role?.trim().toLowerCase() === 'country head';
 
     const [inputValue, setInputValue] = useState('');
     const [snackbar, setSnackbar] = useState<{ open: boolean, message: string, severity: 'success' | 'error' }>({
@@ -36,39 +43,74 @@ const MarketAssignment = () => {
 
     // Initialize/reset pending markets when user selection or saved data changes
     useEffect(() => {
+        if (!selectedUserId) return;
+
         if (userMarketsData?.markets && userMarketsData.markets.length > 0) {
-            setPendingMarkets(userMarketsData.markets);
-        } else {
-            // If no markets are fetched (or empty), default to Global in the UI
+            if (targetIsAdmin) {
+                setPendingMarkets(['Global']);
+            } else if (targetIsCountryHead) {
+                const filtered = userMarketsData.markets.filter((m) => m !== 'Global');
+                if (filtered.length > 0) {
+                    setPendingMarkets(filtered);
+                } else {
+                    const first = availableMarkets.find((m) => m !== 'Global');
+                    setPendingMarkets(first ? [first] : []);
+                }
+            } else {
+                setPendingMarkets(userMarketsData.markets);
+            }
+        } else if (targetIsAdmin) {
             setPendingMarkets(['Global']);
+        } else {
+            const first = availableMarkets.find((m) => m !== 'Global');
+            setPendingMarkets(first ? [first] : []);
         }
-    }, [userMarketsData, selectedUserId]);
+    }, [
+        userMarketsData,
+        selectedUserId,
+        targetIsAdmin,
+        targetIsCountryHead,
+        availableMarkets,
+    ]);
 
     const handleAssign = (event: any, newValue: string | null) => {
-        if (!newValue) return;
+        if (!newValue || !selectedUserId) return;
+
+        if (targetIsAdmin) {
+            if (newValue === 'Global') {
+                setPendingMarkets(['Global']);
+            }
+            setInputValue('');
+            return;
+        }
+
+        if (targetIsCountryHead && newValue === 'Global') {
+            setInputValue('');
+            return;
+        }
 
         let updatedMarkets = [...pendingMarkets];
 
         if (newValue === 'Global') {
-            // Selecting Global clears all other countries
             updatedMarkets = ['Global'];
         } else {
-            // Selecting a country removes Global
-            updatedMarkets = updatedMarkets.filter(m => m !== 'Global');
+            updatedMarkets = updatedMarkets.filter((m) => m !== 'Global');
             if (!updatedMarkets.includes(newValue)) {
                 updatedMarkets.push(newValue);
             }
         }
 
         setPendingMarkets(updatedMarkets);
-        setInputValue(''); // Clear input after selection
+        setInputValue('');
     };
 
     const handleRevoke = (marketName: string) => {
-        setPendingMarkets(prev => {
-            const updated = prev.filter(m => m !== marketName);
-            // If we removed the last market, fallback to 'Global' automatically
-            return updated.length === 0 ? ['Global'] : updated;
+        setPendingMarkets((prev) => {
+            const updated = prev.filter((m) => m !== marketName);
+            if (targetIsAdmin) {
+                return updated.length === 0 ? ['Global'] : updated;
+            }
+            return updated;
         });
     };
 
@@ -98,11 +140,34 @@ const MarketAssignment = () => {
 
     const handleDiscard = () => {
         if (userMarketsData?.markets && userMarketsData.markets.length > 0) {
-            setPendingMarkets(userMarketsData.markets);
-        } else {
+            if (targetIsAdmin) {
+                setPendingMarkets(['Global']);
+            } else if (targetIsCountryHead) {
+                const filtered = userMarketsData.markets.filter((m) => m !== 'Global');
+                if (filtered.length > 0) {
+                    setPendingMarkets(filtered);
+                } else {
+                    const first = availableMarkets.find((m) => m !== 'Global');
+                    setPendingMarkets(first ? [first] : []);
+                }
+            } else {
+                setPendingMarkets(userMarketsData.markets);
+            }
+        } else if (targetIsAdmin) {
             setPendingMarkets(['Global']);
+        } else {
+            const first = availableMarkets.find((m) => m !== 'Global');
+            setPendingMarkets(first ? [first] : []);
         }
     };
+
+    const pendingMarketsInvalid =
+        !!selectedUserId &&
+        (targetIsAdmin
+            ? !(pendingMarkets.length === 1 && pendingMarkets[0] === 'Global')
+            : targetIsCountryHead
+                ? pendingMarkets.length === 0 || pendingMarkets.includes('Global')
+                : false);
 
     const hasChanges = (() => {
         if (isLoadingMarkets) return false;
@@ -139,7 +204,9 @@ const MarketAssignment = () => {
                             variant="contained"
                             size="small"
                             onClick={handleSave}
-                            disabled={updateMarketsMutation.isPending}
+                            disabled={
+                                updateMarketsMutation.isPending || pendingMarketsInvalid
+                            }
                             startIcon={updateMarketsMutation.isPending ? <CircularProgress size={14} color="inherit" /> : <Icon path={mdiCheck} size={0.6} />}
                             sx={{ ...styles.submitButton, textTransform: 'none', px: 3 }}
                         >
@@ -186,7 +253,12 @@ const MarketAssignment = () => {
                         <Typography variant="caption" sx={styles.inputLabel}>Assign New Market</Typography>
                         <Autocomplete
                             options={availableMarkets}
-                            getOptionDisabled={(option) => pendingMarkets.includes(option)}
+                            getOptionDisabled={(option) => {
+                                if (pendingMarkets.includes(option)) return true;
+                                if (targetIsAdmin) return option !== 'Global';
+                                if (targetIsCountryHead) return option === 'Global';
+                                return false;
+                            }}
                             onChange={handleAssign}
                             inputValue={inputValue}
                             onInputChange={(event, newInputValue) => setInputValue(newInputValue)}
@@ -241,7 +313,11 @@ const MarketAssignment = () => {
                                         <Chip
                                             key={market}
                                             label={market}
-                                            onDelete={() => handleRevoke(market)}
+                                            onDelete={
+                                                targetIsAdmin && market === 'Global'
+                                                    ? undefined
+                                                    : () => handleRevoke(market)
+                                            }
                                             sx={{
                                                 backgroundColor: isSaved ? 'rgba(15, 237, 190, 0.1)' : 'rgba(45, 202, 255, 0.1)',
                                                 color: isSaved ? themeColors.green : themeColors.primaryButtonText,

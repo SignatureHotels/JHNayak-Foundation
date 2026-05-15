@@ -15,6 +15,9 @@ import { Timeframe } from '../../utils/historical-price-transform';
 
 import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
 import { formatCurrency } from '../../../../utils/formater/formatCurrency';
+import { StockChartMetadata } from '../../../../api/insights/insights';
+import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
+import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 
 interface CasualityChartProps {
   stockId: number;
@@ -46,16 +49,34 @@ const CasualityChart = ({
   // Metadata for realtime transform and currency
   const { data: metadata } = useStockChartMetadata(ticker || '', !!ticker);
 
+  const fallbackStockTicker = useMemo(
+    () => normalizeTickerForInsights(ticker),
+    [ticker]
+  );
+
+  const effectiveMeta = useMemo<StockChartMetadata | null>(() => {
+    if (metadata) return metadata;
+    if (!fallbackStockTicker) return null;
+    return {
+      stock_ticker: fallbackStockTicker,
+      peer_ticker: '',
+      benchmark_ticker: '',
+      forex_pairs: [],
+      local_currency: 'USD',
+      target_currency: 'USD',
+    };
+  }, [metadata, fallbackStockTicker]);
+
   // Realtime: use FMP listing symbol from metadata (.L for UK), not URL canonical (.GB)
   const symbols = useMemo(
-    () => (metadata?.stock_ticker ? [metadata.stock_ticker] : []),
-    [metadata?.stock_ticker]
+    () => (effectiveMeta?.stock_ticker ? [effectiveMeta.stock_ticker] : []),
+    [effectiveMeta?.stock_ticker]
   );
   const {
     data: realtimeBySymbol,
     isLoading: realtimeLoading,
     isError: realtimeError,
-  } = useRealtimePrices(symbols, !!ticker && symbols.length > 0 && !!metadata);
+  } = useRealtimePrices(symbols, !!ticker && symbols.length > 0);
 
   const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
 
@@ -80,8 +101,15 @@ const CasualityChart = ({
   } = useHistoricalPriceEod(
     symbols,
     eodDaysToFetch,
-    !isToday && !!ticker && symbols.length > 0 && !!metadata
+    !isToday && !!ticker && symbols.length > 0
   );
+
+  const { data: dbPriceHistory = [], isLoading: dbPriceLoading } =
+    useStocksPriceDataHistory(
+      stockId,
+      { startDate: startDateIso },
+      !isToday && !!stockId
+    );
 
   const {
     data: events = [],
@@ -91,12 +119,12 @@ const CasualityChart = ({
 
   const pricePoints = useMemo(() => {
     if (isToday) {
-      if (!metadata || !realtimeBySymbol) return [];
+      if (!effectiveMeta || !realtimeBySymbol) return [];
       // transformRealtimeToChart returns PriceChartPoint[]
       // We map it to { time, price } to match existing local structure
       const realPoints = transformRealtimeToChart(
         realtimeBySymbol,
-        metadata,
+        effectiveMeta,
         0
       ); // 0 = no limit
 
@@ -115,25 +143,49 @@ const CasualityChart = ({
     }
 
     const startObj = new Date(startDateIso);
-    const eodRows = metadata?.stock_ticker
-      ? historicalEod[metadata.stock_ticker] ?? []
-      : [];
-    const historicalPoints = eodRows
-      .map((row) => {
-        const day = startOfDay(parseISO(row.date));
-        return {
-          time: day,
-          price: row.close,
-        };
-      })
+    const historicalPointsFromDb =
+      Array.isArray(dbPriceHistory) && dbPriceHistory.length > 0
+        ? dbPriceHistory
+            .map((row) => {
+              const raw = row.price_date || row.captured_at;
+              if (!raw) return null;
+              const day = startOfDay(new Date(raw));
+              const priceRaw = row.price_local_curr ?? row.closing_price_local_curr;
+              const price =
+                typeof priceRaw === 'number'
+                  ? priceRaw
+                  : typeof priceRaw === 'string'
+                  ? parseFloat(priceRaw)
+                  : null;
+              if (!Number.isFinite(price as number)) return null;
+              return { time: day, price: price as number };
+            })
+            .filter((p): p is { time: Date; price: number } => !!p)
+        : [];
+
+    const historicalPointsFromEod =
+      effectiveMeta?.stock_ticker
+        ? (historicalEod[effectiveMeta.stock_ticker] ?? [])
+            .map((row) => {
+              const day = startOfDay(parseISO(row.date));
+              return {
+                time: day,
+                price: row.close,
+              };
+            })
+        : [];
+
+    const historicalPoints = (historicalPointsFromDb.length > 0
+      ? historicalPointsFromDb
+      : historicalPointsFromEod)
       .filter((p) => !Number.isNaN(p.time.getTime()) && p.time >= startObj)
       .sort((a, b) => a.time.getTime() - b.time.getTime());
 
     // Append Realtime Point to Historical Series if available and newer
-    if (!isToday && metadata && realtimeBySymbol) {
+    if (!isToday && effectiveMeta && realtimeBySymbol) {
       const realPoints = transformRealtimeToChart(
         realtimeBySymbol,
-        metadata,
+        effectiveMeta,
         1
       );
       const latestReal = realPoints[realPoints.length - 1];
@@ -231,10 +283,11 @@ const CasualityChart = ({
 
     return historicalPoints;
   }, [
+    dbPriceHistory,
     historicalEod,
     startDateIso,
     isToday,
-    metadata,
+    effectiveMeta,
     realtimeBySymbol,
     afterMarketData,
   ]);
@@ -367,7 +420,7 @@ const CasualityChart = ({
               html += `<div>Price: ${formatCurrency(
                 Number(val),
                 2,
-                metadata?.local_currency
+                  effectiveMeta?.local_currency
               )}</div>`;
             } else if (p.seriesName === 'Events') {
               const data = p.data as any;
@@ -439,7 +492,7 @@ const CasualityChart = ({
         axisLabel: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
           formatter: (v: number) =>
-            formatCurrency(v, 2, metadata?.local_currency),
+            formatCurrency(v, 2, effectiveMeta?.local_currency),
         },
       },
       series: [
@@ -513,12 +566,12 @@ const CasualityChart = ({
         },
       ] as EChartsOption['series'],
     };
-  }, [pricePoints, eventMarkers, startDateIso, isToday]);
+  }, [pricePoints, eventMarkers, startDateIso, isToday, effectiveMeta?.local_currency]);
 
   return (
     <Box sx={styles.chartContainer}>
       <Box sx={styles.chartWrapper}>
-        {(isToday ? realtimeLoading : eodLoading) || eventsLoading ? (
+        {(isToday ? realtimeLoading : (eodLoading || dbPriceLoading)) || eventsLoading ? (
           <Box
             sx={{ color: 'text.secondary', textAlign: 'center', width: '100%' }}
           >

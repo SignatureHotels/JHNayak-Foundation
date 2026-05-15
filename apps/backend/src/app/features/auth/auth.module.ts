@@ -9,6 +9,7 @@ import { DatabaseModule } from '../../common/database/database.module';
 import { RedisModule } from '../../common/redis/redis.module';
 import { PortfolioModule } from '../portfolio/portfolio.module';
 import { getAccessTokenTtl, resolveJwtSecret } from './auth.config';
+import { AuthOtpRedisService } from './auth-otp-redis.service';
 import { AuthSessionService } from './session.service';
 
 @Module({
@@ -27,7 +28,12 @@ import { AuthSessionService } from './session.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, QueryEngine, AuthSessionService],
+  providers: [
+    AuthService,
+    QueryEngine,
+    AuthSessionService,
+    AuthOtpRedisService,
+  ],
   exports: [AuthService],
 
 })

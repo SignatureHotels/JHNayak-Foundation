@@ -179,12 +179,17 @@ export const getChatroomStocksAlerts = async (
     startDate?: string;
     endDate?: string;
     alertType?: string;
+    /** Comma-separated on the wire; excludes rows from `vw_stocks_market_alerts` (e.g. NEWS, COMPANY_ANNOUNCEMENT). */
+    excludeAlertTypes?: string[];
   }
 ): Promise<PaginatedResponse<ChatroomStocksAlerts>> => {
-  const params: any = { limit, offset };
+  const params: Record<string, unknown> = { limit, offset };
   if (filters?.startDate) params.startDate = filters.startDate;
   if (filters?.endDate) params.endDate = filters.endDate;
   if (filters?.alertType) params.alertType = filters.alertType;
+  if (filters?.excludeAlertTypes?.length) {
+    params.excludeAlertTypes = filters.excludeAlertTypes.join(',');
+  }
 
   const response = await apiClient.get<PaginatedResponse<ChatroomStocksAlerts>>(
     `/chatroom-listening/stocks-alerts/${stockId}`,

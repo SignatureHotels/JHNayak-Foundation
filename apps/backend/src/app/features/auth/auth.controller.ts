@@ -11,14 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import type {
-  ChangePasswordRequest,
-  ForgotPasswordRequest,
-  LoginRequest,
-  SignupCompleteRequest,
-  SignupInitRequest,
-  ResetPasswordRequest,
-} from '@ef-workspace/shared-utility';
+import type { ChangePasswordRequest } from '@ef-workspace/shared-utility';
 import type { Request, Response } from 'express';
 
 import {
@@ -42,24 +35,28 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('signup-init')
-  async signupInit(@Body() body: SignupInitDto & SignupInitRequest) {
+  async signupInit(@Body() body: SignupInitDto) {
     return this.authService.initiateSignup(body);
   }
 
   @Post('signup-complete')
-  async signupComplete(
-    @Body() body: SignupCompleteDto & SignupCompleteRequest
-  ) {
+  async signupComplete(@Body() body: SignupCompleteDto) {
     return this.authService.completeSignup(body);
   }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(
-    @Body() body: LoginDto & LoginRequest,
+    @Body() body: LoginDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response
   ) {
+    // Remove any legacy path-scoped cookie from earlier deployments.
+    res.clearCookie(
+      'refresh_token',
+      this.authService.getLegacyRefreshCookieOptions()
+    );
+
     const loginResult = await this.authService.login(
       body,
       this.getRequestMetadata(req)
@@ -90,6 +87,12 @@ export class AuthController {
       this.getRequestMetadata(req)
     );
 
+    // Remove any legacy path-scoped cookie from earlier deployments.
+    res.clearCookie(
+      'refresh_token',
+      this.authService.getLegacyRefreshCookieOptions()
+    );
+
     res.cookie(
       'refresh_token',
       refreshResult.refreshToken,
@@ -107,6 +110,10 @@ export class AuthController {
   ) {
     const refreshToken = this.getRefreshTokenFromRequest(req);
     res.clearCookie('refresh_token', this.authService.getRefreshCookieOptions());
+    res.clearCookie(
+      'refresh_token',
+      this.authService.getLegacyRefreshCookieOptions()
+    );
 
     if (!refreshToken) {
       return { success: true, message: 'Logged out successfully' };
@@ -123,18 +130,22 @@ export class AuthController {
   ) {
     const decoded = this.requireBearerToken(authHeader);
     res.clearCookie('refresh_token', this.authService.getRefreshCookieOptions());
+    res.clearCookie(
+      'refresh_token',
+      this.authService.getLegacyRefreshCookieOptions()
+    );
     return this.authService.logoutAll(decoded.sub);
   }
 
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  async forgotPassword(@Body() body: ForgotPasswordDto & ForgotPasswordRequest) {
+  async forgotPassword(@Body() body: ForgotPasswordDto) {
     return this.authService.forgotPassword(body.email);
   }
 
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
-  async resetPassword(@Body() body: ResetPasswordDto & ResetPasswordRequest) {
+  async resetPassword(@Body() body: ResetPasswordDto) {
     return this.authService.resetPassword(body);
   }
 

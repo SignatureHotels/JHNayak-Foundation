@@ -61,6 +61,8 @@ export const useMicroPortStyles = () => {
     },
     headerText: {
       ...commonStyles.flexColumnGap(0.5),
+      minWidth: 0,
+      flex: 1,
     },
     companyName: {
       color: COMPONENT_COLORS.TEXT_WHITE,
@@ -68,6 +70,8 @@ export const useMicroPortStyles = () => {
       fontFamily: theme.typography.fontFamily,
       fontWeight: theme.typography.h5.fontWeight as number,
       lineHeight: 1.25,
+      wordBreak: 'break-word',
+      overflowWrap: 'anywhere',
     },
     companyPrice: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,
@@ -110,7 +114,7 @@ export const useMicroPortCardStyles = () => {
       cursor: 'pointer',
       minHeight: '100px',
       display: 'flex',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       border: isSelected
         ? `1px solid ${COMPONENT_COLORS.SELECTED_BORDER}`
         : `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
@@ -120,7 +124,8 @@ export const useMicroPortCardStyles = () => {
     }),
     reportContent: {
       ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexAlignCenter,
+      alignItems: 'flex-start',
+      width: '100%',
     },
     getQuarterIcon: (color: string) => ({
       width: theme.spacing(5),
@@ -140,8 +145,12 @@ export const useMicroPortCardStyles = () => {
       lineHeight: 1,
     },
     reportText: {
-      ...commonStyles.flexColumnGap(0.5),
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'flex-start',
+      gap: theme.spacing(0.5),
       flex: 1,
+      minWidth: 0,
     },
     getReportTitle: (isSelected: boolean) => ({
       color: isSelected
@@ -151,6 +160,13 @@ export const useMicroPortCardStyles = () => {
       fontFamily: theme.typography.fontFamily,
       fontWeight: theme.typography.button.fontWeight as number,
       lineHeight: 1.5,
+      wordBreak: 'break-word',
+      overflowWrap: 'anywhere',
+      whiteSpace: 'normal',
+      display: '-webkit-box',
+      WebkitLineClamp: 2,
+      WebkitBoxOrient: 'vertical',
+      overflow: 'hidden',
     }),
     reportDate: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,
@@ -158,6 +174,9 @@ export const useMicroPortCardStyles = () => {
       fontFamily: theme.typography.fontFamily,
       fontWeight: theme.typography.caption.fontWeight as number,
       lineHeight: 1.5,
+      flexShrink: 0,
+      display: 'block',
+      marginTop: theme.spacing(0.25),
     },
   };
 };

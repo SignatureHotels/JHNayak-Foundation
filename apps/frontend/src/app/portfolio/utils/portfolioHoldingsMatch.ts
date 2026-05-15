@@ -10,8 +10,23 @@ export type WatchlistMarketRow = {
   catalog_id?: string | null;
 };
 
+/**
+ * Only **Global** in assignments means unrestricted market visibility.
+ * An empty array is **not** treated as full access (that was true only while markets were loading
+ * and caused external ticker-search rows to bypass filtering).
+ */
 export function hasFullMarketAccess(userMarkets: string[]): boolean {
-  return userMarkets.includes('Global') || userMarkets.length === 0;
+  return userMarkets.includes('Global');
+}
+
+/**
+ * While `GET /users/:id/markets` has not completed, the global watchlist is already scoped on the
+ * server — skip redundant client filtering so the dropdown is not blank during load.
+ */
+export function skipClientMarketFilterWhileAssignmentsLoading(
+  assignmentsQuerySuccess: boolean
+): boolean {
+  return !assignmentsQuerySuccess;
 }
 
 /**

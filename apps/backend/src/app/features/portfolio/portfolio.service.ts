@@ -43,7 +43,7 @@ import {
   TABLE_NAMES,
 } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 
 /** Read a column from a raw SQL row when casing or driver shape differs. */
 function readPgRowField(
@@ -72,6 +72,9 @@ function readPgRowField(
 export class PortfolioService extends BaseService {
   private readonly logger = new Logger(PortfolioService.name);
 
+  /** Default / shared portfolio id (same as holdings-IDOR guard reads). */
+  private static readonly SHARED_PORTFOLIO_ID = 4;
+
   constructor(
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private readonly queryEngine: QueryEngine,
@@ -80,10 +83,78 @@ export class PortfolioService extends BaseService {
     super(database);
   }
 
+  /**
+   * Predicates on causality alias `cf` for portfolio / user market news. Matches Insights
+   * `tab=direct`: valid mapping, **only** `entity_type = stock` and `relation_type = primary_stock`,
+   * excluding `exchange_announcement` rows (calendar-style items are not mixed in here).
+   * A DBeaver query on `canonical_ticker` alone will still show `country` / `country_context` rows;
+   * those are excluded by this predicate set.
+   */
+  private causalityPrimaryStockNewsRowFilters(): SQL {
+    return sql`LOWER(TRIM(COALESCE(cf.mapping_status, ''))) = 'valid'
+      AND LOWER(TRIM(COALESCE(cf.entity_type, ''))) = 'stock'
+      AND LOWER(TRIM(COALESCE(cf.relation_type, ''))) = 'primary_stock'
+      AND LOWER(TRIM(COALESCE(cf.source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`;
+  }
+
   private checkPortfolioId(portfolioId: number) {
     if (!portfolioId) {
       throw new BadRequestException('Portfolio ID is required');
     }
+  }
+
+  /**
+   * Invoked when `user_to_market_mapping` changes (e.g. admin market assignment).
+   * Hook for any future server-side caches keyed by user; currently a no-op.
+   */
+  clearUserCache(userId: number): void {
+    void userId;
+  }
+
+  /**
+   * Private portfolios: owner or admin. Shared portfolio ({@link SHARED_PORTFOLIO_ID}): any
+   * authenticated user may mutate rows (aligned with read access on identifiers); admins bypass.
+   */
+  private async assertPortfolioWriteAllowed(
+    portfolioId: number,
+    requestingUserId: number,
+    role?: string
+  ): Promise<void> {
+    this.checkPortfolioId(portfolioId);
+    if (role === 'admin') {
+      return;
+    }
+    const ownerId = await this.getPortfolioOwnerId(portfolioId);
+    if (
+      portfolioId !== PortfolioService.SHARED_PORTFOLIO_ID &&
+      ownerId !== requestingUserId
+    ) {
+      throw new ForbiddenException(
+        'You are not authorized to modify this portfolio'
+      );
+    }
+  }
+
+  /**
+   * Direct `POST /portfolio/ingest` must not target another user's portfolio (same rules as writes).
+   */
+  async ensurePortfolioIngestionAccess(
+    portfolioId: number,
+    requestingUserId: number,
+    role?: string
+  ): Promise<void> {
+    await this.assertPortfolioWriteAllowed(
+      portfolioId,
+      requestingUserId,
+      role
+    );
+  }
+
+  /**
+   * Clears any in-process portfolio caches (placeholder if no cache layer is wired).
+   */
+  flushCache(): void {
+    this.logger.log('Portfolio cache flush completed (no-op)');
   }
 
   /**
@@ -227,9 +298,6 @@ export class PortfolioService extends BaseService {
   // }
 
   async getUserPortfolios(userId: number): Promise<any[]> {
-    // Temporarily disabled to stabilize startup
-    // await this.ensureUserHasDefaultPortfolio(userId);
-
     const portfolios = await this.queryEngine.executeSql<any>`
       SELECT portfolio_id, portfolio_name, owner_id, user_id, created_at 
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
@@ -239,6 +307,11 @@ export class PortfolioService extends BaseService {
     return portfolios.rows;
   }
 
+  /**
+   * News from `vw_stock_causality_news_feed` for portfolio holdings. Same causality rules as
+   * Insights `tab=direct`: `mapping_status = valid`, `entity_type = stock`, `relation_type = primary_stock`,
+   * and `source_type` distinct from `exchange_announcement` (plus assignment / grid filters on `det`).
+   */
   async getPortfolioNews(
     portfolioId: number,
     limit = 250,
@@ -271,6 +344,10 @@ export class PortfolioService extends BaseService {
       sentiments,
       'det'
     );
+    const causalityNewsView = sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
+    );
+    /** Per-stock `LATERAL … LIMIT 150` avoids scanning all causality rows per stock before trimming. */
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketNews>`
         WITH active_stocks AS (
           SELECT DISTINCT ps.stock_id
@@ -279,39 +356,101 @@ export class PortfolioService extends BaseService {
     )} ps
           WHERE ps.portfolio_id = ${portfolioId}
             AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+        ),
+        lateral_news AS (
+          SELECT
+            x.news_item_id,
+            x.stock_id,
+            x.ticker,
+            x.headline,
+            x.source_name,
+            x.source_domain,
+            x.published_at,
+            x.fetched_at,
+            x.canonical_url,
+            x.sentiment_score,
+            x.sentiment_label,
+            x.canonical_ticker,
+            x.sort_ts
+          FROM active_stocks a
+          INNER JOIN LATERAL (
+            SELECT
+              cf.news_item_id,
+              cf.stock_id,
+              cf.ticker,
+              cf.headline,
+              cf.source_name,
+              cf.source_domain,
+              cf.published_at,
+              cf.fetched_at,
+              cf.canonical_url,
+              CASE
+                WHEN trim(both ' ' from coalesce(cf.sentiment_score::text, '')) ~ '^[-+]?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$'
+                THEN trim(both ' ' from cf.sentiment_score::text)::double precision
+                ELSE 0::double precision
+              END AS sentiment_score,
+              cf.sentiment_label,
+              s.canonical_ticker,
+              COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
+            FROM ${causalityNewsView} cf
+            INNER JOIN ${sql.raw(
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s ON s.stock_id = cf.stock_id
+            INNER JOIN ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} det ON det.stock_id = cf.stock_id
+            WHERE cf.stock_id = a.stock_id
+              AND ${this.causalityPrimaryStockNewsRowFilters()}
+              AND COALESCE(cf.published_at, cf.fetched_at)
+                >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
+              ${assignmentSql}
+              ${sectorFilter}
+              ${sentimentFilter}
+            ORDER BY sort_ts DESC NULLS LAST, cf.fetched_at DESC NULLS LAST
+            LIMIT 150
+          ) x ON true
         )
         SELECT
           ${portfolioId}::int AS portfolio_id,
-          COALESCE(v.alert_id, 0)::int AS news_id,
-          v.stock_id,
-          COALESCE(v.stock_symbol, s.ticker)::text AS stock_symbol,
-          COALESCE(v.description, '')::text AS headline,
-          COALESCE(v.description, '')::text AS description,
-          COALESCE(v.source, '')::text AS source,
-          COALESCE(v.alert_date, v.created_at)::text AS published_date,
-          COALESCE(v.url, '')::text AS url,
-          COALESCE(v.stock_symbol, s.ticker, '')::text AS stock_company,
-          0::double precision AS sentiment_score,
-          'Neutral'::text AS sentiment_label,
-          COALESCE(v.created_at, v.alert_date)::text AS created_at,
+          (abs(
+            hashtext(
+              COALESCE(lateral_news.news_item_id::text, '')
+              || '|'
+              || lateral_news.stock_id::text
+              || '|'
+              || COALESCE(
+                lateral_news.published_at::text,
+                lateral_news.fetched_at::text,
+                ''
+              )
+            )
+          ) % 2147483647)::int AS news_id,
+          lateral_news.stock_id,
+          COALESCE(lateral_news.ticker, s2.ticker)::text AS stock_symbol,
+          COALESCE(lateral_news.headline, '')::text AS headline,
+          COALESCE(lateral_news.headline, '')::text AS description,
+          COALESCE(
+            NULLIF(TRIM(COALESCE(lateral_news.source_name, '')), ''),
+            NULLIF(TRIM(COALESCE(lateral_news.source_domain, '')), ''),
+            ''
+          )::text AS source,
+          COALESCE(lateral_news.published_at, lateral_news.fetched_at)::text AS published_date,
+          COALESCE(lateral_news.canonical_url, '')::text AS url,
+          COALESCE(lateral_news.ticker, s2.ticker, '')::text AS stock_company,
+          lateral_news.sentiment_score,
+          COALESCE(
+            NULLIF(TRIM(COALESCE(lateral_news.sentiment_label::text, '')), ''),
+            'Neutral'
+          )::text AS sentiment_label,
+          COALESCE(lateral_news.fetched_at, lateral_news.published_at)::text AS created_at,
           0::int AS user_id,
           ''::text AS market_name,
-          s.canonical_ticker
-        FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
-    )} v
-        JOIN active_stocks a ON a.stock_id = v.stock_id
-        JOIN ${sql.raw(
+          lateral_news.canonical_ticker
+        FROM lateral_news
+        INNER JOIN ${sql.raw(
       TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s ON s.stock_id = v.stock_id
-        JOIN ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-    )} det ON det.stock_id = v.stock_id
-        WHERE UPPER(COALESCE(v.alert_type, '')) = 'NEWS'
-          ${assignmentSql}
-          ${sectorFilter}
-          ${sentimentFilter}
-        ORDER BY COALESCE(v.alert_date, v.created_at) DESC, v.alert_id DESC
+    )} s2 ON s2.stock_id = lateral_news.stock_id
+        ORDER BY lateral_news.sort_ts DESC NULLS LAST, lateral_news.stock_id DESC
         LIMIT ${fetchLimit} OFFSET ${offset}
       `;
 
@@ -447,7 +586,7 @@ export class PortfolioService extends BaseService {
         JOIN ${sql.raw(
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
     )} det ON det.stock_id = v.stock_id
-        WHERE UPPER(COALESCE(v.alert_type, '')) != 'NEWS'
+        WHERE UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
           ${assignmentSql}
           ${sectorFilter}
           ${sentimentFilter}
@@ -568,6 +707,10 @@ export class PortfolioService extends BaseService {
     return result;
   }
 
+  /**
+   * Market-scoped user news from `vw_stock_causality_news_feed`. Same `stock` / `primary_stock` /
+   * valid-mapping / non-`exchange_announcement` filters as {@link getPortfolioNews}.
+   */
   async getUserPortfolioNews(
     userId: number,
     countryName?: string,
@@ -580,11 +723,14 @@ export class PortfolioService extends BaseService {
     const c = (countryName || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
     const unrestricted = displayLabels === null;
-    const marketStockScope =
+    const eligibleStocksCte =
       isGlobal && unrestricted
-        ? sql``
-        : sql`AND v.stock_id IN (
-            SELECT DISTINCT det.stock_id
+        ? sql`eligible_stocks AS (
+            SELECT stock_id
+            FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+          )`
+        : sql`eligible_stocks AS (
+            SELECT DISTINCT det.stock_id AS stock_id
             FROM ${sql.raw(
           VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
         )} det
@@ -603,19 +749,108 @@ export class PortfolioService extends BaseService {
             ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
           )`;
 
+    const causalityNewsViewUser = sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
+    );
+
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
+
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketNews>`
-        SELECT v.*, s.canonical_ticker
-        FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_NEWS
-    )} v
-        JOIN ${sql.raw(
+        WITH ${eligibleStocksCte},
+        lateral_news AS (
+          SELECT
+            x.news_item_id,
+            x.stock_id,
+            x.ticker,
+            x.headline,
+            x.source_name,
+            x.source_domain,
+            x.published_at,
+            x.fetched_at,
+            x.canonical_url,
+            x.sentiment_score,
+            x.sentiment_label,
+            x.canonical_ticker,
+            x.sort_ts
+          FROM eligible_stocks es
+          INNER JOIN LATERAL (
+            SELECT
+              cf.news_item_id,
+              cf.stock_id,
+              cf.ticker,
+              cf.headline,
+              cf.source_name,
+              cf.source_domain,
+              cf.published_at,
+              cf.fetched_at,
+              cf.canonical_url,
+              CASE
+                WHEN trim(both ' ' from coalesce(cf.sentiment_score::text, '')) ~ '^[-+]?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$'
+                THEN trim(both ' ' from cf.sentiment_score::text)::double precision
+                ELSE 0::double precision
+              END AS sentiment_score,
+              cf.sentiment_label,
+              s.canonical_ticker,
+              COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
+            FROM ${causalityNewsViewUser} cf
+            INNER JOIN ${sql.raw(
       TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s ON v.stock_id = s.stock_id
-        WHERE 1=1
-        ${marketStockScope}
-        ORDER BY v.published_date DESC, s.canonical_ticker, v.stock_symbol
+    )} s ON s.stock_id = cf.stock_id
+            INNER JOIN ${sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+    )} det ON det.stock_id = cf.stock_id
+            WHERE cf.stock_id = es.stock_id
+              AND ${this.causalityPrimaryStockNewsRowFilters()}
+              AND COALESCE(cf.published_at, cf.fetched_at)
+                >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
+              ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
+              ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
+            ORDER BY sort_ts DESC NULLS LAST, cf.fetched_at DESC NULLS LAST
+            LIMIT 150
+          ) x ON true
+        )
+        SELECT
+          0::int AS portfolio_id,
+          (abs(
+            hashtext(
+              COALESCE(lateral_news.news_item_id::text, '')
+              || '|'
+              || lateral_news.stock_id::text
+              || '|'
+              || COALESCE(
+                lateral_news.published_at::text,
+                lateral_news.fetched_at::text,
+                ''
+              )
+            )
+          ) % 2147483647)::int AS news_id,
+          lateral_news.stock_id,
+          COALESCE(lateral_news.ticker, s2.ticker)::text AS stock_symbol,
+          COALESCE(lateral_news.headline, '')::text AS headline,
+          COALESCE(lateral_news.headline, '')::text AS description,
+          COALESCE(
+            NULLIF(TRIM(COALESCE(lateral_news.source_name, '')), ''),
+            NULLIF(TRIM(COALESCE(lateral_news.source_domain, '')), ''),
+            ''
+          )::text AS source,
+          COALESCE(lateral_news.published_at, lateral_news.fetched_at)::text AS published_date,
+          COALESCE(lateral_news.canonical_url, '')::text AS url,
+          COALESCE(lateral_news.ticker, s2.ticker, '')::text AS stock_company,
+          lateral_news.sentiment_score,
+          COALESCE(
+            NULLIF(TRIM(COALESCE(lateral_news.sentiment_label::text, '')), ''),
+            'Neutral'
+          )::text AS sentiment_label,
+          COALESCE(lateral_news.fetched_at, lateral_news.published_at)::text AS created_at,
+          0::int AS user_id,
+          ''::text AS market_name,
+          lateral_news.canonical_ticker
+        FROM lateral_news
+        INNER JOIN ${sql.raw(
+      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+    )} s2 ON s2.stock_id = lateral_news.stock_id
+        ORDER BY lateral_news.sort_ts DESC NULLS LAST, lateral_news.canonical_ticker ASC, lateral_news.ticker ASC
         LIMIT ${fetchLimit} OFFSET ${offset}
       `;
 
@@ -687,6 +922,7 @@ export class PortfolioService extends BaseService {
       TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
     )} s ON v.stock_id = s.stock_id
         WHERE 1=1
+          AND UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
         ${marketStockScope}
         ORDER BY v.alert_date DESC, s.canonical_ticker, v.stock_id, v.alert_type, v.created_at DESC
         LIMIT ${fetchLimit} OFFSET ${offset}
@@ -925,6 +1161,9 @@ export class PortfolioService extends BaseService {
       quantity: 't.quantity',
       last_price_usd: 't.last_price_usd',
       value_usd: 't.value_usd',
+      // Frontend "Value" column uses colId "position_value_local".
+      // Prefer local-currency value; fallback to USD if local is unavailable.
+      position_value_local: 'COALESCE(t.value_local_curr, t.value_usd)',
       day_price_change_pct: 't.day_price_change_pct',
       volume_30d: 't.volume_30d',
       sentiment_score: 't.sentiment_score',
@@ -937,9 +1176,11 @@ export class PortfolioService extends BaseService {
       return sql`COALESCE(t.priority, 0) DESC, t.last_updated DESC NULLS LAST, t.stock_id DESC`;
     }
 
-    return sql`COALESCE(t.priority, 0) DESC, ${sql.raw(sortExpr)} ${sql.raw(
+    // Explicit header sort should be primary for asc/desc behavior users expect.
+    // Keep deterministic tie-breakers for stable pagination across requests.
+    return sql`${sql.raw(sortExpr)} ${sql.raw(
       direction
-    )}, t.last_updated DESC NULLS LAST, t.stock_id DESC`;
+    )} NULLS LAST, t.last_updated DESC NULLS LAST, t.stock_id DESC`;
   }
 
   private buildStocksGridSectorFilterSql(sectors?: string[], alias = 't') {
@@ -1492,26 +1733,112 @@ export class PortfolioService extends BaseService {
     return finalMarketData;
   }
 
+  /**
+   * Non-admins may only load market AI for assigned regions (display labels).
+   * Global is reserved for admins (aligned with user market assignment rules).
+   */
+  private async assertUserCanAccessMarketAiAnalysis(
+    userId: number,
+    marketName: string,
+    userRole: string | null
+  ): Promise<void> {
+    const role = (userRole ?? '').trim().toLowerCase();
+    if (role === 'admin') {
+      return;
+    }
+
+    const requested = (marketName || '').trim();
+    if (!requested) {
+      throw new BadRequestException('Market name is required');
+    }
+    if (requested.toLowerCase() === 'global') {
+      throw new ForbiddenException(
+        'Global market analysis is not available for your account.'
+      );
+    }
+
+    const labels = await this.resolveAssignmentDisplayLabels(userId);
+    if (!labels || labels.length === 0) {
+      throw new ForbiddenException(
+        'You do not have access to market analysis for this region.'
+      );
+    }
+
+    const norm = (s: string) => s.trim().toLowerCase();
+    const rq = norm(requested);
+    const ok = labels.some((l) => norm(l) === rq);
+    if (!ok) {
+      throw new ForbiddenException(
+        'You do not have access to market analysis for this region.'
+      );
+    }
+  }
+
   async getMarketAiAnalysis(
     marketName: string,
     userId?: number
   ): Promise<MarketAiAnalysis[]> {
+    if (userId == null || userId <= 0) {
+      throw new BadRequestException('Market analysis requires an authenticated user');
+    }
+
+    const roleRow = await this.queryEngine.executeSql<{ role: string }>`
+      SELECT role FROM ingest_db.users WHERE user_id = ${userId}
+    `;
+    const userRole =
+      roleRow.rows.length > 0 ? roleRow.rows[0].role : '';
+    const isAdmin = userRole.trim().toLowerCase() === 'admin';
+
+    await this.assertUserCanAccessMarketAiAnalysis(
+      userId,
+      marketName,
+      userRole
+    );
+
+    const rawName = (marketName || '').trim();
+    const isGlobalRequest = rawName.toLowerCase() === 'global';
+    const view = sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKET_AI_ANALYSIS
+    );
+
+    // Analysis is keyed by market + category in the view; pool by market_name (not user_id).
+    // Admin + Global tab: one latest row per (market_name, analysis_category) across all markets.
+    // Single market: same dedupe for that market only.
+    if (isGlobalRequest && isAdmin) {
+      const marketAiAnalysis = await this.queryEngine
+        .executeSql<MarketAiAnalysis>`
+        SELECT DISTINCT ON (market_name, analysis_category)
+          user_id,
+          market_id,
+          market_name,
+          analysis_category,
+          analysis_text,
+          created_at
+        FROM ${view}
+        WHERE COALESCE(TRIM(market_name), '') <> ''
+        ORDER BY market_name ASC, analysis_category ASC, created_at DESC
+      `;
+      return marketAiAnalysis.rows;
+    }
+
     const targetMarket =
-      (marketName || '').toLowerCase() === 'global' ? 'GLOBAL' : marketName;
+      isGlobalRequest ? 'GLOBAL' : rawName;
 
     const marketAiAnalysis = await this.queryEngine
       .executeSql<MarketAiAnalysis>`
-      SELECT * 
-      FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKET_AI_ANALYSIS
-      )}
+      SELECT DISTINCT ON (market_name, analysis_category)
+        user_id,
+        market_id,
+        market_name,
+        analysis_category,
+        analysis_text,
+        created_at
+      FROM ${view}
       WHERE market_name ILIKE ${targetMarket}
-        ${userId ? sql`AND user_id = ${userId}` : sql``}
-      ORDER BY created_at DESC
+      ORDER BY market_name ASC, analysis_category ASC, created_at DESC
     `;
 
-    const result = marketAiAnalysis.rows;
-    return result;
+    return marketAiAnalysis.rows;
   }
 
   async getPortfolioStocksEvents(
@@ -1595,9 +1922,15 @@ export class PortfolioService extends BaseService {
     portfolioId: number,
     stockId: number,
     updateRequest: UpdatePortfolioStockQuantityRequest,
-    requestingUserId: number
+    requestingUserId: number,
+    role?: string
   ): Promise<UpdatePortfolioStockQuantityResponse> {
     this.validateUpdateRequest(portfolioId, stockId, updateRequest);
+    await this.assertPortfolioWriteAllowed(
+      portfolioId,
+      requestingUserId,
+      role
+    );
 
     const existing = await this.getExistingPortfolioStockForGlobalUpdate(
       portfolioId,
@@ -1620,7 +1953,9 @@ export class PortfolioService extends BaseService {
   async updatePortfolioStockAction(
     portfolioId: number,
     stockId: number,
-    updateRequest: UpdatePortfolioStockActionRequest
+    updateRequest: UpdatePortfolioStockActionRequest,
+    requestingUserId: number,
+    role?: string
   ): Promise<UpdatePortfolioStockActionResponse> {
     this.checkPortfolioId(portfolioId);
     if (!stockId) {
@@ -1629,6 +1964,12 @@ export class PortfolioService extends BaseService {
     if (!updateRequest.action) {
       throw new BadRequestException('Action is required');
     }
+
+    await this.assertPortfolioWriteAllowed(
+      portfolioId,
+      requestingUserId,
+      role
+    );
 
     const updateResult = await this.queryEngine
       .executeSql<UpdatePortfolioStockActionResponse>`
@@ -1658,7 +1999,9 @@ export class PortfolioService extends BaseService {
   async updatePortfolioStockPriority(
     portfolioId: number,
     stockId: number,
-    updateRequest: UpdatePortfolioStockPriorityRequest
+    updateRequest: UpdatePortfolioStockPriorityRequest,
+    requestingUserId: number,
+    role?: string
   ): Promise<UpdatePortfolioStockPriorityResponse> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
@@ -1666,6 +2009,12 @@ export class PortfolioService extends BaseService {
     if (updateRequest.priority === undefined) {
       throw new BadRequestException('Priority is required');
     }
+
+    await this.assertPortfolioWriteAllowed(
+      portfolioId,
+      requestingUserId,
+      role
+    );
 
     const updateResult = await this.queryEngine
       .executeSql<UpdatePortfolioStockPriorityResponse>`
@@ -2645,9 +2994,13 @@ export class PortfolioService extends BaseService {
     name: string,
     requestedBy: string,
     tickers: string[],
-    catalogIds?: string[],
-    canonicalTickers?: string[]
+    catalogIds: string[] | undefined,
+    canonicalTickers: string[] | undefined,
+    requestingUserId: number,
+    role?: string
   ): Promise<any> {
+    await this.assertPortfolioWriteAllowed(id, requestingUserId, role);
+
     return this.database.transaction(async (tx) => {
       try {
         await tx.execute(sql`
@@ -2757,14 +3110,18 @@ export class PortfolioService extends BaseService {
     id: number,
     tickers: string[],
     requestedBy: string,
-    catalogIds?: string[],
-    canonicalTickers?: string[]
+    catalogIds: string[] | undefined,
+    canonicalTickers: string[] | undefined,
+    requestingUserId: number,
+    role?: string
   ): Promise<any> {
     const identifiersCount =
       (tickers?.length || 0) +
       (catalogIds?.length || 0) +
       (canonicalTickers?.length || 0);
     if (identifiersCount === 0) return { success: true, count: 0 };
+
+    await this.assertPortfolioWriteAllowed(id, requestingUserId, role);
 
     this.logger.log(
       `Smart Ingestion: processing ${identifiersCount} stocks for portfolio ${id}`
@@ -2957,7 +3314,21 @@ export class PortfolioService extends BaseService {
     };
   }
 
-  async deletePortfolio(id: number): Promise<any> {
+  async deletePortfolio(
+    id: number,
+    requestingUserId: number,
+    role?: string
+  ): Promise<any> {
+    if (id === PortfolioService.SHARED_PORTFOLIO_ID) {
+      if (role !== 'admin') {
+        throw new ForbiddenException(
+          'Only administrators can delete the shared default portfolio'
+        );
+      }
+    } else {
+      await this.assertPortfolioWriteAllowed(id, requestingUserId, role);
+    }
+
     return this.database.transaction(async (tx) => {
       try {
         // 1. Delete associated stocks first
@@ -3161,49 +3532,35 @@ export class PortfolioService extends BaseService {
 
   async deleteUserPortfolios(userId: number, tx?: any): Promise<void> {
     const executor = tx || this.database;
-    try {
-      // 1. Get user email to match against owner_id
-      // We use queryEngine as it's already available in this service
-      const userResult = await this.queryEngine.executeSql`
-        SELECT email FROM ingest_db.users WHERE user_id = ${userId}
-      `;
 
-      if (userResult.rows.length === 0) return;
-      const userEmail = (userResult.rows[0] as any).email;
+    const userResult = await this.queryEngine.executeSql`
+      SELECT email FROM ingest_db.users WHERE user_id = ${userId}
+    `;
 
-      // 2. Get all portfolio IDs for this specific user
-      const portfoliosResult = await executor.execute(sql`
-        SELECT portfolio_id 
-        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-        WHERE owner_id = ${userEmail}
+    if (userResult.rows.length === 0) return;
+    const userEmail = (userResult.rows[0] as any).email;
+
+    const portfoliosResult = await executor.execute(sql`
+      SELECT portfolio_id
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+      WHERE owner_id = ${userEmail}
+    `);
+
+    const portfolioIds = portfoliosResult.rows.map(
+      (r: any) => r.portfolio_id
+    );
+
+    for (const id of portfolioIds) {
+      await executor.execute(sql`
+        DELETE FROM ${sql.raw(
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+      )}
+        WHERE portfolio_id = ${id}
       `);
-
-      const portfolioIds = portfoliosResult.rows.map(
-        (r: any) => r.portfolio_id
-      );
-
-      // 3. Delete each portfolio (and its stocks)
-      for (const id of portfolioIds) {
-        // Delete stocks first (using the provided transaction or database)
-        await executor.execute(sql`
-          DELETE FROM ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-        )}
-          WHERE portfolio_id = ${id}
-        `);
-        // Delete portfolio
-        await executor.execute(sql`
-          DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
-          WHERE portfolio_id = ${id}
-        `);
-      }
-    } catch (error: any) {
-      this.logger.error(
-        `Error deleting portfolios for user ${userId}: ${error.message}`
-      );
-      throw new InternalServerErrorException(
-        'Failed to cleanup user portfolios'
-      );
+      await executor.execute(sql`
+        DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)}
+        WHERE portfolio_id = ${id}
+      `);
     }
   }
 
@@ -3355,12 +3712,6 @@ export class PortfolioService extends BaseService {
     };
 
     return { existing, missing };
-  }
-
-  async ensureUserHasDefaultPortfolio(userId: number, tx?: any): Promise<void> {
-    // Transitioned to single shared portfolio (ID 4).
-    // Cloning is no longer required as getUserPortfolios now includes the shared default.
-    return;
   }
 
   private async getPortfolioOwnerId(portfolioId: number): Promise<number> {

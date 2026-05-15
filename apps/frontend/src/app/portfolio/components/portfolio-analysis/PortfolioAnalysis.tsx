@@ -19,6 +19,11 @@ interface PortfolioAnalysisProps {
   activeCountry?: string;
 }
 
+const PORTFOLIO_ANALYSIS_EMPTY_MESSAGE =
+  'Portfolio analysis will be available soon. New portfolios are processed on a schedule—check back shortly.';
+const MARKET_QUALITY_EMPTY = 'No quality analysis available at this time.';
+const MARKET_RISK_EMPTY = 'No risk analysis available at this time.';
+
 const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0, activeCountry = 'Global' }: PortfolioAnalysisProps) => {
   const styles = usePortfolioAnalysisStyles();
   const {
@@ -108,7 +113,19 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0, activeCoun
     };
   }, [analysisData]);
 
+  const portfolioHasNoAnalysisYet =
+    viewMode === 'portfolio' &&
+    !isPortfolioLoading &&
+    !portfolioError &&
+    (!Array.isArray(portfolioAiAnalysis) ||
+      portfolioAiAnalysis.length === 0 ||
+      (qualityEntries.length === 0 && riskEntries.length === 0));
+
   const updatedText = lastUpdated ? formatTimeAgo(lastUpdated) : 'Just now';
+  const headerStatusText =
+    viewMode === 'portfolio' && portfolioHasNoAnalysisYet
+      ? 'Data available soon'
+      : `Updated ${updatedText}`;
 
   if (isLoading) {
     return (
@@ -179,7 +196,7 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0, activeCoun
         rightComponent={
           <Typography variant="body2" color="greenText" sx={styles.updatedText}>
             <Icon path={mdiCircleMedium} size={1} color={styles.iconColor} />
-            Updated {updatedText}
+            {headerStatusText}
           </Typography>
         }
       />
@@ -189,7 +206,11 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0, activeCoun
             title="Qualities"
             analysisData={qualityEntries}
             categoryType="QUALITY"
-            emptyMessage="No quality analysis available at this time."
+            emptyMessage={
+              viewMode === 'portfolio' && qualityEntries.length === 0
+                ? PORTFOLIO_ANALYSIS_EMPTY_MESSAGE
+                : MARKET_QUALITY_EMPTY
+            }
           />
         </Grid>
         <Grid size={{ xs: 12, md: 12, lg: 6, xl: 6 }}>
@@ -197,7 +218,11 @@ const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0, activeCoun
             title="Risks"
             analysisData={riskEntries}
             categoryType="RISK"
-            emptyMessage="No risk analysis available at this time."
+            emptyMessage={
+              viewMode === 'portfolio' && riskEntries.length === 0
+                ? PORTFOLIO_ANALYSIS_EMPTY_MESSAGE
+                : MARKET_RISK_EMPTY
+            }
           />
         </Grid>
       </Grid>

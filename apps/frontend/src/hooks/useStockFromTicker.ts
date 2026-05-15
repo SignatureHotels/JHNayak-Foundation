@@ -17,7 +17,7 @@ import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-util
 export const useStockFromTicker = (defaultStockId = 1) => {
   const { data: profile } = useProfile();
   const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
+  const ticker = (searchParams.get('ticker') || '').trim();
 
   // Fetch user global watchlist to get default stock or lookup if necessary
   const { data: portfolioStocks, isLoading: isLoadingPortfolio } = useGlobalWatchlist(profile?.user_id || 0);

@@ -28,6 +28,7 @@ export {
   formatShortDate,
   formatLongDate,
   getSafeDate,
+  parseCalendarDateFromTimestampText,
 } from './formater/formatDate';
 
 // Time formatting

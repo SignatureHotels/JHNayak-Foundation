@@ -11,6 +11,7 @@ import {
   getStocksInsightsAiSummary,
   getStocksDetails,
   getStocksEvents,
+  getStockCausalityNewsFeed,
   getStockChartMetadata,
   getRealTimePrices,
   getHistoricalPriceEod,
@@ -81,6 +82,27 @@ export const insightsQueries = {
     queryKey: INSIGHTS_QUERY_KEYS.STOCKS_EVENTS(stockId),
     queryFn: (apiClient: AxiosInstance) =>
       getStocksEvents(apiClient, stockId),
+  }),
+  stockCausalityNewsFeed: (
+    stockId: number,
+    options?: {
+      limit?: number;
+      offset?: number;
+      tab?: string;
+      startDate?: string;
+      endDate?: string;
+    }
+  ) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCK_CAUSALITY_NEWS_FEED(
+      stockId,
+      options?.limit,
+      options?.offset,
+      options?.tab,
+      options?.startDate,
+      options?.endDate
+    ),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStockCausalityNewsFeed(apiClient, stockId, options),
   }),
   stockChartMetadata: (ticker: string) => ({
     queryKey: INSIGHTS_QUERY_KEYS.STOCK_CHART_METADATA(ticker),

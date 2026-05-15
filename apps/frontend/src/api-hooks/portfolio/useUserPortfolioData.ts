@@ -47,7 +47,8 @@ export const useUserNews = (
       initialPageParam: 0,
       getNextPageParam: (lastPage: PortfolioStocksMarketNewsPaginated) => {
         if (!lastPage.hasNextPage) return undefined;
-        return lastPage.page * limit;
+        const pageSize = lastPage.limit ?? limit;
+        return lastPage.page * pageSize;
       },
     },
   });

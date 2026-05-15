@@ -100,11 +100,47 @@ export const formatTimeAgo = (date: Date | string | null | undefined): string =>
 };
 
 /**
+ * Extract a calendar date from Postgres / JDBC style timestamp text, e.g.
+ * `2026-04-21 12:30:00.000 +0530`, `2026-04-21T09:17:31+00`.
+ * `new Date(...)` is unreliable for space + numeric-offset forms; for short date display we use the date segment only.
+ */
+export const parseCalendarDateFromTimestampText = (s: string): Date | null => {
+  const trimmed = s.trim();
+  const m = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?=\s|T|$|\.|[+-])/);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  const date = new Date(y, mo - 1, d);
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.getFullYear() !== y ||
+    date.getMonth() !== mo - 1 ||
+    date.getDate() !== d
+  ) {
+    return null;
+  }
+  return date;
+};
+
+/**
  * Formats a date as a short date string (e.g., "Jan 15, 2024")
  * @param date - The date to format
  * @returns Formatted short date string
  */
 export const formatShortDate = (date: Date | string | null | undefined): string => {
+  if (!date) {
+    return '';
+  }
+  if (date instanceof Date) {
+    if (Number.isNaN(date.getTime())) return '';
+    return format(date, 'MMM d, yyyy');
+  }
+  const cal = parseCalendarDateFromTimestampText(String(date));
+  if (cal) {
+    return format(cal, 'MMM d, yyyy');
+  }
   return formatDate(date, 'MMM d, yyyy');
 };
 

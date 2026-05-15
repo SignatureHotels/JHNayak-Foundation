@@ -11,7 +11,8 @@ type SessionDef = {
 };
 
 const MAJOR_SESSIONS: SessionDef[] = [
-  { timeZone: 'America/New_York', open: [9, 30], close: [16, 0] },
+  // US extended trading hours (pre + regular + after-hours)
+  { timeZone: 'America/New_York', open: [4, 0], close: [20, 0] },
   { timeZone: 'Europe/London', open: [8, 0], close: [16, 30] },
   { timeZone: 'Europe/Berlin', open: [9, 0], close: [17, 30] },
   { timeZone: 'Asia/Hong_Kong', open: [9, 30], close: [16, 0] },
@@ -142,8 +143,9 @@ export function shouldPollIntradayForPortfolioGrid(
   ) {
     return isWithinSession(now, {
       timeZone: 'America/New_York',
-      open: [9, 30],
-      close: [16, 0],
+      // Keep US market polling on during extended hours.
+      open: [4, 0],
+      close: [20, 0],
     });
   }
   if (

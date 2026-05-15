@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
   StocksChatroomFilters,
   StocksSentimentAnalysis,
@@ -19,6 +19,8 @@ import { HttpService } from '@nestjs/axios';
 
 @Injectable()
 export class ChatroomListeningService {
+  private readonly logger = new Logger(ChatroomListeningService.name);
+
   constructor(
     private readonly queryEngine: QueryEngine,
     private readonly httpService: HttpService
@@ -124,30 +126,55 @@ export class ChatroomListeningService {
     return wordCloudMetrics.rows;
   }
 
+  /**
+   * Paginated rows from `vw_stocks_market_alerts` (chatroom + legacy alert types).
+   *
+   * Chartroom **News** and **Announcements** in the UI do not hit this method: the client
+   * calls `GET /insights/stock-causality-news-feed/:stockId` with `tab=direct` (news) or
+   * `tab=announcements` (exchange filings). That path always applies `mapping_status = valid`,
+   * `entity_type = stock`, and `relation_type = primary_stock`, then tab-specific `source_type`
+   * filters — see `InsightsService.buildCausalityNewsFeedWhereClause`.
+   */
   async getChatroomStocksAlerts(
     stockId: number,
     limit = 250,
     offset = 0,
     startDate?: string,
     endDate?: string,
-    alertTypes?: string[]
+    alertTypes?: string[],
+    excludeAlertTypes?: string[]
   ): Promise<PaginatedResponse<ChatroomStocksAlerts>> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
-    let typesToFilter: string[] = ['CHATROOM', 'NEWS', 'COMPANY_ANNOUNCEMENT'];
-    if (Array.isArray(alertTypes) && alertTypes.length > 0) {
-      typesToFilter = alertTypes;
-    }
+    const hasPositiveTypes = Array.isArray(alertTypes) && alertTypes.length > 0;
+    const hasExclude =
+      Array.isArray(excludeAlertTypes) && excludeAlertTypes.length > 0;
 
     const conditions = [sql`stock_id = ${stockId}`];
-    if (typesToFilter.length > 0) {
-      const normalizedTypes = typesToFilter.map((type) => type.toUpperCase());
+
+    if (hasPositiveTypes) {
+      const normalizedTypes = alertTypes!.map((type) => type.toUpperCase());
       const typeConditions = normalizedTypes.map(
-        (type) => sql`UPPER(alert_type) = ${type}`
+        (type) => sql`UPPER(TRIM(COALESCE(alert_type, ''))) = ${type}`
       );
       conditions.push(sql`(${sql.join(typeConditions, sql` OR `)})`);
+    } else if (!hasExclude) {
+      const defaultTypes = ['CHATROOM', 'NEWS', 'COMPANY_ANNOUNCEMENT'];
+      const typeConditions = defaultTypes.map(
+        (type) => sql`UPPER(TRIM(COALESCE(alert_type, ''))) = ${type}`
+      );
+      conditions.push(sql`(${sql.join(typeConditions, sql` OR `)})`);
+    }
+
+    if (hasExclude) {
+      const normalizedExcludes = excludeAlertTypes!
+        .map((t) => t.trim().toUpperCase())
+        .filter(Boolean);
+      for (const t of normalizedExcludes) {
+        conditions.push(sql`UPPER(TRIM(COALESCE(alert_type, ''))) <> ${t}`);
+      }
     }
     if (startDate) {
       conditions.push(sql`alert_date >= ${startDate}::timestamp`);
@@ -353,34 +380,6 @@ export class ChatroomListeningService {
     return sentimentLatest.rows;
   }
 
-  // --- Caching Logic ---
-  private cache = new Map<string, { data: any; timestamp: number }>();
-  private CACHE_TTL = 5 * 60 * 1000; // 5 minutes
-
-  private getCacheKey(prefix: string, ...args: any[]): string {
-    return `${prefix}:${JSON.stringify(args)}`;
-  }
-
-  private getFromCache(key: string): any | null {
-    const cached = this.cache.get(key);
-    if (!cached) return null;
-
-    if (Date.now() - cached.timestamp > this.CACHE_TTL) {
-      this.cache.delete(key);
-      return null;
-    }
-
-    return cached.data;
-  }
-
-  private setCache(key: string, data: any): void {
-    // Basic cleanup if cache gets too large (prevent memory leaks)
-    if (this.cache.size > 1000) {
-      this.cache.clear();
-    }
-    this.cache.set(key, { data, timestamp: Date.now() });
-  }
-
   async getFilteredSentiment(
     stockId: number,
     dates: string[],
@@ -389,24 +388,15 @@ export class ChatroomListeningService {
     includeKeywordSamples?: boolean
   ): Promise<any> {
 
-    // Sort dates to ensure cache key consistency
-    const sortedDates = [...dates].sort();
-    const cacheKey = this.getCacheKey('filtered-sentiment', stockId, sortedDates, filters, includeMessages, includeKeywordSamples);
-
-    const cachedData = this.getFromCache(cacheKey);
-    if (cachedData) {
-      console.log(`[CACHE HIT] getFilteredSentiment for stock ${stockId}`);
-      return cachedData;
-    }
-
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
-      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
     const url = `${baseUrl}/sentiment/filtered-sentiment`;
-    console.log(`[ExternalAPI] Requesting: ${url}`, { stockId, datesCount: dates.length });
+    this.logger.debug(
+      `ExternalAPI request: filtered-sentiment (stockId=${stockId}, datesCount=${dates.length})`
+    );
 
     const startTime = Date.now();
     try {
@@ -423,41 +413,30 @@ export class ChatroomListeningService {
       );
 
       const duration = Date.now() - startTime;
-      console.log(`[ExternalAPI] Result: Success | Duration: ${duration}ms | URL: ${url}`);
+      this.logger.debug(
+        `ExternalAPI success: filtered-sentiment (durationMs=${duration})`
+      );
 
-      const data = response.data;
-      this.setCache(cacheKey, data);
-      return data;
+      return response.data;
 
     } catch (error: any) {
       const duration = Date.now() - startTime;
-      console.error('[ExternalAPI] Error in getFilteredSentiment:', {
-        message: error.message,
-        status: error.response?.status,
-        duration: `${duration}ms`,
-        data: JSON.stringify(error.response?.data),
-        url: url
-      });
+      this.logger.error(
+        `ExternalAPI error: filtered-sentiment (status=${error?.response?.status ?? 'n/a'}, durationMs=${duration})`,
+        error?.stack
+      );
       throw error;
     }
   }
 
   async getStockMetadata(stockId: number): Promise<any> {
-    const cacheKey = this.getCacheKey('stock-metadata', stockId);
-    const cachedData = this.getFromCache(cacheKey);
-    if (cachedData) {
-      console.log(`[CACHE HIT] getStockMetadata for stock ${stockId}`);
-      return cachedData;
-    }
-
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
-      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
     const url = `${baseUrl}/sentiment/stock-metadata/metadata`;
-    console.log(`[ExternalAPI] Requesting: ${url}`, { stockId });
+    this.logger.debug(`ExternalAPI request: stock-metadata (stockId=${stockId})`);
 
     try {
       const response = await this.httpService.axiosRef.post(
@@ -467,29 +446,26 @@ export class ChatroomListeningService {
         }
       );
 
-      const data = response.data;
-      this.setCache(cacheKey, data);
-      return data;
+      return response.data;
     } catch (error: any) {
-      console.error('[ExternalAPI] Error in getStockMetadata:', {
-        message: error.message,
-        status: error.response?.status,
-        data: JSON.stringify(error.response?.data),
-        url: url
-      });
+      this.logger.error(
+        `ExternalAPI error: stock-metadata (status=${error?.response?.status ?? 'n/a'})`,
+        error?.stack
+      );
       throw error;
     }
   }
 
-  async searchStockComments(stockId: number, text: string, topK: number = 20): Promise<any> {
+  async searchStockComments(stockId: number, text: string, topK = 20): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
-      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
     const url = `${baseUrl}/stock-comments/search`;
-    console.log(`[ExternalAPI] Requesting: ${url}`, { stockId, textLength: text?.length });
+    this.logger.debug(
+      `ExternalAPI request: stock-comments search (stockId=${stockId}, textLength=${text?.length ?? 0})`
+    );
 
     const startTime = Date.now();
     try {
@@ -503,17 +479,16 @@ export class ChatroomListeningService {
         { timeout: 300000 } // 5 minutes timeout
       );
       const duration = Date.now() - startTime;
-      console.log(`[ExternalAPI] searchStockComments completed in ${duration}ms`);
+      this.logger.debug(
+        `ExternalAPI success: stock-comments search (durationMs=${duration})`
+      );
       return response.data;
     } catch (error: any) {
       const duration = Date.now() - startTime;
-      console.error('[ExternalAPI] Error in searchStockComments:', {
-        message: error.message,
-        status: error.response?.status,
-        duration: `${duration}ms`,
-        data: JSON.stringify(error.response?.data),
-        url: url
-      });
+      this.logger.error(
+        `ExternalAPI error: stock-comments search (status=${error?.response?.status ?? 'n/a'}, durationMs=${duration})`,
+        error?.stack
+      );
       throw error;
     }
   }
@@ -523,14 +498,13 @@ export class ChatroomListeningService {
   async downloadStockCommentsCsv(filename: string): Promise<any> {
     const baseUrl = process.env.CHATROOM_API_BASE_URL;
     if (!baseUrl) {
-      console.error('CHATROOM_API_BASE_URL is not defined');
       throw new Error('CHATROOM_API_BASE_URL is not defined');
     }
 
     // Sanitize filename to prevent directory traversal
     const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '');
     const url = `${baseUrl}/stock-comments/download/${safeFilename}`;
-    console.log(`[ExternalAPI] Requesting: ${url}`);
+    this.logger.debug(`ExternalAPI request: stock-comments download (file=${safeFilename})`);
 
     try {
       // We need to return the stream or blob depending on how the controller handles it.
@@ -545,12 +519,10 @@ export class ChatroomListeningService {
       );
       return response;
     } catch (error: any) {
-      console.error('[ExternalAPI] Error in downloadStockCommentsCsv:', {
-        message: error.message,
-        status: error.response?.status,
-        data: JSON.stringify(error.response?.data),
-        url: url
-      });
+      this.logger.error(
+        `ExternalAPI error: stock-comments download (status=${error?.response?.status ?? 'n/a'})`,
+        error?.stack
+      );
       throw error;
     }
   }

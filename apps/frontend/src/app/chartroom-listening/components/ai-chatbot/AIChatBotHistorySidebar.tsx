@@ -111,7 +111,12 @@ const AIChatBotHistorySidebar = ({
                             {item.message_text}
                         </Typography>
                         <Typography variant="caption" sx={styles.sidebarItemTime}>
-                            {item.message_time ? format(getSafeDate(item.message_time), 'MMM d, h:mm a') : ''}
+                            {(() => {
+                              if (!item.message_time) return '';
+                              const d = getSafeDate(item.message_time);
+                              if (!d || Number.isNaN(d.getTime())) return '';
+                              return format(d, 'MMM d, h:mm a');
+                            })()}
                         </Typography>
                     </Box>
                 ))}

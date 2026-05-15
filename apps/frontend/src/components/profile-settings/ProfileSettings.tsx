@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Box, Typography, Button, IconButton, Avatar, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Menu, MenuItem } from '@mui/material';
 import Icon from '@mdi/react';
-import { mdiArrowLeft, mdiAccount, mdiEmail, mdiPhone, mdiLockOutline, mdiLogout, mdiEye, mdiEyeOff, mdiDeleteOutline, mdiChevronDown } from '@mdi/js';
+import { mdiArrowLeft, mdiAccount, mdiEmail, mdiLockOutline, mdiLogout, mdiEye, mdiEyeOff, mdiDeleteOutline, mdiChevronDown } from '@mdi/js';
 import { useNavigate } from 'react-router';
 import { useProfileSettingsStyles } from './ProfileSettings.styles';
 import CommonContainer from '../common-container/CommonContainer';
@@ -37,8 +37,11 @@ const ProfileSettings = () => {
     const deletePortfolioMutation = useDeletePortfolio();
     const deleteUserMutation = useAdminDeleteUser();
 
-    // Password State
-    const [currentPassword, setCurrentPassword] = useState('');
+    // New passwords stay controlled; current password is uncontrolled + ref so browsers/password
+    // managers can autofill (React controlled value="" fights native autofill).
+    const currentPasswordRef = useRef<HTMLInputElement>(null);
+    /** WebKit/Safari: brief readOnly on mount helps the saved-password picker appear. */
+    const [currentPasswordReadonly, setCurrentPasswordReadonly] = useState(true);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -47,7 +50,11 @@ const ProfileSettings = () => {
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    const handlePasswordUpdate = () => {
+    const [forgotPasswordNavBusy, setForgotPasswordNavBusy] = useState(false);
+
+    const handlePasswordUpdate = (e?: React.FormEvent) => {
+        e?.preventDefault();
+        const currentPassword = currentPasswordRef.current?.value?.trim() ?? '';
         if (newPassword !== confirmPassword) {
             alert("New passwords don't match");
             return;
@@ -62,9 +69,15 @@ const ProfileSettings = () => {
             {
                 onSuccess: (data) => {
                     alert('Password updated successfully');
-                    setCurrentPassword('');
+                    if (currentPasswordRef.current) {
+                        currentPasswordRef.current.value = '';
+                    }
+                    setCurrentPasswordReadonly(true);
                     setNewPassword('');
                     setConfirmPassword('');
+                    setShowCurrentPassword(false);
+                    setShowNewPassword(false);
+                    setShowConfirmPassword(false);
                 },
                 onError: (error: any) => {
                     alert(error?.response?.data?.message || 'Failed to update password');
@@ -85,6 +98,26 @@ const ProfileSettings = () => {
         await logout();
         setIsLogoutModalOpen(false);
         navigate('/login', { replace: true });
+    };
+
+    /** Sign out then open login on Forgot password so OTP reset works without the old password. */
+    const handleForgotPasswordFromSettings = async () => {
+        setForgotPasswordNavBusy(true);
+        try {
+            await logout();
+        } catch {
+            // Session is still cleared in useLogout's finally when possible.
+        } finally {
+            setForgotPasswordNavBusy(false);
+            try {
+                if (user?.email?.trim()) {
+                    sessionStorage.setItem('ef_prefill_login_email', user.email.trim());
+                }
+            } catch {
+                // storage may be unavailable
+            }
+            navigate('/login?forgot=1', { replace: true });
+        }
     };
 
     const handleDropdownClick = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -331,72 +364,160 @@ const ProfileSettings = () => {
                     </Box>
                 )}
 
-                {/* Login & Security */}
-                <Box sx={styles.sectionCard}>
-                    <Typography variant="h6" sx={styles.sectionTitle}>Login & Security</Typography>
+                {/* Login & Security — real <form> + autocomplete tokens so browsers/password managers can fill current password while it stays masked (type=password). */}
+                <Box sx={styles.sectionCard} component="section" aria-labelledby="login-security-heading">
+                    <Typography id="login-security-heading" variant="h6" sx={styles.sectionTitle}>Login & Security</Typography>
                     <Typography variant="body2" sx={styles.sectionSubtitle}>Update your password to keep your account secure</Typography>
 
-                    <Box sx={styles.formGrid}>
-                        <Box sx={styles.inputGroup}>
-                            <Typography variant="caption" sx={styles.inputLabel}>Current Password</Typography>
-                            <Box sx={styles.inputField}>
-                                <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
-                                <input
-                                    type={showCurrentPassword ? "text" : "password"}
-                                    value={currentPassword}
-                                    onChange={(e) => setCurrentPassword(e.target.value)}
-                                    placeholder="Enter current password"
-                                    autoComplete="current-password"
-                                />
-                                <IconButton onClick={() => setShowCurrentPassword(!showCurrentPassword)} size="small" sx={{ p: 0.5 }}>
-                                    <Icon path={showCurrentPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
-                                </IconButton>
-                            </Box>
-                        </Box>
-
-                        <Box sx={styles.inputGroup}>
-                            <Typography variant="caption" sx={styles.inputLabel}>New Password</Typography>
-                            <Box sx={styles.inputField}>
-                                <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
-                                <input
-                                    type={showNewPassword ? "text" : "password"}
-                                    value={newPassword}
-                                    onChange={(e) => setNewPassword(e.target.value)}
-                                    placeholder="Enter new password"
-                                    autoComplete="new-password"
-                                />
-                                <IconButton onClick={() => setShowNewPassword(!showNewPassword)} size="small" sx={{ p: 0.5 }}>
-                                    <Icon path={showNewPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
-                                </IconButton>
-                            </Box>
-                        </Box>
-
-                        <Box sx={styles.inputGroup}>
-                            <Typography variant="caption" sx={styles.inputLabel}>Confirm New Password</Typography>
-                            <Box sx={styles.inputField}>
-                                <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
-                                <input
-                                    type={showConfirmPassword ? "text" : "password"}
-                                    value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
-                                    placeholder="Confirm new password"
-                                    autoComplete="new-password"
-                                />
-                                <IconButton onClick={() => setShowConfirmPassword(!showConfirmPassword)} size="small" sx={{ p: 0.5 }}>
-                                    <Icon path={showConfirmPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
-                                </IconButton>
-                            </Box>
-                        </Box>
-                    </Box>
-
-                    <Button
-                        variant="contained"
-                        sx={styles.updateButton}
-                        onClick={handlePasswordUpdate}
-                        disabled={changePasswordMutation.isPending}
+                    <Box
+                        component="form"
+                        key={`login-security-form-${user?.user_id ?? 'pending'}`}
+                        onSubmit={handlePasswordUpdate}
+                        autoComplete="on"
+                        noValidate
                     >
-                        {changePasswordMutation.isPending ? 'Updating...' : 'Update Password'}
-                    </Button>
+                        {/* Associates saved login with this change-password flow (improves autofill for current-password). */}
+                        <input
+                            type="text"
+                            name="username"
+                            autoComplete="username"
+                            value={user?.email ?? ''}
+                            readOnly
+                            tabIndex={-1}
+                            aria-hidden="true"
+                            style={{
+                                position: 'absolute',
+                                width: 1,
+                                height: 1,
+                                padding: 0,
+                                margin: -1,
+                                overflow: 'hidden',
+                                clip: 'rect(0,0,0,0)',
+                                whiteSpace: 'nowrap',
+                                border: 0,
+                            }}
+                        />
+
+                        <Box sx={styles.formGrid}>
+                            <Box sx={styles.inputGroup}>
+                                <Typography variant="caption" sx={styles.inputLabel}>Current Password</Typography>
+                                <Box sx={styles.inputField}>
+                                    <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
+                                    <input
+                                        ref={currentPasswordRef}
+                                        id="profile-current-password"
+                                        name="current-password"
+                                        type={showCurrentPassword ? 'text' : 'password'}
+                                        defaultValue=""
+                                        readOnly={currentPasswordReadonly}
+                                        onFocus={() => setCurrentPasswordReadonly(false)}
+                                        placeholder="Enter current password"
+                                        autoComplete="current-password"
+                                        autoCapitalize="off"
+                                        autoCorrect="off"
+                                        spellCheck={false}
+                                    />
+                                    <IconButton
+                                        type="button"
+                                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                                        size="small"
+                                        sx={{ p: 0.5 }}
+                                        aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                                    >
+                                        <Icon path={showCurrentPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
+                                    </IconButton>
+                                </Box>
+                                <Typography variant="caption" sx={{ mt: 0.75, display: 'block', color: '#94A3B8' }}>
+                                    Don&apos;t remember your current password?
+                                </Typography>
+                                <Button
+                                    type="button"
+                                    variant="outlined"
+                                    size="small"
+                                    onClick={handleForgotPasswordFromSettings}
+                                    disabled={forgotPasswordNavBusy || changePasswordMutation.isPending}
+                                    sx={{
+                                        mt: 1,
+                                        textTransform: 'none',
+                                        alignSelf: 'flex-start',
+                                        borderColor: 'rgba(125, 211, 252, 0.5)',
+                                        color: '#7dd3fc',
+                                        '&:hover': {
+                                            borderColor: '#7dd3fc',
+                                            backgroundColor: 'rgba(125, 211, 252, 0.08)',
+                                        },
+                                    }}
+                                >
+                                    {forgotPasswordNavBusy ? 'Signing out…' : 'Forgot password'}
+                                </Button>
+                            </Box>
+
+                            <Box sx={styles.inputGroup}>
+                                <Typography variant="caption" sx={styles.inputLabel}>New Password</Typography>
+                                <Box sx={styles.inputField}>
+                                    <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
+                                    <input
+                                        id="profile-new-password"
+                                        name="new-password"
+                                        type={showNewPassword ? 'text' : 'password'}
+                                        value={newPassword}
+                                        onChange={(e) => setNewPassword(e.target.value)}
+                                        placeholder="Enter new password"
+                                        autoComplete="new-password"
+                                        autoCapitalize="off"
+                                        autoCorrect="off"
+                                        spellCheck={false}
+                                    />
+                                    <IconButton
+                                        type="button"
+                                        onClick={() => setShowNewPassword(!showNewPassword)}
+                                        size="small"
+                                        sx={{ p: 0.5 }}
+                                        aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                                    >
+                                        <Icon path={showNewPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
+                                    </IconButton>
+                                </Box>
+                            </Box>
+
+                            <Box sx={styles.inputGroup}>
+                                <Typography variant="caption" sx={styles.inputLabel}>Confirm New Password</Typography>
+                                <Box sx={styles.inputField}>
+                                    <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
+                                    <input
+                                        id="profile-confirm-password"
+                                        name="new-password-confirm"
+                                        type={showConfirmPassword ? 'text' : 'password'}
+                                        value={confirmPassword}
+                                        onChange={(e) => setConfirmPassword(e.target.value)}
+                                        placeholder="Confirm new password"
+                                        autoComplete="new-password"
+                                        autoCapitalize="off"
+                                        autoCorrect="off"
+                                        spellCheck={false}
+                                    />
+                                    <IconButton
+                                        type="button"
+                                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                        size="small"
+                                        sx={{ p: 0.5 }}
+                                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                                    >
+                                        <Icon path={showConfirmPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
+                                    </IconButton>
+                                </Box>
+                            </Box>
+                        </Box>
+
+                        <Button
+                            type="submit"
+                            variant="contained"
+                            sx={styles.updateButton}
+                            disabled={changePasswordMutation.isPending}
+                        >
+                            {changePasswordMutation.isPending ? 'Updating...' : 'Update Password'}
+                        </Button>
+                    </Box>
                 </Box>
 
                 {/* Bottom Actions */}

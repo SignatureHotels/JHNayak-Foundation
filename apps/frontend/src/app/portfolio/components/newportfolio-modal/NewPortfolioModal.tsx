@@ -36,9 +36,12 @@ import {
   type CsvResolvedStockRow,
 } from '../../utils/resolveCsvTickersWithSearch';
 import {
+  countryLabelFromRow,
   hasFullMarketAccess,
   isCountryAllowedForUserMarkets,
+  marketDenialMessageForCountry,
   normalizeTickerKey,
+  skipClientMarketFilterWhileAssignmentsLoading,
 } from '../../utils/portfolioHoldingsMatch';
 
 interface NewPortfolioModalProps {
@@ -77,9 +80,8 @@ const NewPortfolioModal = ({
   const styles = useNewPortfolioModalStyles();
   const apiClient = useApiClient();
   const { data: userProfile } = useProfile();
-  const { data: userMarketsResponse } = useUserMarkets(
-    userProfile?.user_id || 0
-  );
+  const { data: userMarketsResponse, isSuccess: userMarketsQuerySuccess } =
+    useUserMarkets(userProfile?.user_id ?? null);
   const userMarkets = userMarketsResponse?.markets || [];
 
   useEffect(() => {
@@ -102,7 +104,7 @@ const NewPortfolioModal = ({
     400,
     0,
     {
-      enabled: !!debouncedSearchQuery,
+      enabled: !!debouncedSearchQuery && userMarketsQuerySuccess,
     }
   );
 
@@ -118,7 +120,10 @@ const NewPortfolioModal = ({
         country?: string;
       }
     >();
+    const skipClientFilter =
+      skipClientMarketFilterWhileAssignmentsLoading(userMarketsQuerySuccess);
     const isAllowed = (country?: string) =>
+      skipClientFilter ||
       isCountryAllowedForUserMarkets(country, userMarkets);
 
     stockSuggestions.forEach((stock) => {
@@ -142,10 +147,11 @@ const NewPortfolioModal = ({
     tickerSearchData.forEach((stock) => {
       const displayTicker =
         stock.canonical_ticker || stock.ticker || stock.symbol || '';
+      const countryLabel = countryLabelFromRow(stock);
       if (
         displayTicker &&
         !uniqueStocks.has(displayTicker) &&
-        isAllowed((stock.country_name || stock.country) ?? undefined)
+        isAllowed(countryLabel)
       ) {
         uniqueStocks.set(displayTicker, {
           ticker: stock.ticker || stock.symbol || '',
@@ -153,13 +159,41 @@ const NewPortfolioModal = ({
           catalogId: stock.catalog_id || null,
           company: stock.company_name || '',
           label: formatStockOptionLabel(displayTicker, stock.company_name),
-          country: stock.country_name || stock.country || '',
+          country: countryLabel || '',
         });
       }
     });
 
     return Array.from(uniqueStocks.values());
-  }, [stockSuggestions, tickerSearchData, userMarkets]);
+  }, [
+    stockSuggestions,
+    tickerSearchData,
+    userMarkets,
+    userMarketsQuerySuccess,
+  ]);
+
+  /** Same idea as Add/Edit: ticker search can resolve a symbol the dropdown hides (market filter). */
+  const typedTickerMarketDeniedHint = useMemo(() => {
+    if (hasFullMarketAccess(userMarkets)) return null;
+    const qTrim = debouncedSearchQuery.trim();
+    if (!qTrim || tickerSearchData.length === 0) return null;
+    const qn = normalizeTickerKey(qTrim);
+    const strongMatches = tickerSearchData.filter((stock) => {
+      const displayTicker =
+        stock.canonical_ticker || stock.ticker || stock.symbol || '';
+      const dt = normalizeTickerKey(displayTicker);
+      const rt = normalizeTickerKey(stock.ticker || stock.symbol || '');
+      return dt === qn || rt === qn;
+    });
+    for (const stock of strongMatches) {
+      const denied = marketDenialMessageForCountry(
+        userMarkets,
+        countryLabelFromRow(stock)
+      );
+      if (denied) return denied;
+    }
+    return null;
+  }, [debouncedSearchQuery, tickerSearchData, userMarkets]);
 
   const { mutate: createPortfolio, isPending: isCreating } = useCreatePortfolio();
   const { mutateAsync: checkExist, isPending: isCheckingExist } =
@@ -533,7 +567,6 @@ const NewPortfolioModal = ({
 
                     const cKey = nt(canonicalTicker || ticker);
                     const tKey = nt(ticker);
-                    const emptyPortfolioSet = new Set<string>();
 
                     const inPrior =
                       priorKeys.has(cKey) ||
@@ -559,6 +592,81 @@ const NewPortfolioModal = ({
                           `You don't have access to add stocks from this market (${effectiveCountry}).`
                         );
                         return;
+                      }
+                      if (!effectiveCountry) {
+                        const nk = normalizeTickerKey(
+                          canonicalTicker || ticker
+                        );
+                        const fromWatch = stockSuggestions.find(
+                          (s) =>
+                            normalizeTickerKey(s.ticker || '') === nk ||
+                            normalizeTickerKey(s.canonical_ticker || '') === nk
+                        );
+                        const fromSearch = tickerSearchData.find((s) => {
+                          const displayTicker =
+                            s.canonical_ticker || s.ticker || s.symbol || '';
+                          const rt = s.ticker || s.symbol || '';
+                          return (
+                            normalizeTickerKey(displayTicker) === nk ||
+                            normalizeTickerKey(rt || '') === nk
+                          );
+                        });
+
+                        let resolvedCountry: string | undefined;
+                        if (fromWatch) {
+                          resolvedCountry =
+                            fromWatch.country_name_display ||
+                            fromWatch.country_name ||
+                            undefined;
+                          const disp =
+                            fromWatch.canonical_ticker ||
+                            fromWatch.ticker ||
+                            nk;
+                          items[j] = {
+                            ticker: fromWatch.ticker || ticker,
+                            canonicalTicker: disp,
+                            catalogId: null,
+                            companyName: fromWatch.company_name || '',
+                            marketName: resolvedCountry || '',
+                          };
+                        } else if (fromSearch) {
+                          resolvedCountry =
+                            fromSearch.country_name_display ||
+                            fromSearch.country_name ||
+                            fromSearch.country ||
+                            undefined;
+                          const disp =
+                            fromSearch.canonical_ticker ||
+                            fromSearch.ticker ||
+                            fromSearch.symbol ||
+                            nk;
+                          items[j] = {
+                            ticker:
+                              fromSearch.ticker || fromSearch.symbol || ticker,
+                            canonicalTicker: disp,
+                            catalogId: fromSearch.catalog_id || null,
+                            companyName: fromSearch.company_name || '',
+                            marketName: resolvedCountry || '',
+                          };
+                        }
+
+                        if (!resolvedCountry) {
+                          setError(
+                            "You don't have access to add this stock. Select a symbol from the search suggestions so your market access can be verified."
+                          );
+                          return;
+                        }
+                        if (
+                          !isCountryAllowedForUserMarkets(
+                            resolvedCountry,
+                            userMarkets
+                          )
+                        ) {
+                          setError(
+                            `You don't have access to add stocks from this market (${resolvedCountry}).`
+                          );
+                          return;
+                        }
                       }
                     }
 
@@ -590,6 +698,13 @@ const NewPortfolioModal = ({
                 </Box>
               )}
             />
+            {typedTickerMarketDeniedHint &&
+              !error &&
+              !marketAccessNotice && (
+                <Alert severity="error" sx={{ ...styles.errorAlert, mt: 1 }}>
+                  {typedTickerMarketDeniedHint}
+                </Alert>
+              )}
             <Box sx={styles.chipContainer}>
               {selectedStocks.map((stock) => {
                 const isNewIngestion = !stockSuggestions.some(

@@ -1,5 +1,13 @@
 import { AxiosInstance } from 'axios';
-import type { GetUsersResponse, GetUserMarketsResponse, AssignMarketRequest, AuthResponse, GetAvailableMarketsResponse } from '@ef-workspace/shared-utility';
+import type {
+    GetUsersResponse,
+    GetUserMarketsResponse,
+    AssignMarketRequest,
+    AuthResponse,
+    GetAvailableMarketsResponse,
+    AdminAddUserRequest,
+  AdminAddUserResponse,
+} from '@ef-workspace/shared-utility';
 
 export const getUsers = async (apiClient: AxiosInstance): Promise<GetUsersResponse> => {
     const response = await apiClient.get<GetUsersResponse>('/users');
@@ -31,8 +39,14 @@ export const revokeMarket = async (apiClient: AxiosInstance, userId: number, mar
     return response.data;
 };
 
-export const adminAddUser = async (apiClient: AxiosInstance, userData: any): Promise<{ success: boolean; message: string }> => {
-    const response = await apiClient.post<{ success: boolean; message: string }>('/users/admin-add', userData);
+export const adminAddUser = async (
+  apiClient: AxiosInstance,
+  userData: AdminAddUserRequest
+): Promise<AdminAddUserResponse> => {
+    const response = await apiClient.post<AdminAddUserResponse>(
+        '/users/admin-add',
+        userData
+    );
     return response.data;
 };
 

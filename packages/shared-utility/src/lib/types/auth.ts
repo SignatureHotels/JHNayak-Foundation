@@ -11,7 +11,7 @@ export interface User {
 
 export interface LoginRequest {
   email: string;
-  password?: string;
+  password: string;
 }
 
 export interface LoginResponse {
@@ -29,6 +29,7 @@ export interface RefreshResponse {
   access_token: string;
 }
 
+/** @deprecated Use `SignupInitRequest` + `SignupCompleteRequest` for the two-step API; do not merge into one body. */
 export interface SignupRequest {
   first_name: string;
   last_name: string;
@@ -54,9 +55,7 @@ export interface SignupInitRequest {
 export interface SignupCompleteRequest {
   email: string;
   otp: string;
-  password?: string;
-  first_name: string;
-  last_name: string;
+  password: string;
 }
 
 export interface ForgotPasswordRequest {
@@ -66,7 +65,7 @@ export interface ForgotPasswordRequest {
 export interface ResetPasswordRequest {
   email: string;
   otp: string;
-  newPassword?: string;
+  newPassword: string;
 }
 
 export interface ChangePasswordRequest {

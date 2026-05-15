@@ -1,5 +1,12 @@
+import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions } from 'express';
+
+const DEFAULT_SIGNUP_EMAIL_DOMAINS = [
+  'equitiesfirst.com',
+  'buysideresearch.net',
+  'bernailab.com',
+] as const;
 
 type SupportedSameSite = 'lax' | 'strict' | 'none';
 export type JwtExpiresIn =
@@ -148,15 +155,62 @@ export function getRefreshCookieOptions(
     configService.get<string>('AUTH_COOKIE_SECURE'),
     configService.get<string>('NODE_ENV') === 'production'
   );
+  const cookiePath = configService.get<string>('AUTH_COOKIE_PATH')?.trim();
 
   return {
     httpOnly: true,
     secure,
     sameSite,
     domain: domain || undefined,
-    path: '/auth',
+    // Default to "/" so refresh cookie is sent even when API is served behind
+    // a reverse-proxy prefix like "/api" (frontend often uses VITE_API_URL=/api).
+    path: cookiePath || '/',
     maxAge: getRefreshTokenTtlMs(configService),
   };
+}
+
+export function getAllowedSignupEmailDomains(
+  configService: ConfigService
+): string[] {
+  const raw = configService.get<string>('ALLOWED_EMAIL_DOMAINS')?.trim();
+  if (!raw) {
+    return [...DEFAULT_SIGNUP_EMAIL_DOMAINS];
+  }
+
+  return raw
+    .split(',')
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function assertAllowedSignupEmailDomain(
+  email: string,
+  configService: ConfigService
+): void {
+  const allowed = getAllowedSignupEmailDomains(configService);
+  const domain = email.split('@')[1]?.toLowerCase();
+  if (!domain || !allowed.includes(domain)) {
+    throw new BadRequestException(
+      'Email domain not allowed. Access restricted to approved domains.'
+    );
+  }
+}
+
+/** TTL for signup and password-reset OTP keys in Redis (seconds only; expiry is Redis EX). */
+export function getAuthOtpTtlSeconds(configService: ConfigService): number {
+  const raw = configService.get<string>('AUTH_OTP_TTL_SECONDS')?.trim();
+  if (raw && /^\d+$/.test(raw)) {
+    return Math.min(Math.max(Number(raw), 60), 3600);
+  }
+  return 600;
+}
+
+export function getLegacyRefreshCookieOptions(
+  configService: ConfigService
+): CookieOptions {
+  // Backward-compatible cleanup for previously issued cookies scoped to "/auth".
+  // We clear this path on login/refresh/logout to avoid duplicate-name cookies.
+  return { ...getRefreshCookieOptions(configService), path: '/auth' };
 }
 
 export function readCookieValue(
