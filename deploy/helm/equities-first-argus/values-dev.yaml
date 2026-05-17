@@ -14,20 +14,25 @@ ingress:
     nginx.ingress.kubernetes.io/use-regex: "true"
 
 frontend:
-  replicaCount: 1
+  replicaCount: 2
   image:
-    repository: 932453197523.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-frontend
+    repository: 724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-frontend
     tag: sha-set-by-ci
     pullPolicy: IfNotPresent
   resources:
     requests:
-      cpu: 50m
-      memory: 64Mi
+      cpu: 100m
+      memory: 128Mi
     limits:
-      cpu: 250m
-      memory: 256Mi
+      cpu: 500m
+      memory: 512Mi
 
 backend:
+  replicaCount: 1
+  image:
+    repository: 724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-backend
+    tag: sha-set-by-ci
+    pullPolicy: IfNotPresent
   existingSecretName: ""
   secretStore:
     create: true
@@ -48,16 +53,11 @@ backend:
     dataFrom:
       - extract:
           key: equities-first/dev/backend
-  replicaCount: 1
-  image:
-    repository: 932453197523.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-backend
-    tag: sha-set-by-ci
-    pullPolicy: IfNotPresent
   config:
-    NODE_ENV: development
+    NODE_ENV: production
     PORT: "8080"
     APP_NAME: Argus-Backend
-    LOG_LEVEL: debug
+    LOG_LEVEL: info
     LOG_REQUESTS: "true"
     LOG_HEADERS: "false"
     ENABLE_PERFORMANCE_LOGGING: "true"
@@ -69,10 +69,10 @@ backend:
   resources:
     requests:
       cpu: 100m
-      memory: 128Mi
+      memory: 256Mi
     limits:
-      cpu: 500m
-      memory: 512Mi
+      cpu: 1000m
+      memory: 1Gi
   secretEnv: {}
 
 certManager:
