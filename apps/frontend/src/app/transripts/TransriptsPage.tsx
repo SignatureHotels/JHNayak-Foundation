@@ -7,6 +7,7 @@ import { QuarterlyReport, QuarterlyReportGroup } from './utils/types';
 import { useTransriptsPageStyles } from './TransriptsPage.styles';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 import { useTranscripts } from '../../api-hooks/transcripts/useTranscripts';
+import { useFilteredTranscriptGroups } from '../../api-hooks/transcripts/useFilteredTranscriptGroups';
 import { CompanyTranscript } from '@ef-workspace/shared-utility';
 
 // Lazy load components
@@ -93,11 +94,27 @@ const TransriptsPage = () => {
     });
   }, [transcriptsData, stockDetails, effectiveTicker]);
 
-  useEffect(() => {
-    if (groups.length > 0 && !selectedGroup) {
-      setSelectedGroup(groups[0]);
+  const { visibleGroups } = useFilteredTranscriptGroups(groups);
+
+  const activeGroup = useMemo(() => {
+    if (!visibleGroups.length) {
+      return null;
     }
-  }, [groups, selectedGroup]);
+    if (selectedGroup && visibleGroups.some((g) => g.id === selectedGroup.id)) {
+      return selectedGroup;
+    }
+    return visibleGroups[0];
+  }, [selectedGroup, visibleGroups]);
+
+  useEffect(() => {
+    if (visibleGroups.length === 0) {
+      setSelectedGroup(null);
+      return;
+    }
+    if (!selectedGroup || !visibleGroups.some((g) => g.id === selectedGroup.id)) {
+      setSelectedGroup(visibleGroups[0]);
+    }
+  }, [visibleGroups, selectedGroup]);
 
   const handleGroupSelect = (group: QuarterlyReportGroup) => {
     setSelectedGroup(group);
@@ -117,15 +134,18 @@ const TransriptsPage = () => {
           <Box sx={styles.mainContent}>
             <Suspense fallback={<LoadingFallbackComponents />}>
               <MicroPort
-                selectedGroup={selectedGroup}
+                selectedGroup={activeGroup}
                 onGroupSelect={handleGroupSelect}
-                groups={groups}
+                groups={visibleGroups}
                 ticker={ticker || ''}
                 companyName={stockDetails?.company_name || ''}
               />
             </Suspense>
             <Suspense fallback={<LoadingFallbackComponents />}>
-              <Summary selectedGroup={selectedGroup} hasGroups={groups.length > 0} />
+              <Summary
+                selectedGroup={activeGroup}
+                hasGroups={visibleGroups.length > 0}
+              />
             </Suspense>
           </Box>
         </Box>

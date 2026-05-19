@@ -6,6 +6,8 @@ import {
     EarningsProjectionResponse,
     CashFlowProjectionRequest,
     CashFlowProjectionResponse,
+    ProjectionTableRequest,
+    ProjectionTableResponse,
 } from '@ef-workspace/shared-utility';
 
 export const valuationApi = {
@@ -15,6 +17,6 @@ export const valuationApi = {
     getCashFlowProjection: (data: CashFlowProjectionRequest) =>
         apiClient.post<CashFlowProjectionResponse>('/valuation/cashflow-projection', data),
 
-    getProjectionTable: (data: any) =>
-        apiClient.post('/valuation/projection-table', data),
+    getProjectionTable: (data: ProjectionTableRequest) =>
+        apiClient.post<ProjectionTableResponse>('/valuation/projection-table', data),
 };

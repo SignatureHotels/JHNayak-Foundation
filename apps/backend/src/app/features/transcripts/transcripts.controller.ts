@@ -22,6 +22,17 @@ export class TranscriptsController {
         return this.reportsPdfService.getSignedPdfUrl(documentPath);
     }
 
+    @Get('document-exists')
+    async documentExists(
+        @Query('path') documentPath: string,
+    ): Promise<{ exists: boolean }> {
+        if (!documentPath) {
+            throw new InternalServerErrorException('Document path is required');
+        }
+        const exists = await this.reportsPdfService.objectExists(documentPath);
+        return { exists };
+    }
+
     @Get('market-indexes')
     async getStockMarketIndexes(): Promise<MarketIndexes[]> {
         return this.transcriptsService.getStockMarketIndexes();
