@@ -14,14 +14,14 @@ ingress:
     nginx.ingress.kubernetes.io/use-regex: "true"
 
 frontend:
-  replicaCount: 2
+  replicaCount: 1
   image:
     repository: 724134393175.dkr.ecr.ap-south-1.amazonaws.com/equitiesfirst/eq-frontend
     tag: sha-set-by-ci
     pullPolicy: IfNotPresent
   resources:
     requests:
-      cpu: 100m
+      cpu: 50m
       memory: 128Mi
     limits:
       cpu: 500m
@@ -68,7 +68,7 @@ backend:
     REDIS_TLS: "true"
   resources:
     requests:
-      cpu: 100m
+      cpu: 50m
       memory: 256Mi
     limits:
       cpu: 1000m
