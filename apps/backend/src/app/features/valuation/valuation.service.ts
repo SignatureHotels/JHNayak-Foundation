@@ -7,6 +7,8 @@ import type {
     EarningsProjectionResponse,
     CashFlowProjectionRequest,
     CashFlowProjectionResponse,
+    ProjectionTableRequest,
+    ProjectionTableResponse,
 } from '@ef-workspace/shared-utility';
 
 @Injectable()
@@ -98,8 +100,9 @@ export class ValuationService {
         }
     }
 
-    // Placeholder for Projection Table
-    async getProjectionTable(data: any): Promise<any> {
+    async getProjectionTable(
+        data: ProjectionTableRequest
+    ): Promise<ProjectionTableResponse> {
         try {
             // New Lambda expects /api/ path
             const path = this.baseUrl.includes('lambda-url') ? '/api/projection-table' : '/valuation/projection-table';
