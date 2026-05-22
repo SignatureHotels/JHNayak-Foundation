@@ -9,7 +9,7 @@ import { useProfile } from '../../api-hooks/auth/useAuth';
 import { User } from '@ef-workspace/shared-utility';
 
 interface ListOfUsersProps {
-    onEdit: (userId: number) => void;
+    onEdit: (user: User) => void;
     onDelete: (userId: number) => void;
 }
 
@@ -130,10 +130,10 @@ const ListOfUsers: React.FC<ListOfUsersProps> = ({ onEdit, onDelete }) => {
                                         </Box>
                                     </td>
                                     <td style={{ textAlign: 'right' }}>
-                                        <Tooltip title="Edit User">
+                                        <Tooltip title="Edit name and email">
                                             <IconButton
                                                 sx={styles.actionIconButton}
-                                                onClick={() => onEdit(user.user_id)}
+                                                onClick={() => onEdit(user)}
                                             >
                                                 <Icon path={mdiAccountEdit} size={0.8} color="#2DCAFF" />
                                             </IconButton>

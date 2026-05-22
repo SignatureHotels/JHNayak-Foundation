@@ -3,6 +3,7 @@ import type {
     AdminAddUserResponse,
     AdminPatchUserRequest,
     AdminPatchUserResponse,
+    User,
 } from '@ef-workspace/shared-utility';
 import { useAdminAddUser, useUsers, useUpdateUser, useAdminDeleteUser, useAvailableMarkets } from '../../api-hooks/users';
 import { Box, Typography, Button, IconButton, Alert, Snackbar, MenuItem, Select, CircularProgress, Autocomplete, TextField, Chip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
@@ -12,9 +13,18 @@ import { useProfileSettingsStyles } from './ProfileSettings.styles';
 import { themeColors } from '../../theme/palette';
 
 interface AddUserProps {
-    editingUserId?: number | null;
+    /** User row from the list — pre-fills the edit modal immediately. */
+    editingUser?: User | null;
     onCancelEdit?: () => void;
     isModal?: boolean;
+}
+
+function profileFieldsFromUser(user: User) {
+    return {
+        firstName: (user.first_name ?? '').trim(),
+        lastName: (user.last_name ?? '').trim(),
+        email: (user.email ?? '').trim(),
+    };
 }
 
 const AXIOS_GENERIC_STATUS = /^Request failed with status code \d{3}$/i;
@@ -91,14 +101,15 @@ const getUsersApiErrorMessage = (error: unknown): string => {
     return 'Something went wrong. Please try again.';
 };
 
-const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal }) => {
+const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal }) => {
     const styles = useProfileSettingsStyles();
-    const [mode, setMode] = useState<'add' | 'edit'>('add');
-    const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+    const initialProfile = editingUser ? profileFieldsFromUser(editingUser) : null;
+    const mode: 'add' | 'edit' = editingUser ? 'edit' : 'add';
+    const selectedUserId = editingUser ? Number(editingUser.user_id) : null;
 
-    const [firstName, setFirstName] = useState('');
-    const [lastName, setLastName] = useState('');
-    const [email, setEmail] = useState('');
+    const [firstName, setFirstName] = useState(initialProfile?.firstName ?? '');
+    const [lastName, setLastName] = useState(initialProfile?.lastName ?? '');
+    const [email, setEmail] = useState(initialProfile?.email ?? '');
     const [role, setRole] = useState('admin');
     const [password, setPassword] = useState(() => generateTemporaryPassword());
     const [showPassword, setShowPassword] = useState(true);
@@ -109,9 +120,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
         firstName: string;
         lastName: string;
         email: string;
-        role: string;
-        marketsKey: string;
-    } | null>(null);
+    } | null>(initialProfile);
 
     const { data: availableMarketsData } = useAvailableMarkets();
     const availableMarkets = availableMarketsData?.markets || [];
@@ -136,62 +145,26 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
     const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
     const { data: usersData } = useUsers();
 
-    useEffect(() => {
-        if (editingUserId) {
-            setMode('edit');
-            setSelectedUserId(editingUserId);
-        } else {
-            setMode('add');
-            setSelectedUserId(null);
-        }
-    }, [editingUserId]);
+    const applyProfileToForm = (user: User) => {
+        const fields = profileFieldsFromUser(user);
+        setFirstName(fields.firstName);
+        setLastName(fields.lastName);
+        setEmail(fields.email);
+        editSnapshotRef.current = { ...fields };
+    };
 
     useEffect(() => {
-        if (selectedUserId && mode === 'edit') {
-            const allUsers = usersData?.users || [];
-            const user = allUsers.find((u) => u.user_id === selectedUserId);
-            if (user) {
-                setFirstName(user.first_name || '');
-                setLastName(user.last_name || '');
-                setEmail(user.email || '');
-                setRole(user.role || 'admin');
-                setPassword(''); // Don't show hashed password, leave empty for no change
-
-                const rawMarkets = user.market_name
-                    ? user.market_name.split(',').map((m) => m.trim()).filter((m) => !!m)
-                    : [];
-                const userRole = (user.role || 'admin').trim().toLowerCase();
-                let normalizedMarkets: string[];
-                if (userRole === 'admin') {
-                    normalizedMarkets = ['Global'];
-                } else if (userRole === 'country head') {
-                    normalizedMarkets = rawMarkets.filter((m) => m !== 'Global');
-                    if (normalizedMarkets.length === 0) {
-                        const first = availableMarkets.find((m) => m !== 'Global');
-                        normalizedMarkets = first ? [first] : [];
-                    }
-                } else {
-                    normalizedMarkets =
-                        rawMarkets.length > 0 ? rawMarkets : ['Global'];
-                }
-                setSelectedMarkets(normalizedMarkets);
-                editSnapshotRef.current = {
-                    firstName: user.first_name || '',
-                    lastName: user.last_name || '',
-                    email: user.email || '',
-                    role: user.role || 'admin',
-                    marketsKey: [...normalizedMarkets]
-                        .sort((a, b) => a.localeCompare(b))
-                        .join('\u0001'),
-                };
-            } else {
-                editSnapshotRef.current = null;
-            }
-        } else if (mode === 'add') {
-            editSnapshotRef.current = null;
-            resetForm();
+        if (!editingUser) {
+            return;
         }
-    }, [selectedUserId, mode, usersData, availableMarkets]);
+        applyProfileToForm(editingUser);
+        const fromList = usersData?.users?.find(
+            (u) => Number(u.user_id) === Number(editingUser.user_id)
+        );
+        if (fromList) {
+            applyProfileToForm(fromList);
+        }
+    }, [editingUser, usersData]);
 
     const resetForm = () => {
         setFirstName('');
@@ -199,7 +172,6 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
         setEmail('');
         setRole('admin');
         setPassword(generateTemporaryPassword());
-        setSelectedUserId(null);
         setSelectedMarkets(['Global']);
         editSnapshotRef.current = null;
     };
@@ -229,8 +201,41 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             showSnackbar('Password must be at least 8 characters.', 'error');
             return;
         }
-        if (mode === 'edit' && password.length > 0 && password.length < 8) {
-            showSnackbar('New password must be at least 8 characters.', 'error');
+
+        if (mode === 'edit') {
+            if (!selectedUserId) return;
+            const snap = editSnapshotRef.current;
+            if (!snap) {
+                showSnackbar('User data is not ready yet. Please try again.', 'error');
+                return;
+            }
+
+            const delta: AdminPatchUserRequest = {};
+            if (firstName !== snap.firstName) delta.firstName = firstName;
+            if (lastName !== snap.lastName) delta.lastName = lastName;
+            if (email !== snap.email) delta.email = email;
+
+            if (Object.keys(delta).length === 0) {
+                showSnackbar('No changes to save.', 'success');
+                return;
+            }
+
+            updateUserMutation.mutate(
+                { userId: selectedUserId, userData: delta },
+                {
+                    onSuccess: (data: AdminPatchUserResponse) => {
+                        showSnackbar(data.message || 'User updated successfully.', 'success');
+                        if (isModal && onCancelEdit) {
+                            setTimeout(() => {
+                                onCancelEdit();
+                            }, 1000);
+                        }
+                    },
+                    onError: (error: unknown) => {
+                        showSnackbar(getUsersApiErrorMessage(error), 'error');
+                    }
+                }
+            );
             return;
         }
 
@@ -257,71 +262,21 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             }
         }
 
-        const userData = { firstName, lastName, email, role, password, marketNames: marketsPayload };
-        if (mode === 'edit') {
-            if (!selectedUserId) return;
-            const snap = editSnapshotRef.current;
-            if (!snap) {
-                showSnackbar('User data is not ready yet. Please try again.', 'error');
-                return;
-            }
-
-            const delta: AdminPatchUserRequest = {};
-            if (firstName !== snap.firstName) delta.firstName = firstName;
-            if (lastName !== snap.lastName) delta.lastName = lastName;
-            if (email !== snap.email) delta.email = email;
-            if (role !== snap.role) delta.role = role;
-            const marketsKey = [...selectedMarkets]
-                .map((m) => m.trim())
-                .filter(Boolean)
-                .sort((a, b) => a.localeCompare(b))
-                .join('\u0001');
-            if (marketsKey !== snap.marketsKey) {
-                delta.marketNames = marketsPayload;
-            }
-            if (password) {
-                delta.password = password;
-            }
-
-            if (Object.keys(delta).length === 0) {
-                showSnackbar('No changes to save.', 'success');
-                return;
-            }
-
-            updateUserMutation.mutate(
-                { userId: selectedUserId, userData: delta },
-                {
-                    onSuccess: (data: AdminPatchUserResponse) => {
-                        showSnackbar(data.message || 'User updated successfully.', 'success');
-                        if (isModal && onCancelEdit) {
-                            setTimeout(() => {
-                                onCancelEdit();
-                            }, 1000);
-                        }
-                    },
-                    onError: (error: unknown) => {
-                        showSnackbar(getUsersApiErrorMessage(error), 'error');
-                    }
+        addUserMutation.mutate(
+            { firstName, lastName, email, role, password, marketNames: marketsPayload },
+            {
+                onSuccess: (data: AdminAddUserResponse) => {
+                    showSnackbar(data.message || 'User created successfully.', 'success');
+                    resetForm();
+                },
+                onError: (error: unknown) => {
+                    showSnackbar(getUsersApiErrorMessage(error), 'error');
                 }
-            );
-        } else {
-            addUserMutation.mutate(
-                userData,
-                {
-                    onSuccess: (data: AdminAddUserResponse) => {
-                        showSnackbar(data.message || 'User created successfully.', 'success');
-                        resetForm();
-                    },
-                    onError: (error: unknown) => {
-                        showSnackbar(getUsersApiErrorMessage(error), 'error');
-                    }
-                }
-            );
-        }
+            }
+        );
     };
 
     const toggleMode = () => {
-        setMode(prev => prev === 'add' ? 'edit' : 'add');
         resetForm();
     };
 
@@ -343,7 +298,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Icon path={mode === 'add' ? mdiAccountPlus : mdiAccountEdit} size={1} color="white" />
                     <Typography variant="h6" sx={styles.sectionTitle}>
-                        {mode === 'add' ? 'Add New User' : 'Edit Existing User'}
+                        {mode === 'add' ? 'Add New User' : 'Edit User Profile'}
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -368,7 +323,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             <Typography variant="body2" sx={styles.sectionSubtitle}>
                 {mode === 'add'
                     ? 'Manually create a new user account. They will receive an email with these credentials.'
-                    : 'Modify an existing user account. Password field is optional in edit mode.'}
+                    : 'Update first name, last name, or email only. Role, password, and markets are managed elsewhere.'}
             </Typography>
 
             <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -414,15 +369,14 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                         </Box>
                     </Box>
 
+                    {mode === 'add' && (
                     <Box sx={styles.inputGroup}>
-                        <Typography variant="caption" sx={styles.inputLabel}>
-                            {mode === 'add' ? 'Initial Password' : 'Change Password (Leave blank to keep same)'}
-                        </Typography>
+                        <Typography variant="caption" sx={styles.inputLabel}>Initial Password</Typography>
                         <Box sx={styles.inputField}>
                             <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
                             <input
                                 type={showPassword ? "text" : "password"}
-                                placeholder={mode === 'add' ? "Password" : "New Password"}
+                                placeholder="Password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                             />
@@ -431,7 +385,9 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                             </IconButton>
                         </Box>
                     </Box>
+                    )}
 
+                    {mode === 'add' && (
                     <Box sx={styles.inputGroup}>
                         <Typography variant="caption" sx={styles.inputLabel}>User Role</Typography>
                         <Select
@@ -474,8 +430,9 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
                             <MenuItem value="country head">Country Head</MenuItem>
                         </Select>
                     </Box>
+                    )}
 
-                    {(mode === 'add' || isModal) && (
+                    {mode === 'add' && (
                         <Box sx={{ ...styles.inputGroup, gridColumn: 'span 2' }}>
                             <Typography variant="caption" sx={styles.inputLabel}>Assign Markets</Typography>
                             <Autocomplete
@@ -580,7 +537,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUserId, onCancelEdit, isModal 
             >
                 {addUserMutation.isPending || updateUserMutation.isPending ? (
                     <CircularProgress size={20} color="inherit" />
-                ) : mode === 'add' ? 'Create User Account' : 'Update User Details'}
+                ) : mode === 'add' ? 'Create User Account' : 'Save Profile Changes'}
             </Button>
 
             {/* Delete Button moved to header */}

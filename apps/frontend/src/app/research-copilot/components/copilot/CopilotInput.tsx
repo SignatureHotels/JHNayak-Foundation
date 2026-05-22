@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Box, TextField, IconButton } from '@mui/material';
 import Icon from '@mdi/react';
-import { mdiPlus, mdiArrowUp } from '@mdi/js';
+import { mdiArrowUp } from '@mdi/js';
 import { useCopilotInputStyles } from './Copilot.styles';
 
 interface CopilotInputProps {
@@ -30,9 +30,6 @@ const CopilotInput = ({ onSend, isLoading }: CopilotInputProps) => {
   return (
     <Box sx={styles.container}>
       <Box sx={styles.inputContainer}>
-        <IconButton sx={styles.plusIconButton}>
-          <Icon path={mdiPlus} size={0.9} color={styles.iconColor} />
-        </IconButton>
         <TextField
           fullWidth
           placeholder="Type here"

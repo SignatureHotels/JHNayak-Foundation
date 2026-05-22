@@ -23,12 +23,8 @@ export const useUpdateUser = () => {
             );
             return response.data;
         },
-        onSuccess: (_, { userId, userData }) => {
+        onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEYS.all_users() });
-            if (Array.isArray(userData.marketNames)) {
-                queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEYS.user_markets(userId) });
-                queryClient.invalidateQueries({ queryKey: ['market-summary'] });
-            }
         },
     });
 };
