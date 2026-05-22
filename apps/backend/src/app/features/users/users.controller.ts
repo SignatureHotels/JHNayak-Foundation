@@ -111,12 +111,8 @@ export class UsersController {
         @Param('userId') userId: string,
         @Body() body: AdminPatchUserDto
     ) {
-        const admin = this.verifyAdminToken(authHeader);
-        return this.usersService.adminPatchUser(
-            parseInt(userId, 10),
-            body,
-            admin.sub
-        );
+        this.verifyAdminToken(authHeader);
+        return this.usersService.adminPatchUser(parseInt(userId, 10), body);
     }
 
     @Delete(':userId')

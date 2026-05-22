@@ -397,43 +397,15 @@ Equities First Team</p>`;
         return (
             dto.firstName !== undefined ||
             dto.lastName !== undefined ||
-            dto.email !== undefined ||
-            dto.password !== undefined ||
-            dto.role !== undefined ||
-            dto.marketNames !== undefined
+            dto.email !== undefined
         );
     }
 
-    private parseMarketCsv(csv: string): string[] {
-        if (!csv?.trim()) {
-            return [];
-        }
-        return csv
-            .split(',')
-            .map((m) => m.trim())
-            .filter(Boolean);
-    }
-
-    /** Align empty DB mapping with UI default (matches getUserMarkets). */
-    private normalizeMarketsForCompare(names: string[]): string[] {
-        const t = names.map((n) => n.trim()).filter(Boolean);
-        return t.length === 0 ? ['Global'] : t;
-    }
-
-    async adminPatchUser(
-        userId: number,
-        dto: AdminPatchUserDto,
-        actingAdminUserId: number
-    ) {
+    /** Admin PATCH: profile fields only (first name, last name, email). */
+    async adminPatchUser(userId: number, dto: AdminPatchUserDto) {
         if (!this.adminPatchDeclaresFields(dto)) {
             throw new BadRequestException(
                 'At least one field must be provided to update a user'
-            );
-        }
-
-        if (userId === actingAdminUserId && dto.role !== undefined) {
-            throw new BadRequestException(
-                'You cannot change your own role through this endpoint'
             );
         }
 
@@ -443,15 +415,9 @@ Equities First Team</p>`;
                 u.first_name,
                 u.last_name,
                 u.email,
-                u.role,
-                COALESCE(
-                    string_agg(m.market_name, ',' ORDER BY m.market_name),
-                    ''
-                ) AS market_csv
+                u.role
             FROM ingest_db.users u
-            LEFT JOIN transform_db.user_to_market_mapping m ON u.user_id = m.user_id
             WHERE u.user_id = ${userId}
-            GROUP BY u.user_id, u.first_name, u.last_name, u.email, u.role
         `;
 
         if (loaded.rows.length === 0) {
@@ -464,11 +430,9 @@ Equities First Team</p>`;
             last_name: string | null;
             email: string;
             role: string;
-            market_csv: string;
         };
 
         const current = loaded.rows[0] as CurrentRow;
-        const currentMarkets = this.parseMarketCsv(current.market_csv);
 
         if (dto.email !== undefined) {
             assertAllowedSignupEmailDomain(dto.email, this.configService);
@@ -509,50 +473,7 @@ Equities First Team</p>`;
             changeLines.push(`Email: ${current.email} -> ${dto.email}`);
         }
 
-        if (dto.role !== undefined && dto.role !== current.role) {
-            setParts.push(sql`role = ${dto.role}`);
-            changeLines.push(`Role: ${current.role} -> ${dto.role}`);
-        }
-
-        let plaintextPasswordForEmail: string | undefined;
-        if (dto.password !== undefined) {
-            const hashedPassword = await hashPasswordForStorage(
-                dto.password,
-                this.logger
-            );
-            setParts.push(sql`password = ${hashedPassword}`);
-            changeLines.push('Password was reset');
-            plaintextPasswordForEmail = dto.password;
-        }
-
-        let marketsChanged = false;
-        let validatedMarkets: string[] | undefined;
-        if (dto.marketNames !== undefined) {
-            validatedMarkets = await this.assertMarketNamesAllowed(
-                dto.marketNames
-            );
-            const a = this.normalizeMarketsForCompare(validatedMarkets)
-                .slice()
-                .sort((x, y) => x.localeCompare(y))
-                .join('\u0001');
-            const b = this.normalizeMarketsForCompare(currentMarkets)
-                .slice()
-                .sort((x, y) => x.localeCompare(y))
-                .join('\u0001');
-            if (a !== b) {
-                marketsChanged = true;
-                changeLines.push('Market assignments were updated');
-            }
-        }
-
-        const effectiveRole = (dto.role ?? current.role).trim().toLowerCase();
-        const marketsForConstraint =
-            validatedMarkets !== undefined
-                ? validatedMarkets
-                : currentMarkets;
-        this.assertRoleMarketConstraint(effectiveRole, marketsForConstraint);
-
-        if (setParts.length === 0 && !marketsChanged) {
+        if (setParts.length === 0) {
             return {
                 success: true,
                 message: 'No effective changes',
@@ -566,54 +487,34 @@ Equities First Team</p>`;
             };
         }
 
-        let updatedUser: {
+        const upd = await this.database.execute(sql`
+            UPDATE ingest_db.users
+            SET ${sql.join(setParts, sql`, `)}
+            WHERE user_id = ${userId}
+            RETURNING user_id, email, first_name, last_name, role
+        `);
+        const updatedUser = upd.rows[0] as {
             user_id: number;
             email: string;
             first_name: string | null;
             last_name: string | null;
             role: string;
-        } = {
-            user_id: current.user_id,
-            email: current.email,
-            first_name: current.first_name,
-            last_name: current.last_name,
-            role: current.role,
         };
 
-        if (setParts.length > 0) {
-            const upd = await this.database.execute(sql`
-                UPDATE ingest_db.users
-                SET ${sql.join(setParts, sql`, `)}
-                WHERE user_id = ${userId}
-                RETURNING user_id, email, first_name, last_name, role
-            `);
-            const row = upd.rows[0] as typeof updatedUser | undefined;
-            if (row) {
-                updatedUser = row;
-            }
-        }
-
-        if (marketsChanged && validatedMarkets !== undefined) {
-            await this.updateUserMarkets(userId, validatedMarkets);
-        }
-
-        if (changeLines.length > 0) {
-            const subject = 'Account update — Equities First ARGUS';
-            const text = `Hello ${updatedUser.first_name ?? 'User'},
+        const subject = 'Account update — Equities First ARGUS';
+        const text = `Hello ${updatedUser.first_name ?? 'User'},
 
 Your account details on Equities First ARGUS have been updated by an administrator.
 
 Changes:
 ${changeLines.map((c) => `- ${c}`).join('\n')}
 
-${plaintextPasswordForEmail ? `New temporary password: ${plaintextPasswordForEmail}\n` : ''}
 Please sign in to the Equities First ARGUS web application to review your account.
 
 Best regards,
 Equities First Team`;
 
-            this.mailService.queueUserEmail(updatedUser.email, subject, text);
-        }
+        this.mailService.queueUserEmail(updatedUser.email, subject, text);
 
         return {
             success: true,

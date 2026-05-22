@@ -15,6 +15,7 @@ import { UserPortfolio } from '@ef-workspace/shared-utility';
 import ListOfUsers from './ListOfUsers';
 import { useAdminDeleteUser } from '../../api-hooks/users';
 import Export from './Export';
+import type { User } from '@ef-workspace/shared-utility';
 
 const ProfileSettings = () => {
     const styles = useProfileSettingsStyles();
@@ -23,7 +24,7 @@ const ProfileSettings = () => {
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [portfolioToDelete, setPortfolioToDelete] = useState<UserPortfolio | null>(null);
-    const [editingUserId, setEditingUserId] = useState<number | null>(null);
+    const [editingUser, setEditingUser] = useState<User | null>(null);
     const [userToDelete, setUserToDelete] = useState<number | null>(null);
     const [isDeleteUserModalOpen, setIsDeleteUserModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -148,8 +149,8 @@ const ProfileSettings = () => {
         }
     };
 
-    const handleEditUser = (userId: number) => {
-        setEditingUserId(userId);
+    const handleEditUser = (user: User) => {
+        setEditingUser(user);
         setIsEditModalOpen(true);
     };
 
@@ -339,7 +340,10 @@ const ProfileSettings = () => {
                         {/* Edit User Modal */}
                         <Dialog
                             open={isEditModalOpen}
-                            onClose={() => setIsEditModalOpen(false)}
+                            onClose={() => {
+                                setIsEditModalOpen(false);
+                                setEditingUser(null);
+                            }}
                             maxWidth="md"
                             fullWidth
                             PaperProps={{
@@ -352,14 +356,17 @@ const ProfileSettings = () => {
                                 }
                             }}
                         >
-                            <AddUser
-                                editingUserId={editingUserId}
-                                onCancelEdit={() => {
-                                    setIsEditModalOpen(false);
-                                    setEditingUserId(null);
-                                }}
-                                isModal={true}
-                            />
+                            {editingUser && (
+                                <AddUser
+                                    key={editingUser.user_id}
+                                    editingUser={editingUser}
+                                    onCancelEdit={() => {
+                                        setIsEditModalOpen(false);
+                                        setEditingUser(null);
+                                    }}
+                                    isModal={true}
+                                />
+                            )}
                         </Dialog>
                     </Box>
                 )}
