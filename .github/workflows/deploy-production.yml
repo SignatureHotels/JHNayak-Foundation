@@ -31,10 +31,10 @@ jobs:
     env:
       AWS_REGION: us-west-2
       EKS_CLUSTER_NAME: bernailab-prod-eks
-      K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'production' }}
+      K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'argus' }}
       HELM_RELEASE_NAME: ${{ vars.HELM_RELEASE_NAME || 'equities-first-argus-prod' }}
       HELM_VALUES_FILE: deploy/helm/equities-first-argus/values-prod.yaml
-      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'equitiesfirst.argus.bernailab.com' }}
+      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'equitiesfirst.prod.bernailab.com' }}
       CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
       BACKEND_SECRET_NAME: ${{ vars.BACKEND_SECRET_NAME }}
       BACKEND_CONFIGMAP_NAME: ${{ vars.BACKEND_CONFIGMAP_NAME }}
