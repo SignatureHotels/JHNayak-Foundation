@@ -26,7 +26,7 @@ jobs:
   deploy:
     name: Helm Deploy
     needs: build-and-push
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     environment: production
     env:
       AWS_REGION: us-west-2
