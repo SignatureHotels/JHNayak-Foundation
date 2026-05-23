@@ -1,11 +1,11 @@
 ingress:
   enabled: true
   className: nginx
-  host: equitiesfirst.argus.bernailab.com
+  host: equitiesfirst.prod.bernailab.com
   tls:
     - hosts:
-        - equitiesfirst.argus.bernailab.com
-      secretName: equitiesfirst-argus-bernailab-com-tls
+        - equitiesfirst.prod.bernailab.com
+      secretName: equitiesfirst-prod-bernailab-com-tls
   backendAnnotations:
     nginx.ingress.kubernetes.io/proxy-buffering: "off"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
@@ -62,8 +62,8 @@ backend:
     LOG_HEADERS: "false"
     ENABLE_PERFORMANCE_LOGGING: "true"
     SLOW_REQUEST_THRESHOLD: "5000"
-    CORS_ALLOWED_ORIGINS: https://equitiesfirst.argus.bernailab.com
-    REDIS_HOST: master.bernailab-prod-cache-redis.nxpz4q.usw2.cache.amazonaws.com
+    CORS_ALLOWED_ORIGINS: https://equitiesfirst.prod.bernailab.com
+    REDIS_HOST: master.bernailab-prod-cache-redis.nxpz4q.usw2.cache.amazonaws.comtest
     REDIS_PORT: "6379"
     REDIS_TLS: "true"
   resources:
@@ -86,7 +86,7 @@ certManager:
       ingressClassName: nginx
   certificate:
     enabled: true
-    name: equitiesfirst-argus-bernailab-com
-    secretName: equitiesfirst-argus-bernailab-com-tls
+    name: equitiesfirst-prod-bernailab-com
+    secretName: equitiesfirst-prod-bernailab-com-tls
     dnsNames:
-      - equitiesfirst.argus.bernailab.com
+      - equitiesfirst.prod.bernailab.com

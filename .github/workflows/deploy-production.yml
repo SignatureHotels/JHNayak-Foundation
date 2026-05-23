@@ -19,8 +19,8 @@ jobs:
     with:
       aws_region: us-west-2
     secrets:
-      aws_access_key_id: ${{ secrets.AWS_KEY_PROD }}
-      aws_secret_access_key: ${{ secrets.AWS_SECRET_PROD }}
+      aws_access_key_id: ${{ secrets.ARGUS_AWS_KEY_PRODUCTION }}
+      aws_secret_access_key: ${{ secrets.ARGUS_AWS_SECRET_PRODUCTION }}
       npm_auth_token: ${{ secrets.NPM_AUTH_TOKEN }}
 
   deploy:
@@ -59,8 +59,8 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_KEY_PROD }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_PROD }}
+          aws-access-key-id: ${{ secrets.ARGUS_AWS_KEY_PRODUCTION }}
+          aws-secret-access-key: ${{ secrets.ARGUS_AWS_SECRET_PRODUCTION }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Update kubeconfig
