@@ -1,11 +1,18 @@
-import { Box, Typography, useTheme, Tooltip } from '@mui/material';
+import {
+  Box,
+  Typography,
+  useTheme,
+  Tooltip,
+  Select,
+  MenuItem,
+  SelectChangeEvent,
+  alpha,
+} from '@mui/material';
 import Icon from '@mdi/react';
-import { mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
+import { mdiTrendingDown, mdiTrendingUp, mdiDeleteOutline } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
-import {
-  formatAmount,
-} from '../../../../utils';
+import { formatAmount } from '../../../../utils';
 import {
   useCellRendererStyles,
   getTooltipPopperStyles,
@@ -14,6 +21,9 @@ import {
   getTooltipStyles,
   getTooltipArrowStyles,
 } from './StocksGrid.styles';
+import { useUpdatePortfolioStockPriority } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockPriority';
+import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockAction';
+import { themeColors } from '../../../../theme/palette';
 
 const VOLUME_LEVELS = {
   Low: 'Low',
@@ -41,49 +51,67 @@ const getVolumeLevel = (
   }
 };
 
-type CellRendererType = 'price' | 'sentiment' | 'flag' | 'checkbox' | 'volume';
+type CellRendererType =
+  | 'price'
+  | 'sentiment'
+  | 'flag'
+  | 'checkbox'
+  | 'volume'
+  | 'action'
+  | 'priority';
 
 interface CellRendererProps
   extends ICellRendererParams<PortfolioStocksDetails> {
   cellType: CellRendererType;
+  viewMode?: 'market' | 'portfolio';
+  isAdmin?: boolean;
 }
 
-import { useMemo } from 'react';
-import { useStocksSentimentLatest } from '../../../../api-hooks/chatroom-listening/useStocksSentimentLatest';
-
-const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) => {
+const CellRenderer = ({
+  cellType,
+  value,
+  node,
+  api,
+  data,
+  viewMode,
+  isAdmin,
+  context,
+}: CellRendererProps) => {
   const theme = useTheme();
-
-  // Fetch latest sentiment reasons
-  const stockId = data?.stock_id;
-  const { data: sentimentLatestList } = useStocksSentimentLatest(stockId ?? 0);
-
-  const sentimentLatest = useMemo(() => {
-    return sentimentLatestList?.[0] || null;
-  }, [sentimentLatestList]);
 
   // Override value if we have a sentiment reason
   let displayValueForProcessing = value;
+  let rawSentimentReasons = data?.sentiment_reasons as
+    | string
+    | { flag_keyword?: string; keywords?: string[] }
+    | null
+    | undefined;
+
+  if (typeof rawSentimentReasons === 'string') {
+    try {
+      rawSentimentReasons = JSON.parse(rawSentimentReasons);
+    } catch (e) {
+      console.error('Failed to parse sentiment_reasons', e);
+      rawSentimentReasons = null;
+    }
+  }
+
+  const sentimentReasons =
+    rawSentimentReasons && typeof rawSentimentReasons === 'object'
+      ? rawSentimentReasons
+      : null;
 
   // Logic for Flag cell
   if (cellType === 'flag') {
-    let sentimentReasons = sentimentLatest?.sentiment_reasons as any;
-
-    // Parse if it's a string
-    if (typeof sentimentReasons === 'string') {
-      try {
-        sentimentReasons = JSON.parse(sentimentReasons);
-      } catch (e) {
-        console.error('Failed to parse sentiment_reasons', e);
-      }
-    }
-
     if (sentimentReasons?.flag_keyword) {
       displayValueForProcessing = sentimentReasons.flag_keyword;
-    } else if (sentimentReasons?.keywords && sentimentReasons.keywords.length > 0) {
+    } else if (
+      sentimentReasons?.keywords &&
+      sentimentReasons.keywords.length > 0
+    ) {
       displayValueForProcessing = sentimentReasons.keywords[0];
     } else {
-      displayValueForProcessing = ''; // Clear if no sentiment reason
+      displayValueForProcessing = data?.flag_type || '';
     }
   }
 
@@ -100,11 +128,47 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
   // Calculate all necessary values upfront to avoid conditional hook calls
   const isSelected =
     cellType === 'checkbox' ? node?.isSelected() || false : false;
-  // Convert priceValue to number, handling string values from API
-  const priceValue = cellType === 'price'
-    ? (typeof value === 'string' ? parseFloat(value) : (value as number) ?? 0)
-    : 0;
+
+  const rawDbDayPct =
+    cellType === 'price'
+      ? typeof value === 'string'
+        ? parseFloat(value)
+        : (value as number) ?? 0
+      : 0;
+  // Match ingest listing ticker for FMP response keys (see StocksGrid viewport symbols)
+  const tickerKeyForLive =
+    cellType === 'price'
+      ? (data?.ticker || data?.canonical_ticker || '').trim()
+      : '';
+  const gridCtx = context as
+    | {
+      gridLiveDayPctByTicker?: Record<string, number>;
+      pollIntraday?: boolean;
+      activeSortBy?: string;
+    }
+    | undefined;
+  // Keep server-sorted "Day" ordering stable: when sorted by Day column, display DB value
+  // instead of live override to avoid visible order/value mismatch.
+  // For all other sorts, use live Day whenever we have it, even outside polling windows.
+  const shouldUseLiveDay = gridCtx?.activeSortBy !== 'day_price_change_pct';
+  const liveDayPctFromFmp =
+    cellType === 'price' && tickerKeyForLive
+      ? gridCtx?.gridLiveDayPctByTicker?.[tickerKeyForLive]
+      : undefined;
+  // Show realtime Day only while market session polling is active.
+  // Outside session, use DB day_price_change_pct.
+  const priceValue =
+    cellType !== 'price'
+      ? 0
+      : shouldUseLiveDay &&
+        liveDayPctFromFmp !== undefined &&
+        Number.isFinite(liveDayPctFromFmp)
+        ? liveDayPctFromFmp
+        : rawDbDayPct;
+
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
+  const isNegative = cellType === 'price' ? priceValue < 0 : false;
+  const isNeutral = cellType === 'price' ? priceValue === 0 : false;
   const sentimentValue = cellType === 'sentiment' ? (value as number) ?? 0 : 0;
 
   // For volume, use flag_description if available (e.g. "High", "Medium", "Low")
@@ -141,7 +205,7 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
     textColor: 'greenText' | 'redText';
   };
   const sentimentStyles = useCellRendererStyles('sentiment', {
-    sentimentValue: cellType === 'sentiment' ? sentimentValue : 0
+    sentimentValue: cellType === 'sentiment' ? sentimentValue : 0,
   }) as {
     root: Record<string, unknown>;
     sentimentBadge: Record<string, unknown>;
@@ -157,8 +221,23 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
     root: Record<string, unknown>;
     text: Record<string, unknown>;
   };
+  const priorityStyles = useCellRendererStyles('priority') as {
+    root: Record<string, unknown>;
+  };
+  const { mutate: updatePriority } = useUpdatePortfolioStockPriority();
+  const { mutate: updateAction } = useUpdatePortfolioStockAction();
+  const { isAdmin: contextIsAdmin } = api?.getGridOption('context') || {};
+  const effectiveIsAdmin = isAdmin ?? contextIsAdmin;
+  const isPlaceholderRow = !data || !data.stock_id;
+
+  if (cellType === 'action') {
+    // console.log('CellRenderer Action Debug:', { effectiveIsAdmin, isAdmin, contextIsAdmin, ticker: data?.ticker });
+  }
 
   if (cellType === 'checkbox') {
+    if (isPlaceholderRow) {
+      return null;
+    }
     const handleClick = () => {
       if (node) {
         node.setSelected(!isSelected);
@@ -178,25 +257,35 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
   }
 
   if (cellType === 'price') {
-    // day_price_change_pct is already in percentage format from database (e.g., 3.94 = 3.94%)
-    // Just add % sign - no conversion needed
+    if (isPlaceholderRow) {
+      return <Box sx={priceStyles.root} />;
+    }
+    // Value is a percentage (e.g. 3.94 => 3.94%). May come from DB or from grid context
+    // `gridLiveDayPctByTicker` (FMP-backed, same as Insights / global search) when present.
     // Ensure priceValue is a valid number
-    const numValue = typeof priceValue === 'number' && !isNaN(priceValue)
-      ? priceValue
-      : 0;
+    const numValue =
+      typeof priceValue === 'number' && !isNaN(priceValue) ? priceValue : 0;
     // Format to 2 decimal places to match database precision, add + sign for positive values
     const formattedValue = `${numValue >= 0 ? '+' : ''}${numValue.toFixed(2)}%`;
 
     return (
       <Box sx={priceStyles.root}>
-        <Icon
-          path={isPositive ? mdiTrendingUp : mdiTrendingDown}
-          size={1}
-          color={priceStyles.iconColor}
-        />
+        {!isNeutral && (
+          <Icon
+            path={isPositive ? mdiTrendingUp : mdiTrendingDown}
+            size={1}
+            color={isPositive ? priceStyles.iconColor : '#FF5252'}
+          />
+        )}
         <Typography
           variant="body1"
-          color={isPositive ? priceStyles.textColor : '#FF5252'}
+          color={
+            isPositive
+              ? priceStyles.textColor
+              : isNegative
+                ? '#FF5252'
+                : themeColors.white
+          }
         >
           {formattedValue}
         </Typography>
@@ -205,6 +294,9 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
   }
 
   if (cellType === 'sentiment') {
+    if (isPlaceholderRow) {
+      return <Box sx={sentimentStyles.root} />;
+    }
     const formattedValue = formatAmount(sentimentValue, 2);
     const displayValue =
       sentimentValue >= 0 ? `+${formattedValue}` : formattedValue;
@@ -225,21 +317,16 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
   }
 
   if (cellType === 'flag') {
+    if (isPlaceholderRow) {
+      return <Box sx={flagStyles.root} />;
+    }
     // Current displayed flag
     const flagValue = displayValueForProcessing as string;
 
     // Get all unique flags for tooltip from sentiment reasons
-    let sentimentReasons = sentimentLatest?.sentiment_reasons as any;
-    if (typeof sentimentReasons === 'string') {
-      try {
-        sentimentReasons = JSON.parse(sentimentReasons);
-      } catch (e) {
-        // ignore
-      }
-    }
-
     const keywords = sentimentReasons?.keywords || [];
-    const tooltipContent = keywords.length > 0 ? keywords.join(', ') : (flagValue || '');
+    const tooltipContent =
+      keywords.length > 0 ? keywords.join(', ') : flagValue || '';
 
     if (!flagValue) {
       return <Box sx={flagStyles.root} />;
@@ -309,11 +396,238 @@ const CellRenderer = ({ cellType, value, node, api, data }: CellRendererProps) =
   }
 
   if (cellType === 'volume') {
+    if (isPlaceholderRow) {
+      return <Box sx={volumeStyles.root} />;
+    }
     return (
       <Box sx={volumeStyles.root}>
         <Typography variant="body1" sx={volumeStyles.text}>
-          {VOLUME_LEVELS[volumeValue as keyof typeof VOLUME_LEVELS] || volumeValue}
+          {VOLUME_LEVELS[volumeValue as keyof typeof VOLUME_LEVELS] ||
+            volumeValue}
         </Typography>
+      </Box>
+    );
+  }
+
+  if (cellType === 'priority') {
+    if (isPlaceholderRow) {
+      return null;
+    }
+    const priority = data?.priority ?? 0;
+    const isGlobal = viewMode === 'market';
+
+    const handlePriorityChange = (event: SelectChangeEvent<number>) => {
+      const nextPriority = Number(event.target.value);
+      if (!data?.stock_id) return;
+
+      // Instant optimistic update: directly mutate the node data and redraw the row.
+      if (node && node.data) {
+        node.data = { ...node.data, priority: nextPriority };
+        if (api) {
+          api.redrawRows({ rowNodes: [node] });
+        }
+      }
+
+      const gridContext = context || api?.getGridOption('context');
+
+      updatePriority(
+        {
+          portfolioId: data.portfolio_id || 0,
+          stockId: data.stock_id,
+          request: { priority: nextPriority },
+          isGlobal,
+        },
+        {
+          onSuccess: () => {
+            // Defer until after mutation settles so list refetch sees updated DB + cache invalidation.
+            queueMicrotask(() => {
+              gridContext?.refreshGrid?.();
+            });
+          },
+        }
+      );
+    };
+
+    return (
+      <Box sx={{ ...priorityStyles.root, width: '100%', px: 1 }}>
+        <Select
+          value={priority}
+          onChange={handlePriorityChange}
+          size="small"
+          onClick={(e) => e.stopPropagation()} // Prevent row selection
+          sx={{
+            height: 30,
+            width: '100%',
+            backgroundColor: 'transparent',
+            color: themeColors.white,
+            fontSize: '0.8rem',
+            '& .MuiOutlinedInput-notchedOutline': {
+              border: 'none',
+            },
+            '&:hover .MuiOutlinedInput-notchedOutline': {
+              border: 'none',
+            },
+            '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+              border: 'none',
+            },
+            '& .MuiSelect-select': {
+              padding: '4px 8px',
+              display: 'flex',
+              alignItems: 'center',
+              color:
+                priority === 1
+                  ? themeColors.warning
+                  : priority === 2
+                    ? themeColors.flagFill
+                    : priority === 3
+                      ? themeColors.lightBlue
+                      : themeColors.textSecondary,
+              fontWeight: priority > 0 ? 600 : 400,
+            },
+            '& .MuiSvgIcon-root': {
+              color: themeColors.textSecondary,
+              right: 0,
+            },
+          }}
+          MenuProps={{
+            PaperProps: {
+              sx: {
+                backgroundColor: themeColors.black,
+                border: `1px solid ${themeColors.grey3}`,
+                '& .MuiMenuItem-root': {
+                  fontSize: '0.8rem',
+                  color: themeColors.white,
+                  '&:hover': {
+                    backgroundColor: alpha(themeColors.lightBlue, 0.1),
+                  },
+                  '&.Mui-selected': {
+                    backgroundColor: alpha(themeColors.lightBlue, 0.2),
+                    '&:hover': {
+                      backgroundColor: alpha(themeColors.lightBlue, 0.3),
+                    },
+                  },
+                },
+              },
+            },
+          }}
+        >
+          <MenuItem value={0}>Neutral</MenuItem>
+          <MenuItem value={1} sx={{ color: themeColors.warning }}>
+            Low
+          </MenuItem>
+          <MenuItem value={2} sx={{ color: themeColors.flagFill }}>
+            Medium
+          </MenuItem>
+          <MenuItem value={3} sx={{ color: themeColors.lightBlue }}>
+            High
+          </MenuItem>
+        </Select>
+      </Box>
+    );
+  }
+
+  if (cellType === 'action') {
+    if (isPlaceholderRow) {
+      return null;
+    }
+    const isGlobal = viewMode === 'market';
+
+    /* Bookmark toggle — temporarily disabled
+    const actionValue = (data?.action || '').toString().trim().toLowerCase();
+    const isBookmarked = actionValue === 'active' || actionValue === 'bookmarked';
+
+    const handleBookmarkToggle = (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (!data?.stock_id) return;
+
+      const nextAction = isBookmarked ? 'Inactive' : 'Active';
+      const gridContext = context || api?.getGridOption('context');
+      const portfolioId = data.portfolio_id || gridContext?.activePortfolioId || 0;
+
+      if (node && node.data) {
+        node.data = { ...node.data, action: nextAction };
+        if (api) {
+          api.redrawRows({ rowNodes: [node] });
+        }
+      }
+
+      updateAction({
+        portfolioId,
+        stockId: data.stock_id,
+        request: { action: nextAction },
+        isGlobal,
+        stock: data
+      }, {
+        onSuccess: () => {
+          queueMicrotask(() => {
+            gridContext?.refreshGrid?.();
+          });
+        }
+      });
+    };
+    */
+
+    const handleDelete = (e: React.MouseEvent) => {
+      e.stopPropagation();
+
+      // If Global mode, we trigger the bulk delete via the mutation directly
+      // or using the same confirmation modal if available in context.
+      // The user specially asked for "bulk update" for delete too.
+      // To be safe and consistent, let's trigger the context onDeleteStock if exists,
+      // but we need to ensure the parent handles global delete.
+
+      const context = api.getGridOption('context');
+      if (context?.onDeleteStock) {
+        context.onDeleteStock(data, isGlobal); // Pass isGlobal to callback
+      } else if (isGlobal && data?.stock_id) {
+        // Fallback for global delete if no context provided
+        updateAction({
+          portfolioId: data.portfolio_id || 0,
+          stockId: data.stock_id,
+          request: { action: 'Delete' },
+          isGlobal,
+        });
+      }
+    };
+
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          gap: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '100%',
+        }}
+      >
+        {/* Bookmark control — temporarily disabled
+        <Tooltip title={isBookmarked ? "Remove Bookmark" : "Bookmark"}>
+          <Box
+            sx={{
+              cursor: 'pointer',
+              color: isBookmarked ? themeColors.lightBlue : themeColors.textSecondary,
+              '&:hover': { color: themeColors.lightBlue }
+            }}
+            onClick={handleBookmarkToggle}
+          >
+            <Icon path={isBookmarked ? mdiBookmark : mdiBookmarkOutline} size={0.8} />
+          </Box>
+        </Tooltip>
+        */}
+        {effectiveIsAdmin && (
+          <Tooltip title="Delete">
+            <Box
+              sx={{
+                cursor: 'pointer',
+                color: themeColors.textSecondary,
+                '&:hover': { color: '#FF5252' },
+              }}
+              onClick={handleDelete}
+            >
+              <Icon path={mdiDeleteOutline} size={0.8} />
+            </Box>
+          </Tooltip>
+        )}
       </Box>
     );
   }

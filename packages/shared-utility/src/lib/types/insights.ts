@@ -319,6 +319,9 @@ export interface StockInsightsAiSummaryJSON {
   metadata?: Record<string, any>;
 }
 
+/**
+ * Aligned with semantic `vw_stocks_details` (no `portfolio_id` or position `value_*` columns).
+ */
 export const StocksDetailsSchema = {
   type: 'object',
   additionalProperties: false,
@@ -332,6 +335,24 @@ export const StocksDetailsSchema = {
     company_name: {
       type: 'string',
     },
+    sector: {
+      type: ['string', 'null'],
+    },
+    country_name: {
+      type: ['string', 'null'],
+    },
+    action: {
+      type: ['string', 'null'],
+    },
+    quantity: {
+      type: 'number',
+    },
+    priority: {
+      type: 'integer',
+    },
+    last_updated: {
+      type: ['string', 'null'],
+    },
     local_currency: {
       type: 'string',
     },
@@ -339,6 +360,12 @@ export const StocksDetailsSchema = {
       type: 'number',
     },
     last_price_usd: {
+      type: 'number',
+    },
+    off_market_price_local_curr: {
+      type: 'number',
+    },
+    off_market_price_usd: {
       type: 'number',
     },
     day_price_change_local_curr: {
@@ -351,10 +378,16 @@ export const StocksDetailsSchema = {
       type: 'number',
     },
     volume: {
-      type: 'integer',
+      type: 'number',
     },
     volume_30d: {
-      type: ['integer', 'null'],
+      type: ['number', 'null'],
+    },
+    off_market_volume: {
+      type: ['number', 'null'],
+    },
+    off_market_volume_30d: {
+      type: ['number', 'null'],
     },
     sentiment_score: {
       type: ['number', 'null'],
@@ -362,8 +395,23 @@ export const StocksDetailsSchema = {
     sentiment_label: {
       type: ['string', 'null'],
     },
-    stock_flags: {
+    flag_type: {
       type: ['string', 'null'],
+    },
+    flag_description: {
+      type: ['string', 'null'],
+    },
+    price_date: {
+      type: ['string', 'null'],
+    },
+    country_name_display: {
+      type: ['string', 'null'],
+    },
+    canonical_ticker: {
+      type: ['string', 'null'],
+    },
+    sentiment_reasons: {
+      type: ['object', 'string', 'null'],
     },
   },
 } as const;
@@ -402,6 +450,150 @@ export const StocksEventsSchema = {
 } as const;
 
 export type StocksEvents = FromSchema<typeof StocksEventsSchema>;
+
+/**
+ * One row from `semantic_db.vw_stock_causality_news_feed` (41 columns).
+ * Timestamps are ISO strings from PostgreSQL `timestamptz`; `ai_evidence` is JSON.
+ */
+export const StockCausalityNewsFeedSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    stock_id: { type: 'integer' },
+    ticker: { type: 'string' },
+    canonical_ticker: { type: ['string', 'null'] },
+    canonical_symbol: { type: ['string', 'null'] },
+    market_code: { type: ['string', 'null'] },
+    exchange: { type: ['string', 'null'] },
+    company_name: { type: ['string', 'null'] },
+    country_code: { type: ['string', 'null'] },
+    country_name: { type: ['string', 'null'] },
+    country_name_display: { type: ['string', 'null'] },
+    sector: { type: ['string', 'null'] },
+    news_item_id: { type: ['integer', 'number', 'string'] },
+    headline: { type: ['string', 'null'] },
+    canonical_url: { type: ['string', 'null'] },
+    source_name: { type: ['string', 'null'] },
+    source_domain: { type: ['string', 'null'] },
+    source_type: { type: ['string', 'null'] },
+    published_at: { type: ['string', 'null'] },
+    fetched_at: { type: ['string', 'null'] },
+    summary_short: { type: ['string', 'null'] },
+    sentiment_score: { type: ['number', 'string', 'null'] },
+    sentiment_label: { type: ['string', 'null'] },
+    news_category: { type: ['string', 'null'] },
+    causality_type: { type: ['string', 'null'] },
+    importance_score: { type: ['number', 'string', 'null'] },
+    entity_type: { type: ['string', 'null'] },
+    relation_type: { type: ['string', 'null'] },
+    relevance_score: { type: ['number', 'string', 'null'] },
+    match_reason: { type: ['string', 'null'] },
+    mapping_status: { type: ['string', 'null'] },
+    mapping_confidence: { type: ['string', 'null'] },
+    invalid_reason: { type: ['string', 'null'] },
+    validation_version: { type: ['string', 'null'] },
+    ai_relevance_score: { type: ['string', 'null'] },
+    ai_relevance_label: { type: ['string', 'null'] },
+    ai_causal_channel: { type: ['string', 'null'] },
+    ai_relevance_reason: { type: ['string', 'null'] },
+    ai_evidence: { type: ['object', 'array', 'string', 'null'] },
+    ai_reject_reason: { type: ['string', 'null'] },
+    ai_relevance_status: { type: ['string', 'null'] },
+    ai_relevance_skip_reason: { type: ['string', 'null'] },
+  },
+  required: [
+    'stock_id',
+    'ticker',
+    'canonical_ticker',
+    'canonical_symbol',
+    'market_code',
+    'exchange',
+    'company_name',
+    'country_code',
+    'country_name',
+    'country_name_display',
+    'sector',
+    'news_item_id',
+    'headline',
+    'canonical_url',
+    'source_name',
+    'source_domain',
+    'source_type',
+    'published_at',
+    'fetched_at',
+    'summary_short',
+    'sentiment_score',
+    'sentiment_label',
+    'news_category',
+    'causality_type',
+    'importance_score',
+    'entity_type',
+    'relation_type',
+    'relevance_score',
+    'match_reason',
+    'mapping_status',
+    'mapping_confidence',
+    'invalid_reason',
+    'validation_version',
+    'ai_relevance_score',
+    'ai_relevance_label',
+    'ai_causal_channel',
+    'ai_relevance_reason',
+    'ai_evidence',
+    'ai_reject_reason',
+    'ai_relevance_status',
+    'ai_relevance_skip_reason',
+  ],
+} as const;
+
+export type StockCausalityNewsFeed = FromSchema<
+  typeof StockCausalityNewsFeedSchema
+>;
+
+/**
+ * Aligned with semantic `vw_stocks_market_alerts`.
+ */
+export const StocksMarketAlertsSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    alert_id: {
+      type: 'integer',
+    },
+    stock_id: {
+      type: 'integer',
+    },
+    stock_symbol: {
+      type: 'string',
+    },
+    alert_type: {
+      type: 'string',
+    },
+    description: {
+      type: 'string',
+    },
+    source: {
+      type: 'string',
+    },
+    alert_date: {
+      type: 'string',
+    },
+    severity: {
+      type: 'string',
+    },
+    url: {
+      type: 'string',
+    },
+    status: {
+      type: 'string',
+    },
+    created_at: {
+      type: 'string',
+    },
+  },
+} as const;
+
+export type StocksMarketAlerts = FromSchema<typeof StocksMarketAlertsSchema>;
 
 export const StocksPriceVolatilitySchema = {
   type: 'object',

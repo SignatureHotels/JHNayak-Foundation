@@ -10,6 +10,11 @@ export const PORTFOLIO_QUERY_KEYS = {
     'summary',
     portfolioId,
   ],
+  MARKET_SUMMARY: (countryName: string) => [
+    'portfolio',
+    'market-summary',
+    countryName,
+  ],
   PORTFOLIO_ALERTS: (portfolioId: number) => [
     'portfolio',
     'alerts',
@@ -30,6 +35,11 @@ export const PORTFOLIO_QUERY_KEYS = {
     'ai-analysis',
     portfolioId,
   ],
+  MARKET_AI_ANALYSIS: (marketName: string) => [
+    'portfolio',
+    'market-ai-analysis',
+    marketName,
+  ],
   PORTFOLIO_STOCKS_EVENTS: (portfolioId: number) => [
     'portfolio',
     'stocks-events',
@@ -40,6 +50,7 @@ export const PORTFOLIO_QUERY_KEYS = {
     'stocks-details',
     portfolioId,
   ],
+  USER_STOCKS_DETAILS: () => ['portfolio', 'user-stocks-details'],
   STOCKS_METRICS_DETAILS: (stockId: number) => [
     'portfolio',
     'stocks-metrics-details',
@@ -61,4 +72,6 @@ export const PORTFOLIO_QUERY_KEYS = {
       stockId,
     ],
   STOCKS_FLAGS: (stockId: number) => ['portfolio', 'stocks-flags', stockId],
+  TICKER_SEARCH: () => ['portfolio', 'ticker-search'],
+  INGESTION_JOBS: (limit: number) => ['portfolio', 'ingestion-jobs', limit],
 };

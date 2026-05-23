@@ -48,6 +48,9 @@ export const useHeatmapRowStyles = () => {
       ...commonStyles.flexAlignCenter,
       justifyContent: 'flex-start',
       ...commonStyles.paddingLeft(1),
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
     },
   };
 };
@@ -69,6 +72,9 @@ export const useHeatmapCellStyles = () => {
     cellValue: {
       color: themeColors.black,
       // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
     },
   };
 };
@@ -97,6 +103,9 @@ export const useColumnLabelsStyles = () => {
       ...commonStyles.flexRowGap(0),
       ...commonStyles.flexAlignCenter,
       justifyContent: 'center',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
     },
   };
 };

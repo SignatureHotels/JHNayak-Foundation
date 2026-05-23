@@ -1,4 +1,5 @@
 import { AxiosInstance } from 'axios';
+import { fetchWithAuth } from '../../utils/auth-fetch';
 import {
   StocksChatroomFilters,
   StocksSentimentAnalysis,
@@ -38,6 +39,9 @@ export interface FilteredSentimentDateResult {
   date: string;
   total_messages: number;
   avg_sentiment_score: number;
+  /** Session split from chatroom filtered-sentiment API (optional). */
+  premarket_sentiment?: number | null;
+  postmarket_sentiment?: number | null;
   sentiment_label: string;
   strong_positive_count: number;
   positive_count: number;
@@ -175,12 +179,17 @@ export const getChatroomStocksAlerts = async (
     startDate?: string;
     endDate?: string;
     alertType?: string;
+    /** Comma-separated on the wire; excludes rows from `vw_stocks_market_alerts` (e.g. NEWS, COMPANY_ANNOUNCEMENT). */
+    excludeAlertTypes?: string[];
   }
 ): Promise<PaginatedResponse<ChatroomStocksAlerts>> => {
-  const params: any = { limit, offset };
+  const params: Record<string, unknown> = { limit, offset };
   if (filters?.startDate) params.startDate = filters.startDate;
   if (filters?.endDate) params.endDate = filters.endDate;
   if (filters?.alertType) params.alertType = filters.alertType;
+  if (filters?.excludeAlertTypes?.length) {
+    params.excludeAlertTypes = filters.excludeAlertTypes.join(',');
+  }
 
   const response = await apiClient.get<PaginatedResponse<ChatroomStocksAlerts>>(
     `/chatroom-listening/stocks-alerts/${stockId}`,
@@ -265,7 +274,7 @@ export const postChatSentiment = async (
   request: ChatRequestPayload
 ): Promise<ChatResponse> => {
   const response = await apiClient.post<ChatResponse>(
-    `/ai-integration/chat/stream`,
+    `/ai-integration/chat`,
     request
   );
   return response.data;
@@ -276,11 +285,10 @@ export const streamChatSentiment = async function* (
 ): AsyncGenerator<any, void, unknown> {
   const baseUrl = apiClient.defaults.baseURL || '/api'; // Fallback to /api if not set, though it usually is
   // Using fetch because axios doesn't support streaming seamlessly in browser
-  const response = await fetch(`${baseUrl}/ai-integration/chat/stream`, {
+  const response = await fetchWithAuth(`${baseUrl}/ai-integration/chat/stream`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(localStorage.getItem('token') ? { 'Authorization': `Bearer ${localStorage.getItem('token')}` } : {})
     },
     body: JSON.stringify(request)
   });
@@ -315,6 +323,15 @@ export const streamChatSentiment = async function* (
             yield json;
           } catch (e) {
             console.warn('Failed to parse SSE data', e);
+          }
+        } else if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+          // New: Handle case where ALB returns raw JSON without 'data:' prefix
+          try {
+            const json = JSON.parse(trimmed);
+            console.log('Yielding raw JSON:', json); // Debug
+            yield json;
+          } catch (e) {
+            // Ignore if not valid JSON
           }
         }
       }

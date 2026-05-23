@@ -2,9 +2,16 @@ import { insightsQueries } from '../../api/insights';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { RealTimePriceRecord } from '../../api/insights/insights';
 
+export type RealtimePricesPollOptions = {
+  refetchInterval?: number | false;
+  refetchIntervalInBackground?: boolean;
+  staleTime?: number;
+};
+
 export const useRealtimePrices = (
   symbols: string[],
-  enabled = true
+  enabled = true,
+  pollOptions?: RealtimePricesPollOptions
 ) => {
   const query = insightsQueries.realtimePrices(symbols);
   return useApiQuery<Record<string, RealTimePriceRecord[]>>(
@@ -13,9 +20,10 @@ export const useRealtimePrices = (
     false,
     {
       enabled: symbols.length > 0 && enabled,
-      refetchInterval: 60_000, // 1 minute polling
-      refetchIntervalInBackground: true,
-      staleTime: 0,
+      refetchInterval: pollOptions?.refetchInterval ?? 60_000,
+      refetchIntervalInBackground:
+        pollOptions?.refetchIntervalInBackground ?? true,
+      staleTime: pollOptions?.staleTime ?? 0,
     }
   );
 };

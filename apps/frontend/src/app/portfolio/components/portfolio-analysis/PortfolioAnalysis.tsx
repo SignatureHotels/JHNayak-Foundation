@@ -9,29 +9,56 @@ import Icon from '@mdi/react';
 import { mdiCircleMedium } from '@mdi/js';
 import { usePortfolioAnalysisStyles } from './PortfolioAnalysis.styles';
 import { usePortfolioAiAnalysis } from '../../../../api-hooks/portfolio/usePortfolioAiAnalysis';
+import { useMarketAiAnalysis } from '../../../../api-hooks/portfolio/useMarketAiAnalysis';
 import { useMemo } from 'react';
 import { formatTimeAgo } from '../../../../utils';
 
-const PortfolioAnalysis = () => {
+interface PortfolioAnalysisProps {
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
+}
+
+const PORTFOLIO_ANALYSIS_EMPTY_MESSAGE =
+  'Portfolio analysis will be available soon. New portfolios are processed on a schedule—check back shortly.';
+const MARKET_QUALITY_EMPTY = 'No quality analysis available at this time.';
+const MARKET_RISK_EMPTY = 'No risk analysis available at this time.';
+
+const PortfolioAnalysis = ({ viewMode = 'portfolio', portfolioId = 0, activeCountry = 'Global' }: PortfolioAnalysisProps) => {
   const styles = usePortfolioAnalysisStyles();
   const {
     data: portfolioAiAnalysis,
-    isLoading,
-    error,
-  } = usePortfolioAiAnalysis(1);
+    isLoading: isPortfolioLoading,
+    error: portfolioError,
+    ref: portfolioRef,
+  } = usePortfolioAiAnalysis(portfolioId || 0, viewMode === 'portfolio');
+
+  const {
+    data: marketAiAnalysis,
+    isLoading: isMarketLoading,
+    error: marketError,
+    ref: marketRef,
+  } = useMarketAiAnalysis(activeCountry || '', viewMode === 'market');
+
+  const analysisData = viewMode === 'market' ? marketAiAnalysis : portfolioAiAnalysis;
+  const isLoading = viewMode === 'market' ? isMarketLoading : isPortfolioLoading;
+  const error = viewMode === 'market' ? marketError : portfolioError;
+  const ref = viewMode === 'market' ? marketRef : portfolioRef;
+  const title = viewMode === 'market' ? 'Market Analysis' : 'Portfolio Analysis';
 
   // Filter and process API data directly
   const { qualityEntries, riskEntries, lastUpdated } = useMemo(() => {
-    if (!portfolioAiAnalysis || !Array.isArray(portfolioAiAnalysis)) {
+    if (!analysisData || !Array.isArray(analysisData)) {
       return {
         qualityEntries: [],
         riskEntries: [],
         lastUpdated: null,
       };
     }
+    // ... filtering logic (unchanged)
 
     // 1. Process QUALITY entries
-    const allQuality = portfolioAiAnalysis.filter((item) => {
+    const allQuality = (analysisData as any[]).filter((item) => {
       const cat = (item.analysis_category || '').toLowerCase();
       return cat.includes('quality');
     });
@@ -53,7 +80,7 @@ const PortfolioAnalysis = () => {
       : [];
 
     // 2. Process RISK entries
-    const allRisk = portfolioAiAnalysis.filter((item) => {
+    const allRisk = (analysisData as any[]).filter((item) => {
       const cat = (item.analysis_category || '').toLowerCase();
       return cat.includes('risk');
     });
@@ -84,15 +111,27 @@ const PortfolioAnalysis = () => {
       riskEntries,
       lastUpdated,
     };
-  }, [portfolioAiAnalysis]);
+  }, [analysisData]);
+
+  const portfolioHasNoAnalysisYet =
+    viewMode === 'portfolio' &&
+    !isPortfolioLoading &&
+    !portfolioError &&
+    (!Array.isArray(portfolioAiAnalysis) ||
+      portfolioAiAnalysis.length === 0 ||
+      (qualityEntries.length === 0 && riskEntries.length === 0));
 
   const updatedText = lastUpdated ? formatTimeAgo(lastUpdated) : 'Just now';
+  const headerStatusText =
+    viewMode === 'portfolio' && portfolioHasNoAnalysisYet
+      ? 'Data available soon'
+      : `Updated ${updatedText}`;
 
   if (isLoading) {
     return (
-      <CardLayout variant="grey" sx={styles.cardLayout}>
+      <CardLayout ref={ref} variant="grey" sx={styles.cardLayout}>
         <SectionHeader
-          title="Portfolio Analysis"
+          title={title}
           innerHeader
           rightComponent={
             <Typography
@@ -119,9 +158,9 @@ const PortfolioAnalysis = () => {
 
   if (error) {
     return (
-      <CardLayout variant="grey" sx={styles.cardLayout}>
+      <CardLayout ref={ref} variant="grey" sx={styles.cardLayout}>
         <SectionHeader
-          title="Portfolio Analysis"
+          title={title}
           innerHeader
           rightComponent={
             <Typography
@@ -141,7 +180,7 @@ const PortfolioAnalysis = () => {
               color="error"
               sx={styles.errorContainer}
             >
-              Failed to load portfolio analysis
+              Failed to load analysis
             </Typography>
           </Grid>
         </Grid>
@@ -150,14 +189,14 @@ const PortfolioAnalysis = () => {
   }
 
   return (
-    <CardLayout variant="grey" sx={styles.cardLayout}>
+    <CardLayout ref={ref} variant="grey" sx={styles.cardLayout}>
       <SectionHeader
-        title="Portfolio Analysis"
+        title={title}
         innerHeader
         rightComponent={
           <Typography variant="body2" color="greenText" sx={styles.updatedText}>
             <Icon path={mdiCircleMedium} size={1} color={styles.iconColor} />
-            Updated {updatedText}
+            {headerStatusText}
           </Typography>
         }
       />
@@ -167,7 +206,11 @@ const PortfolioAnalysis = () => {
             title="Qualities"
             analysisData={qualityEntries}
             categoryType="QUALITY"
-            emptyMessage="No quality analysis available at this time."
+            emptyMessage={
+              viewMode === 'portfolio' && qualityEntries.length === 0
+                ? PORTFOLIO_ANALYSIS_EMPTY_MESSAGE
+                : MARKET_QUALITY_EMPTY
+            }
           />
         </Grid>
         <Grid size={{ xs: 12, md: 12, lg: 6, xl: 6 }}>
@@ -175,7 +218,11 @@ const PortfolioAnalysis = () => {
             title="Risks"
             analysisData={riskEntries}
             categoryType="RISK"
-            emptyMessage="No risk analysis available at this time."
+            emptyMessage={
+              viewMode === 'portfolio' && riskEntries.length === 0
+                ? PORTFOLIO_ANALYSIS_EMPTY_MESSAGE
+                : MARKET_RISK_EMPTY
+            }
           />
         </Grid>
       </Grid>

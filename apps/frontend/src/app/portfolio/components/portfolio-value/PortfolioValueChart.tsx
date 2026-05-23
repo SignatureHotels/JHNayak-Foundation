@@ -5,10 +5,7 @@ import { PortfolioChartDataPoint } from '../../utils/types';
 import { Box, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { usePortfolioValueChartStyles } from './PortfolioValue.styles';
-import { usePortfolioBenchmarkDrawdownValueTrend } from '../../../../api-hooks/portfolio/usePortfolioBenchmarkDrawdownValueTrend';
-// import { usePortfolioStocksEvents } from '../../../../api-hooks/portfolio/usePortfolioStocksEvents';
 import { transformTo90DaysChartData } from '../../utils/transformBenchmarkData';
-import { LoadingFallbackComponents } from '../../../../components';
 import { themeColors } from '../../../../theme/palette';
 import { formatCurrencyCompact } from '../../../../utils';
 
@@ -18,11 +15,16 @@ const BENCHMARK_COLORS = [
 ];
 
 interface PortfolioValueChartProps {
+  apiData?: any[];
   showBenchmark: boolean;
   showDrawdown: boolean;
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
 }
 
 const PortfolioValueChart = ({
+  apiData,
   showBenchmark,
   showDrawdown,
 }: PortfolioValueChartProps) => {
@@ -30,32 +32,14 @@ const PortfolioValueChart = ({
 
   // Extract style values to prevent unnecessary re-renders
   const portfolioStrokeColor = styles.portfolioStrokeColor;
-  const eventFill = styles.eventFill;
-  // const chartHeight = styles.chartHeight;
-
-  // Fetch real data from API using API types directly
-  const {
-    data: apiData,
-    isLoading: isLoadingTrend,
-    error: errorTrend,
-  } = usePortfolioBenchmarkDrawdownValueTrend(1);
-
-  /* const {
-    data: eventsData,
-    isLoading: isLoadingEvents,
-    error: errorEvents,
-  } = usePortfolioStocksEvents(1); */
-
-  const isLoading = isLoadingTrend /* || isLoadingEvents */;
-  const error = errorTrend /* || errorEvents */;
 
   // Transform API data to chart format
   const chartData = useMemo<PortfolioChartDataPoint[]>(() => {
     if (!apiData || !Array.isArray(apiData) || apiData.length === 0) {
       return [];
     }
-    return transformTo90DaysChartData(apiData, /* eventsData */ undefined);
-  }, [apiData /*, eventsData */]);
+    return transformTo90DaysChartData(apiData, undefined);
+  }, [apiData]);
 
   // Extract all unique benchmark names present in the data
   const benchmarkNames = useMemo(() => {
@@ -123,24 +107,6 @@ const PortfolioValueChart = ({
 
     // Series Data Preparation
     const portfolioSeriesData = chartData.map((d) => d.y);
-    // const drawdownSeriesData = chartData.map((d) => d.drawdown);
-
-    // Filter events
-    /* const eventPoints = chartData
-      .map((d, index) => {
-        if (d.event) {
-          return {
-            name: d.x,
-            value: d.y,
-            xAxis: index,
-            yAxis: d.y,
-            itemStyle: { color: eventFill },
-            eventsList: d.eventsList
-          };
-        }
-        return null;
-      })
-      .filter((item) => item !== null); */
 
     const series: any[] = [
       {
@@ -159,60 +125,6 @@ const PortfolioValueChart = ({
         }
       }
     ];
-
-    // Add a series for EACH benchmark
-    /* if (showBenchmark) {
-      benchmarkNames.forEach((bName) => {
-        const bData = chartData.map(d => d.benchmarks ? d.benchmarks[bName] : undefined);
-        const color = benchmarkColors[bName];
-        series.push({
-          name: bName,
-          type: 'line',
-          data: bData,
-          smooth: true,
-          showSymbol: false,
-          lineStyle: {
-            width: 2,
-            type: 'solid',
-            color: color
-          },
-          itemStyle: {
-            color: color
-          }
-        });
-      });
-    } */
-
-    if (showDrawdown) {
-      /* series.push({
-        name: 'Drawdown',
-        type: 'line',
-        data: drawdownSeriesData,
-        smooth: true,
-        showSymbol: false,
-        lineStyle: {
-          width: 1,
-          color: themeColors.red
-        },
-        itemStyle: {
-          color: themeColors.red
-        },
-        z: 0
-      }); */
-    }
-
-    // Add Events Scatter
-    /* series.push({
-      name: 'Events',
-      type: 'scatter',
-      data: eventPoints.map(ep => ({
-        value: [ep.xAxis, ep.value], // Use Index as X
-        eventsList: ep.eventsList,
-        itemStyle: ep.itemStyle
-      })),
-      symbolSize: 12,
-      z: 10
-    }); */
 
     return {
       backgroundColor: 'transparent',
@@ -246,27 +158,17 @@ const PortfolioValueChart = ({
             result += `<div style="font-weight:bold;margin-bottom:5px;">${date}</div>`;
 
             params.forEach((param: any) => {
-              if (param.seriesName === 'Events') {
-                const data = param.data;
-                if (data && data.eventsList && data.eventsList.length > 0) {
-                  result += `<div style="margin-top:5px;border-top:1px solid #444;padding-top:2px;color:${eventFill}">Events:</div>`;
-                  data.eventsList.forEach((evt: any) => {
-                    result += `<div style="font-size:11px;">• ${evt.event_type} (${evt.ticker})</div>`;
-                  });
-                }
-              } else {
-                const value = param.value;
-                if (value !== undefined && value !== null) {
-                  const val = Array.isArray(value) ? value[1] : value;
-                  const formatted = formatCurrencyCompact(Number(val), 1);
-                  const color = param.color;
+              const value = param.value;
+              if (value !== undefined && value !== null) {
+                const val = Array.isArray(value) ? value[1] : value;
+                const formatted = formatCurrencyCompact(Number(val), 1);
+                const color = param.color;
 
-                  result += `<div style="display:flex;justify-content:space-between;align-items:center;min-width:150px;">
-                     <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:${color};margin-right:5px;"></span>
-                     <span>${param.seriesName}:</span>
-                     <span style="font-weight:bold;margin-left:10px;">${formatted}</span>
-                   </div>`;
-                }
+                result += `<div style="display:flex;justify-content:space-between;align-items:center;min-width:150px;">
+                    <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background-color:${color};margin-right:5px;"></span>
+                    <span>${param.seriesName}:</span>
+                    <span style="font-weight:bold;margin-left:10px;">${formatted}</span>
+                  </div>`;
               }
             });
           }
@@ -312,13 +214,8 @@ const PortfolioValueChart = ({
     };
   }, [
     chartData,
-    showBenchmark,
-    showDrawdown,
     yAxisRange,
     portfolioStrokeColor,
-    eventFill,
-    benchmarkColors,
-    benchmarkNames
   ]);
 
   const renderLegendItem = (label: string, color: string, isDot?: boolean) => (
@@ -337,38 +234,6 @@ const PortfolioValueChart = ({
       </Typography>
     </Box>
   );
-
-  if (isLoading) {
-    return (
-      <Box sx={styles.root}>
-        <LoadingFallbackComponents />
-      </Box>
-    );
-  }
-
-  if (error) {
-    return (
-      <Box sx={styles.root}>
-        <Box sx={styles.errorContainer}>
-          <Typography variant="body2" color="error">
-            Failed to load portfolio value data
-          </Typography>
-        </Box>
-      </Box>
-    );
-  }
-
-  if (!chartData || chartData.length === 0) {
-    return (
-      <Box sx={styles.root}>
-        <Box sx={styles.emptyContainer}>
-          <Typography variant="body2" color="textSecondary">
-            No data available for the last 90 days
-          </Typography>
-        </Box>
-      </Box>
-    );
-  }
 
   return (
     <Box sx={{ ...styles.root, height: 'auto', display: 'flex', flexDirection: 'column' }}>
@@ -397,9 +262,6 @@ const PortfolioValueChart = ({
           </Box>
         ))}
         {showDrawdown && renderLegendItem('Drawdown', themeColors.red)}
-        {/* <Box>
-          {renderLegendItem('Events', eventFill, true)}
-        </Box> */}
       </Box>
     </Box>
   );

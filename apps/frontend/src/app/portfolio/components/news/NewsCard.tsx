@@ -1,6 +1,6 @@
 import Icon from '@mdi/react';
 import { CardLayout } from '../../../../components/card-layout';
-import { Box, Typography, IconButton } from '@mui/material';
+import { Box, Stack, Typography, IconButton } from '@mui/material';
 import {
   mdiMinus,
   mdiTrendingDown,
@@ -12,6 +12,7 @@ import { PortfolioStocksMarketNews } from '@ef-workspace/shared-utility';
 import { formatShortDate } from '../../../../utils';
 import { useNewsCardStyles } from './News.styles';
 import { FadeWrapper } from '../../../../components/fade-wrapper';
+import { useNavigate } from 'react-router';
 
 // Helper function to map sentiment_label to trend
 const mapSentimentToTrend = (
@@ -46,34 +47,63 @@ interface NewsCardProps {
 
 const NewsCard = ({ news }: NewsCardProps) => {
   const styles = useNewsCardStyles();
+  const navigate = useNavigate();
   const trend = mapSentimentToTrend(news.sentiment_label);
   const iconPath = getIconPath(trend);
   const iconColor = getIconColor(trend);
-  const dateString = news.published_date || news.created_at || '';
+  // API: published_date = COALESCE(published_at, fetched_at); created_at is ingest-oriented fallback
+  const rawDate =
+    (news.published_date && String(news.published_date).trim()) ||
+    (news.created_at && String(news.created_at).trim()) ||
+    '';
+  const formattedDate = formatShortDate(rawDate);
 
-  const handleOpenLink = () => {
+  const handleOpenLink = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (news.url) {
       window.open(news.url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleNavigate = () => {
+    const ticker = news.canonical_ticker || news.stock_symbol;
+    if (ticker) {
+      navigate(`/stock-analysis/insights?ticker=${encodeURIComponent(ticker)}`);
     }
   };
 
   return (
     <CardLayout>
       <FadeWrapper timeout={150}>
-        <Box sx={styles.root}>
+        <Box sx={{ ...styles.root, cursor: 'pointer' }} onClick={handleNavigate}>
           <Box sx={styles.iconContainer}>
             <Icon path={iconPath} size={1} color={iconColor} />
           </Box>
           <Box sx={styles.textContainer}>
-            <Typography variant="body1" color="whiteText">
-              {news.headline || ''}
-            </Typography>
+            <Stack direction="row" sx={styles.headlineRow} alignItems="flex-start">
+              <Typography
+                variant="body1"
+                color="whiteText"
+                sx={styles.headlineText}
+              >
+                {news.headline || ''}
+              </Typography>
+              <Typography
+                variant="body2"
+                color="textSecondary"
+                sx={styles.headlineDate}
+              >
+                {formattedDate || '—'}
+              </Typography>
+            </Stack>
             <Typography
               variant="body2"
               color="whiteText"
               sx={styles.sourceText}
             >
-              {news.source || ''} - {news.stock_symbol || ''} - {formatShortDate(dateString)}
+              {[news.source, news.canonical_ticker || news.stock_symbol]
+                .filter(Boolean)
+                .join(' · ')}
             </Typography>
           </Box>
           {news.url && (

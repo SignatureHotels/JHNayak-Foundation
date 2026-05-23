@@ -3,6 +3,8 @@ import { TextField, Box, CircularProgress } from '@mui/material';
 import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { useUpdatePortfolioStockQuantity } from '../../../../api-hooks/portfolio/useUpdatePortfolioStockQuantity';
+import { useUserPortfolios } from '../../../../api-hooks/portfolio/useUserPortfolios';
+import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import { formatNumber } from '../../../../utils';
 import { useStocksGridStyles } from './StocksGrid.styles';
 
@@ -16,6 +18,13 @@ const EditableQuantityCell = (
   const inputRef = useRef<HTMLInputElement>(null);
   const styles = useStocksGridStyles();
   const updateMutation = useUpdatePortfolioStockQuantity();
+  const { data: userProfile } = useProfile();
+  const { data: portfolios = [] } = useUserPortfolios(userProfile?.user_id || 0);
+  const gridContext = params.context || params.api?.getGridOption('context');
+  const resolvedPortfolioId =
+    params.data?.portfolio_id && params.data.portfolio_id > 0
+      ? params.data.portfolio_id
+      : Number(gridContext?.activePortfolioId || 0);
 
   // Focus input when entering edit mode
   useEffect(() => {
@@ -26,7 +35,12 @@ const EditableQuantityCell = (
   }, [isEditing]);
 
   const handleDoubleClick = () => {
-    if (!params.data?.portfolio_id || !params.data?.stock_id) {
+    if (portfolios.length === 0) {
+      params.context.onNoPortfolio?.();
+      return;
+    }
+
+    if (!resolvedPortfolioId || !params.data?.stock_id) {
       return;
     }
     setIsEditing(true);
@@ -55,7 +69,7 @@ const EditableQuantityCell = (
   };
 
   const handleSave = () => {
-    if (!params.data?.portfolio_id || !params.data?.stock_id) {
+    if (!resolvedPortfolioId || !params.data?.stock_id) {
       setIsEditing(false);
       return;
     }
@@ -79,34 +93,19 @@ const EditableQuantityCell = (
     // Call the mutation using portfolio_id + stock_id as composite key
     updateMutation.mutate(
       {
-        portfolioId: params.data.portfolio_id,
+        portfolioId: resolvedPortfolioId,
         stockId: params.data.stock_id,
         updateRequest: { quantity: newQuantity },
       },
       {
         onSuccess: () => {
           setIsEditing(false);
-          // The query invalidation will automatically refresh the grid
+          queueMicrotask(() => {
+            gridContext?.refreshGrid?.();
+          });
         },
         onError: (error: unknown) => {
           console.error('Failed to update quantity:', error);
-
-          // Extract error message for better user feedback
-          let errorMessage = 'Failed to update quantity. Please try again.';
-
-          // ... error handling ...
-          if (error && typeof error === 'object') {
-            // ... existing error logic ...
-            if (
-              'response' in error &&
-              error.response &&
-              typeof error.response === 'object'
-            ) {
-              // ...
-            }
-          }
-
-          // Reset to original value on error
           setEditValue(params.value != null ? String(Number(params.value)) : '');
           setIsEditing(false);
         },

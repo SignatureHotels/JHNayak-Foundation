@@ -5,21 +5,31 @@ import {
   formatPercentageChange,
   formatNumber,
   formatShortDate,
+  calculateIntradayChange,
 } from '../../../../utils';
 import { useStockInsightsLeftCardStyles } from './StockInsights.styles';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import { useStockAlerts } from '../../../../api-hooks/insights/useStockAlerts';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 
 import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
+import {
+  PortfolioStocksDetails,
+  StocksDetails,
+} from '@ef-workspace/shared-utility';
+import {
+  shouldPollIntradayForInsights,
+  INTRADAY_LIVE_REFETCH_MS,
+  INTRADAY_LIVE_STALE_TIME_MS,
+} from '../../../portfolio/utils/equityMarketSession';
 
 interface StockInsightsLeftCardProps {
   stockId: number;
   ticker?: string;
-  stockData?: unknown;
+  stockData?: PortfolioStocksDetails | StocksDetails | null;
 }
 
 const StockInsightsLeftCard = ({
@@ -38,10 +48,32 @@ const StockInsightsLeftCard = ({
   const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
   const stockSymbol = chartMeta?.stock_ticker;
 
-  // Realtime (intraday) prices for live header
+  const [sessionClock, setSessionClock] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setSessionClock((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const pollIntraday = useMemo(() => {
+    void sessionClock;
+    return shouldPollIntradayForInsights(
+      stocksDetails?.country_name_display || stocksDetails?.country_name
+    );
+  }, [
+    sessionClock,
+    stocksDetails?.country_name_display,
+    stocksDetails?.country_name,
+  ]);
+
+  // Realtime (1m) prices — refetch often only while a relevant session is open
   const { data: realtimeBySymbol } = useRealtimePrices(
     stockSymbol ? [stockSymbol] : [],
-    !!stockSymbol
+    !!stockSymbol,
+    {
+      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
+      refetchIntervalInBackground: false,
+      staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
+    }
   );
 
   // After-market prices
@@ -67,74 +99,50 @@ const StockInsightsLeftCard = ({
   }, [alerts]);
 
   // Use API data or fallback to defaults
-  const companyName =
-    stocksDetails?.company_name || 'Sunshine Lake Pharma Co., Ltd.';
-
-  const mostRecentRealtime = useMemo(() => {
-    if (!stockSymbol) return undefined;
-    const arr = realtimeBySymbol?.[stockSymbol];
-    if (!arr || arr.length === 0) return undefined;
-
-    // Sort by date to ensure we get the true latest
-    return [...arr].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
-  }, [realtimeBySymbol, stockSymbol]);
+  const companyName = stocksDetails?.company_name || '...';
 
   const mostRecentAfterMarket = useMemo(() => {
     if (!afterMarketData || afterMarketData.length === 0) return undefined;
     // Sort by date to ensure we get the true latest
-    return [...afterMarketData].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
+    return [...afterMarketData]
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .pop();
   }, [afterMarketData]);
 
-  const latestEod = useMemo(() => {
-    if (!stockSymbol) return undefined;
-    const arr = eodBySymbol[stockSymbol];
-    if (!Array.isArray(arr) || arr.length === 0) return undefined;
-    const sorted = [...arr].sort(
-      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-    );
-    return sorted[0];
-  }, [eodBySymbol, stockSymbol]);
-
-  const livePrice = mostRecentRealtime?.close;
   const afterMarketPrice = mostRecentAfterMarket?.off_market_price;
-  const eodPrice = latestEod?.close ?? undefined;
 
-  const eodChangeValue =
-    typeof latestEod?.change === 'number' ? latestEod.change : undefined;
-  const eodChangePct =
-    typeof latestEod?.changePercent === 'number'
-      ? latestEod.changePercent
-      : undefined;
+  // New calculation logic
+  const {
+    currentPrice: calculatedPrice,
+    priceChange: calculatedChangeValue,
+    percentChange: calculatedChangePct,
+    status: calcStatus,
+  } = useMemo(() => {
+    return calculateIntradayChange(
+      realtimeBySymbol?.[stockSymbol || ''],
+      eodBySymbol[stockSymbol || '']
+    );
+  }, [realtimeBySymbol, eodBySymbol, stockSymbol]);
 
   const fallbackPrice = stocksDetails?.last_price_local_curr || 0;
   const fallbackChangePct = stocksDetails?.day_price_change_pct || 0;
   const fallbackChangeValue = stocksDetails?.day_price_change_local_curr || 0;
 
-  // User request: Prioritize Realtime Price > AfterMarket Price > EOD Price (Historical Close) > Fallback
-  // This ensures consistency with the Chart's live view.
-  const displayPrice = livePrice ?? afterMarketPrice ?? eodPrice ?? fallbackPrice;
+  // Final display values with fallbacks
+  const displayPrice = calculatedPrice ?? afterMarketPrice ?? fallbackPrice;
 
-  // Change logic:
-  // If we have After-Market data and it's for same day as EOD (or newer), use it to calculate change relative to EOD open or previous close
-  // For simplicity and consistency with header cards in other projects:
-  // We prioritize EOD change if available, but if AfterMarket is latest, we could show AfterMarket change.
-  // However, the user screenshot shows "Feb 13 [After Market]" with price 25,350.00 and tooltip showing 25,350.00.
-  // The header KRW 25,150.00 matches the white line? No, KRW 25,150.00 is in the top header.
-  // Wait, in the screenshot, the header shows KRW 25,150.00 while the chart tooltip shows 25,350.00 [After Market].
-  // This means the header is NOT yet updated with After-Market. 
-  // User wants it to match.
+  const displayChangeValue =
+    calcStatus === 'ok' ? calculatedChangeValue : fallbackChangeValue;
 
-  const displayChangeValue = (afterMarketPrice !== undefined && eodPrice !== undefined)
-    ? (afterMarketPrice - eodPrice) + (eodChangeValue ?? 0) // Accumulate aftermarket change on top of EOD change for the day
-    : (eodChangeValue !== undefined && (eodChangeValue !== 0 || fallbackChangeValue === 0))
-      ? eodChangeValue
-      : fallbackChangeValue;
+  const displayChangePct =
+    calcStatus === 'ok' ? calculatedChangePct : fallbackChangePct;
 
-  const displayChangePct = (afterMarketPrice !== undefined && eodPrice !== undefined && eodPrice !== 0)
-    ? ((afterMarketPrice - eodPrice + (eodChangeValue ?? 0)) / (eodPrice - (eodChangeValue ?? 0))) * 100
-    : (eodChangePct !== undefined && (eodChangePct !== 0 || fallbackChangePct === 0))
-      ? eodChangePct
-      : fallbackChangePct;
+  // Color logic for price change: Green for positive, Red for negative, White for neutral
+  const getChangeColor = (value: number) => {
+    if (value > 0) return '#4CAF50'; // Green
+    if (value < 0) return '#FF5252'; // Red
+    return '#FFFFFF'; // Neutral (White)
+  };
 
   const localCurrency =
     stocksDetails?.local_currency || chartMeta?.local_currency || 'HKD';
@@ -145,11 +153,14 @@ const StockInsightsLeftCard = ({
   const alertDate =
     mostRecentAlert?.alert_date || mostRecentAlert?.created_at || '';
 
+  const displayTicker =
+    stocksDetails?.canonical_ticker || stocksDetails?.ticker || ticker;
+
   return (
     <Box sx={styles.leftCard}>
       <Box sx={styles.headerLeft}>
         <Typography variant="h6" sx={styles.companyName}>
-          {companyName}
+          {displayTicker ? `${displayTicker} - ` : ''} {companyName}
         </Typography>
         <Typography variant="body2" sx={styles.overlayLabel}>
           {COMPONENT_LABELS.PRICE_VOLATILITY_OVERLAY}
@@ -165,7 +176,7 @@ const StockInsightsLeftCard = ({
             variant="body2"
             sx={{
               ...styles.priceChange,
-              color: displayChangeValue < 0 ? '#FF5252' : styles.priceChange.color
+              color: getChangeColor(displayChangeValue),
             }}
           >
             {displayChangeValue >= 0 ? '+' : ''}
@@ -175,7 +186,7 @@ const StockInsightsLeftCard = ({
             variant="body2"
             sx={{
               ...styles.priceChange,
-              color: displayChangePct < 0 ? '#FF5252' : styles.priceChange.color
+              color: getChangeColor(displayChangePct),
             }}
           >
             {formatPercentageChange(displayChangePct)}

@@ -7,6 +7,8 @@ import type {
     EarningsProjectionResponse,
     CashFlowProjectionRequest,
     CashFlowProjectionResponse,
+    ProjectionTableRequest,
+    ProjectionTableResponse,
 } from '@ef-workspace/shared-utility';
 
 @Injectable()
@@ -15,21 +17,28 @@ export class ValuationService {
     private marketCapCache = new Map<string, { value: number; timestamp: number }>();
 
     constructor(private readonly httpService: HttpService) {
-        this.baseUrl = process.env.FMP_BASE_URL || '';
+        this.baseUrl = process.env.VALUATION_PAGE_URL || '';
+        
+        if (!this.baseUrl) {
+            console.warn('VALUATION_PAGE_URL is not defined in the environment variables');
+        }
     }
 
     async getEarningsProjection(
         data: EarningsProjectionRequest
     ): Promise<EarningsProjectionResponse> {
         try {
+            // New Lambda expects /api/ path
+            const path = this.baseUrl.includes('lambda-url') ? '/api/earnings-projection' : '/valuation/earnings-projection';
+            
             const [projectionResponse, marketCap] = await Promise.all([
                 firstValueFrom(
-                    this.httpService.post(`${this.baseUrl}/valuation/earnings-projection`, data)
+                    this.httpService.post(`${this.baseUrl}${path}`, data)
                 ),
                 this.fetchMarketCap(data.ticker),
             ]);
             const result = projectionResponse.data;
-            if (result.metadata) {
+            if (result.metadata && !result.metadata.market_cap) {
                 result.metadata.market_cap = marketCap;
             }
             return result;
@@ -42,14 +51,17 @@ export class ValuationService {
         data: CashFlowProjectionRequest
     ): Promise<CashFlowProjectionResponse> {
         try {
+            // New Lambda expects /api/ path
+            const path = this.baseUrl.includes('lambda-url') ? '/api/cashflow-projection' : '/valuation/cashflow-projection';
+
             const [projectionResponse, marketCap] = await Promise.all([
                 firstValueFrom(
-                    this.httpService.post(`${this.baseUrl}/valuation/cashflow-projection`, data)
+                    this.httpService.post(`${this.baseUrl}${path}`, data)
                 ),
                 this.fetchMarketCap(data.ticker),
             ]);
             const result = projectionResponse.data;
-            if (result.metadata) {
+            if (result.metadata && !result.metadata.market_cap) {
                 result.metadata.market_cap = marketCap;
             }
             return result;
@@ -88,18 +100,22 @@ export class ValuationService {
         }
     }
 
-    // Placeholder for Projection Table
-    async getProjectionTable(data: any): Promise<any> {
+    async getProjectionTable(
+        data: ProjectionTableRequest
+    ): Promise<ProjectionTableResponse> {
         try {
+            // New Lambda expects /api/ path
+            const path = this.baseUrl.includes('lambda-url') ? '/api/projection-table' : '/valuation/projection-table';
+
             const [projectionResponse, marketCap] = await Promise.all([
                 firstValueFrom(
-                    this.httpService.post(`${this.baseUrl}/valuation/projection-table`, data)
+                    this.httpService.post(`${this.baseUrl}${path}`, data)
                 ),
                 this.fetchMarketCap(data.ticker),
             ]);
 
             const result = projectionResponse.data;
-            if (result.meta) {
+            if (result.meta && !result.meta.market_cap) {
                 result.meta.market_cap = marketCap;
             }
             return result;

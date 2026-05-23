@@ -13,6 +13,62 @@ export type ExtendedChatMessage = ChatMessage & {
     isCustomLoading?: boolean;
     relatedComments?: any[];
     csvDownloadLink?: string;
+    steps?: string[];
+};
+
+const HISTORY_REFETCH_RETRY_DELAYS_MS = [1000, 2500, 5000, 9000];
+
+// Helper to detect if a chunk is a 'thinking step' vs actual content
+const isProbablyAStep = (token: string) => {
+    if (!token) return false;
+    const stepIcons = ['🚀', '✅', '🔍', '📝', '📊', '📉', '📈', '📋', '📂', '📡', '🎯', '🌐', '🔧', '💾', '🗓️', '🛠️', '⚙️', '🔗'];
+    const stepKeywords = [
+        'Analyzing', 'Understanding', 'Searching', 'Found', 'Starting', 'Question scope',
+        'Determining the best way', 'Identifying relevant information', 'Retrieved', 'Executing database queries'
+    ];
+
+    const trimmed = token.trim();
+    return stepIcons.some(icon => trimmed.startsWith(icon)) ||
+        stepKeywords.some(kw => trimmed.includes(kw));
+};
+
+// Helper to strip thinking steps from the final answer if they leak in
+const cleanFinalAnswer = (text: string) => {
+    if (!text) return '';
+    // Regex to match lines starting with step emojis or common step phrases
+    const stepRegex = /^[🎯🌐🔧💾🗓️🛠️⚙️🔗🚀✅🔍📝📊📉📈📋📂📡].*?(\n|$)/gm;
+    const keywordRegex = /^(Analyzing|Understanding|Searching|Found|Starting|Question scope|Determining the best way|Identifying relevant information|Retrieved|Executing database queries).*?(\n|$)/gm;
+
+    return text.replace(stepRegex, '').replace(keywordRegex, '').trim();
+};
+
+// Merge streamed content safely when backend may send cumulative chunks.
+const mergeStreamingContent = (existingContent: string, incomingChunk: string) => {
+    const existing = existingContent || '';
+    const incoming = incomingChunk || '';
+
+    if (!incoming) return existing;
+    if (!existing) return incoming;
+
+    // Duplicate/no-op chunk
+    if (incoming === existing) return existing;
+
+    // Cumulative stream mode: backend sends "full text so far"
+    if (incoming.startsWith(existing)) return incoming;
+
+    // Out-of-order shorter cumulative chunk; keep richer content
+    if (existing.startsWith(incoming)) return existing;
+
+    // Delta stream mode with overlap between suffix(existing) and prefix(incoming)
+    const maxOverlap = Math.min(existing.length, incoming.length);
+    for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {
+        if (existing.endsWith(incoming.slice(0, overlap))) {
+            return existing + incoming.slice(overlap);
+        }
+    }
+
+    // Fallback to append for non-overlapping chunks
+    return existing + incoming;
 };
 
 export const useResearchCopilotChat = (
@@ -55,14 +111,15 @@ export const useResearchCopilotChat = (
                 loadingStatusText: 'Starting...',
                 isCustomLoading: true,
                 timestamp: new Date().toISOString(),
+                steps: []
             };
             setMessages((prev) => [...prev, assistantMsg]);
 
             let finalData: any = {};
+            let streamedSessionId: string | undefined;
 
             // Get base URL from apiClient or env
             const baseURL = apiClient.defaults.baseURL || '/api/v1';
-            const token = localStorage.getItem('token');
 
             // Ensure session ID exists (or generate one for the first request)
             const activeSessionId = sessionId || uuidv4();
@@ -82,26 +139,48 @@ export const useResearchCopilotChat = (
                     ...(mode === 'stock' ? { stock_id: stockId } : {})
                 },
                 (event: any) => { // Using 'event' instead of 'chunk' to match backend semantics
+                    const eventSessionId =
+                        event?.session_id ||
+                        event?.data?.session_id ||
+                        event?.payload?.session_id;
+                    if (eventSessionId) {
+                        streamedSessionId = String(eventSessionId);
+                        finalData.session_id = String(eventSessionId);
+                    }
 
                     // 1. Handle Status Updates (step_complete, etc.)
                     const statusText =
-                        event.answer || // Sometimes partial answer is key status
-                        event.data?.answer ||
-                        event.payload?.answer ||
                         event.message || // Often used for status like "Searching..."
                         event.data?.message ||
                         event.payload?.message ||
-                        (event.event_type === 'step_complete' ? event.step : undefined);
+                        (event.event_type === 'step_complete' ? event.step : undefined) ||
+                        event.answer; // Sometimes steps come as 'answer' field
+
+                    const isStepChunk =
+                        event.event_type === 'step_complete' ||
+                        event.data_type === 'intermediate_data' ||
+                        event.event_type === 'start' ||
+                        isProbablyAStep(statusText);
 
                     if (statusText && event.event_type !== 'final' && event.data_type !== 'answer_creation_complete') {
                         setMessages((prev) =>
                             prev.map((msg) => {
                                 if (msg.id === assistantId) {
-                                    return {
+                                    const updatedMsg = {
                                         ...msg,
-                                        loadingStatusText: typeof statusText === 'string' ? statusText : 'Processing...',
+                                        loadingStatusText: typeof statusText === 'string' ? statusText : msg.loadingStatusText,
                                         isCustomLoading: true
                                     };
+
+                                    // If it's a step, add to internal steps list
+                                    if (isStepChunk && typeof statusText === 'string') {
+                                        const currentSteps = msg.steps || [];
+                                        if (!currentSteps.includes(statusText)) {
+                                            updatedMsg.steps = [...currentSteps, statusText];
+                                        }
+                                    }
+
+                                    return updatedMsg;
                                 }
                                 return msg;
                             })
@@ -116,14 +195,15 @@ export const useResearchCopilotChat = (
                         event.type === 'final'
                     ) {
                         const finalPayload = event.data || event.payload || event;
-                        const finalAnswer = finalPayload.final_answer || finalPayload.answer || '';
+                        const finalSessionId = finalPayload?.session_id || streamedSessionId;
+                        const finalAnswer = finalPayload.final_answer || finalPayload.answer;
 
                         setMessages((prev) =>
                             prev.map((msg) => {
                                 if (msg.id === assistantId) {
                                     const updatedMsg: ExtendedChatMessage = {
                                         ...msg,
-                                        content: finalAnswer,
+                                        content: cleanFinalAnswer(finalAnswer || msg.content || 'I could not generate an answer.'),
                                         loadingStatusText: undefined, // Clear loading status
                                         isCustomLoading: false,
                                     };
@@ -144,6 +224,9 @@ export const useResearchCopilotChat = (
 
                                     // Update finalData for onSuccess
                                     finalData = { ...finalData, ...finalPayload, answer: finalAnswer };
+                                    if (finalSessionId) {
+                                        finalData.session_id = String(finalSessionId);
+                                    }
 
                                     return updatedMsg;
                                 }
@@ -152,18 +235,34 @@ export const useResearchCopilotChat = (
                         );
                     }
 
-                    // 3. Fallback: If we get just an answer chunk (token streaming) without event structure
-                    // This covers the case where the stream might just be tokens
-                    if (event.answer && !event.event_type && !event.data_type) {
+                    // 3. Main Content Appender:
+                    // Only append to content if it's NOT a step and NOT a final event
+                    if (event.answer && !isStepChunk && event.event_type !== 'final' && event.data_type !== 'answer_creation_complete') {
+                        const chunkContent = event.answer;
+                        const cleanedChunk = cleanFinalAnswer(chunkContent);
+
+                        // If the chunk contained a step that was stripped, handle the leftover
+                        if (!cleanedChunk && chunkContent.trim()) {
+                            // If it was purely a step, add it to steps
+                            setMessages((prev) => prev.map(msg => {
+                                if (msg.id === assistantId) {
+                                    const currentSteps = msg.steps || [];
+                                    if (!currentSteps.includes(chunkContent.trim())) {
+                                        return { ...msg, steps: [...currentSteps, chunkContent.trim()] };
+                                    }
+                                }
+                                return msg;
+                            }));
+                            return;
+                        }
+
                         setMessages((prev) =>
                             prev.map((msg) => {
                                 if (msg.id === assistantId) {
                                     return {
                                         ...msg,
-                                        content: msg.content + event.answer,
-                                        // If we are getting content, we might want to clear custom loading or keep it until done
-                                        // For now, let's assume if we get content, we show it, but maybe keep spinner if no final signal?
-                                        // Actually, if we get text, usually we show text.
+                                        content: mergeStreamingContent(String(msg.content || ''), cleanedChunk),
+                                        // As soon as we get REAL content, stop blocking the main view
                                         isCustomLoading: false,
                                         loadingStatusText: undefined
                                     };
@@ -173,10 +272,8 @@ export const useResearchCopilotChat = (
                         );
                     }
 
-                    // Capture session ID if present in any chunk
-                    if (event.session_id) finalData.session_id = event.session_id;
-                },
-                token
+                    // session_id capture handled above (top-level, data, payload)
+                }
             );
 
             return finalData; // Return accumulated data for onSuccess
@@ -194,15 +291,19 @@ export const useResearchCopilotChat = (
                 return m;
             }));
 
-            // If backend returns a session ID (accumulated from stream), store it
-            if (data.session_id && !sessionId) {
+            // Sync session ID
+            if (data.session_id && data.session_id !== sessionId) {
                 setSessionId(data.session_id);
             }
-            // Refetch history to update sidebar with a slight delay for DB persistence
+
+            // Trigger history refetch after stream completion
             if (refetchHistory) {
-                setTimeout(() => {
-                    refetchHistory();
-                }, 1500);
+                refetchHistory(); // First one immediate
+                HISTORY_REFETCH_RETRY_DELAYS_MS.forEach((delayMs) => {
+                    setTimeout(() => {
+                        refetchHistory(); // Retry for delayed heading/metadata persistence
+                    }, delayMs);
+                });
             }
         },
         onError: (error) => {

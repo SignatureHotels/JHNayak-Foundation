@@ -5,7 +5,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Button
+  Button,
 } from '@mui/material';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
@@ -16,6 +16,7 @@ import FilterSection from '../filter-section/FilterSection';
 import ChartModal from './ChartModal';
 import { useSentimentScoreStyles } from './SentimentScore.styles';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
+import type { SessionSentimentOverlay } from './hooks/useSentimentChartData';
 
 interface ChatRoomFilterState {
   countries: string[];
@@ -37,7 +38,11 @@ interface SentimentScoreProps {
   reactionFilter?: string;
   onReactionChange?: (filter: string) => void;
   customDateRange?: { start: Date | null; end: Date | null };
-  onCustomDateChange?: (range: { start: Date | null; end: Date | null }) => void;
+  onCustomDateChange?: (range: {
+    start: Date | null;
+    end: Date | null;
+  }) => void;
+  ticker?: string;
 }
 
 const SentimentScore = ({
@@ -54,24 +59,23 @@ const SentimentScore = ({
   onReactionChange,
   customDateRange,
   onCustomDateChange,
+  ticker = '',
 }: SentimentScoreProps) => {
   const styles = useSentimentScoreStyles();
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isDateModalOpen, setDateModalOpen] = useState(false);
-  const [localDateRange, setLocalDateRange] = useState<{ start: Date | null; end: Date | null }>({
+  const [sessionSentimentOverlay, setSessionSentimentOverlay] =
+    useState<SessionSentimentOverlay>(['overall']);
+  const [localDateRange, setLocalDateRange] = useState<{
+    start: Date | null;
+    end: Date | null;
+  }>({
     start: customDateRange?.start || null,
-    end: customDateRange?.end || null
+    end: customDateRange?.end || null,
   });
 
-  const { data: rsiData } = useTechnicalIndicatorRSI(
-    ticker,
-    '1min',
-    14,
-    true
-  );
+  const { data: rsiData } = useTechnicalIndicatorRSI(ticker, '1min', 14, true);
 
   useEffect(() => {
     if (customDateRange) {
@@ -99,12 +103,14 @@ const SentimentScore = ({
     <Box sx={styles.container}>
       <CardLayout variant="black" sx={styles.cardLayout}>
         <FilterSection
-          onTimeChange={onTimeChange || (() => { })} // Handle optional
-          onReactionChange={onReactionChange || (() => { })}
+          onTimeChange={onTimeChange || (() => {})} // Handle optional
+          onReactionChange={onReactionChange || (() => {})}
           onFullscreenClick={() => setIsModalOpen(true)}
           initialTimeFilter={timeFilter}
           initialReactionFilter={reactionFilter}
           rsiValue={latestRSI}
+          sessionSentimentOverlay={sessionSentimentOverlay}
+          onSessionSentimentOverlayChange={setSessionSentimentOverlay}
           customDateRange={customDateRange}
           onDateClick={() => {
             setLocalDateRange(customDateRange || { start: null, end: null });
@@ -118,6 +124,7 @@ const SentimentScore = ({
             ticker={ticker}
             timeFilter={timeFilter}
             reactionFilter={reactionFilter}
+            sessionSentimentOverlay={sessionSentimentOverlay}
             onBarLikeClick={onBarLikeClick}
             onBarDislikeClick={onBarDislikeClick}
             onBarAllClick={onBarAllClick}
@@ -136,10 +143,12 @@ const SentimentScore = ({
         timeFilter={timeFilter}
         reactionFilter={reactionFilter}
         customDateRange={customDateRange}
-        onTimeChange={onTimeChange || (() => { })}
-        onReactionChange={onReactionChange || (() => { })}
+        onTimeChange={onTimeChange || (() => {})}
+        onReactionChange={onReactionChange || (() => {})}
         activeFilters={activeFilters}
         rsiValue={latestRSI}
+        sessionSentimentOverlay={sessionSentimentOverlay}
+        onSessionSentimentOverlayChange={setSessionSentimentOverlay}
       />
       <Dialog
         open={isDateModalOpen}
@@ -149,10 +158,17 @@ const SentimentScore = ({
             backgroundColor: 'transparent',
             boxShadow: 'none',
             backgroundImage: 'none',
-          }
+          },
         }}
       >
-        <CardLayout variant="black" sx={{ width: '400px', p: 3, border: '1px solid rgba(255,255,255,0.1)' }}>
+        <CardLayout
+          variant="black"
+          sx={{
+            width: '400px',
+            p: 3,
+            border: '1px solid rgba(255,255,255,0.1)',
+          }}
+        >
           <DialogTitle sx={{ color: '#fff', p: 0, mb: 3 }}>
             Select date range
           </DialogTitle>
@@ -170,7 +186,9 @@ const SentimentScore = ({
                       width: '100%',
                       '& .MuiInputBase-root': { color: '#fff' },
                       '& .MuiInputLabel-root': { color: '#888' },
-                      '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.2)' },
+                      '& .MuiOutlinedInput-notchedOutline': {
+                        borderColor: 'rgba(255,255,255,0.2)',
+                      },
                     },
                     InputLabelProps: { shrink: true },
                   },
@@ -188,7 +206,9 @@ const SentimentScore = ({
                       width: '100%',
                       '& .MuiInputBase-root': { color: '#fff' },
                       '& .MuiInputLabel-root': { color: '#888' },
-                      '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.2)' },
+                      '& .MuiOutlinedInput-notchedOutline': {
+                        borderColor: 'rgba(255,255,255,0.2)',
+                      },
                     },
                     InputLabelProps: { shrink: true },
                   },
@@ -197,7 +217,11 @@ const SentimentScore = ({
             </LocalizationProvider>
           </DialogContent>
           <DialogActions sx={{ p: 0 }}>
-            <Button onClick={handleDateClear} color="inherit" sx={{ color: '#888' }}>
+            <Button
+              onClick={handleDateClear}
+              color="inherit"
+              sx={{ color: '#888' }}
+            >
               Clear
             </Button>
             <Button
@@ -208,7 +232,10 @@ const SentimentScore = ({
                 bgcolor: '#fff',
                 color: '#000',
                 '&:hover': { bgcolor: '#ddd' },
-                '&.Mui-disabled': { bgcolor: 'rgba(255,255,255,0.1)', color: '#666' }
+                '&.Mui-disabled': {
+                  bgcolor: 'rgba(255,255,255,0.1)',
+                  color: '#666',
+                },
               }}
             >
               Apply

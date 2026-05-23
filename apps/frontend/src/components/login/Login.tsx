@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box,
   Typography,
@@ -61,6 +61,26 @@ const Login = () => {
 
   const [signupStep, setSignupStep] = useState(1); // 1: Details, 2: OTP & Password
 
+  /** Open Forgot password after settings logout (`/login?forgot=1` + optional sessionStorage email). */
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('forgot') !== '1') return;
+    setMode('forgot');
+    setErrorMsg(null);
+    try {
+      const hinted = sessionStorage.getItem('ef_prefill_login_email');
+      if (hinted) {
+        setEmail(hinted);
+        sessionStorage.removeItem('ef_prefill_login_email');
+      }
+    } catch {
+      // private mode / storage blocked
+    }
+    if (location.search) {
+      navigate('/login', { replace: true });
+    }
+  }, [location.search, location.pathname, navigate]);
+
   const handleSignIn = () => {
     setErrorMsg(null);
     if (!email || !password) {
@@ -71,8 +91,6 @@ const Login = () => {
       { email, password },
       {
         onSuccess: (data) => {
-          localStorage.setItem('token', data.access_token);
-          // Ideally use a context to update auth state
           const from = (location.state as LocationState | null)?.from;
           const redirectTo =
             (from?.pathname ? `${from.pathname}${from.search || ''}` : null) ??
@@ -118,7 +136,7 @@ const Login = () => {
     }
 
     signupCompleteMutation.mutate(
-      { email, otp, password, first_name: firstName, last_name: lastName },
+      { email, otp, password },
       {
         onSuccess: () => {
           alert('Account created successfully! Please sign in.');
@@ -160,11 +178,17 @@ const Login = () => {
       setErrorMsg('Please enter OTP and new password');
       return;
     }
+    if (password.length < 8) {
+      setErrorMsg('Password must be at least 8 characters');
+      return;
+    }
     resetPasswordMutation.mutate(
       { email, otp, newPassword: password },
       {
         onSuccess: () => {
           alert('Password reset successfully!');
+          setOtp('');
+          setPassword('');
           setMode('signin');
         },
         onError: (err: unknown) => {
@@ -446,7 +470,7 @@ const Login = () => {
           {mode === 'signin' && (
             <Typography sx={styles.footerText}>
               Don't have a account?
-              <Box
+              {/* <Box
                 component="span"
                 sx={styles.linkText}
                 onClick={() => {
@@ -455,7 +479,7 @@ const Login = () => {
                 }}
               >
                 Sign Up
-              </Box>
+              </Box> */}
             </Typography>
           )}
 

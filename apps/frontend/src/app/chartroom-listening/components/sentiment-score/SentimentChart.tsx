@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Box, Typography, CircularProgress, LinearProgress } from '@mui/material';
+import {
+  Box,
+  Typography,
+  CircularProgress,
+  LinearProgress,
+} from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import { themeColors } from '../../../../theme/palette';
 import { useSentimentChartStyles } from './SentimentScore.styles';
@@ -7,7 +12,10 @@ import ChartLoadingSkeleton from './ChartLoadingSkeleton';
 import ChartLegend from './ChartLegend';
 import BarModal from './BarModal';
 import CommentsBarOverlay from './CommentsBarOverlay';
-import { useSentimentChartData } from './hooks/useSentimentChartData';
+import {
+  useSentimentChartData,
+  type SessionSentimentOverlay,
+} from './hooks/useSentimentChartData';
 import { useSentimentChartOptions } from './hooks/useSentimentChartOptions';
 
 interface SentimentChartProps {
@@ -15,6 +23,7 @@ interface SentimentChartProps {
   ticker?: string;
   timeFilter: string;
   reactionFilter: string;
+  sessionSentimentOverlay?: SessionSentimentOverlay;
   legendPosition?: 'bottom' | 'top-right' | 'none';
   onBarLikeClick?: (timestamp: string) => void;
   onBarDislikeClick?: (timestamp: string) => void;
@@ -35,6 +44,7 @@ const SentimentChart = ({
   ticker,
   timeFilter,
   reactionFilter,
+  sessionSentimentOverlay = ['overall'],
   legendPosition = 'bottom',
   onBarLikeClick,
   onBarDislikeClick,
@@ -56,14 +66,22 @@ const SentimentChart = ({
       setIsAnimating(false);
     }, 1200);
     return () => clearTimeout(timer);
-  }, [timeFilter, reactionFilter, stockId, customDateRange]);
+  }, [
+    timeFilter,
+    reactionFilter,
+    stockId,
+    customDateRange,
+    sessionSentimentOverlay,
+  ]);
 
   // Use Data Hook
   const {
     transformedData,
     echartsSentimentData,
+    echartsPremarketData,
+    echartsPostmarketData,
     echartsPriceData,
-    echartsEventData, // Destructure
+    echartsEventData,
     matchingTimestamps,
     sentimentRange,
     priceRange,
@@ -74,12 +92,13 @@ const SentimentChart = ({
     endDate,
     sentimentDataPoints,
     formatTimeLabel,
-    currencyCode
+    currencyCode,
   } = useSentimentChartData({
     stockId,
     ticker,
     timeFilter,
     reactionFilter,
+    sessionSentimentOverlay,
     activeFilters,
     customDateRange,
   });
@@ -88,7 +107,10 @@ const SentimentChart = ({
   const { chartOptions } = useSentimentChartOptions({
     transformedData,
     echartsSentimentData,
+    echartsPremarketData,
+    echartsPostmarketData,
     echartsPriceData,
+    sessionSentimentOverlay,
     echartsEventData, // Pass to options
     matchingTimestamps,
     sentimentRange,
@@ -100,7 +122,7 @@ const SentimentChart = ({
     barFilterDate,
     barFilterType,
     formatTimeLabel,
-    currencyCode // Pass currency code
+    currencyCode, // Pass currency code
   });
 
   const chartRef = useRef<ReactECharts>(null);
@@ -114,34 +136,27 @@ const SentimentChart = ({
         window.open(data.source, '_blank', 'noopener,noreferrer');
       } else if (data && data.events && data.events.length > 0) {
         const firstSource = data.events[0].source;
-        if (firstSource) window.open(firstSource, '_blank', 'noopener,noreferrer');
+        if (firstSource)
+          window.open(firstSource, '_blank', 'noopener,noreferrer');
       }
     }
   };
 
-  // Bar Data Calculation for Overlay (kept here as it's UI specific helper, but could be moved too)
+  // Bar Data Calculation for Overlay (Uniform Bars)
   const echartsBarData = useMemo(() => {
     if (sentimentDataPoints.length === 0) return [];
+
     const bars: Array<[number, number, number]> = [];
     const rangeHeight = sentimentRange.max - sentimentRange.min;
+
+    // Fixed height: 15% of chart range
     const fixedBarHeight = rangeHeight * 0.15;
 
     for (let i = 0; i < sentimentDataPoints.length; i++) {
       const current = sentimentDataPoints[i];
-      // Ensure sentimentScore is treated as number, though type is number | null
-      if (current.sentimentScore === null || current.sentimentScore === undefined) continue;
 
-      let shouldShowBar = false;
-      if (i === 0) {
-        shouldShowBar = true;
-      } else {
-        const previous = sentimentDataPoints[i - 1];
-        if (previous.sentimentScore !== null && previous.sentimentScore !== undefined && previous.sentimentScore !== current.sentimentScore) {
-          shouldShowBar = true;
-        }
-      }
-
-      if (shouldShowBar) {
+      // logic: Show bar if there are ANY comments (resolves Apr 4 missing bar issue)
+      if (current.commentCount > 0) {
         const base = sentimentRange.min;
         const top = base + fixedBarHeight;
         bars.push([current.timeValue, base, top]);
@@ -157,20 +172,24 @@ const SentimentChart = ({
   if (isLoading) {
     return (
       <Box sx={styles.container}>
-        <Box sx={{
-          ...styles.chartContainer,
-          justifyContent: 'center', // Center content
-          minHeight: '400px', // Match chart minHeight
-        }}>
-          <Box sx={{
-            display: 'flex',
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 2,
-            width: '100%',
-            height: '100%'
-          }}>
+        <Box
+          sx={{
+            ...styles.chartContainer,
+            justifyContent: 'center', // Center content
+            minHeight: '400px', // Match chart minHeight
+          }}
+        >
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 2,
+              width: '100%',
+              height: '100%',
+            }}
+          >
             <CircularProgress size={24} sx={{ color: themeColors.white }} />
             <Typography variant="body2" sx={styles.loadingText}>
               Loading chart data...
@@ -197,7 +216,9 @@ const SentimentChart = ({
     <Box sx={styles.container}>
       <Box sx={styles.getChartContainerAnimated(isAnimating)}>
         {isFetching && !isLoading && (
-          <LinearProgress sx={{ width: '100%', position: 'absolute', top: 0, zIndex: 1 }} />
+          <LinearProgress
+            sx={{ width: '100%', position: 'absolute', top: 0, zIndex: 1 }}
+          />
         )}
         <style>{`${styles.chartStyles}`}</style>
         <Box sx={{ position: 'relative', width: '100%', height: '100%' }}>
@@ -209,14 +230,15 @@ const SentimentChart = ({
             notMerge={true}
             lazyUpdate={false}
             onEvents={{
-              click: onChartClick
+              click: onChartClick,
             }}
           />
           <CommentsBarOverlay
             barData={echartsBarData}
             timeLabels={transformedData.map((d) => d.time)}
             chartRef={chartRef}
-            onBarClick={(time: string) => { // Overlay might return string label or some ID? 
+            onBarClick={(time: string) => {
+              // Overlay might return string label or some ID?
               // Wait, previous overlay logic used transformedData.map(d => d.time) which are STRINGS.
               // But barData now uses NUMERIC timestamps (timeValue).
               // CommentsBarOverlay likely expects matching types.
@@ -242,7 +264,10 @@ const SentimentChart = ({
 
               setSelectedBarTime(time);
               // Find index
-              const idx = sentimentDataPoints.findIndex((d) => d.time === time || d.timeValue.toString() === time.toString());
+              const idx = sentimentDataPoints.findIndex(
+                (d) =>
+                  d.time === time || d.timeValue.toString() === time.toString()
+              );
               if (idx >= 0) {
                 setSelectedBarIndex(idx);
               }
@@ -251,7 +276,14 @@ const SentimentChart = ({
         </Box>
       </Box>
 
-      <ChartLegend isAnimating={isAnimating} legendPosition={legendPosition} />
+      <ChartLegend
+        isAnimating={isAnimating}
+        legendPosition={legendPosition}
+        sessionSentimentOverlay={sessionSentimentOverlay}
+        showSessionSentimentLegend={
+          echartsPremarketData.length > 0 || echartsPostmarketData.length > 0
+        }
+      />
 
       {selectedBarIndex !== null &&
         selectedBarTime &&

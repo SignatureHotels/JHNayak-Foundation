@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
-import { usePortfolioStocksDetails } from '../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useGlobalWatchlist } from '../api-hooks/portfolio/useGlobalWatchlist';
+import { useProfile } from '../api-hooks/auth/useAuth';
 import { useStocksDetails } from '../api-hooks/insights/useStocksDetails';
 import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 
@@ -14,11 +15,12 @@ import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-util
  * const { ticker, stockId, stockData, isLoading } = useStockFromTicker();
  */
 export const useStockFromTicker = (defaultStockId = 1) => {
+  const { data: profile } = useProfile();
   const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
+  const ticker = (searchParams.get('ticker') || '').trim();
 
-  // Fetch portfolio stocks to get default stock or lookup if necessary
-  const { data: portfolioStocks, isLoading: isLoadingPortfolio } = usePortfolioStocksDetails(1);
+  // Fetch user global watchlist to get default stock or lookup if necessary
+  const { data: portfolioStocks, isLoading: isLoadingPortfolio } = useGlobalWatchlist(profile?.user_id || 0);
 
   // Fetch specific stock details if ticker is provided (handles stocks outside portfolio)
   const { data: stockDetails, isLoading: isLoadingDetails } = useStocksDetails(ticker, !!ticker);
@@ -28,7 +30,7 @@ export const useStockFromTicker = (defaultStockId = 1) => {
     stockId: number;
     stockData: PortfolioStocksDetails | StocksDetails | null;
   }>(() => {
-    // 1. If ticker is present, use the specific stock details
+    // 1. If ticker is present, use the specific stock details (from our lookup API)
     if (ticker) {
       if (stockDetails && stockDetails.stock_id) {
         return {
@@ -36,18 +38,24 @@ export const useStockFromTicker = (defaultStockId = 1) => {
           stockData: stockDetails,
         };
       }
-      // If stockDetails is loading or failed but we have it in portfolio, we could fallback, 
-      // but stockDetails is authoritative for ID resolution by ticker.
-      // However, let's check portfolio list just in case useStocksDetails is slow but portfolio is ready
+      
+      // Fallback: search in already loaded portfolio stocks (watchlist)
       if (portfolioStocks) {
-        const match = portfolioStocks.find(s => s.ticker?.toLowerCase() === ticker.toLowerCase());
+        const match = portfolioStocks.find(s => 
+          s.canonical_ticker?.toLowerCase() === ticker.toLowerCase() ||
+          s.ticker?.toLowerCase() === ticker.toLowerCase()
+        );
         if (match) {
           return { stockId: match.stock_id ?? defaultStockId, stockData: match };
         }
       }
-      // If logic reaches here, we might be loading or invalid ticker
-      // Return default only if completely failing? No, keep it null so UI waits or shows error?
-      // For safety, default to defaultStockId if we can't find anything
+      
+      // If we are still loading, don't fallback to default ID yet to avoid "Stock ID 1" flash
+      if (isLoadingDetails || isLoadingPortfolio) {
+        return { stockId: 0, stockData: null };
+      }
+
+      // If ticker not found anywhere, default to ID 1 or passed default
       return { stockId: defaultStockId, stockData: null };
     }
 
@@ -77,10 +85,18 @@ export const useStockFromTicker = (defaultStockId = 1) => {
       stockData: firstStock ?? null,
     };
 
-  }, [ticker, portfolioStocks, stockDetails, defaultStockId]);
+  }, [
+    ticker,
+    portfolioStocks,
+    stockDetails,
+    defaultStockId,
+    isLoadingDetails,
+    isLoadingPortfolio,
+  ]);
 
   return {
     ticker,
+    providerTicker: stockData?.ticker || ticker,
     stockId,
     stockData,
     isLoading: ticker ? isLoadingDetails : isLoadingPortfolio,

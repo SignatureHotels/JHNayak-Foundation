@@ -227,8 +227,8 @@ const ChartRoomFilters = ({
 
       if (optionId === 'all') {
         if (newSet.has('all')) {
-          // If All is checked, unchecking it -> No Data
-          return new Set();
+          // Keep "All" selected to avoid an empty state.
+          return new Set(['all']);
         } else {
           // If All is unchecked, checking it -> Select ONLY All (Exclusive)
           return new Set(['all']);
@@ -246,6 +246,10 @@ const ChartRoomFilters = ({
           newSet.delete(optionId);
         } else {
           newSet.add(optionId);
+        }
+        // If user unselects the last specific option, fallback to "All".
+        if (newSet.size === 0) {
+          return new Set(['all']);
         }
         return newSet;
       }
@@ -301,7 +305,7 @@ const ChartRoomFilters = ({
 
   const handleClearFilters = () => {
     setSelectedFilters(new Set());
-    setSelectedChatRooms(new Set());
+    setSelectedChatRooms(new Set(['all']));
     setSearchTags([]);
   };
 

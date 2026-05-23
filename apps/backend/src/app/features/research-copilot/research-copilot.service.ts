@@ -151,20 +151,18 @@ export class ResearchCopilotService {
     }
 
     async getStockReportStream(stockId: number, date: string) {
-        const baseUrl = process.env.EXECUTIVE_SUMMARY_STOCK_REPORT;
+        const baseUrl = process.env.EXECUTIVE_SUMMARY_STOCK_REPORT_URL;
+        const apiKey = process.env.EXECUTIVE_SUMMARY_STOCK_REPORT_API;
 
         if (!baseUrl) {
             throw new Error(
-                'EXECUTIVE_SUMMARY_STOCK_REPORT environment variable is not defined'
+                'EXECUTIVE_SUMMARY_STOCK_REPORT_URL environment variable is not defined'
             );
         }
 
         // Remove trailing slash if any
         const cleanBaseUrl = baseUrl.replace(/\/$/, '');
-
-        // Strip /api/v1 if present to hit the root /get-report as per user feedback
-        const rootUrl = cleanBaseUrl.replace(/\/api\/v1$/, '');
-        const url = `${rootUrl}/get-report`;
+        const url = `${cleanBaseUrl}/get-report`;
 
         try {
             const response = await axios.get(url, {
@@ -173,11 +171,14 @@ export class ResearchCopilotService {
                     stock_id: stockId,
                 },
                 headers: {
-                    // Critical for ngrok: bypasses the warning page when calling via API
+                    'Authorization': `Bearer ${apiKey}`,
                     'ngrok-skip-browser-warning': 'true',
                 },
                 responseType: 'stream',
-                timeout: 60000, // 60 seconds timeout
+                timeout: 60000,
+                // Disable automatic redirects to capture X-Report-Date headers and manually handle S3 redirection
+                maxRedirects: 0,
+                validateStatus: (status) => status >= 200 && status < 400,
             });
             return response;
         } catch (error) {

@@ -823,6 +823,10 @@ export const StocksPriceDataLatestSchema = {
   },
 } as const;
 
+export type StocksPriceDataLatest = FromSchema<
+  typeof StocksPriceDataLatestSchema
+>;
+
 export const StocksFundingSourcesAnalysisSchema = {
   type: 'object',
   additionalProperties: false,

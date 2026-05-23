@@ -1,0 +1,17 @@
+{{- if .Values.certManager.certificate.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "equities-first-argus.certificateName" . }}
+  labels:
+    {{- include "equities-first-argus.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "equities-first-argus.tlsSecretName" . }}
+  issuerRef:
+    name: {{ include "equities-first-argus.issuerName" . }}
+    kind: Issuer
+  dnsNames:
+    {{- range $dnsName := required "certManager.certificate.dnsNames must contain at least one host when certManager.certificate.enabled=true" .Values.certManager.certificate.dnsNames }}
+    - {{ $dnsName | quote }}
+    {{- end }}
+{{- end }}

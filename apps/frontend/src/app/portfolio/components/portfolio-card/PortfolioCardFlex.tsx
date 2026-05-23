@@ -1,8 +1,10 @@
-import { Grid, Typography, Stack } from '@mui/material';
+import { Grid, Typography, Stack, Box, CircularProgress } from '@mui/material';
 import { PortfolioCard } from './';
 import { usePortfolioCardFlexStyles } from './PortfolioCard.styles';
 import { usePortfolioSummary } from '../../../../api-hooks/portfolio/usePortfolioSummary';
+import { useMarketSummary } from '../../../../api-hooks/portfolio/useMarketSummary';
 import { useMemo } from 'react';
+import { keepPreviousData } from '@tanstack/react-query';
 import {
   formatCurrencyCompact,
   formatPercentage,
@@ -12,27 +14,60 @@ import {
 import Icon from '@mdi/react';
 import { mdiTrendingUp, mdiTrendingDown } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
-import { PortfolioSummary } from '@ef-workspace/shared-utility';
+import { PortfolioSummary, MarketSummary } from '@ef-workspace/shared-utility';
 
-const PortfolioCardFlex = () => {
+interface PortfolioCardFlexProps {
+  viewMode: 'market' | 'portfolio';
+  portfolioId: number;
+  countryName?: string;
+  isLoading?: boolean;
+}
+
+const PortfolioCardFlex = ({
+  viewMode,
+  portfolioId,
+  countryName,
+  isLoading: propLoading,
+}: PortfolioCardFlexProps) => {
   const styles = usePortfolioCardFlexStyles();
+
   const {
     data: portfolioSummaryData,
-    isLoading,
-    error,
-  } = usePortfolioSummary(1);
+    isPending: isPortfolioPending,
+    error: portfolioError,
+  } = usePortfolioSummary(portfolioId, {
+    enabled: viewMode === 'portfolio' && portfolioId > 0,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+  const {
+    data: marketSummaryData,
+    isPending: isMarketPending,
+    error: marketError,
+  } = useMarketSummary(countryName || '', {
+    enabled: viewMode === 'market',
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+
+  // Full-size spinner: first load with no data, or list-level prop wait (not when showing placeholder)
+  const isLoading =
+    propLoading ||
+    (viewMode === 'portfolio'
+      ? isPortfolioPending && !portfolioSummaryData
+      : isMarketPending && !marketSummaryData);
+  const error = viewMode === 'portfolio' ? portfolioError : marketError;
+  const activeData =
+    viewMode === 'portfolio' ? portfolioSummaryData : marketSummaryData;
 
   // Get the first summary item using API data directly
-  const summary = useMemo<PortfolioSummary | null>(() => {
-    if (
-      !portfolioSummaryData ||
-      !Array.isArray(portfolioSummaryData) ||
-      portfolioSummaryData.length === 0
-    ) {
+  const summary = useMemo<PortfolioSummary | MarketSummary | null>(() => {
+    if (!activeData || !Array.isArray(activeData) || activeData.length === 0) {
       return null;
     }
-    return portfolioSummaryData[0];
-  }, [portfolioSummaryData]);
+    return activeData[0];
+  }, [activeData]);
 
   // Format values
   const portfolioValue = formatCurrencyCompact(summary?.total_value_usd, 1);
@@ -97,22 +132,17 @@ const PortfolioCardFlex = () => {
   // Show loading state
   if (isLoading) {
     return (
-      <Grid container spacing={2} sx={styles.gridContainer}>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <Grid
-            key={i}
-            size={{
-              xs: 12,
-              sm: 6,
-              md: 4,
-              lg: i <= 3 ? 2 : 3,
-              xl: i <= 3 ? 2 : 3,
-            }}
-          >
-            <PortfolioCard title="..." content="Loading..." />
-          </Grid>
-        ))}
-      </Grid>
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          width: '100%',
+          minHeight: '150px',
+        }}
+      >
+        <CircularProgress sx={{ color: themeColors.lightBlue }} />
+      </Box>
     );
   }
 

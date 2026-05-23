@@ -9,8 +9,43 @@ import { useMemo, useRef, useEffect } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
-const News = () => {
+import { useUserNews } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+import { FilterOptions } from '../../utils/types';
+
+/** News from `/portfolio/news` or `/portfolio/user-news`: causality rows are restricted server-side to `entity_type=stock` + `relation_type=primary_stock` (see `PortfolioService.causalityPrimaryStockNewsRowFilters`). */
+
+interface NewsProps {
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
+  stockFilters?: FilterOptions;
+}
+
+const News = ({
+  viewMode = 'market',
+  portfolioId = 0,
+  activeCountry,
+  stockFilters,
+}: NewsProps) => {
   const styles = useNewsStyles();
+  const isPortfolioView = viewMode === 'portfolio';
+
+  const portfolioNewsQuery = usePortfolioNews(
+    portfolioId,
+    10,
+    false,
+    {
+      sectors: stockFilters?.sectors,
+      sentiments: stockFilters?.sentiments,
+    }
+  );
+  const userNewsQuery = useUserNews(activeCountry, 10, false, {
+    enabled: !isPortfolioView,
+  }, {
+    sectors: stockFilters?.sectors,
+    sentiments: stockFilters?.sentiments,
+  });
+
   const {
     data,
     isLoading,
@@ -18,7 +53,8 @@ const News = () => {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = usePortfolioNews(1, 100);
+    ref,
+  } = isPortfolioView ? portfolioNewsQuery : userNewsQuery;
 
   // Flatten the pages
   const allNews = useMemo(() => {
@@ -26,6 +62,7 @@ const News = () => {
   }, [data]);
 
   const parentRef = useRef<HTMLDivElement>(null);
+  const autoFetchGuardRef = useRef<number>(-1);
 
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? allNews.length + 1 : allNews.length,
@@ -33,9 +70,16 @@ const News = () => {
     estimateSize: () => 150, // Estimate card height
     overscan: 5,
   });
+  const virtualItems = rowVirtualizer.getVirtualItems();
 
   useEffect(() => {
-    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
+    const scrollEl = parentRef.current;
+    if (!scrollEl) return;
+    const nearBottom =
+      scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 120;
+    if (!nearBottom) return;
+
+    const [lastItem] = [...virtualItems].reverse();
     if (!lastItem) return;
 
     if (
@@ -43,6 +87,8 @@ const News = () => {
       hasNextPage &&
       !isFetchingNextPage
     ) {
+      if (autoFetchGuardRef.current === allNews.length) return;
+      autoFetchGuardRef.current = allNews.length;
       fetchNextPage();
     }
   }, [
@@ -50,12 +96,12 @@ const News = () => {
     fetchNextPage,
     allNews.length,
     isFetchingNextPage,
-    rowVirtualizer.getVirtualItems(),
+    virtualItems,
   ]);
 
   if (isLoading) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
@@ -71,7 +117,7 @@ const News = () => {
 
   if (error) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
@@ -80,8 +126,30 @@ const News = () => {
             </Typography>
           </Stack>
           <Box sx={styles.errorContainer}>
-            <Typography variant="body2" color="error">
-              Failed to load news
+            <Typography variant="body2" color="textSecondary">
+              Unable to load news
+            </Typography>
+          </Box>
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  if (!isLoading && allNews.length === 0) {
+    return (
+      <CardLayout ref={ref} height="100%">
+        <Box sx={styles.container}>
+          <Stack direction="row" sx={styles.headerStack}>
+            <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
+            <Typography variant="h3" color="whiteText">
+              News
+            </Typography>
+          </Stack>
+          <Box sx={styles.errorContainer}>
+            <Typography variant="body2" color="textSecondary">
+              {isPortfolioView
+                ? 'No news for the stocks in this portfolio (based on your assigned markets).'
+                : 'No news data present'}
             </Typography>
           </Box>
         </Box>
@@ -90,7 +158,7 @@ const News = () => {
   }
 
   return (
-    <CardLayout height="100%">
+    <CardLayout ref={ref} height="100%">
       <Box sx={styles.container}>
         <Stack direction="row" sx={styles.headerStack}>
           <Icon path={mdiNewspaper} size={1} color={styles.iconColor} />
@@ -132,7 +200,7 @@ const News = () => {
                   }}
                 >
                   {isLoaderRow ? (
-                    hasNextPage ? (
+                    hasNextPage && isFetchingNextPage ? (
                       <Box sx={{ p: 2, textAlign: 'center' }}>
                         <Typography color="textSecondary">
                           Loading more...

@@ -16,6 +16,8 @@ import {
   PaginatedResponse,
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
+  StocksMarketAlerts,
+  StockCausalityNewsFeed,
 } from '@ef-workspace/shared-utility';
 
 export const getStocksIndicators = async (
@@ -126,6 +128,34 @@ export const getStocksEvents = async (
 ): Promise<StocksEvents[]> => {
   const response = await apiClient.get<StocksEvents[]>(
     `/insights/stocks-events/${stockId}`
+  );
+  return response.data;
+};
+
+/** `vw_stock_causality_news_feed` — deduped, tab filters, pagination (`tab` default `direct`). */
+export const getStockCausalityNewsFeed = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  options?: {
+    limit?: number;
+    offset?: number;
+    tab?: string;
+    startDate?: string;
+    endDate?: string;
+  }
+): Promise<PaginatedResponse<StockCausalityNewsFeed>> => {
+  const { limit, offset, tab, startDate, endDate } = options ?? {};
+  const response = await apiClient.get<PaginatedResponse<StockCausalityNewsFeed>>(
+    `/insights/stock-causality-news-feed/${stockId}`,
+    {
+      params: {
+        ...(limit != null ? { limit } : {}),
+        ...(offset != null ? { offset } : {}),
+        ...(tab != null && tab !== '' ? { tab } : {}),
+        ...(startDate != null && startDate !== '' ? { startDate } : {}),
+        ...(endDate != null && endDate !== '' ? { endDate } : {}),
+      },
+    }
   );
   return response.data;
 };
@@ -252,6 +282,42 @@ export const getStocksNews = async (
   >(`/insights/news/${stockId}`, {
     params: { limit, offset },
   });
+  return response.data;
+};
+
+export const getStocksMarketAlerts = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  limit?: number,
+  offset?: number,
+  filters?: {
+    alertType?: string;
+    startDate?: string;
+    endDate?: string;
+    excludeAlertTypes?: string[];
+  }
+): Promise<PaginatedResponse<StocksMarketAlerts>> => {
+  const params: {
+    limit?: number;
+    offset?: number;
+    alertType?: string;
+    startDate?: string;
+    endDate?: string;
+    excludeAlertTypes?: string;
+  } = { limit, offset };
+  if (filters?.alertType) params.alertType = filters.alertType;
+  if (filters?.startDate) params.startDate = filters.startDate;
+  if (filters?.endDate) params.endDate = filters.endDate;
+  if (filters?.excludeAlertTypes && filters.excludeAlertTypes.length > 0) {
+    params.excludeAlertTypes = filters.excludeAlertTypes.join(',');
+  }
+
+  const response = await apiClient.get<PaginatedResponse<StocksMarketAlerts>>(
+    `/insights/stocks-market-alerts/${stockId}`,
+    {
+      params,
+    }
+  );
   return response.data;
 };
 

@@ -1,12 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Box, Typography, Checkbox, Button } from '@mui/material';
 import Icon from '@mdi/react';
 import { useFilterStocksStyles } from './StocksGrid.styles';
 import {
   ComponentIcons,
-  FILTER_SECTORS,
   FILTER_SENTIMENTS,
-  FILTER_MARKET_CAPS,
 } from '../../utils/constants';
 import { FilterOptions } from '../../utils/types';
 import { CardLayout } from '../../../../components/card-layout';
@@ -14,9 +12,14 @@ import { CardLayout } from '../../../../components/card-layout';
 interface FilterStocksProps {
   onFilterChange?: (filters: FilterOptions) => void;
   availableSectors?: string[];
+  scopeKey?: string;
 }
 
-const FilterStocks = ({ onFilterChange, availableSectors }: FilterStocksProps) => {
+const FilterStocks = ({
+  onFilterChange,
+  availableSectors,
+  scopeKey,
+}: FilterStocksProps) => {
   const styles = useFilterStocksStyles();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -26,10 +29,23 @@ const FilterStocks = ({ onFilterChange, availableSectors }: FilterStocksProps) =
     marketCaps: [],
   });
 
-  // Use available sectors if provided, otherwise fall back to constant
-  const sectorsToDisplay = availableSectors && availableSectors.length > 0
-    ? availableSectors
-    : FILTER_SECTORS;
+  // Keep selected sectors visible even if options refresh late/empty.
+  const sectorsToDisplay = useMemo(() => {
+    const fromScope = availableSectors ?? [];
+    const merged = new Set<string>([...fromScope, ...selectedFilters.sectors]);
+    return Array.from(merged).sort((a, b) => a.localeCompare(b));
+  }, [availableSectors, selectedFilters.sectors]);
+
+  useEffect(() => {
+    if (sectorsToDisplay.length === 0) return;
+    // Drop selections that no longer exist for the active scope.
+    setSelectedFilters((prev) => {
+      const allowed = new Set(sectorsToDisplay);
+      const nextSectors = prev.sectors.filter((s) => allowed.has(s));
+      if (nextSectors.length === prev.sectors.length) return prev;
+      return { ...prev, sectors: nextSectors };
+    });
+  }, [sectorsToDisplay]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -60,9 +76,7 @@ const FilterStocks = ({ onFilterChange, availableSectors }: FilterStocksProps) =
       const newSectors = prev.sectors.includes(sector)
         ? prev.sectors.filter((s) => s !== sector)
         : [...prev.sectors, sector];
-      const newFilters = { ...prev, sectors: newSectors };
-      onFilterChange?.(newFilters);
-      return newFilters;
+      return { ...prev, sectors: newSectors };
     });
   };
 
@@ -71,20 +85,7 @@ const FilterStocks = ({ onFilterChange, availableSectors }: FilterStocksProps) =
       const newSentiments = prev.sentiments.includes(sentiment)
         ? prev.sentiments.filter((s) => s !== sentiment)
         : [...prev.sentiments, sentiment];
-      const newFilters = { ...prev, sentiments: newSentiments };
-      onFilterChange?.(newFilters);
-      return newFilters;
-    });
-  };
-
-  const handleMarketCapToggle = (marketCap: string) => {
-    setSelectedFilters((prev) => {
-      const newMarketCaps = prev.marketCaps.includes(marketCap)
-        ? prev.marketCaps.filter((m) => m !== marketCap)
-        : [...prev.marketCaps, marketCap];
-      const newFilters = { ...prev, marketCaps: newMarketCaps };
-      onFilterChange?.(newFilters);
-      return newFilters;
+      return { ...prev, sentiments: newSentiments };
     });
   };
 
@@ -95,9 +96,20 @@ const FilterStocks = ({ onFilterChange, availableSectors }: FilterStocksProps) =
       marketCaps: [],
     };
     setSelectedFilters(resetFilters);
-    onFilterChange?.(resetFilters);
     setIsOpen(false); // Close dropdown after reset
   };
+
+  useEffect(() => {
+    onFilterChange?.(selectedFilters);
+  }, [selectedFilters, onFilterChange]);
+
+  useEffect(() => {
+    setSelectedFilters({
+      sectors: [],
+      sentiments: [],
+      marketCaps: [],
+    });
+  }, [scopeKey]);
 
   return (
     <Box ref={containerRef} sx={styles.container}>
@@ -141,6 +153,11 @@ const FilterStocks = ({ onFilterChange, availableSectors }: FilterStocksProps) =
                     </Typography>
                   </Box>
                 ))}
+                {sectorsToDisplay.length === 0 && (
+                  <Typography variant="body2" sx={styles.optionLabel}>
+                    No sectors in selected scope
+                  </Typography>
+                )}
               </Box>
             </Box>
 

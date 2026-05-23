@@ -5,6 +5,7 @@ import { PortfolioStocksMarketAlerts } from '@ef-workspace/shared-utility';
 import { formatShortDate } from '../../../../utils';
 import { useAlertsCardStyles } from './Alerts.styles';
 import { FadeWrapper } from '../../../../components/fade-wrapper';
+import { useNavigate } from 'react-router';
 
 interface AlertsCardProps {
   alert: PortfolioStocksMarketAlerts;
@@ -12,14 +13,22 @@ interface AlertsCardProps {
 
 const AlertsCard = ({ alert }: AlertsCardProps) => {
   const styles = useAlertsCardStyles();
+  const navigate = useNavigate();
   const dateString = alert.alert_date || alert.created_at || '';
 
+  const handleClick = () => {
+    const ticker = alert.canonical_ticker || alert.stock_symbol;
+    if (ticker) {
+      navigate(`/stock-analysis/insights?ticker=${encodeURIComponent(ticker)}`);
+    }
+  };
+
   return (
-    <Box sx={styles.root}>
+    <Box sx={{ ...styles.root, cursor: 'pointer' }} onClick={handleClick}>
       <FadeWrapper timeout={150}>
         <Stack direction="row" sx={styles.headerStack}>
           <Typography variant="body2" color="textSecondary">
-            {alert.stock_symbol || ''}
+            {alert.canonical_ticker || alert.stock_symbol || ''}
           </Typography>
           <Typography variant="body2" color="textSecondary">
             {formatShortDate(dateString)}

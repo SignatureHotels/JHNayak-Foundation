@@ -21,9 +21,9 @@ import { FundamentalCardData } from '../../utils/types';
 const getMetricValue = (
   data:
     | Array<{
-        metric_type?: string;
-        metric_value?: number;
-      }>
+      metric_type?: string;
+      metric_value?: number;
+    }>
     | undefined,
   metricType: string
 ): number | null => {

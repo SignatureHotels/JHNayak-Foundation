@@ -1,19 +1,34 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { PortfolioStocksMarketAlerts, PaginatedResponse } from '@ef-workspace/shared-utility';
+import { PaginatedResponse, StocksMarketAlerts } from '@ef-workspace/shared-utility';
 import { insightsQueries } from '../../api/insights';
 import { useApiClient } from '../../providers/ApiClientProvider';
 import { useMemo } from 'react';
 
-export const useStockAlerts = (stockId: number, limit = 100, enabled = true) => {
+export const useStockAlerts = (
+  stockId: number,
+  limit = 100,
+  enabled = true,
+  filters?: {
+    alertType?: string;
+    startDate?: string;
+    endDate?: string;
+    excludeAlertTypes?: string[];
+  }
+) => {
   const apiClient = useApiClient();
 
-  const query = useInfiniteQuery<PaginatedResponse<PortfolioStocksMarketAlerts>>({
-    queryKey: ['insights', 'alerts', 'infinite', stockId, limit],
+  const query = useInfiniteQuery<PaginatedResponse<StocksMarketAlerts>>({
+    queryKey: ['insights', 'alerts', 'infinite', stockId, limit, filters],
     queryFn: ({ pageParam = 0 }) => {
       if (!apiClient) {
         throw new Error('API client cannot be empty');
       }
-      return insightsQueries.stocksAlerts(stockId, limit, pageParam as number).queryFn(apiClient);
+      return insightsQueries.stocksMarketAlerts(
+        stockId,
+        limit,
+        pageParam as number,
+        filters
+      ).queryFn(apiClient);
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage) => {
@@ -26,9 +41,9 @@ export const useStockAlerts = (stockId: number, limit = 100, enabled = true) => 
 
   const { data, isLoading, error, isFetching, fetchNextPage, hasNextPage, isFetchingNextPage } = query;
 
-  const alerts = useMemo<PortfolioStocksMarketAlerts[]>(() => {
+  const alerts = useMemo<StocksMarketAlerts[]>(() => {
     if (!data) return [];
-    return data.pages.flatMap((page) => page.data).filter((alert) => alert.alert_type !== 'CHATROOM');
+    return data.pages.flatMap((page) => page.data);
   }, [data]);
 
   return {

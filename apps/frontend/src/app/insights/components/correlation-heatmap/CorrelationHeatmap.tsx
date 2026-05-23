@@ -14,34 +14,24 @@ interface CorrelationHeatmapProps {
 
 const CorrelationHeatmap = ({ stockId }: CorrelationHeatmapProps) => {
   const styles = useCorrelationHeatmapStyles();
-  const { ticker } = useStockFromTicker();
+  const { ticker, providerTicker } = useStockFromTicker();
+  const queryTicker = providerTicker || ticker || undefined;
   const { data = [], isLoading, isError } = useInstrumentCorrelationMatrixLatest(
     true,
-    ticker || undefined
+    queryTicker
   );
 
-  const prefix = ticker ? `${ticker}_` : '';
-
-  const filtered = data.filter((d) => {
-    if (!prefix) return false;
-    return (
-      (d.entity_a && d.entity_a.startsWith(prefix)) ||
-      (d.entity_b && d.entity_b.startsWith(prefix))
-    );
-  });
-
-  const stripPrefix = (entity: string) =>
-    prefix && entity.startsWith(prefix) ? entity.slice(prefix.length) : entity;
+  const stripPrefix = (entity: string) => entity.replace(/^[^_]+_/, '');
 
   const labelsSet = new Set<string>();
-  filtered.forEach((item) => {
+  data.forEach((item) => {
     if (item.entity_a) labelsSet.add(stripPrefix(item.entity_a));
     if (item.entity_b) labelsSet.add(stripPrefix(item.entity_b));
   });
   const labels = Array.from(labelsSet);
 
   const valueMap = new Map<string, number | null>();
-  filtered.forEach((item) => {
+  data.forEach((item) => {
     if (!item.entity_a || !item.entity_b) return;
     const row = stripPrefix(item.entity_a);
     const col = stripPrefix(item.entity_b);

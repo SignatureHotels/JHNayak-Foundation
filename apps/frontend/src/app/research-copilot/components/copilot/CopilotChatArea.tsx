@@ -56,6 +56,8 @@ const CopilotChatArea = ({
   }, [messages, isLoading]);
 
   const stockQuestions = [
+    'What happend to this stock today?',
+    'What happend to stock this week?',
     'What is happening with this stock right now?',
     'Is this stock volatile right now?',
     'Is this stock behaving normally?',

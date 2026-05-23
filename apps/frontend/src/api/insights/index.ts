@@ -11,6 +11,7 @@ import {
   getStocksInsightsAiSummary,
   getStocksDetails,
   getStocksEvents,
+  getStockCausalityNewsFeed,
   getStockChartMetadata,
   getRealTimePrices,
   getHistoricalPriceEod,
@@ -18,9 +19,13 @@ import {
   getInstrumentPriceVolatility,
   getStocksAlerts,
   getStocksNews,
+  getStocksMarketAlerts,
   getTechnicalIndicatorRSI,
 } from './insights';
-import { INSIGHTS_QUERY_KEYS } from './query-constants';
+import {
+  INSIGHTS_QUERY_KEYS,
+  normalizeInsightsSymbolList,
+} from './query-constants';
 
 export const insightsQueries = {
   stocksIndicators: (stockId: number) => ({
@@ -78,21 +83,48 @@ export const insightsQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getStocksEvents(apiClient, stockId),
   }),
+  stockCausalityNewsFeed: (
+    stockId: number,
+    options?: {
+      limit?: number;
+      offset?: number;
+      tab?: string;
+      startDate?: string;
+      endDate?: string;
+    }
+  ) => ({
+    queryKey: INSIGHTS_QUERY_KEYS.STOCK_CAUSALITY_NEWS_FEED(
+      stockId,
+      options?.limit,
+      options?.offset,
+      options?.tab,
+      options?.startDate,
+      options?.endDate
+    ),
+    queryFn: (apiClient: AxiosInstance) =>
+      getStockCausalityNewsFeed(apiClient, stockId, options),
+  }),
   stockChartMetadata: (ticker: string) => ({
     queryKey: INSIGHTS_QUERY_KEYS.STOCK_CHART_METADATA(ticker),
     queryFn: (apiClient: AxiosInstance) =>
       getStockChartMetadata(apiClient, ticker),
   }),
-  realtimePrices: (symbols: string[]) => ({
-    queryKey: INSIGHTS_QUERY_KEYS.REALTIME_PRICES(symbols),
-    queryFn: (apiClient: AxiosInstance) =>
-      getRealTimePrices(apiClient, symbols),
-  }),
-  historicalPriceEod: (symbols: string[], days?: number) => ({
-    queryKey: INSIGHTS_QUERY_KEYS.HISTORICAL_PRICE_EOD(symbols, days),
-    queryFn: (apiClient: AxiosInstance) =>
-      getHistoricalPriceEod(apiClient, symbols, days),
-  }),
+  realtimePrices: (symbols: string[]) => {
+    const normalized = normalizeInsightsSymbolList(symbols);
+    return {
+      queryKey: INSIGHTS_QUERY_KEYS.REALTIME_PRICES(normalized),
+      queryFn: (apiClient: AxiosInstance) =>
+        getRealTimePrices(apiClient, normalized),
+    };
+  },
+  historicalPriceEod: (symbols: string[], days?: number) => {
+    const normalized = normalizeInsightsSymbolList(symbols);
+    return {
+      queryKey: INSIGHTS_QUERY_KEYS.HISTORICAL_PRICE_EOD(normalized, days),
+      queryFn: (apiClient: AxiosInstance) =>
+        getHistoricalPriceEod(apiClient, normalized, days),
+    };
+  },
   stocksPriceVolatility: (stockId: number, period?: string) => ({
     queryKey: INSIGHTS_QUERY_KEYS.STOCKS_PRICE_VOLATILITY(stockId, period),
     queryFn: (apiClient: AxiosInstance) =>
@@ -115,6 +147,21 @@ export const insightsQueries = {
     queryKey: INSIGHTS_QUERY_KEYS.STOCKS_NEWS(stockId, limit, offset),
     queryFn: (apiClient: AxiosInstance) =>
       getStocksNews(apiClient, stockId, limit, offset),
+  }),
+  stocksMarketAlerts: (
+    stockId: number,
+    limit?: number,
+    offset?: number,
+    filters?: {
+      alertType?: string;
+      startDate?: string;
+      endDate?: string;
+      excludeAlertTypes?: string[];
+    }
+  ) => ({
+    queryKey: ['insights', 'stocks-market-alerts', stockId, limit, offset, filters],
+    queryFn: (apiClient: AxiosInstance) =>
+      getStocksMarketAlerts(apiClient, stockId, limit, offset, filters),
   }),
   technicalIndicatorRSI: (symbol: string, timeframe?: string, period?: number) => ({
     queryKey: INSIGHTS_QUERY_KEYS.TECHNICAL_INDICATOR_RSI(symbol, timeframe, period),

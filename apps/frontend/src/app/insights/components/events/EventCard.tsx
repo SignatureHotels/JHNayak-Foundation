@@ -10,20 +10,21 @@ interface EventCardProps {
 
 const EventCard: React.FC<EventCardProps> = ({ event }) => {
   const styles = useEventCardStyles();
+  const isClickable = !!event.url;
 
   return (
     <Box
+      component={isClickable ? 'a' : 'div'}
+      href={isClickable ? event.url || undefined : undefined}
+      target={isClickable ? '_blank' : undefined}
+      rel={isClickable ? 'noopener noreferrer' : undefined}
       sx={{
         ...styles.eventItem,
-        cursor: event.url ? 'pointer' : 'default',
+        textDecoration: 'none',
+        cursor: isClickable ? 'pointer' : 'default',
         '&:hover': {
-          backgroundColor: event.url ? 'rgba(255, 255, 255, 0.05)' : undefined,
+          backgroundColor: isClickable ? 'rgba(255, 255, 255, 0.05)' : undefined,
         },
-      }}
-      onClick={() => {
-        if (event.url) {
-          window.open(event.url, '_blank');
-        }
       }}
     >
       <Typography variant="body2" sx={styles.source}>

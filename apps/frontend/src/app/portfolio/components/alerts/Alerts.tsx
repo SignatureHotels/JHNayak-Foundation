@@ -9,8 +9,43 @@ import { useMemo, useRef, useEffect } from 'react';
 import { LoadingFallbackComponents } from '../../../../components';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
-const Alerts = () => {
+import { useUserAlerts } from '../../../../api-hooks/portfolio/useUserPortfolioData';
+import { FilterOptions } from '../../utils/types';
+
+/** News and company announcements are omitted here; they are loaded via the News widget (causality feed + market alerts). */
+
+interface AlertsProps {
+  viewMode?: 'market' | 'portfolio';
+  portfolioId?: number;
+  activeCountry?: string;
+  stockFilters?: FilterOptions;
+}
+
+const Alerts = ({
+  viewMode = 'market',
+  portfolioId = 0,
+  activeCountry,
+  stockFilters,
+}: AlertsProps) => {
   const styles = useAlertsStyles();
+  const isPortfolioView = viewMode === 'portfolio';
+
+  const portfolioAlertsQuery = usePortfolioAlerts(
+    portfolioId,
+    10,
+    isPortfolioView,
+    {
+      sectors: stockFilters?.sectors,
+      sentiments: stockFilters?.sentiments,
+    }
+  );
+  const userAlertsQuery = useUserAlerts(activeCountry, 10, !isPortfolioView, {
+    enabled: !isPortfolioView,
+  }, {
+    sectors: stockFilters?.sectors,
+    sentiments: stockFilters?.sentiments,
+  });
+
   const {
     data,
     isLoading,
@@ -18,7 +53,8 @@ const Alerts = () => {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = usePortfolioAlerts(1, 100);
+    ref,
+  } = isPortfolioView ? portfolioAlertsQuery : userAlertsQuery;
 
   // Flatten the pages
   const allAlerts = useMemo(() => {
@@ -26,6 +62,7 @@ const Alerts = () => {
   }, [data]);
 
   const parentRef = useRef<HTMLDivElement>(null);
+  const autoFetchGuardRef = useRef<number>(-1);
 
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? allAlerts.length + 1 : allAlerts.length,
@@ -33,9 +70,16 @@ const Alerts = () => {
     estimateSize: () => 150, // Estimate card height
     overscan: 5,
   });
+  const virtualItems = rowVirtualizer.getVirtualItems();
 
   useEffect(() => {
-    const [lastItem] = [...rowVirtualizer.getVirtualItems()].reverse();
+    const scrollEl = parentRef.current;
+    if (!scrollEl) return;
+    const nearBottom =
+      scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 120;
+    if (!nearBottom) return;
+
+    const [lastItem] = [...virtualItems].reverse();
     if (!lastItem) return;
 
     if (
@@ -43,6 +87,8 @@ const Alerts = () => {
       hasNextPage &&
       !isFetchingNextPage
     ) {
+      if (autoFetchGuardRef.current === allAlerts.length) return;
+      autoFetchGuardRef.current = allAlerts.length;
       fetchNextPage();
     }
   }, [
@@ -50,12 +96,12 @@ const Alerts = () => {
     fetchNextPage,
     allAlerts.length,
     isFetchingNextPage,
-    rowVirtualizer.getVirtualItems(),
+    virtualItems,
   ]);
 
   if (isLoading) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiBell} size={1} color={styles.iconColor} />
@@ -71,7 +117,7 @@ const Alerts = () => {
 
   if (error) {
     return (
-      <CardLayout height="100%">
+      <CardLayout ref={ref} height="100%">
         <Box sx={styles.container}>
           <Stack direction="row" sx={styles.headerStack}>
             <Icon path={mdiBell} size={1} color={styles.iconColor} />
@@ -80,8 +126,30 @@ const Alerts = () => {
             </Typography>
           </Stack>
           <Box sx={styles.errorContainer}>
-            <Typography variant="body2" color="error">
-              Failed to load alerts
+            <Typography variant="body2" color="textSecondary">
+              Unable to load alerts
+            </Typography>
+          </Box>
+        </Box>
+      </CardLayout>
+    );
+  }
+
+  if (!isLoading && allAlerts.length === 0) {
+    return (
+      <CardLayout ref={ref} height="100%">
+        <Box sx={styles.container}>
+          <Stack direction="row" sx={styles.headerStack}>
+            <Icon path={mdiBell} size={1} color={styles.iconColor} />
+            <Typography variant="h3" color="whiteText">
+              Alerts
+            </Typography>
+          </Stack>
+          <Box sx={styles.errorContainer}>
+            <Typography variant="body2" color="textSecondary">
+              {isPortfolioView
+                ? 'No alerts for the stocks in this portfolio (based on your assigned markets).'
+                : 'No alerts data present'}
             </Typography>
           </Box>
         </Box>
@@ -90,7 +158,7 @@ const Alerts = () => {
   }
 
   return (
-    <CardLayout height="100%">
+    <CardLayout ref={ref} height="100%">
       <Box sx={styles.container}>
         <Stack direction="row" sx={styles.headerStack}>
           <Icon path={mdiBell} size={1} color={styles.iconColor} />
@@ -132,7 +200,7 @@ const Alerts = () => {
                   }}
                 >
                   {isLoaderRow ? (
-                    hasNextPage ? (
+                    hasNextPage && isFetchingNextPage ? (
                       <Box sx={{ p: 2, textAlign: 'center' }}>
                         <Typography color="textSecondary">
                           Loading more...

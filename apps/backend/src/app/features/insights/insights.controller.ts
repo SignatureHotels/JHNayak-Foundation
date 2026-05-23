@@ -16,6 +16,8 @@ import {
   PaginatedResponse,
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
+  StocksMarketAlerts,
+  StockCausalityNewsFeed,
 } from '@ef-workspace/shared-utility';
 
 @Controller('insights')
@@ -97,6 +99,25 @@ export class InsightsController {
     return this.insightsService.getStocksEvents(stockId);
   }
 
+  @Get('stock-causality-news-feed/:stockId')
+  async getStockCausalityNewsFeed(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+    @Query('tab') tab?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string
+  ): Promise<PaginatedResponse<StockCausalityNewsFeed>> {
+    return this.insightsService.getStockCausalityNewsFeed(
+      stockId,
+      limit,
+      offset,
+      tab,
+      startDate,
+      endDate
+    );
+  }
+
   @Get('stock-chart-metadata/:ticker')
   async getStockChartMetadata(
     @Param('ticker') ticker: string
@@ -155,6 +176,34 @@ export class InsightsController {
     @Query('offset') offset?: number
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
     return this.insightsService.getStocksNews(stockId, limit, offset);
+  }
+
+  @Get('stocks-market-alerts/:stockId')
+  async getStocksMarketAlerts(
+    @Param('stockId', ParseIntPipe) stockId: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+    @Query('alertType') alertType?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('excludeAlertTypes') excludeAlertTypes?: string
+  ): Promise<PaginatedResponse<StocksMarketAlerts>> {
+    const types = alertType ? [alertType] : undefined;
+    const excludedTypes = excludeAlertTypes
+      ? excludeAlertTypes
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : undefined;
+    return this.insightsService.getStocksMarketAlerts(
+      stockId,
+      limit,
+      offset,
+      types,
+      startDate,
+      endDate,
+      excludedTypes
+    );
   }
 
   @Get('technical-indicator/rsi')

@@ -20,7 +20,6 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
     onClick,
 }) => {
     const styles = useGlobalSearchOverlayStyles();
-    const isPositive = changePercent >= 0;
 
     return (
         <CardLayout
@@ -33,12 +32,21 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                     <Typography sx={styles.cardTitle}>{ticker}</Typography>
                     <Typography sx={styles.cardSubtitle}>{name}</Typography>
                 </Box>
-                <Box sx={styles.changeBadge(isPositive)}>
-                    <Icon
-                        path={isPositive ? mdiArrowUp : mdiArrowDown}
-                        size={0.6}
-                        style={{ marginRight: '4px' }}
-                    />
+                <Box sx={styles.changeBadge(changePercent)}>
+                    {changePercent > 0 && (
+                        <Icon
+                            path={mdiArrowUp}
+                            size={0.6}
+                            style={{ marginRight: '4px' }}
+                        />
+                    )}
+                    {changePercent < 0 && (
+                        <Icon
+                            path={mdiArrowDown}
+                            size={0.6}
+                            style={{ marginRight: '4px' }}
+                        />
+                    )}
                     {Math.abs(changePercent).toFixed(2)}%
                 </Box>
             </Box>

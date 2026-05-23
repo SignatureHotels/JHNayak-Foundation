@@ -2,27 +2,44 @@ import { AgChartOptions } from 'ag-charts-community';
 import { AgCharts } from 'ag-charts-react';
 import { useMemo } from 'react';
 import { useSectorAllocationChartStyles } from './SectorAllocationChart.styles';
-import { usePortfolioSectorWiseAllocation } from '../../../../api-hooks/portfolio/usePortfolioSectorWiseAllocation';
-import { LoadingFallbackComponents } from '../../../../components';
-import { Box, Typography } from '@mui/material';
 
-const SectorAllocationChart = () => {
+interface SectorAllocationChartProps {
+  data?: any[];
+}
+
+const SectorAllocationChart = ({ data }: SectorAllocationChartProps) => {
   const styles = useSectorAllocationChartStyles();
-  const {
-    data: sectorAllocationData,
-    isLoading,
-    error,
-  } = usePortfolioSectorWiseAllocation(1);
 
   const chartData = useMemo(() => {
-    if (!sectorAllocationData || !Array.isArray(sectorAllocationData)) {
+    if (!data || !Array.isArray(data)) {
       return [];
     }
-    return sectorAllocationData.map((item) => ({
-      sector: item.sector,
-      allocation: parseFloat(item.allocation_pct?.toString() ?? '0'),
-    }));
-  }, [sectorAllocationData]);
+    const rows = data
+      .map((item) => ({
+        sector: String(item.sector ?? '').trim(),
+        allocation: parseFloat(item.allocation_pct?.toString() ?? '0'),
+      }))
+      .filter(
+        (item) =>
+          item.sector.length > 0 &&
+          Number.isFinite(item.allocation) &&
+          item.allocation > 0
+      );
+
+    // One row per sector (defensive if API ever duplicates — sum allocations)
+    const bySector = new Map<string, { sector: string; allocation: number }>();
+    for (const row of rows) {
+      const prev = bySector.get(row.sector);
+      bySector.set(row.sector, {
+        sector: row.sector,
+        allocation: (prev?.allocation ?? 0) + row.allocation,
+      });
+    }
+
+    return Array.from(bySector.values()).sort(
+      (a, b) => b.allocation - a.allocation
+    );
+  }, [data]);
 
   const chartOptions = useMemo<AgChartOptions>(() => {
     return {
@@ -67,30 +84,6 @@ const SectorAllocationChart = () => {
       },
     } as AgChartOptions;
   }, [styles, chartData]);
-
-  if (isLoading) {
-    return <LoadingFallbackComponents minHeight={styles.chartHeight} />;
-  }
-
-  if (error) {
-    return (
-      <Box sx={styles.errorContainer}>
-        <Typography variant="body2" color="error">
-          Failed to load sector allocation data
-        </Typography>
-      </Box>
-    );
-  }
-
-  if (!chartData || chartData.length === 0) {
-    return (
-      <Box sx={styles.emptyContainer}>
-        <Typography variant="body2" color="textSecondary">
-          No sector allocation data available
-        </Typography>
-      </Box>
-    );
-  }
 
   return <AgCharts options={chartOptions} />;
 };

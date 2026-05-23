@@ -10,7 +10,7 @@ import {
 } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useReportHeaderStyles } from './ReportHeader.styles';
-import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
+import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import GlobalSearchOverlay from '../../../../components/global-search-overlay/GlobalSearchOverlay';
 import { useGenerateReport, useReportJobStatus } from '../../../../api-hooks/reports/useGenerateReport';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,9 +19,8 @@ import { REPORTS_QUERY_KEYS } from '../../../../api/reports';
 const ReportHeader = () => {
   const styles = useReportHeaderStyles();
   const [searchValue, setSearchValue] = useState('');
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
-  const { data: stockDetails } = useStocksDetails(ticker);
+  const { ticker, providerTicker, stockData: stockDetails } = useStockFromTicker();
+  const effectiveTicker = providerTicker || ticker || '';
   const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
   const queryClient = useQueryClient();
 
@@ -39,10 +38,14 @@ const ReportHeader = () => {
     if (!stockDetails?.stock_id) return;
 
     triggerGenerate(
-      { stockId: stockDetails.stock_id, forceRefresh: true },
+      { stockId: stockDetails.stock_id, forceRefresh: false },
       {
         onSuccess: (data) => {
-          if (data.job_id) {
+          if (data.status === 'complete' || data.status === 'completed') {
+            // If the Lambda returned synchronously with completion
+            queryClient.invalidateQueries({ queryKey: REPORTS_QUERY_KEYS.REPORTS(effectiveTicker) });
+          } else if (data.job_id) {
+            // Fallback for background jobs
             setJobId(data.job_id);
             setIsPolling(true);
           }
@@ -57,10 +60,10 @@ const ReportHeader = () => {
       setIsPolling(false);
       if (jobStatus?.status === 'complete' || jobStatus?.status === 'completed') {
         // Invalidate the reports query to fetch the new list without a full page reload
-        queryClient.invalidateQueries({ queryKey: REPORTS_QUERY_KEYS.REPORTS(ticker) });
+        queryClient.invalidateQueries({ queryKey: REPORTS_QUERY_KEYS.REPORTS(effectiveTicker) });
       }
     }
-  }, [jobStatus, isJobError, ticker, jobId, queryClient]);
+  }, [jobStatus, isJobError, effectiveTicker, jobId, queryClient]);
 
   const isProcessing = isGenerating || (isPolling && (jobStatus?.status === 'pending' || jobStatus?.status === 'processing'));
 
@@ -75,7 +78,7 @@ const ReportHeader = () => {
           {stockDetails?.company_name && (
             <Box sx={{ display: 'flex', alignItems: 'center' }}>
               <Typography sx={styles.title}>
-                {stockDetails.company_name}
+                {stockDetails.canonical_ticker || stockDetails.ticker ? `${stockDetails.canonical_ticker || stockDetails.ticker} - ` : ''}{stockDetails.company_name}
               </Typography>
               <Button
                 variant="contained"

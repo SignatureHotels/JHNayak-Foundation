@@ -12,6 +12,8 @@ export const TABLE_NAMES = {
     STOCK_COPILOT_CHAT_HISTORY: `${SCHEMA_NAMES.INGEST_DB}.stock_copilot_chat_history`,
     PORTFOLIO_COPILOT_CHAT_HISTORY: `${SCHEMA_NAMES.INGEST_DB}.portfolio_copilot_chat_history`,
     CHATROOM_AI_CHAT_INTERACTIONS: `${SCHEMA_NAMES.INGEST_DB}.chatroom_ai_chat_interactions`,
+    USERS: `${SCHEMA_NAMES.INGEST_DB}.users`,
+    USER_MARKET_MAPPINGS: `${SCHEMA_NAMES.INGEST_DB}.user_market_mappings`,
   },
 };
 
@@ -72,6 +74,9 @@ export const VIEW_NAMES = {
     VW_STOCKS_INSIGHTS_AI_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_insights_ai_summary`,
     VW_STOCKS_DETAILS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_details`,
     VW_STOCKS_EVENTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_events`,
+    /** Stock-level causality news feed (semantic_db; align DB object name with deployment). */
+    VW_STOCK_CAUSALITY_NEWS_FEED: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stock_causality_news_feed`,
+    VW_STOCKS_MARKET_ALERTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_market_alerts`,
     MV_STOCKS_PRICE_VOLATILITY: `${SCHEMA_NAMES.SEMANTIC_DB}.mv_stocks_price_volatility`,
     MV_INSTRUMENT_PRICE_VOLATILITY: `${SCHEMA_NAMES.SEMANTIC_DB}.mv_instrument_price_volatility`,
     VW_STOCKS_COMPANY_TRANSCRIPTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_transcripts`,
@@ -80,5 +85,11 @@ export const VIEW_NAMES = {
     VW_STOCKS_COMPANY_REPORTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_reports`,
     VW_STOCKS_COMPANY_REPORT_SECTIONS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_company_report_sections`,
     VW_STOCKS_FUNDING_SOURCES_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_funding_sources_analysis`,
+    VW_MARKETWISE_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_marketwise_summary`,
+    VW_USER_TO_MARKET_MAPPING: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_user_to_market_mapping`,
+    VW_TICKER_SEARCH: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_ticker_search`,
+    VW_MARKET_AI_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_market_ai_analysis`,
+    /** Ingestion jobs list API — `vw_stock_ingestion_request_progress` (not `vw_stock_ingestion_job_progress`). */
+    VW_STOCK_INGESTION_JOB_PROGRESS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stock_ingestion_request_progress`,
   },
 };

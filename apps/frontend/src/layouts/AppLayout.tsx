@@ -6,6 +6,7 @@ import SideBar from '../components/sidebar/SideBar';
 import { SidebarProvider, useSidebar } from '../components/sidebar/SidebarContext';
 import Footer from '../components/footer/Footer';
 import { Outlet } from 'react-router';
+import { NavigationSyncProvider } from '../context/NavigationSyncContext';
 
 const useAppLayoutStyles = () => {
   return {
@@ -64,7 +65,9 @@ const AppLayoutContent = () => {
 export const AppLayout = () => {
   return (
     <SidebarProvider>
-      <AppLayoutContent />
+      <NavigationSyncProvider>
+        <AppLayoutContent />
+      </NavigationSyncProvider>
     </SidebarProvider>
   );
 };

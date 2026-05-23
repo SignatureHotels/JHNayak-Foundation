@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 // import { reportsData } from '../../mock-data/reports-data'; // Removing static data dependency
 import { CompanyCard, ReportCategoryCard } from './';
 import { useReportsCardsStyles } from './ReportsCards.styles';
-import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
+import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useCompanyReports } from '../../../../api-hooks/reports/useCompanyReports';
 import { COMPONENT_LABELS, COMPONENT_COLORS } from '../../utils/constants';
 import { useMemo, useEffect, useState, useRef } from 'react';
@@ -11,11 +11,11 @@ import { useMemo, useEffect, useState, useRef } from 'react';
 const ReportsCards = () => {
   const styles = useReportsCardsStyles();
   const [searchParams, setSearchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
   const selectedReportId = searchParams.get('reportId');
-
-  const { data: stockDetails } = useStocksDetails(ticker);
-  const { data: reports } = useCompanyReports(ticker);
+  // Use central stock resolution
+  const { ticker, providerTicker, stockData: stockDetails } = useStockFromTicker();
+  const effectiveTicker = providerTicker || ticker;
+  const { data: reports } = useCompanyReports(effectiveTicker || '');
 
   // State to track expanded categories - closed by default
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());

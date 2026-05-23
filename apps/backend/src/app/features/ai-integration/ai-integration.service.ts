@@ -2,32 +2,38 @@ import { HttpService } from '@nestjs/axios';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
-import { ChatRequestPayload, ChatResponse } from '@ef-workspace/shared-utility';
-import { QueryEngine } from '../../common/query-engine';
-
+import { ChatRequestPayload } from '@ef-workspace/shared-utility';
 @Injectable()
 export class AiIntegrationService {
     private readonly logger = new Logger(AiIntegrationService.name);
     private readonly baseUrl: string;
+    private readonly chatbotApiKey: string;
 
     constructor(
         private readonly httpService: HttpService,
         private readonly configService: ConfigService,
-        private readonly queryEngine: QueryEngine
     ) {
-        this.baseUrl = this.configService.get<string>('CHATBOT_API_URL') || '';
+        this.baseUrl = this.configService.get<string>('CHATROOM_ARGUS_AI_URL') || '';
+        this.chatbotApiKey = this.configService.get<string>('CHATROOM_ARGUS_AI_API') || '';
+
         if (!this.baseUrl) {
             this.logger.warn(
-                'CHATBOT_API_URL is not defined. AI features will not work.'
+                'CHATROOM_ARGUS_AI_URL is not defined. AI features will not work.'
             );
         }
     }
 
     private getHeaders() {
-        return {
+        const headers: any = {
             'Content-Type': 'application/json',
             'ngrok-skip-browser-warning': 'true',
         };
+
+        if (this.chatbotApiKey) {
+            headers['Authorization'] = `Bearer ${this.chatbotApiKey}`;
+        }
+
+        return headers;
     }
 
     // Old chat methods removed
@@ -36,9 +42,9 @@ export class AiIntegrationService {
     async postChatSentiment(
         payload: ChatRequestPayload
     ): Promise<any> {
-        // Strip /api/v1 from the end to get the root URL
-        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '');
-        const url = `${rootUrl}/chat/stream`;
+        // Strip any trailing slashes or /api/v1 from the base URL
+        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
+        const url = `${rootUrl}/chat/stream`; // Updated to /chat/stream per docs
 
         this.logger.log(`[ExternalAI] Requesting stream from: ${url}`);
 
@@ -74,9 +80,31 @@ export class AiIntegrationService {
         }
     }
 
+    async postChatSync(
+        payload: ChatRequestPayload
+    ): Promise<any> {
+        // Synchronous chat uses /chat endpoint
+        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
+        const url = `${rootUrl}/chat`;
+
+        this.logger.log(`[ExternalAI] Requesting sync chat from: ${url}`);
+
+        try {
+            const { data } = await firstValueFrom(
+                this.httpService.post(url, payload, {
+                    headers: this.getHeaders(),
+                })
+            );
+            return data;
+        } catch (error: any) {
+            this.logger.error(`Error in postChatSync: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
     async getChatData(filename: string): Promise<any> {
         // Chat data endpoint is also at the root
-        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '');
+        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
         const url = `${rootUrl}/chat/data/${filename}`;
 
         this.logger.log(`[ExternalAI] Requesting chat data from: ${url}`);

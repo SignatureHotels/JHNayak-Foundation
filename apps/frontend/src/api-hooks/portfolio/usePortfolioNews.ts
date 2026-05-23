@@ -1,31 +1,46 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { PortfolioStocksMarketNewsPaginated } from '@ef-workspace/shared-utility';
 import { getPortfolioNews } from '../../api/portfolio/portfolio';
-import { useApiClient } from '../../providers/ApiClientProvider';
+import { useApiInfiniteQuery } from '../../hooks/useApiInfiniteQuery';
 
-export const usePortfolioNews = (portfolioId: number, limit = 100) => {
-  const apiClient = useApiClient();
-
-  return useInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
-    queryKey: ['portfolio', 'news', 'infinite', portfolioId],
-    queryFn: ({ pageParam = 0 }) => {
-      if (!apiClient) {
-        throw new Error('API client cannot be empty');
-      }
+export const usePortfolioNews = (
+  portfolioId: number,
+  limit = 100,
+  shouldFetchWhenInView = false,
+  filters?: { sectors?: string[]; sentiments?: string[] }
+) => {
+  return useApiInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
+    queryKey: [
+      'portfolio',
+      'news',
+      'infinite',
+      portfolioId,
+      (filters?.sectors || []).join('|'),
+      (filters?.sentiments || []).join('|'),
+    ],
+    queryFn: (apiClient, pageParam) => {
       return getPortfolioNews(
         apiClient,
         portfolioId,
         limit,
-        pageParam as number
+        pageParam,
+        filters?.sectors,
+        filters?.sentiments
       );
     },
-    initialPageParam: 0,
-    getNextPageParam: (lastPage) => {
-      if (!lastPage.hasNextPage) return undefined;
-      // Service returns 1-based page.
-      // Next offset = page * limit
-      return lastPage.page * limit;
+    options: {
+      shouldFetchWhenInView,
+      enabled: !!portfolioId,
+      initialPageParam: 0,
+      staleTime: 5 * 60 * 1000,
+      gcTime: 30 * 60 * 1000,
+      refetchOnMount: false,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      getNextPageParam: (lastPage: PortfolioStocksMarketNewsPaginated) => {
+        if (!lastPage.hasNextPage) return undefined;
+        const pageSize = lastPage.limit ?? limit;
+        return lastPage.page * pageSize;
+      },
     },
-    enabled: !!portfolioId && !!apiClient,
   });
 };

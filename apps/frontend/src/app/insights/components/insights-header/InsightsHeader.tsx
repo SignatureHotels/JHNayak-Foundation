@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Box, Typography, ClickAwayListener } from '@mui/material';
-import { useSearchParams } from 'react-router';
 import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
@@ -8,6 +7,7 @@ import { themeColors } from '../../../../theme/palette';
 import { useInsightsHeaderStyles } from './InsightsHeader.styles';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import GlobalSearchOverlay from '../../../../components/global-search-overlay/GlobalSearchOverlay';
+import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 
 interface InsightsHeaderProps {
   stockId: number;
@@ -16,9 +16,10 @@ interface InsightsHeaderProps {
 const SectionHeader = ({ stockId }: InsightsHeaderProps) => {
   const styles = useInsightsHeaderStyles();
   const [searchValue, setSearchValue] = useState('');
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
-  const { data: stockDetails } = useStocksDetails(ticker);
+  void stockId;
+  const { ticker, providerTicker } = useStockFromTicker();
+  const effectiveTicker = providerTicker || ticker;
+  const { data: stockDetails } = useStocksDetails(effectiveTicker, !!effectiveTicker);
   const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false);
 
   const handleSearch = () => {
@@ -40,7 +41,7 @@ const SectionHeader = ({ stockId }: InsightsHeaderProps) => {
         <Box sx={styles.centerWrapper}>
           {stockDetails?.company_name && (
             <Typography variant="h4" sx={styles.title}>
-              {stockDetails.company_name}
+              {stockDetails.canonical_ticker || stockDetails.ticker ? `${stockDetails.canonical_ticker || stockDetails.ticker} - ` : ''}{stockDetails.company_name}
             </Typography>
           )}
         </Box>

@@ -2,13 +2,14 @@ import { Injectable, NestMiddleware } from '@nestjs/common';
 import type { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../features/auth/auth.service';
 
-type JwtPayload = { email: string; sub: number };
+type JwtPayload = { email: string; sub: number; role?: string };
 
 const authRouteRegex = /^\/?auth\/.*/;
+const healthRouteRegex = /^\/?healthz\/?$/;
 
 function shouldSkipAuth(req: Request) {
   const path = req.originalUrl?.split('?')[0] ?? req.url.split('?')[0];
-  return authRouteRegex.test(path);
+  return authRouteRegex.test(path) || healthRouteRegex.test(path);
 }
 
 @Injectable()

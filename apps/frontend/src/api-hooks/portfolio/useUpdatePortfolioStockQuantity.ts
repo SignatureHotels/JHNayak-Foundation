@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '../../providers/ApiClientProvider';
 import { updatePortfolioStockQuantity } from '../../api/portfolio/portfolio';
 import { UpdatePortfolioStockQuantityRequest } from '@ef-workspace/shared-utility';
-import { PORTFOLIO_QUERY_KEYS } from '../../api/portfolio/query-constants';
 
 /**
  * Hook to update portfolio stock quantity
@@ -32,16 +31,21 @@ export const useUpdatePortfolioStockQuantity = () => {
         updateRequest
       );
     },
-    onSuccess: (data, variables) => {
-      // Invalidate the portfolio stocks details query to refetch updated data
-      // This ensures the grid shows the latest quantity after update
-      if (data.portfolio_id) {
-        queryClient.invalidateQueries({
-          queryKey: PORTFOLIO_QUERY_KEYS.PORTFOLIO_STOCKS_DETAILS(
-            data.portfolio_id
-          ),
-        });
-      }
+    onSuccess: () => {
+      // Quantity is synced across all of the user's holdings for this stock — refresh all related caches.
+      void queryClient.invalidateQueries({ queryKey: ['portfolio', 'stocks-details'] });
+      void queryClient.invalidateQueries({ queryKey: ['portfolio', 'summary'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['portfolio', 'sector-wise-allocation'],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['portfolio', 'benchmark-drawdown-trend'],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['portfolio', 'market-summary'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['portfolio', 'holdings-identifiers'],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['global-watchlist'] });
     },
   });
 };

@@ -1,11 +1,10 @@
-import { lazy, Suspense, useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import SectionHeader from './components/chatroom-header/ChatRoomHeader';
 import { useChartRoomListeningStyles } from './ChatRoomListeningPage.styles';
-import { useSearchParams } from 'react-router';
-import { usePortfolioStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 // Import getTimeRange
 import { getTimeRange } from './utils/dateFilters';
 import { WordCloudWord } from './mock-data/word-cloud';
@@ -61,30 +60,14 @@ const ChartRoomListeningPage = () => {
     filterType: 'likes' | 'dislikes' | 'all' | null;
   }>({ date: null, filterType: null });
 
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
-
   const [customDateRange, setCustomDateRange] = useState<{
     start: Date | null;
     end: Date | null;
   }>({ start: null, end: null });
 
-  // Fetch portfolio stocks to get stockId from ticker
-  const { data: portfolioStocks, isLoading: isPortfolioLoading } = usePortfolioStocksDetails(1);
-
-  // Find stockId from ticker, default to 1 for testing
-  const stockId = useMemo<number | null>(() => {
-    if (!ticker) return 1; // Default to 1 if no ticker provided
-
-    if (!portfolioStocks || portfolioStocks.length === 0) {
-      // If loading, return null to wait. If not loading and no data, maybe default or error.
-      return isPortfolioLoading ? null : 1;
-    }
-    const stock = portfolioStocks.find(
-      (s) => s.ticker?.toLowerCase() === ticker.toLowerCase()
-    );
-    return stock?.stock_id ?? 1; // Default to 1 if stock not found
-  }, [ticker, portfolioStocks, isPortfolioLoading]);
+  // Get stockId using the central hook
+  const { stockId: resolvedStockId, providerTicker, stockData } = useStockFromTicker();
+  const stockId = resolvedStockId || 1; // Fallback to 1 for testing if not found
 
   // Handle bar like click
   const handleBarLikeClick = useCallback((timestamp: string) => {
@@ -213,7 +196,7 @@ const ChartRoomListeningPage = () => {
     <Box sx={styles.pageContainer}>
       <CommonContainer>
         <Box sx={styles.contentContainer}>
-          <SectionHeader />
+          <SectionHeader stockDetails={stockData as any} />
           <Box sx={styles.mainContent}>
             {!stockId ? (
               <LoadingFallbackComponents />
@@ -239,6 +222,7 @@ const ChartRoomListeningPage = () => {
                             barFilterType={barFilterState.filterType}
                             activeFilters={activeFilters}
                             stockId={stockId}
+                            ticker={providerTicker}
                             timeFilter={timeFilter}
                             onTimeChange={setTimeFilter}
                             reactionFilter={reactionFilter}
@@ -283,6 +267,7 @@ const ChartRoomListeningPage = () => {
                         </Box>
                         <Suspense fallback={<LoadingFallbackComponents />}>
                           <Alerts
+                            stockId={stockId}
                             timeFilter={timeFilter}
                             customDateRange={customDateRange}
                             onInfluencerClick={handleInfluencerClick}
@@ -303,7 +288,7 @@ const ChartRoomListeningPage = () => {
           {stockId && (
             <Box sx={{ marginTop: 3, width: '100%' }}>
               <Suspense fallback={<LoadingFallbackComponents />}>
-                <AIChartBot />
+                <AIChartBot stockId={stockId} />
               </Suspense>
             </Box>
           )}

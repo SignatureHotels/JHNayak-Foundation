@@ -49,6 +49,11 @@ backend:
     port: 8080
   existingConfigMapName: ""
   existingSecretName: ""
+  secretStore:
+    create: false
+    aws:
+      service: SecretsManager
+      region: ""
   externalSecret:
     enabled: false
     refreshInterval: 1h
@@ -79,3 +84,18 @@ backend:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+certManager:
+  issuer:
+    enabled: false
+    name: ""
+    email: ""
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretName: ""
+    solver:
+      ingressClassName: nginx
+  certificate:
+    enabled: false
+    name: ""
+    secretName: ""
+    dnsNames: []

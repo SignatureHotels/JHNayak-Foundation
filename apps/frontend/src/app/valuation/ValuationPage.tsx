@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
@@ -10,7 +10,10 @@ import { AssumptionsData, ProjectionScenario } from './utils/types';
 import { COMPONENT_LABELS } from './utils/constants';
 import { defaultProjectionTableRequest, defaultEarningsAssumptions as initialEarningsData, defaultCashFlowAssumptions as initialCashFlowData } from './utils/default-table-params';
 import { ProjectionTableRequest } from '@ef-workspace/shared-utility';
-import { formatCurrency } from '../../utils';
+import { formatCurrency, calculateIntradayChange } from '../../utils';
+import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
+import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
+import { themeColors } from '../../theme/palette';
 
 // Lazy load components
 const MicroportSection = lazy(
@@ -32,7 +35,7 @@ const ValuationPage = () => {
   const [activeMode, setActiveMode] = useState<'earnings' | 'cash_flow'>('earnings');
 
   // get stock data
-  const { stockData, stockId, ticker } = useStockFromTicker();
+  const { stockData, stockId, ticker, providerTicker } = useStockFromTicker();
   const localCurrency = stockData?.local_currency;
 
   // Assumptions Logic
@@ -54,21 +57,39 @@ const ValuationPage = () => {
 
   const { data: tableResult, isLoading: isTableLoading } = useProjectionTable(tableParams);
 
+  // Live Price Calculation for the whole page (use providerTicker for APIs)
+  const { data: realtimeBySymbol } = useRealtimePrices(providerTicker ? [providerTicker] : [], !!providerTicker);
+  const { data: eodBySymbol } = useHistoricalPriceEod(providerTicker ? [providerTicker] : [], 5, !!providerTicker);
+
+  const livePriceResult = useMemo(() => {
+    if (!providerTicker) return { currentPrice: 0, percentChange: 0, status: 'error' };
+    const intradayData = realtimeBySymbol?.[providerTicker];
+    const eodData = eodBySymbol?.[providerTicker];
+    return calculateIntradayChange(intradayData, eodData);
+  }, [realtimeBySymbol, eodBySymbol, providerTicker]);
+
+  const { currentPrice, percentChange, status } = livePriceResult;
+  const isLiveOk = status === 'ok';
+
+  // Shared display price for components
+  const displayPrice = isLiveOk ? currentPrice : stockData?.last_price_local_curr;
+  const displayPercent = isLiveOk ? percentChange : (stockData?.day_price_change_pct ?? 0);
+
   // Update table params when stock changes
   useEffect(() => {
     if (stockId && ticker) {
       setTableParams(prev => ({
         ...prev,
         stock_id: stockId,
-        ticker: ticker
+        ticker: providerTicker || ticker
       }));
       setDraftTableParams(prev => ({
         ...prev,
         stock_id: stockId,
-        ticker: ticker
+        ticker: providerTicker || ticker
       }));
     }
-  }, [stockId, ticker]);
+  }, [stockId, ticker, providerTicker]);
 
   const handleCalculate = () => {
     if (!stockId || !ticker) return;
@@ -80,7 +101,7 @@ const ValuationPage = () => {
 
       setEarningsParams({
         stock_id: stockId,
-        ticker: ticker,
+        ticker: providerTicker || ticker,
         assumptions: {
           eps_growth: growth,
           terminal_pe: pe,
@@ -95,7 +116,7 @@ const ValuationPage = () => {
 
       setCashFlowParams({
         stock_id: stockId,
-        ticker: ticker,
+        ticker: providerTicker || ticker,
         assumptions: {
           fcf_growth: growth,
           fcf_yield: yieldVal,
@@ -263,15 +284,17 @@ const ValuationPage = () => {
       <CommonContainer>
         <Box sx={styles.contentContainer}>
           <Box sx={styles.headerWrapper}>
-            <ValuationHeader />
+            <ValuationHeader stockDetails={stockData as any} />
           </Box>
           <Box sx={styles.valuationContainer}>
             <Suspense fallback={<LoadingFallbackComponents />}>
               <MicroportSection
                 activeMode={activeMode}
                 onModeChange={setActiveMode}
-                stockDetails={stockData}
+                stockDetails={stockData as any}
                 currencyCode={localCurrency}
+                livePrice={displayPrice}
+                livePercent={displayPercent}
               />
             </Suspense>
             <Box sx={styles.contentRow}>
@@ -300,13 +323,13 @@ const ValuationPage = () => {
                 <ProjectionCard
                   activeScenario={tableScenario}
                   onScenarioChange={setTableScenario}
-                  stockPrice={tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd}
+                  stockPrice={displayPrice ?? tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd}
                   marketCap={
                     tableResult?.meta?.market_cap ??
-                    (((tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd) &&
+                    (((displayPrice ?? tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd) &&
                       tableResult?.meta?.shares_outstanding)
-                      ? (tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd ?? 0) *
-                      tableResult.meta.shares_outstanding
+                      ? (displayPrice ?? tableResult?.meta?.current_price_usd ?? stockData?.last_price_usd ?? 0) *
+                      (tableResult?.meta?.shares_outstanding ?? 0)
                       : undefined)
                   }
                   sharesOutstanding={tableResult?.meta?.shares_outstanding}

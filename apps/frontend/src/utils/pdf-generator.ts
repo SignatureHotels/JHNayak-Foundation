@@ -56,5 +56,9 @@ export const generatePdfBlob = async (element: HTMLElement): Promise<Blob> => {
         page++;
     }
 
-    return pdf.output('blob');
+    const blob = pdf.output('blob') as Blob;
+    // Ensure MIME is recognized by upload validators (some blobs default to octet-stream / empty).
+    return blob.type === 'application/pdf'
+        ? blob
+        : new Blob([blob], { type: 'application/pdf' });
 };

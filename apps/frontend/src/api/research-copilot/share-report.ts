@@ -21,10 +21,8 @@ export const shareReportViaEmail = async (payload: ShareReportPayload) => {
         formData.append('file', payload.file, 'ResearchReport.pdf');
     }
 
-    const response = await apiClient.post('/mail/share-report', formData, {
-        headers: {
-            'Content-Type': 'multipart/form-data',
-        },
-    });
+    // Do not set Content-Type manually: multipart requests need a boundary.
+    // Let the browser/axios set multipart/form-data; boundary=... from FormData.
+    const response = await apiClient.post('/mail/share-report', formData);
     return response.data;
 };

@@ -40,6 +40,7 @@ const CopilotMessage = ({ message, stockId, onRefreshSession }: CopilotMessagePr
     const [showCausality, setShowCausality] = useState(false);
     const [relatedComments, setRelatedComments] = useState<StockComment[]>([]);
     const [csvDownloadLink, setCsvDownloadLink] = useState<string | null>(null);
+    const [showProcess, setShowProcess] = useState(false);
     const [visibleCount, setVisibleCount] = useState(5);
     const [isWaitingForMetadata, setIsWaitingForMetadata] = useState(false);
 
@@ -48,8 +49,24 @@ const CopilotMessage = ({ message, stockId, onRefreshSession }: CopilotMessagePr
     // Track mounting
     useEffect(() => {
         console.log(`[CopilotMessage] Mounted msgId: ${message.id}`);
+        // Auto-show process if we have steps but no content yet (Live streaming)
+        if (message.steps && message.steps.length > 0 && !message.content) {
+            setShowProcess(true);
+        }
         return () => console.log(`[CopilotMessage] Unmounted msgId: ${message.id}`);
-    }, []);
+    }, [message.id]);
+
+    // Update showProcess for live streams: Auto-show during thinking, auto-hide during/after response
+    useEffect(() => {
+        if (message.steps && message.steps.length > 0) {
+            if (!message.content) {
+                setShowProcess(true);
+            } else if (message.content && !message.isCustomLoading) {
+                // Once we have a final answer (isCustomLoading = false), hide the process log
+                setShowProcess(false);
+            }
+        }
+    }, [message.steps, message.content, message.isCustomLoading]);
 
     // Sync related comments when they arrive via props
     useEffect(() => {
@@ -214,18 +231,72 @@ const CopilotMessage = ({ message, stockId, onRefreshSession }: CopilotMessagePr
         });
     };
 
-    const renderBody = () => {
-        if (message.role === 'assistant' && message.isCustomLoading) {
-            return (
-                <Box sx={{ mt: 1, mb: 1 }}>
-                    <DynamicLoadingMessage
-                        messages={[message.loadingStatusText || 'Thinking...']}
-                        interval={3000}
-                        sx={{ color: '#fff' }}
+    const renderProcessLog = () => {
+        if (!message.steps || message.steps.length === 0) return null;
+
+        return (
+            <Box sx={{ mb: 1.5, mt: 0.5 }}>
+                <Box
+                    sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.5,
+                        cursor: 'pointer',
+                        opacity: 0.8,
+                        '&:hover': { opacity: 1 }
+                    }}
+                    onClick={() => setShowProcess(!showProcess)}
+                >
+                    <Typography variant="caption" sx={{ color: '#00af8e', fontWeight: 600 }}>
+                        {showProcess ? 'Hide Research Process' : `View Research Process (${message.steps.length} steps)`}
+                    </Typography>
+                    <Icon
+                        path={mdiChevronDown}
+                        size={0.6}
+                        style={{
+                            transform: showProcess ? 'rotate(180deg)' : 'rotate(0deg)',
+                            transition: 'transform 0.2s',
+                            color: '#00af8e'
+                        }}
                     />
                 </Box>
-            );
-        }
+                <Collapse in={showProcess}>
+                    <Box sx={{
+                        mt: 1,
+                        pl: 1.5,
+                        borderLeft: '1px solid rgba(0, 175, 142, 0.3)',
+                        maxHeight: '200px',
+                        overflowY: 'auto',
+                        py: 0.5,
+                        '&::-webkit-scrollbar': { width: '4px' },
+                        '&::-webkit-scrollbar-thumb': { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: '2px' }
+                    }}>
+                        {message.steps.map((step, idx) => (
+                            <Typography key={idx} variant="caption" sx={{ display: 'block', color: 'text.secondary', fontSize: '0.7rem', mb: 0.4 }}>
+                                {step}
+                            </Typography>
+                        ))}
+                    </Box>
+                </Collapse>
+            </Box>
+        );
+    };
+
+    const renderBody = () => {
+        const renderStatus = () => {
+            if (message.role === 'assistant' && message.isCustomLoading) {
+                return (
+                    <Box sx={{ mt: 1, mb: 0.5 }}>
+                        <DynamicLoadingMessage
+                            messages={[message.loadingStatusText || 'Thinking...']}
+                            interval={3000}
+                            sx={{ color: '#fff' }}
+                        />
+                    </Box>
+                );
+            }
+            return null;
+        };
 
         if (message.role === 'user') {
             return (
@@ -236,6 +307,17 @@ const CopilotMessage = ({ message, stockId, onRefreshSession }: CopilotMessagePr
         }
 
         const content = message.content || '';
+
+        // Assistant is loading and NO CONTENT yet, just show loader and process log
+        if (message.role === 'assistant' && message.isCustomLoading && !content) {
+            return (
+                <Box>
+                    {renderProcessLog()}
+                    {renderStatus()}
+                </Box>
+            );
+        }
+
         const lines = content.split('\n').filter((l) => l.trim());
         const points: { number: string; title: string; explanation: string }[] = [];
         let summary = '';
@@ -280,14 +362,20 @@ const CopilotMessage = ({ message, stockId, onRefreshSession }: CopilotMessagePr
 
         if (points.length === 0 && !summary && !intro) {
             return (
-                <Typography variant="body1" sx={styles.promptText}>
-                    {renderFormattedText(content)}
-                </Typography>
+                <Box>
+                    {renderProcessLog()}
+                    {renderStatus()}
+                    <Typography variant="body1" sx={styles.promptText}>
+                        {renderFormattedText(content)}
+                    </Typography>
+                </Box>
             );
         }
 
         return (
             <Box>
+                {renderProcessLog()}
+                {renderStatus()}
                 {intro && (
                     <Typography variant="body1" sx={{ ...styles.promptText, mb: 1.5 }}>
                         {renderFormattedText(intro)}

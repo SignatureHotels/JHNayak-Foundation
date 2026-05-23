@@ -1,13 +1,13 @@
 import { useState, lazy, Suspense, useEffect, useMemo } from 'react';
 import { Box } from '@mui/material';
-import { useSearchParams } from 'react-router';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import { TranscriptHeader } from './components/transcripts-header';
 import { QuarterlyReport, QuarterlyReportGroup } from './utils/types';
 import { useTransriptsPageStyles } from './TransriptsPage.styles';
+import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 import { useTranscripts } from '../../api-hooks/transcripts/useTranscripts';
-import { useStocksDetails } from '../../api-hooks/insights/useStocksDetails';
+import { useFilteredTranscriptGroups } from '../../api-hooks/transcripts/useFilteredTranscriptGroups';
 import { CompanyTranscript } from '@ef-workspace/shared-utility';
 
 // Lazy load components
@@ -16,12 +16,12 @@ const Summary = lazy(() => import('./components/summary/Summary'));
 
 const TransriptsPage = () => {
   const styles = useTransriptsPageStyles();
-  const [searchParams] = useSearchParams();
-  const ticker = searchParams.get('ticker') || '';
+  // Use central stock resolution
+  const { ticker, providerTicker, stockId, stockData: stockDetails, isLoading: isStockLoading } = useStockFromTicker();
+  const effectiveTicker = providerTicker || ticker;
 
-  const { data: stockDetails } = useStocksDetails(ticker);
   const { data: transcriptsData, isLoading: isTranscriptsLoading } =
-    useTranscripts(ticker, true, stockDetails?.stock_id);
+    useTranscripts(effectiveTicker || '', true, stockId);
 
   const [selectedGroup, setSelectedGroup] =
     useState<QuarterlyReportGroup | null>(null);
@@ -29,13 +29,13 @@ const TransriptsPage = () => {
   // Reset selection when ticker changes
   useEffect(() => {
     setSelectedGroup(null);
-  }, [ticker]);
+  }, [effectiveTicker]);
 
   const groups: QuarterlyReportGroup[] = useMemo(() => {
-    if (!transcriptsData || transcriptsData.length === 0 || !ticker) return [];
+    if (!transcriptsData || transcriptsData.length === 0 || !effectiveTicker) return [];
 
     // Filter by ticker to be absolutely sure we don't show stale data
-    const filteredData = transcriptsData.filter((t) => t.ticker === ticker);
+    const filteredData = transcriptsData.filter((t) => t.ticker === effectiveTicker);
     if (filteredData.length === 0) return [];
 
     const groupedMap: { [key: string]: QuarterlyReportGroup } = {};
@@ -92,19 +92,35 @@ const TransriptsPage = () => {
       // Then by quarter desc (assuming Q4 > Q3 > Q2 > Q1)
       return b.quarter.localeCompare(a.quarter);
     });
-  }, [transcriptsData, stockDetails, ticker]);
+  }, [transcriptsData, stockDetails, effectiveTicker]);
+
+  const { visibleGroups } = useFilteredTranscriptGroups(groups);
+
+  const activeGroup = useMemo(() => {
+    if (!visibleGroups.length) {
+      return null;
+    }
+    if (selectedGroup && visibleGroups.some((g) => g.id === selectedGroup.id)) {
+      return selectedGroup;
+    }
+    return visibleGroups[0];
+  }, [selectedGroup, visibleGroups]);
 
   useEffect(() => {
-    if (groups.length > 0 && !selectedGroup) {
-      setSelectedGroup(groups[0]);
+    if (visibleGroups.length === 0) {
+      setSelectedGroup(null);
+      return;
     }
-  }, [groups, selectedGroup]);
+    if (!selectedGroup || !visibleGroups.some((g) => g.id === selectedGroup.id)) {
+      setSelectedGroup(visibleGroups[0]);
+    }
+  }, [visibleGroups, selectedGroup]);
 
   const handleGroupSelect = (group: QuarterlyReportGroup) => {
     setSelectedGroup(group);
   };
 
-  if (isTranscriptsLoading && !groups.length) {
+  if ((isTranscriptsLoading || isStockLoading) && !groups.length) {
     return <LoadingFallbackComponents />;
   }
 
@@ -113,18 +129,23 @@ const TransriptsPage = () => {
       <CommonContainer>
         <Box sx={styles.contentContainer}>
           <Box sx={{ position: 'relative', zIndex: 100 }}>
-            <TranscriptHeader />
+            <TranscriptHeader stockDetails={stockDetails as any} />
           </Box>
           <Box sx={styles.mainContent}>
             <Suspense fallback={<LoadingFallbackComponents />}>
               <MicroPort
-                selectedGroup={selectedGroup}
+                selectedGroup={activeGroup}
                 onGroupSelect={handleGroupSelect}
-                groups={groups}
+                groups={visibleGroups}
+                ticker={ticker || ''}
+                companyName={stockDetails?.company_name || ''}
               />
             </Suspense>
             <Suspense fallback={<LoadingFallbackComponents />}>
-              <Summary selectedGroup={selectedGroup} />
+              <Summary
+                selectedGroup={activeGroup}
+                hasGroups={visibleGroups.length > 0}
+              />
             </Suspense>
           </Box>
         </Box>

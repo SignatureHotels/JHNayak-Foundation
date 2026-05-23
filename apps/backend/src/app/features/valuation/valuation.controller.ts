@@ -22,7 +22,9 @@ export class ValuationController {
     }
 
     @Post('projection-table')
-    async getProjectionTable(@Body() data: any): Promise<any> {
+    async getProjectionTable(
+        @Body() data: sharedUtility.ProjectionTableRequest
+    ): Promise<sharedUtility.ProjectionTableResponse> {
         return this.valuationService.getProjectionTable(data);
     }
 }

@@ -1,9 +1,11 @@
 import { Box, Typography } from '@mui/material';
-import {
-  COMPONENT_LABELS,
-} from '../../utils/constants';
+import { COMPONENT_LABELS } from '../../utils/constants';
 import { formatCurrency } from '../../../../utils';
 import { useStockInsightsRightCardStyles } from './StockInsights.styles';
+import {
+  PortfolioStocksDetails,
+  StocksDetails,
+} from '@ef-workspace/shared-utility';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
@@ -16,10 +18,14 @@ import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarke
 interface StockInsightsRightCardProps {
   stockId: number;
   ticker?: string;
-  stockData?: any;
+  stockData?: PortfolioStocksDetails | StocksDetails | null;
 }
 
-const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps) => {
+const StockInsightsRightCard = ({
+  stockId,
+  ticker,
+  stockData,
+}: StockInsightsRightCardProps) => {
   const styles = useStockInsightsRightCardStyles();
 
   // Fetch stock details using ticker
@@ -44,18 +50,25 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
     if (!arr || arr.length === 0) return undefined;
 
     // Sort by date to ensure we get the true latest
-    return [...arr].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
+    return [...arr]
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .pop();
   }, [realtimeBySymbol, stockSymbol]);
 
   const mostRecentAfterMarket = useMemo(() => {
     if (!afterMarketData || afterMarketData.length === 0) return undefined;
     // Sort by date to ensure we get the true latest
-    return [...afterMarketData].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).pop();
+    return [...afterMarketData]
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .pop();
   }, [afterMarketData]);
 
   // Historical EOD for consistent "Closing Price" display
   // We fetch a small range (e.g. 5 days) to ensure we get the latest close
-  const symbols = useMemo(() => stockSymbol ? [stockSymbol] : [], [stockSymbol]);
+  const symbols = useMemo(
+    () => (stockSymbol ? [stockSymbol] : []),
+    [stockSymbol]
+  );
   const { data: historicalData } = useHistoricalPriceEod(
     symbols,
     5,
@@ -70,10 +83,11 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
     // Data from hook is usually sorted or we can trust the last one from backend for EOD
     // But safety sort just in case
     // Note: EOD record uses .date (string)
-    const sorted = [...arr].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const sorted = [...arr].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
     return sorted.pop();
   }, [historicalData, stockSymbol]);
-
 
   // Use API data
   // Prioritize Realtime > AfterMarket > Historical EOD > Details Last Price
@@ -81,7 +95,8 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
   const afterMarketPrice = mostRecentAfterMarket?.off_market_price;
   const livePrice = mostRecentRealtime?.close;
   const detailsPrice = stocksDetails?.last_price_local_curr || 0;
-  const lastPriceLocal = livePrice ?? afterMarketPrice ?? eodPrice ?? detailsPrice;
+  const lastPriceLocal =
+    livePrice ?? afterMarketPrice ?? eodPrice ?? detailsPrice;
 
   const lastPriceUsd = stocksDetails?.last_price_usd || 0;
   const localCurrency = stocksDetails?.local_currency || 'HKD';
@@ -93,13 +108,17 @@ const StockInsightsRightCard = ({ stockId, ticker }: StockInsightsRightCardProps
           <Typography variant="body2" sx={styles.currencyLabel}>
             {localCurrency}
           </Typography>
-          <Typography variant="body2" sx={styles.currencyValueRed}>{formatCurrency(lastPriceLocal, 2, localCurrency)}</Typography>
+          <Typography variant="body2" sx={styles.currencyValueRed}>
+            {formatCurrency(lastPriceLocal, 2, localCurrency)}
+          </Typography>
         </Box>
         <Box sx={styles.currencyRow}>
           <Typography variant="body2" sx={styles.currencyLabel}>
             {COMPONENT_LABELS.CURRENCY_USD}
           </Typography>
-          <Typography variant="body2" sx={styles.currencyValue}>{formatCurrency(lastPriceUsd)}</Typography>
+          <Typography variant="body2" sx={styles.currencyValue}>
+            {formatCurrency(lastPriceUsd)}
+          </Typography>
         </Box>
       </Box>
     </Box>

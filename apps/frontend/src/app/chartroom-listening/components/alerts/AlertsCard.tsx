@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { Box, Typography, Tooltip } from '@mui/material';
-import { format } from 'date-fns';
+import { formatShortDate } from '../../../../utils';
 import Icon from '@mdi/react';
-import { mdiNewspaperVariantOutline } from '@mdi/js';
+import { mdiNewspaperVariantOutline, mdiBullhornOutline } from '@mdi/js';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { ChatroomStocksAlerts } from '@ef-workspace/shared-utility';
@@ -19,24 +19,28 @@ interface AlertsCardProps {
 const getIconType = (
   alertType?: string,
   severity?: string
-): 'exclamation' | 'trending' | 'news' => {
-  const type = (alertType || '').toLowerCase();
+): 'exclamation' | 'trending' | 'news' | 'announcement' => {
+  const type = (alertType || '').toUpperCase();
   const sev = (severity || '').toLowerCase();
 
   // Use exclamation for critical/warning/error alerts
   if (
-    type.includes('warning') ||
-    type.includes('critical') ||
-    type.includes('error') ||
-    type.includes('alert') ||
+    type.includes('WARNING') ||
+    type.includes('CRITICAL') ||
+    type.includes('ERROR') ||
+    type.includes('ALERT') ||
     sev === 'high' ||
     sev === 'critical'
   ) {
     return 'exclamation';
   }
 
-  if (type === 'news') {
+  if (type === 'NEWS') {
     return 'news';
+  }
+
+  if (type === 'COMPANY_ANNOUNCEMENT') {
+    return 'announcement';
   }
 
   // Default to trending for other alerts
@@ -50,9 +54,10 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
     return getIconType(alert.alert_type, alert.severity);
   }, [alert.alert_type, alert.severity]);
 
-  const getIconPath = (type: 'exclamation' | 'trending' | 'news') => {
+  const getIconPath = (type: 'exclamation' | 'trending' | 'news' | 'announcement') => {
     if (type === 'exclamation') return COMPONENT_ICONS.ALERT;
     if (type === 'news') return mdiNewspaperVariantOutline;
+    if (type === 'announcement') return mdiBullhornOutline;
     return COMPONENT_ICONS.TRENDING_UP;
   };
 
@@ -153,7 +158,7 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
             )}
             {alert.alert_date && (
               <Typography variant="body2" sx={styles.alertDate}>
-                {format(new Date(alert.alert_date), 'MMM d, yyyy')}
+                {formatShortDate(alert.alert_date)}
               </Typography>
             )}
           </Box>

@@ -1,3 +1,7 @@
+/** Dedupe, trim, sort — stable query keys and request args for by-symbol insights APIs. */
+export const normalizeInsightsSymbolList = (symbols: string[]): string[] =>
+  [...new Set(symbols.map((s) => s.trim()).filter(Boolean))].sort();
+
 export const INSIGHTS_QUERY_KEYS = {
   STOCKS_INDICATORS: (stockId: number) => [
     'insights',
@@ -52,6 +56,23 @@ export const INSIGHTS_QUERY_KEYS = {
     'insights',
     'stocks-events',
     stockId,
+  ],
+  STOCK_CAUSALITY_NEWS_FEED: (
+    stockId: number,
+    limit?: number,
+    offset?: number,
+    tab?: string,
+    startDate?: string,
+    endDate?: string
+  ) => [
+    'insights',
+    'stock-causality-news-feed',
+    stockId,
+    limit ?? 'default',
+    offset ?? 0,
+    tab ?? 'direct',
+    startDate ?? '',
+    endDate ?? '',
   ],
   STOCK_CHART_METADATA: (ticker: string) => [
     'insights',

@@ -416,22 +416,6 @@ export const useCopilotInputStyles = () => {
       ...commonStyles.paddingX(1),
       ...commonStyles.paddingY(0.5),
     },
-    plusIconButton: {
-      width: theme.spacing(4),
-      height: theme.spacing(4),
-      minWidth: theme.spacing(4),
-      borderRadius: '50%',
-      ...commonStyles.backgroundColor(themeColors.white),
-      ...commonStyles.flexAlignCenter,
-      justifyContent: 'center',
-      ...commonStyles.padding(0),
-      '&:hover': {
-        ...commonStyles.backgroundColor(alpha(themeColors.white, 0.9)),
-      },
-      '& svg': {
-        color: themeColors.black,
-      },
-    },
     iconColor: themeColors.black,
     textField: {
       flex: 1,

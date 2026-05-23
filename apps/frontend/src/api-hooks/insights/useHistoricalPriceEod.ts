@@ -14,7 +14,6 @@ export const useHistoricalPriceEod = (
     false,
     {
       enabled: symbols.length > 0 && enabled,
-      staleTime: 5 * 60_000, // cache 5 minutes
     }
   );
 };
