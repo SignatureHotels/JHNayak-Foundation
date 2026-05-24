@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { BaseService } from '../../common/base.service';
+import { MailService } from '../../mail/mail.service';
 import {
   PortfolioSectorWiseStocksAllocation,
   PortfolioStocksMarketNews,
@@ -78,9 +79,117 @@ export class PortfolioService extends BaseService {
   constructor(
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private readonly queryEngine: QueryEngine,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly mailService: MailService
   ) {
     super(database);
+  }
+
+  private async getLoggedUserFullName(userId: number): Promise<{ fullName: string; email: string }> {
+    if (!userId) {
+      return { fullName: 'System', email: '' };
+    }
+    try {
+      const userResult = await this.queryEngine.executeSql<{ first_name: string; last_name: string; email: string }>`
+        SELECT first_name, last_name, email FROM ingest_db.users WHERE user_id = ${userId}
+      `;
+      if (userResult.rows.length > 0) {
+        const u = userResult.rows[0];
+        return {
+          fullName: `${u.first_name || ''} ${u.last_name || ''}`.trim() || 'Unknown User',
+          email: u.email || '',
+        };
+      }
+    } catch (error) {
+      this.logger.error(`Failed to fetch user info for userId ${userId}:`, error);
+    }
+    return { fullName: 'Unknown User', email: '' };
+  }
+
+  private async notifyAdminOnStockDeletion(
+    stockId: number,
+    userFullName: string,
+    userEmail: string
+  ): Promise<void> {
+    try {
+      const smtpUser = this.configService.get<string>('SMTP_USER');
+      if (!smtpUser) {
+        this.logger.warn('SMTP_USER not set, skipping stock deletion email notification');
+        return;
+      }
+
+      const stockResult = await this.queryEngine.executeSql<{ ticker: string }>`
+        SELECT ticker FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+        WHERE stock_id = ${stockId}
+      `;
+      const ticker = stockResult.rows[0]?.ticker || `ID ${stockId}`;
+
+      const subject = `[ARGUS] Stock Deleted Notice - ${ticker}`;
+      
+      const text = `============================================================
+ARGUS AI Portal - Security & Activity Audit Logs
+============================================================
+
+Hello Administrator,
+
+This is an automated notification to inform you that a stock has been removed from the active portfolio listings on the ARGUS platform.
+
+Action Details:
+------------------------------------------------------------
+- Action:        Stock Deleted (Soft Delete)
+- Stock Ticker:  ${ticker}
+- Performed By:  ${userFullName} (${userEmail || 'N/A'})
+- Timestamp:     ${new Date().toISOString()}
+------------------------------------------------------------
+
+Please do not reply to this message. If you believe this action was unauthorized, please check the activity audit trails or contact system security.
+
+© 2026 Equities First. All rights reserved.`;
+
+      const html = `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff; color: #333333;">
+  <div style="background: linear-gradient(135deg, #1E293B, #0F172A); padding: 20px; text-align: center; border-top-left-radius: 8px; border-top-right-radius: 8px;">
+    <h2 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0.5px;">ARGUS AI Portal</h2>
+    <span style="color: #94A3B8; font-size: 13px;">Security & Activity Audit Logs</span>
+  </div>
+  <div style="padding: 24px; line-height: 1.6;">
+    <p style="font-size: 16px; margin-top: 0; color: #1E293B; font-weight: 600;">Hello Administrator,</p>
+    <p style="font-size: 14px; color: #475569;">This is an automated notification to inform you that a stock has been removed from the active portfolio listings on the ARGUS platform.</p>
+    
+    <div style="margin: 24px 0; background-color: #F8FAFC; border-left: 4px solid #EF4444; border-radius: 4px; padding: 16px;">
+      <h3 style="margin-top: 0; margin-bottom: 12px; font-size: 14px; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px;">Action Details</h3>
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+        <tr>
+          <td style="padding: 6px 0; font-weight: 600; color: #475569; width: 120px; vertical-align: top;">Action:</td>
+          <td style="padding: 6px 0; color: #EF4444; font-weight: 600;">Stock Deleted (Soft Delete)</td>
+        </tr>
+        <tr>
+          <td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Stock Ticker:</td>
+          <td style="padding: 6px 0; color: #0F172A; font-weight: bold;">${ticker}</td>
+        </tr>
+        <tr>
+          <td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Performed By:</td>
+          <td style="padding: 6px 0; color: #0F172A;">${userFullName} (${userEmail ? `<a href="mailto:${userEmail}" style="color: #3B82F6; text-decoration: none;">${userEmail}</a>` : 'N/A'})</td>
+        </tr>
+        <tr>
+          <td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Timestamp:</td>
+          <td style="padding: 6px 0; color: #0F172A;">${new Date().toLocaleString()}</td>
+        </tr>
+      </table>
+    </div>
+    
+    <p style="font-size: 13px; color: #64748B; margin-bottom: 0; border-top: 1px solid #E2E8F0; padding-top: 16px;">
+      Please do not reply to this message. If you believe this action was unauthorized, please check the activity audit trails or contact system security.
+    </p>
+  </div>
+  <div style="background-color: #F1F5F9; padding: 12px 24px; text-align: center; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; font-size: 12px; color: #64748B;">
+    © 2026 Equities First. All rights reserved.
+  </div>
+</div>`;
+
+      this.mailService.queueUserEmail(smtpUser, subject, text, html);
+    } catch (error) {
+      this.logger.error(`Failed to send stock deletion notification for stockId ${stockId}:`, error);
+    }
   }
 
   /**
@@ -1971,11 +2080,20 @@ export class PortfolioService extends BaseService {
       role
     );
 
+    let actionedBy: string | null = null;
+    let userEmail = '';
+    if (updateRequest.action === 'Delete') {
+      const userInfo = await this.getLoggedUserFullName(requestingUserId);
+      actionedBy = userInfo.fullName;
+      userEmail = userInfo.email;
+    }
+
     const updateResult = await this.queryEngine
       .executeSql<UpdatePortfolioStockActionResponse>`
       UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
       SET 
         action = ${updateRequest.action},
+        actioned_by = ${actionedBy},
         last_updated = CURRENT_TIMESTAMP
       WHERE portfolio_id = ${portfolioId}
         AND stock_id = ${stockId}
@@ -1991,6 +2109,10 @@ export class PortfolioService extends BaseService {
       throw new BadRequestException(
         `Portfolio stock with portfolio_id ${portfolioId} and stock_id ${stockId} not found`
       );
+    }
+
+    if (updateRequest.action === 'Delete') {
+      await this.notifyAdminOnStockDeletion(stockId, actionedBy || 'Unknown User', userEmail);
     }
 
     return updateResult.rows[0];
@@ -2082,6 +2204,14 @@ export class PortfolioService extends BaseService {
       throw new BadRequestException('Action is required');
     }
 
+    let actionedBy: string | null = null;
+    let userEmail = '';
+    if (updateRequest.action === 'Delete') {
+      const userInfo = await this.getLoggedUserFullName(userId);
+      actionedBy = userInfo.fullName;
+      userEmail = userInfo.email;
+    }
+
     return this.database.transaction(async (tx) => {
       // 1. Get all user portfolios
       const portfoliosResult = await tx.execute<{ portfolio_id: number }>(sql`
@@ -2100,6 +2230,7 @@ export class PortfolioService extends BaseService {
         UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
         SET 
           action = ${updateRequest.action},
+          actioned_by = ${actionedBy},
           last_updated = CURRENT_TIMESTAMP
         WHERE portfolio_id IN (${sql.join(
         portfolioIds.map((id) => sql`${id}`),
@@ -2133,6 +2264,10 @@ export class PortfolioService extends BaseService {
           `);
           return { success: true, count: 1 };
         }
+      }
+
+      if (updateRequest.action === 'Delete' && (updateResult.rowCount ?? 0) > 0) {
+        await this.notifyAdminOnStockDeletion(stockId, actionedBy || 'Unknown User', userEmail);
       }
 
       return { success: true, count: updateResult.rowCount ?? 0 };
@@ -2194,7 +2329,8 @@ export class PortfolioService extends BaseService {
 
   async updateStockActionSystemWide(
     stockId: number,
-    updateRequest: UpdatePortfolioStockActionRequest
+    updateRequest: UpdatePortfolioStockActionRequest,
+    requestingUserId: number
   ): Promise<{ success: boolean; count: number }> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
@@ -2203,13 +2339,26 @@ export class PortfolioService extends BaseService {
       throw new BadRequestException('Action is required');
     }
 
+    let actionedBy: string | null = null;
+    let userEmail = '';
+    if (updateRequest.action === 'Delete') {
+      const userInfo = await this.getLoggedUserFullName(requestingUserId);
+      actionedBy = userInfo.fullName;
+      userEmail = userInfo.email;
+    }
+
     const updateResult = await this.queryEngine.executeSql`
       UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
       SET 
         action = ${updateRequest.action},
+        actioned_by = ${actionedBy},
         last_updated = CURRENT_TIMESTAMP
       WHERE stock_id = ${stockId}
     `;
+
+    if (updateRequest.action === 'Delete' && (updateResult.rowCount ?? 0) > 0) {
+      await this.notifyAdminOnStockDeletion(stockId, actionedBy || 'Unknown User', userEmail);
+    }
 
     return { success: true, count: updateResult.rowCount ?? 0 };
   }

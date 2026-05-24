@@ -48,7 +48,17 @@ export const chatroomListeningQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getStocksWordCloudMetrics(apiClient, stockId),
   }),
-  stocksAlerts: (stockId: number, limit?: number, offset?: number, filters?: { startDate?: string; endDate?: string; alertType?: string }) => ({
+  stocksAlerts: (
+    stockId: number,
+    limit?: number,
+    offset?: number,
+    filters?: {
+      startDate?: string;
+      endDate?: string;
+      alertType?: string;
+      excludeAlertTypes?: string[];
+    }
+  ) => ({
     queryKey: CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_ALERTS(
       stockId,
       limit,
