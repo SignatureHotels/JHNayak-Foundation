@@ -10,7 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { BaseService } from '../../common/base.service';
-import { MailService } from '../../mail/mail.service';
+import { SupportMailService } from './supportmail.service';
 import {
   PortfolioSectorWiseStocksAllocation,
   PortfolioStocksMarketNews,
@@ -80,116 +80,9 @@ export class PortfolioService extends BaseService {
     @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
     private readonly queryEngine: QueryEngine,
     private readonly configService: ConfigService,
-    private readonly mailService: MailService
+    private readonly supportMailService: SupportMailService
   ) {
     super(database);
-  }
-
-  private async getLoggedUserFullName(userId: number): Promise<{ fullName: string; email: string }> {
-    if (!userId) {
-      return { fullName: 'System', email: '' };
-    }
-    try {
-      const userResult = await this.queryEngine.executeSql<{ first_name: string; last_name: string; email: string }>`
-        SELECT first_name, last_name, email FROM ingest_db.users WHERE user_id = ${userId}
-      `;
-      if (userResult.rows.length > 0) {
-        const u = userResult.rows[0];
-        return {
-          fullName: `${u.first_name || ''} ${u.last_name || ''}`.trim() || 'Unknown User',
-          email: u.email || '',
-        };
-      }
-    } catch (error) {
-      this.logger.error(`Failed to fetch user info for userId ${userId}:`, error);
-    }
-    return { fullName: 'Unknown User', email: '' };
-  }
-
-  private async notifyAdminOnStockDeletion(
-    stockId: number,
-    userFullName: string,
-    userEmail: string
-  ): Promise<void> {
-    try {
-      const smtpUser = this.configService.get<string>('SMTP_USER');
-      if (!smtpUser) {
-        this.logger.warn('SMTP_USER not set, skipping stock deletion email notification');
-        return;
-      }
-
-      const stockResult = await this.queryEngine.executeSql<{ ticker: string }>`
-        SELECT ticker FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
-        WHERE stock_id = ${stockId}
-      `;
-      const ticker = stockResult.rows[0]?.ticker || `ID ${stockId}`;
-
-      const subject = `[ARGUS] Stock Deleted Notice - ${ticker}`;
-      
-      const text = `============================================================
-ARGUS AI Portal - Security & Activity Audit Logs
-============================================================
-
-Hello Administrator,
-
-This is an automated notification to inform you that a stock has been removed from the active portfolio listings on the ARGUS platform.
-
-Action Details:
-------------------------------------------------------------
-- Action:        Stock Deleted (Soft Delete)
-- Stock Ticker:  ${ticker}
-- Performed By:  ${userFullName} (${userEmail || 'N/A'})
-- Timestamp:     ${new Date().toISOString()}
-------------------------------------------------------------
-
-Please do not reply to this message. If you believe this action was unauthorized, please check the activity audit trails or contact system security.
-
-© 2026 Equities First. All rights reserved.`;
-
-      const html = `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff; color: #333333;">
-  <div style="background: linear-gradient(135deg, #1E293B, #0F172A); padding: 20px; text-align: center; border-top-left-radius: 8px; border-top-right-radius: 8px;">
-    <h2 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0.5px;">ARGUS AI Portal</h2>
-    <span style="color: #94A3B8; font-size: 13px;">Security & Activity Audit Logs</span>
-  </div>
-  <div style="padding: 24px; line-height: 1.6;">
-    <p style="font-size: 16px; margin-top: 0; color: #1E293B; font-weight: 600;">Hello Administrator,</p>
-    <p style="font-size: 14px; color: #475569;">This is an automated notification to inform you that a stock has been removed from the active portfolio listings on the ARGUS platform.</p>
-    
-    <div style="margin: 24px 0; background-color: #F8FAFC; border-left: 4px solid #EF4444; border-radius: 4px; padding: 16px;">
-      <h3 style="margin-top: 0; margin-bottom: 12px; font-size: 14px; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px;">Action Details</h3>
-      <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-        <tr>
-          <td style="padding: 6px 0; font-weight: 600; color: #475569; width: 120px; vertical-align: top;">Action:</td>
-          <td style="padding: 6px 0; color: #EF4444; font-weight: 600;">Stock Deleted (Soft Delete)</td>
-        </tr>
-        <tr>
-          <td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Stock Ticker:</td>
-          <td style="padding: 6px 0; color: #0F172A; font-weight: bold;">${ticker}</td>
-        </tr>
-        <tr>
-          <td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Performed By:</td>
-          <td style="padding: 6px 0; color: #0F172A;">${userFullName} (${userEmail ? `<a href="mailto:${userEmail}" style="color: #3B82F6; text-decoration: none;">${userEmail}</a>` : 'N/A'})</td>
-        </tr>
-        <tr>
-          <td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Timestamp:</td>
-          <td style="padding: 6px 0; color: #0F172A;">${new Date().toLocaleString()}</td>
-        </tr>
-      </table>
-    </div>
-    
-    <p style="font-size: 13px; color: #64748B; margin-bottom: 0; border-top: 1px solid #E2E8F0; padding-top: 16px;">
-      Please do not reply to this message. If you believe this action was unauthorized, please check the activity audit trails or contact system security.
-    </p>
-  </div>
-  <div style="background-color: #F1F5F9; padding: 12px 24px; text-align: center; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; font-size: 12px; color: #64748B;">
-    © 2026 Equities First. All rights reserved.
-  </div>
-</div>`;
-
-      this.mailService.queueUserEmail(smtpUser, subject, text, html);
-    } catch (error) {
-      this.logger.error(`Failed to send stock deletion notification for stockId ${stockId}:`, error);
-    }
   }
 
   /**
@@ -252,11 +145,7 @@ Please do not reply to this message. If you believe this action was unauthorized
     requestingUserId: number,
     role?: string
   ): Promise<void> {
-    await this.assertPortfolioWriteAllowed(
-      portfolioId,
-      requestingUserId,
-      role
-    );
+    await this.assertPortfolioWriteAllowed(portfolioId, requestingUserId, role);
   }
 
   /**
@@ -440,8 +329,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${this.buildAssignedMarketDisplayClause(
+        ? sql`AND FALSE`
+        : sql`AND ${this.buildAssignedMarketDisplayClause(
             'det',
             displayLabels
           )}`;
@@ -461,8 +350,8 @@ Please do not reply to this message. If you believe this action was unauthorized
         WITH active_stocks AS (
           SELECT DISTINCT ps.stock_id
           FROM ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-    )} ps
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+          )} ps
           WHERE ps.portfolio_id = ${portfolioId}
             AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
         ),
@@ -503,11 +392,11 @@ Please do not reply to this message. If you believe this action was unauthorized
               COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
             FROM ${causalityNewsView} cf
             INNER JOIN ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s ON s.stock_id = cf.stock_id
+              TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+            )} s ON s.stock_id = cf.stock_id
             INNER JOIN ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-    )} det ON det.stock_id = cf.stock_id
+              VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+            )} det ON det.stock_id = cf.stock_id
             WHERE cf.stock_id = a.stock_id
               AND ${this.causalityPrimaryStockNewsRowFilters()}
               AND COALESCE(cf.published_at, cf.fetched_at)
@@ -557,8 +446,8 @@ Please do not reply to this message. If you believe this action was unauthorized
           lateral_news.canonical_ticker
         FROM lateral_news
         INNER JOIN ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s2 ON s2.stock_id = lateral_news.stock_id
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+        )} s2 ON s2.stock_id = lateral_news.stock_id
         ORDER BY lateral_news.sort_ts DESC NULLS LAST, lateral_news.stock_id DESC
         LIMIT ${fetchLimit} OFFSET ${offset}
       `;
@@ -618,8 +507,9 @@ Please do not reply to this message. If you believe this action was unauthorized
       const code = fromCause?.code ?? errObj?.code;
       const message = fromCause?.message ?? errObj?.message ?? String(error);
       this.logger.error(
-        `getSectorWisePortfolioStocksAllocation failed portfolioId=${portfolioId} view=${VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
-          .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
+        `getSectorWisePortfolioStocksAllocation failed portfolioId=${portfolioId} view=${
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+            .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
         } pgCode=${code ?? 'n/a'}: ${message}`
       );
       throw new InternalServerErrorException(
@@ -647,8 +537,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${this.buildAssignedMarketDisplayClause(
+        ? sql`AND FALSE`
+        : sql`AND ${this.buildAssignedMarketDisplayClause(
             'det',
             displayLabels
           )}`;
@@ -664,8 +554,8 @@ Please do not reply to this message. If you believe this action was unauthorized
         WITH active_stocks AS (
           SELECT DISTINCT ps.stock_id
           FROM ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-    )} ps
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+          )} ps
           WHERE ps.portfolio_id = ${portfolioId}
             AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
         )
@@ -686,15 +576,15 @@ Please do not reply to this message. If you believe this action was unauthorized
           ''::text AS market_name,
           s.canonical_ticker
         FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
-    )} v
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS
+        )} v
         JOIN active_stocks a ON a.stock_id = v.stock_id
         JOIN ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s ON v.stock_id = s.stock_id
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+        )} s ON v.stock_id = s.stock_id
         JOIN ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-    )} det ON det.stock_id = v.stock_id
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} det ON det.stock_id = v.stock_id
         WHERE UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
           ${assignmentSql}
           ${sectorFilter}
@@ -742,8 +632,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${this.buildAssignedMarketDisplayClause(
+        ? sql`AND FALSE`
+        : sql`AND ${this.buildAssignedMarketDisplayClause(
             'det',
             displayLabels
           )}`;
@@ -757,11 +647,11 @@ Please do not reply to this message. If you believe this action was unauthorized
         WITH eligible AS (
           SELECT DISTINCT det.stock_id
           FROM ${sql.raw(
-        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-      )} ps
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+          )} ps
           INNER JOIN ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-      )} det ON det.stock_id = ps.stock_id
+            VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+          )} det ON det.stock_id = ps.stock_id
           WHERE ps.portfolio_id = ${portfolioId}
             AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
             ${assignmentSql}
@@ -841,18 +731,19 @@ Please do not reply to this message. If you believe this action was unauthorized
         : sql`eligible_stocks AS (
             SELECT DISTINCT det.stock_id AS stock_id
             FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-        )} det
+              VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+            )} det
             WHERE 1=1
-            ${!unrestricted
-            ? displayLabels.length === 0
-              ? sql`AND FALSE`
-              : sql`AND ${this.buildAssignedMarketDisplayClause(
-                'det',
-                displayLabels
-              )}`
-            : sql``
-          }
+            ${
+              !unrestricted
+                ? displayLabels.length === 0
+                  ? sql`AND FALSE`
+                  : sql`AND ${this.buildAssignedMarketDisplayClause(
+                      'det',
+                      displayLabels
+                    )}`
+                : sql``
+            }
             ${!isGlobal ? sql`AND det.country_name_display = ${c}` : sql``}
             ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
             ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
@@ -904,11 +795,11 @@ Please do not reply to this message. If you believe this action was unauthorized
               COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
             FROM ${causalityNewsViewUser} cf
             INNER JOIN ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s ON s.stock_id = cf.stock_id
+              TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+            )} s ON s.stock_id = cf.stock_id
             INNER JOIN ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-    )} det ON det.stock_id = cf.stock_id
+              VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+            )} det ON det.stock_id = cf.stock_id
             WHERE cf.stock_id = es.stock_id
               AND ${this.causalityPrimaryStockNewsRowFilters()}
               AND COALESCE(cf.published_at, cf.fetched_at)
@@ -957,8 +848,8 @@ Please do not reply to this message. If you believe this action was unauthorized
           lateral_news.canonical_ticker
         FROM lateral_news
         INNER JOIN ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s2 ON s2.stock_id = lateral_news.stock_id
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+        )} s2 ON s2.stock_id = lateral_news.stock_id
         ORDER BY lateral_news.sort_ts DESC NULLS LAST, lateral_news.canonical_ticker ASC, lateral_news.ticker ASC
         LIMIT ${fetchLimit} OFFSET ${offset}
       `;
@@ -1003,18 +894,19 @@ Please do not reply to this message. If you believe this action was unauthorized
         : sql`AND v.stock_id IN (
             SELECT DISTINCT det.stock_id
             FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-        )} det
+              VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+            )} det
             WHERE 1=1
-            ${!unrestricted
-            ? displayLabels.length === 0
-              ? sql`AND FALSE`
-              : sql`AND ${this.buildAssignedMarketDisplayClause(
-                'det',
-                displayLabels
-              )}`
-            : sql``
-          }
+            ${
+              !unrestricted
+                ? displayLabels.length === 0
+                  ? sql`AND FALSE`
+                  : sql`AND ${this.buildAssignedMarketDisplayClause(
+                      'det',
+                      displayLabels
+                    )}`
+                : sql``
+            }
             ${!isGlobal ? sql`AND det.country_name_display = ${c}` : sql``}
             ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
             ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
@@ -1025,11 +917,11 @@ Please do not reply to this message. If you believe this action was unauthorized
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
         SELECT DISTINCT ON (v.alert_date, s.canonical_ticker, v.stock_id, v.alert_type) v.*, s.canonical_ticker
         FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
-    )} v
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS
+        )} v
         JOIN ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-    )} s ON v.stock_id = s.stock_id
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+        )} s ON v.stock_id = s.stock_id
         WHERE 1=1
           AND UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
         ${marketStockScope}
@@ -1083,15 +975,16 @@ Please do not reply to this message. If you believe this action was unauthorized
           VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
         )} det
         WHERE 1=1
-        ${!unrestricted
+        ${
+          !unrestricted
             ? displayLabels.length === 0
               ? sql`AND FALSE`
               : sql`AND ${this.buildAssignedMarketDisplayClause(
-                'det',
-                displayLabels
-              )}`
+                  'det',
+                  displayLabels
+                )}`
             : sql``
-          }
+        }
         ${!isGlobal ? sql`AND det.country_name_display = ${c}` : sql``}
         ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
         ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
@@ -1161,12 +1054,12 @@ Please do not reply to this message. If you believe this action was unauthorized
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
           ON ph.stock_id = s.stock_id
         JOIN ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-      )} v
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} v
           ON ph.stock_id = v.stock_id
         JOIN ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_LATEST
-      )} md
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_LATEST
+        )} md
           ON ph.stock_id = md.stock_id
         WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
           ${marketFilter}
@@ -1364,17 +1257,17 @@ Please do not reply to this message. If you believe this action was unauthorized
 
     const result = await this.queryEngine.executeSql`
       SELECT market_name FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_USER_TO_MARKET_MAPPING
-    )}
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_USER_TO_MARKET_MAPPING
+      )}
       WHERE user_id = ${userId}
     `;
     const rawMarkets = result.rows.map((row: any) => row.market_name);
     const markets = rawMarkets.flatMap((m) =>
       m
         ? (m as string)
-          .split(',')
-          .map((s: string) => s.trim())
-          .filter((s: string) => !!s)
+            .split(',')
+            .map((s: string) => s.trim())
+            .filter((s: string) => !!s)
         : []
     );
 
@@ -1549,8 +1442,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${this.buildAssignedMarketDisplayClause('v', displayLabels)}`;
+        ? sql`AND FALSE`
+        : sql`AND ${this.buildAssignedMarketDisplayClause('v', displayLabels)}`;
 
     // Optional watchlist filter: only show bookmarked (Active) stocks
     const watchlistFilter = actionFilter
@@ -1578,8 +1471,8 @@ Please do not reply to this message. If you believe this action was unauthorized
         SELECT * FROM (
           SELECT DISTINCT ON (v.stock_id) v.*
           FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
-      )} v
+            VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
+          )} v
           ${viewBaseWhere}
           ORDER BY v.stock_id, v.price_date DESC NULLS LAST
         ) t
@@ -1672,8 +1565,8 @@ Please do not reply to this message. If you believe this action was unauthorized
           (v.quantity * v.last_price_local_curr) AS value_local_curr,
           (v.quantity * v.last_price_usd) AS value_usd
         FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-      )} v
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} v
         ${viewWhere}
         ORDER BY v.stock_id, v.price_date DESC NULLS LAST
       ) t
@@ -1813,8 +1706,8 @@ Please do not reply to this message. If you believe this action was unauthorized
         COALESCE(m.holdings, 0)::int AS holdings,
         COALESCE(m.sector_count, 0)::int AS sector_count
       FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKETWISE_SUMMARY
-    )} m
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKETWISE_SUMMARY
+      )} m
       WHERE m.user_id = ${numUserId}
         AND ${marketKeyWhere}
       LIMIT 1
@@ -1888,14 +1781,15 @@ Please do not reply to this message. If you believe this action was unauthorized
     userId?: number
   ): Promise<MarketAiAnalysis[]> {
     if (userId == null || userId <= 0) {
-      throw new BadRequestException('Market analysis requires an authenticated user');
+      throw new BadRequestException(
+        'Market analysis requires an authenticated user'
+      );
     }
 
     const roleRow = await this.queryEngine.executeSql<{ role: string }>`
       SELECT role FROM ingest_db.users WHERE user_id = ${userId}
     `;
-    const userRole =
-      roleRow.rows.length > 0 ? roleRow.rows[0].role : '';
+    const userRole = roleRow.rows.length > 0 ? roleRow.rows[0].role : '';
     const isAdmin = userRole.trim().toLowerCase() === 'admin';
 
     await this.assertUserCanAccessMarketAiAnalysis(
@@ -1930,8 +1824,7 @@ Please do not reply to this message. If you believe this action was unauthorized
       return marketAiAnalysis.rows;
     }
 
-    const targetMarket =
-      isGlobalRequest ? 'GLOBAL' : rawName;
+    const targetMarket = isGlobalRequest ? 'GLOBAL' : rawName;
 
     const marketAiAnalysis = await this.queryEngine
       .executeSql<MarketAiAnalysis>`
@@ -1959,8 +1852,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       .executeSql<PortfolioStocksEvents>`
         SELECT * 
         FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
-      )}
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_EVENTS
+        )}
         WHERE portfolio_id = ${portfolioId}
       `;
 
@@ -1975,8 +1868,8 @@ Please do not reply to this message. If you believe this action was unauthorized
 
     const portfolioAiAnalysis = await this.queryEngine
       .executeSql<PortfolioAiAnalysis>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
-      )} WHERE portfolio_id = ${portfolioId}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_AI_ANALYSIS
+    )} WHERE portfolio_id = ${portfolioId}`;
 
     const result = portfolioAiAnalysis.rows;
     return result;
@@ -1991,8 +1884,8 @@ Please do not reply to this message. If you believe this action was unauthorized
 
     const stocksMetricsDetails = await this.queryEngine
       .executeSql<StockMetricsDetails>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
-      )} WHERE stock_id = ${stockId}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_METRICS_DETAILS
+    )} WHERE stock_id = ${stockId}`;
 
     return stocksMetricsDetails.rows;
   }
@@ -2006,8 +1899,8 @@ Please do not reply to this message. If you believe this action was unauthorized
 
     const industryAverageMetrics = await this.queryEngine
       .executeSql<IndustryAverageMetricValues>`SELECT * FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
-      )} WHERE sector = ${sector}`;
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_INDUSTRY_AVERAGE_METRIC_VALUES
+    )} WHERE sector = ${sector}`;
 
     return industryAverageMetrics.rows;
   }
@@ -2019,8 +1912,8 @@ Please do not reply to this message. If you believe this action was unauthorized
 
     const stockFlags = await this.queryEngine.executeSql<PortfolioStockFlag>`
       SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FLAGS
-    )}
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FLAGS
+      )}
       WHERE stock_id = ${stockId}
     `;
 
@@ -2035,11 +1928,7 @@ Please do not reply to this message. If you believe this action was unauthorized
     role?: string
   ): Promise<UpdatePortfolioStockQuantityResponse> {
     this.validateUpdateRequest(portfolioId, stockId, updateRequest);
-    await this.assertPortfolioWriteAllowed(
-      portfolioId,
-      requestingUserId,
-      role
-    );
+    await this.assertPortfolioWriteAllowed(portfolioId, requestingUserId, role);
 
     const existing = await this.getExistingPortfolioStockForGlobalUpdate(
       portfolioId,
@@ -2074,16 +1963,14 @@ Please do not reply to this message. If you believe this action was unauthorized
       throw new BadRequestException('Action is required');
     }
 
-    await this.assertPortfolioWriteAllowed(
-      portfolioId,
-      requestingUserId,
-      role
-    );
+    await this.assertPortfolioWriteAllowed(portfolioId, requestingUserId, role);
 
     let actionedBy: string | null = null;
     let userEmail = '';
     if (updateRequest.action === 'Delete') {
-      const userInfo = await this.getLoggedUserFullName(requestingUserId);
+      const userInfo = await this.supportMailService.getLoggedUserInfo(
+        requestingUserId
+      );
       actionedBy = userInfo.fullName;
       userEmail = userInfo.email;
     }
@@ -2112,7 +1999,11 @@ Please do not reply to this message. If you believe this action was unauthorized
     }
 
     if (updateRequest.action === 'Delete') {
-      await this.notifyAdminOnStockDeletion(stockId, actionedBy || 'Unknown User', userEmail);
+      await this.supportMailService.notifyStockDeletion(
+        stockId,
+        actionedBy || 'Unknown User',
+        userEmail
+      );
     }
 
     return updateResult.rows[0];
@@ -2132,11 +2023,7 @@ Please do not reply to this message. If you believe this action was unauthorized
       throw new BadRequestException('Priority is required');
     }
 
-    await this.assertPortfolioWriteAllowed(
-      portfolioId,
-      requestingUserId,
-      role
-    );
+    await this.assertPortfolioWriteAllowed(portfolioId, requestingUserId, role);
 
     const updateResult = await this.queryEngine
       .executeSql<UpdatePortfolioStockPriorityResponse>`
@@ -2207,7 +2094,7 @@ Please do not reply to this message. If you believe this action was unauthorized
     let actionedBy: string | null = null;
     let userEmail = '';
     if (updateRequest.action === 'Delete') {
-      const userInfo = await this.getLoggedUserFullName(userId);
+      const userInfo = await this.supportMailService.getLoggedUserInfo(userId);
       actionedBy = userInfo.fullName;
       userEmail = userInfo.email;
     }
@@ -2233,9 +2120,9 @@ Please do not reply to this message. If you believe this action was unauthorized
           actioned_by = ${actionedBy},
           last_updated = CURRENT_TIMESTAMP
         WHERE portfolio_id IN (${sql.join(
-        portfolioIds.map((id) => sql`${id}`),
-        sql`, `
-      )})
+          portfolioIds.map((id) => sql`${id}`),
+          sql`, `
+        )})
           AND stock_id = ${stockId}
       `);
 
@@ -2256,18 +2143,26 @@ Please do not reply to this message. If you believe this action was unauthorized
           const primaryPortfolioId = portfolioIds[0];
           await tx.execute(sql`
             INSERT INTO ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )}
+              TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+            )}
             (portfolio_id, stock_id, quantity, avg_buy_price, currency_code, country_name, action, last_updated)
-            VALUES (${primaryPortfolioId}, ${stockId}, 0, 0, ${stock.currency_code
-            }, ${stock.country_name}, 'Active', NOW())
+            VALUES (${primaryPortfolioId}, ${stockId}, 0, 0, ${
+            stock.currency_code
+          }, ${stock.country_name}, 'Active', NOW())
           `);
           return { success: true, count: 1 };
         }
       }
 
-      if (updateRequest.action === 'Delete' && (updateResult.rowCount ?? 0) > 0) {
-        await this.notifyAdminOnStockDeletion(stockId, actionedBy || 'Unknown User', userEmail);
+      if (
+        updateRequest.action === 'Delete' &&
+        (updateResult.rowCount ?? 0) > 0
+      ) {
+        await this.supportMailService.notifyStockDeletion(
+          stockId,
+          actionedBy || 'Unknown User',
+          userEmail
+        );
       }
 
       return { success: true, count: updateResult.rowCount ?? 0 };
@@ -2312,8 +2207,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       // Delete from portfolio_stocks
       await tx.execute(sql`
         DELETE FROM ${sql.raw(
-        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-      )}
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+        )}
         WHERE stock_id = ${stockId}
       `);
 
@@ -2342,7 +2237,9 @@ Please do not reply to this message. If you believe this action was unauthorized
     let actionedBy: string | null = null;
     let userEmail = '';
     if (updateRequest.action === 'Delete') {
-      const userInfo = await this.getLoggedUserFullName(requestingUserId);
+      const userInfo = await this.supportMailService.getLoggedUserInfo(
+        requestingUserId
+      );
       actionedBy = userInfo.fullName;
       userEmail = userInfo.email;
     }
@@ -2357,7 +2254,11 @@ Please do not reply to this message. If you believe this action was unauthorized
     `;
 
     if (updateRequest.action === 'Delete' && (updateResult.rowCount ?? 0) > 0) {
-      await this.notifyAdminOnStockDeletion(stockId, actionedBy || 'Unknown User', userEmail);
+      await this.supportMailService.notifyStockDeletion(
+        stockId,
+        actionedBy || 'Unknown User',
+        userEmail
+      );
     }
 
     return { success: true, count: updateResult.rowCount ?? 0 };
@@ -2588,7 +2489,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       }
 
       throw new InternalServerErrorException(
-        `Database error: ${dbError.message || 'Unknown database error'
+        `Database error: ${
+          dbError.message || 'Unknown database error'
         } (Code: ${dbError.code})`
       );
     }
@@ -2656,7 +2558,8 @@ Please do not reply to this message. If you believe this action was unauthorized
         retryError
       );
       throw new InternalServerErrorException(
-        `Failed to create portfolio after sequence sync: ${dbError.message || 'Unknown error'
+        `Failed to create portfolio after sequence sync: ${
+          dbError.message || 'Unknown error'
         }`
       );
     }
@@ -2697,9 +2600,10 @@ Please do not reply to this message. If you believe this action was unauthorized
     } catch (retryError: unknown) {
       this.logger.error('Failed to fix sequence and retry:', retryError);
       throw new InternalServerErrorException(
-        `Duplicate key error: ${dbError.detail ||
-        dbError.message ||
-        'The portfolio_stock_id sequence may be out of sync.'
+        `Duplicate key error: ${
+          dbError.detail ||
+          dbError.message ||
+          'The portfolio_stock_id sequence may be out of sync.'
         }`
       );
     }
@@ -2713,8 +2617,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       SELECT setval(
         '${sql.raw(sequenceName)}',
         (SELECT COALESCE(MAX(portfolio_stock_id), 0) + 1 FROM ${sql.raw(
-      tableName
-    )}),
+          tableName
+        )}),
         false
       )
     `;
@@ -2743,8 +2647,8 @@ Please do not reply to this message. If you believe this action was unauthorized
           item.id != null
             ? String(item.id)
             : item.catalog_id != null
-              ? String(item.catalog_id)
-              : null,
+            ? String(item.catalog_id)
+            : null,
         symbol: item.symbol,
         company_name: item.company_name || item['company name'],
         exchange_code: item.exchange_code || item['exchange code'],
@@ -2831,7 +2735,8 @@ Please do not reply to this message. If you believe this action was unauthorized
         `Error triggering external ingestion: ${error?.message || error}`
       );
       throw new InternalServerErrorException(
-        `Failed to trigger stock ingestion: ${error?.response?.data?.message || error.message
+        `Failed to trigger stock ingestion: ${
+          error?.response?.data?.message || error.message
         }`
       );
     }
@@ -2862,11 +2767,13 @@ Please do not reply to this message. If you believe this action was unauthorized
       return response.data;
     } catch (error: any) {
       this.logger.error(
-        `Error fetching ingestion status for job ${jobId}: ${error?.message || error
+        `Error fetching ingestion status for job ${jobId}: ${
+          error?.message || error
         }`
       );
       throw new InternalServerErrorException(
-        `Failed to fetch ingestion status: ${error?.response?.data?.message || error.message
+        `Failed to fetch ingestion status: ${
+          error?.response?.data?.message || error.message
         }`
       );
     }
@@ -2959,7 +2866,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       `);
     } catch (error) {
       this.logger.error(
-        `Failed to query stock ingestion jobs from ${semanticViewName}: ${error instanceof Error ? error.message : String(error)
+        `Failed to query stock ingestion jobs from ${semanticViewName}: ${
+          error instanceof Error ? error.message : String(error)
         }`
       );
       throw new InternalServerErrorException(
@@ -2995,7 +2903,7 @@ Please do not reply to this message. If you believe this action was unauthorized
         child_jobs_running: Number(typedRow.child_jobs_running ?? 0),
         overall_status:
           typedRow.overall_status === null ||
-            typedRow.overall_status === undefined
+          typedRow.overall_status === undefined
             ? null
             : String(typedRow.overall_status),
         core_status:
@@ -3082,12 +2990,14 @@ Please do not reply to this message. If you believe this action was unauthorized
             for (const stock of existing) {
               await tx.execute(sql`
                 INSERT INTO ${sql.raw(
-                TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-              )}
+                  TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+                )}
                 (portfolio_id, stock_id, last_updated, action, quantity, avg_buy_price, currency_code, country_name, country_name_display)
-                VALUES (${portfolioId}, ${stock.stock_id
-                }, NOW(), 'Inactive', 0, 0, ${stock.local_currency || 'USD'}, ${stock.country_name || null
-                }, ${stock.country_name_display || null})
+                VALUES (${portfolioId}, ${
+                stock.stock_id
+              }, NOW(), 'Inactive', 0, 0, ${stock.local_currency || 'USD'}, ${
+                stock.country_name || null
+              }, ${stock.country_name_display || null})
                 ON CONFLICT (portfolio_id, stock_id) 
                 DO UPDATE SET action = 'Inactive', last_updated = NOW(), country_name_display = EXCLUDED.country_name_display
                 WHERE LOWER(${sql.raw(
@@ -3164,11 +3074,11 @@ Please do not reply to this message. If you believe this action was unauthorized
         }>(sql`
           SELECT ps.stock_id, s.ticker 
           FROM ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-        )} ps
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+          )} ps
           JOIN ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-        )} s ON ps.stock_id = s.stock_id
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+          )} s ON ps.stock_id = s.stock_id
           WHERE ps.portfolio_id = ${id}
             AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
         `);
@@ -3219,8 +3129,8 @@ Please do not reply to this message. If you believe this action was unauthorized
         if (stockIdsToDelete.length > 0) {
           await tx.execute(sql`
               DELETE FROM ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )}
+                TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+              )}
               WHERE portfolio_id = ${id} AND stock_id IN (${sql.join(
             stockIdsToDelete.map((stockId) => sql`${stockId}`),
             sql`, `
@@ -3235,13 +3145,106 @@ Please do not reply to this message. If you believe this action was unauthorized
           (canonicalTickers?.length || 0);
 
         if (identifiersCount > 0) {
-          await this.triggerExternalIngestion(
-            tickers,
-            requestedBy,
+          const softDeletedRestores = await this.findSoftDeletedStocksToRestore(
             id,
-            catalogIds,
+            tickers,
             canonicalTickers
           );
+          const restoreAuditUser =
+            softDeletedRestores.length > 0
+              ? await this.supportMailService.getLoggedUserInfo(
+                  requestingUserId
+                )
+              : null;
+
+          if (softDeletedRestores.length > 0) {
+            const ownerId = await this.getPortfolioOwnerId(id);
+            const allowedMarkets = await this.getAllowedMarkets(ownerId);
+            if (allowedMarkets) {
+              const unauthorized = softDeletedRestores.filter(
+                (s) =>
+                  s.country_name && !allowedMarkets.includes(s.country_name)
+              );
+              if (unauthorized.length > 0) {
+                const unauthorizedTickers = unauthorized
+                  .map((s) => s.ticker)
+                  .join(', ');
+                throw new ForbiddenException(
+                  `You are not authorized to add stocks from the following markets: ${unauthorizedTickers}`
+                );
+              }
+            }
+
+            for (const stock of softDeletedRestores) {
+              const restoreResult = await tx.execute(sql`
+                INSERT INTO ${sql.raw(
+                  TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+                )}
+                (portfolio_id, stock_id, last_updated, action, actioned_by, quantity, avg_buy_price, currency_code, country_name, country_name_display)
+                VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', ${
+                restoreAuditUser?.fullName || 'Unknown User'
+              }, 0, 0, ${stock.local_currency || 'USD'}, ${
+                stock.country_name || null
+              }, ${stock.country_name_display || null})
+                ON CONFLICT (portfolio_id, stock_id)
+                DO UPDATE SET action = 'Inactive',
+                  actioned_by = ${restoreAuditUser?.fullName || 'Unknown User'},
+                  last_updated = NOW(),
+                  country_name_display = EXCLUDED.country_name_display
+                WHERE LOWER(${sql.raw(
+                  TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+                )}.action) = 'delete'
+              `);
+
+              if ((restoreResult.rowCount ?? 0) > 0 && restoreAuditUser) {
+                await this.supportMailService.notifyStockRestore(
+                  stock.stock_id,
+                  restoreAuditUser.fullName,
+                  restoreAuditUser.email
+                );
+              }
+            }
+          }
+
+          const restoredSymbolKeys = new Set<string>();
+          for (const row of softDeletedRestores) {
+            const tickerKey = this.normalizePortfolioSymbol(row.ticker);
+            const canonicalKey = this.normalizePortfolioSymbol(
+              row.canonical_ticker
+            );
+            if (tickerKey) restoredSymbolKeys.add(tickerKey);
+            if (canonicalKey) restoredSymbolKeys.add(canonicalKey);
+          }
+          const ingestionTickers = (tickers || []).filter(
+            (ticker) =>
+              !restoredSymbolKeys.has(this.normalizePortfolioSymbol(ticker))
+          );
+          const ingestionCanonicalTickers = (canonicalTickers || []).filter(
+            (ticker) =>
+              !restoredSymbolKeys.has(this.normalizePortfolioSymbol(ticker))
+          );
+          const stringIdentifiersSatisfiedByRestore =
+            ((tickers?.length || 0) > 0 ||
+              (canonicalTickers?.length || 0) > 0) &&
+            ingestionTickers.length === 0 &&
+            ingestionCanonicalTickers.length === 0;
+          const ingestionCatalogIds = stringIdentifiersSatisfiedByRestore
+            ? []
+            : catalogIds || [];
+
+          if (
+            ingestionTickers.length > 0 ||
+            ingestionCatalogIds.length > 0 ||
+            ingestionCanonicalTickers.length > 0
+          ) {
+            await this.triggerExternalIngestion(
+              ingestionTickers,
+              requestedBy,
+              id,
+              ingestionCatalogIds,
+              ingestionCanonicalTickers
+            );
+          }
         }
 
         return { success: true };
@@ -3361,20 +3364,39 @@ Please do not reply to this message. If you believe this action was unauthorized
       }
     }
 
+    const restoreAuditUser =
+      softDeletedRestores.length > 0
+        ? await this.supportMailService.getLoggedUserInfo(requestingUserId)
+        : null;
+
     for (const stock of softDeletedRestores) {
-      await this.database.execute(sql`
+      const restoreResult = await this.database.execute(sql`
         INSERT INTO ${sql.raw(
-        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-      )}
-        (portfolio_id, stock_id, last_updated, action, quantity, avg_buy_price, currency_code, country_name, country_name_display)
-        VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', 0, 0, ${stock.local_currency || 'USD'
-        }, ${stock.country_name || null}, ${stock.country_name_display || null})
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+        )}
+        (portfolio_id, stock_id, last_updated, action, actioned_by, quantity, avg_buy_price, currency_code, country_name, country_name_display)
+        VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', ${
+        restoreAuditUser?.fullName || 'Unknown User'
+      }, 0, 0, ${stock.local_currency || 'USD'}, ${
+        stock.country_name || null
+      }, ${stock.country_name_display || null})
         ON CONFLICT (portfolio_id, stock_id) 
-        DO UPDATE SET action = 'Inactive', last_updated = NOW(), country_name_display = EXCLUDED.country_name_display
+        DO UPDATE SET action = 'Inactive',
+          actioned_by = ${restoreAuditUser?.fullName || 'Unknown User'},
+          last_updated = NOW(),
+          country_name_display = EXCLUDED.country_name_display
         WHERE LOWER(${sql.raw(
           TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
         )}.action) = 'delete'
       `);
+
+      if ((restoreResult.rowCount ?? 0) > 0 && restoreAuditUser) {
+        await this.supportMailService.notifyStockRestore(
+          stock.stock_id,
+          restoreAuditUser.fullName,
+          restoreAuditUser.email
+        );
+      }
     }
 
     if (existingToUpsert.length > 0) {
@@ -3384,11 +3406,12 @@ Please do not reply to this message. If you believe this action was unauthorized
       for (const stock of existingToUpsert) {
         await this.database.execute(sql`
           INSERT INTO ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-        )}
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+          )}
           (portfolio_id, stock_id, last_updated, action, quantity, avg_buy_price, currency_code, country_name, country_name_display)
-          VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', 0, 0, ${stock.local_currency || 'USD'
-          }, ${stock.country_name || null}, ${stock.country_name_display || null})
+          VALUES (${id}, ${stock.stock_id}, NOW(), 'Inactive', 0, 0, ${
+          stock.local_currency || 'USD'
+        }, ${stock.country_name || null}, ${stock.country_name_display || null})
           ON CONFLICT (portfolio_id, stock_id) 
           DO UPDATE SET action = 'Inactive', last_updated = NOW(), country_name_display = EXCLUDED.country_name_display
           WHERE LOWER(${sql.raw(
@@ -3433,9 +3456,10 @@ Please do not reply to this message. If you believe this action was unauthorized
       ingestionMissing.canonicalTickers.length > 0
     ) {
       this.logger.log(
-        `Triggering ingestion for ${ingestionMissing.tickers.length +
-        ingestionMissing.catalogIds.length +
-        ingestionMissing.canonicalTickers.length
+        `Triggering ingestion for ${
+          ingestionMissing.tickers.length +
+          ingestionMissing.catalogIds.length +
+          ingestionMissing.canonicalTickers.length
         } new stocks`
       );
       ingestionResponse = await this.triggerExternalIngestion(
@@ -3483,8 +3507,8 @@ Please do not reply to this message. If you believe this action was unauthorized
         // 1. Delete associated stocks first
         await tx.execute(sql`
           DELETE FROM ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-        )}
+            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+          )}
           WHERE portfolio_id = ${id}
         `);
 
@@ -3537,8 +3561,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${this.buildAssignedMarketDisplayClause('v', displayLabels)}`;
+        ? sql`AND FALSE`
+        : sql`AND ${this.buildAssignedMarketDisplayClause('v', displayLabels)}`;
 
     const whereClause =
       country && country !== 'Global'
@@ -3560,12 +3584,12 @@ Please do not reply to this message. If you believe this action was unauthorized
           END as action
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
         INNER JOIN ${sql.raw(
-        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-      )} s_ps ON ps.stock_id = s_ps.stock_id AND s_ps.is_peer = false
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+        )} s_ps ON ps.stock_id = s_ps.stock_id AND s_ps.is_peer = false
         WHERE ps.portfolio_id IN (${sql.join(
-        portfolioIds.map((portfolioId) => sql`${portfolioId}`),
-        sql`, `
-      )})
+          portfolioIds.map((portfolioId) => sql`${portfolioId}`),
+          sql`, `
+        )})
           AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
         GROUP BY ps.stock_id
       )
@@ -3603,11 +3627,11 @@ Please do not reply to this message. If you believe this action was unauthorized
           v.price_date,
           ph.priority
         FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-      )} v
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} v
         JOIN ${sql.raw(
-        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-      )} s ON v.stock_id = s.stock_id AND s.is_peer = false
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+        )} s ON v.stock_id = s.stock_id AND s.is_peer = false
         JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
         WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
           ${marketFilter}
@@ -3651,9 +3675,9 @@ Please do not reply to this message. If you believe this action was unauthorized
         sentiment_reasons
       FROM ${sql.raw(`${SCHEMA_NAMES.TRANSFORM_DB}.stocks_sentiment_analysis`)}
       WHERE stock_id IN (${sql.join(
-      stockIds.map((stockId) => sql`${stockId}`),
-      sql`, `
-    )})
+        stockIds.map((stockId) => sql`${stockId}`),
+        sql`, `
+      )})
       ORDER BY stock_id, analyzed_at DESC
     `;
 
@@ -3695,15 +3719,13 @@ Please do not reply to this message. If you believe this action was unauthorized
       WHERE owner_id = ${userEmail}
     `);
 
-    const portfolioIds = portfoliosResult.rows.map(
-      (r: any) => r.portfolio_id
-    );
+    const portfolioIds = portfoliosResult.rows.map((r: any) => r.portfolio_id);
 
     for (const id of portfolioIds) {
       await executor.execute(sql`
         DELETE FROM ${sql.raw(
-        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-      )}
+          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
+        )}
         WHERE portfolio_id = ${id}
       `);
       await executor.execute(sql`
@@ -3720,9 +3742,9 @@ Please do not reply to this message. If you believe this action was unauthorized
       SELECT ticker 
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
       WHERE ticker IN (${sql.join(
-      tickers.map((t) => sql`${t}`),
-      sql`, `
-    )})
+        tickers.map((t) => sql`${t}`),
+        sql`, `
+      )})
     `;
 
     const existingTickers = new Set(
@@ -3782,8 +3804,8 @@ Please do not reply to this message. If you believe this action was unauthorized
       JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
         ON ps.stock_id = s.stock_id
       LEFT JOIN ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-    )} det ON s.stock_id = det.stock_id
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} det ON s.stock_id = det.stock_id
       WHERE ps.portfolio_id = ${portfolioId}
         AND LOWER(COALESCE(ps.action, '')) = 'delete'
     `;
@@ -3836,16 +3858,16 @@ Please do not reply to this message. If you believe this action was unauthorized
       SELECT s.stock_id, s.ticker, s.canonical_ticker, s.country_name, det.country_name_display, det.local_currency
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
       LEFT JOIN ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
-    )} det ON s.stock_id = det.stock_id
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} det ON s.stock_id = det.stock_id
       WHERE s.ticker IN (${sql.join(
-      allInputStrings.map((t) => sql`${t}`),
-      sql`, `
-    )})
+        allInputStrings.map((t) => sql`${t}`),
+        sql`, `
+      )})
          OR s.canonical_ticker IN (${sql.join(
-      allInputStrings.map((t) => sql`${t}`),
-      sql`, `
-    )})
+           allInputStrings.map((t) => sql`${t}`),
+           sql`, `
+         )})
     `;
 
     const existing = result.rows;
@@ -3866,8 +3888,8 @@ Please do not reply to this message. If you believe this action was unauthorized
   private async getPortfolioOwnerId(portfolioId: number): Promise<number> {
     const result = await this.queryEngine.executeSql`
       SELECT user_id FROM ${sql.raw(
-      TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO
-    )}
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO
+      )}
       WHERE portfolio_id = ${portfolioId}
     `;
     if (result.rows.length === 0) {

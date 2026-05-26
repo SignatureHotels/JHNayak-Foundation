@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   GetSecretValueCommand,
@@ -10,20 +14,24 @@ import {
   getAwsCredentials,
   getConfigValue,
   getPositiveIntConfig,
-  getSecretsManagerRegion,
 } from '../../common/aws/aws-config.util';
 
 @Injectable()
 export class TranscriptsAudioService {
+  private readonly logger = new Logger(TranscriptsAudioService.name);
   private secretsClient: SecretsManagerClient | null = null;
   private cachedPrivateKey: string | null = null;
+
+  private get awsRegion(): string {
+    return getConfigValue(this.configService, 'AWS_REGION', true)!;
+  }
 
   constructor(private readonly configService: ConfigService) {}
 
   private getSecretsClient(): SecretsManagerClient {
     if (!this.secretsClient) {
       this.secretsClient = new SecretsManagerClient({
-        region: getSecretsManagerRegion(this.configService),
+        region: this.awsRegion,
         credentials: getAwsCredentials(this.configService),
       });
     }
@@ -64,13 +72,20 @@ export class TranscriptsAudioService {
 
       try {
         response = await this.getSecretsClient().send(command);
-      } catch {
+      } catch (error) {
+        this.logger.error(
+          `Failed to retrieve transcript audio signing key. Region: ${this.awsRegion}, Secret: ${this.secretName}`,
+          error
+        );
         throw new InternalServerErrorException(
           'Failed to retrieve audio signing key'
         );
       }
 
       if (!response.SecretString) {
+        this.logger.error(
+          `Transcript audio signing secret has no SecretString. Region: ${this.awsRegion}, Secret: ${this.secretName}`
+        );
         throw new Error('SecretString is empty');
       }
 
@@ -121,6 +136,10 @@ export class TranscriptsAudioService {
       if (error instanceof InternalServerErrorException) {
         throw error;
       }
+      this.logger.error(
+        `Failed to parse transcript audio signing key. Region: ${this.awsRegion}, Secret: ${this.secretName}`,
+        error
+      );
       throw new InternalServerErrorException(
         'Failed to retrieve audio signing key'
       );
@@ -164,6 +183,10 @@ export class TranscriptsAudioService {
       if (error instanceof InternalServerErrorException) {
         throw error;
       }
+      this.logger.error(
+        `Failed to generate transcript audio signed URL. Path: ${audioPath}, Domain: ${this.cloudFrontDomain}, KeyPairId: ${this.keyPairId}`,
+        error
+      );
       throw new InternalServerErrorException(
         `Failed to generate audio stream URL: ${
           error instanceof Error ? error.message : 'Unknown error'
