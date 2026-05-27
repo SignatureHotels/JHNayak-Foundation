@@ -14,6 +14,7 @@ import {
   getAwsCredentials,
   getConfigValue,
   getPositiveIntConfig,
+  getSecretsManagerRegion,
 } from '../../common/aws/aws-config.util';
 
 @Injectable()
@@ -22,8 +23,8 @@ export class TranscriptsAudioService {
   private secretsClient: SecretsManagerClient | null = null;
   private cachedPrivateKey: string | null = null;
 
-  private get awsRegion(): string {
-    return getConfigValue(this.configService, 'AWS_REGION', true)!;
+  private get secretsManagerRegion(): string {
+    return getSecretsManagerRegion(this.configService);
   }
 
   constructor(private readonly configService: ConfigService) {}
@@ -31,7 +32,7 @@ export class TranscriptsAudioService {
   private getSecretsClient(): SecretsManagerClient {
     if (!this.secretsClient) {
       this.secretsClient = new SecretsManagerClient({
-        region: this.awsRegion,
+        region: this.secretsManagerRegion,
         credentials: getAwsCredentials(this.configService),
       });
     }
@@ -74,7 +75,7 @@ export class TranscriptsAudioService {
         response = await this.getSecretsClient().send(command);
       } catch (error) {
         this.logger.error(
-          `Failed to retrieve transcript audio signing key. Region: ${this.awsRegion}, Secret: ${this.secretName}`,
+          `Failed to retrieve transcript audio signing key. Region: ${this.secretsManagerRegion}, Secret: ${this.secretName}`,
           error
         );
         throw new InternalServerErrorException(
@@ -84,7 +85,7 @@ export class TranscriptsAudioService {
 
       if (!response.SecretString) {
         this.logger.error(
-          `Transcript audio signing secret has no SecretString. Region: ${this.awsRegion}, Secret: ${this.secretName}`
+          `Transcript audio signing secret has no SecretString. Region: ${this.secretsManagerRegion}, Secret: ${this.secretName}`
         );
         throw new Error('SecretString is empty');
       }
@@ -137,7 +138,7 @@ export class TranscriptsAudioService {
         throw error;
       }
       this.logger.error(
-        `Failed to parse transcript audio signing key. Region: ${this.awsRegion}, Secret: ${this.secretName}`,
+        `Failed to parse transcript audio signing key. Region: ${this.secretsManagerRegion}, Secret: ${this.secretName}`,
         error
       );
       throw new InternalServerErrorException(

@@ -3,7 +3,7 @@ import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
 import { TranscriptHeader } from './components/transcripts-header';
-import { QuarterlyReport, QuarterlyReportGroup } from './utils/types';
+import { DocumentViewMode, QuarterlyReport, QuarterlyReportGroup } from './utils/types';
 import { useTransriptsPageStyles } from './TransriptsPage.styles';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 import { useTranscripts } from '../../api-hooks/transcripts/useTranscripts';
@@ -25,10 +25,13 @@ const TransriptsPage = () => {
 
   const [selectedGroup, setSelectedGroup] =
     useState<QuarterlyReportGroup | null>(null);
+  const [documentViewMode, setDocumentViewMode] =
+    useState<DocumentViewMode>('pdf');
 
   // Reset selection when ticker changes
   useEffect(() => {
     setSelectedGroup(null);
+    setDocumentViewMode('pdf');
   }, [effectiveTicker]);
 
   const groups: QuarterlyReportGroup[] = useMemo(() => {
@@ -116,8 +119,24 @@ const TransriptsPage = () => {
     }
   }, [visibleGroups, selectedGroup]);
 
+  const isDocumentGroup = (group: QuarterlyReportGroup) =>
+    group.reports.length === 1 && group.reports[0].transcript_type === 'DOCUMENT';
+
   const handleGroupSelect = (group: QuarterlyReportGroup) => {
     setSelectedGroup(group);
+    if (isDocumentGroup(group)) {
+      setDocumentViewMode('pdf');
+    }
+  };
+
+  const handleDocumentSummarySelect = (group: QuarterlyReportGroup) => {
+    setSelectedGroup(group);
+    setDocumentViewMode('summary');
+  };
+
+  const handleDocumentPdfSelect = (group: QuarterlyReportGroup) => {
+    setSelectedGroup(group);
+    setDocumentViewMode('pdf');
   };
 
   if ((isTranscriptsLoading || isStockLoading) && !groups.length) {
@@ -136,6 +155,9 @@ const TransriptsPage = () => {
               <MicroPort
                 selectedGroup={activeGroup}
                 onGroupSelect={handleGroupSelect}
+                onDocumentSummarySelect={handleDocumentSummarySelect}
+                onDocumentPdfSelect={handleDocumentPdfSelect}
+                documentViewMode={documentViewMode}
                 groups={visibleGroups}
                 ticker={ticker || ''}
                 companyName={stockDetails?.company_name || ''}
@@ -145,6 +167,7 @@ const TransriptsPage = () => {
               <Summary
                 selectedGroup={activeGroup}
                 hasGroups={visibleGroups.length > 0}
+                documentViewMode={documentViewMode}
               />
             </Suspense>
           </Box>

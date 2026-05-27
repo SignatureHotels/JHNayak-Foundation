@@ -1,13 +1,16 @@
 import { Box, Typography } from '@mui/material';
 import { COMPONENT_COLORS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
-import { QuarterlyReportGroup } from '../../utils/types';
+import { DocumentViewMode, QuarterlyReportGroup } from '../../utils/types';
 import { MicroPortCard } from './';
 import { useMicroPortStyles } from './MicroPort.styles';
 
 interface MicroPortProps {
   selectedGroup: QuarterlyReportGroup | null;
   onGroupSelect: (group: QuarterlyReportGroup) => void;
+  onDocumentSummarySelect: (group: QuarterlyReportGroup) => void;
+  onDocumentPdfSelect: (group: QuarterlyReportGroup) => void;
+  documentViewMode: DocumentViewMode;
   groups: QuarterlyReportGroup[];
   ticker: string;
   companyName: string;
@@ -31,6 +34,9 @@ const getQuarterColor = (quarter: string) => {
 const MicroPort = ({
   selectedGroup,
   onGroupSelect,
+  onDocumentSummarySelect,
+  onDocumentPdfSelect,
+  documentViewMode,
   groups,
   ticker,
   companyName,
@@ -72,6 +78,9 @@ const MicroPort = ({
               group={group}
               isSelected={isSelected}
               onGroupSelect={onGroupSelect}
+              onDocumentSummarySelect={onDocumentSummarySelect}
+              onDocumentPdfSelect={onDocumentPdfSelect}
+              documentViewMode={documentViewMode}
               quarterColor={getQuarterColor(group.quarter)}
             />
           );

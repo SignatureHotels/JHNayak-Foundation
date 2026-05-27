@@ -126,6 +126,7 @@ export const useMicroPortCardStyles = () => {
       ...commonStyles.flexRowGap(2),
       alignItems: 'flex-start',
       width: '100%',
+      position: 'relative' as const,
     },
     getQuarterIcon: (color: string) => ({
       width: theme.spacing(5),
@@ -151,6 +152,7 @@ export const useMicroPortCardStyles = () => {
       gap: theme.spacing(0.5),
       flex: 1,
       minWidth: 0,
+      paddingRight: theme.spacing(3),
     },
     getReportTitle: (isSelected: boolean) => ({
       color: isSelected
@@ -177,6 +179,46 @@ export const useMicroPortCardStyles = () => {
       flexShrink: 0,
       display: 'block',
       marginTop: theme.spacing(0.25),
+    },
+    cardActions: {
+      position: 'absolute' as const,
+      top: theme.spacing(-0.75),
+      right: theme.spacing(-0.75),
+      flexShrink: 0,
+    },
+    menuButton: {
+      width: theme.spacing(3),
+      height: theme.spacing(3),
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      backgroundColor: 'transparent',
+      '&:hover': {
+        color: COMPONENT_COLORS.TEXT_WHITE,
+        backgroundColor: alpha(COMPONENT_COLORS.TEXT_WHITE, 0.08),
+      },
+    },
+    menuPaper: {
+      backgroundColor: COMPONENT_COLORS.BG_GREY2,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      border: `1px solid ${COMPONENT_COLORS.BORDER_DEFAULT}`,
+      borderRadius: theme.spacing(1),
+      minWidth: theme.spacing(15),
+      boxShadow: `0 10px 30px ${alpha('#000', 0.45)}`,
+    },
+    menuItem: {
+      fontSize: theme.typography.body2.fontSize as string,
+      fontFamily: theme.typography.fontFamily as string,
+      fontWeight: theme.typography.button.fontWeight as number,
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      '&:hover': {
+        backgroundColor: alpha(COMPONENT_COLORS.SELECTED_BORDER, 0.16),
+      },
+      '&.Mui-selected': {
+        color: COMPONENT_COLORS.SELECTED_TEXT,
+        backgroundColor: alpha(COMPONENT_COLORS.SELECTED_BORDER, 0.2),
+      },
+      '&.Mui-selected:hover': {
+        backgroundColor: alpha(COMPONENT_COLORS.SELECTED_BORDER, 0.28),
+      },
     },
   };
 };
