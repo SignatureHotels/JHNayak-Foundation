@@ -212,10 +212,17 @@ const Summary = ({ selectedGroup, hasGroups, documentViewMode }: SummaryProps) =
     }
   }, [tabs, activeTabId]);
 
+  const effectiveActiveTabId = useMemo(() => {
+    if (tabs.find((t) => t.id === activeTabId)) {
+      return activeTabId;
+    }
+    return tabs[0]?.id || '';
+  }, [tabs, activeTabId]);
+
   const selectedReport = useMemo(() => {
     if (!selectedGroup) return null;
-    return selectedGroup.reports.find((r) => r.id === activeTabId) || null;
-  }, [selectedGroup, activeTabId]);
+    return selectedGroup.reports.find((r) => r.id === effectiveActiveTabId) || null;
+  }, [selectedGroup, effectiveActiveTabId]);
 
   const isDocumentType = selectedReport?.transcript_type === 'DOCUMENT';
 
@@ -275,14 +282,14 @@ const Summary = ({ selectedGroup, hasGroups, documentViewMode }: SummaryProps) =
     }
   }, [playbackRate]);
 
-  const selectedDocumentTranscriptId = useMemo(() => {
-    if (!isDocumentType || !selectedReport?.id) return undefined;
+  const selectedTranscriptId = useMemo(() => {
+    if (!selectedReport?.id) return undefined;
     const transcriptId = Number(selectedReport.id);
     return Number.isFinite(transcriptId) ? transcriptId : undefined;
-  }, [isDocumentType, selectedReport?.id]);
+  }, [selectedReport?.id]);
 
-  // Fetch all content for normal transcript groups, but only the selected
-  // document's content when the document summary view is active.
+  // Fetch only the active transcript's content so audio summaries do not wait
+  // for every section in the whole quarter/year group.
   const {
     data: transcriptContentData,
     isLoading: isTranscriptContentLoading,
@@ -291,8 +298,10 @@ const Summary = ({ selectedGroup, hasGroups, documentViewMode }: SummaryProps) =
     ticker,
     selectedReport?.quarter || '',
     selectedReport?.year || 0,
-    !!selectedGroup && (!isDocumentType || documentViewMode === 'summary'),
-    selectedDocumentTranscriptId,
+    !!selectedGroup &&
+    !!selectedReport &&
+    (!isDocumentType || documentViewMode === 'summary'),
+    selectedTranscriptId,
     selectedReport?.stock_id || undefined
   );
 

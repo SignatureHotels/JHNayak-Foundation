@@ -26,12 +26,12 @@ const TransriptsPage = () => {
   const [selectedGroup, setSelectedGroup] =
     useState<QuarterlyReportGroup | null>(null);
   const [documentViewMode, setDocumentViewMode] =
-    useState<DocumentViewMode>('pdf');
+    useState<DocumentViewMode>('summary');
 
   // Reset selection when ticker changes
   useEffect(() => {
     setSelectedGroup(null);
-    setDocumentViewMode('pdf');
+    setDocumentViewMode('summary');
   }, [effectiveTicker]);
 
   const groups: QuarterlyReportGroup[] = useMemo(() => {
@@ -125,7 +125,7 @@ const TransriptsPage = () => {
   const handleGroupSelect = (group: QuarterlyReportGroup) => {
     setSelectedGroup(group);
     if (isDocumentGroup(group)) {
-      setDocumentViewMode('pdf');
+      setDocumentViewMode('summary');
     }
   };
 
