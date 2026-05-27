@@ -24,10 +24,10 @@ This document describes **self-service authentication** (sign-up, login, forgot 
 
 ### 1.1 Sign-up: request shapes and flow
 
-| Step | Route | Nest DTO | Client type (`shared-utility`) |
-|------|--------|----------|----------------------------------|
-| Init | `POST /auth/signup-init` | `SignupInitDto` | `SignupInitRequest` |
-| Complete | `POST /auth/signup-complete` | `SignupCompleteDto` | `SignupCompleteRequest` |
+| Step     | Route                        | Nest DTO            | Client type (`shared-utility`) |
+| -------- | ---------------------------- | ------------------- | ------------------------------ |
+| Init     | `POST /auth/signup-init`     | `SignupInitDto`     | `SignupInitRequest`            |
+| Complete | `POST /auth/signup-complete` | `SignupCompleteDto` | `SignupCompleteRequest`        |
 
 - **Init** persists the user row early with **`email_verified = false`** and a non-login placeholder password, stores the OTP in **Redis**, and emails the OTP.
 - **Complete** loads the pending row by **email**, checks the OTP via **Redis only**, hashes the real password, then **`UPDATE`** sets `password` and **`email_verified = true`**.
@@ -40,7 +40,7 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 1. Double body DTO
 
-**Status:** Satisfied for the live API; one legacy type remains  
+**Status:** Satisfied for the live API; one legacy type remains
 
 **Details:**
 
@@ -51,7 +51,7 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 2. Domain validation in a common place
 
-**Status:** Satisfied  
+**Status:** Satisfied
 
 **Details:** **`assertAllowedSignupEmailDomain`** / **`getAllowedSignupEmailDomains`** in `apps/backend/src/app/features/auth/auth.config.ts` at the start of **`initiateSignup`**.
 
@@ -59,7 +59,7 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 3. Wrong local OTP store
 
-**Status:** Satisfied for current login UI  
+**Status:** Satisfied for current login UI
 
 **Details:** Sign-up OTP is **React state** only in `Login.tsx`. No `localStorage` / `sessionStorage` OTP persistence.
 
@@ -67,7 +67,7 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 4. OTP validation with Redis only
 
-**Status:** Satisfied  
+**Status:** Satisfied
 
 **Details:** **`AuthOtpRedisService.consumeSignupOtp`** reads, compares, and deletes the OTP in Redis (one-time use). DB only asserts a **pending** row (`email_verified = false`); the OTP secret is **not** in Postgres.
 
@@ -75,15 +75,15 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 5. Password hashing with error handling
 
-**Status:** Satisfied  
+**Status:** Satisfied
 
-**Details:** Sign-up placeholder (init) and final password (complete) use **`hashPasswordForStorage`** (`password-hash.ts`). Login / some other paths may still use `bcrypt` directly where not migrated.
+**Details:** Sign-up placeholder (init) and final password (complete) use **`hashPasswordForStorage`** (`password-hash.ts`). **`SignupCompleteDto.password`** requires at least **8** characters. Login / some other paths may still use `bcrypt` directly where not migrated.
 
 **Location:** `auth.service.ts` — `initiateSignup`, `completeSignup`.
 
 #### 6. Unverified user on init; verify after OTP
 
-**Status:** Satisfied  
+**Status:** Satisfied
 
 **Details:**
 
@@ -94,7 +94,7 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 7. Redis TTL for OTP lifetime
 
-**Status:** Satisfied  
+**Status:** Satisfied
 
 **Details:** **`SET ... EX <ttl>`** via **`getAuthOtpTtlSeconds`**. Redis holds **value + TTL** until consumed or expired; DB does not store the OTP.
 
@@ -114,7 +114,7 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 2. Input sanitization
 
-**Status:** Satisfied  
+**Status:** Satisfied
 
 **Details:** **`LoginDto`** — **`@Transform`**: trim + lower email, trim password; **`@IsEmail`**, **`@IsString`**, lengths.
 
@@ -122,25 +122,33 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 3. No user enumeration via login responses
 
-**Status:** Satisfied  
+**Status:** Satisfied
 
-| Condition | HTTP | Exception | Message |
-|-----------|------|-----------|---------|
+| Condition                           | HTTP    | Exception               | Message                   |
+| ----------------------------------- | ------- | ----------------------- | ------------------------- |
 | No **verified** user for that email | **401** | `UnauthorizedException` | **`Invalid credentials`** |
-| User exists, **password** wrong | **401** | `UnauthorizedException` | **`Invalid credentials`** |
+| User exists, **password** wrong     | **401** | `UnauthorizedException` | **`Invalid credentials`** |
 
-**Rationale:** Identical status and message prevent callers from inferring whether an email is registered.  
+**Rationale:** Identical status and message prevent callers from inferring whether an email is registered.
 
 **Location:** `auth.service.ts` — `login` (query uses `email_verified = true`).
+
+#### 4. Login rate limiting
+
+**Status:** Satisfied
+
+**Details:** **`LoginRateLimitService`** applies a Redis-backed failed-login limit keyed by hashed **email + IP**. Defaults are **5 failures / 300 seconds**, configurable via **`AUTH_LOGIN_RATE_LIMIT_MAX_ATTEMPTS`** and **`AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS`**. Unknown verified user and wrong password both count as failures; successful login resets the key.
+
+**Location:** `login-rate-limit.service.ts`; `auth.service.ts` — `login`.
 
 ---
 
 ### 1.4 Forgot password & reset password
 
-| Step | Route | Nest DTO | Client type (`shared-utility`) |
-|------|--------|----------|----------------------------------|
-| Request OTP | `POST /auth/forgot-password` | `ForgotPasswordDto` | `ForgotPasswordRequest` |
-| Apply new password | `POST /auth/reset-password` | `ResetPasswordDto` | `ResetPasswordRequest` |
+| Step               | Route                        | Nest DTO            | Client type (`shared-utility`) |
+| ------------------ | ---------------------------- | ------------------- | ------------------------------ |
+| Request OTP        | `POST /auth/forgot-password` | `ForgotPasswordDto` | `ForgotPasswordRequest`        |
+| Apply new password | `POST /auth/reset-password`  | `ResetPasswordDto`  | `ResetPasswordRequest`         |
 
 **Controller:** `auth.controller.ts` — `forgotPassword`, `resetPassword`. **Service:** `auth.service.ts` — `forgotPassword`, `resetPassword`.
 
@@ -151,15 +159,15 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### Requirements checklist
 
-| # | Topic | Status | Location / notes |
-|---|--------|--------|------------------|
-| 1 | DTO validation + transforms | OK | `ForgotPasswordDto` / `ResetPasswordDto` in `auth.dto.ts` — email trim+lower; reset: **`@MinLength(8)`** on **`newPassword`** (aligned with admin add user). |
-| 2 | OTP only in Redis | OK | `setPasswordResetOtp`, `consumePasswordResetOtp` in `auth-otp-redis.service.ts`. |
-| 3 | Verified users only for OTP issue | OK | Forgot path **`SELECT`** requires **`email_verified = true`**. |
-| 4 | Non-blocking reset email | OK | **`queueUserEmail`** in **`forgotPassword`** (not **`await sendUserEmail`**). Background failures are logged in **`mail.service.ts`**; user may use forgot again (new OTP overwrites the key). |
-| 5 | Centralized password hashing on reset | OK | **`hashPasswordForStorage`** in **`resetPassword`**. |
-| 6 | DB update scoped + verified side-effect | OK | Reset **`UPDATE`** requires **`email_verified = true`** and checks **`RETURNING`** so a consumed OTP does not yield success if no row updated. |
-| 7 | Client UX | OK | `Login.tsx` — modes **`forgot`** / **`otp`**; **`useForgotPassword`** / **`useResetPassword`** in `useAuth.ts`; OTP and password in component state only (not browser storage); client-side **≥ 8** character hint before submit. |
+| #   | Topic                                   | Status | Location / notes                                                                                                                                                                                                                  |
+| --- | --------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | DTO validation + transforms             | OK     | `ForgotPasswordDto` / `ResetPasswordDto` in `auth.dto.ts` — email trim+lower; reset: **`@MinLength(8)`** on **`newPassword`** (aligned with admin add user).                                                                      |
+| 2   | OTP only in Redis                       | OK     | `setPasswordResetOtp`, `consumePasswordResetOtp` in `auth-otp-redis.service.ts`.                                                                                                                                                  |
+| 3   | Verified users only for OTP issue       | OK     | Forgot path **`SELECT`** requires **`email_verified = true`**.                                                                                                                                                                    |
+| 4   | Non-blocking reset email                | OK     | **`queueUserEmail`** in **`forgotPassword`** (not **`await sendUserEmail`**). Background failures are logged in **`mail.service.ts`**; user may use forgot again (new OTP overwrites the key).                                    |
+| 5   | Centralized password hashing on reset   | OK     | **`hashPasswordForStorage`** in **`resetPassword`**.                                                                                                                                                                              |
+| 6   | DB update scoped + verified side-effect | OK     | Reset **`UPDATE`** requires **`email_verified = true`** and checks **`RETURNING`** so a consumed OTP does not yield success if no row updated.                                                                                    |
+| 7   | Client UX                               | OK     | `Login.tsx` — modes **`forgot`** / **`otp`**; **`useForgotPassword`** / **`useResetPassword`** in `useAuth.ts`; OTP and password in component state only (not browser storage); client-side **≥ 8** character hint before submit. |
 
 **Note:** Sign-up init still uses **`await sendUserEmail`** with rollback on failure; forgot password intentionally uses **`queueUserEmail`** only, as documented above.
 
@@ -169,15 +177,15 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 ### 2.1 Admin add user (POST)
 
-| Item | Value |
-|------|--------|
-| **Route** | `POST /users/admin-add` |
-| **DTO** | `AdminAddUserDto` |
+| Item        | Value                       |
+| ----------- | --------------------------- |
+| **Route**   | `POST /users/admin-add`     |
+| **DTO**     | `AdminAddUserDto`           |
 | **Service** | `UsersService.adminAddUser` |
 
 #### 1. Common password hashing and domain validation
 
-**Status:** Satisfied on the server  
+**Status:** Satisfied on the server
 
 - **Password:** `password-hash.ts` — `hashPasswordForStorage` (before transaction).
 - **Domain:** `auth.config.ts` — `assertAllowedSignupEmailDomain` at start of `adminAddUser`.
@@ -186,13 +194,13 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 2. No try/catch inside the transaction callback
 
-**Status:** Satisfied  
+**Status:** Satisfied
 
 **Location:** `users.service.ts` — `adminAddUser` — `database.transaction(async (tx) => { ... })` has **no** inner `try`/`catch`. Outer `try`/`catch` maps unique violations / unexpected errors.
 
 #### 3. Type safety and DTO validation
 
-**Status:** Satisfied on API and client wire types  
+**Status:** Satisfied on API and client wire types
 
 - DTO: `admin-add-user.dto.ts`
 - Service: `adminAddUser(dto: AdminAddUserDto)`
@@ -201,27 +209,27 @@ Neither step returns a full **user** object to drive creation from the client; t
 
 #### 4. Worker-based email handling
 
-**Status:** Non-blocking in-process pattern (not a separate worker process)  
+**Status:** Non-blocking in-process pattern (not a separate worker process)
 
 **Location:** `users.service.ts` → `queueUserEmail`; `mail.service.ts` — microtask queue. Optional: BullMQ later.
 
 #### 5. Market names validation
 
-**Status:** Satisfied  
+**Status:** Satisfied
 
 - DTO: `marketNames` array rules.
 - Service: **`assertMarketNamesAllowed`** vs `getAvailableMarkets` catalog.
 
-*(Legacy no-op `ensureUserHasDefaultPortfolio` was removed from `portfolio.service.ts`; it was never called from `adminAddUser`.)*
+_(Legacy no-op `ensureUserHasDefaultPortfolio` was removed from `portfolio.service.ts`; it was never called from `adminAddUser`.)_
 
 ---
 
 ### 2.2 Admin patch user (PATCH)
 
-| Item | Value |
-|------|--------|
-| **Route** | `PATCH /users/:userId` |
-| **DTO** | `AdminPatchUserDto` |
+| Item        | Value                         |
+| ----------- | ----------------------------- |
+| **Route**   | `PATCH /users/:userId`        |
+| **DTO**     | `AdminPatchUserDto`           |
 | **Service** | `UsersService.adminPatchUser` |
 
 Admins send a **delta** only. Server validates/sanitizes, loads user once (with markets), applies partial **`UPDATE`**, queues email (non-blocking).
@@ -250,28 +258,28 @@ flowchart TD
 
 #### Patch checklist
 
-| # | Topic | Status | Location / notes |
-|---|--------|--------|------------------|
-| 1 | PATCH not PUT | OK | `users.controller.ts` — `@Patch(':userId')` |
-| 2 | DTO validation | OK | `admin-patch-user.dto.ts` |
-| 3 | Sanitization | OK | `@Transform` on DTO |
-| 4 | Minimal reads | Mostly OK | Second `SELECT` only if `dto.email` set |
-| 5 | Change detection | OK | `setParts` / markets compare in `users.service.ts` |
-| 6 | Delta-only UPDATE | OK | Backend `sql.join(setParts,…)`; UI `AddUser` + `useUpdateUser` PATCH |
-| 7 | Hash outside SQL | OK | `password-hash.ts` |
-| 8 | Strong typing | OK | `CurrentRow`, typed `updatedUser` |
-| 9 | Email async | OK | `queueUserEmail` |
-| 10 | Early exit if no-op | OK | After one read |
-| 11 | No self–role change | OK | `adminPatchUser(userId, dto, actingAdminUserId)` — if `userId === actingAdminUserId` and body includes **`role`**, **400** (`users.service.ts`). Admins may still patch their own **name**, **email**, **password**, **markets**; another admin must change their **role**. |
+| #   | Topic               | Status    | Location / notes                                                                                                                                                                                                                                                            |
+| --- | ------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | PATCH not PUT       | OK        | `users.controller.ts` — `@Patch(':userId')`                                                                                                                                                                                                                                 |
+| 2   | DTO validation      | OK        | `admin-patch-user.dto.ts`                                                                                                                                                                                                                                                   |
+| 3   | Sanitization        | OK        | `@Transform` on DTO                                                                                                                                                                                                                                                         |
+| 4   | Minimal reads       | Mostly OK | Second `SELECT` only if `dto.email` set                                                                                                                                                                                                                                     |
+| 5   | Change detection    | OK        | `setParts` / markets compare in `users.service.ts`                                                                                                                                                                                                                          |
+| 6   | Delta-only UPDATE   | OK        | Backend `sql.join(setParts,…)`; UI `AddUser` + `useUpdateUser` PATCH                                                                                                                                                                                                        |
+| 7   | Hash outside SQL    | OK        | `password-hash.ts`                                                                                                                                                                                                                                                          |
+| 8   | Strong typing       | OK        | `CurrentRow`, typed `updatedUser`                                                                                                                                                                                                                                           |
+| 9   | Email async         | OK        | `queueUserEmail`                                                                                                                                                                                                                                                            |
+| 10  | Early exit if no-op | OK        | After one read                                                                                                                                                                                                                                                              |
+| 11  | No self–role change | OK        | `adminPatchUser(userId, dto, actingAdminUserId)` — if `userId === actingAdminUserId` and body includes **`role`**, **400** (`users.service.ts`). Admins may still patch their own **name**, **email**, **password**, **markets**; another admin must change their **role**. |
 
 ---
 
 ### 2.3 Admin delete user (DELETE)
 
-| Item | Value |
-|------|--------|
-| **Route** | `DELETE /users/:userId` |
-| **Body** | None |
+| Item        | Value                          |
+| ----------- | ------------------------------ |
+| **Route**   | `DELETE /users/:userId`        |
+| **Body**    | None                           |
 | **Service** | `UsersService.adminDeleteUser` |
 
 One **transaction**: market mappings → **`deleteUserPortfolios`** → delete user. Email **after** commit via **`queueUserEmail`**.
@@ -297,38 +305,38 @@ flowchart TD
 
 #### Delete checklist
 
-| # | Topic | Status | Location / notes |
-|---|--------|--------|------------------|
-| 1 | No try/catch inside `tx` callback | OK | `adminDeleteUser` |
-| 2 | Automatic rollback | OK | No manual ROLLBACK |
-| 3 | Email copy | OK | Permanent deletion wording (not “deactivation”) |
-| 4 | Email async | OK | `queueUserEmail` |
-| 5 | Password hashing on delete | N/A | — |
-| 6 | `deleteUserPortfolios` | OK | No inner try/catch; errors roll back parent tx |
+| #   | Topic                             | Status | Location / notes                                |
+| --- | --------------------------------- | ------ | ----------------------------------------------- |
+| 1   | No try/catch inside `tx` callback | OK     | `adminDeleteUser`                               |
+| 2   | Automatic rollback                | OK     | No manual ROLLBACK                              |
+| 3   | Email copy                        | OK     | Permanent deletion wording (not “deactivation”) |
+| 4   | Email async                       | OK     | `queueUserEmail`                                |
+| 5   | Password hashing on delete        | N/A    | —                                               |
+| 6   | `deleteUserPortfolios`            | OK     | No inner try/catch; errors roll back parent tx  |
 
 ---
 
 ## 3. File index
 
-| Concern | Path |
-|---------|------|
-| Auth HTTP (signup, login, forgot / reset, …) | `apps/backend/src/app/features/auth/auth.controller.ts` |
-| Auth logic | `apps/backend/src/app/features/auth/auth.service.ts` |
-| Auth DTOs | `apps/backend/src/app/features/auth/dto/auth.dto.ts` |
-| OTP (Redis) | `apps/backend/src/app/features/auth/auth-otp-redis.service.ts` |
-| Domain + OTP TTL | `apps/backend/src/app/features/auth/auth.config.ts` |
-| Password hashing | `apps/backend/src/app/features/auth/password-hash.ts` |
-| Users HTTP (admin add / patch / delete) | `apps/backend/src/app/features/users/users.controller.ts` |
-| Users logic | `apps/backend/src/app/features/users/users.service.ts` |
-| Admin ADD DTO | `apps/backend/src/app/features/users/dto/admin-add-user.dto.ts` |
-| Admin PATCH DTO | `apps/backend/src/app/features/users/dto/admin-patch-user.dto.ts` |
-| Portfolio delete helper | `apps/backend/src/app/features/portfolio/portfolio.service.ts` — `deleteUserPortfolios` |
-| Mail queue | `apps/backend/src/app/mail/mail.service.ts` |
-| Shared types | `packages/shared-utility/src/lib/types/auth.ts`, `users.ts` |
-| Auth client hooks | `apps/frontend/src/api-hooks/auth/useAuth.ts` |
-| Users client hooks | `useAdminAddUser`, `useUpdateUser`, `useAdminDeleteUser`, `api/users/users.ts` |
-| Login, signup, forgot / reset UI | `apps/frontend/src/components/login/Login.tsx` |
-| Admin user UI | `apps/frontend/src/components/profile-settings/AddUser.tsx` |
+| Concern                                      | Path                                                                                    |
+| -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Auth HTTP (signup, login, forgot / reset, …) | `apps/backend/src/app/features/auth/auth.controller.ts`                                 |
+| Auth logic                                   | `apps/backend/src/app/features/auth/auth.service.ts`                                    |
+| Auth DTOs                                    | `apps/backend/src/app/features/auth/dto/auth.dto.ts`                                    |
+| OTP (Redis)                                  | `apps/backend/src/app/features/auth/auth-otp-redis.service.ts`                          |
+| Domain + OTP TTL                             | `apps/backend/src/app/features/auth/auth.config.ts`                                     |
+| Password hashing                             | `apps/backend/src/app/features/auth/password-hash.ts`                                   |
+| Users HTTP (admin add / patch / delete)      | `apps/backend/src/app/features/users/users.controller.ts`                               |
+| Users logic                                  | `apps/backend/src/app/features/users/users.service.ts`                                  |
+| Admin ADD DTO                                | `apps/backend/src/app/features/users/dto/admin-add-user.dto.ts`                         |
+| Admin PATCH DTO                              | `apps/backend/src/app/features/users/dto/admin-patch-user.dto.ts`                       |
+| Portfolio delete helper                      | `apps/backend/src/app/features/portfolio/portfolio.service.ts` — `deleteUserPortfolios` |
+| Mail queue                                   | `apps/backend/src/app/mail/mail.service.ts`                                             |
+| Shared types                                 | `packages/shared-utility/src/lib/types/auth.ts`, `users.ts`                             |
+| Auth client hooks                            | `apps/frontend/src/api-hooks/auth/useAuth.ts`                                           |
+| Users client hooks                           | `useAdminAddUser`, `useUpdateUser`, `useAdminDeleteUser`, `api/users/users.ts`          |
+| Login, signup, forgot / reset UI             | `apps/frontend/src/components/login/Login.tsx`                                          |
+| Admin user UI                                | `apps/frontend/src/components/profile-settings/AddUser.tsx`                             |
 
 ---
 
@@ -337,6 +345,8 @@ flowchart TD
 **Sign-up:** Two-step DTOs by design; domain in `auth.config`; OTP only in Redis + TTL; pending user in DB; `hashPasswordForStorage` for passwords; deprecated `SignupRequest` unused for API wiring.
 
 **Login:** `LoginDto` sanitization; **401** `Invalid credentials` for both unknown verified user and wrong password (anti-enumeration).
+
+**Change password:** Requires the current password and a new password of at least **8** characters; sends a password-changed notification email.
 
 **Forgot / reset:** Generic response when email unknown; Redis password-reset OTP + TTL; **`queueUserEmail`** on forgot; **`consumePasswordResetOtp`** then **`hashPasswordForStorage`** and verified-only **`UPDATE`** with **`RETURNING`** check; reset password min length **8** on DTO and client.
 

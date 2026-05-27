@@ -71,7 +71,7 @@ export class SignupCompleteDto {
 
   @Transform(({ value }) => trimString(value))
   @IsString()
-  @MinLength(1)
+  @MinLength(8)
   @MaxLength(128)
   password!: string;
 }
@@ -108,6 +108,6 @@ export class ChangePasswordDto {
   currentPassword!: string;
 
   @IsString()
-  @MinLength(1)
+  @MinLength(8)
   newPassword!: string;
 }

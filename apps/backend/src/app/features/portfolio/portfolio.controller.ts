@@ -583,7 +583,8 @@ export class PortfolioController {
     }
     return this.portfolioService.updateStockActionSystemWide(
       stockId,
-      updateRequest
+      updateRequest,
+      auth.sub
     );
   }
 

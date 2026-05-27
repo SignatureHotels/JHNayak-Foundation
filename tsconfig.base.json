@@ -1,10 +1,9 @@
 {
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
-      "@ef-workspace/backend/*": ["apps/backend/src/*"],
-      "@ef-workspace/frontend/*": ["apps/frontend/src/*"],
-      "@ef-workspace/shared-utility": ["packages/shared-utility/src/index.ts"]
+      "@ef-workspace/backend/*": ["./apps/backend/src/*"],
+      "@ef-workspace/frontend/*": ["./apps/frontend/src/*"],
+      "@ef-workspace/shared-utility": ["./packages/shared-utility/src/index.ts"]
     },
     "composite": true,
     "declarationMap": true,

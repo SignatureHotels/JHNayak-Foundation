@@ -11,6 +11,7 @@ import { PortfolioModule } from '../portfolio/portfolio.module';
 import { getAccessTokenTtl, resolveJwtSecret } from './auth.config';
 import { AuthOtpRedisService } from './auth-otp-redis.service';
 import { AuthSessionService } from './session.service';
+import { LoginRateLimitService } from './login-rate-limit.service';
 
 @Module({
   imports: [
@@ -33,8 +34,8 @@ import { AuthSessionService } from './session.service';
     QueryEngine,
     AuthSessionService,
     AuthOtpRedisService,
+    LoginRateLimitService,
   ],
   exports: [AuthService],
-
 })
-export class AuthModule { }
+export class AuthModule {}

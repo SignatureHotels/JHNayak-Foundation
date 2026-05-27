@@ -1,6 +1,10 @@
 export interface SummarySection {
   heading: string;
   points: string[];
+  details?: {
+    label: string;
+    value: string;
+  }[];
 }
 
 export interface QuarterlyReport {
@@ -42,6 +46,7 @@ export interface StockIndexData {
 }
 
 export type TabType = 'summary' | 'full-transcript' | string;
+export type DocumentViewMode = 'summary' | 'pdf';
 
 export interface TabItem {
   id: string;

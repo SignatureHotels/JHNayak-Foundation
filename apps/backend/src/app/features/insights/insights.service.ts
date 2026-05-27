@@ -480,7 +480,7 @@ export class InsightsService {
 
   /**
    * Paginated rows from `vw_stock_causality_news_feed`: dedupe by URL (fallback `news_item_id`),
-   * tab-specific filters, recommended source-type sort, then recency.
+   * tab-specific filters, then recency using `published_at` with `fetched_at` as fallback.
    */
   async getStockCausalityNewsFeed(
     stockId: number,
@@ -500,6 +500,7 @@ export class InsightsService {
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
     );
     const dedupKeySql = sql`COALESCE(NULLIF(BTRIM(canonical_url), ''), '::news_item_id::' || news_item_id::text)`;
+    const effectiveDateSql = sql`COALESCE(published_at, fetched_at)`;
     const whereClause = this.buildCausalityNewsFeedWhereClause(
       stockId,
       feedTab,
@@ -513,19 +514,11 @@ export class InsightsService {
           SELECT DISTINCT ON (${dedupKeySql}) *
           FROM ${viewRef}
           WHERE ${whereClause}
-          ORDER BY ${dedupKeySql}, COALESCE(published_at, fetched_at) DESC NULLS LAST, fetched_at DESC NULLS LAST
+          ORDER BY ${dedupKeySql}, ${effectiveDateSql} DESC NULLS LAST, fetched_at DESC NULLS LAST
         ) AS deduped
         ORDER BY
-          CASE
-            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'exchange_announcement' THEN 1
-            WHEN LOWER(TRIM(COALESCE(source_type, ''))) IN ('issuer_ir', 'issuer_newsroom') THEN 2
-            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'google_rss' THEN 3
-            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'bing_rss' THEN 4
-            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'yahoo_finance_rss' THEN 5
-            WHEN LOWER(TRIM(COALESCE(source_type, ''))) = 'market_news' THEN 6
-            ELSE 9
-          END ASC,
-          COALESCE(published_at, fetched_at) DESC NULLS LAST
+          ${effectiveDateSql} DESC NULLS LAST,
+          fetched_at DESC NULLS LAST
         LIMIT ${numLimit} OFFSET ${numOffset}
       `,
       this.queryEngine.executeSql<{ count: string }>`
@@ -533,7 +526,7 @@ export class InsightsService {
           SELECT DISTINCT ON (${dedupKeySql}) 1
           FROM ${viewRef}
           WHERE ${whereClause}
-          ORDER BY ${dedupKeySql}, COALESCE(published_at, fetched_at) DESC NULLS LAST
+          ORDER BY ${dedupKeySql}, ${effectiveDateSql} DESC NULLS LAST, fetched_at DESC NULLS LAST
         ) t
       `,
     ]);

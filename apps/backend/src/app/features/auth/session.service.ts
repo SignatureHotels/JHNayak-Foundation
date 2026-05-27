@@ -91,18 +91,26 @@ export class AuthSessionService {
         refreshHash,
       };
 
-      this.logger.log('Creating session', session);
-
       await this.redis
         .multi()
-        .set(this.getRefreshKey(refreshHash), JSON.stringify(session), 'EX', ttlSeconds)
-        .set(this.getSessionKey(sessionId), JSON.stringify(session), 'EX', ttlSeconds)
+        .set(
+          this.getRefreshKey(refreshHash),
+          JSON.stringify(session),
+          'EX',
+          ttlSeconds
+        )
+        .set(
+          this.getSessionKey(sessionId),
+          JSON.stringify(session),
+          'EX',
+          ttlSeconds
+        )
         .sadd(this.getUserSessionsKey(params.userId), sessionId)
         .sadd(familyKey, sessionId)
         .expire(familyKey, ttlSeconds)
         .exec();
 
-      this.logger.log('Session created', session);
+      this.logger.log(`Session created for user ${params.userId}`);
 
       return { refreshToken, session };
     });
@@ -139,7 +147,13 @@ export class AuthSessionService {
       const session = JSON.parse(rawSession) as RefreshSession;
       const lockKey = this.getRefreshLockKey(session.sessionId);
       const lockValue = crypto.randomUUID();
-      const acquiredLock = await this.redis.set(lockKey, lockValue, 'EX', 5, 'NX');
+      const acquiredLock = await this.redis.set(
+        lockKey,
+        lockValue,
+        'EX',
+        5,
+        'NX'
+      );
 
       if (!acquiredLock) {
         throw new ServiceUnavailableException('Refresh already in progress');
@@ -167,7 +181,12 @@ export class AuthSessionService {
 
         await this.redis
           .multi()
-          .set(this.getRefreshKey(newHash), JSON.stringify(updatedSession), 'EX', ttlSeconds)
+          .set(
+            this.getRefreshKey(newHash),
+            JSON.stringify(updatedSession),
+            'EX',
+            ttlSeconds
+          )
           .set(
             this.getSessionKey(session.sessionId),
             JSON.stringify(updatedSession),
@@ -283,7 +302,9 @@ export class AuthSessionService {
       return false;
     }
 
-    return Date.now() - rotatedAtMs <= getRefreshReuseGraceMs(this.configService);
+    return (
+      Date.now() - rotatedAtMs <= getRefreshReuseGraceMs(this.configService)
+    );
   }
 
   private async withRedis<T>(operation: () => Promise<T>): Promise<T> {
