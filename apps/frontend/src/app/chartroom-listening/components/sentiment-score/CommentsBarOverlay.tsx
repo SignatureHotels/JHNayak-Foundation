@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import { useCommentsBarOverlayStyles } from './SentimentScore.styles';
@@ -21,6 +21,7 @@ const CommentsBarOverlay = ({
   onBarClick,
 }: CommentsBarOverlayProps) => {
   const styles = useCommentsBarOverlayStyles();
+  const frameRef = useRef<number | null>(null);
   const [barPositions, setBarPositions] = useState<
     Array<{
       time: number;
@@ -44,6 +45,7 @@ const CommentsBarOverlay = ({
       if (chartInstance.isDisposed()) return;
 
       const chartWidth = chartInstance.getWidth();
+      const chartHeight = chartInstance.getHeight();
       const gridLeft = chartWidth * 0.03;
       const gridRight = chartWidth * 0.01;
       const gridWidth = chartWidth - gridLeft - gridRight;
@@ -56,13 +58,13 @@ const CommentsBarOverlay = ({
       const barWidth = Math.min(Math.max(categoryWidth * 0.4, 4), 20);
 
       const positions = barData
-        .map(([time, base, top]) => {
+        .map(([time, base, barTop]) => {
           try {
             // ECharts API ensures we get valid pixel coordinates based on current axis
             // time is number (timestamp), which works for Time Axis
             const xCoord = chartInstance.convertToPixel({ xAxisIndex: 0 }, time);
             const baseYCoord = chartInstance.convertToPixel({ yAxisIndex: 0 }, base);
-            const topYCoord = chartInstance.convertToPixel({ yAxisIndex: 0 }, top);
+            const topYCoord = chartInstance.convertToPixel({ yAxisIndex: 0 }, barTop);
 
             const x = Array.isArray(xCoord) ? xCoord[0] : (xCoord as number);
             const baseY = Array.isArray(baseYCoord) ? baseYCoord[1] : (baseYCoord as number);
@@ -73,14 +75,27 @@ const CommentsBarOverlay = ({
               isNaN(x) || isNaN(baseY) || isNaN(topY)
             ) return null;
 
+            const left = x - barWidth / 2;
+            const barTopPx = Math.min(baseY, topY);
+            const height = Math.abs(topY - baseY);
+
+            if (
+              left + barWidth < 0 ||
+              left > chartWidth ||
+              barTopPx + height < 0 ||
+              barTopPx > chartHeight
+            ) {
+              return null;
+            }
+
             return {
               time,
-              left: x - barWidth / 2,
-              top: Math.min(baseY, topY),
+              left,
+              top: barTopPx,
               width: barWidth,
-              height: Math.abs(topY - baseY),
+              height,
             };
-          } catch (e) {
+          } catch {
             // Silence errors during animations/resize 
             return null;
           }
@@ -90,27 +105,52 @@ const CommentsBarOverlay = ({
       setBarPositions(positions);
     };
 
-    const timer = requestAnimationFrame(() => {
-      requestAnimationFrame(calculatePositions);
-    });
-
-    const handleResize = () => {
-      requestAnimationFrame(calculatePositions);
+    const scheduleCalculatePositions = (shouldResizeChart = false) => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+      }
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = requestAnimationFrame(() => {
+          frameRef.current = null;
+          if (shouldResizeChart) {
+            chartRef.current?.getEchartsInstance()?.resize();
+          }
+          calculatePositions();
+        });
+      });
     };
 
     const chartInstance = chartRef.current?.getEchartsInstance();
+    const chartDom = chartInstance?.getDom();
+    const observedElements = [chartDom, chartDom?.parentElement].filter(
+      (el): el is HTMLElement => !!el
+    );
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => scheduleCalculatePositions(true))
+        : null;
+    const handleWindowResize = () => scheduleCalculatePositions(true);
+    const handleChartRender = () => scheduleCalculatePositions(false);
+
+    scheduleCalculatePositions();
+
     if (chartInstance) {
-      window.addEventListener('resize', handleResize);
-      chartInstance.on('resize', handleResize);
-      chartInstance.on('finished', handleResize);
+      window.addEventListener('resize', handleWindowResize);
+      chartInstance.on('rendered', handleChartRender);
+      chartInstance.on('finished', handleChartRender);
+      observedElements.forEach((el) => resizeObserver?.observe(el));
     }
 
     return () => {
-      cancelAnimationFrame(timer);
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+      resizeObserver?.disconnect();
       if (chartInstance) {
-        window.removeEventListener('resize', handleResize);
-        chartInstance.off('resize', handleResize);
-        chartInstance.off('finished', handleResize);
+        window.removeEventListener('resize', handleWindowResize);
+        chartInstance.off('rendered', handleChartRender);
+        chartInstance.off('finished', handleChartRender);
       }
     };
   }, [barData, timeLabels.length, chartRef]);

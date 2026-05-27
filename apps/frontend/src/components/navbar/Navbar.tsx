@@ -10,6 +10,7 @@ import { FadeWrapper } from '../fade-wrapper';
 import { useNavigate } from 'react-router';
 import { useLogout, useProfile } from '../../api-hooks/auth/useAuth';
 import { useUserAlerts } from '../../api-hooks/portfolio/useUserPortfolioData';
+import { useAuthState } from '../../providers/AuthProvider';
 import { getSafeDate } from '../../utils/formater/formatDate';
 import { isToday } from 'date-fns';
 
@@ -19,10 +20,15 @@ const Navbar = () => {
 
   const logout = useLogout();
   const { data: user } = useProfile();
+  const { isAuthenticated, isBootstrapping } = useAuthState();
+  const shouldFetchAlerts =
+    !isBootstrapping && isAuthenticated && Boolean(user?.user_id);
 
   // Fetch aggregated alerts for the entire user (across all portfolios)
   // The backend handles unique de-duplication across portfolios for us
-  const { data: alerts } = useUserAlerts(undefined, 100);
+  const { data: alerts } = useUserAlerts(undefined, 100, false, {
+    enabled: shouldFetchAlerts,
+  });
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);

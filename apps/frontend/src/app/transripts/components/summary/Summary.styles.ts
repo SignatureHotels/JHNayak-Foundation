@@ -96,6 +96,36 @@ export const useSummarySectionStyles = () => {
     pointsList: {
       ...commonStyles.flexColumnGap(1.5),
     },
+    detailsGrid: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+      gap: theme.spacing(1.25),
+    },
+    detailItem: {
+      padding: theme.spacing(1.25, 1.5),
+      borderRadius: theme.spacing(0.75),
+      backgroundColor: alpha(COMPONENT_COLORS.TEXT_WHITE, 0.04),
+      border: `1px solid ${alpha(COMPONENT_COLORS.TEXT_WHITE, 0.08)}`,
+      minWidth: 0,
+    },
+    detailLabel: {
+      color: COMPONENT_COLORS.TEXT_WHITE_70,
+      fontSize: theme.typography.caption.fontSize as string,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.caption.fontWeight as number,
+      lineHeight: 1.4,
+      textTransform: 'uppercase' as const,
+      letterSpacing: 0,
+      marginBottom: theme.spacing(0.5),
+    },
+    detailValue: {
+      color: COMPONENT_COLORS.TEXT_WHITE,
+      fontSize: theme.typography.body2.fontSize as string,
+      fontFamily: theme.typography.fontFamily,
+      fontWeight: theme.typography.body2.fontWeight as number,
+      lineHeight: 1.5,
+      overflowWrap: 'anywhere' as const,
+    },
   };
 };
 
@@ -123,6 +153,7 @@ export const usePointItemStyles = () => {
       fontWeight: theme.typography.body2.fontWeight as number,
       lineHeight: 1.6,
       flex: 1,
+      whiteSpace: 'pre-line' as const,
     },
   };
 };

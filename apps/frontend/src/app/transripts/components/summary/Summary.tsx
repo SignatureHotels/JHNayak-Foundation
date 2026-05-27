@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { CompanyTranscriptSection } from '@ef-workspace/shared-utility';
 import {
   QuarterlyReport,
+  DocumentViewMode,
   SummarySection as SummarySectionType,
   QuarterlyReportGroup,
   TabItem,
@@ -24,6 +25,7 @@ import {
 interface SummaryProps {
   selectedGroup: QuarterlyReportGroup | null;
   hasGroups: boolean;
+  documentViewMode: DocumentViewMode;
 }
 
 const parseDuration = (duration: string): number => {
@@ -32,7 +34,10 @@ const parseDuration = (duration: string): number => {
 };
 
 const cleanText = (text: string): string => {
-  return text.replace(/={2,}/g, '').trim();
+  const cleanedText = text.replace(/\u00b6/g, '\n').replace(/={2,}/g, '').trim();
+  return cleanedText === 'No transcript available. Source document only.'
+    ? 'Summary will upload soon'
+    : cleanedText;
 };
 
 const splitPoints = (text: string): string[] => {
@@ -63,7 +68,10 @@ const processTranscriptData = (
   // Pass 1: Flatten and clean all sections
   const allFlattened: SummarySectionType[] = data.flatMap((section) => {
     const content = section.content || '';
-    const sectionTitle = section.section_title || defaultTitle;
+    const sectionTitle =
+      section.section_title?.toLowerCase() === 'document'
+        ? 'Summary Details'
+        : section.section_title || defaultTitle;
 
     const separatorRegex = /={2,}/;
     if (separatorRegex.test(content)) {
@@ -140,7 +148,7 @@ const processTranscriptData = (
   return merged;
 };
 
-const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
+const Summary = ({ selectedGroup, hasGroups, documentViewMode }: SummaryProps) => {
   const styles = useSummaryStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
@@ -204,10 +212,19 @@ const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
     }
   }, [tabs, activeTabId]);
 
+  const effectiveActiveTabId = useMemo(() => {
+    if (tabs.find((t) => t.id === activeTabId)) {
+      return activeTabId;
+    }
+    return tabs[0]?.id || '';
+  }, [tabs, activeTabId]);
+
   const selectedReport = useMemo(() => {
     if (!selectedGroup) return null;
-    return selectedGroup.reports.find((r) => r.id === activeTabId) || null;
-  }, [selectedGroup, activeTabId]);
+    return selectedGroup.reports.find((r) => r.id === effectiveActiveTabId) || null;
+  }, [selectedGroup, effectiveActiveTabId]);
+
+  const isDocumentType = selectedReport?.transcript_type === 'DOCUMENT';
 
   // Audio State
   const [isPlaying, setIsPlaying] = useState(false);
@@ -256,7 +273,7 @@ const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
   }, [selectedReport]);
 
   const { data: documentData, isLoading: isDocumentLoading } =
-    useTranscriptDocument(documentPath, !!documentPath);
+    useTranscriptDocument(documentPath, !!documentPath && documentViewMode === 'pdf');
 
   const [playbackRate, setPlaybackRate] = useState(1);
   useEffect(() => {
@@ -265,15 +282,26 @@ const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
     }
   }, [playbackRate]);
 
-  // Fetch content for all reports in the group at once by omitting transcriptId
-  // This assumes the backend endpoint supports fetching by quarter/year/stockId without transcriptId
-  // and returns combined or relevant content.
-  const { data: transcriptContentData } = useTranscriptContent(
+  const selectedTranscriptId = useMemo(() => {
+    if (!selectedReport?.id) return undefined;
+    const transcriptId = Number(selectedReport.id);
+    return Number.isFinite(transcriptId) ? transcriptId : undefined;
+  }, [selectedReport?.id]);
+
+  // Fetch only the active transcript's content so audio summaries do not wait
+  // for every section in the whole quarter/year group.
+  const {
+    data: transcriptContentData,
+    isLoading: isTranscriptContentLoading,
+    isFetching: isTranscriptContentFetching,
+  } = useTranscriptContent(
     ticker,
     selectedReport?.quarter || '',
     selectedReport?.year || 0,
-    !!selectedGroup, // Enable if group is selected
-    undefined, // Do NOT filter by specific transcript ID to avoid refetching on tab change
+    !!selectedGroup &&
+    !!selectedReport &&
+    (!isDocumentType || documentViewMode === 'summary'),
+    selectedTranscriptId,
     selectedReport?.stock_id || undefined
   );
 
@@ -303,11 +331,17 @@ const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
 
       return processTranscriptData(
         relevantData,
-        selectedReport?.title || 'Summary'
+        isDocumentType
+          ? 'Summary Details'
+          : selectedReport?.title || 'Summary'
       );
     }
     return selectedReport?.summary || [];
-  }, [transcriptContentData, selectedReport]);
+  }, [transcriptContentData, selectedReport, isDocumentType]);
+
+  const isSummaryContentLoading =
+    isTranscriptContentLoading ||
+    (isTranscriptContentFetching && (!transcriptContentData || transcriptContentData.length === 0));
 
   const finalDuration =
     audioDuration ||
@@ -478,7 +512,7 @@ const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
     selectedReport?.title?.toUpperCase().includes('PRESENTATION');
   const showSummaryView = !isQnA;
 
-  const isDocumentType = selectedReport?.transcript_type === 'DOCUMENT';
+  const showDocumentPdf = isDocumentType && documentViewMode === 'pdf';
 
   return (
     <Box sx={styles.container}>
@@ -537,7 +571,7 @@ const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
         </>
       )}
 
-      {isDocumentType ? (
+      {showDocumentPdf ? (
         <Box sx={{ flex: 1, width: '100%', height: '100%', borderRadius: 1, overflow: 'hidden' }}>
           {documentData?.pdf_url ? (
             <Box
@@ -561,6 +595,22 @@ const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
             </Box>
           )}
         </Box>
+      ) : isDocumentType ? (
+        <div
+          ref={printRef}
+          style={{
+            flex: 1,
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+          }}
+        >
+          <SummaryContent
+            summary={summaryContent}
+            isLoading={isSummaryContentLoading}
+          />
+        </div>
       ) : showSummaryView ? (
         <div
           ref={printRef}
@@ -572,7 +622,10 @@ const Summary = ({ selectedGroup, hasGroups }: SummaryProps) => {
             minHeight: 0,
           }}
         >
-          <SummaryContent summary={summaryContent} />
+          <SummaryContent
+            summary={summaryContent}
+            isLoading={isSummaryContentLoading}
+          />
         </div>
       ) : (
         <div

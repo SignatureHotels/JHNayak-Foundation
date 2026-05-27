@@ -21,6 +21,8 @@ const DURATION_PATTERN = /^(\d+)(ms|s|m|h|d)$/i;
 const DEFAULT_ACCESS_TOKEN_TTL = '10m';
 const DEFAULT_REFRESH_TOKEN_TTL = '2h';
 const DEFAULT_REFRESH_REUSE_GRACE_MS = 5000;
+const DEFAULT_LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 5;
+const DEFAULT_LOGIN_RATE_LIMIT_WINDOW_SECONDS = 300;
 
 function parseBoolean(value: string | undefined, fallback: boolean): boolean {
   if (value == null) {
@@ -203,6 +205,30 @@ export function getAuthOtpTtlSeconds(configService: ConfigService): number {
     return Math.min(Math.max(Number(raw), 60), 3600);
   }
   return 600;
+}
+
+export function getLoginRateLimitMaxAttempts(
+  configService: ConfigService
+): number {
+  const raw = configService
+    .get<string>('AUTH_LOGIN_RATE_LIMIT_MAX_ATTEMPTS')
+    ?.trim();
+  if (raw && /^\d+$/.test(raw)) {
+    return Math.min(Math.max(Number(raw), 1), 100);
+  }
+  return DEFAULT_LOGIN_RATE_LIMIT_MAX_ATTEMPTS;
+}
+
+export function getLoginRateLimitWindowSeconds(
+  configService: ConfigService
+): number {
+  const raw = configService
+    .get<string>('AUTH_LOGIN_RATE_LIMIT_WINDOW_SECONDS')
+    ?.trim();
+  if (raw && /^\d+$/.test(raw)) {
+    return Math.min(Math.max(Number(raw), 60), 3600);
+  }
+  return DEFAULT_LOGIN_RATE_LIMIT_WINDOW_SECONDS;
 }
 
 export function getLegacyRefreshCookieOptions(

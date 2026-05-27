@@ -18,7 +18,7 @@ export const useChatroomStocksAlerts = (
   stockId: number,
   limit = 100,
   enabled = true,
-  timeFilter: string = 'today',
+  timeFilter = 'today',
   customDateRange?: { start: Date | null; end: Date | null },
   viewType: AlertsViewType = 'all'
 ) => {
@@ -89,9 +89,10 @@ export const useChatroomStocksAlerts = (
         });
         const alertTypeForRow: 'NEWS' | 'COMPANY_ANNOUNCEMENT' =
           viewType === 'news' ? 'NEWS' : 'COMPANY_ANNOUNCEMENT';
+        const dataRows = res?.data || [];
         return {
           ...res,
-          data: res.data.map((row) =>
+          data: dataRows.map((row) =>
             mapCausalityNewsFeedToChatroomAlert(row, alertTypeForRow)
           ),
         };
@@ -110,7 +111,7 @@ export const useChatroomStocksAlerts = (
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage) => {
-      if (!lastPage.hasNextPage) return undefined;
+      if (!lastPage || !lastPage.hasNextPage) return undefined;
       return lastPage.page * lastPage.limit;
     },
     enabled: !!stockId && !!apiClient && enabled,
@@ -127,24 +128,26 @@ export const useChatroomStocksAlerts = (
   } = query;
 
   const alerts = useMemo<ChatroomStocksAlerts[]>(() => {
-    if (!data) return [];
-    return data.pages.flatMap((page) => page.data);
+    if (!data || !data.pages) return [];
+    return data.pages.flatMap((page) => page?.data || []);
   }, [data]);
 
   const total = useMemo(() => {
-    if (!data || data.pages.length === 0) return 0;
-    return data.pages[0].total || 0;
+    if (!data || !data.pages || data.pages.length === 0) return 0;
+    return data.pages[0]?.total || 0;
   }, [data]);
+
+  const finalIsLoading = enabled ? isLoading : false;
 
   return {
     data: alerts,
     total,
-    isLoading: enabled ? isLoading : false,
+    isLoading: finalIsLoading,
     error,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
     isFetching,
-    isInitialLoading: isLoading && !isFetchingNextPage,
+    isInitialLoading: finalIsLoading && !isFetchingNextPage,
   };
 };

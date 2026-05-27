@@ -294,6 +294,7 @@ export const useCommentsBarOverlayStyles = () => {
       left: 0,
       right: 0,
       bottom: 0,
+      overflow: 'hidden' as const,
       pointerEvents: 'none' as const,
       zIndex: 1,
     },

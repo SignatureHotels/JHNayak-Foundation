@@ -15,7 +15,7 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "paths": {
-      "@ef-workspace/frontend/*": ["src/*"]
+      "@ef-workspace/frontend/*": ["./src/*"]
     }
   },
   "exclude": [

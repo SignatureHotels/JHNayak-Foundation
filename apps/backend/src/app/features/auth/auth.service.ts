@@ -12,7 +12,10 @@ import { BaseService } from '../../common/base.service';
 import { JwtService } from '@nestjs/jwt';
 import { QueryEngine } from '../../common/query-engine';
 import { MailService } from '../../mail/mail.service';
-import { escapeHtml, resolvePortalUrl } from '../../mail/transactional-mail.util';
+import {
+  escapeHtml,
+  resolvePortalUrl,
+} from '../../mail/transactional-mail.util';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomInt } from 'crypto';
 import { hashPasswordForStorage } from './password-hash';
@@ -37,6 +40,7 @@ import {
   getLegacyRefreshCookieOptions,
   getRefreshCookieOptions,
 } from './auth.config';
+import { LoginRateLimitService } from './login-rate-limit.service';
 
 type SessionRequestMetadata = {
   ip?: string;
@@ -109,7 +113,8 @@ export class AuthService extends BaseService {
     private mailService: MailService,
     private configService: ConfigService,
     private authSessionService: AuthSessionService,
-    private authOtpRedisService: AuthOtpRedisService
+    private authOtpRedisService: AuthOtpRedisService,
+    private loginRateLimitService: LoginRateLimitService
   ) {
     super(database);
   }
@@ -228,10 +233,7 @@ export class AuthService extends BaseService {
 
     const userId = (pending.rows[0] as { user_id: number }).user_id;
 
-    const hashedPassword = await hashPasswordForStorage(
-      password,
-      this.logger
-    );
+    const hashedPassword = await hashPasswordForStorage(password, this.logger);
 
     await this.queryEngine.executeSql`
       UPDATE ingest_db.users
@@ -256,6 +258,11 @@ export class AuthService extends BaseService {
       throw new BadRequestException('Invalid login request');
     }
 
+    await this.loginRateLimitService.assertAllowed({
+      email,
+      ip: metadata.ip,
+    });
+
     const result = await this.queryEngine.executeSql`
       SELECT * FROM ingest_db.users
       WHERE LOWER(email) = ${email} AND email_verified = true
@@ -266,14 +273,24 @@ export class AuthService extends BaseService {
       | undefined;
 
     if (!user) {
+      await this.loginRateLimitService.recordFailure({
+        email,
+        ip: metadata.ip,
+      });
       // Same response as wrong password — no user enumeration (VAPT F9).
       throw new UnauthorizedException('Invalid credentials');
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
+      await this.loginRateLimitService.recordFailure({
+        email,
+        ip: metadata.ip,
+      });
       throw new UnauthorizedException('Invalid credentials');
     }
+
+    await this.loginRateLimitService.reset({ email, ip: metadata.ip });
 
     this.logger.log('Creating session for user', user.user_id);
 
@@ -288,7 +305,7 @@ export class AuthService extends BaseService {
       refreshToken = sessionResult.refreshToken;
     } catch (error) {
       this.logger.error('Error creating session for user', user.user_id, error);
-      throw new InternalServerErrorException(`Error creating session for user ${error}`);
+      throw new InternalServerErrorException('Error creating session for user');
     }
 
     return {
@@ -308,7 +325,9 @@ export class AuthService extends BaseService {
       refreshToken,
       metadata
     );
-    const user = await this.getAuthenticatedUserById(rotatedSession.session.userId);
+    const user = await this.getAuthenticatedUserById(
+      rotatedSession.session.userId
+    );
 
     return {
       refreshToken: rotatedSession.newRefreshToken,

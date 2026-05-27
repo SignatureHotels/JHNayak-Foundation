@@ -13,6 +13,16 @@ const SummarySection = ({ section }: SummarySectionProps) => {
   return (
     <Box sx={styles.section}>
       <Typography sx={styles.sectionHeading}>{section.heading}</Typography>
+      {section.details && section.details.length > 0 && (
+        <Box sx={styles.detailsGrid}>
+          {section.details.map((detail, detailIndex) => (
+            <Box key={`${detail.label}-${detailIndex}`} sx={styles.detailItem}>
+              <Typography sx={styles.detailLabel}>{detail.label}</Typography>
+              <Typography sx={styles.detailValue}>{detail.value}</Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
       <Box sx={styles.pointsList}>
         {section.points.map((point, pointIndex) => (
           <PointItem key={pointIndex} point={point} />
@@ -23,4 +33,3 @@ const SummarySection = ({ section }: SummarySectionProps) => {
 };
 
 export default SummarySection;
-
