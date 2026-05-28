@@ -595,12 +595,17 @@ export const triggerIngestion = async (
 
 export const getStockIngestionJobs = async (
   apiClient: AxiosInstance,
-  limit = 50
+  limit = 50,
+  auditedRequestIds: readonly number[] = []
 ): Promise<StockIngestionJobProgress[]> => {
   const response = await apiClient.get<StockIngestionJobProgress[]>(
     '/portfolio/ingest/jobs',
     {
-      params: { limit },
+      params: {
+        limit,
+        audited_request_ids:
+          auditedRequestIds.length > 0 ? auditedRequestIds.join(',') : undefined,
+      },
     }
   );
   return response.data;

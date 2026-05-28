@@ -72,6 +72,7 @@ function readPgRowField(
 @Injectable()
 export class PortfolioService extends BaseService {
   private readonly logger = new Logger(PortfolioService.name);
+  private readonly alertedFailedIngestionRequestIds = new Set<number>();
 
   /** Default / shared portfolio id (same as holdings-IDOR guard reads). */
   private static readonly SHARED_PORTFOLIO_ID = 4;
@@ -2864,9 +2865,255 @@ export class PortfolioService extends BaseService {
     }
   }
 
+  private isCoreIngestionComplete(job: StockIngestionJobProgress): boolean {
+    const coreStatus = (job.core_status || '').trim().toLowerCase();
+    const overallStatus = (job.overall_status || '').trim().toLowerCase();
+    const completeStatuses = new Set([
+      'complete',
+      'completed',
+      'success',
+      'succeeded',
+      'done',
+    ]);
+
+    return (
+      completeStatuses.has(coreStatus) ||
+      (job.is_terminal && completeStatuses.has(overallStatus))
+    );
+  }
+
+  private isCoreIngestionFailed(job: StockIngestionJobProgress): boolean {
+    const coreStatus = (job.core_status || '').trim().toLowerCase();
+    const overallStatus = (job.overall_status || '').trim().toLowerCase();
+    const failedStatuses = new Set(['fail', 'failed', 'failure', 'error']);
+
+    return (
+      failedStatuses.has(coreStatus) ||
+      (job.is_terminal && failedStatuses.has(overallStatus))
+    );
+  }
+
+  private getIngestionJobIdentifiers(job: StockIngestionJobProgress): string[] {
+    return [
+      ...(job.requested_tickers || []),
+      ...(job.canonical_tickers || []),
+      ...(job.original_input_tickers || []),
+      ...(job.execution_tickers || []),
+    ]
+      .map((ticker) => this.normalizePortfolioSymbol(ticker))
+      .filter(Boolean)
+      .filter((ticker, index, all) => all.indexOf(ticker) === index);
+  }
+
+  private async getNewStockAuditRowsForIdentifiers(
+    identifiers: string[]
+  ): Promise<
+    {
+      stockId: number | null;
+      requestedTicker: string | null;
+      ticker: string | null;
+      canonicalTicker: string | null;
+      companyName: string | null;
+    }[]
+  > {
+    const uniqueIdentifiers = [...new Set(identifiers.filter(Boolean))];
+    if (uniqueIdentifiers.length === 0) return [];
+
+    const result = await this.queryEngine.executeSql<{
+      stock_id: number;
+      ticker: string | null;
+      canonical_ticker: string | null;
+      company_name: string | null;
+    }>`
+      SELECT DISTINCT ON (s.stock_id)
+        s.stock_id,
+        s.ticker,
+        s.canonical_ticker,
+        det.company_name
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+      LEFT JOIN ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+      )} det
+        ON det.stock_id = s.stock_id
+      WHERE UPPER(TRIM(COALESCE(s.ticker, ''))) IN (${sql.join(
+        uniqueIdentifiers.map((ticker) => sql`${ticker}`),
+        sql`, `
+      )})
+        OR UPPER(TRIM(COALESCE(s.canonical_ticker, ''))) IN (${sql.join(
+          uniqueIdentifiers.map((ticker) => sql`${ticker}`),
+          sql`, `
+        )})
+      ORDER BY s.stock_id, det.price_date DESC NULLS LAST
+    `;
+
+    const matchedKeys = new Set<string>();
+    const rows: {
+      stockId: number | null;
+      requestedTicker: string | null;
+      ticker: string | null;
+      canonicalTicker: string | null;
+      companyName: string | null;
+    }[] = result.rows.map((row) => {
+      const tickerKey = this.normalizePortfolioSymbol(row.ticker);
+      const canonicalKey = this.normalizePortfolioSymbol(row.canonical_ticker);
+      if (tickerKey) matchedKeys.add(tickerKey);
+      if (canonicalKey) matchedKeys.add(canonicalKey);
+      return {
+        stockId: Number(row.stock_id),
+        requestedTicker: row.canonical_ticker || row.ticker || null,
+        ticker: row.ticker,
+        canonicalTicker: row.canonical_ticker,
+        companyName: row.company_name,
+      };
+    });
+
+    for (const identifier of uniqueIdentifiers) {
+      if (!matchedKeys.has(identifier)) {
+        rows.push({
+          stockId: null,
+          requestedTicker: identifier,
+          ticker: null,
+          canonicalTicker: null,
+          companyName: null,
+        });
+      }
+    }
+
+    return rows;
+  }
+
+  private async stampAndNotifyCompletedIngestionJobs(
+    jobs: StockIngestionJobProgress[],
+    requestedBy: string,
+    auditRequestIds: Set<number>
+  ): Promise<void> {
+    const completedJobs = jobs.filter(
+      (job) =>
+        auditRequestIds.has(job.request_id) &&
+        job.portfolio_id != null &&
+        Number(job.portfolio_id) > 0 &&
+        this.isCoreIngestionComplete(job)
+    );
+    if (completedJobs.length === 0) return;
+
+    const userInfo = await this.supportMailService.getUserInfoByEmail(
+      requestedBy
+    );
+
+    for (const job of completedJobs) {
+      const uniqueIdentifiers = this.getIngestionJobIdentifiers(job);
+      if (uniqueIdentifiers.length === 0 || job.portfolio_id == null) {
+        continue;
+      }
+
+      try {
+        const updateResult = await this.queryEngine.executeSql<{
+          stock_id: number;
+          ticker: string | null;
+          canonical_ticker: string | null;
+          company_name: string | null;
+        }>`
+          WITH requested_stocks AS (
+            SELECT DISTINCT ON (s.stock_id)
+              s.stock_id,
+              s.ticker,
+              s.canonical_ticker,
+              det.company_name
+            FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+            LEFT JOIN ${sql.raw(
+              VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+            )} det
+              ON det.stock_id = s.stock_id
+            WHERE UPPER(TRIM(COALESCE(s.ticker, ''))) IN (${sql.join(
+              uniqueIdentifiers.map((ticker) => sql`${ticker}`),
+              sql`, `
+            )})
+              OR UPPER(TRIM(COALESCE(s.canonical_ticker, ''))) IN (${sql.join(
+                uniqueIdentifiers.map((ticker) => sql`${ticker}`),
+                sql`, `
+              )})
+            ORDER BY s.stock_id, det.price_date DESC NULLS LAST
+          )
+          UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+          SET actioned_by = ${userInfo.fullName}
+          FROM requested_stocks rs
+          WHERE ps.portfolio_id = ${Number(job.portfolio_id)}
+            AND ps.stock_id = rs.stock_id
+            AND TRIM(COALESCE(ps.actioned_by, '')) = ''
+          RETURNING ps.stock_id, rs.ticker, rs.canonical_ticker, rs.company_name
+        `;
+
+        if (updateResult.rows.length > 0) {
+          await this.supportMailService.notifyNewStocksAdded({
+            stocks: updateResult.rows.map((row) => ({
+              stockId: Number(row.stock_id),
+              ticker: row.ticker,
+              canonicalTicker: row.canonical_ticker,
+              companyName: row.company_name,
+            })),
+            portfolioId: Number(job.portfolio_id),
+            userFullName: userInfo.fullName,
+            userEmail: userInfo.email || requestedBy,
+          });
+        }
+      } catch (error) {
+        this.logger.error(
+          `Failed to stamp actioned_by / notify for ingestion request ${job.request_id}:`,
+          error
+        );
+      }
+    }
+  }
+
+  private async notifyFailedIngestionJobs(
+    jobs: StockIngestionJobProgress[],
+    requestedBy: string,
+    auditRequestIds: Set<number>
+  ): Promise<void> {
+    const failedJobs = jobs.filter(
+      (job) =>
+        auditRequestIds.has(job.request_id) &&
+        this.isCoreIngestionFailed(job) &&
+        !this.alertedFailedIngestionRequestIds.has(job.request_id)
+    );
+    if (failedJobs.length === 0) return;
+
+    const userInfo = await this.supportMailService.getUserInfoByEmail(
+      requestedBy
+    );
+
+    for (const job of failedJobs) {
+      const identifiers = this.getIngestionJobIdentifiers(job);
+      const stocks =
+        identifiers.length > 0
+          ? await this.getNewStockAuditRowsForIdentifiers(identifiers)
+          : [
+              {
+                stockId: null,
+                requestedTicker: `Request ${job.request_id}`,
+                ticker: null,
+                canonicalTicker: null,
+                companyName: null,
+              },
+            ];
+
+      await this.supportMailService.notifyNewStocksAddFailed({
+        stocks,
+        portfolioId: job.portfolio_id,
+        userFullName: userInfo.fullName,
+        userEmail: userInfo.email || requestedBy,
+        status: job.core_status || job.overall_status,
+        message: job.ui_message,
+      });
+
+      this.alertedFailedIngestionRequestIds.add(job.request_id);
+    }
+  }
+
   async getStockIngestionJobs(
     requestedBy: string,
-    limit = 500
+    limit = 500,
+    auditedRequestIds: number[] = []
   ): Promise<StockIngestionJobProgress[]> {
     const safeLimit = Math.max(1, Math.min(limit, 100));
     const semanticViewName =
@@ -2960,7 +3207,7 @@ export class PortfolioService extends BaseService {
       );
     }
 
-    return result.rows.map((row) => {
+    const jobs = result.rows.map((row) => {
       const typedRow = row as Record<string, unknown>;
 
       return {
@@ -3020,6 +3267,24 @@ export class PortfolioService extends BaseService {
             : String(typedRow.completed_at),
       };
     });
+
+    const auditRequestIdSet = new Set(
+      auditedRequestIds.filter((id) => Number.isFinite(id) && id > 0)
+    );
+    if (auditRequestIdSet.size > 0) {
+      await this.stampAndNotifyCompletedIngestionJobs(
+        jobs,
+        requestedBy,
+        auditRequestIdSet
+      );
+      await this.notifyFailedIngestionJobs(
+        jobs,
+        requestedBy,
+        auditRequestIdSet
+      );
+    }
+
+    return jobs;
   }
 
   async createPortfolio(
@@ -3153,25 +3418,6 @@ export class PortfolioService extends BaseService {
           WHERE portfolio_id = ${id}
         `);
 
-        const existingPortfolioStocksResult = await tx.execute<{
-          stock_id: number;
-          ticker: string;
-        }>(sql`
-          SELECT ps.stock_id, s.ticker 
-          FROM ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-          )} ps
-          JOIN ${sql.raw(
-            TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-          )} s ON ps.stock_id = s.stock_id
-          WHERE ps.portfolio_id = ${id}
-            AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
-        `);
-
-        const existingStockIdsSet = new Set(
-          existingPortfolioStocksResult.rows.map((r) => r.stock_id)
-        );
-
         // Resolve all new identifiers to stock objects
         const whereConditions = [];
         if (tickers && tickers.length > 0) {
@@ -3203,25 +3449,6 @@ export class PortfolioService extends BaseService {
               WHERE ${sql.join(whereConditions, sql` OR `)}
             `)
             : { rows: [] };
-
-        const newStockIdsSet = new Set(
-          stocksResult.rows.map((s: any) => s.stock_id)
-        );
-        const stockIdsToDelete = [...existingStockIdsSet].filter(
-          (stockId) => !newStockIdsSet.has(stockId)
-        );
-
-        if (stockIdsToDelete.length > 0) {
-          await tx.execute(sql`
-              DELETE FROM ${sql.raw(
-                TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS
-              )}
-              WHERE portfolio_id = ${id} AND stock_id IN (${sql.join(
-            stockIdsToDelete.map((stockId) => sql`${stockId}`),
-            sql`, `
-          )})
-            `);
-        }
 
         // 4. Trigger ingestion for additions (External Ingestion Pipeline handles linking)
         const identifiersCount =

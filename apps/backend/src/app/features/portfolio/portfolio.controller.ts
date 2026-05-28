@@ -728,7 +728,8 @@ export class PortfolioController {
   @Get('ingest/jobs')
   async getStockIngestionJobs(
     @Request() req: any,
-    @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit: number
+    @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit: number,
+    @Query('audited_request_ids') auditedRequestIds?: string
   ): Promise<StockIngestionJobProgress[]> {
     const userEmail = req.user?.email;
 
@@ -736,7 +737,16 @@ export class PortfolioController {
       throw new UnauthorizedException('User email not found in request');
     }
 
-    return this.portfolioService.getStockIngestionJobs(userEmail, limit);
+    const auditIds = (auditedRequestIds || '')
+      .split(',')
+      .map((id) => Number(id.trim()))
+      .filter((id) => Number.isFinite(id) && id > 0);
+
+    return this.portfolioService.getStockIngestionJobs(
+      userEmail,
+      limit,
+      auditIds
+    );
   }
 
   @Delete('cache/flush')
