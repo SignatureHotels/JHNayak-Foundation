@@ -42,6 +42,7 @@ type StockIngestionJobsPanelProps = {
   /** When Core succeeds for one of these request IDs, `onTrackedJobCoreSuccess` runs (no snackbar). */
   trackedIngestionJobIds?: readonly number[];
   onTrackedJobCoreSuccess?: (job: StockIngestionJobProgress) => void;
+  onTrackedJobCoreFailure?: (job: StockIngestionJobProgress) => void;
   /** After server cache flush + query invalidation (e.g. Core / Overall success). */
   onAfterCacheFlush?: () => void;
 };
@@ -132,6 +133,11 @@ const formatChildJobsSummary = (job: StockIngestionJobProgress) =>
 const isPipelineSuccessStatus = (status?: string | null) => {
   const s = status?.toLowerCase().replace(/_/g, ' ') ?? '';
   return ['success', 'succeeded', 'completed', 'complete'].includes(s);
+};
+
+const isPipelineFailureStatus = (status?: string | null) => {
+  const s = status?.toLowerCase().replace(/_/g, ' ') ?? '';
+  return ['failed', 'fail', 'failure', 'error'].includes(s);
 };
 
 const getStatusColor = (status?: string | null) => {
@@ -456,6 +462,7 @@ const StockIngestionJobsPanel = ({
   portfolios,
   trackedIngestionJobIds = [],
   onTrackedJobCoreSuccess,
+  onTrackedJobCoreFailure,
   onAfterCacheFlush,
 }: StockIngestionJobsPanelProps) => {
   const [pollingIntervalSec, setPollingIntervalSec] =
@@ -470,7 +477,12 @@ const StockIngestionJobsPanel = ({
     error,
     refetch,
     dataUpdatedAt,
-  } = useStockIngestionJobs(50, pollingIntervalMs, Boolean(open));
+  } = useStockIngestionJobs(
+    50,
+    pollingIntervalMs,
+    Boolean(open || trackedIngestionJobIds.length > 0),
+    trackedIngestionJobIds
+  );
 
   const queryClient = useQueryClient();
   const apiClient = useApiClient();
@@ -478,6 +490,7 @@ const StockIngestionJobsPanel = ({
   const previousCoreByRequestId = useRef<Record<number, string>>({});
   const coreSnapshotsInitialized = useRef(false);
   const announcedCoreSuccessRequestIds = useRef<Set<number>>(new Set());
+  const announcedCoreFailureRequestIds = useRef<Set<number>>(new Set());
 
   const [coreSuccessSnackbarOpen, setCoreSuccessSnackbarOpen] = useState(false);
   const [coreSuccessSnackbarMessage, setCoreSuccessSnackbarMessage] =
@@ -565,6 +578,20 @@ const StockIngestionJobsPanel = ({
         }
       }
 
+      const coreTransitionedToFailure =
+        isPipelineFailureStatus(currCore) &&
+        !announcedCoreFailureRequestIds.current.has(id) &&
+        (hadCoreSnapshot
+          ? !isPipelineFailureStatus(prevCore ?? '')
+          : isTrackedJob && isPipelineFailureStatus(currCore));
+
+      if (coreTransitionedToFailure) {
+        announcedCoreFailureRequestIds.current.add(id);
+        if (isTrackedJob) {
+          onTrackedJobCoreFailure?.(job);
+        }
+      }
+
       previousCoreByRequestId.current[id] = currCore;
     });
 
@@ -586,6 +613,7 @@ const StockIngestionJobsPanel = ({
     jobs,
     apiClient,
     queryClient,
+    onTrackedJobCoreFailure,
     onTrackedJobCoreSuccess,
     trackedIngestionJobIds,
     onAfterCacheFlush,

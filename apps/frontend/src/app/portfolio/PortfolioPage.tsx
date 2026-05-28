@@ -501,6 +501,17 @@ const PortfolioPage = () => {
     [apiClient, profile?.user_id]
   );
 
+  const handleTrackedJobCoreFailure = useCallback(
+    (job: StockIngestionJobProgress) => {
+      const rid = job.request_id;
+      setTrackedIngestionJobIds((prev) => prev.filter((x) => x !== rid));
+      void queryClient.invalidateQueries({
+        queryKey: ['portfolio', 'ingestion-jobs'],
+      });
+    },
+    [queryClient]
+  );
+
   const handleIngestionTriggered = useCallback(
     (
       response: IngestionTriggerResponse,
@@ -745,6 +756,7 @@ const PortfolioPage = () => {
         portfolios={userPortfolios || []}
         trackedIngestionJobIds={trackedIngestionJobIds}
         onTrackedJobCoreSuccess={handleTrackedJobCoreSuccess}
+        onTrackedJobCoreFailure={handleTrackedJobCoreFailure}
         onAfterCacheFlush={bumpStocksGridRefresh}
       />
 

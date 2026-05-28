@@ -53,7 +53,7 @@ import { StockData, FilterOptions } from '../../utils/types';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
 import {
   getPortfolioStocksDetails,
-  getUserStocksDetails,
+  getUserPortfolioStocksDetails,
 } from '../../../../api/portfolio/portfolio';
 import {
   shouldPollIntradayForPortfolioGrid,
@@ -956,7 +956,7 @@ const StocksGrid = ({
           filters.sentiments
         );
       } else {
-        result = await getUserStocksDetails(
+        result = await getUserPortfolioStocksDetails(
           apiClient,
           selectedCountry,
           profile?.user_id,

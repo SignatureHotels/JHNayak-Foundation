@@ -10,6 +10,14 @@ type UserAuditInfo = {
   email: string;
 };
 
+type NewStockAuditRow = {
+  stockId?: number | null;
+  requestedTicker?: string | null;
+  ticker?: string | null;
+  canonicalTicker?: string | null;
+  companyName?: string | null;
+};
+
 @Injectable()
 export class SupportMailService {
   private readonly logger = new Logger(SupportMailService.name);
@@ -18,7 +26,7 @@ export class SupportMailService {
     private readonly queryEngine: QueryEngine,
     private readonly configService: ConfigService,
     private readonly mailService: MailService
-  ) {}
+  ) { }
 
   async getLoggedUserInfo(userId: number): Promise<UserAuditInfo> {
     if (!userId) {
@@ -51,6 +59,228 @@ export class SupportMailService {
     }
 
     return { fullName: 'Unknown User', email: '' };
+  }
+
+  async getUserInfoByEmail(email: string): Promise<UserAuditInfo> {
+    const cleanEmail = (email || '').trim();
+    if (!cleanEmail) {
+      return { fullName: 'Unknown User', email: '' };
+    }
+
+    try {
+      const userResult = await this.queryEngine.executeSql<{
+        first_name: string;
+        last_name: string;
+        email: string;
+      }>`
+        SELECT first_name, last_name, email
+        FROM ingest_db.users
+        WHERE LOWER(email) = LOWER(${cleanEmail})
+        LIMIT 1
+      `;
+
+      if (userResult.rows.length > 0) {
+        const u = userResult.rows[0];
+        return {
+          fullName:
+            `${u.first_name || ''} ${u.last_name || ''}`.trim() ||
+            'Unknown User',
+          email: u.email || cleanEmail,
+        };
+      }
+    } catch (error) {
+      this.logger.error(`Failed to fetch user info for email ${cleanEmail}:`, error);
+    }
+
+    return { fullName: cleanEmail, email: cleanEmail };
+  }
+
+  async notifyNewStocksAdded(params: {
+    stocks: NewStockAuditRow[];
+    portfolioId: number;
+    userFullName: string;
+    userEmail: string;
+  }): Promise<void> {
+    await this.notifyNewStocksAuditAction({
+      ...params,
+      subjectStatus: 'Added',
+      actionLabel: 'New Stock Added',
+      description:
+        'new stock ingestion has completed and the stock(s) were linked to a portfolio.',
+      accentColor: '#22C55E',
+    });
+  }
+
+  async notifyNewStocksAddFailed(params: {
+    stocks: NewStockAuditRow[];
+    portfolioId: number | null;
+    userFullName: string;
+    userEmail: string;
+    status?: string | null;
+    message?: string | null;
+  }): Promise<void> {
+    await this.notifyNewStocksAuditAction({
+      ...params,
+      portfolioId: params.portfolioId ?? 0,
+      subjectStatus: 'Failed',
+      actionLabel: 'New Stock Add Failed',
+      description:
+        'a user tried to add new stock(s), but the external ingestion core job failed.',
+      accentColor: '#EF4444',
+    });
+  }
+
+  private async notifyNewStocksAuditAction(params: {
+    stocks: NewStockAuditRow[];
+    portfolioId: number;
+    userFullName: string;
+    userEmail: string;
+    subjectStatus: string;
+    actionLabel: string;
+    description: string;
+    accentColor: string;
+    status?: string | null;
+    message?: string | null;
+  }): Promise<void> {
+    const {
+      stocks,
+      portfolioId,
+      userFullName,
+      userEmail,
+      subjectStatus,
+      actionLabel,
+      description,
+      accentColor,
+      status,
+      message,
+    } = params;
+    if (stocks.length === 0) return;
+
+    try {
+      const recipient = this.configService
+        .get<string>('ADDING_NEW_STOCKS_ALERTS')
+        ?.trim();
+      if (!recipient) {
+        this.logger.warn(
+          'ADDING_NEW_STOCKS_ALERTS not set, skipping new stock added email notification'
+        );
+        return;
+      }
+
+      const timestamp = new Date();
+      const tickerList = stocks.map(
+        (s) =>
+          s.canonicalTicker ||
+          s.ticker ||
+          s.requestedTicker ||
+          (s.stockId ? `ID ${s.stockId}` : 'Unknown')
+      );
+      const subject =
+        tickerList.length === 1
+          ? `[ARGUS] New Stock ${subjectStatus} Notice - ${tickerList[0]}`
+          : `[ARGUS] ${tickerList.length} New Stocks ${subjectStatus} Notice`;
+      const tableText = stocks
+        .map(
+          (s) =>
+            `- Stock ID: ${s.stockId ?? 'N/A'} | Ticker: ${s.ticker || 'N/A'
+            } | Canonical: ${s.canonicalTicker || 'N/A'
+            } | Company: ${s.companyName || 'N/A'}`
+        )
+        .join('\n');
+      const escapeHtml = (v: unknown) =>
+        String(v ?? 'N/A')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      const htmlRows = tickerList
+        .map((_ticker, i) => {
+          const stock = stocks[i];
+          return `<tr>
+            <td style="padding: 8px; border-top: 1px solid #E2E8F0; color: #0F172A;">${escapeHtml(stock.stockId)}</td>
+            <td style="padding: 8px; border-top: 1px solid #E2E8F0; color: #0F172A;">${escapeHtml(stock.ticker)}</td>
+            <td style="padding: 8px; border-top: 1px solid #E2E8F0; color: #0F172A;">${escapeHtml(stock.canonicalTicker)}</td>
+            <td style="padding: 8px; border-top: 1px solid #E2E8F0; color: #0F172A;">${escapeHtml(stock.companyName)}</td>
+          </tr>`;
+        }
+        )
+        .join('');
+
+      const text = `============================================================
+ARGUS AI Portal - New Stock Added
+============================================================
+
+Hello Administrator,
+
+This is an automated notification to inform you that ${description}
+
+Action Details:
+------------------------------------------------------------
+- Action:        ${actionLabel}
+- Portfolio ID:  ${portfolioId || 'N/A'}
+- Performed By:  ${userFullName} (${userEmail || 'N/A'})
+- Timestamp:     ${timestamp.toISOString()}
+${status ? `- Status:        ${status}` : ''}
+${message ? `- Message:       ${message}` : ''}
+
+Stocks:
+${tableText}
+------------------------------------------------------------
+
+Please do not reply to this message.
+
+© 2026 Equities First. All rights reserved.`;
+
+      const html = `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff; color: #333333;">
+  <div style="background: linear-gradient(135deg, #1E293B, #0F172A); padding: 20px; text-align: center; border-top-left-radius: 8px; border-top-right-radius: 8px;">
+    <h2 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 600; letter-spacing: 0.5px;">ARGUS AI Portal</h2>
+    <span style="color: #94A3B8; font-size: 13px;">New Stock Added</span>
+  </div>
+  <div style="padding: 24px; line-height: 1.6;">
+    <p style="font-size: 16px; margin-top: 0; color: #1E293B; font-weight: 600;">Hello Administrator,</p>
+    <p style="font-size: 14px; color: #475569;">This is an automated notification to inform you that ${escapeHtml(description)}</p>
+    <div style="margin: 24px 0; background-color: #F8FAFC; border-left: 4px solid ${accentColor}; border-radius: 4px; padding: 16px;">
+      <h3 style="margin-top: 0; margin-bottom: 12px; font-size: 14px; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px;">Action Details</h3>
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+        <tr><td style="padding: 6px 0; font-weight: 600; color: #475569; width: 120px; vertical-align: top;">Action:</td><td style="padding: 6px 0; color: ${accentColor}; font-weight: 600;">${escapeHtml(actionLabel)}</td></tr>
+        <tr><td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Portfolio ID:</td><td style="padding: 6px 0; color: #0F172A;">${portfolioId || 'N/A'}</td></tr>
+        <tr><td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Performed By:</td><td style="padding: 6px 0; color: #0F172A;">${userFullName} (${userEmail
+          ? `<a href="mailto:${userEmail}" style="color: #3B82F6; text-decoration: none;">${userEmail}</a>`
+          : 'N/A'
+        })</td></tr>
+        <tr><td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Timestamp:</td><td style="padding: 6px 0; color: #0F172A;">${timestamp.toLocaleString()}</td></tr>
+        ${status
+          ? `<tr><td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Status:</td><td style="padding: 6px 0; color: #0F172A;">${escapeHtml(status)}</td></tr>`
+          : ''
+        }
+        ${message
+          ? `<tr><td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Message:</td><td style="padding: 6px 0; color: #0F172A;">${escapeHtml(message)}</td></tr>`
+          : ''
+        }
+      </table>
+      <h3 style="margin: 16px 0 8px; font-size: 14px; color: #0F172A; text-transform: uppercase; letter-spacing: 0.5px;">Stocks</h3>
+      <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+        <thead>
+          <tr>
+            <th style="padding: 8px; text-align: left; color: #475569;">Stock ID</th>
+            <th style="padding: 8px; text-align: left; color: #475569;">Ticker</th>
+            <th style="padding: 8px; text-align: left; color: #475569;">Canonical</th>
+            <th style="padding: 8px; text-align: left; color: #475569;">Company</th>
+          </tr>
+        </thead>
+        <tbody>${htmlRows}</tbody>
+      </table>
+    </div>
+    <p style="font-size: 13px; color: #64748B; margin-bottom: 0; border-top: 1px solid #E2E8F0; padding-top: 16px;">Please do not reply to this message.</p>
+  </div>
+  <div style="background-color: #F1F5F9; padding: 12px 24px; text-align: center; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; font-size: 12px; color: #64748B;">© 2026 Equities First. All rights reserved.</div>
+</div>`;
+
+      this.mailService.queueUserEmail(recipient, subject, text, html);
+    } catch (error) {
+      this.logger.error('Failed to send new stock added notification:', error);
+    }
   }
 
   async notifyStockDeletion(
@@ -107,18 +337,20 @@ export class SupportMailService {
     } = params;
 
     try {
-      const smtpUser = this.configService.get<string>('SMTP_USER');
-      if (!smtpUser) {
+      const recipient = this.configService
+        .get<string>('ADDING_NEW_STOCKS_ALERTS')
+        ?.trim();
+      if (!recipient) {
         this.logger.warn(
-          `SMTP_USER not set, skipping stock ${subjectAction.toLowerCase()} email notification`
+          `ADDING_NEW_STOCKS_ALERTS not set, skipping stock ${subjectAction.toLowerCase()} email notification`
         );
         return;
       }
 
       const stockResult = await this.queryEngine.executeSql<{ ticker: string }>`
         SELECT ticker FROM ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-        )}
+        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
+      )}
         WHERE stock_id = ${stockId}
       `;
       const ticker = stockResult.rows[0]?.ticker || `ID ${stockId}`;
@@ -158,11 +390,10 @@ Please do not reply to this message. If you believe this action was unauthorized
       <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
         <tr><td style="padding: 6px 0; font-weight: 600; color: #475569; width: 120px; vertical-align: top;">Action:</td><td style="padding: 6px 0; color: ${accentColor}; font-weight: 600;">${actionLabel}</td></tr>
         <tr><td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Stock Ticker:</td><td style="padding: 6px 0; color: #0F172A; font-weight: bold;">${ticker}</td></tr>
-        <tr><td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Performed By:</td><td style="padding: 6px 0; color: #0F172A;">${userFullName} (${
-        userEmail
+        <tr><td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Performed By:</td><td style="padding: 6px 0; color: #0F172A;">${userFullName} (${userEmail
           ? `<a href="mailto:${userEmail}" style="color: #3B82F6; text-decoration: none;">${userEmail}</a>`
           : 'N/A'
-      })</td></tr>
+        })</td></tr>
         <tr><td style="padding: 6px 0; font-weight: 600; color: #475569; vertical-align: top;">Timestamp:</td><td style="padding: 6px 0; color: #0F172A;">${timestamp.toLocaleString()}</td></tr>
       </table>
     </div>
@@ -171,7 +402,7 @@ Please do not reply to this message. If you believe this action was unauthorized
   <div style="background-color: #F1F5F9; padding: 12px 24px; text-align: center; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; font-size: 12px; color: #64748B;">© 2026 Equities First. All rights reserved.</div>
 </div>`;
 
-      this.mailService.queueUserEmail(smtpUser, subject, text, html);
+      this.mailService.queueUserEmail(recipient, subject, text, html);
     } catch (error) {
       this.logger.error(
         `Failed to send stock ${subjectAction.toLowerCase()} notification for stockId ${stockId}:`,
