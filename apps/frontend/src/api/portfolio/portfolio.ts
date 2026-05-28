@@ -314,6 +314,40 @@ export const getUserStocksDetails = async (
   return response.data;
 };
 
+export const getUserPortfolioStocksDetails = async (
+  apiClient: AxiosInstance,
+  country?: string,
+  userId?: number,
+  limit?: number,
+  offset?: number,
+  action?: string,
+  /** Pass `true` to merge latest `stocks_sentiment_analysis` (extra round-trip). Default: omit / false. */
+  includeSentimentReasons = false,
+  sortBy?: string,
+  sortOrder?: 'asc' | 'desc',
+  sectors?: string[],
+  sentiments?: string[]
+): Promise<any> => {
+  const response = await apiClient.get<any>(
+    '/portfolio/user-portfolio-stocks-details',
+    {
+      params: {
+        country,
+        limit,
+        offset,
+        userId,
+        action,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
+        ...(includeSentimentReasons ? { include_sentiment_reasons: true } : {}),
+      },
+    }
+  );
+  return response.data;
+};
+
 export const getUserNews = async (
   apiClient: AxiosInstance,
   country?: string,
@@ -561,12 +595,17 @@ export const triggerIngestion = async (
 
 export const getStockIngestionJobs = async (
   apiClient: AxiosInstance,
-  limit = 50
+  limit = 50,
+  auditedRequestIds: readonly number[] = []
 ): Promise<StockIngestionJobProgress[]> => {
   const response = await apiClient.get<StockIngestionJobProgress[]>(
     '/portfolio/ingest/jobs',
     {
-      params: { limit },
+      params: {
+        limit,
+        audited_request_ids:
+          auditedRequestIds.length > 0 ? auditedRequestIds.join(',') : undefined,
+      },
     }
   );
   return response.data;
