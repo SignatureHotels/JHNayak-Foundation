@@ -314,6 +314,40 @@ export const getUserStocksDetails = async (
   return response.data;
 };
 
+export const getUserPortfolioStocksDetails = async (
+  apiClient: AxiosInstance,
+  country?: string,
+  userId?: number,
+  limit?: number,
+  offset?: number,
+  action?: string,
+  /** Pass `true` to merge latest `stocks_sentiment_analysis` (extra round-trip). Default: omit / false. */
+  includeSentimentReasons = false,
+  sortBy?: string,
+  sortOrder?: 'asc' | 'desc',
+  sectors?: string[],
+  sentiments?: string[]
+): Promise<any> => {
+  const response = await apiClient.get<any>(
+    '/portfolio/user-portfolio-stocks-details',
+    {
+      params: {
+        country,
+        limit,
+        offset,
+        userId,
+        action,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
+        ...(includeSentimentReasons ? { include_sentiment_reasons: true } : {}),
+      },
+    }
+  );
+  return response.data;
+};
+
 export const getUserNews = async (
   apiClient: AxiosInstance,
   country?: string,

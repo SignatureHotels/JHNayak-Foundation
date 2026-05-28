@@ -1605,6 +1605,91 @@ export class PortfolioService extends BaseService {
     return result;
   }
 
+  /**
+   * Market grid backed by the current user's portfolios: one row per unique stock across
+   * all portfolios owned by the user, optionally filtered by market tab.
+   */
+  async getUserPortfolioStocksDetails(
+    userId: number,
+    country?: string,
+    limit = 500,
+    offset = 0,
+    actionFilter?: string,
+    includeSentimentReasons = false,
+    sortBy?: string,
+    sortOrder?: string,
+    sectors?: string[],
+    sentiments?: string[]
+  ): Promise<any> {
+    const displayLabels = await this.resolveAssignmentDisplayLabels(userId);
+
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+
+    const marketFilter = this.buildVwStocksDetailsMarketFilter(
+      country,
+      displayLabels
+    );
+
+    const watchlistFilter = actionFilter
+      ? sql`AND LOWER(COALESCE(v.action, '')) = ${actionFilter.toLowerCase()}`
+      : sql``;
+
+    const viewWhere = sql`
+        WHERE p.user_id = ${userId}
+          AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+          ${marketFilter}
+          ${watchlistFilter}
+    `;
+    const sectorFilter = this.buildStocksGridSectorFilterSql(sectors);
+    const sentimentFilter = this.buildStocksGridSentimentFilterSql(sentiments);
+
+    const requestedLimit = Math.max(1, Number(limit) || 1);
+    const fetchLimit = requestedLimit + 1;
+
+    const userPortfolioStocksDetails = await this.queryEngine
+      .executeSql<PortfolioStocksDetails>`
+      SELECT * FROM (
+        SELECT DISTINCT ON (v.stock_id) v.*
+        FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
+        )} v
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p
+          ON p.portfolio_id = v.portfolio_id
+        ${viewWhere}
+        ORDER BY v.stock_id, v.last_updated DESC NULLS LAST, v.price_date DESC NULLS LAST
+      ) t
+      WHERE 1=1
+        ${sectorFilter}
+        ${sentimentFilter}
+      ORDER BY ${this.buildStocksGridOrderBySql(sortBy, sortOrder)}
+      LIMIT ${fetchLimit} OFFSET ${Number(offset)}
+    `;
+
+    const hasNextPage =
+      userPortfolioStocksDetails.rows.length > requestedLimit;
+    const pageRows = hasNextPage
+      ? userPortfolioStocksDetails.rows.slice(0, requestedLimit)
+      : userPortfolioStocksDetails.rows;
+
+    const enrichedRows = includeSentimentReasons
+      ? await this.attachLatestSentimentReasons(pageRows)
+      : pageRows;
+
+    const total = hasNextPage
+      ? numOffset + enrichedRows.length + 1
+      : numOffset + enrichedRows.length;
+    const page = Math.floor(numOffset / numLimit) + 1;
+
+    return {
+      data: enrichedRows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
+  }
+
   async getPortfolioSummary(
     portfolioId: number,
     userId?: number
