@@ -3,7 +3,7 @@ name: Deploy Production
 on:
   push:
     branches:
-      - prod
+      - main
   workflow_dispatch:
 
 permissions:
@@ -46,8 +46,8 @@ jobs:
 
       - name: Verify branch
         run: |
-          if [ "${GITHUB_REF_NAME}" != "prod" ]; then
-            echo "Production deploys must run from the prod branch."
+          if [ "${GITHUB_REF_NAME}" != "main" ]; then
+            echo "Production deploys must run from the main branch."
             exit 1
           fi
 
