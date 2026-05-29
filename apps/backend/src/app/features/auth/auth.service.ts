@@ -5,6 +5,8 @@ import {
   Inject,
   Logger,
   InternalServerErrorException,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -420,8 +422,14 @@ export class AuthService extends BaseService {
     return { success: true, message: 'Password updated successfully' };
   }
 
-  async forgotPassword(email: string) {
+  async forgotPassword(email: string, metadata: SessionRequestMetadata = {}) {
     const normalized = email.trim().toLowerCase();
+
+    await this.authOtpRedisService.assertPasswordResetRequestAllowed({
+      normalizedEmail: normalized,
+      ip: metadata.ip,
+    });
+    await this.authOtpRedisService.assertPasswordResetNotLocked(normalized);
 
     const result = await this.queryEngine.executeSql`
       SELECT email, first_name
@@ -477,11 +485,17 @@ Equities First Team</p>`;
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    const otpOk = await this.authOtpRedisService.consumePasswordResetOtp(
+    const otpResult = await this.authOtpRedisService.consumePasswordResetOtp(
       normalizedEmail,
       otp
     );
-    if (!otpOk) {
+    if (otpResult.status === 'locked') {
+      throw new HttpException(
+        'Too many invalid OTP attempts. Request a new code later.',
+        HttpStatus.TOO_MANY_REQUESTS
+      );
+    }
+    if (otpResult.status !== 'valid') {
       throw new BadRequestException('Invalid or expired OTP');
     }
 
