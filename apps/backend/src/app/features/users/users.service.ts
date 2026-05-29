@@ -1,10 +1,4 @@
-import {
-    Injectable,
-    BadRequestException,
-    Inject,
-    Logger,
-    InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, BadRequestException, Inject, Logger, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { QueryEngine } from '../../common/query-engine';
 import { SCHEMA_NAMES, VIEW_NAMES, TABLE_NAMES } from '../../common/database/constants';
@@ -17,6 +11,7 @@ import { BaseService } from '../../common/base.service';
 import { PortfolioService } from '../portfolio/portfolio.service';
 import { assertAllowedSignupEmailDomain } from '../auth/auth.config';
 import { hashPasswordForStorage } from '../auth/password-hash';
+import { assertStrongPassword } from '../auth/password-policy';
 import { AdminAddUserDto } from './dto/admin-add-user.dto';
 import { AdminPatchUserDto } from './dto/admin-patch-user.dto';
 
@@ -36,13 +31,7 @@ function isPostgresUniqueViolation(error: unknown): boolean {
 export class UsersService extends BaseService {
     private readonly logger = new Logger(UsersService.name);
 
-    constructor(
-        @Inject('DATABASE_CONNECTION') database: NodePgDatabase,
-        private queryEngine: QueryEngine,
-        private mailService: MailService,
-        private configService: ConfigService,
-        private portfolioService: PortfolioService
-    ) {
+    constructor(@Inject('DATABASE_CONNECTION') database: NodePgDatabase, private queryEngine: QueryEngine, private mailService: MailService, private configService: ConfigService, private portfolioService: PortfolioService) {
         super(database);
     }
 
@@ -78,16 +67,17 @@ export class UsersService extends BaseService {
               AND TRIM(COALESCE(v.country_name_display, '')) != ''
             ORDER BY market_name ASC
         `;
-        const markets = (result.rows as { market_name: string }[]).map((row) =>
-            String(row.market_name).trim()
-        ).filter(Boolean);
+        const markets = (result.rows as { market_name: string }[]).map((row) => String(row.market_name).trim()).filter(Boolean);
 
         // Ensure 'Global' is in the list
         if (!markets.includes('Global')) {
             markets.push('Global');
         }
 
-        return { success: true, markets: markets.sort((a, b) => a.localeCompare(b)) };
+        return {
+            success: true,
+            markets: markets.sort((a, b) => a.localeCompare(b)),
+        };
     }
 
     async getUserMarkets(userId: number): Promise<GetUserMarketsResponse> {
@@ -98,13 +88,12 @@ export class UsersService extends BaseService {
 
         const markets = Array.from(
             new Set(
-                (result.rows as Array<{ market_name: string | null }>)
-                    .flatMap((row) =>
-                        (row.market_name || '')
-                            .split(',')
-                            .map((m) => m.trim())
-                            .filter((m) => !!m)
-                    )
+                (result.rows as Array<{ market_name: string | null }>).flatMap((row) =>
+                    (row.market_name || '')
+                        .split(',')
+                        .map((m) => m.trim())
+                        .filter((m) => !!m)
+                )
             )
         );
 
@@ -150,16 +139,15 @@ export class UsersService extends BaseService {
             return [];
         }
         if (Array.isArray(raw)) {
-            return Array.from(
-                new Set(
-                    raw.map((m) => String(m ?? '').trim()).filter((m) => !!m)
-                )
-            );
+            return Array.from(new Set(raw.map((m) => String(m ?? '').trim()).filter((m) => !!m)));
         }
         if (typeof raw === 'string') {
             return Array.from(
                 new Set(
-                    raw.split(',').map((m) => m.trim()).filter((m) => !!m)
+                    raw
+                        .split(',')
+                        .map((m) => m.trim())
+                        .filter((m) => !!m)
                 )
             );
         }
@@ -182,9 +170,7 @@ export class UsersService extends BaseService {
 
     async updateUserMarkets(userId: number, marketNames: unknown, tx?: any) {
         try {
-            const normalizedMarkets = tx
-                ? this.coerceMarketNames(marketNames)
-                : await this.assertMarketNamesAllowed(marketNames);
+            const normalizedMarkets = tx ? this.coerceMarketNames(marketNames) : await this.assertMarketNamesAllowed(marketNames);
 
             if (!tx) {
                 const roleRow = await this.queryEngine.executeSql`
@@ -200,11 +186,9 @@ export class UsersService extends BaseService {
             const insertValues =
                 normalizedMarkets.length > 0
                     ? sql.join(
-                        normalizedMarkets.map((marketName) =>
-                            sql`(${userId}, ${marketName}, NOW())`
-                        ),
-                        sql`, `
-                    )
+                          normalizedMarkets.map((marketName) => sql`(${userId}, ${marketName}, NOW())`),
+                          sql`, `
+                      )
                     : null;
 
             if (tx) {
@@ -242,9 +226,7 @@ export class UsersService extends BaseService {
         }
     }
 
-    private async assertMarketNamesAllowed(
-        marketNames: unknown
-    ): Promise<string[]> {
+    private async assertMarketNamesAllowed(marketNames: unknown): Promise<string[]> {
         const normalized = this.coerceMarketNames(marketNames);
         if (normalized.length === 0) {
             throw new BadRequestException('At least one market is required');
@@ -254,9 +236,7 @@ export class UsersService extends BaseService {
         const allowed = new Set(markets);
         for (const name of normalized) {
             if (!allowed.has(name)) {
-                throw new BadRequestException(
-                    `Invalid market assignment: "${name}" is not an available market`
-                );
+                throw new BadRequestException(`Invalid market assignment: "${name}" is not an available market`);
             }
         }
         return normalized;
@@ -269,17 +249,13 @@ export class UsersService extends BaseService {
         const r = role.trim().toLowerCase();
         if (r === 'admin') {
             if (!(markets.length === 1 && markets[0] === 'Global')) {
-                throw new BadRequestException(
-                    'Admin users must be assigned exactly the Global market.'
-                );
+                throw new BadRequestException('Admin users must be assigned exactly the Global market.');
             }
             return;
         }
         if (r === 'country head') {
             if (markets.includes('Global')) {
-                throw new BadRequestException(
-                    'Country Head users cannot be assigned the Global market; choose one or more specific markets.'
-                );
+                throw new BadRequestException('Country Head users cannot be assigned the Global market; choose one or more specific markets.');
             }
             if (markets.length === 0) {
                 throw new BadRequestException('At least one market is required');
@@ -291,6 +267,7 @@ export class UsersService extends BaseService {
         const { firstName, lastName, email, password, role, marketNames } = dto;
 
         assertAllowedSignupEmailDomain(email, this.configService);
+        assertStrongPassword(password);
 
         const existingUser = await this.queryEngine.executeSql`
             SELECT user_id FROM ingest_db.users WHERE LOWER(email) = ${email}
@@ -319,11 +296,7 @@ export class UsersService extends BaseService {
                     role: string;
                 };
 
-                await this.updateUserMarkets(
-                    createdUser.user_id,
-                    validatedMarkets,
-                    tx
-                );
+                await this.updateUserMarkets(createdUser.user_id, validatedMarkets, tx);
 
                 return createdUser;
             });
@@ -332,9 +305,7 @@ export class UsersService extends BaseService {
                 throw err;
             }
             if (isPostgresUniqueViolation(err)) {
-                throw new BadRequestException(
-                    'User with this email already exists'
-                );
+                throw new BadRequestException('User with this email already exists');
             }
             this.logger.error('adminAddUser transaction failed', err);
             throw new InternalServerErrorException('Could not create user');
@@ -343,13 +314,9 @@ export class UsersService extends BaseService {
         const subject = 'Welcome to Equities First - Your Account Credentials';
         const portalUrl = resolvePortalUrl(this.configService);
         if (!portalUrl) {
-            this.logger.warn(
-                'Set FRONTEND_URL or CORS_ALLOWED_ORIGINS so admin welcome email can include a sign-in URL'
-            );
+            this.logger.warn('Set FRONTEND_URL or CORS_ALLOWED_ORIGINS so admin welcome email can include a sign-in URL');
         }
-        const linkInstructionsText = portalUrl
-            ? `Please sign in to the Equities First ARGUS AI Portal using the link below:\n\nEquities First ARGUS AI Portal\n${portalUrl}\n`
-            : 'Please sign in to the Equities First ARGUS AI Portal using the URL supplied by your administrator.\n';
+        const linkInstructionsText = portalUrl ? `Please sign in to the Equities First ARGUS AI Portal using the link below:\n\nEquities First ARGUS AI Portal\n${portalUrl}\n` : 'Please sign in to the Equities First ARGUS AI Portal using the URL supplied by your administrator.\n';
 
         const text = `Hello ${firstName},
 
@@ -387,26 +354,19 @@ Equities First Team</p>`;
 
         return {
             success: true,
-            message:
-                'User created successfully. A welcome email will be sent shortly.',
+            message: 'User created successfully. A welcome email will be sent shortly.',
             user: newUser,
         };
     }
 
     private adminPatchDeclaresFields(dto: AdminPatchUserDto): boolean {
-        return (
-            dto.firstName !== undefined ||
-            dto.lastName !== undefined ||
-            dto.email !== undefined
-        );
+        return dto.firstName !== undefined || dto.lastName !== undefined || dto.email !== undefined;
     }
 
     /** Admin PATCH: profile fields only (first name, last name, email). */
     async adminPatchUser(userId: number, dto: AdminPatchUserDto) {
         if (!this.adminPatchDeclaresFields(dto)) {
-            throw new BadRequestException(
-                'At least one field must be provided to update a user'
-            );
+            throw new BadRequestException('At least one field must be provided to update a user');
         }
 
         const loaded = await this.queryEngine.executeSql`
@@ -448,24 +408,14 @@ Equities First Team</p>`;
         const changeLines: string[] = [];
         const setParts: ReturnType<typeof sql>[] = [];
 
-        if (
-            dto.firstName !== undefined &&
-            dto.firstName !== (current.first_name ?? '')
-        ) {
+        if (dto.firstName !== undefined && dto.firstName !== (current.first_name ?? '')) {
             setParts.push(sql`first_name = ${dto.firstName}`);
-            changeLines.push(
-                `First name: ${current.first_name ?? ''} -> ${dto.firstName}`
-            );
+            changeLines.push(`First name: ${current.first_name ?? ''} -> ${dto.firstName}`);
         }
 
-        if (
-            dto.lastName !== undefined &&
-            dto.lastName !== (current.last_name ?? '')
-        ) {
+        if (dto.lastName !== undefined && dto.lastName !== (current.last_name ?? '')) {
             setParts.push(sql`last_name = ${dto.lastName}`);
-            changeLines.push(
-                `Last name: ${current.last_name ?? ''} -> ${dto.lastName}`
-            );
+            changeLines.push(`Last name: ${current.last_name ?? ''} -> ${dto.lastName}`);
         }
 
         if (dto.email !== undefined && dto.email !== current.email) {
@@ -574,6 +524,9 @@ Equities First Team`;
 
         this.mailService.queueUserEmail(targetUser.email, subject, text);
 
-        return { success: true, message: 'User and all related data deleted successfully' };
+        return {
+            success: true,
+            message: 'User and all related data deleted successfully',
+        };
     }
 }

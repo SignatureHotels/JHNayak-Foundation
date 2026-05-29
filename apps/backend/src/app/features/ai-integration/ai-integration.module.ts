@@ -5,9 +5,10 @@ import { AiIntegrationController } from './ai-integration.controller';
 import { AiIntegrationService } from './ai-integration.service';
 import { DatabaseModule } from '../../common/database/database.module';
 import { QueryEngine } from '../../common/query-engine';
+import { ResearchCopilotModule } from '../research-copilot/research-copilot.module';
 
 @Module({
-    imports: [HttpModule, ConfigModule, DatabaseModule],
+    imports: [HttpModule, ConfigModule, DatabaseModule, ResearchCopilotModule],
     controllers: [AiIntegrationController],
     providers: [AiIntegrationService, QueryEngine],
     exports: [AiIntegrationService],

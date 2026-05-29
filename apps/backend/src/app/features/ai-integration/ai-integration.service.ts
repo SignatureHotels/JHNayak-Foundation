@@ -3,6 +3,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { ChatRequestPayload } from '@ef-workspace/shared-utility';
+import { ResearchCopilotService } from '../research-copilot/research-copilot.service';
+
 @Injectable()
 export class AiIntegrationService {
     private readonly logger = new Logger(AiIntegrationService.name);
@@ -12,6 +14,7 @@ export class AiIntegrationService {
     constructor(
         private readonly httpService: HttpService,
         private readonly configService: ConfigService,
+        private readonly researchCopilotService: ResearchCopilotService,
     ) {
         this.baseUrl = this.configService.get<string>('CHATROOM_ARGUS_AI_URL') || '';
         this.chatbotApiKey = this.configService.get<string>('CHATROOM_ARGUS_AI_API') || '';
@@ -38,10 +41,30 @@ export class AiIntegrationService {
 
     // Old chat methods removed
 
+    private async buildAuthenticatedChatPayload(
+        payload: ChatRequestPayload,
+        authenticatedEmail: string
+    ): Promise<ChatRequestPayload> {
+        const username = authenticatedEmail.trim().toLowerCase();
+        await this.researchCopilotService.assertSessionBelongsToUser(
+            payload.session_id,
+            username
+        );
+
+        return {
+            ...payload,
+            username,
+        };
+    }
 
     async postChatSentiment(
-        payload: ChatRequestPayload
+        payload: ChatRequestPayload,
+        authenticatedEmail: string
     ): Promise<any> {
+        const authenticatedPayload = await this.buildAuthenticatedChatPayload(
+            payload,
+            authenticatedEmail
+        );
         // Strip any trailing slashes or /api/v1 from the base URL
         const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
         const url = `${rootUrl}/chat/stream`; // Updated to /chat/stream per docs
@@ -49,7 +72,7 @@ export class AiIntegrationService {
         this.logger.log(`[ExternalAI] Requesting stream from: ${url}`);
 
         try {
-            const response = await this.httpService.axiosRef.post(url, payload, {
+            const response = await this.httpService.axiosRef.post(url, authenticatedPayload, {
                 headers: {
                     ...this.getHeaders(),
                     Accept: 'text/event-stream',
@@ -81,8 +104,13 @@ export class AiIntegrationService {
     }
 
     async postChatSync(
-        payload: ChatRequestPayload
+        payload: ChatRequestPayload,
+        authenticatedEmail: string
     ): Promise<any> {
+        const authenticatedPayload = await this.buildAuthenticatedChatPayload(
+            payload,
+            authenticatedEmail
+        );
         // Synchronous chat uses /chat endpoint
         const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
         const url = `${rootUrl}/chat`;
@@ -91,7 +119,7 @@ export class AiIntegrationService {
 
         try {
             const { data } = await firstValueFrom(
-                this.httpService.post(url, payload, {
+                this.httpService.post(url, authenticatedPayload, {
                     headers: this.getHeaders(),
                 })
             );

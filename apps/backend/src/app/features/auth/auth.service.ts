@@ -21,6 +21,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import { randomBytes, randomInt } from 'crypto';
 import { hashPasswordForStorage } from './password-hash';
+import { assertStrongPassword } from './password-policy';
 import {
   ChangePasswordRequest,
   LogoutResponse,
@@ -62,6 +63,20 @@ type AccessTokenPayload = {
   sub: number;
   role: string;
 };
+
+const PASSWORD_RESET_REQUEST_RESPONSE = {
+  success: true,
+  message: 'If an account exists for this email, a reset code has been sent.',
+};
+const MIN_FORGOT_PASSWORD_RESPONSE_MS = 400;
+
+async function waitForMinimumResponseTime(startedAtMs: number): Promise<void> {
+  const remainingMs =
+    MIN_FORGOT_PASSWORD_RESPONSE_MS - (Date.now() - startedAtMs);
+  if (remainingMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, remainingMs));
+  }
+}
 
 function buildPasswordResetConfirmationText(params: {
   greetingName: string;
@@ -215,6 +230,7 @@ export class AuthService extends BaseService {
 
   async completeSignup(payload: SignupCompleteDto): Promise<SignupResponse> {
     const { email, password, otp } = payload;
+    assertStrongPassword(password);
 
     const pending = await this.queryEngine.executeSql`
       SELECT user_id
@@ -373,6 +389,7 @@ export class AuthService extends BaseService {
 
   async changePassword(userId: number, payload: ChangePasswordRequest) {
     const { currentPassword, newPassword } = payload;
+    assertStrongPassword(newPassword);
 
     // Fetch user password
     const result = await this.queryEngine.executeSql`
@@ -395,13 +412,17 @@ export class AuthService extends BaseService {
       throw new UnauthorizedException('Invalid current password');
     }
 
-    let hashedPassword: string;
-    try {
-      hashedPassword = await bcrypt.hash(newPassword, 10);
-    } catch (err) {
-      this.logger.error('Change password hash failed', err);
-      throw new InternalServerErrorException('Unable to update password');
+    const isSameAsCurrent = await bcrypt.compare(newPassword, user.password);
+    if (isSameAsCurrent) {
+      throw new BadRequestException(
+        'New password must be different from current password'
+      );
     }
+
+    const hashedPassword = await hashPasswordForStorage(
+      newPassword,
+      this.logger
+    );
 
     await this.queryEngine.executeSql`
         UPDATE ingest_db.users 
@@ -423,6 +444,7 @@ export class AuthService extends BaseService {
   }
 
   async forgotPassword(email: string, metadata: SessionRequestMetadata = {}) {
+    const startedAtMs = Date.now();
     const normalized = email.trim().toLowerCase();
 
     await this.authOtpRedisService.assertPasswordResetRequestAllowed({
@@ -438,7 +460,8 @@ export class AuthService extends BaseService {
     `;
 
     if (result.rows.length === 0) {
-      return { success: true, message: 'If email exists, OTP sent' };
+      await waitForMinimumResponseTime(startedAtMs);
+      return PASSWORD_RESET_REQUEST_RESPONSE;
     }
 
     const row = result.rows[0] as { email: string; first_name: string | null };
@@ -477,11 +500,13 @@ Equities First Team</p>`;
 
     this.mailService.queueUserEmail(rowEmail, subject, text, html);
 
-    return { success: true, message: 'OTP sent to email' };
+    await waitForMinimumResponseTime(startedAtMs);
+    return PASSWORD_RESET_REQUEST_RESPONSE;
   }
 
   async resetPassword(payload: ResetPasswordDto) {
     const { email, otp, newPassword } = payload;
+    assertStrongPassword(newPassword);
 
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -499,29 +524,42 @@ Equities First Team</p>`;
       throw new BadRequestException('Invalid or expired OTP');
     }
 
-    const hashedPassword = await hashPasswordForStorage(
-      newPassword,
-      this.logger
-    );
-
-    const updated = await this.queryEngine.executeSql`
-      UPDATE ingest_db.users
-      SET password = ${hashedPassword}
+    const existing = await this.queryEngine.executeSql`
+      SELECT user_id, email, first_name, password
+      FROM ingest_db.users
       WHERE LOWER(email) = ${normalizedEmail} AND email_verified = true
-      RETURNING user_id, email, first_name
     `;
 
-    if (updated.rows.length === 0) {
+    if (existing.rows.length === 0) {
       throw new BadRequestException(
         'Could not update password. Request a new reset code.'
       );
     }
 
-    const row = updated.rows[0] as {
+    const row = existing.rows[0] as {
       user_id: number;
       email: string;
       first_name: string | null;
+      password: string;
     };
+
+    const isSameAsCurrent = await bcrypt.compare(newPassword, row.password);
+    if (isSameAsCurrent) {
+      throw new BadRequestException(
+        'New password must be different from current password'
+      );
+    }
+
+    const hashedPassword = await hashPasswordForStorage(
+      newPassword,
+      this.logger
+    );
+
+    await this.queryEngine.executeSql`
+      UPDATE ingest_db.users
+      SET password = ${hashedPassword}
+      WHERE user_id = ${row.user_id}
+    `;
 
     const greetingName = (row.first_name || 'User').trim() || 'User';
     const portalUrl = resolvePortalUrl(this.configService);

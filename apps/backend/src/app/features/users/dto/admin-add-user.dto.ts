@@ -41,7 +41,7 @@ export class AdminAddUserDto {
 
   @Transform(({ value }) => trim(value))
   @IsString()
-  @MinLength(8)
+  @MinLength(12)
   @MaxLength(128)
   password!: string;
 

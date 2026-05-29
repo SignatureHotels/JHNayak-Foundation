@@ -16,6 +16,7 @@ import ListOfUsers from './ListOfUsers';
 import { useAdminDeleteUser } from '../../api-hooks/users';
 import Export from './Export';
 import type { User } from '@ef-workspace/shared-utility';
+import { getPasswordPolicyViolation } from '../../utils/password-policy';
 
 const ProfileSettings = () => {
     const styles = useProfileSettingsStyles();
@@ -61,7 +62,16 @@ const ProfileSettings = () => {
             return;
         }
         if (!currentPassword || !newPassword) {
-            alert("Please fill all password fields");
+            alert('Please fill all password fields');
+            return;
+        }
+        if (currentPassword === newPassword) {
+            alert('New password must be different from current password');
+            return;
+        }
+        const passwordPolicyViolation = getPasswordPolicyViolation(newPassword);
+        if (passwordPolicyViolation) {
+            alert(passwordPolicyViolation);
             return;
         }
 
@@ -82,7 +92,7 @@ const ProfileSettings = () => {
                 },
                 onError: (error: any) => {
                     alert(error?.response?.data?.message || 'Failed to update password');
-                }
+                },
             }
         );
     };
@@ -144,7 +154,7 @@ const ProfileSettings = () => {
                 },
                 onError: (error: any) => {
                     alert(error?.response?.data?.message || 'Failed to delete portfolio. Please try again.');
-                }
+                },
             });
         }
     };
@@ -168,7 +178,7 @@ const ProfileSettings = () => {
                 },
                 onError: (error: any) => {
                     alert(error?.response?.data?.message || 'Failed to delete user');
-                }
+                },
             });
         }
     };
@@ -182,16 +192,15 @@ const ProfileSettings = () => {
                         <Icon path={mdiArrowLeft} size={1} />
                     </IconButton>
                     <Box>
-                        <Typography variant="h5" sx={styles.pageTitle}>Settings</Typography>
-                        <Typography variant="body2" sx={styles.pageSubtitle}>Manage your profile and security preferences</Typography>
+                        <Typography variant="h5" sx={styles.pageTitle}>
+                            Settings
+                        </Typography>
+                        <Typography variant="body2" sx={styles.pageSubtitle}>
+                            Manage your profile and security preferences
+                        </Typography>
                     </Box>
                     <Export />
-                    <Button
-                        variant="outlined"
-                        sx={{ ...styles.saveButton, marginLeft: '12px' }}
-                        onClick={handleDropdownClick}
-                        endIcon={<Icon path={mdiChevronDown} size={0.8} />}
-                    >
+                    <Button variant="outlined" sx={{ ...styles.saveButton, marginLeft: '12px' }} onClick={handleDropdownClick} endIcon={<Icon path={mdiChevronDown} size={0.8} />}>
                         Your portfolios
                     </Button>
                     <Menu
@@ -203,7 +212,7 @@ const ProfileSettings = () => {
                                 ...styles.dialogPaper,
                                 minWidth: 200,
                                 mt: 1,
-                            }
+                            },
                         }}
                     >
                         {portfolios.length > 0 ? (
@@ -214,7 +223,7 @@ const ProfileSettings = () => {
                                         color: 'white',
                                         display: 'flex',
                                         justifyContent: 'space-between',
-                                        '&:hover': { backgroundColor: 'rgba(255, 255, 255, 0.05)' }
+                                        '&:hover': { backgroundColor: 'rgba(255, 255, 255, 0.05)' },
                                     }}
                                 >
                                     <Typography variant="body2">{portfolio.portfolio_name}</Typography>
@@ -241,11 +250,7 @@ const ProfileSettings = () => {
                 {/* Profile Card */}
                 <Box sx={styles.sectionCard}>
                     <Box sx={styles.profileHeaderContent}>
-                        <Avatar
-                            src="/assets/profile-placeholder.png"
-                            alt="Alex Morgan"
-                            sx={styles.avatar}
-                        />
+                        <Avatar src="/assets/profile-placeholder.png" alt="Alex Morgan" sx={styles.avatar} />
                         <Box sx={styles.profileInfo}>
                             <Typography variant="h6" color="white">
                                 {isLoading ? 'Loading...' : `${user?.first_name || ''} ${user?.last_name || ''}`}
@@ -257,8 +262,12 @@ const ProfileSettings = () => {
 
                         <Box sx={styles.completionSection}>
                             <Box sx={styles.completionHeader}>
-                                <Typography variant="caption" color="white">Profile Completion</Typography>
-                                <Typography variant="caption" color="green">100%</Typography>
+                                <Typography variant="caption" color="white">
+                                    Profile Completion
+                                </Typography>
+                                <Typography variant="caption" color="green">
+                                    100%
+                                </Typography>
                             </Box>
                             <Box sx={styles.progressBarContainer}>
                                 <Box sx={styles.progressBarFill} />
@@ -269,12 +278,18 @@ const ProfileSettings = () => {
 
                 {/* Profile Information */}
                 <Box sx={styles.sectionCard}>
-                    <Typography variant="h6" sx={styles.sectionTitle}>Profile Information</Typography>
-                    <Typography variant="body2" sx={styles.sectionSubtitle}>Update your personal details here.</Typography>
+                    <Typography variant="h6" sx={styles.sectionTitle}>
+                        Profile Information
+                    </Typography>
+                    <Typography variant="body2" sx={styles.sectionSubtitle}>
+                        Update your personal details here.
+                    </Typography>
 
                     <Box sx={styles.formGrid}>
                         <Box sx={styles.inputGroup}>
-                            <Typography variant="caption" sx={styles.inputLabel}>Full Name</Typography>
+                            <Typography variant="caption" sx={styles.inputLabel}>
+                                Full Name
+                            </Typography>
                             <Box sx={styles.inputField}>
                                 <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
                                 <input
@@ -294,30 +309,22 @@ const ProfileSettings = () => {
                         </Box> */}
 
                         <Box sx={styles.inputGroup}>
-                            <Typography variant="caption" sx={styles.inputLabel}>Email Address</Typography>
+                            <Typography variant="caption" sx={styles.inputLabel}>
+                                Email Address
+                            </Typography>
                             <Box sx={styles.inputField}>
                                 <Icon path={mdiEmail} size={0.8} color="#99A1AF" />
-                                <input
-                                    type="email"
-                                    defaultValue={user?.email || ''}
-                                    key={`email-${user?.user_id}`}
-                                    readOnly
-                                />
+                                <input type="email" defaultValue={user?.email || ''} key={`email-${user?.user_id}`} readOnly />
                             </Box>
                         </Box>
 
-
-
                         <Box sx={styles.inputGroup}>
-                            <Typography variant="caption" sx={styles.inputLabel}>User Role</Typography>
+                            <Typography variant="caption" sx={styles.inputLabel}>
+                                User Role
+                            </Typography>
                             <Box sx={styles.inputField}>
                                 <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
-                                <input
-                                    type="text"
-                                    defaultValue={user?.role || ''}
-                                    key={`role-${user?.user_id}`}
-                                    readOnly
-                                />
+                                <input type="text" defaultValue={user?.role || ''} key={`role-${user?.user_id}`} readOnly />
                             </Box>
                         </Box>
                     </Box>
@@ -332,10 +339,7 @@ const ProfileSettings = () => {
                         <Box sx={{ mt: 3 }} />
                         <MarketAssignment />
                         <Box sx={{ mt: 3 }} />
-                        <ListOfUsers
-                            onEdit={handleEditUser}
-                            onDelete={handleDeleteUserRequest}
-                        />
+                        <ListOfUsers onEdit={handleEditUser} onDelete={handleDeleteUserRequest} />
 
                         {/* Edit User Modal */}
                         <Dialog
@@ -353,7 +357,7 @@ const ProfileSettings = () => {
                                     backdropFilter: 'blur(10px)',
                                     backgroundImage: 'none',
                                     borderRadius: '12px',
-                                }
+                                },
                             }}
                         >
                             {editingUser && (
@@ -373,16 +377,14 @@ const ProfileSettings = () => {
 
                 {/* Login & Security — real <form> + autocomplete tokens so browsers/password managers can fill current password while it stays masked (type=password). */}
                 <Box sx={styles.sectionCard} component="section" aria-labelledby="login-security-heading">
-                    <Typography id="login-security-heading" variant="h6" sx={styles.sectionTitle}>Login & Security</Typography>
-                    <Typography variant="body2" sx={styles.sectionSubtitle}>Update your password to keep your account secure</Typography>
+                    <Typography id="login-security-heading" variant="h6" sx={styles.sectionTitle}>
+                        Login & Security
+                    </Typography>
+                    <Typography variant="body2" sx={styles.sectionSubtitle}>
+                        Update your password to keep your account secure
+                    </Typography>
 
-                    <Box
-                        component="form"
-                        key={`login-security-form-${user?.user_id ?? 'pending'}`}
-                        onSubmit={handlePasswordUpdate}
-                        autoComplete="on"
-                        noValidate
-                    >
+                    <Box component="form" key={`login-security-form-${user?.user_id ?? 'pending'}`} onSubmit={handlePasswordUpdate} autoComplete="on" noValidate>
                         {/* Associates saved login with this change-password flow (improves autofill for current-password). */}
                         <input
                             type="text"
@@ -407,30 +409,13 @@ const ProfileSettings = () => {
 
                         <Box sx={styles.formGrid}>
                             <Box sx={styles.inputGroup}>
-                                <Typography variant="caption" sx={styles.inputLabel}>Current Password</Typography>
+                                <Typography variant="caption" sx={styles.inputLabel}>
+                                    Current Password
+                                </Typography>
                                 <Box sx={styles.inputField}>
                                     <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
-                                    <input
-                                        ref={currentPasswordRef}
-                                        id="profile-current-password"
-                                        name="current-password"
-                                        type={showCurrentPassword ? 'text' : 'password'}
-                                        defaultValue=""
-                                        readOnly={currentPasswordReadonly}
-                                        onFocus={() => setCurrentPasswordReadonly(false)}
-                                        placeholder="Enter current password"
-                                        autoComplete="current-password"
-                                        autoCapitalize="off"
-                                        autoCorrect="off"
-                                        spellCheck={false}
-                                    />
-                                    <IconButton
-                                        type="button"
-                                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                                        size="small"
-                                        sx={{ p: 0.5 }}
-                                        aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
-                                    >
+                                    <input ref={currentPasswordRef} id="profile-current-password" name="current-password" type={showCurrentPassword ? 'text' : 'password'} defaultValue="" readOnly={currentPasswordReadonly} onFocus={() => setCurrentPasswordReadonly(false)} placeholder="Enter current password" autoComplete="current-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+                                    <IconButton type="button" onClick={() => setShowCurrentPassword(!showCurrentPassword)} size="small" sx={{ p: 0.5 }} aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}>
                                         <Icon path={showCurrentPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
                                     </IconButton>
                                 </Box>
@@ -460,68 +445,33 @@ const ProfileSettings = () => {
                             </Box>
 
                             <Box sx={styles.inputGroup}>
-                                <Typography variant="caption" sx={styles.inputLabel}>New Password</Typography>
+                                <Typography variant="caption" sx={styles.inputLabel}>
+                                    New Password
+                                </Typography>
                                 <Box sx={styles.inputField}>
                                     <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
-                                    <input
-                                        id="profile-new-password"
-                                        name="new-password"
-                                        type={showNewPassword ? 'text' : 'password'}
-                                        value={newPassword}
-                                        onChange={(e) => setNewPassword(e.target.value)}
-                                        placeholder="Enter new password"
-                                        autoComplete="new-password"
-                                        autoCapitalize="off"
-                                        autoCorrect="off"
-                                        spellCheck={false}
-                                    />
-                                    <IconButton
-                                        type="button"
-                                        onClick={() => setShowNewPassword(!showNewPassword)}
-                                        size="small"
-                                        sx={{ p: 0.5 }}
-                                        aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
-                                    >
+                                    <input id="profile-new-password" name="new-password" type={showNewPassword ? 'text' : 'password'} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Enter new password" autoComplete="new-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+                                    <IconButton type="button" onClick={() => setShowNewPassword(!showNewPassword)} size="small" sx={{ p: 0.5 }} aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}>
                                         <Icon path={showNewPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
                                     </IconButton>
                                 </Box>
                             </Box>
 
                             <Box sx={styles.inputGroup}>
-                                <Typography variant="caption" sx={styles.inputLabel}>Confirm New Password</Typography>
+                                <Typography variant="caption" sx={styles.inputLabel}>
+                                    Confirm New Password
+                                </Typography>
                                 <Box sx={styles.inputField}>
                                     <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
-                                    <input
-                                        id="profile-confirm-password"
-                                        name="new-password-confirm"
-                                        type={showConfirmPassword ? 'text' : 'password'}
-                                        value={confirmPassword}
-                                        onChange={(e) => setConfirmPassword(e.target.value)}
-                                        placeholder="Confirm new password"
-                                        autoComplete="new-password"
-                                        autoCapitalize="off"
-                                        autoCorrect="off"
-                                        spellCheck={false}
-                                    />
-                                    <IconButton
-                                        type="button"
-                                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                        size="small"
-                                        sx={{ p: 0.5 }}
-                                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                                    >
+                                    <input id="profile-confirm-password" name="new-password-confirm" type={showConfirmPassword ? 'text' : 'password'} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm new password" autoComplete="new-password" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+                                    <IconButton type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} size="small" sx={{ p: 0.5 }} aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}>
                                         <Icon path={showConfirmPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
                                     </IconButton>
                                 </Box>
                             </Box>
                         </Box>
 
-                        <Button
-                            type="submit"
-                            variant="contained"
-                            sx={styles.updateButton}
-                            disabled={changePasswordMutation.isPending}
-                        >
+                        <Button type="submit" variant="contained" sx={styles.updateButton} disabled={changePasswordMutation.isPending}>
                             {changePasswordMutation.isPending ? 'Updating...' : 'Update Password'}
                         </Button>
                     </Box>
@@ -535,19 +485,11 @@ const ProfileSettings = () => {
                     </Button>
                 </Box>
 
-
-
                 {/* Logout Confirmation Modal */}
-                <Dialog
-                    open={isLogoutModalOpen}
-                    onClose={handleCloseModal}
-                    PaperProps={{ sx: styles.dialogPaper }}
-                >
+                <Dialog open={isLogoutModalOpen} onClose={handleCloseModal} PaperProps={{ sx: styles.dialogPaper }}>
                     <DialogTitle sx={styles.dialogTitle}>Are you sure?</DialogTitle>
                     <DialogContent sx={{ padding: 0 }}>
-                        <DialogContentText sx={styles.dialogContentText}>
-                            This will sign you out of your account on all active devices. You will need to enter your password to sign back in.
-                        </DialogContentText>
+                        <DialogContentText sx={styles.dialogContentText}>This will sign you out of your account on all active devices. You will need to enter your password to sign back in.</DialogContentText>
                     </DialogContent>
                     <DialogActions sx={styles.dialogActions}>
                         <Button variant="outlined" onClick={handleCloseModal} sx={styles.cancelButton}>
@@ -560,20 +502,10 @@ const ProfileSettings = () => {
                 </Dialog>
 
                 {/* Delete Portfolio Confirmation Modal */}
-                <DeletePortfolio
-                    open={deleteModalOpen}
-                    onClose={() => !deletePortfolioMutation.isPending && setDeleteModalOpen(false)}
-                    onDelete={confirmDeletePortfolio}
-                    portfolioName={portfolioToDelete?.portfolio_name}
-                    loading={deletePortfolioMutation.isPending}
-                />
+                <DeletePortfolio open={deleteModalOpen} onClose={() => !deletePortfolioMutation.isPending && setDeleteModalOpen(false)} onDelete={confirmDeletePortfolio} portfolioName={portfolioToDelete?.portfolio_name} loading={deletePortfolioMutation.isPending} />
 
                 {/* Delete User Confirmation Modal */}
-                <Dialog
-                    open={isDeleteUserModalOpen}
-                    onClose={() => !deleteUserMutation.isPending && setIsDeleteUserModalOpen(false)}
-                    PaperProps={{ sx: styles.dialogPaper }}
-                >
+                <Dialog open={isDeleteUserModalOpen} onClose={() => !deleteUserMutation.isPending && setIsDeleteUserModalOpen(false)} PaperProps={{ sx: styles.dialogPaper }}>
                     <DialogTitle sx={styles.dialogTitle}>Delete User Account</DialogTitle>
                     <DialogContent>
                         <DialogContentText sx={styles.dialogContentText}>
@@ -587,18 +519,10 @@ const ProfileSettings = () => {
                         </DialogContentText>
                     </DialogContent>
                     <DialogActions sx={styles.dialogActions}>
-                        <Button
-                            onClick={() => setIsDeleteUserModalOpen(false)}
-                            sx={styles.cancelButton}
-                            disabled={deleteUserMutation.isPending}
-                        >
+                        <Button onClick={() => setIsDeleteUserModalOpen(false)} sx={styles.cancelButton} disabled={deleteUserMutation.isPending}>
                             Cancel
                         </Button>
-                        <Button
-                            onClick={confirmDeleteUser}
-                            sx={styles.confirmButton}
-                            disabled={deleteUserMutation.isPending}
-                        >
+                        <Button onClick={confirmDeleteUser} sx={styles.confirmButton} disabled={deleteUserMutation.isPending}>
                             {deleteUserMutation.isPending ? 'Deleting...' : 'Delete Permanently'}
                         </Button>
                     </DialogActions>

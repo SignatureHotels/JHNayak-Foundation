@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clickjacking PoC</title>
+    <style>
+      body {
+        margin: 24px;
+        font-family: Arial, sans-serif;
+      }
+
+      iframe {
+        width: 1500px;
+        height: 800px;
+        max-width: 100%;
+        border: 2px solid #d33;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Clickjacking PoC</h1>
+    <p>
+      If frame protection is configured correctly, the login page below should
+      not render inside this iframe.
+    </p>
+    <iframe
+      src="https://dev.argus.bernailab.com/login"
+      title="Argus login iframe test"
+    ></iframe>
+  </body>
+</html>
