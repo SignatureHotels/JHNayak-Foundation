@@ -23,6 +23,11 @@ const DEFAULT_REFRESH_TOKEN_TTL = '2h';
 const DEFAULT_REFRESH_REUSE_GRACE_MS = 5000;
 const DEFAULT_LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 5;
 const DEFAULT_LOGIN_RATE_LIMIT_WINDOW_SECONDS = 300;
+const DEFAULT_AUTH_OTP_TTL_SECONDS = 900;
+const DEFAULT_AUTH_OTP_MAX_ATTEMPTS = 3;
+const DEFAULT_AUTH_OTP_LOCK_SECONDS = 900;
+const DEFAULT_FORGOT_PASSWORD_RATE_LIMIT_MAX = 1;
+const DEFAULT_FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS = 900;
 
 function parseBoolean(value: string | undefined, fallback: boolean): boolean {
   if (value == null) {
@@ -204,7 +209,47 @@ export function getAuthOtpTtlSeconds(configService: ConfigService): number {
   if (raw && /^\d+$/.test(raw)) {
     return Math.min(Math.max(Number(raw), 60), 3600);
   }
-  return 600;
+  return DEFAULT_AUTH_OTP_TTL_SECONDS;
+}
+
+export function getAuthOtpMaxAttempts(configService: ConfigService): number {
+  const raw = configService.get<string>('AUTH_OTP_MAX_ATTEMPTS')?.trim();
+  if (raw && /^\d+$/.test(raw)) {
+    return Math.min(Math.max(Number(raw), 1), 20);
+  }
+  return DEFAULT_AUTH_OTP_MAX_ATTEMPTS;
+}
+
+export function getAuthOtpLockSeconds(configService: ConfigService): number {
+  const raw = configService.get<string>('AUTH_OTP_LOCK_SECONDS')?.trim();
+  if (raw && /^\d+$/.test(raw)) {
+    return Math.min(Math.max(Number(raw), 60), 86_400);
+  }
+  return DEFAULT_AUTH_OTP_LOCK_SECONDS;
+}
+
+export function getForgotPasswordRateLimitMax(
+  configService: ConfigService
+): number {
+  const raw = configService
+    .get<string>('AUTH_FORGOT_PASSWORD_RATE_LIMIT_MAX')
+    ?.trim();
+  if (raw && /^\d+$/.test(raw)) {
+    return Math.min(Math.max(Number(raw), 1), 50);
+  }
+  return DEFAULT_FORGOT_PASSWORD_RATE_LIMIT_MAX;
+}
+
+export function getForgotPasswordRateLimitWindowSeconds(
+  configService: ConfigService
+): number {
+  const raw = configService
+    .get<string>('AUTH_FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS')
+    ?.trim();
+  if (raw && /^\d+$/.test(raw)) {
+    return Math.min(Math.max(Number(raw), 60), 86_400);
+  }
+  return DEFAULT_FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS;
 }
 
 export function getLoginRateLimitMaxAttempts(

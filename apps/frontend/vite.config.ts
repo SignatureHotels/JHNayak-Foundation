@@ -2,12 +2,18 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const securityHeaders = {
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "frame-ancestors 'none';",
+};
+
 export default defineConfig(() => ({
   root: __dirname,
   cacheDir: '../../node_modules/.vite/apps/frontend',
   server: {
     port: 3000,
     host: 'localhost',
+    headers: securityHeaders,
     proxy: {
       '/api/v1': {
         target: 'http://localhost:8080',
@@ -19,6 +25,7 @@ export default defineConfig(() => ({
   preview: {
     port: 3000,
     host: 'localhost',
+    headers: securityHeaders,
   },
   plugins: [react()],
   // Uncomment this if you are using workers.

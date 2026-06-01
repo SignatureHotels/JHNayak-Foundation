@@ -20,6 +20,9 @@ interface ChatboxModalProps {
   onClearBarFilter?: () => void;
   isOverrideActive?: boolean;
   onClearOverrideMessages?: () => void;
+  isSearchActive?: boolean;
+  isManualFilterActive?: boolean;
+  onClearFilters?: () => void;
   isModal?: boolean;
   initialSearchQuery?: string;
 }
@@ -36,6 +39,9 @@ const ChatboxModal = ({
   onClearBarFilter,
   isOverrideActive = false,
   onClearOverrideMessages,
+  isSearchActive = false,
+  isManualFilterActive = false,
+  onClearFilters,
   isModal = true,
   initialSearchQuery,
 }: ChatboxModalProps) => {
@@ -90,6 +96,11 @@ const ChatboxModal = ({
 
   const styles = useChatboxModalStyles();
 
+  const handleClearFilters = () => {
+    setSearchQuery('');
+    setDebouncedSearchQuery('');
+    onClearFilters?.();
+  };
 
   return (
     <Modal
@@ -111,6 +122,9 @@ const ChatboxModal = ({
                 onClearBarFilter={onClearBarFilter}
                 isOverrideActive={isOverrideActive}
                 onClearOverrideMessages={onClearOverrideMessages}
+                isSearchActive={isSearchActive || Boolean(debouncedSearchQuery.trim())}
+                isManualFilterActive={isManualFilterActive}
+                onClearFilters={handleClearFilters}
                 onFullscreen={undefined}
                 isModal={isModal}
               />

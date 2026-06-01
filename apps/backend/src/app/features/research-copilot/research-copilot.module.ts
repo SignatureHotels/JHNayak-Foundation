@@ -8,5 +8,6 @@ import { QueryEngine } from '../../common/query-engine';
     imports: [DatabaseModule],
     providers: [ResearchCopilotService, QueryEngine],
     controllers: [ResearchCopilotController],
+    exports: [ResearchCopilotService],
 })
 export class ResearchCopilotModule { }

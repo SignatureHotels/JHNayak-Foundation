@@ -1,4 +1,14 @@
-import { Controller, Get, Param, Query, Delete, ParseIntPipe, Res } from '@nestjs/common';
+import {
+    Controller,
+    Get,
+    Param,
+    Query,
+    Delete,
+    ParseIntPipe,
+    Res,
+    Request,
+    UnauthorizedException,
+} from '@nestjs/common';
 import { ResearchCopilotService } from './research-copilot.service';
 import {
     CompanyExecutiveSummary,
@@ -11,9 +21,25 @@ import {
 import type { Response } from 'express';
 import axios from 'axios';
 
+type AuthenticatedRequest = {
+    user?: {
+        email?: string;
+        sub?: unknown;
+        role?: string;
+    };
+};
+
 @Controller('research-copilot')
 export class ResearchCopilotController {
     constructor(private readonly service: ResearchCopilotService) { }
+
+    private requireAuthenticatedEmail(req: AuthenticatedRequest): string {
+        const email = req.user?.email?.trim().toLowerCase();
+        if (!email) {
+            throw new UnauthorizedException('Authenticated user email is required');
+        }
+        return email;
+    }
 
     @Get('executive-summary/:stockId')
     async getCompanyExecutiveSummary(
@@ -60,31 +86,37 @@ export class ResearchCopilotController {
     @Get('history/:stockId')
     async getStockChatHistory(
         @Param('stockId') stockId: number,
+        @Request() req: AuthenticatedRequest,
         @Query('limit') limit?: number,
         @Query('offset') offset?: number,
         @Query('sessionId') sessionId?: string,
-        @Query('username') username?: string
+        @Query('username') _username?: string
     ): Promise<import('@ef-workspace/shared-utility').StockCopilotChatHistory[]> {
+        const username = this.requireAuthenticatedEmail(req);
         return this.service.getStockChatHistory(stockId, limit, offset, sessionId, username);
     }
 
     @Get('history/portfolio/global')
     async getPortfolioChatHistory(
+        @Request() req: AuthenticatedRequest,
         @Query('limit') limit?: number,
         @Query('offset') offset?: number,
         @Query('sessionId') sessionId?: string,
-        @Query('username') username?: string
+        @Query('username') _username?: string
     ): Promise<
         import('@ef-workspace/shared-utility').PortfolioCopilotChatHistory[]
     > {
+        const username = this.requireAuthenticatedEmail(req);
         return this.service.getPortfolioChatHistory(limit, offset, sessionId, username);
     }
 
     @Delete('history/:sessionId')
     async deleteChatSession(
-        @Param('sessionId') sessionId: string
+        @Param('sessionId') sessionId: string,
+        @Request() req: AuthenticatedRequest
     ): Promise<void> {
-        return this.service.deleteChatSession(sessionId);
+        const username = this.requireAuthenticatedEmail(req);
+        return this.service.deleteChatSession(sessionId, username);
     }
 
     @Get('get-report')
