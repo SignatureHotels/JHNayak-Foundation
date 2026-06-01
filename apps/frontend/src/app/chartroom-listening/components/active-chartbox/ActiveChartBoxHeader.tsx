@@ -16,6 +16,8 @@ interface ActiveChartBoxHeaderProps {
   onClearOverrideMessages?: () => void;
   isSearchActive?: boolean;
   onClearSearch?: () => void;
+  isManualFilterActive?: boolean;
+  onClearFilters?: () => void;
   onFullscreen?: () => void;
   isModal?: boolean;
 }
@@ -30,6 +32,8 @@ const ActiveChartBoxHeader = ({
   onClearOverrideMessages,
   isSearchActive = false,
   onClearSearch,
+  isManualFilterActive = false,
+  onClearFilters,
   onFullscreen,
   isModal = false
 }: ActiveChartBoxHeaderProps) => {
@@ -59,9 +63,18 @@ const ActiveChartBoxHeader = ({
     handleClose();
   };
 
-  const showClearButton = (isBarFilterActive && onClearBarFilter) || (isOverrideActive && onClearOverrideMessages) || (isSearchActive && onClearSearch);
+  const showClearButton = Boolean(
+    onClearFilters
+      ? isBarFilterActive || isOverrideActive || isSearchActive || isManualFilterActive
+      : (isBarFilterActive && onClearBarFilter) ||
+      (isOverrideActive && onClearOverrideMessages) ||
+      (isSearchActive && onClearSearch)
+  );
+
   const handleClear = () => {
-    if (isSearchActive && onClearSearch) {
+    if (onClearFilters) {
+      onClearFilters();
+    } else if (isSearchActive && onClearSearch) {
       onClearSearch();
     } else if (isOverrideActive && onClearOverrideMessages) {
       onClearOverrideMessages();
