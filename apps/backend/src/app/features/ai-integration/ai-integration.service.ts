@@ -9,7 +9,6 @@ import { ResearchCopilotService } from '../research-copilot/research-copilot.ser
 export class AiIntegrationService {
     private readonly logger = new Logger(AiIntegrationService.name);
     private readonly baseUrl: string;
-    private readonly chatbotApiKey: string;
 
     constructor(
         private readonly httpService: HttpService,
@@ -17,7 +16,6 @@ export class AiIntegrationService {
         private readonly researchCopilotService: ResearchCopilotService,
     ) {
         this.baseUrl = this.configService.get<string>('CHATROOM_ARGUS_AI_URL') || '';
-        this.chatbotApiKey = this.configService.get<string>('CHATROOM_ARGUS_AI_API') || '';
 
         if (!this.baseUrl) {
             this.logger.warn(
@@ -26,20 +24,57 @@ export class AiIntegrationService {
         }
     }
 
-    private getHeaders() {
+    private getHeaders(userBearerToken: string) {
         const headers: any = {
             'Content-Type': 'application/json',
-            'ngrok-skip-browser-warning': 'true',
+            'ngrok-skip-browser-warning': '1',
+            Authorization: `Bearer ${userBearerToken}`,
         };
-
-        if (this.chatbotApiKey) {
-            headers['Authorization'] = `Bearer ${this.chatbotApiKey}`;
-        }
 
         return headers;
     }
 
     // Old chat methods removed
+
+    private getConfiguredChatUrl(): string {
+        return this.baseUrl
+            .trim()
+            .replace(/\/+$/, '')
+            .replace(/\/api\/v1$/, '');
+    }
+
+    private buildChatStreamUrl(): string {
+        const configuredUrl = this.getConfiguredChatUrl();
+        if (/\/chat\/stream$/i.test(configuredUrl)) {
+            return configuredUrl;
+        }
+        if (/\/chat$/i.test(configuredUrl)) {
+            return `${configuredUrl}/stream`;
+        }
+        return `${configuredUrl}/chat/stream`;
+    }
+
+    private buildChatSyncUrl(): string {
+        const configuredUrl = this.getConfiguredChatUrl();
+        if (/\/chat\/stream$/i.test(configuredUrl)) {
+            return configuredUrl.replace(/\/stream$/i, '');
+        }
+        if (/\/chat$/i.test(configuredUrl)) {
+            return configuredUrl;
+        }
+        return `${configuredUrl}/chat`;
+    }
+
+    private buildChatDataUrl(filename: string): string {
+        const configuredUrl = this.getConfiguredChatUrl();
+        if (/\/chat\/stream$/i.test(configuredUrl)) {
+            return configuredUrl.replace(/\/stream$/i, `/data/${filename}`);
+        }
+        if (/\/chat$/i.test(configuredUrl)) {
+            return `${configuredUrl}/data/${filename}`;
+        }
+        return `${configuredUrl}/chat/data/${filename}`;
+    }
 
     private async buildAuthenticatedChatPayload(
         payload: ChatRequestPayload,
@@ -51,30 +86,31 @@ export class AiIntegrationService {
             username
         );
 
+        const externalPayload = { ...payload };
+        delete externalPayload.username;
+
         return {
-            ...payload,
-            username,
+            ...externalPayload,
         };
     }
 
     async postChatSentiment(
         payload: ChatRequestPayload,
-        authenticatedEmail: string
+        authenticatedEmail: string,
+        userBearerToken: string
     ): Promise<any> {
         const authenticatedPayload = await this.buildAuthenticatedChatPayload(
             payload,
             authenticatedEmail
         );
-        // Strip any trailing slashes or /api/v1 from the base URL
-        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-        const url = `${rootUrl}/chat/stream`; // Updated to /chat/stream per docs
+        const url = this.buildChatStreamUrl();
 
         this.logger.log(`[ExternalAI] Requesting stream from: ${url}`);
 
         try {
             const response = await this.httpService.axiosRef.post(url, authenticatedPayload, {
                 headers: {
-                    ...this.getHeaders(),
+                    ...this.getHeaders(userBearerToken),
                     Accept: 'text/event-stream',
                 },
                 responseType: 'stream',
@@ -105,22 +141,21 @@ export class AiIntegrationService {
 
     async postChatSync(
         payload: ChatRequestPayload,
-        authenticatedEmail: string
+        authenticatedEmail: string,
+        userBearerToken: string
     ): Promise<any> {
         const authenticatedPayload = await this.buildAuthenticatedChatPayload(
             payload,
             authenticatedEmail
         );
-        // Synchronous chat uses /chat endpoint
-        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-        const url = `${rootUrl}/chat`;
+        const url = this.buildChatSyncUrl();
 
         this.logger.log(`[ExternalAI] Requesting sync chat from: ${url}`);
 
         try {
             const { data } = await firstValueFrom(
                 this.httpService.post(url, authenticatedPayload, {
-                    headers: this.getHeaders(),
+                    headers: this.getHeaders(userBearerToken),
                 })
             );
             return data;
@@ -130,16 +165,14 @@ export class AiIntegrationService {
         }
     }
 
-    async getChatData(filename: string): Promise<any> {
-        // Chat data endpoint is also at the root
-        const rootUrl = this.baseUrl.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-        const url = `${rootUrl}/chat/data/${filename}`;
+    async getChatData(filename: string, userBearerToken: string): Promise<any> {
+        const url = this.buildChatDataUrl(filename);
 
         this.logger.log(`[ExternalAI] Requesting chat data from: ${url}`);
         const startTime = Date.now();
         try {
             const { data } = await firstValueFrom(
-                this.httpService.get(url, { headers: this.getHeaders() })
+                this.httpService.get(url, { headers: this.getHeaders(userBearerToken) })
             );
             const duration = Date.now() - startTime;
             this.logger.log(`[ExternalAI] getChatData completed in ${duration}ms`);

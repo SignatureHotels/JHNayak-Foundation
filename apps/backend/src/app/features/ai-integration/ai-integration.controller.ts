@@ -14,6 +14,9 @@ import type { ChatRequestPayload } from '@ef-workspace/shared-utility';
 import type { Response } from 'express';
 
 type AuthenticatedRequest = {
+    headers?: {
+        authorization?: string | string[];
+    };
     user?: {
         email?: string;
         sub?: unknown;
@@ -33,6 +36,20 @@ export class AiIntegrationController {
         return email;
     }
 
+    private requireBearerToken(req: AuthenticatedRequest): string {
+        const authHeader = req.headers?.authorization;
+        if (!authHeader || Array.isArray(authHeader)) {
+            throw new UnauthorizedException('Authenticated bearer token is required');
+        }
+
+        const [scheme, token] = authHeader.split(' ');
+        if (scheme?.toLowerCase() !== 'bearer' || !token) {
+            throw new UnauthorizedException('Authenticated bearer token is required');
+        }
+
+        return token;
+    }
+
     // Old chat endpoints removed in favor of /chat/stream
 
 
@@ -45,7 +62,8 @@ export class AiIntegrationController {
         console.log(`[AiIntegrationController] postChatSync (synchronous) request received`);
         return this.aiIntegrationService.postChatSync(
             payload,
-            this.requireAuthenticatedEmail(req)
+            this.requireAuthenticatedEmail(req),
+            this.requireBearerToken(req)
         );
     }
 
@@ -59,7 +77,8 @@ export class AiIntegrationController {
         console.log(`[AiIntegrationController] postChatSentiment (streaming) request received`);
         const stream = await this.aiIntegrationService.postChatSentiment(
             payload,
-            this.requireAuthenticatedEmail(req)
+            this.requireAuthenticatedEmail(req),
+            this.requireBearerToken(req)
         );
 
         res.set({
@@ -73,8 +92,12 @@ export class AiIntegrationController {
     }
     @Get('chat/data/:filename')
     async getChatData(
-        @Param('filename') filename: string
+        @Param('filename') filename: string,
+        @Request() req: AuthenticatedRequest
     ): Promise<any> {
-        return this.aiIntegrationService.getChatData(filename);
+        return this.aiIntegrationService.getChatData(
+            filename,
+            this.requireBearerToken(req)
+        );
     }
 }

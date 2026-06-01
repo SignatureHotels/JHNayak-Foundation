@@ -153,10 +153,6 @@ const ActiveChartBox = ({
 
   const handleFilterSelect = useCallback(
     (value: string) => {
-      if (onClearBarFilter) {
-        onClearBarFilter();
-      }
-
       switch (value) {
         case 'Date':
           setFilter('date');
@@ -185,7 +181,7 @@ const ActiveChartBox = ({
           setFilter(null);
       }
     },
-    [onClearBarFilter, dateRange, startDate]
+    [dateRange, startDate]
   );
 
   // Optimize: Memoize base messages separately from filtering
@@ -306,7 +302,6 @@ const ActiveChartBox = ({
       if (barFilterType === 'all') {
         items.sort((a, b) => new Date(b.analyzed_at || '').getTime() - new Date(a.analyzed_at || '').getTime());
       }
-      return items;
     }
 
     // 3. Manual Filter Dropdown

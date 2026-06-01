@@ -426,7 +426,6 @@ const AIChartBot = ({ stockId }: AIChatBotProps) => {
       const streamRequest = {
         question: message,
         stock_id: stockId,
-        username: user?.email || undefined,
         session_id: currentSessionId,
         chat_time: new Date().toISOString(),
         chatbot_mode: 'chatroom'
