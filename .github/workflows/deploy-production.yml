@@ -3,7 +3,7 @@ name: Deploy Production
 on:
   push:
     branches:
-      - prod
+      - main
   workflow_dispatch:
 
 permissions:
@@ -19,22 +19,22 @@ jobs:
     with:
       aws_region: us-west-2
     secrets:
-      aws_access_key_id: ${{ secrets.AWS_KEY_PROD }}
-      aws_secret_access_key: ${{ secrets.AWS_SECRET_PROD }}
+      aws_access_key_id: ${{ secrets.ARGUS_AWS_KEY_PRODUCTION }}
+      aws_secret_access_key: ${{ secrets.ARGUS_AWS_SECRET_PRODUCTION }}
       npm_auth_token: ${{ secrets.NPM_AUTH_TOKEN }}
 
   deploy:
     name: Helm Deploy
     needs: build-and-push
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     environment: production
     env:
       AWS_REGION: us-west-2
       EKS_CLUSTER_NAME: bernailab-prod-eks
-      K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'production' }}
+      K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'argus' }}
       HELM_RELEASE_NAME: ${{ vars.HELM_RELEASE_NAME || 'equities-first-argus-prod' }}
       HELM_VALUES_FILE: deploy/helm/equities-first-argus/values-prod.yaml
-      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'equitiesfirst.argus.bernailab.com' }}
+      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'equitiesfirst.prod.bernailab.com' }}
       CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
       BACKEND_SECRET_NAME: ${{ vars.BACKEND_SECRET_NAME }}
       BACKEND_CONFIGMAP_NAME: ${{ vars.BACKEND_CONFIGMAP_NAME }}
@@ -46,8 +46,8 @@ jobs:
 
       - name: Verify branch
         run: |
-          if [ "${GITHUB_REF_NAME}" != "prod" ]; then
-            echo "Production deploys must run from the prod branch."
+          if [ "${GITHUB_REF_NAME}" != "main" ]; then
+            echo "Production deploys must run from the main branch."
             exit 1
           fi
 
@@ -59,8 +59,8 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_KEY_PROD }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_PROD }}
+          aws-access-key-id: ${{ secrets.ARGUS_AWS_KEY_PRODUCTION }}
+          aws-secret-access-key: ${{ secrets.ARGUS_AWS_SECRET_PRODUCTION }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Update kubeconfig

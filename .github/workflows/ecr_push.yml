@@ -37,7 +37,7 @@ env:
 
 jobs:
   build-and-push:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     env:
       AWS_REGION: ${{ inputs.aws_region || 'ap-south-1' }}
       NPM_AUTH_TOKEN: ${{ secrets.npm_auth_token || secrets.NPM_AUTH_TOKEN }}
