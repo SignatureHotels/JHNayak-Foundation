@@ -1607,8 +1607,8 @@ export class PortfolioService extends BaseService {
   }
 
   /**
-   * Market grid backed by the current user's portfolios: one row per unique stock across
-   * all portfolios owned by the user, optionally filtered by market tab.
+   * Market grid backed by the current user's portfolios plus the shared default portfolio:
+   * one row per unique stock, optionally filtered by market tab.
    */
   async getUserPortfolioStocksDetails(
     userId: number,
@@ -1637,7 +1637,7 @@ export class PortfolioService extends BaseService {
       : sql``;
 
     const viewWhere = sql`
-        WHERE p.user_id = ${userId}
+        WHERE (p.user_id = ${userId} OR p.portfolio_id = 4)
           AND (v.action IS NULL OR LOWER(v.action) != 'delete')
           ${marketFilter}
           ${watchlistFilter}
