@@ -5,6 +5,7 @@ export * from './fundamentals';
 export * from './insights';
 export * from './research-copilot';
 export * from './valuation';
+export * from './earnings';
 export * from './reports';
 export * from './transcripts';
 export * from './auth';

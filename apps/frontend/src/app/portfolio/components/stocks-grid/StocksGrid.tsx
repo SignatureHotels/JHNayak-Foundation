@@ -1336,7 +1336,7 @@ const StocksGrid = ({
           customStyles={styles.agGridCustomStyles}
           rowSelection={{
             mode: 'multiRow',
-            enableClickSelection: false,
+            enableClickSelection: true,
             checkboxes: true,
             headerCheckbox: true,
           }}

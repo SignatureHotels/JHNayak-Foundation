@@ -42,12 +42,44 @@ export const useEarningsHeaderStyles = () => {
       },
     },
     rightSection: {
-      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
       flex: 1,
-      maxWidth: theme.spacing(50), // 400px
       justifyContent: 'flex-end',
+    },
+    scopeToggleGroup: {
+      height: theme.spacing(5),
+      backgroundColor: themeColors.grey2,
+      border: `1px solid ${alpha(themeColors.white, 0.12)}`,
+      ...commonStyles.borderRadius(1),
+      overflow: 'hidden',
+      '& .MuiToggleButtonGroup-grouped': {
+        border: 0,
+        margin: 0,
+        '&:not(:first-of-type)': {
+          borderLeft: `1px solid ${alpha(themeColors.white, 0.08)}`,
+        },
+      },
+    },
+    scopeToggleButton: {
+      minWidth: theme.spacing(13),
+      height: theme.spacing(5),
+      color: themeColors.textSecondary,
+      textTransform: 'none' as const,
+      fontWeight: 700,
+      letterSpacing: 0,
+      ...commonStyles.paddingX(2),
+      '&:hover': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.08),
+        color: themeColors.white,
+      },
+      '&.Mui-selected': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.18),
+        color: themeColors.lightBlue,
+        '&:hover': {
+          backgroundColor: alpha(themeColors.lightBlue, 0.24),
+        },
+      },
     },
   };
 };
-
