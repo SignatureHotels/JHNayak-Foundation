@@ -189,7 +189,7 @@ const StockInsightsLeftCard = ({
               color: getChangeColor(displayChangePct),
             }}
           >
-            {formatPercentageChange(displayChangePct)}
+            {formatPercentageChange(displayChangePct, 2)}
           </Typography>
         </Box>
       </Box>
