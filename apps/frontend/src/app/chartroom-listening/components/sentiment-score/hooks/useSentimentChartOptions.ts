@@ -3,6 +3,7 @@ import type { EChartsOption } from 'echarts';
 import { alpha } from '@mui/material';
 import { themeColors } from '../../../../../theme/palette';
 import { formatCurrency } from '../../../../../utils';
+import { getPriceDecimalsForRange } from '../../../../insights/utils/price-formatting';
 
 
 interface UseSentimentChartOptionsProps {
@@ -15,7 +16,7 @@ interface UseSentimentChartOptionsProps {
     echartsEventData?: any[]; // Added prop
     matchingTimestamps: Set<number>;
     sentimentRange: { min: number; max: number };
-    priceRange: { min: number; max: number };
+    priceRange: { min: number; max: number; interval?: number };
     filteredChatMessages: any[];
     startDate: string;
     endDate: string;
@@ -61,6 +62,18 @@ export const useSentimentChartOptions = ({
         return { min: 0, max: max + Math.max(1, Math.ceil(max * 0.1)) };
     }, [echartsCommentsData]);
 
+    const priceDecimals = useMemo(() => {
+        const prices = echartsPriceData
+            .map((point) => point?.[1])
+            .filter((value): value is number =>
+                typeof value === 'number' && Number.isFinite(value)
+            );
+
+        return getPriceDecimalsForRange(
+            prices.length ? Math.min(...prices) : undefined,
+            prices.length ? Math.max(...prices) : undefined
+        );
+    }, [echartsPriceData]);
 
     const chartOptions: EChartsOption = useMemo(() => {
         return {
@@ -144,15 +157,21 @@ export const useSentimentChartOptions = ({
                     position: 'right',
                     min: priceRange.min,
                     max: priceRange.max,
+                    interval: priceRange.interval,
                     axisLabel: {
                         color: alpha(themeColors.white, 0.7),
                         fontSize: 12,
-                        formatter: (value: number) => formatCurrency(value, 2, currencyCode),
+                        formatter: (value: number) =>
+                            formatCurrency(value, priceDecimals, currencyCode),
                     },
                     axisPointer: {
                         label: {
                             formatter: (params: any) => {
-                                return formatCurrency(params.value, 2, currencyCode);
+                                return formatCurrency(
+                                    params.value,
+                                    priceDecimals,
+                                    currencyCode
+                                );
                             }
                         }
                     },
@@ -267,7 +286,7 @@ export const useSentimentChartOptions = ({
                     }
 
                     if (priceParam?.value) {
-                        content += `Stock Price: ${formatCurrency(priceParam.value[1], 2, currencyCode)}<br/>`;
+                        content += `Stock Price: ${formatCurrency(priceParam.value[1], priceDecimals, currencyCode)}<br/>`;
                         if (priceParam.value[2] !== null) {
                             const change = priceParam.value[2];
                             const color = change >= 0 ? themeColors.green : themeColors.red;
@@ -462,6 +481,7 @@ export const useSentimentChartOptions = ({
         sentimentRange,
         priceRange,
         commentsRange,
+        priceDecimals,
         barFilterDate,
         barFilterType,
         filteredChatMessages,

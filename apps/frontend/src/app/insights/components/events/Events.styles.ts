@@ -58,6 +58,40 @@ export const useEventsStyles = () => {
       color: alpha(themeColors.white, 0.7),
       textAlign: 'left' as const,
     },
+    headerIconButton: {
+      color: alpha(themeColors.white, 0.82),
+      width: theme.spacing(4.5),
+      height: theme.spacing(4.5),
+      border: `1px solid ${alpha(themeColors.white, 0.14)}`,
+      '&:hover': {
+        color: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.08),
+      },
+    },
+    modalTextField: {
+      '& .MuiInputBase-root': {
+        color: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.04),
+      },
+      '& .MuiInputLabel-root': {
+        color: alpha(themeColors.white, 0.65),
+      },
+      '& .MuiInputLabel-root.Mui-focused': {
+        color: themeColors.white,
+      },
+      '& .MuiOutlinedInput-notchedOutline': {
+        borderColor: alpha(themeColors.white, 0.2),
+      },
+      '&:hover .MuiOutlinedInput-notchedOutline': {
+        borderColor: alpha(themeColors.white, 0.35),
+      },
+      '& .Mui-focused .MuiOutlinedInput-notchedOutline': {
+        borderColor: themeColors.white,
+      },
+      '& input[type="date"]::-webkit-calendar-picker-indicator': {
+        filter: 'invert(1)',
+      },
+    },
   };
 };
 

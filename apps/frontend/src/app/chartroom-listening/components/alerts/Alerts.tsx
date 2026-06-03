@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import AlertsHeader from './AlertsHeader';
 import AlertsCard from './AlertsCard';
+import AlertsModal from './AlertsModal';
 import { useAlertsStyles } from './Alerts.styles';
 import { useChatroomStocksAlerts, AlertsViewType } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
 
@@ -27,6 +28,7 @@ const Alerts = ({
 }: AlertsProps) => {
   const styles = useAlertsStyles();
   const [selectedView, setSelectedView] = useState<AlertsViewType>('news'); // Default to 'news' as requested
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   // stockId is now passed as a prop
 
@@ -76,6 +78,7 @@ const Alerts = ({
         totalAlerts={_totalAlertsCount}
         selectedView={selectedView}
         onViewChange={setSelectedView}
+        onOpenModal={() => setIsModalOpen(true)}
       />
 
       <Box sx={styles.alertsContainer} onScroll={handleScroll}>
@@ -110,6 +113,15 @@ const Alerts = ({
           </>
         )}
       </Box>
+      <AlertsModal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        stockId={stockId}
+        timeFilter={timeFilter}
+        selectedView={selectedView}
+        customDateRange={customDateRange}
+        onInfluencerClick={onInfluencerClick}
+      />
     </CardLayout>
   );
 };
