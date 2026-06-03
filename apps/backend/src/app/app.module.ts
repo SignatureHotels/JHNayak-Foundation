@@ -9,6 +9,7 @@ import { ResearchCopilotModule } from './features/research-copilot/research-copi
 import { AiIntegrationModule } from './features/ai-integration/ai-integration.module';
 import { MailModule } from './mail/mail.module';
 import { ValuationModule } from './features/valuation/valuation.module';
+import { EarningsModule } from './features/earnings/earnings.module';
 import { TranscriptsModule } from './features/transcripts/transcripts.module';
 import { ReportsModule } from './features/reports/reports.module';
 import { AuthModule } from './features/auth/auth.module';
@@ -48,6 +49,7 @@ import { UsersModule } from './features/users/users.module';
     AiIntegrationModule,
     MailModule,
     ValuationModule,
+    EarningsModule,
     TranscriptsModule,
     AuthModule,
     ReportsModule,
