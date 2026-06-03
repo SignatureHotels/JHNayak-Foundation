@@ -13,7 +13,6 @@ import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistori
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 import {
-  calculatePriceRange,
   PriceChartPoint,
   transformRealtimeToChart,
   transformHistoricalEodToChart,
@@ -27,6 +26,10 @@ import {
 import { themeColors } from '../../../../theme/palette';
 import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
+import {
+  getPriceAxisScale,
+  getPriceDecimalsForRange,
+} from '../../utils/price-formatting';
 
 interface InsightsChartProps {
   stockId: number;
@@ -473,7 +476,17 @@ const InsightsChart = ({
     };
   }, [chartPoints, timeframe]);
 
-  const priceRange = calculatePriceRange(chartPoints, ['stock']);
+  const stockPriceValues = chartPoints
+    .map((point) => point.stock)
+    .filter((value): value is number => typeof value === 'number');
+  const priceDecimals = getPriceDecimalsForRange(
+    stockPriceValues.length ? Math.min(...stockPriceValues) : undefined,
+    stockPriceValues.length ? Math.max(...stockPriceValues) : undefined
+  );
+  const priceAxisScale = getPriceAxisScale(
+    stockPriceValues.length ? Math.min(...stockPriceValues) : undefined,
+    stockPriceValues.length ? Math.max(...stockPriceValues) : undefined
+  );
 
   const activeOverlay = showForex
     ? 'forex'
@@ -708,12 +721,13 @@ const InsightsChart = ({
       yAxis: [
         {
           type: 'value' as const,
-          min: (value) => Math.floor(value.min * 0.99),
-          max: (value) => Math.ceil(value.max * 1.01),
+          min: priceAxisScale.min,
+          max: priceAxisScale.max,
+          interval: priceAxisScale.interval,
           axisLabel: {
             color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
             formatter: (val: number) =>
-              formatCurrency(val, 2, effectiveMeta?.local_currency),
+              formatCurrency(val, priceDecimals, effectiveMeta?.local_currency),
           },
           splitLine: {
             show: true,
@@ -794,7 +808,7 @@ const InsightsChart = ({
                 } else if (p.seriesName === effectiveMeta?.stock_ticker) {
                   html += `${p.seriesName}: ${formatCurrency(
                     Number(val),
-                    2,
+                    priceDecimals,
                     effectiveMeta?.local_currency
                   )}<br/>`;
                 } else {
@@ -855,7 +869,7 @@ const InsightsChart = ({
                 } else if (p.seriesName === effectiveMeta?.stock_ticker) {
                   html += `${p.seriesName}: ${formatCurrency(
                     Number(val),
-                    2,
+                    priceDecimals,
                     effectiveMeta?.local_currency
                   )}<br/>`;
                 } else {
@@ -910,7 +924,8 @@ const InsightsChart = ({
       isHistorical,
       chartPoints,
       series,
-      priceRange,
+      priceDecimals,
+      priceAxisScale,
       rightAxisRange,
       activeOverlay,
       volumeRange,

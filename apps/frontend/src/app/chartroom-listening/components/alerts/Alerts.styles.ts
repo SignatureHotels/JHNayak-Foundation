@@ -73,6 +73,41 @@ export const useAlertsStyles = () => {
       // fontSize handled by Typography variant="body2"
       padding: theme.spacing(3),
     },
+    modalTextField: {
+      '& .MuiInputBase-root': {
+        color: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.04),
+      },
+      '& .MuiInputLabel-root': {
+        color: alpha(themeColors.white, 0.65),
+      },
+      '& .MuiInputLabel-root.Mui-focused': {
+        color: themeColors.white,
+      },
+      '& .MuiOutlinedInput-notchedOutline': {
+        borderColor: alpha(themeColors.white, 0.2),
+      },
+      '&:hover .MuiOutlinedInput-notchedOutline': {
+        borderColor: alpha(themeColors.white, 0.35),
+      },
+      '& .Mui-focused .MuiOutlinedInput-notchedOutline': {
+        borderColor: themeColors.white,
+      },
+      '& input[type="date"]::-webkit-calendar-picker-indicator': {
+        filter: 'invert(1)',
+      },
+      '& .MuiSvgIcon-root': {
+        color: alpha(themeColors.white, 0.7),
+      },
+    },
+    modalSummary: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexShrink: 0,
+      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      paddingBottom: theme.spacing(1.5),
+    },
   };
 };
 
@@ -135,6 +170,16 @@ export const useAlertsHeaderStyles = () => {
     headerRight: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
+    },
+    headerIconButton: {
+      color: alpha(themeColors.white, 0.82),
+      width: theme.spacing(4),
+      height: theme.spacing(4),
+      border: `1px solid ${alpha(themeColors.white, 0.14)}`,
+      '&:hover': {
+        color: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.08),
+      },
     },
     alertsCount: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,

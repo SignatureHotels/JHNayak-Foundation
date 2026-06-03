@@ -38,5 +38,7 @@ export { formatTime, formatTimeLong } from './formater/formatTime';
 export { formatNumber, formatNumberSafe } from './formater/formatNumber';
 
 // Calculations
-export { calculateIntradayChange } from './calculations/priceCalculations';
-
+export {
+  calculateIntradayChange,
+  resolveDayChangePctWithYfinanceFallback,
+} from './calculations/priceCalculations';

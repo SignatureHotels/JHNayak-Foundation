@@ -1167,7 +1167,8 @@ export class PortfolioService extends BaseService {
       // Frontend "Value" column uses colId "position_value_local".
       // Prefer local-currency value; fallback to USD if local is unavailable.
       position_value_local: 'COALESCE(t.value_local_curr, t.value_usd)',
-      day_price_change_pct: 't.day_price_change_pct',
+      day_price_change_pct:
+        'CASE WHEN t.yfinance_change_pct IS NOT NULL AND (t.day_price_change_pct IS NULL OR t.day_price_change_pct < t.yfinance_change_pct) THEN t.yfinance_change_pct ELSE t.day_price_change_pct END',
       volume_30d: 't.volume_30d',
       sentiment_score: 't.sentiment_score',
       flag_type: 't.flag_type',
@@ -3928,6 +3929,8 @@ export class PortfolioService extends BaseService {
           v.day_price_change_local_curr,
           v.day_price_change_usd,
           v.day_price_change_pct,
+          v.yfinance_closing_price,
+          v.yfinance_change_pct,
           v.volume,
           v.volume_30d,
           v.off_market_volume,

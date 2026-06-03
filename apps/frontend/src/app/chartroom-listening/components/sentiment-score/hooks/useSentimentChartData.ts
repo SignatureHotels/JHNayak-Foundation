@@ -16,6 +16,7 @@ import { useStockChartMetadata } from '../../../../../api-hooks/insights/useStoc
 import { useAfterMarketData } from '../../../../../api-hooks/insights/useAfterMarketData';
 import { normalizeTickerForInsights } from '../../../../../utils/normalizeTickerForInsights';
 import { transformHistoricalEodToChart } from '../../../../insights/utils/price-chart-transforms';
+import { getPriceAxisScale } from '../../../../insights/utils/price-formatting';
 
 export type SessionSentimentOverlay = string[];
 
@@ -896,11 +897,10 @@ export const useSentimentChartData = ({
 
     const priceRange = useMemo(() => {
         const priceValues = chartData.map(d => d.stockPrice).filter((v): v is number => v !== null && v !== undefined);
-        if (priceValues.length === 0) return { min: 0, max: 100 };
+        if (priceValues.length === 0) return { min: 0, max: 100, interval: 20 };
         const min = Math.min(...priceValues);
         const max = Math.max(...priceValues);
-        const padding = (max - min) * 0.1 || 1;
-        return { min: Math.max(0, Math.floor(min - padding)), max: Math.ceil(max + padding) };
+        return getPriceAxisScale(min, max);
     }, [chartData]);
 
     const {
