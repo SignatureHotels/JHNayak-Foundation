@@ -17,7 +17,11 @@ import { AgGridReact } from 'ag-grid-react';
 import { useNavigate } from 'react-router';
 import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
-import { formatCurrency, calculateIntradayChange } from '../../../../utils';
+import {
+  formatCurrency,
+  calculateIntradayChange,
+  resolveDayChangePctWithYfinanceFallback,
+} from '../../../../utils';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import { CellRenderer } from './';
@@ -273,6 +277,14 @@ const getColumnDefs = (
       minWidth: 90,
       cellStyle: styles.centeredCell,
       headerStyle: styles.centeredHeader,
+      valueGetter: (params) => {
+        const row = params.data as PortfolioStocksDetails | undefined;
+        if (!row) return 0;
+        return resolveDayChangePctWithYfinanceFallback(
+          row.day_price_change_pct,
+          row.yfinance_change_pct
+        );
+      },
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
         <CellRenderer {...params} cellType="price" />
       ),
@@ -781,7 +793,7 @@ const StocksGrid = ({
         intraday,
         eodBySymbol[sym]
       );
-      if (status === 'ok') {
+      if (pollIntraday && status === 'ok') {
         out[sym] = percentChange;
       }
     }
@@ -1389,10 +1401,15 @@ const StocksGrid = ({
                     ''
                   ).trim();
                   const live =
-                    tk && gridLiveDayPctByTicker[tk] !== undefined
+                    pollIntraday &&
+                    tk &&
+                    gridLiveDayPctByTicker[tk] !== undefined
                       ? gridLiveDayPctByTicker[tk]
                       : undefined;
-                  return live ?? stock.day_price_change_pct ?? 0;
+                  return live ?? resolveDayChangePctWithYfinanceFallback(
+                    stock.day_price_change_pct,
+                    stock.yfinance_change_pct
+                  );
                 })(),
                 volume_30d: 'Low' as const, // Volume level not needed for comparison
                 sentiment: stock.sentiment_score || 0,

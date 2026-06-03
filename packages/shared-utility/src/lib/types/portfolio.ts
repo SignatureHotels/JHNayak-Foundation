@@ -349,6 +349,14 @@ export const PortfolioStocksDetailsSchema = {
     day_price_change_pct: {
       type: 'number',
     },
+    yfinance_closing_price: {
+      type: ['number', 'null'],
+      multipleOf: 0.0001,
+    },
+    yfinance_change_pct: {
+      type: ['number', 'null'],
+      multipleOf: 0.00001,
+    },
     volume: {
       type: 'number',
     },

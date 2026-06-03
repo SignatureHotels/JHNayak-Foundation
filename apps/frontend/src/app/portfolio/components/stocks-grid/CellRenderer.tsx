@@ -12,7 +12,10 @@ import Icon from '@mdi/react';
 import { mdiTrendingDown, mdiTrendingUp, mdiDeleteOutline } from '@mdi/js';
 import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
-import { formatAmount } from '../../../../utils';
+import {
+  formatAmount,
+  resolveDayChangePctWithYfinanceFallback,
+} from '../../../../utils';
 import {
   useCellRendererStyles,
   getTooltipPopperStyles,
@@ -131,9 +134,10 @@ const CellRenderer = ({
 
   const rawDbDayPct =
     cellType === 'price'
-      ? typeof value === 'string'
-        ? parseFloat(value)
-        : (value as number) ?? 0
+      ? resolveDayChangePctWithYfinanceFallback(
+          typeof value === 'string' ? parseFloat(value) : (value as number),
+          data?.yfinance_change_pct
+        )
       : 0;
   // Match ingest listing ticker for FMP response keys (see StocksGrid viewport symbols)
   const tickerKeyForLive =
@@ -148,19 +152,20 @@ const CellRenderer = ({
     }
     | undefined;
   // Keep server-sorted "Day" ordering stable: when sorted by Day column, display DB value
-  // instead of live override to avoid visible order/value mismatch.
-  // For all other sorts, use live Day whenever we have it, even outside polling windows.
+  // with yfinance fallback instead of live override to avoid visible order/value mismatch.
+  // For all other sorts, use live Day only while the relevant market session is open.
   const shouldUseLiveDay = gridCtx?.activeSortBy !== 'day_price_change_pct';
   const liveDayPctFromFmp =
     cellType === 'price' && tickerKeyForLive
       ? gridCtx?.gridLiveDayPctByTicker?.[tickerKeyForLive]
       : undefined;
   // Show realtime Day only while market session polling is active.
-  // Outside session, use DB day_price_change_pct.
+  // Outside session, use DB day_price_change_pct with yfinance fallback.
   const priceValue =
     cellType !== 'price'
       ? 0
       : shouldUseLiveDay &&
+        gridCtx?.pollIntraday &&
         liveDayPctFromFmp !== undefined &&
         Number.isFinite(liveDayPctFromFmp)
         ? liveDayPctFromFmp

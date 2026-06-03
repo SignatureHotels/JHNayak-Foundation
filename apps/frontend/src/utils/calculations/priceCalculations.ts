@@ -9,6 +9,24 @@ const toPriceCalculationNumber = (
     : undefined;
 };
 
+export const resolveDayChangePctWithYfinanceFallback = (
+  dayPriceChangePct: number | string | null | undefined,
+  yfinanceChangePct: number | string | null | undefined
+) => {
+  const dbChangePct = toPriceCalculationNumber(dayPriceChangePct);
+  const yfinancePct = toPriceCalculationNumber(yfinanceChangePct);
+
+  if (dbChangePct === undefined) {
+    return yfinancePct ?? 0;
+  }
+
+  if (yfinancePct !== undefined && dbChangePct < yfinancePct) {
+    return yfinancePct;
+  }
+
+  return dbChangePct;
+};
+
 /**
  * Calculates intraday price change and percentage based on FMP documentation
  * currentPrice = latest 1-min candle close
