@@ -6,6 +6,7 @@ import {
   formatNumber,
   formatShortDate,
   calculateIntradayChange,
+  resolveDayChangePctWithYfinanceFallback,
 } from '../../../../utils';
 import { useStockInsightsLeftCardStyles } from './StockInsights.styles';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
@@ -125,17 +126,23 @@ const StockInsightsLeftCard = ({
   }, [realtimeBySymbol, eodBySymbol, stockSymbol]);
 
   const fallbackPrice = stocksDetails?.last_price_local_curr || 0;
-  const fallbackChangePct = stocksDetails?.day_price_change_pct || 0;
+  const fallbackChangePct = resolveDayChangePctWithYfinanceFallback(
+    stocksDetails?.day_price_change_pct,
+    stocksDetails?.yfinance_change_pct
+  );
   const fallbackChangeValue = stocksDetails?.day_price_change_local_curr || 0;
+  const hasLiveIntraday = pollIntraday && calcStatus === 'ok';
 
   // Final display values with fallbacks
-  const displayPrice = calculatedPrice ?? afterMarketPrice ?? fallbackPrice;
+  const displayPrice = hasLiveIntraday
+    ? calculatedPrice ?? afterMarketPrice ?? fallbackPrice
+    : afterMarketPrice ?? fallbackPrice;
 
   const displayChangeValue =
-    calcStatus === 'ok' ? calculatedChangeValue : fallbackChangeValue;
+    hasLiveIntraday ? calculatedChangeValue : fallbackChangeValue;
 
   const displayChangePct =
-    calcStatus === 'ok' ? calculatedChangePct : fallbackChangePct;
+    hasLiveIntraday ? calculatedChangePct : fallbackChangePct;
 
   // Color logic for price change: Green for positive, Red for negative, White for neutral
   const getChangeColor = (value: number) => {
@@ -189,7 +196,7 @@ const StockInsightsLeftCard = ({
               color: getChangeColor(displayChangePct),
             }}
           >
-            {formatPercentageChange(displayChangePct)}
+            {formatPercentageChange(displayChangePct, 2)}
           </Typography>
         </Box>
       </Box>

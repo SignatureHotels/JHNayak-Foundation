@@ -61,9 +61,9 @@ export const COMPONENT_COLORS = {
 export const COMPONENT_LABELS = {
   EARNINGS: 'Earnings',
   SEARCH_STOCK: 'Search Stock',
-  SEARCH_STOCKS_TICKER: 'Search stocks ticker or company',
+  SEARCH_STOCKS_TICKER: 'Search ticker',
   EARNINGS_THIS_WEEK: 'Earnings This Week',
-  COUNTRY: 'Country',
+  COUNTRY: 'All Countries',
   MARKET_CAP: 'Market Cap',
   ALL: 'All',
   NO_STOCKS_FOUND: 'No stocks found',
@@ -123,5 +123,3 @@ export const CHART_CONFIG = {
     X_AXIS_OFFSET: 20,
   },
 } as const;
-
-

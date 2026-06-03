@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { QueryEngine } from '../../common/query-engine';
 import {
     CompanyExecutiveSummary,
@@ -15,6 +15,44 @@ import axios from 'axios';
 @Injectable()
 export class ResearchCopilotService {
     constructor(private readonly queryEngine: QueryEngine) { }
+
+    private normalizeUsername(username: string): string {
+        return username.trim().toLowerCase();
+    }
+
+    async assertSessionBelongsToUser(
+        sessionId: string | undefined,
+        username: string
+    ): Promise<void> {
+        const normalizedSessionId = sessionId?.trim();
+        if (!normalizedSessionId) {
+            return;
+        }
+
+        const normalizedUsername = this.normalizeUsername(username);
+        const [stockResult, portfolioResult] = await Promise.all([
+            this.queryEngine.executeSql<{ user_id: string }>`
+                SELECT DISTINCT user_id
+                FROM ${sql.raw('semantic_db.vw_stock_copilot_chat_history')}
+                WHERE session_id = ${normalizedSessionId}
+            `,
+            this.queryEngine.executeSql<{ user_id: string }>`
+                SELECT DISTINCT user_id
+                FROM ${sql.raw('semantic_db.vw_portfolio_copilot_chat_history')}
+                WHERE session_id = ${normalizedSessionId}
+            `,
+        ]);
+
+        const owners = [...stockResult.rows, ...portfolioResult.rows]
+            .map((row) => String(row.user_id || '').trim().toLowerCase())
+            .filter(Boolean);
+
+        if (owners.some((owner) => owner !== normalizedUsername)) {
+            throw new ForbiddenException(
+                'You can only access chat sessions associated with your account'
+            );
+        }
+    }
 
     async getCompanyExecutiveSummary(
         stockId: number
@@ -88,7 +126,7 @@ export class ResearchCopilotService {
 
         const conditions = [sql`stock_id = ${stockId}`];
         if (username) {
-            conditions.push(sql`LOWER(user_id) = LOWER(${username})`);
+            conditions.push(sql`LOWER(user_id) = ${this.normalizeUsername(username)}`);
         }
         if (sessionId) {
             conditions.push(sql`session_id = ${sessionId}`);
@@ -119,7 +157,7 @@ export class ResearchCopilotService {
 
         const conditions = [sql`1=1`];
         if (username) {
-            conditions.push(sql`LOWER(user_id) = LOWER(${username})`);
+            conditions.push(sql`LOWER(user_id) = ${this.normalizeUsername(username)}`);
         }
         if (sessionId) {
             conditions.push(sql`session_id = ${sessionId}`);
@@ -137,16 +175,21 @@ export class ResearchCopilotService {
         return result.rows;
     }
 
-    async deleteChatSession(sessionId: string): Promise<void> {
+    async deleteChatSession(sessionId: string, username: string): Promise<void> {
+        await this.assertSessionBelongsToUser(sessionId, username);
+        const normalizedUsername = this.normalizeUsername(username);
+
         // Delete from base tables as views might have permission restrictions or not be auto-deletable
         await this.queryEngine.executeSql`
             DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCK_COPILOT_CHAT_HISTORY)} 
             WHERE session_id = ${sessionId}
+              AND LOWER(user_id) = ${normalizedUsername}
         `;
 
         await this.queryEngine.executeSql`
             DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_COPILOT_CHAT_HISTORY)} 
             WHERE session_id = ${sessionId}
+              AND LOWER(user_id) = ${normalizedUsername}
         `;
     }
 

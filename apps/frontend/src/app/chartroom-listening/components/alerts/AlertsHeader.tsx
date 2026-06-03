@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Box, Typography, Menu, MenuItem } from '@mui/material';
+import { Box, IconButton, Menu, MenuItem, Tooltip, Typography } from '@mui/material';
 import Icon from '@mdi/react';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
-import { mdiMenuDown, mdiNewspaperVariantOutline, mdiBullhornOutline } from '@mdi/js';
+import { mdiMenuDown, mdiNewspaperVariantOutline, mdiBullhornOutline, mdiFullscreen } from '@mdi/js';
 import { themeColors } from '../../../../theme/palette';
 import { useAlertsHeaderStyles } from './Alerts.styles';
 import { AlertsViewType } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
@@ -11,9 +11,15 @@ interface AlertsHeaderProps {
   totalAlerts: number;
   selectedView: AlertsViewType;
   onViewChange: (view: AlertsViewType) => void;
+  onOpenModal?: () => void;
 }
 
-const AlertsHeader = ({ totalAlerts, selectedView, onViewChange }: AlertsHeaderProps) => {
+const AlertsHeader = ({
+  totalAlerts,
+  selectedView,
+  onViewChange,
+  onOpenModal,
+}: AlertsHeaderProps) => {
   const styles = useAlertsHeaderStyles();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
@@ -103,6 +109,13 @@ const AlertsHeader = ({ totalAlerts, selectedView, onViewChange }: AlertsHeaderP
           {totalAlerts} {getCountLabel(selectedView)}
         </Typography>
         <Box sx={styles.separator} />
+        {onOpenModal && (
+          <Tooltip title="Open full screen">
+            <IconButton size="small" sx={styles.headerIconButton} onClick={onOpenModal}>
+              <Icon path={mdiFullscreen} size={0.75} />
+            </IconButton>
+          </Tooltip>
+        )}
       </Box>
     </Box>
   );

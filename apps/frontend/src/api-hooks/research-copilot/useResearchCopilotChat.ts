@@ -131,7 +131,6 @@ export const useResearchCopilotChat = (
                 baseURL,
                 {
                     question,
-                    username: user?.email || undefined,
                     session_id: activeSessionId,
                     chat_time: new Date().toISOString(),
                     // Explicitly handle modes to ensure correct history storage

@@ -11,7 +11,10 @@ import { useUserMarkets } from '../../api-hooks/users/useUserMarkets';
 
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
 import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
-import { calculateIntradayChange } from '../../utils';
+import {
+  calculateIntradayChange,
+  resolveDayChangePctWithYfinanceFallback,
+} from '../../utils';
 import {
   shouldPollIntradayForInsights,
   INTRADAY_GRID_REFETCH_MS,
@@ -161,13 +164,18 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     canonical_ticker?: string | null;
     ticker?: string | null;
     day_price_change_pct?: number | null;
+    yfinance_change_pct?: number | null;
     last_price_local_curr?: number | null;
     local_currency?: string | null;
   }) => {
+    const fallbackChangePct = resolveDayChangePctWithYfinanceFallback(
+      stock.day_price_change_pct,
+      stock.yfinance_change_pct
+    );
     const feedSymbol = (stock.ticker || stock.canonical_ticker || '').trim();
-    if (!feedSymbol) {
+    if (!feedSymbol || !pollIntraday) {
       return {
-        changePct: stock.day_price_change_pct || 0,
+        changePct: fallbackChangePct,
         priceValue: stock.last_price_local_curr,
       };
     }
@@ -183,7 +191,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
 
     if (calcStatus !== 'ok') {
       return {
-        changePct: stock.day_price_change_pct || 0,
+        changePct: fallbackChangePct,
         priceValue: stock.last_price_local_curr,
       };
     }

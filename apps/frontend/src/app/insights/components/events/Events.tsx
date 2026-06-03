@@ -1,13 +1,15 @@
-import { Box, Typography } from '@mui/material';
+import { Box, IconButton, Tooltip, Typography } from '@mui/material';
+import Icon from '@mdi/react';
+import { mdiFullscreen } from '@mdi/js';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
-import { EventCard } from './';
+import { EventCard, EventsModal } from './';
 import { useEventsStyles } from './Events.styles';
 import { useStockCausalityNewsFeed } from '../../../../api-hooks/insights/useStockCausalityNewsFeed';
 import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
 import { EventData } from '../../utils/types';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 import { Timeframe } from '../../utils/historical-price-transform';
@@ -36,6 +38,7 @@ interface EventsProps {
 
 const Events = ({ stockId, globalTimeframe }: EventsProps) => {
   const styles = useEventsStyles();
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const { startDate, endDate } = useMemo(() => {
     const today = startOfDay(new Date());
     if (globalTimeframe === 'today') {
@@ -226,6 +229,17 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
           <SectionHeader
             title={`${COMPONENT_LABELS.EVENTS} & News`}
             innerHeader
+            rightComponent={
+              <Tooltip title="Open full screen">
+                <IconButton
+                  size="small"
+                  sx={styles.headerIconButton}
+                  onClick={() => setIsModalOpen(true)}
+                >
+                  <Icon path={mdiFullscreen} size={0.8} />
+                </IconButton>
+              </Tooltip>
+            }
           />
           <Box sx={styles.divider} />
           <Box
@@ -302,6 +316,13 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
           </Box>
         </Box>
       </CardLayout>
+      <EventsModal
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        stockId={stockId}
+        initialStartDate={startDate}
+        initialEndDate={endDate}
+      />
     </Box>
   );
 };

@@ -153,10 +153,6 @@ const ActiveChartBox = ({
 
   const handleFilterSelect = useCallback(
     (value: string) => {
-      if (onClearBarFilter) {
-        onClearBarFilter();
-      }
-
       switch (value) {
         case 'Date':
           setFilter('date');
@@ -185,7 +181,7 @@ const ActiveChartBox = ({
           setFilter(null);
       }
     },
-    [onClearBarFilter, dateRange, startDate]
+    [dateRange, startDate]
   );
 
   // Optimize: Memoize base messages separately from filtering
@@ -306,7 +302,6 @@ const ActiveChartBox = ({
       if (barFilterType === 'all') {
         items.sort((a, b) => new Date(b.analyzed_at || '').getTime() - new Date(a.analyzed_at || '').getTime());
       }
-      return items;
     }
 
     // 3. Manual Filter Dropdown
@@ -361,34 +356,55 @@ const ActiveChartBox = ({
       onFiltersChange({
         ...activeFilters,
         searchQuery: '',
+        searchTags: [],
       });
     }
   }, [onFiltersChange, activeFilters]);
 
-  const calculatedTotal = useMemo(() => {
-    // If override messages (Word Cloud) are active, use their count
+  const handleClearAllContextFilters = useCallback(() => {
+    if (filter === 'date') {
+      onDateRangeChange({ start: null, end: null });
+    }
+
+    setFilter(null);
+
+    if (barFilterDate || barFilterType) {
+      onClearBarFilter?.();
+    }
+
     if (overrideMessages && overrideMessages.length > 0) {
-      return overrideMessages.length;
+      onClearOverrideMessages?.();
     }
 
-    // If client-side search or tags are active, use the filtered messages count
-    if (activeFilters?.searchQuery || (activeFilters?.searchTags && activeFilters.searchTags.length > 0)) {
-      return displayedMessages.length;
+    if (
+      onFiltersChange &&
+      activeFilters &&
+      (activeFilters.searchQuery || (activeFilters.searchTags && activeFilters.searchTags.length > 0))
+    ) {
+      onFiltersChange({
+        ...activeFilters,
+        searchQuery: '',
+        searchTags: [],
+      });
     }
+  }, [
+    activeFilters,
+    barFilterDate,
+    barFilterType,
+    filter,
+    onClearBarFilter,
+    onClearOverrideMessages,
+    onDateRangeChange,
+    onFiltersChange,
+    overrideMessages,
+  ]);
 
-    // If a manual client-side filter (dropdown) is active (except 'date' which is partially server-side handled via dateRange),
-    // use the displayed count.
-    if (filter && filter !== 'date') {
-      return displayedMessages.length;
-    }
+  const isSearchFilterActive = Boolean(
+    activeFilters?.searchQuery ||
+    (activeFilters?.searchTags && activeFilters.searchTags.length > 0)
+  );
 
-    // If specific bar (date) is selected from chart, use the filtered messages count directly
-    if (barFilterDate) {
-      return displayedMessages.length;
-    }
-
-    return displayedMessages.length;
-  }, [displayedMessages.length, barFilterDate, filter, activeFilters, overrideMessages]);
+  const calculatedTotal = useMemo(() => displayedMessages.length, [displayedMessages.length]);
 
   const isLoadingFinal =
     (hasServerSideFilters && isFilteredLoading && displayedMessages.length === 0) ||
@@ -430,8 +446,10 @@ const ActiveChartBox = ({
         onClearBarFilter={onClearBarFilter}
         isOverrideActive={!!(overrideMessages && overrideMessages.length > 0)}
         onClearOverrideMessages={onClearOverrideMessages}
-        isSearchActive={!!activeFilters?.searchQuery}
+        isSearchActive={isSearchFilterActive}
         onClearSearch={handleClearSearch}
+        isManualFilterActive={!!filter}
+        onClearFilters={handleClearAllContextFilters}
         onFullscreen={() => setFullscreenModalOpen(true)}
       />
 
@@ -569,6 +587,9 @@ const ActiveChartBox = ({
         onClearBarFilter={onClearBarFilter}
         isOverrideActive={!!(overrideMessages && overrideMessages.length > 0)}
         onClearOverrideMessages={onClearOverrideMessages}
+        isSearchActive={isSearchFilterActive}
+        isManualFilterActive={!!filter}
+        onClearFilters={handleClearAllContextFilters}
       />
     </CardLayout>
   );

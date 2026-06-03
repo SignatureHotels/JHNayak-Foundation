@@ -18,6 +18,7 @@ import {
   useForgotPassword,
   useResetPassword,
 } from '../../api-hooks/auth/useAuth';
+import { getPasswordPolicyViolation } from '../../utils/password-policy';
 
 type AuthMode = 'signin' | 'signup' | 'forgot' | 'otp';
 
@@ -130,6 +131,11 @@ const Login = () => {
       setErrorMsg('OTP and Password are required');
       return;
     }
+    const passwordPolicyViolation = getPasswordPolicyViolation(password);
+    if (passwordPolicyViolation) {
+      setErrorMsg(passwordPolicyViolation);
+      return;
+    }
     if (password !== confirmPassword) {
       setErrorMsg('Passwords do not match');
       return;
@@ -178,8 +184,9 @@ const Login = () => {
       setErrorMsg('Please enter OTP and new password');
       return;
     }
-    if (password.length < 8) {
-      setErrorMsg('Password must be at least 8 characters');
+    const passwordPolicyViolation = getPasswordPolicyViolation(password);
+    if (passwordPolicyViolation) {
+      setErrorMsg(passwordPolicyViolation);
       return;
     }
     resetPasswordMutation.mutate(

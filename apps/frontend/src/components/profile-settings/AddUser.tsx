@@ -1,16 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type {
-    AdminAddUserResponse,
-    AdminPatchUserRequest,
-    AdminPatchUserResponse,
-    User,
-} from '@ef-workspace/shared-utility';
+import type { AdminAddUserResponse, AdminPatchUserRequest, AdminPatchUserResponse, User } from '@ef-workspace/shared-utility';
 import { useAdminAddUser, useUsers, useUpdateUser, useAdminDeleteUser, useAvailableMarkets } from '../../api-hooks/users';
 import { Box, Typography, Button, IconButton, Alert, Snackbar, MenuItem, Select, CircularProgress, Autocomplete, TextField, Chip, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiAccountPlus, mdiAccount, mdiEmail, mdiLockOutline, mdiEye, mdiEyeOff, mdiAccountEdit } from '@mdi/js';
 import { useProfileSettingsStyles } from './ProfileSettings.styles';
 import { themeColors } from '../../theme/palette';
+import { getPasswordPolicyViolation } from '../../utils/password-policy';
 
 interface AddUserProps {
     /** User row from the list — pre-fills the edit modal immediately. */
@@ -31,27 +27,33 @@ const AXIOS_GENERIC_STATUS = /^Request failed with status code \d{3}$/i;
 
 /** Strong one-time style password (mixed case, digits, symbols) for new accounts. */
 function generateTemporaryPassword(length = 16): string {
-    const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    const lowercase = 'abcdefghijklmnopqrstuvwxyz';
-    const digits = '0123456789';
-    const symbols = '|()%!@#$^&*_+-=[]{};:,.?<>~';
-    const all = uppercase + lowercase + digits + symbols;
-    const cryptoObj = globalThis.crypto;
-    const pick = (chars: string) => {
-        const buf = new Uint32Array(1);
-        cryptoObj.getRandomValues(buf);
-        return chars[buf[0] % chars.length];
-    };
-    const required = [pick(uppercase), pick(lowercase), pick(digits), pick(symbols)];
-    const rest = Array.from({ length: Math.max(0, length - 4) }, () => pick(all));
-    const arr = [...required, ...rest];
-    for (let i = arr.length - 1; i > 0; i--) {
-        const buf = new Uint32Array(1);
-        cryptoObj.getRandomValues(buf);
-        const j = buf[0] % (i + 1);
-        [arr[i], arr[j]] = [arr[j], arr[i]];
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+        const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const lowercase = 'abcdefghijklmnopqrstuvwxyz';
+        const digits = '0123456789';
+        const symbols = '|()%!@#$^&*_+-=[]{};:,.?<>~';
+        const all = uppercase + lowercase + digits + symbols;
+        const cryptoObj = globalThis.crypto;
+        const pick = (chars: string) => {
+            const buf = new Uint32Array(1);
+            cryptoObj.getRandomValues(buf);
+            return chars[buf[0] % chars.length];
+        };
+        const required = [pick(uppercase), pick(lowercase), pick(digits), pick(symbols)];
+        const rest = Array.from({ length: Math.max(0, length - 4) }, () => pick(all));
+        const arr = [...required, ...rest];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const buf = new Uint32Array(1);
+            cryptoObj.getRandomValues(buf);
+            const j = buf[0] % (i + 1);
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        const generated = arr.join('');
+        if (!getPasswordPolicyViolation(generated)) {
+            return generated;
+        }
     }
-    return arr.join('');
+    return 'Ef!2026SecureTemp';
 }
 
 /** Prefer server message; never surface raw Axios status text as the only copy. */
@@ -59,9 +61,7 @@ const getUsersApiErrorMessage = (error: unknown): string => {
     if (error && typeof error === 'object' && 'response' in error) {
         const response = (error as { response?: { status?: number; data?: unknown } }).response;
         const status = response?.status;
-        const data = response?.data as
-            | { message?: string | string[]; error?: string }
-            | undefined;
+        const data = response?.data as { message?: string | string[]; error?: string } | undefined;
 
         if (data) {
             const msg = data.message;
@@ -158,9 +158,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
             return;
         }
         applyProfileToForm(editingUser);
-        const fromList = usersData?.users?.find(
-            (u) => Number(u.user_id) === Number(editingUser.user_id)
-        );
+        const fromList = usersData?.users?.find((u) => Number(u.user_id) === Number(editingUser.user_id));
         if (fromList) {
             applyProfileToForm(fromList);
         }
@@ -182,24 +180,20 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
             return;
         }
 
-        const allowedDomains = [
-            'equitiesfirst.com',
-            'buysideresearch.net',
-            'bernailab.com',
-        ];
+        const allowedDomains = ['equitiesfirst.com', 'buysideresearch.net', 'bernailab.com'];
         const domain = email.split('@')[1];
 
         if (!domain || !allowedDomains.includes(domain.toLowerCase())) {
-            showSnackbar(
-                'Email domain not allowed. Access is restricted to approved domains.',
-                'error'
-            );
+            showSnackbar('Email domain not allowed. Access is restricted to approved domains.', 'error');
             return;
         }
 
-        if (mode === 'add' && password.length < 8) {
-            showSnackbar('Password must be at least 8 characters.', 'error');
-            return;
+        if (mode === 'add') {
+            const passwordPolicyViolation = getPasswordPolicyViolation(password);
+            if (passwordPolicyViolation) {
+                showSnackbar(passwordPolicyViolation, 'error');
+                return;
+            }
         }
 
         if (mode === 'edit') {
@@ -233,15 +227,13 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                     },
                     onError: (error: unknown) => {
                         showSnackbar(getUsersApiErrorMessage(error), 'error');
-                    }
+                    },
                 }
             );
             return;
         }
 
-        const marketsPayload = selectedMarkets
-            .map((m) => m.trim())
-            .filter(Boolean);
+        const marketsPayload = selectedMarkets.map((m) => m.trim()).filter(Boolean);
         const r = role.trim().toLowerCase();
         if (r === 'admin') {
             if (!(marketsPayload.length === 1 && marketsPayload[0] === 'Global')) {
@@ -250,10 +242,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
             }
         } else if (r === 'country head') {
             if (marketsPayload.includes('Global')) {
-                showSnackbar(
-                    'Country Head cannot be assigned Global. Choose one or more specific markets.',
-                    'error'
-                );
+                showSnackbar('Country Head cannot be assigned Global. Choose one or more specific markets.', 'error');
                 return;
             }
             if (marketsPayload.length === 0) {
@@ -263,7 +252,14 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
         }
 
         addUserMutation.mutate(
-            { firstName, lastName, email, role, password, marketNames: marketsPayload },
+            {
+                firstName,
+                lastName,
+                email,
+                role,
+                password,
+                marketNames: marketsPayload,
+            },
             {
                 onSuccess: (data: AdminAddUserResponse) => {
                     showSnackbar(data.message || 'User created successfully.', 'success');
@@ -271,7 +267,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                 },
                 onError: (error: unknown) => {
                     showSnackbar(getUsersApiErrorMessage(error), 'error');
-                }
+                },
             }
         );
     };
@@ -288,13 +284,20 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                     setOpenDeleteDialog(false);
                     resetForm();
                 }
-            }
+            },
         });
     };
 
     return (
         <Box sx={isModal ? { p: 3, outline: 'none' } : styles.sectionCard}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    mb: 1,
+                }}
+            >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Icon path={mode === 'add' ? mdiAccountPlus : mdiAccountEdit} size={1} color="white" />
                     <Typography variant="h6" sx={styles.sectionTitle}>
@@ -312,7 +315,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                                 textTransform: 'none',
                                 fontSize: '12px',
                                 px: 2,
-                                '&:hover': { background: 'rgba(45, 202, 255, 0.1)' }
+                                '&:hover': { background: 'rgba(45, 202, 255, 0.1)' },
                             }}
                         >
                             Cancel Edit
@@ -321,9 +324,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                 </Box>
             </Box>
             <Typography variant="body2" sx={styles.sectionSubtitle}>
-                {mode === 'add'
-                    ? 'Manually create a new user account. They will receive an email with these credentials.'
-                    : 'Update first name, last name, or email only. Role, password, and markets are managed elsewhere.'}
+                {mode === 'add' ? 'Manually create a new user account. They will receive an email with these credentials.' : 'Update first name, last name, or email only. Role, password, and markets are managed elsewhere.'}
             </Typography>
 
             <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -331,110 +332,102 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
 
                 <Box sx={styles.formGrid}>
                     <Box sx={styles.inputGroup}>
-                        <Typography variant="caption" sx={styles.inputLabel}>First Name</Typography>
+                        <Typography variant="caption" sx={styles.inputLabel}>
+                            First Name
+                        </Typography>
                         <Box sx={styles.inputField}>
                             <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
-                            <input
-                                type="text"
-                                placeholder="First Name"
-                                value={firstName}
-                                onChange={(e) => setFirstName(e.target.value)}
-                            />
+                            <input type="text" placeholder="First Name" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
                         </Box>
                     </Box>
 
                     <Box sx={styles.inputGroup}>
-                        <Typography variant="caption" sx={styles.inputLabel}>Last Name</Typography>
+                        <Typography variant="caption" sx={styles.inputLabel}>
+                            Last Name
+                        </Typography>
                         <Box sx={styles.inputField}>
                             <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
-                            <input
-                                type="text"
-                                placeholder="Last Name"
-                                value={lastName}
-                                onChange={(e) => setLastName(e.target.value)}
-                            />
+                            <input type="text" placeholder="Last Name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
                         </Box>
                     </Box>
 
                     <Box sx={styles.inputGroup}>
-                        <Typography variant="caption" sx={styles.inputLabel}>Email Address</Typography>
+                        <Typography variant="caption" sx={styles.inputLabel}>
+                            Email Address
+                        </Typography>
                         <Box sx={styles.inputField}>
                             <Icon path={mdiEmail} size={0.8} color="#99A1AF" />
-                            <input
-                                type="email"
-                                placeholder="email@example.com"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                            />
+                            <input type="email" placeholder="email@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
                         </Box>
                     </Box>
 
                     {mode === 'add' && (
-                    <Box sx={styles.inputGroup}>
-                        <Typography variant="caption" sx={styles.inputLabel}>Initial Password</Typography>
-                        <Box sx={styles.inputField}>
-                            <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
-                            <input
-                                type={showPassword ? "text" : "password"}
-                                placeholder="Password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                            />
-                            <IconButton onClick={() => setShowPassword(!showPassword)} size="small" sx={{ p: 0.5 }}>
-                                <Icon path={showPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
-                            </IconButton>
+                        <Box sx={styles.inputGroup}>
+                            <Typography variant="caption" sx={styles.inputLabel}>
+                                Initial Password
+                            </Typography>
+                            <Box sx={styles.inputField}>
+                                <Icon path={mdiLockOutline} size={0.8} color="#99A1AF" />
+                                <input type={showPassword ? 'text' : 'password'} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                                <IconButton onClick={() => setShowPassword(!showPassword)} size="small" sx={{ p: 0.5 }}>
+                                    <Icon path={showPassword ? mdiEyeOff : mdiEye} size={0.8} color="#99A1AF" />
+                                </IconButton>
+                            </Box>
                         </Box>
-                    </Box>
                     )}
 
                     {mode === 'add' && (
-                    <Box sx={styles.inputGroup}>
-                        <Typography variant="caption" sx={styles.inputLabel}>User Role</Typography>
-                        <Select
-                            value={role}
-                            onChange={(e) => {
-                                const nextRole = e.target.value as string;
-                                setRole(nextRole);
-                                if (nextRole === 'admin') {
-                                    setSelectedMarkets(['Global']);
-                                } else if (nextRole === 'country head') {
-                                    setSelectedMarkets((prev) => {
-                                        const noGlobal = prev.filter((m) => m !== 'Global');
-                                        if (noGlobal.length > 0) return noGlobal;
-                                        const first = availableMarkets.find((m) => m !== 'Global');
-                                        return first ? [first] : [];
-                                    });
-                                }
-                            }}
-                            sx={{
-                                backgroundColor: themeColors.black,
-                                color: themeColors.white,
-                                border: `1px solid ${themeColors.grey3}`,
-                                '.MuiSelect-select': {
-                                    padding: '12px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 1
-                                },
-                                '.MuiOutlinedInput-notchedOutline': { border: 'none' },
-                                '.MuiSvgIcon-root': { color: themeColors.grey3 }
-                            }}
-                            renderValue={(selected) => (
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
-                                    {selected === 'admin' ? 'Admin' : 'Country Head'}
-                                </Box>
-                            )}
-                        >
-                            <MenuItem value="admin">Admin</MenuItem>
-                            <MenuItem value="country head">Country Head</MenuItem>
-                        </Select>
-                    </Box>
+                        <Box sx={styles.inputGroup}>
+                            <Typography variant="caption" sx={styles.inputLabel}>
+                                User Role
+                            </Typography>
+                            <Select
+                                value={role}
+                                onChange={(e) => {
+                                    const nextRole = e.target.value as string;
+                                    setRole(nextRole);
+                                    if (nextRole === 'admin') {
+                                        setSelectedMarkets(['Global']);
+                                    } else if (nextRole === 'country head') {
+                                        setSelectedMarkets((prev) => {
+                                            const noGlobal = prev.filter((m) => m !== 'Global');
+                                            if (noGlobal.length > 0) return noGlobal;
+                                            const first = availableMarkets.find((m) => m !== 'Global');
+                                            return first ? [first] : [];
+                                        });
+                                    }
+                                }}
+                                sx={{
+                                    backgroundColor: themeColors.black,
+                                    color: themeColors.white,
+                                    border: `1px solid ${themeColors.grey3}`,
+                                    '.MuiSelect-select': {
+                                        padding: '12px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 1,
+                                    },
+                                    '.MuiOutlinedInput-notchedOutline': { border: 'none' },
+                                    '.MuiSvgIcon-root': { color: themeColors.grey3 },
+                                }}
+                                renderValue={(selected) => (
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                        <Icon path={mdiAccount} size={0.8} color="#99A1AF" />
+                                        {selected === 'admin' ? 'Admin' : 'Country Head'}
+                                    </Box>
+                                )}
+                            >
+                                <MenuItem value="admin">Admin</MenuItem>
+                                <MenuItem value="country head">Country Head</MenuItem>
+                            </Select>
+                        </Box>
                     )}
 
                     {mode === 'add' && (
                         <Box sx={{ ...styles.inputGroup, gridColumn: 'span 2' }}>
-                            <Typography variant="caption" sx={styles.inputLabel}>Assign Markets</Typography>
+                            <Typography variant="caption" sx={styles.inputLabel}>
+                                Assign Markets
+                            </Typography>
                             <Autocomplete
                                 multiple
                                 options={availableMarkets}
@@ -446,8 +439,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                                 }}
                                 onChange={(_event, newValue) => {
                                     if (role === 'admin') {
-                                        const onlyGlobal =
-                                            newValue.length === 1 && newValue[0] === 'Global';
+                                        const onlyGlobal = newValue.length === 1 && newValue[0] === 'Global';
                                         if (onlyGlobal) {
                                             setSelectedMarkets(['Global']);
                                             return;
@@ -463,9 +455,7 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                                             if (filtered.length > 0) {
                                                 setSelectedMarkets(filtered);
                                             } else {
-                                                const fallback = availableMarkets.find(
-                                                    (m) => m !== 'Global'
-                                                );
+                                                const fallback = availableMarkets.find((m) => m !== 'Global');
                                                 setSelectedMarkets(fallback ? [fallback] : []);
                                             }
                                         }
@@ -493,8 +483,8 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                                                 padding: '4px',
                                                 color: themeColors.white,
                                                 '& fieldset': { border: 'none' },
-                                                '& input': { color: themeColors.white }
-                                            }
+                                                '& input': { color: themeColors.white },
+                                            },
                                         }}
                                     />
                                 )}
@@ -509,44 +499,35 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                                                 border: `1px solid ${themeColors.primaryButtonBackground}`,
                                                 '& .MuiChip-deleteIcon': {
                                                     color: themeColors.primaryButtonText,
-                                                }
+                                                },
                                             }}
                                         />
                                     ))
                                 }
                                 sx={{
-                                    '& .MuiAutocomplete-popupIndicator': { color: themeColors.white },
-                                    '& .MuiAutocomplete-clearIndicator': { color: themeColors.white }
+                                    '& .MuiAutocomplete-popupIndicator': {
+                                        color: themeColors.white,
+                                    },
+                                    '& .MuiAutocomplete-clearIndicator': {
+                                        color: themeColors.white,
+                                    },
                                 }}
                             />
                             <Typography variant="caption" sx={{ color: themeColors.grey3, mt: 1, display: 'block' }}>
-                                {role === 'admin'
-                                    ? 'Admin accounts always have Global access (all markets).'
-                                    : 'Country Head: pick one or more specific markets. Global is not available for this role.'}
+                                {role === 'admin' ? 'Admin accounts always have Global access (all markets).' : 'Country Head: pick one or more specific markets. Global is not available for this role.'}
                             </Typography>
                         </Box>
                     )}
                 </Box>
             </Box>
 
-            <Button
-                variant="contained"
-                sx={styles.updateButton}
-                onClick={handleAction}
-                disabled={addUserMutation.isPending || updateUserMutation.isPending}
-            >
-                {addUserMutation.isPending || updateUserMutation.isPending ? (
-                    <CircularProgress size={20} color="inherit" />
-                ) : mode === 'add' ? 'Create User Account' : 'Save Profile Changes'}
+            <Button variant="contained" sx={styles.updateButton} onClick={handleAction} disabled={addUserMutation.isPending || updateUserMutation.isPending}>
+                {addUserMutation.isPending || updateUserMutation.isPending ? <CircularProgress size={20} color="inherit" /> : mode === 'add' ? 'Create User Account' : 'Save Profile Changes'}
             </Button>
 
             {/* Delete Button moved to header */}
 
-            <Dialog
-                open={openDeleteDialog}
-                onClose={() => !deleteUserMutation.isPending && setOpenDeleteDialog(false)}
-                PaperProps={{ sx: styles.dialogPaper }}
-            >
+            <Dialog open={openDeleteDialog} onClose={() => !deleteUserMutation.isPending && setOpenDeleteDialog(false)} PaperProps={{ sx: styles.dialogPaper }}>
                 <DialogTitle sx={styles.dialogTitle}>Delete User Account</DialogTitle>
                 <DialogContent>
                     <DialogContentText sx={styles.dialogContentText}>
@@ -560,35 +541,17 @@ const AddUser: React.FC<AddUserProps> = ({ editingUser, onCancelEdit, isModal })
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions sx={styles.dialogActions}>
-                    <Button
-                        onClick={() => setOpenDeleteDialog(false)}
-                        sx={styles.cancelButton}
-                        disabled={deleteUserMutation.isPending}
-                    >
+                    <Button onClick={() => setOpenDeleteDialog(false)} sx={styles.cancelButton} disabled={deleteUserMutation.isPending}>
                         Cancel
                     </Button>
-                    <Button
-                        onClick={handleDeleteUser}
-                        sx={styles.confirmButton}
-                        disabled={deleteUserMutation.isPending}
-                    >
+                    <Button onClick={handleDeleteUser} sx={styles.confirmButton} disabled={deleteUserMutation.isPending}>
                         {deleteUserMutation.isPending ? 'Deleting...' : 'Delete Permanently'}
                     </Button>
                 </DialogActions>
             </Dialog>
 
-            <Snackbar
-                open={snackbar.open}
-                autoHideDuration={6000}
-                onClose={closeSnackbar}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-            >
-                <Alert
-                    onClose={closeSnackbar}
-                    severity={snackbar.severity}
-                    variant="filled"
-                    sx={{ width: '100%' }}
-                >
+            <Snackbar open={snackbar.open} autoHideDuration={6000} onClose={closeSnackbar} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+                <Alert onClose={closeSnackbar} severity={snackbar.severity} variant="filled" sx={{ width: '100%' }}>
                     {snackbar.message}
                 </Alert>
             </Snackbar>

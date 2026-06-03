@@ -28,6 +28,10 @@ import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
 import { StockChartMetadata } from '../../../../api/insights/insights';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
+import {
+  getPriceAxisScale,
+  getPriceDecimalsForRange,
+} from '../../utils/price-formatting';
 
 interface VolatilityOverviewChartProps {
   stockId: number;
@@ -454,9 +458,8 @@ const VolatilityOverviewChart = ({
     .filter((v): v is number => typeof v === 'number');
   const minPrice = priceValues.length ? Math.min(...priceValues) : 0;
   const maxPrice = priceValues.length ? Math.max(...priceValues) : 1;
-  const pricePad = (maxPrice - minPrice || Math.abs(maxPrice) || 1) * 0.05;
-  const leftMin = minPrice - pricePad;
-  const leftMax = maxPrice + pricePad;
+  const priceDecimals = getPriceDecimalsForRange(minPrice, maxPrice);
+  const priceAxisScale = getPriceAxisScale(minPrice, maxPrice);
 
   const activeVolKeys = [activeVolKey] as Array<
     | 'volatility7Days'
@@ -559,7 +562,7 @@ const VolatilityOverviewChart = ({
               if (p.seriesName === 'Price') {
                 return `Price: ${formatCurrency(
                   Number(val),
-                  2,
+                  priceDecimals,
                   localCurrency
                 )}`;
               }
@@ -600,12 +603,14 @@ const VolatilityOverviewChart = ({
         {
           type: 'value',
           position: 'left',
-          min: leftMin,
-          max: leftMax,
+          min: priceAxisScale.min,
+          max: priceAxisScale.max,
+          interval: priceAxisScale.interval,
           splitNumber: 4,
           axisLabel: {
             color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
-            formatter: (v: number) => formatCurrency(v, 2, localCurrency),
+            formatter: (v: number) =>
+              formatCurrency(v, priceDecimals, localCurrency),
           },
           splitLine: {
             lineStyle: {
@@ -689,7 +694,15 @@ const VolatilityOverviewChart = ({
     };
 
     return option;
-  }, [chartData, activeVolKeys.length, leftMin, leftMax, volMin, activeVolKey]);
+  }, [
+    chartData,
+    activeVolKeys.length,
+    volMin,
+    activeVolKey,
+    priceDecimals,
+    priceAxisScale,
+    localCurrency,
+  ]);
 
   return (
     <Box sx={styles.container}>

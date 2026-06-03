@@ -1,3 +1,32 @@
+const PRICE_CALCULATION_DECIMALS = 6;
+
+const toPriceCalculationNumber = (
+  value: number | string | null | undefined
+) => {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue)
+    ? Number(numericValue.toFixed(PRICE_CALCULATION_DECIMALS))
+    : undefined;
+};
+
+export const resolveDayChangePctWithYfinanceFallback = (
+  dayPriceChangePct: number | string | null | undefined,
+  yfinanceChangePct: number | string | null | undefined
+) => {
+  const dbChangePct = toPriceCalculationNumber(dayPriceChangePct);
+  const yfinancePct = toPriceCalculationNumber(yfinanceChangePct);
+
+  if (dbChangePct === undefined) {
+    return yfinancePct ?? 0;
+  }
+
+  if (yfinancePct !== undefined && dbChangePct < yfinancePct) {
+    return yfinancePct;
+  }
+
+  return dbChangePct;
+};
+
 /**
  * Calculates intraday price change and percentage based on FMP documentation
  * currentPrice = latest 1-min candle close
@@ -36,9 +65,9 @@ export const calculateIntradayChange = (
 
   // 1. Select currentPrice: Priority to the most recent timestamp
   if (latestIntraday && intradayTime >= eodTime) {
-    currentPrice = latestIntraday.close;
+    currentPrice = toPriceCalculationNumber(latestIntraday.close);
   } else if (latestEod) {
-    currentPrice = latestEod.close;
+    currentPrice = toPriceCalculationNumber(latestEod.close);
   }
 
   // 2. Select previousClose: Find the first EOD record STRICTLY older than currentPrice date
@@ -52,10 +81,10 @@ export const calculateIntradayChange = (
     const truePreviousEod = sortedEod.find(eod => eod.date < currentPriceDate);
 
     if (truePreviousEod) {
-      previousClose = truePreviousEod.close;
+      previousClose = toPriceCalculationNumber(truePreviousEod.close);
     } else {
       // Fallback: if all EODs are same day or newer (unlikely), use index 1
-      previousClose = sortedEod[1]?.close;
+      previousClose = toPriceCalculationNumber(sortedEod[1]?.close);
     }
   }
 
@@ -69,8 +98,15 @@ export const calculateIntradayChange = (
     };
   }
 
-  const priceChange = currentPrice - previousClose;
-  const percentChange = (priceChange / previousClose) * 100;
+  const rawPriceChange = currentPrice - previousClose;
+  const priceChange = Number(
+    rawPriceChange.toFixed(PRICE_CALCULATION_DECIMALS)
+  );
+  const percentChange = Number(
+    ((rawPriceChange / previousClose) * 100).toFixed(
+      PRICE_CALCULATION_DECIMALS
+    )
+  );
 
   return {
     currentPrice,

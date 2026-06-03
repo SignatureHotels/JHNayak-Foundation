@@ -1,21 +1,17 @@
 import { useState, useRef } from 'react';
-import { Box, Button, Menu, MenuItem, IconButton } from '@mui/material';
+import { Box, Button, IconButton, Menu, MenuItem } from '@mui/material';
 import Icon from '@mdi/react';
 import { SearchField } from '../../../../components/search-field';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { FilterState } from '../../utils/types';
 import { formatDateRange } from '../../../../utils';
-import {
-  COMPONENT_ICONS,
-  COMPONENT_LABELS,
-  COUNTRIES,
-  MARKET_CAPS,
-} from '../../utils/constants';
+import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { useFilterSectionStyles } from './FilterSection.styles';
 
 interface FilterSectionProps {
   filters: FilterState;
+  countryOptions: string[];
   onFiltersChange: (updates: Partial<FilterState>) => void;
 }
 
@@ -25,9 +21,8 @@ interface DateNavigationProps {
 }
 
 interface FilterDropdownProps {
-  label: string;
   value: string;
-  options: readonly string[];
+  options: string[];
   onSelect: (value: string) => void;
 }
 
@@ -37,7 +32,7 @@ const DateNavigation = ({ startDate, onDateChange }: DateNavigationProps) => {
   const dateButtonRef = useRef<HTMLButtonElement>(null);
 
   const endDate = new Date(startDate);
-  endDate.setDate(startDate.getDate() + 6);
+  endDate.setDate(startDate.getDate() + 4);
 
   const getDateRangeText = (start: Date, end: Date) => {
     const dateRange = formatDateRange(start, end, 'MMM d', ' - ');
@@ -98,7 +93,6 @@ const DateNavigation = ({ startDate, onDateChange }: DateNavigationProps) => {
 };
 
 const FilterDropdown = ({
-  label,
   value,
   options,
   onSelect,
@@ -148,8 +142,16 @@ const FilterDropdown = ({
   );
 };
 
-const FilterSection = ({ filters, onFiltersChange }: FilterSectionProps) => {
+const FilterSection = ({
+  filters,
+  countryOptions,
+  onFiltersChange,
+}: FilterSectionProps) => {
   const styles = useFilterSectionStyles();
+  const countryFilterOptions = [
+    COMPONENT_LABELS.COUNTRY,
+    ...countryOptions,
+  ];
 
   return (
     <LocalizationProvider dateAdapter={AdapterDateFns}>
@@ -167,19 +169,10 @@ const FilterSection = ({ filters, onFiltersChange }: FilterSectionProps) => {
             />
           </Box>
           <FilterDropdown
-            label={COMPONENT_LABELS.COUNTRY}
             value={filters.selectedCountry}
-            options={COUNTRIES}
+            options={countryFilterOptions}
             onSelect={(country) =>
               onFiltersChange({ selectedCountry: country })
-            }
-          />
-          <FilterDropdown
-            label={COMPONENT_LABELS.MARKET_CAP}
-            value={filters.selectedMarketCap}
-            options={MARKET_CAPS}
-            onSelect={(marketCap) =>
-              onFiltersChange({ selectedMarketCap: marketCap })
             }
           />
         </Box>

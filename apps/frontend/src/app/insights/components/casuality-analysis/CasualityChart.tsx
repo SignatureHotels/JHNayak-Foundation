@@ -18,6 +18,10 @@ import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 import { StockChartMetadata } from '../../../../api/insights/insights';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
+import {
+  getPriceAxisScale,
+  getPriceDecimalsForRange,
+} from '../../utils/price-formatting';
 
 interface CasualityChartProps {
   stockId: number;
@@ -363,7 +367,8 @@ const CasualityChart = ({
     if (pricePoints.length === 0) return {};
     const minPrice = Math.min(...pricePoints.map((p) => p.price));
     const maxPrice = Math.max(...pricePoints.map((p) => p.price));
-    const buffer = (maxPrice - minPrice) * 0.05 || 1;
+    const priceDecimals = getPriceDecimalsForRange(minPrice, maxPrice);
+    const priceAxisScale = getPriceAxisScale(minPrice, maxPrice, 8);
     const startTime = new Date(startDateIso).getTime();
 
     return {
@@ -419,8 +424,8 @@ const CasualityChart = ({
               const val = p.value[1];
               html += `<div>Price: ${formatCurrency(
                 Number(val),
-                2,
-                  effectiveMeta?.local_currency
+                priceDecimals,
+                effectiveMeta?.local_currency
               )}</div>`;
             } else if (p.seriesName === 'Events') {
               const data = p.data as any;
@@ -480,8 +485,9 @@ const CasualityChart = ({
       },
       yAxis: {
         type: 'value',
-        min: Math.floor(minPrice - buffer),
-        max: Math.ceil(maxPrice + buffer),
+        min: priceAxisScale.min,
+        max: priceAxisScale.max,
+        interval: priceAxisScale.interval,
         splitLine: {
           show: true,
           lineStyle: {
@@ -492,7 +498,7 @@ const CasualityChart = ({
         axisLabel: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
           formatter: (v: number) =>
-            formatCurrency(v, 2, effectiveMeta?.local_currency),
+            formatCurrency(v, priceDecimals, effectiveMeta?.local_currency),
         },
       },
       series: [
@@ -566,7 +572,13 @@ const CasualityChart = ({
         },
       ] as EChartsOption['series'],
     };
-  }, [pricePoints, eventMarkers, startDateIso, isToday, effectiveMeta?.local_currency]);
+  }, [
+    pricePoints,
+    eventMarkers,
+    startDateIso,
+    isToday,
+    effectiveMeta?.local_currency,
+  ]);
 
   return (
     <Box sx={styles.chartContainer}>
