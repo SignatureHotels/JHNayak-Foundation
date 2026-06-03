@@ -39,7 +39,7 @@ const EarningsPage = () => {
 
   const [filters, setFilters] = useState<FilterState>({
     searchValue: '',
-    selectedCountry: 'Country',
+    selectedCountry: COMPONENT_LABELS.COUNTRY,
     selectedMarketCap: 'Market Cap',
     startDate: getWeekStart(new Date()),
   });
@@ -56,7 +56,7 @@ const EarningsPage = () => {
       to: format(weekEnd, 'yyyy-MM-dd'),
       scope,
     }),
-    [filters.startDate, weekEnd, scope]
+    [filters.startDate, scope, weekEnd]
   );
 
   const {
@@ -74,12 +74,14 @@ const EarningsPage = () => {
   }, [earningsCalendar]);
 
   const updateFilters = (updates: Partial<FilterState>) => {
+    const nextStartDate = updates.startDate
+      ? getWeekStart(updates.startDate)
+      : undefined;
+
     setFilters((prev) => ({
       ...prev,
       ...updates,
-      startDate: updates.startDate
-        ? getWeekStart(updates.startDate)
-        : prev.startDate,
+      startDate: nextStartDate ?? prev.startDate,
     }));
   };
 

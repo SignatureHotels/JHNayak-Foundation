@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { KeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { Box, Button, Tooltip, Typography } from '@mui/material';
 import { format } from 'date-fns';
+import { useNavigate } from 'react-router';
 import { EarningsCalendarItem } from '@ef-workspace/shared-utility';
 import { FilterState } from '../../utils/types';
 import { CardLayout } from '../../../../components/card-layout';
@@ -19,6 +20,7 @@ interface StocksProps {
 interface DayColumnProps {
   dayData: DayData;
   isActive: boolean;
+  scope: 'ef' | 'all';
 }
 
 interface DayData {
@@ -31,6 +33,7 @@ interface DayData {
 
 interface EarningsCardItemProps {
   item: EarningsCalendarItem;
+  scope: 'ef' | 'all';
 }
 
 const colorPalette = [
@@ -63,9 +66,11 @@ const formatMetricValue = (value: number | null, type: 'eps' | 'revenue') => {
     : formatCurrencyCompact(value, 1, false, true);
 };
 
-const EarningsCardItem = ({ item }: EarningsCardItemProps) => {
+const EarningsCardItem = ({ item, scope }: EarningsCardItemProps) => {
   const styles = useStocksStyles();
+  const navigate = useNavigate();
   const [showLogo, setShowLogo] = useState(Boolean(item.logo_url));
+  const canNavigateToTranscript = scope === 'ef';
   const tickerLabel = item.ticker.slice(0, 4).toUpperCase();
   const epsIsActual = item.epsActual !== null;
   const revenueIsActual = item.revenueActual !== null;
@@ -107,6 +112,25 @@ const EarningsCardItem = ({ item }: EarningsCardItemProps) => {
       )}
     </Box>
   );
+  const navigateToTranscript = () => {
+    if (!canNavigateToTranscript) {
+      return;
+    }
+
+    navigate(
+      `/stock-analysis/transcripts?ticker=${encodeURIComponent(item.ticker)}`
+    );
+  };
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!canNavigateToTranscript) {
+      return;
+    }
+
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      navigateToTranscript();
+    }
+  };
 
   return (
     <Tooltip
@@ -122,7 +146,16 @@ const EarningsCardItem = ({ item }: EarningsCardItemProps) => {
         },
       }}
     >
-      <Box sx={styles.stockCardWrapper}>
+      <Box
+        sx={{
+          ...styles.stockCardWrapper,
+          ...(canNavigateToTranscript ? styles.clickableStockCardWrapper : {}),
+        }}
+        onClick={navigateToTranscript}
+        onKeyDown={handleKeyDown}
+        role={canNavigateToTranscript ? 'button' : undefined}
+        tabIndex={canNavigateToTranscript ? 0 : undefined}
+      >
         <CardLayout variant="grey" sx={styles.stockCard}>
           <Box sx={styles.tickerSquareContainer}>
             {showLogo && item.logo_url ? (
@@ -150,7 +183,7 @@ const EarningsCardItem = ({ item }: EarningsCardItemProps) => {
   );
 };
 
-const DayColumn = ({ dayData, isActive }: DayColumnProps) => {
+const DayColumn = ({ dayData, isActive, scope }: DayColumnProps) => {
   const styles = useStocksStyles();
 
   return (
@@ -183,6 +216,7 @@ const DayColumn = ({ dayData, isActive }: DayColumnProps) => {
                 <EarningsCardItem
                   key={`${item.symbol}-${item.date}`}
                   item={item}
+                  scope={scope}
                 />
               ))}
             </Box>
@@ -215,11 +249,11 @@ const Stocks = ({
     const searchLower = filters.searchValue.trim().toLowerCase();
     let filteredEarnings = searchLower
       ? earningsCalendar.filter(
-          (item) =>
-            item.symbol.toLowerCase().includes(searchLower) ||
-            item.ticker.toLowerCase().includes(searchLower) ||
-            item.company_name.toLowerCase().includes(searchLower)
-        )
+        (item) =>
+          item.symbol.toLowerCase().includes(searchLower) ||
+          item.ticker.toLowerCase().includes(searchLower) ||
+          item.company_name.toLowerCase().includes(searchLower)
+      )
       : earningsCalendar;
 
     if (filters.selectedCountry !== COMPONENT_LABELS.COUNTRY) {
@@ -236,7 +270,7 @@ const Stocks = ({
 
       return a.symbol.localeCompare(b.symbol);
     });
-  }, [earningsCalendar, filters.searchValue, filters.selectedCountry]);
+  }, [earningsCalendar, filters.searchValue, filters.selectedCountry, scope]);
 
   useEffect(() => {
     setPage(1);
@@ -264,9 +298,9 @@ const Stocks = ({
       const pagedDayEarnings =
         scope === 'all'
           ? earnings.slice(
-              (page - 1) * ALL_STOCKS_PER_DAY_PAGE_SIZE,
-              page * ALL_STOCKS_PER_DAY_PAGE_SIZE
-            )
+            (page - 1) * ALL_STOCKS_PER_DAY_PAGE_SIZE,
+            page * ALL_STOCKS_PER_DAY_PAGE_SIZE
+          )
           : earnings;
 
       return {
@@ -350,6 +384,7 @@ const Stocks = ({
               key={`${dayData.dateKey}-${dayData.day}`}
               dayData={dayData}
               isActive={isActive}
+              scope={scope}
             />
           );
         })}

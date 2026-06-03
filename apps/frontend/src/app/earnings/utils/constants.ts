@@ -63,7 +63,7 @@ export const COMPONENT_LABELS = {
   SEARCH_STOCK: 'Search Stock',
   SEARCH_STOCKS_TICKER: 'Search ticker',
   EARNINGS_THIS_WEEK: 'Earnings This Week',
-  COUNTRY: 'Country',
+  COUNTRY: 'All Countries',
   MARKET_CAP: 'Market Cap',
   ALL: 'All',
   NO_STOCKS_FOUND: 'No stocks found',
@@ -123,4 +123,3 @@ export const CHART_CONFIG = {
     X_AXIS_OFFSET: 20,
   },
 } as const;
-

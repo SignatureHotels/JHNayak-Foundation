@@ -51,6 +51,8 @@ export class EarningsService {
   private readonly baseUrl: string;
   private readonly profileUrl: string;
   private readonly apiKey: string;
+  private readonly profileRequestConcurrency = 12;
+  private readonly profileRequestTimeoutMs = 3000;
 
   constructor(
     private readonly httpService: HttpService,
@@ -215,7 +217,7 @@ export class EarningsService {
       .map((item) => this.mapEarningsCalendarItem(item, stockDetailsByTicker))
       .filter((item): item is EarningsCalendarItem => item !== null);
 
-    const profilesBySymbol = await this.getCompanyProfilesBySymbol(
+    const profilesBySymbol = await this.safeGetCompanyProfilesBySymbol(
       items.map((item) => item.symbol)
     );
 
@@ -231,8 +233,7 @@ export class EarningsService {
     const items = data
       .map((item) => this.mapRawEarningsCalendarItem(item))
       .filter((item): item is EarningsCalendarItem => item !== null);
-
-    const profilesBySymbol = await this.getCompanyProfilesBySymbol(
+    const profilesBySymbol = await this.safeGetCompanyProfilesBySymbol(
       items.map((item) => item.symbol)
     );
 
@@ -280,6 +281,16 @@ export class EarningsService {
     };
   }
 
+  private async safeGetCompanyProfilesBySymbol(
+    symbols: string[]
+  ): Promise<Map<string, FmpCompanyProfileItem>> {
+    try {
+      return await this.getCompanyProfilesBySymbol(symbols);
+    } catch {
+      return new Map<string, FmpCompanyProfileItem>();
+    }
+  }
+
   private async getCompanyProfilesBySymbol(
     symbols: string[]
   ): Promise<Map<string, FmpCompanyProfileItem>> {
@@ -296,14 +307,25 @@ export class EarningsService {
       return profilesBySymbol;
     }
 
-    await Promise.all(
-      uniqueSymbols.map(async (symbol) => {
-        const profile = await this.getCompanyProfile(symbol);
-        if (profile) {
-          profilesBySymbol.set(symbol, profile);
-        }
-      })
-    );
+    for (
+      let index = 0;
+      index < uniqueSymbols.length;
+      index += this.profileRequestConcurrency
+    ) {
+      const symbolBatch = uniqueSymbols.slice(
+        index,
+        index + this.profileRequestConcurrency
+      );
+
+      await Promise.all(
+        symbolBatch.map(async (symbol) => {
+          const profile = await this.getCompanyProfile(symbol);
+          if (profile) {
+            profilesBySymbol.set(symbol, profile);
+          }
+        })
+      );
+    }
 
     return profilesBySymbol;
   }
@@ -324,7 +346,10 @@ export class EarningsService {
     }
 
     try {
-      return new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode) || countryCode;
+      return (
+        new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode) ||
+        countryCode
+      );
     } catch {
       return countryCode;
     }
@@ -336,7 +361,9 @@ export class EarningsService {
     try {
       const url = this.buildCompanyProfileUrl(symbol);
       const { data } = await firstValueFrom(
-        this.httpService.get<FmpCompanyProfileItem[]>(url)
+        this.httpService.get<FmpCompanyProfileItem[]>(url, {
+          timeout: this.profileRequestTimeoutMs,
+        })
       );
 
       if (!Array.isArray(data)) {

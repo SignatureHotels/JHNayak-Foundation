@@ -156,6 +156,9 @@ export const useStocksStyles = () => {
     stockCardWrapper: {
       minWidth: 0,
     },
+    clickableStockCardWrapper: {
+      cursor: 'pointer',
+    },
     stockCard: {
       ...commonStyles.backgroundColor(themeColors.grey2),
       transition: 'all 0.2s ease',
