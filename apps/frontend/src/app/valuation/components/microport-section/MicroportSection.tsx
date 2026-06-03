@@ -5,7 +5,11 @@ import SectionHeader from '../../../../components/section-header/SectionHeader';
 import { COMPONENT_LABELS } from '../../utils/constants';
 import { useMicroportSectionStyles } from './MicroportSection.styles';
 import { themeColors } from '../../../../theme/palette';
-import { formatCurrency, getCurrencySymbol } from '../../../../utils';
+import {
+  formatCurrency,
+  getCurrencySymbol,
+  resolveDayChangePctWithYfinanceFallback,
+} from '../../../../utils';
 
 interface MicroportSectionProps {
   activeMode: 'earnings' | 'cash_flow';
@@ -28,7 +32,12 @@ const MicroportSection = ({
 
   // Prioritize live data from props, fallback to db details
   const displayPrice = livePrice ?? stockDetails?.last_price_local_curr;
-  const displayPercent = livePercent ?? (stockDetails?.day_price_change_pct ?? 0);
+  const displayPercent =
+    livePercent ??
+    resolveDayChangePctWithYfinanceFallback(
+      stockDetails?.day_price_change_pct,
+      stockDetails?.yfinance_change_pct
+    );
 
   const getChangeColor = (val: number) => {
     if (val > 0) return themeColors.green;

@@ -10,7 +10,11 @@ import { AssumptionsData, ProjectionScenario } from './utils/types';
 import { COMPONENT_LABELS } from './utils/constants';
 import { defaultProjectionTableRequest, defaultEarningsAssumptions as initialEarningsData, defaultCashFlowAssumptions as initialCashFlowData } from './utils/default-table-params';
 import { ProjectionTableRequest } from '@ef-workspace/shared-utility';
-import { formatCurrency, calculateIntradayChange } from '../../utils';
+import {
+  formatCurrency,
+  calculateIntradayChange,
+  resolveDayChangePctWithYfinanceFallback,
+} from '../../utils';
 import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
 import { themeColors } from '../../theme/palette';
@@ -73,7 +77,12 @@ const ValuationPage = () => {
 
   // Shared display price for components
   const displayPrice = isLiveOk ? currentPrice : stockData?.last_price_local_curr;
-  const displayPercent = isLiveOk ? percentChange : (stockData?.day_price_change_pct ?? 0);
+  const displayPercent = isLiveOk
+    ? percentChange
+    : resolveDayChangePctWithYfinanceFallback(
+        stockData?.day_price_change_pct,
+        stockData?.yfinance_change_pct
+      );
 
   // Update table params when stock changes
   useEffect(() => {
