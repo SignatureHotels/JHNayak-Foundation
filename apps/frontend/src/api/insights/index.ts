@@ -91,6 +91,7 @@ export const insightsQueries = {
       tab?: string;
       startDate?: string;
       endDate?: string;
+      includeTotal?: boolean;
     }
   ) => ({
     queryKey: INSIGHTS_QUERY_KEYS.STOCK_CAUSALITY_NEWS_FEED(
@@ -99,7 +100,8 @@ export const insightsQueries = {
       options?.offset,
       options?.tab,
       options?.startDate,
-      options?.endDate
+      options?.endDate,
+      options?.includeTotal
     ),
     queryFn: (apiClient: AxiosInstance) =>
       getStockCausalityNewsFeed(apiClient, stockId, options),
@@ -169,4 +171,3 @@ export const insightsQueries = {
       getTechnicalIndicatorRSI(apiClient, symbol, timeframe, period),
   }),
 };
-

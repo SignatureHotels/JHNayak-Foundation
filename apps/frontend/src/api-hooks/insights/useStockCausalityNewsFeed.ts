@@ -17,6 +17,7 @@ export const useStockCausalityNewsFeed = (
     tab?: string;
     startDate?: string;
     endDate?: string;
+    includeTotal?: boolean;
   }
 ) => {
   const apiClient = useApiClient();
@@ -31,6 +32,7 @@ export const useStockCausalityNewsFeed = (
       filters?.tab ?? DEFAULT_TAB,
       filters?.startDate,
       filters?.endDate,
+      filters?.includeTotal ?? true,
     ],
     queryFn: ({ pageParam = 0 }) => {
       if (!apiClient) {
@@ -43,6 +45,7 @@ export const useStockCausalityNewsFeed = (
           tab: filters?.tab ?? DEFAULT_TAB,
           startDate: filters?.startDate,
           endDate: filters?.endDate,
+          includeTotal: filters?.includeTotal,
         })
         .queryFn(apiClient);
     },
@@ -69,8 +72,14 @@ export const useStockCausalityNewsFeed = (
     return data.pages.flatMap((page) => page.data);
   }, [data]);
 
+  const total = useMemo(() => {
+    if (!data || data.pages.length === 0) return 0;
+    return data.pages[0]?.total || 0;
+  }, [data]);
+
   return {
     data: items,
+    total,
     isLoading: enabled ? isLoading : false,
     error,
     fetchNextPage,

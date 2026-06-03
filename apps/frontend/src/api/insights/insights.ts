@@ -142,9 +142,10 @@ export const getStockCausalityNewsFeed = async (
     tab?: string;
     startDate?: string;
     endDate?: string;
+    includeTotal?: boolean;
   }
 ): Promise<PaginatedResponse<StockCausalityNewsFeed>> => {
-  const { limit, offset, tab, startDate, endDate } = options ?? {};
+  const { limit, offset, tab, startDate, endDate, includeTotal } = options ?? {};
   const response = await apiClient.get<PaginatedResponse<StockCausalityNewsFeed>>(
     `/insights/stock-causality-news-feed/${stockId}`,
     {
@@ -154,6 +155,7 @@ export const getStockCausalityNewsFeed = async (
         ...(tab != null && tab !== '' ? { tab } : {}),
         ...(startDate != null && startDate !== '' ? { startDate } : {}),
         ...(endDate != null && endDate !== '' ? { endDate } : {}),
+        ...(includeTotal != null ? { includeTotal } : {}),
       },
     }
   );

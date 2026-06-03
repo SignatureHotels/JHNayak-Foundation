@@ -63,7 +63,8 @@ export const INSIGHTS_QUERY_KEYS = {
     offset?: number,
     tab?: string,
     startDate?: string,
-    endDate?: string
+    endDate?: string,
+    includeTotal?: boolean
   ) => [
     'insights',
     'stock-causality-news-feed',
@@ -73,6 +74,7 @@ export const INSIGHTS_QUERY_KEYS = {
     tab ?? 'direct',
     startDate ?? '',
     endDate ?? '',
+    includeTotal ?? true,
   ],
   STOCK_CHART_METADATA: (ticker: string) => [
     'insights',
@@ -127,4 +129,3 @@ export const INSIGHTS_QUERY_KEYS = {
     period,
   ],
 };
-

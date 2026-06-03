@@ -106,15 +106,18 @@ export class InsightsController {
     @Query('offset') offset?: number,
     @Query('tab') tab?: string,
     @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string
+    @Query('endDate') endDate?: string,
+    @Query('includeTotal') includeTotal?: string
   ): Promise<PaginatedResponse<StockCausalityNewsFeed>> {
+    const shouldIncludeTotal = includeTotal !== 'false';
     return this.insightsService.getStockCausalityNewsFeed(
       stockId,
       limit,
       offset,
       tab,
       startDate,
-      endDate
+      endDate,
+      shouldIncludeTotal
     );
   }
 
@@ -227,4 +230,3 @@ export class InsightsController {
     return this.insightsService.getAfterMarketData(stockId);
   }
 }
-
