@@ -124,6 +124,7 @@ export const useNewsSectionStyles = () => {
       ...commonStyles.borderRadius(1),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       backgroundColor: alpha(themeColors.white, 0.025),
+      cursor: 'pointer',
       '&:hover': {
         backgroundColor: alpha(themeColors.white, 0.045),
         borderColor: alpha(themeColors.lightBlue, 0.22),
@@ -131,6 +132,9 @@ export const useNewsSectionStyles = () => {
       [theme.breakpoints.down('sm')]: {
         flexDirection: 'column' as const,
       },
+    },
+    nonClickableItem: {
+      cursor: 'default',
     },
     itemContent: {
       minWidth: 0,
@@ -149,6 +153,14 @@ export const useNewsSectionStyles = () => {
       color: themeColors.textSecondary,
       lineHeight: 1.4,
       overflowWrap: 'anywhere' as const,
+    },
+    descriptionLink: {
+      color: themeColors.lightBlue,
+      textDecoration: 'underline',
+      textUnderlineOffset: theme.spacing(0.25),
+      '&:hover': {
+        color: alpha(themeColors.lightBlue, 0.82),
+      },
     },
     dateText: {
       color: alpha(themeColors.white, 0.68),

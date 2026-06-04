@@ -11,44 +11,7 @@ export const useNewsHeaderStyles = () => {
       ...commonStyles.flexColumnGap(2),
       width: '100%',
       ...commonStyles.mb(2),
-    },
-    titleRow: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.flexJustifyBetween,
-      ...commonStyles.flexAlignCenter,
-      width: '100%',
-    },
-    leftSection: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      cursor: 'pointer',
-      '&:hover': {
-        opacity: 0.8,
-      },
-    },
-    backIcon: {
-      ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexAlignCenter,
-    },
-    title: {
-      color: themeColors.white,
-      position: 'relative' as const,
-      ...commonStyles.paddingBottom(0.5),
-      '&::after': {
-        content: '""',
-        position: 'absolute' as const,
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: 2,
-        backgroundColor: alpha(themeColors.lightBlue, 0.5),
-      },
-    },
-    rightSection: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      flex: 1,
-      justifyContent: 'flex-end',
+      pt: theme.spacing(1),
     },
     filtersRow: {
       display: 'grid',
@@ -61,6 +24,7 @@ export const useNewsHeaderStyles = () => {
       gap: theme.spacing(1.25),
       alignItems: 'center',
       width: '100%',
+      pt: theme.spacing(0.75),
     },
     textField: {
       '& .MuiAutocomplete-popupIndicator, & .MuiAutocomplete-clearIndicator': {

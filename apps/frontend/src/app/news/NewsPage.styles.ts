@@ -8,10 +8,10 @@ export const useNewsPageStyles = () => {
     pageContainer: {
       ...commonStyles.backgroundColor(themeColors.black),
       minHeight: '100vh',
-      ...commonStyles.paddingY(2),
+      ...commonStyles.paddingY(0.5),
     },
     contentContainer: {
-      ...commonStyles.flexColumnGap(3),
+      ...commonStyles.flexColumnGap(2),
     },
   };
 };

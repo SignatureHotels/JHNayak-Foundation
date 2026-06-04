@@ -39,6 +39,7 @@ const CAUSALITY_NEWS_FEED_TABS = [
   /** Exchange + issuer IR / newsroom (Chatroom “Announcements”). */
   'announcements',
   'market_news',
+  'events',
 ] as const;
 
 type CausalityNewsFeedTab = (typeof CAUSALITY_NEWS_FEED_TABS)[number];
@@ -281,6 +282,12 @@ export class InsightsService {
         conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`
         );
+        conditions.push(
+          sql`NOT (
+            LOWER(TRIM(COALESCE(news_category, ''))) = 'issuer_ir_events'
+            AND LOWER(TRIM(COALESCE(causality_type, ''))) = 'direct_company_event'
+          )`
+        );
         break;
       case 'google':
       case 'bing':
@@ -315,6 +322,14 @@ export class InsightsService {
       case 'market_news':
         conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'market_news'`
+        );
+        break;
+      case 'events':
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(news_category, ''))) IN ('issuer_ir_events')`
+        );
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(causality_type, ''))) = 'direct_company_event'`
         );
         break;
     }

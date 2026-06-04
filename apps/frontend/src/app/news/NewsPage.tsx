@@ -4,16 +4,13 @@ import { format, subDays } from 'date-fns';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
-import {
-  usePortfolioStocksDetails,
-  useUserStocksDetails,
-} from '../../api-hooks/portfolio/usePortfolioStocksDetails';
+import { useProfile } from '../../api-hooks/auth/useAuth';
+import { useGlobalWatchlist } from '../../api-hooks/portfolio/useGlobalWatchlist';
 import { NewsHeader } from './components/news-header';
 import { NewsFilters } from './utils/types';
 import { useNewsPageStyles } from './NewsPage.styles';
 
 const NewsSection = lazy(() => import('./components/news-section/NewsSection'));
-const DEFAULT_PORTFOLIO_ID = 4;
 
 const NewsPage = () => {
   const styles = useNewsPageStyles();
@@ -28,31 +25,19 @@ const NewsPage = () => {
   const [selectedStock, setSelectedStock] =
     useState<PortfolioStocksDetails | null>(null);
 
-  const { data: defaultPortfolioStocksQuery } = usePortfolioStocksDetails(
-    DEFAULT_PORTFOLIO_ID,
-    1000
+  const { data: profile } = useProfile();
+  const { data: globalWatchlist = [] } = useGlobalWatchlist(
+    profile?.user_id || 0
   );
-  const { data: userStocksQuery } = useUserStocksDetails('Global', 1000);
 
   const stockOptions = useMemo<PortfolioStocksDetails[]>(() => {
-    const defaultPortfolioRows =
-      (
-        defaultPortfolioStocksQuery?.pages as
-          | { data?: PortfolioStocksDetails[] }[]
-          | undefined
-      )?.flatMap((page) => page.data || []) || [];
-    const userRows =
-      (
-        userStocksQuery?.pages as { data?: PortfolioStocksDetails[] }[] | undefined
-      )?.flatMap((page) => page.data || []) || [];
-
     const seen = new Set<number>();
-    return [...defaultPortfolioRows, ...userRows].filter((stock) => {
+    return globalWatchlist.filter((stock) => {
       if (!stock.stock_id || seen.has(stock.stock_id)) return false;
       seen.add(stock.stock_id);
       return true;
     });
-  }, [defaultPortfolioStocksQuery, userStocksQuery]);
+  }, [globalWatchlist]);
 
   useEffect(() => {
     if (hasAutoSelectedStock.current || selectedStock || stockOptions.length === 0) {

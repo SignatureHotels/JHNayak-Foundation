@@ -4,10 +4,8 @@ import {
   Button,
   InputAdornment,
   TextField,
-  Typography,
   alpha,
 } from '@mui/material';
-import { useNavigate } from 'react-router';
 import Icon from '@mdi/react';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
@@ -33,29 +31,9 @@ const NewsHeader = ({
   onClear,
 }: NewsHeaderProps) => {
   const styles = useNewsHeaderStyles();
-  const navigate = useNavigate();
-
-  const handleBack = () => {
-    navigate(-1);
-  };
 
   return (
     <Box sx={styles.container}>
-      <Box sx={styles.titleRow}>
-        <Box sx={styles.leftSection} onClick={handleBack}>
-          <Box sx={styles.backIcon}>
-            <Icon
-              path={COMPONENT_ICONS.ARROW_LEFT}
-              size={1}
-              color={themeColors.white}
-            />
-          </Box>
-          <Typography variant="h5" sx={styles.title}>
-            {COMPONENT_LABELS.NEWS}
-          </Typography>
-        </Box>
-        <Box sx={styles.rightSection} />
-      </Box>
       <Box sx={styles.filtersRow}>
         <Autocomplete
           options={stockOptions}

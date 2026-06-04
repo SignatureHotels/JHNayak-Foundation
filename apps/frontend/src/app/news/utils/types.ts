@@ -5,4 +5,4 @@ export interface NewsFilters {
   newsSearch: string;
 }
 
-export type NewsTab = 'news' | 'events';
+export type NewsTab = 'all' | 'news' | 'events';
