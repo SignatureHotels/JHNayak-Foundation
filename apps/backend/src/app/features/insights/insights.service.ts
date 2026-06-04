@@ -39,6 +39,7 @@ const CAUSALITY_NEWS_FEED_TABS = [
   /** Exchange + issuer IR / newsroom (Chatroom “Announcements”). */
   'announcements',
   'market_news',
+  'events',
 ] as const;
 
 type CausalityNewsFeedTab = (typeof CAUSALITY_NEWS_FEED_TABS)[number];
@@ -281,6 +282,12 @@ export class InsightsService {
         conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`
         );
+        conditions.push(
+          sql`NOT (
+            LOWER(TRIM(COALESCE(news_category, ''))) = 'issuer_ir_events'
+            AND LOWER(TRIM(COALESCE(causality_type, ''))) = 'direct_company_event'
+          )`
+        );
         break;
       case 'google':
       case 'bing':
@@ -315,6 +322,14 @@ export class InsightsService {
       case 'market_news':
         conditions.push(
           sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'market_news'`
+        );
+        break;
+      case 'events':
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(news_category, ''))) IN ('issuer_ir_events')`
+        );
+        conditions.push(
+          sql`LOWER(TRIM(COALESCE(causality_type, ''))) = 'direct_company_event'`
         );
         break;
     }
@@ -488,7 +503,8 @@ export class InsightsService {
     offset = 0,
     tab?: string,
     startDate?: string,
-    endDate?: string
+    endDate?: string,
+    includeTotal = true
   ): Promise<PaginatedResponse<StockCausalityNewsFeed>> {
     this.checkStockId(stockId);
 
@@ -508,8 +524,8 @@ export class InsightsService {
       endDate
     );
 
-    const [rows, countResult] = await Promise.all([
-      this.queryEngine.executeSql<StockCausalityNewsFeed>`
+    const rowsLimit = includeTotal ? numLimit : numLimit + 1;
+    const rows = await this.queryEngine.executeSql<StockCausalityNewsFeed>`
         SELECT * FROM (
           SELECT DISTINCT ON (${dedupKeySql}) *
           FROM ${viewRef}
@@ -519,24 +535,32 @@ export class InsightsService {
         ORDER BY
           ${effectiveDateSql} DESC NULLS LAST,
           fetched_at DESC NULLS LAST
-        LIMIT ${numLimit} OFFSET ${numOffset}
-      `,
-      this.queryEngine.executeSql<{ count: string }>`
+        LIMIT ${rowsLimit} OFFSET ${numOffset}
+      `;
+
+    const dataRows = includeTotal ? rows.rows : rows.rows.slice(0, numLimit);
+    let total = numOffset + dataRows.length;
+    let hasNextPage = !includeTotal && rows.rows.length > numLimit;
+
+    if (includeTotal) {
+      const countResult = await this.queryEngine.executeSql<{ count: string }>`
         SELECT COUNT(*)::text AS count FROM (
           SELECT DISTINCT ON (${dedupKeySql}) 1
           FROM ${viewRef}
           WHERE ${whereClause}
           ORDER BY ${dedupKeySql}, ${effectiveDateSql} DESC NULLS LAST, fetched_at DESC NULLS LAST
         ) t
-      `,
-    ]);
+      `;
+      total = parseInt(countResult.rows[0]?.count || '0', 10);
+      hasNextPage = numOffset + numLimit < total;
+    } else if (hasNextPage) {
+      total += 1;
+    }
 
-    const total = parseInt(countResult.rows[0]?.count || '0', 10);
     const page = Math.floor(numOffset / numLimit) + 1;
-    const hasNextPage = numOffset + numLimit < total;
 
     return {
-      data: rows.rows,
+      data: dataRows,
       total,
       page,
       limit: numLimit,
