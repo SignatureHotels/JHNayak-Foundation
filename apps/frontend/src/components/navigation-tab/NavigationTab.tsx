@@ -14,6 +14,7 @@ import { useNavigationSync } from '../../context/NavigationSyncContext';
 const routes = [
   { path: '/portfolio', label: 'Portfolio' },
   { path: '/stock-analysis/insights', label: 'Stock Analysis' }, // Navigate directly to first tab
+  { path: '/news', label: 'News & Events' },
   // { path: '/research-copilot', label: 'Portfolio Copilot' },
   { path: '/earnings', label: 'Earnings Calendar' },
 ];

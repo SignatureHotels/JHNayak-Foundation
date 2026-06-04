@@ -7,6 +7,7 @@ import PublicRoute from './PublicRoute';
 
 const PortfolioPage = lazy(() => import('../app/portfolio/PortfolioPage'));
 const InsightsPage = lazy(() => import('../app/insights'));
+const NewsPage = lazy(() => import('../app/news'));
 const ResearchCopilotPage = lazy(
   () => import('../app/research-copilot/ResearchCopilotPage')
 );
@@ -74,6 +75,14 @@ export const AppRouter = () => {
             element={
               <Suspense fallback={<LoadingFallbackPage />}>
                 <InsightsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/news"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <NewsPage />
               </Suspense>
             }
           />
