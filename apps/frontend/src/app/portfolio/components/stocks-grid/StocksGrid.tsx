@@ -21,6 +21,7 @@ import {
   formatCurrency,
   calculateIntradayChange,
   resolveDayChangePctWithYfinanceFallback,
+  resolvePriceWithYfinanceFallback,
 } from '../../../../utils';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
@@ -130,7 +131,10 @@ const getGridRowLastUnitPrice = (
     tickerKey && context?.gridLiveLastPriceByTicker
       ? context.gridLiveLastPriceByTicker[tickerKey]
       : undefined;
-  const fallback = row.last_price_local_curr ?? row.last_price_usd ?? null;
+  const fallback = resolvePriceWithYfinanceFallback(
+    row.last_price_local_curr ?? row.last_price_usd,
+    row.yfinance_closing_price
+  );
   const unit =
     live !== undefined && Number.isFinite(live) ? live : fallback;
   if (unit == null || !Number.isFinite(Number(unit))) return null;
@@ -282,7 +286,8 @@ const getColumnDefs = (
         if (!row) return 0;
         return resolveDayChangePctWithYfinanceFallback(
           row.day_price_change_pct,
-          row.yfinance_change_pct
+          row.yfinance_close_price_change_pct,
+          row.last_price_local_curr ?? row.last_price_usd
         );
       },
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
@@ -1408,7 +1413,8 @@ const StocksGrid = ({
                       : undefined;
                   return live ?? resolveDayChangePctWithYfinanceFallback(
                     stock.day_price_change_pct,
-                    stock.yfinance_change_pct
+                    stock.yfinance_close_price_change_pct,
+                    stock.last_price_local_curr ?? stock.last_price_usd
                   );
                 })(),
                 volume_30d: 'Low' as const, // Volume level not needed for comparison

@@ -11,10 +11,22 @@ const toPriceCalculationNumber = (
 
 export const resolveDayChangePctWithYfinanceFallback = (
   dayPriceChangePct: number | string | null | undefined,
-  yfinanceChangePct: number | string | null | undefined
+  yfinanceChangePct: number | string | null | undefined,
+  referencePrice?: number | string | null
 ) => {
   const dbChangePct = toPriceCalculationNumber(dayPriceChangePct);
   const yfinancePct = toPriceCalculationNumber(yfinanceChangePct);
+  const price = toPriceCalculationNumber(referencePrice);
+  const shouldUseYfinance =
+    yfinancePct !== undefined && (price === undefined || price < 1);
+
+  if (shouldUseYfinance) {
+    return yfinancePct;
+  }
+
+  if (referencePrice !== undefined) {
+    return dbChangePct ?? yfinancePct ?? 0;
+  }
 
   if (dbChangePct === undefined) {
     return yfinancePct ?? 0;
@@ -25,6 +37,36 @@ export const resolveDayChangePctWithYfinanceFallback = (
   }
 
   return dbChangePct;
+};
+
+export const resolvePriceWithYfinanceFallback = (
+  price: number | string | null | undefined,
+  yfinanceClosingPrice: number | string | null | undefined
+) => {
+  const yfinancePrice = toPriceCalculationNumber(yfinanceClosingPrice);
+  const dbPrice = toPriceCalculationNumber(price);
+
+  if (yfinancePrice !== undefined && (dbPrice === undefined || dbPrice < 1)) {
+    return yfinancePrice;
+  }
+
+  return dbPrice ?? 0;
+};
+
+export const resolveDayChangeValueWithYfinanceFallback = (
+  dayPriceChange: number | string | null | undefined,
+  yfinancePriceChange: number | string | null | undefined,
+  referencePrice?: number | string | null
+) => {
+  const yfinanceChange = toPriceCalculationNumber(yfinancePriceChange);
+  const dbChange = toPriceCalculationNumber(dayPriceChange);
+  const price = toPriceCalculationNumber(referencePrice);
+
+  if (yfinanceChange !== undefined && (price === undefined || price < 1)) {
+    return yfinanceChange;
+  }
+
+  return dbChange ?? yfinanceChange ?? 0;
 };
 
 /**

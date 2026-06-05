@@ -41,4 +41,6 @@ export { formatNumber, formatNumberSafe } from './formater/formatNumber';
 export {
   calculateIntradayChange,
   resolveDayChangePctWithYfinanceFallback,
+  resolveDayChangeValueWithYfinanceFallback,
+  resolvePriceWithYfinanceFallback,
 } from './calculations/priceCalculations';

@@ -36,7 +36,8 @@ const MicroportSection = ({
     livePercent ??
     resolveDayChangePctWithYfinanceFallback(
       stockDetails?.day_price_change_pct,
-      stockDetails?.yfinance_change_pct
+      stockDetails?.yfinance_close_price_change_pct,
+      stockDetails?.last_price_local_curr
     );
 
   const getChangeColor = (val: number) => {
