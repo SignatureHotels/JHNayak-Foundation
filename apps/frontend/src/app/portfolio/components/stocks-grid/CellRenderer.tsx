@@ -136,7 +136,8 @@ const CellRenderer = ({
     cellType === 'price'
       ? resolveDayChangePctWithYfinanceFallback(
           typeof value === 'string' ? parseFloat(value) : (value as number),
-          data?.yfinance_change_pct
+          data?.yfinance_close_price_change_pct,
+          data?.last_price_local_curr ?? data?.last_price_usd
         )
       : 0;
   // Match ingest listing ticker for FMP response keys (see StocksGrid viewport symbols)
@@ -272,8 +273,19 @@ const CellRenderer = ({
       typeof priceValue === 'number' && !isNaN(priceValue) ? priceValue : 0;
     // Format to 2 decimal places to match database precision, add + sign for positive values
     const formattedValue = `${numValue >= 0 ? '+' : ''}${numValue.toFixed(2)}%`;
+    const yfinanceClose = data?.yfinance_closing_price;
+    const yfinanceChange = data?.yfinance_close_price_change;
+    const dbPriceForYfinance =
+      data?.last_price_local_curr ?? data?.last_price_usd ?? null;
+    const showYfinanceTooltip =
+      yfinanceClose !== null &&
+      yfinanceClose !== undefined &&
+      Number.isFinite(Number(yfinanceClose)) &&
+      dbPriceForYfinance !== null &&
+      Number(dbPriceForYfinance) < 1;
+    const yfinanceDecimals = showYfinanceTooltip ? 5 : 2;
 
-    return (
+    const priceContent = (
       <Box sx={priceStyles.root}>
         {!isNeutral && (
           <Icon
@@ -295,6 +307,41 @@ const CellRenderer = ({
           {formattedValue}
         </Typography>
       </Box>
+    );
+
+    if (!showYfinanceTooltip) {
+      return priceContent;
+    }
+
+    return (
+      <Tooltip
+        arrow
+        placement="top"
+        title={
+          <Box>
+            <Typography variant="caption" display="block">
+              YFinance close: {data?.local_currency || ''}{' '}
+              {formatAmount(Number(yfinanceClose), yfinanceDecimals)}
+            </Typography>
+            {yfinanceChange !== null && yfinanceChange !== undefined && (
+              <Typography variant="caption" display="block">
+                YFinance change: {Number(yfinanceChange) >= 0 ? '+' : ''}
+                {formatAmount(Number(yfinanceChange), yfinanceDecimals)}
+              </Typography>
+            )}
+          </Box>
+        }
+        slotProps={{
+          tooltip: {
+            sx: getTooltipStyles(theme) as any,
+          },
+          arrow: {
+            sx: getTooltipArrowStyles(),
+          },
+        }}
+      >
+        {priceContent}
+      </Tooltip>
     );
   }
 

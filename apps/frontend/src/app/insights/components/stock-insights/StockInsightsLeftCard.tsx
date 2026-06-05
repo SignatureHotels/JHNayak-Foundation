@@ -7,6 +7,8 @@ import {
   formatShortDate,
   calculateIntradayChange,
   resolveDayChangePctWithYfinanceFallback,
+  resolveDayChangeValueWithYfinanceFallback,
+  resolvePriceWithYfinanceFallback,
 } from '../../../../utils';
 import { useStockInsightsLeftCardStyles } from './StockInsights.styles';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
@@ -125,12 +127,20 @@ const StockInsightsLeftCard = ({
     );
   }, [realtimeBySymbol, eodBySymbol, stockSymbol]);
 
-  const fallbackPrice = stocksDetails?.last_price_local_curr || 0;
+  const fallbackPrice = resolvePriceWithYfinanceFallback(
+    stocksDetails?.last_price_local_curr,
+    stocksDetails?.yfinance_closing_price
+  );
   const fallbackChangePct = resolveDayChangePctWithYfinanceFallback(
     stocksDetails?.day_price_change_pct,
-    stocksDetails?.yfinance_change_pct
+    stocksDetails?.yfinance_close_price_change_pct,
+    stocksDetails?.last_price_local_curr
   );
-  const fallbackChangeValue = stocksDetails?.day_price_change_local_curr || 0;
+  const fallbackChangeValue = resolveDayChangeValueWithYfinanceFallback(
+    stocksDetails?.day_price_change_local_curr,
+    stocksDetails?.yfinance_close_price_change,
+    stocksDetails?.last_price_local_curr
+  );
   const hasLiveIntraday = pollIntraday && calcStatus === 'ok';
 
   // Final display values with fallbacks
@@ -143,6 +153,7 @@ const StockInsightsLeftCard = ({
 
   const displayChangePct =
     hasLiveIntraday ? calculatedChangePct : fallbackChangePct;
+  const displayChangeDecimals = displayPrice < 1 ? 5 : 2;
 
   // Color logic for price change: Green for positive, Red for negative, White for neutral
   const getChangeColor = (value: number) => {
@@ -187,7 +198,7 @@ const StockInsightsLeftCard = ({
             }}
           >
             {displayChangeValue >= 0 ? '+' : ''}
-            {formatNumber(displayChangeValue, 2)}
+            {formatNumber(displayChangeValue, displayChangeDecimals)}
           </Typography>
           <Typography
             variant="body2"

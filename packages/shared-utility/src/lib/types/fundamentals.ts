@@ -806,9 +806,13 @@ export const StocksPriceDataLatestSchema = {
       type: ['number', 'null'],
       multipleOf: 0.0001,
     },
-    yfinance_change_pct: {
+    yfinance_close_price_change_pct: {
       type: ['number', 'null'],
       multipleOf: 0.00001,
+    },
+    yfinance_close_price_change: {
+      type: ['number', 'null'],
+      multipleOf: 0.0001,
     },
     currency_code: {
       type: 'string',
