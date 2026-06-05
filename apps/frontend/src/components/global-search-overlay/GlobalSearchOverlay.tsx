@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Box, Typography, Skeleton } from '@mui/material';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation } from 'react-router';
 import Icon from '@mdi/react';
 import { mdiTrendingUp } from '@mdi/js';
 import { useGlobalSearchOverlayStyles } from './GlobalSearchOverlay.styles';
 import { RecommendationCard } from './components/RecommendationCard';
-import { useGlobalWatchlist } from '../../api-hooks/portfolio/useGlobalWatchlist';
 import { useProfile } from '../../api-hooks/auth/useAuth';
 import { useUserMarkets } from '../../api-hooks/users/useUserMarkets';
+import { getUserPortfolioStocksDetails } from '../../api/portfolio/portfolio';
+import { useApiClient } from '../../providers/ApiClientProvider';
 
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
 import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
 import {
   calculateIntradayChange,
   resolveDayChangePctWithYfinanceFallback,
+  resolvePriceWithYfinanceFallback,
 } from '../../utils';
 import {
   shouldPollIntradayForInsights,
@@ -33,41 +36,45 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
   const styles = useGlobalSearchOverlayStyles();
   const navigate = useNavigate();
   const location = useLocation();
+  const apiClient = useApiClient();
 
-  // Fetch stocks that are present in the user's portfolios (Watchlist/Global view source)
+  // Fetch the same user + shared default portfolio universe that backs the market grid.
   const { data: profile } = useProfile();
-  const { data: stockDetails = [], isLoading: isWatchlistLoading } =
-    useGlobalWatchlist(profile?.user_id || 0);
-  const { data: userMarketsResponse, isLoading: isMarketsLoading } =
-    useUserMarkets(profile?.user_id || 0);
+  const { data: portfolioStocksResponse, isLoading: isPortfolioStocksLoading } =
+    useQuery({
+      queryKey: [
+        'global-search-overlay',
+        'user-default-portfolio-stocks',
+        profile?.user_id,
+      ],
+      queryFn: () =>
+        getUserPortfolioStocksDetails(
+          apiClient,
+          'Global',
+          profile?.user_id,
+          400,
+          0,
+          undefined,
+          false
+        ),
+      enabled: !!profile?.user_id,
+      staleTime: 300000,
+    });
+  const { isLoading: isMarketsLoading } = useUserMarkets(profile?.user_id || 0);
+  const stockDetails = portfolioStocksResponse?.data || [];
 
-  const isLoading = isWatchlistLoading || isMarketsLoading;
+  const isLoading = isPortfolioStocksLoading || isMarketsLoading;
 
   const uniqueStocks = useMemo(() => {
     if (!stockDetails) return [];
 
-    const userMarkets = userMarketsResponse?.markets || [];
-
-    // If data is still loading or undefined, we don't have enough info to grant access.
-    // However, if it's explicitly an empty array from a SUCCESSFUL response,
-    // it means no restrictions were assigned (Default to Global).
-    // Match PortfolioPage logic: if 'Global' is assigned or no restrictions are present, grant full access.
-    const hasFullAccess =
-      userMarkets.includes('Global') || userMarkets.length === 0;
-
-    const seen = new Set();
+    const seen = new Set<string>();
     let filtered = stockDetails.filter((stock) => {
       // One row per catalog symbol (same as grid Ticker column), not listing-only key
       const rowKey = (stock.canonical_ticker || stock.ticker || '').trim();
-      const country = stock.country_name_display || stock.country_name;
 
       // Check uniqueness
       if (!rowKey || seen.has(rowKey)) return false;
-
-      // Check market authorization
-      const isAuthorized =
-        hasFullAccess || (!!country && userMarkets.includes(country));
-      if (!isAuthorized) return false;
 
       seen.add(rowKey);
       return true;
@@ -99,7 +106,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
 
     // Show all results as requested for the global view
     return sorted;
-  }, [stockDetails, searchQuery, userMarketsResponse]);
+  }, [stockDetails, searchQuery]);
 
   /** Listing symbols for FMP (same as StocksGrid viewport) — not shown in the card title */
   const allTickers = useMemo(() => {
@@ -163,20 +170,33 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
   const getIntradayDisplay = (stock: {
     canonical_ticker?: string | null;
     ticker?: string | null;
+    country_name?: string | null;
+    country_name_display?: string | null;
+    day_price_change_local_curr?: number | null;
     day_price_change_pct?: number | null;
-    yfinance_change_pct?: number | null;
+    yfinance_close_price_change_pct?: number | null;
+    yfinance_closing_price?: number | null;
     last_price_local_curr?: number | null;
     local_currency?: string | null;
   }) => {
     const fallbackChangePct = resolveDayChangePctWithYfinanceFallback(
       stock.day_price_change_pct,
-      stock.yfinance_change_pct
+      stock.yfinance_close_price_change_pct,
+      stock.last_price_local_curr
     );
     const feedSymbol = (stock.ticker || stock.canonical_ticker || '').trim();
-    if (!feedSymbol || !pollIntraday) {
+    const fallbackPrice = resolvePriceWithYfinanceFallback(
+      stock.last_price_local_curr,
+      stock.yfinance_closing_price
+    );
+    const shouldUseLiveForStock = shouldPollIntradayForInsights(
+      stock.country_name_display || stock.country_name || 'Global'
+    );
+
+    if (!feedSymbol || !shouldUseLiveForStock) {
       return {
         changePct: fallbackChangePct,
-        priceValue: stock.last_price_local_curr,
+        priceValue: fallbackPrice,
       };
     }
 
@@ -192,13 +212,13 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     if (calcStatus !== 'ok') {
       return {
         changePct: fallbackChangePct,
-        priceValue: stock.last_price_local_curr,
+        priceValue: fallbackPrice,
       };
     }
 
     return {
       changePct: calculatedChangePct,
-      priceValue: currentPrice ?? stock.last_price_local_curr,
+      priceValue: currentPrice ?? fallbackPrice,
     };
   };
 
@@ -221,7 +241,8 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
                   sx={{ borderRadius: 2, bgcolor: 'grey.800' }}
                 />
               ))
-            : uniqueStocks.map((stock) => {
+            : uniqueStocks.length > 0
+            ? uniqueStocks.map((stock) => {
                 const { changePct, priceValue } = getIntradayDisplay(stock);
                 const displayTicker =
                   stock.canonical_ticker || stock.ticker || '';
@@ -234,11 +255,25 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
                       priceValue ?? undefined,
                       stock.local_currency || 'USD'
                     )}
-                    changePercent={changePct}
+                    changePercent={changePct ?? 0}
                     onClick={() => handleSelectTicker(displayTicker)}
                   />
                 );
-              })}
+              })
+            : (
+              <Box sx={styles.emptyState}>
+                <Typography sx={styles.emptyTitle}>
+                  {searchQuery.trim()
+                    ? 'No stocks found'
+                    : 'No recommendations available'}
+                </Typography>
+                <Typography sx={styles.emptyDescription}>
+                  {searchQuery.trim()
+                    ? 'No matching stocks found in your portfolios or the default portfolio.'
+                    : 'No stocks are available from your portfolios or the default portfolio for your assigned markets.'}
+                </Typography>
+              </Box>
+            )}
         </Box>
       </Box>
     </Box>

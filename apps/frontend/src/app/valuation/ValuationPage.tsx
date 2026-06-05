@@ -81,7 +81,8 @@ const ValuationPage = () => {
     ? percentChange
     : resolveDayChangePctWithYfinanceFallback(
         stockData?.day_price_change_pct,
-        stockData?.yfinance_change_pct
+        stockData?.yfinance_close_price_change_pct,
+        stockData?.last_price_local_curr
       );
 
   // Update table params when stock changes

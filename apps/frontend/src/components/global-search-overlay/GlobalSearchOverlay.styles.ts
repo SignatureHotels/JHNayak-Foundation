@@ -66,6 +66,28 @@ export const useGlobalSearchOverlayStyles = () => {
             gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
             gap: theme.spacing(2),
         },
+        emptyState: {
+            gridColumn: '1 / -1',
+            minHeight: theme.spacing(18),
+            border: `1px solid ${alpha(themeColors.white, 0.12)}`,
+            borderRadius: theme.spacing(1),
+            display: 'flex',
+            flexDirection: 'column' as const,
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: theme.spacing(3),
+            backgroundColor: alpha(themeColors.white, 0.02),
+            textAlign: 'center' as const,
+        },
+        emptyTitle: {
+            ...theme.typography.subtitle1,
+            color: themeColors.white,
+            marginBottom: theme.spacing(0.5),
+        },
+        emptyDescription: {
+            ...theme.typography.body2,
+            color: themeColors.textSecondary,
+        },
         cardRoot: {
             backgroundColor: themeColors.black,
             border: `1px solid ${themeColors.grey2}`,
