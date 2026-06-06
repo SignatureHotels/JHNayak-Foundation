@@ -14,6 +14,7 @@ import {
 import { SCHEMA_NAMES, TABLE_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { sql } from 'drizzle-orm';
+import { applyYfinancePriceHistoryConfigToRows } from '../../common/yfinance-price-data.config';
 
 import { HttpService } from '@nestjs/axios';
 
@@ -106,7 +107,7 @@ export class ChatroomListeningService {
       WHERE ${whereClause} 
       ORDER BY captured_at`;
 
-    return priceData.rows;
+    return applyYfinancePriceHistoryConfigToRows(priceData.rows);
   }
 
   async getStocksWordCloudMetrics(
@@ -534,4 +535,3 @@ export class ChatroomListeningService {
     `;
   }
 }
-
