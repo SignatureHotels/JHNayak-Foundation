@@ -20,6 +20,7 @@ import { CardLayout } from '../../../../components/card-layout';
 import {
   formatCurrency,
   calculateIntradayChange,
+  getPriceDisplayDecimals,
   resolveDayChangePctWithYfinanceFallback,
   resolvePriceWithYfinanceFallback,
 } from '../../../../utils';
@@ -135,8 +136,11 @@ const getGridRowLastUnitPrice = (
     row.last_price_local_curr ?? row.last_price_usd,
     row.yfinance_closing_price
   );
+  const liveUnit = Number(live);
   const unit =
-    live !== undefined && Number.isFinite(live) ? live : fallback;
+    live !== undefined && Number.isFinite(liveUnit) && liveUnit > 0
+      ? liveUnit
+      : fallback;
   if (unit == null || !Number.isFinite(Number(unit))) return null;
   return Number(unit);
 };
@@ -242,7 +246,11 @@ const getColumnDefs = (
           params.context as GridLastPriceContext | undefined
         );
         if (unit == null) return '';
-        return formatCurrency(unit, 2, row.local_currency || 'USD');
+        return formatCurrency(
+          unit,
+          getPriceDisplayDecimals(unit),
+          row.local_currency || 'USD'
+        );
       },
     },
     {
@@ -287,7 +295,8 @@ const getColumnDefs = (
         return resolveDayChangePctWithYfinanceFallback(
           row.day_price_change_pct,
           row.yfinance_close_price_change_pct,
-          row.last_price_local_curr ?? row.last_price_usd
+          row.last_price_local_curr ?? row.last_price_usd,
+          row.yfinance_closing_price
         );
       },
       cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
@@ -1414,7 +1423,8 @@ const StocksGrid = ({
                   return live ?? resolveDayChangePctWithYfinanceFallback(
                     stock.day_price_change_pct,
                     stock.yfinance_close_price_change_pct,
-                    stock.last_price_local_curr ?? stock.last_price_usd
+                    stock.last_price_local_curr ?? stock.last_price_usd,
+                    stock.yfinance_closing_price
                   );
                 })(),
                 volume_30d: 'Low' as const, // Volume level not needed for comparison

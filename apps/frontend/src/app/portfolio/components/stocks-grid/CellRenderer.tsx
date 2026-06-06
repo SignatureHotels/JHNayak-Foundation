@@ -14,6 +14,7 @@ import { ICellRendererParams } from 'ag-grid-community';
 import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import {
   formatAmount,
+  getPercentDisplayDecimals,
   resolveDayChangePctWithYfinanceFallback,
 } from '../../../../utils';
 import {
@@ -137,7 +138,8 @@ const CellRenderer = ({
       ? resolveDayChangePctWithYfinanceFallback(
           typeof value === 'string' ? parseFloat(value) : (value as number),
           data?.yfinance_close_price_change_pct,
-          data?.last_price_local_curr ?? data?.last_price_usd
+          data?.last_price_local_curr ?? data?.last_price_usd,
+          data?.yfinance_closing_price
         )
       : 0;
   // Match ingest listing ticker for FMP response keys (see StocksGrid viewport symbols)
@@ -271,18 +273,19 @@ const CellRenderer = ({
     // Ensure priceValue is a valid number
     const numValue =
       typeof priceValue === 'number' && !isNaN(priceValue) ? priceValue : 0;
-    // Format to 2 decimal places to match database precision, add + sign for positive values
-    const formattedValue = `${numValue >= 0 ? '+' : ''}${numValue.toFixed(2)}%`;
     const yfinanceClose = data?.yfinance_closing_price;
     const yfinanceChange = data?.yfinance_close_price_change;
     const dbPriceForYfinance =
       data?.last_price_local_curr ?? data?.last_price_usd ?? null;
+    const percentDecimals = getPercentDisplayDecimals(
+      yfinanceClose ?? dbPriceForYfinance
+    );
+    const formattedValue = `${numValue >= 0 ? '+' : ''}${numValue.toFixed(percentDecimals)}%`;
     const showYfinanceTooltip =
       yfinanceClose !== null &&
       yfinanceClose !== undefined &&
       Number.isFinite(Number(yfinanceClose)) &&
-      dbPriceForYfinance !== null &&
-      Number(dbPriceForYfinance) < 1;
+      Number(yfinanceClose) > 0;
     const yfinanceDecimals = showYfinanceTooltip ? 5 : 2;
 
     const priceContent = (

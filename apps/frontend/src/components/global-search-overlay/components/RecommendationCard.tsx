@@ -9,6 +9,7 @@ interface RecommendationCardProps {
     name: string;
     price: string;
     changePercent: number;
+    percentDecimals?: number;
     onClick: () => void;
 }
 
@@ -17,6 +18,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
     name,
     price,
     changePercent,
+    percentDecimals = 2,
     onClick,
 }) => {
     const styles = useGlobalSearchOverlayStyles();
@@ -47,7 +49,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
                             style={{ marginRight: '4px' }}
                         />
                     )}
-                    {Math.abs(changePercent).toFixed(2)}%
+                    {Math.abs(changePercent).toFixed(percentDecimals)}%
                 </Box>
             </Box>
             <Box sx={styles.cardBottom}>

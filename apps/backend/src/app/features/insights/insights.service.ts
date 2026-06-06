@@ -26,6 +26,7 @@ import {
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { sql, type SQL } from 'drizzle-orm';
+import { applyYfinancePriceDataConfig } from '../../common/yfinance-price-data.config';
 import axios from 'axios';
 
 /** Tab / filter for `vw_stock_causality_news_feed` (see product spec). */
@@ -479,7 +480,8 @@ export class InsightsService {
       LIMIT 1
     `;
 
-    return stocksDetailsData.rows[0] || null;
+    const row = stocksDetailsData.rows[0];
+    return row ? applyYfinancePriceDataConfig(row) : null;
   }
 
   async getStocksEvents(stockId: number): Promise<StocksEvents[]> {

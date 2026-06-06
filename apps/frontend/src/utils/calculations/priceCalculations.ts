@@ -9,16 +9,41 @@ const toPriceCalculationNumber = (
     : undefined;
 };
 
+const toPositivePriceCalculationNumber = (
+  value: number | string | null | undefined
+) => {
+  const numericValue = toPriceCalculationNumber(value);
+  return numericValue !== undefined && numericValue > 0
+    ? numericValue
+    : undefined;
+};
+
+export const getPriceDisplayDecimals = (
+  price: number | string | null | undefined
+) => {
+  const numericPrice = toPriceCalculationNumber(price);
+  return numericPrice !== undefined && numericPrice > 0 && numericPrice < 1
+    ? 5
+    : 2;
+};
+
+export const getPercentDisplayDecimals = (
+  referencePrice: number | string | null | undefined
+) => getPriceDisplayDecimals(referencePrice);
+
 export const resolveDayChangePctWithYfinanceFallback = (
   dayPriceChangePct: number | string | null | undefined,
   yfinanceChangePct: number | string | null | undefined,
-  referencePrice?: number | string | null
+  referencePrice?: number | string | null,
+  yfinanceClosingPrice?: number | string | null
 ) => {
   const dbChangePct = toPriceCalculationNumber(dayPriceChangePct);
   const yfinancePct = toPriceCalculationNumber(yfinanceChangePct);
-  const price = toPriceCalculationNumber(referencePrice);
+  const yfinancePrice = toPriceCalculationNumber(yfinanceClosingPrice);
   const shouldUseYfinance =
-    yfinancePct !== undefined && (price === undefined || price < 1);
+    yfinancePct !== undefined &&
+    yfinancePrice !== undefined &&
+    yfinancePrice > 0;
 
   if (shouldUseYfinance) {
     return yfinancePct;
@@ -46,7 +71,7 @@ export const resolvePriceWithYfinanceFallback = (
   const yfinancePrice = toPriceCalculationNumber(yfinanceClosingPrice);
   const dbPrice = toPriceCalculationNumber(price);
 
-  if (yfinancePrice !== undefined && (dbPrice === undefined || dbPrice < 1)) {
+  if (yfinancePrice !== undefined && yfinancePrice > 0) {
     return yfinancePrice;
   }
 
@@ -56,17 +81,90 @@ export const resolvePriceWithYfinanceFallback = (
 export const resolveDayChangeValueWithYfinanceFallback = (
   dayPriceChange: number | string | null | undefined,
   yfinancePriceChange: number | string | null | undefined,
-  referencePrice?: number | string | null
+  referencePrice?: number | string | null,
+  yfinanceClosingPrice?: number | string | null
 ) => {
   const yfinanceChange = toPriceCalculationNumber(yfinancePriceChange);
   const dbChange = toPriceCalculationNumber(dayPriceChange);
-  const price = toPriceCalculationNumber(referencePrice);
+  const yfinancePrice = toPriceCalculationNumber(yfinanceClosingPrice);
 
-  if (yfinanceChange !== undefined && (price === undefined || price < 1)) {
+  if (
+    yfinanceChange !== undefined &&
+    yfinancePrice !== undefined &&
+    yfinancePrice > 0
+  ) {
     return yfinanceChange;
   }
 
   return dbChange ?? yfinanceChange ?? 0;
+};
+
+export const resolveStockPriceDisplay = ({
+  price,
+  yfinanceClosingPrice,
+  dayPriceChangePct,
+  yfinanceChangePct,
+  dayPriceChange,
+  yfinancePriceChange,
+  livePrice,
+  liveChangePct,
+  liveChangeValue,
+  afterMarketPrice,
+  hasLiveIntraday,
+}: {
+  price: number | string | null | undefined;
+  yfinanceClosingPrice?: number | string | null;
+  dayPriceChangePct?: number | string | null;
+  yfinanceChangePct?: number | string | null;
+  dayPriceChange?: number | string | null;
+  yfinancePriceChange?: number | string | null;
+  livePrice?: number | string | null;
+  liveChangePct?: number | string | null;
+  liveChangeValue?: number | string | null;
+  afterMarketPrice?: number | string | null;
+  hasLiveIntraday?: boolean;
+}) => {
+  const fallbackPrice = resolvePriceWithYfinanceFallback(
+    price,
+    yfinanceClosingPrice
+  );
+  const fallbackChangePct = resolveDayChangePctWithYfinanceFallback(
+    dayPriceChangePct,
+    yfinanceChangePct,
+    price,
+    yfinanceClosingPrice
+  );
+  const fallbackChangeValue = resolveDayChangeValueWithYfinanceFallback(
+    dayPriceChange,
+    yfinancePriceChange,
+    price,
+    yfinanceClosingPrice
+  );
+  const liveDisplayPrice = toPositivePriceCalculationNumber(livePrice);
+  const liveDisplayChangePct = toPriceCalculationNumber(liveChangePct);
+  const liveDisplayChangeValue = toPriceCalculationNumber(liveChangeValue);
+  const afterMarketDisplayPrice =
+    toPositivePriceCalculationNumber(afterMarketPrice);
+  const shouldUseLivePrice = Boolean(hasLiveIntraday && liveDisplayPrice);
+
+  const displayPrice = shouldUseLivePrice
+    ? liveDisplayPrice ?? afterMarketDisplayPrice ?? fallbackPrice
+    : afterMarketDisplayPrice ?? fallbackPrice;
+  const displayChangePct = shouldUseLivePrice
+    ? liveDisplayChangePct ?? fallbackChangePct
+    : fallbackChangePct;
+  const displayChangeValue = shouldUseLivePrice
+    ? liveDisplayChangeValue ?? fallbackChangeValue
+    : fallbackChangeValue;
+
+  return {
+    displayPrice,
+    displayChangePct,
+    displayChangeValue,
+    priceDecimals: getPriceDisplayDecimals(displayPrice),
+    percentDecimals: getPercentDisplayDecimals(displayPrice),
+    changeDecimals: getPriceDisplayDecimals(displayPrice),
+  };
 };
 
 /**

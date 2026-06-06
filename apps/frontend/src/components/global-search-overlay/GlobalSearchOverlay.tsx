@@ -15,8 +15,9 @@ import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPri
 import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
 import {
   calculateIntradayChange,
-  resolveDayChangePctWithYfinanceFallback,
-  resolvePriceWithYfinanceFallback,
+  getPercentDisplayDecimals,
+  getPriceDisplayDecimals,
+  resolveStockPriceDisplay,
 } from '../../utils';
 import {
   shouldPollIntradayForInsights,
@@ -153,16 +154,22 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     onClose();
   };
 
-  const formatPrice = (price: number | undefined, currency = 'USD') => {
+  const formatPrice = (
+    price: number | undefined,
+    currency = 'USD',
+    decimals = 2
+  ) => {
     if (price === undefined || price === null) return '-';
     try {
       return new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: currency,
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
       }).format(price);
     } catch {
       // Fallback if currency code is invalid
-      return `${currency} ${price.toFixed(2)}`;
+      return `${currency} ${price.toFixed(decimals)}`;
     }
   };
 
@@ -179,25 +186,37 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     last_price_local_curr?: number | null;
     local_currency?: string | null;
   }) => {
-    const fallbackChangePct = resolveDayChangePctWithYfinanceFallback(
-      stock.day_price_change_pct,
-      stock.yfinance_close_price_change_pct,
-      stock.last_price_local_curr
-    );
     const feedSymbol = (stock.ticker || stock.canonical_ticker || '').trim();
-    const fallbackPrice = resolvePriceWithYfinanceFallback(
-      stock.last_price_local_curr,
-      stock.yfinance_closing_price
-    );
     const shouldUseLiveForStock = shouldPollIntradayForInsights(
       stock.country_name_display || stock.country_name || 'Global'
     );
+    const getDisplay = ({
+      livePrice,
+      liveChangePct,
+      hasLiveIntraday,
+    }: {
+      livePrice?: number;
+      liveChangePct?: number;
+      hasLiveIntraday?: boolean;
+    } = {}) => {
+      const { displayChangePct, displayPrice } = resolveStockPriceDisplay({
+        price: stock.last_price_local_curr,
+        yfinanceClosingPrice: stock.yfinance_closing_price,
+        dayPriceChangePct: stock.day_price_change_pct,
+        yfinanceChangePct: stock.yfinance_close_price_change_pct,
+        livePrice,
+        liveChangePct,
+        hasLiveIntraday,
+      });
+
+      return {
+        changePct: displayChangePct,
+        priceValue: displayPrice,
+      };
+    };
 
     if (!feedSymbol || !shouldUseLiveForStock) {
-      return {
-        changePct: fallbackChangePct,
-        priceValue: fallbackPrice,
-      };
+      return getDisplay();
     }
 
     const eodRecords = eodDataMap[feedSymbol];
@@ -210,16 +229,14 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     } = calculateIntradayChange(intradayRecords, eodRecords);
 
     if (calcStatus !== 'ok') {
-      return {
-        changePct: fallbackChangePct,
-        priceValue: fallbackPrice,
-      };
+      return getDisplay();
     }
 
-    return {
-      changePct: calculatedChangePct,
-      priceValue: currentPrice ?? fallbackPrice,
-    };
+    return getDisplay({
+      livePrice: currentPrice,
+      liveChangePct: calculatedChangePct,
+      hasLiveIntraday: true,
+    });
   };
 
   return (
@@ -244,6 +261,8 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
             : uniqueStocks.length > 0
             ? uniqueStocks.map((stock) => {
                 const { changePct, priceValue } = getIntradayDisplay(stock);
+                const priceDecimals = getPriceDisplayDecimals(priceValue);
+                const percentDecimals = getPercentDisplayDecimals(priceValue);
                 const displayTicker =
                   stock.canonical_ticker || stock.ticker || '';
                 return (
@@ -253,9 +272,11 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
                     name={stock.company_name || ''}
                     price={formatPrice(
                       priceValue ?? undefined,
-                      stock.local_currency || 'USD'
+                      stock.local_currency || 'USD',
+                      priceDecimals
                     )}
                     changePercent={changePct ?? 0}
+                    percentDecimals={percentDecimals}
                     onClick={() => handleSelectTicker(displayTicker)}
                   />
                 );
