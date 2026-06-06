@@ -6,9 +6,7 @@ import {
   formatNumber,
   formatShortDate,
   calculateIntradayChange,
-  resolveDayChangePctWithYfinanceFallback,
-  resolveDayChangeValueWithYfinanceFallback,
-  resolvePriceWithYfinanceFallback,
+  resolveStockPriceDisplay,
 } from '../../../../utils';
 import { useStockInsightsLeftCardStyles } from './StockInsights.styles';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
@@ -127,33 +125,27 @@ const StockInsightsLeftCard = ({
     );
   }, [realtimeBySymbol, eodBySymbol, stockSymbol]);
 
-  const fallbackPrice = resolvePriceWithYfinanceFallback(
-    stocksDetails?.last_price_local_curr,
-    stocksDetails?.yfinance_closing_price
-  );
-  const fallbackChangePct = resolveDayChangePctWithYfinanceFallback(
-    stocksDetails?.day_price_change_pct,
-    stocksDetails?.yfinance_close_price_change_pct,
-    stocksDetails?.last_price_local_curr
-  );
-  const fallbackChangeValue = resolveDayChangeValueWithYfinanceFallback(
-    stocksDetails?.day_price_change_local_curr,
-    stocksDetails?.yfinance_close_price_change,
-    stocksDetails?.last_price_local_curr
-  );
   const hasLiveIntraday = pollIntraday && calcStatus === 'ok';
-
-  // Final display values with fallbacks
-  const displayPrice = hasLiveIntraday
-    ? calculatedPrice ?? afterMarketPrice ?? fallbackPrice
-    : afterMarketPrice ?? fallbackPrice;
-
-  const displayChangeValue =
-    hasLiveIntraday ? calculatedChangeValue : fallbackChangeValue;
-
-  const displayChangePct =
-    hasLiveIntraday ? calculatedChangePct : fallbackChangePct;
-  const displayChangeDecimals = displayPrice < 1 ? 5 : 2;
+  const {
+    displayPrice,
+    displayChangePct,
+    displayChangeValue,
+    priceDecimals: displayPriceDecimals,
+    percentDecimals: displayPercentDecimals,
+    changeDecimals: displayChangeDecimals,
+  } = resolveStockPriceDisplay({
+    price: stocksDetails?.last_price_local_curr,
+    yfinanceClosingPrice: stocksDetails?.yfinance_closing_price,
+    dayPriceChangePct: stocksDetails?.day_price_change_pct,
+    yfinanceChangePct: stocksDetails?.yfinance_close_price_change_pct,
+    dayPriceChange: stocksDetails?.day_price_change_local_curr,
+    yfinancePriceChange: stocksDetails?.yfinance_close_price_change,
+    livePrice: calculatedPrice,
+    liveChangePct: calculatedChangePct,
+    liveChangeValue: calculatedChangeValue,
+    afterMarketPrice,
+    hasLiveIntraday,
+  });
 
   // Color logic for price change: Green for positive, Red for negative, White for neutral
   const getChangeColor = (value: number) => {
@@ -187,7 +179,7 @@ const StockInsightsLeftCard = ({
 
       <Box sx={styles.priceSection}>
         <Typography variant="h1" sx={styles.mainPrice}>
-          {localCurrency} {formatAmount(displayPrice, 2)}
+          {localCurrency} {formatAmount(displayPrice, displayPriceDecimals)}
         </Typography>
         <Box sx={styles.priceChanges}>
           <Typography
@@ -207,7 +199,7 @@ const StockInsightsLeftCard = ({
               color: getChangeColor(displayChangePct),
             }}
           >
-            {formatPercentageChange(displayChangePct, 2)}
+            {formatPercentageChange(displayChangePct, displayPercentDecimals)}
           </Typography>
         </Box>
       </Box>

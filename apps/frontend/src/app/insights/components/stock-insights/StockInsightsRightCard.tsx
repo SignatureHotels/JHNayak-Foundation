@@ -1,6 +1,10 @@
 import { Box, Typography } from '@mui/material';
 import { COMPONENT_LABELS } from '../../utils/constants';
-import { formatCurrency } from '../../../../utils';
+import {
+  formatCurrency,
+  getPriceDisplayDecimals,
+  resolvePriceWithYfinanceFallback,
+} from '../../../../utils';
 import { useStockInsightsRightCardStyles } from './StockInsights.styles';
 import {
   PortfolioStocksDetails,
@@ -20,6 +24,13 @@ interface StockInsightsRightCardProps {
   ticker?: string;
   stockData?: PortfolioStocksDetails | StocksDetails | null;
 }
+
+const toPositivePrice = (value: number | string | null | undefined) => {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) && numericValue > 0
+    ? numericValue
+    : undefined;
+};
 
 const StockInsightsRightCard = ({
   stockId,
@@ -94,9 +105,16 @@ const StockInsightsRightCard = ({
   const eodPrice = latestEodPrice?.close;
   const afterMarketPrice = mostRecentAfterMarket?.off_market_price;
   const livePrice = mostRecentRealtime?.close;
-  const detailsPrice = stocksDetails?.last_price_local_curr || 0;
+  const fallbackPrice = resolvePriceWithYfinanceFallback(
+    stocksDetails?.last_price_local_curr,
+    stocksDetails?.yfinance_closing_price
+  );
   const lastPriceLocal =
-    livePrice ?? afterMarketPrice ?? eodPrice ?? detailsPrice;
+    toPositivePrice(livePrice) ??
+    toPositivePrice(afterMarketPrice) ??
+    toPositivePrice(eodPrice) ??
+    fallbackPrice;
+  const priceDecimals = getPriceDisplayDecimals(lastPriceLocal);
 
   const lastPriceUsd = stocksDetails?.last_price_usd || 0;
   const localCurrency = stocksDetails?.local_currency || 'HKD';
@@ -109,7 +127,7 @@ const StockInsightsRightCard = ({
             {localCurrency}
           </Typography>
           <Typography variant="body2" sx={styles.currencyValueRed}>
-            {formatCurrency(lastPriceLocal, 2, localCurrency)}
+            {formatCurrency(lastPriceLocal, priceDecimals, localCurrency)}
           </Typography>
         </Box>
         <Box sx={styles.currencyRow}>

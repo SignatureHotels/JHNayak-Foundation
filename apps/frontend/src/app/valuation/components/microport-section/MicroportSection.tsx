@@ -7,8 +7,10 @@ import { useMicroportSectionStyles } from './MicroportSection.styles';
 import { themeColors } from '../../../../theme/palette';
 import {
   formatCurrency,
+  getPercentDisplayDecimals,
+  getPriceDisplayDecimals,
   getCurrencySymbol,
-  resolveDayChangePctWithYfinanceFallback,
+  resolveStockPriceDisplay,
 } from '../../../../utils';
 
 interface MicroportSectionProps {
@@ -31,14 +33,18 @@ const MicroportSection = ({
   const styles = useMicroportSectionStyles();
 
   // Prioritize live data from props, fallback to db details
-  const displayPrice = livePrice ?? stockDetails?.last_price_local_curr;
-  const displayPercent =
-    livePercent ??
-    resolveDayChangePctWithYfinanceFallback(
-      stockDetails?.day_price_change_pct,
-      stockDetails?.yfinance_close_price_change_pct,
-      stockDetails?.last_price_local_curr
-    );
+  const { displayPrice, displayChangePct: displayPercent } =
+    resolveStockPriceDisplay({
+      price: stockDetails?.last_price_local_curr,
+      yfinanceClosingPrice: stockDetails?.yfinance_closing_price,
+      dayPriceChangePct: stockDetails?.day_price_change_pct,
+      yfinanceChangePct: stockDetails?.yfinance_close_price_change_pct,
+      livePrice,
+      liveChangePct: livePercent,
+      hasLiveIntraday: livePrice !== undefined || livePercent !== undefined,
+    });
+  const priceDecimals = getPriceDisplayDecimals(displayPrice);
+  const percentDecimals = getPercentDisplayDecimals(displayPrice);
 
   const getChangeColor = (val: number) => {
     if (val > 0) return themeColors.green;
@@ -65,7 +71,7 @@ const MicroportSection = ({
               color: themeColors.white
             }}
           >
-            {displayPrice ? formatCurrency(displayPrice, 2, currencyCode).replace(getCurrencySymbol(currencyCode), '') : '0'}
+            {displayPrice ? formatCurrency(displayPrice, priceDecimals, currencyCode).replace(getCurrencySymbol(currencyCode), '') : '0'}
           </Typography>
           <Typography
             variant="caption"
@@ -75,7 +81,7 @@ const MicroportSection = ({
             }}
           >
             {displayPercent !== undefined && displayPercent !== null
-              ? `${displayPercent > 0 ? '+' : ''}${Number(displayPercent).toFixed(2)}%`
+              ? `${displayPercent > 0 ? '+' : ''}${Number(displayPercent).toFixed(percentDecimals)}%`
               : '0.00%'}
           </Typography>
         </Box>

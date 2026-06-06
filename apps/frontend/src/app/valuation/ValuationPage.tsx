@@ -13,7 +13,7 @@ import { ProjectionTableRequest } from '@ef-workspace/shared-utility';
 import {
   formatCurrency,
   calculateIntradayChange,
-  resolveDayChangePctWithYfinanceFallback,
+  resolveStockPriceDisplay,
 } from '../../utils';
 import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
@@ -76,14 +76,16 @@ const ValuationPage = () => {
   const isLiveOk = status === 'ok';
 
   // Shared display price for components
-  const displayPrice = isLiveOk ? currentPrice : stockData?.last_price_local_curr;
-  const displayPercent = isLiveOk
-    ? percentChange
-    : resolveDayChangePctWithYfinanceFallback(
-        stockData?.day_price_change_pct,
-        stockData?.yfinance_close_price_change_pct,
-        stockData?.last_price_local_curr
-      );
+  const { displayPrice, displayChangePct: displayPercent } =
+    resolveStockPriceDisplay({
+      price: stockData?.last_price_local_curr,
+      yfinanceClosingPrice: stockData?.yfinance_closing_price,
+      dayPriceChangePct: stockData?.day_price_change_pct,
+      yfinanceChangePct: stockData?.yfinance_close_price_change_pct,
+      livePrice: currentPrice,
+      liveChangePct: percentChange,
+      hasLiveIntraday: isLiveOk,
+    });
 
   // Update table params when stock changes
   useEffect(() => {

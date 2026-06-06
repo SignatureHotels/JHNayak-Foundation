@@ -57,4 +57,3 @@ export const getTimeRange = (
     endDate: endDate.toISOString(),
   };
 };
-

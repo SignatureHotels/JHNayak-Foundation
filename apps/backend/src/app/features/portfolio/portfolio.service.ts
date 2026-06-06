@@ -45,6 +45,7 @@ import {
 } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { sql, type SQL } from 'drizzle-orm';
+import { applyYfinancePriceDataConfigToRows } from '../../common/yfinance-price-data.config';
 
 /** Read a column from a raw SQL row when casing or driver shape differs. */
 function readPgRowField(
@@ -1168,7 +1169,7 @@ export class PortfolioService extends BaseService {
       // Prefer local-currency value; fallback to USD if local is unavailable.
       position_value_local: 'COALESCE(t.value_local_curr, t.value_usd)',
       day_price_change_pct:
-        'CASE WHEN t.yfinance_close_price_change_pct IS NOT NULL AND COALESCE(t.last_price_local_curr, t.last_price_usd) < 1 THEN t.yfinance_close_price_change_pct ELSE t.day_price_change_pct END',
+        'CASE WHEN t.yfinance_close_price_change_pct IS NOT NULL THEN t.yfinance_close_price_change_pct ELSE t.day_price_change_pct END',
       volume_30d: 't.volume_30d',
       sentiment_score: 't.sentiment_score',
       flag_type: 't.flag_type',
@@ -1493,16 +1494,18 @@ export class PortfolioService extends BaseService {
     const enrichedRows = includeSentimentReasons
       ? await this.attachLatestSentimentReasons(pageRows)
       : pageRows;
+    const configuredRows =
+      applyYfinancePriceDataConfigToRows(enrichedRows);
 
     const numLimit = Number(limit);
     const numOffset = Number(offset);
     const page = Math.floor(numOffset / numLimit) + 1;
     const total = hasNextPage
-      ? numOffset + enrichedRows.length + 1
-      : numOffset + enrichedRows.length;
+      ? numOffset + configuredRows.length + 1
+      : numOffset + configuredRows.length;
 
     const result = {
-      data: enrichedRows,
+      data: configuredRows,
       total,
       page,
       limit: numLimit,
@@ -1587,17 +1590,19 @@ export class PortfolioService extends BaseService {
     const enrichedRows = includeSentimentReasons
       ? await this.attachLatestSentimentReasons(pageRows)
       : pageRows;
+    const configuredRows =
+      applyYfinancePriceDataConfigToRows(enrichedRows);
 
     // Lightweight total estimate for infinite scroll:
     // - exact on last page
     // - minimal upper bound when more pages exist
     const total = hasNextPage
-      ? numOffset + enrichedRows.length + 1
-      : numOffset + enrichedRows.length;
+      ? numOffset + configuredRows.length + 1
+      : numOffset + configuredRows.length;
     const page = Math.floor(numOffset / numLimit) + 1;
 
     const result = {
-      data: enrichedRows,
+      data: configuredRows,
       total,
       page,
       limit: numLimit,
@@ -1677,14 +1682,16 @@ export class PortfolioService extends BaseService {
     const enrichedRows = includeSentimentReasons
       ? await this.attachLatestSentimentReasons(pageRows)
       : pageRows;
+    const configuredRows =
+      applyYfinancePriceDataConfigToRows(enrichedRows);
 
     const total = hasNextPage
-      ? numOffset + enrichedRows.length + 1
-      : numOffset + enrichedRows.length;
+      ? numOffset + configuredRows.length + 1
+      : numOffset + configuredRows.length;
     const page = Math.floor(numOffset / numLimit) + 1;
 
     return {
-      data: enrichedRows,
+      data: configuredRows,
       total,
       page,
       limit: numLimit,
@@ -3960,7 +3967,7 @@ export class PortfolioService extends BaseService {
     const result = await this.attachLatestSentimentReasons(
       globalWatchlist.rows
     );
-    return result;
+    return applyYfinancePriceDataConfigToRows(result);
   }
 
   private async attachLatestSentimentReasons<

@@ -10,7 +10,7 @@ export const getPriceDecimalsForRange = (
   if (values.length === 0) return 2;
 
   return values.some((value) => Math.abs(value) > 0 && Math.abs(value) < 1)
-    ? 4
+    ? 5
     : 2;
 };
 
