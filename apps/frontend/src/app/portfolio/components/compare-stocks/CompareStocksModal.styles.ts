@@ -29,6 +29,12 @@ export const useCompareStocksModalStyles = () => {
     titleContainer: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
+      flexWrap: 'wrap' as const,
+    },
+    titleTextContainer: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      flexShrink: 0,
     },
     title: {
       color: themeColors.white,
@@ -37,6 +43,47 @@ export const useCompareStocksModalStyles = () => {
     headerActions: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
+    },
+    searchControls: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      marginLeft: theme.spacing(2),
+      flexWrap: 'wrap' as const,
+    },
+    tickerInput: {
+      width: {
+        xs: 200,
+        md: 260,
+      },
+      '& .MuiOutlinedInput-root': {
+        height: 40,
+        backgroundColor: alpha(themeColors.white, 0.04),
+        borderRadius: theme.spacing(1),
+        color: themeColors.white,
+        '& fieldset': {
+          borderColor: alpha(themeColors.white, 0.18),
+        },
+        '&:hover fieldset': {
+          borderColor: alpha(themeColors.lightBlue, 0.7),
+        },
+        '&.Mui-focused fieldset': {
+          borderColor: themeColors.lightBlue,
+        },
+      },
+      '& input': {
+        color: themeColors.white,
+      },
+      '& input::placeholder': {
+        color: alpha(themeColors.white, 0.7),
+        opacity: 1,
+      },
+    },
+    compareActionButton: {
+      height: 40,
+      minWidth: 96,
+      textTransform: 'none' as const,
+      fontWeight: theme.typography.button.fontWeight,
+      borderRadius: theme.spacing(1),
     },
     downloadButton: {
       backgroundColor: 'transparent',
@@ -70,6 +117,9 @@ export const useCompareStocksModalStyles = () => {
       flex: 1,
       overflow: 'auto',
     },
+    errorText: {
+      marginBottom: theme.spacing(1.5),
+    },
     gridContainer: {
       width: '100%',
       ...commonStyles.backgroundColor(themeColors.black),
@@ -79,6 +129,14 @@ export const useCompareStocksModalStyles = () => {
       width: '100%',
       },
     gridHeight: 'calc(90vh - 200px)',
+    agGridCustomStyles: `
+      .compare-stocks-centered-header .ag-header-cell-label {
+        justify-content: center;
+      }
+      .compare-stocks-centered-header .ag-header-cell-text {
+        text-align: center;
+      }
+    `,
     metricHeaderCell: {
       color: themeColors.white,
       paddingLeft: theme.spacing(2),
@@ -98,6 +156,7 @@ export const useCompareStocksModalStyles = () => {
       borderBottom: `2px solid ${themeColors.lightBlue}`,
       borderRadius: 0,
       color: themeColors.lightBlue,
+      textAlign: 'center' as const,
       fontWeight: theme.typography.button.fontWeight as number,
       fontSize: theme.typography.body2.fontSize as string,
       fontFamily: theme.typography.fontFamily,
@@ -110,6 +169,7 @@ export const useCompareStocksModalStyles = () => {
       paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
       backgroundColor: 'transparent',
+      textAlign: 'center' as const,
     },
   };
 };
@@ -152,9 +212,11 @@ export const useCompareStocksGridStyles = () => {
       paddingTop: theme.spacing(1.5),
       paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
+      textAlign: 'center' as const,
     },
     industryText: {
       color: alpha(themeColors.white, 0.6),
+      textAlign: 'center' as const,
       // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
   };

@@ -13,6 +13,7 @@ import { EarningsModule } from './features/earnings/earnings.module';
 import { TranscriptsModule } from './features/transcripts/transcripts.module';
 import { ReportsModule } from './features/reports/reports.module';
 import { AuthModule } from './features/auth/auth.module';
+import { CompareStocksModule } from './features/compare-stocks/compare-stocks.module';
 import { Level } from 'pino';
 import { AppLoggerModule } from './common/logger/logger.module';
 import { ConfigModule } from '@nestjs/config';
@@ -53,6 +54,7 @@ import { UsersModule } from './features/users/users.module';
     TranscriptsModule,
     AuthModule,
     ReportsModule,
+    CompareStocksModule,
     UsersModule,
   ],
   controllers: [AppController],
