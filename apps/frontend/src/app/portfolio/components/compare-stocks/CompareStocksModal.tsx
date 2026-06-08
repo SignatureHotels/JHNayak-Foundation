@@ -92,13 +92,15 @@ const CompareStocksModal = ({
   const [tickerTwoInput, setTickerTwoInput] = useState('');
   const [tickerOne, setTickerOne] = useState<TickerSearch | null>(null);
   const [tickerTwo, setTickerTwo] = useState<TickerSearch | null>(null);
+  const [tickerOneOpen, setTickerOneOpen] = useState(false);
+  const [tickerTwoOpen, setTickerTwoOpen] = useState(false);
   const compareStocksMutation = useCompareStocks();
 
   const tickerOneQuery = useTickerSearch(tickerOneInput, 25, 0, {
-    enabled: tickerOneInput.trim().length > 0,
+    enabled: tickerOneOpen || tickerOneInput.trim().length > 0,
   });
   const tickerTwoQuery = useTickerSearch(tickerTwoInput, 25, 0, {
-    enabled: tickerTwoInput.trim().length > 0,
+    enabled: tickerTwoOpen || tickerTwoInput.trim().length > 0,
   });
 
   const resetComparison = () => {
@@ -266,6 +268,7 @@ const CompareStocksModal = ({
           string,
           string | number
         >,
+        headerClass: 'compare-stocks-centered-header',
         cellRenderer: (params: ICellRendererParams<ComparisonRowData>) => {
           const value = params.value;
           const isNoData = value === ComponentLabels.NO_DATA;
@@ -289,6 +292,7 @@ const CompareStocksModal = ({
       minWidth: 200,
       cellStyle: gridStyles.industryCell,
       headerStyle: styles.industryHeaderCell,
+      headerClass: 'compare-stocks-centered-header',
       cellRenderer: (params: ICellRendererParams<ComparisonRowData>) => (
         <Typography variant="body2" sx={gridStyles.industryText}>
           {params.value}
@@ -328,6 +332,9 @@ const CompareStocksModal = ({
               </Box>
               <Box sx={styles.searchControls}>
                 <Autocomplete<TickerSearch>
+                  open={tickerOneOpen}
+                  onOpen={() => setTickerOneOpen(true)}
+                  onClose={() => setTickerOneOpen(false)}
                   value={tickerOne}
                   inputValue={tickerOneInput}
                   options={tickerOneQuery.data || []}
@@ -375,6 +382,9 @@ const CompareStocksModal = ({
                   )}
                 />
                 <Autocomplete<TickerSearch>
+                  open={tickerTwoOpen}
+                  onOpen={() => setTickerTwoOpen(true)}
+                  onClose={() => setTickerTwoOpen(false)}
                   value={tickerTwo}
                   inputValue={tickerTwoInput}
                   options={tickerTwoQuery.data || []}
@@ -459,7 +469,8 @@ const CompareStocksModal = ({
       <DialogContent sx={styles.content}>
         {compareStocksMutation.isError && (
           <Typography variant="body2" color="error" sx={styles.errorText}>
-            Failed to compare stocks. Please try again.
+            {compareStocksMutation.error?.message ||
+              'Comparison unavailable for this pair at the moment'}
           </Typography>
         )}
         <Box sx={styles.gridContainer}>
@@ -467,6 +478,7 @@ const CompareStocksModal = ({
             rowModelType="clientSide"
             rowData={gridData}
             columnDefs={columnDefs}
+            customStyles={styles.agGridCustomStyles}
             gridContainerStyle={styles.gridContainerStyle}
             height={styles.gridHeight}
             rowHeight={56}

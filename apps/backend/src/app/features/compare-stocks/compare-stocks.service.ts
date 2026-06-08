@@ -2,6 +2,8 @@ import {
   BadRequestException,
   Injectable,
   InternalServerErrorException,
+  Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
@@ -12,6 +14,7 @@ import type {
 
 @Injectable()
 export class CompareStocksService {
+  private readonly logger = new Logger(CompareStocksService.name);
   private readonly compareStocksUrl: string;
 
   constructor(private readonly httpService: HttpService) {
@@ -55,8 +58,17 @@ export class CompareStocksService {
       );
 
       return response.data;
-    } catch (error) {
-      throw new InternalServerErrorException('Failed to compare stocks');
+    } catch (error: any) {
+      const status = error?.response?.status;
+      const data = error?.response?.data;
+      this.logger.warn(
+        `Compare stocks upstream failed for tickers ${tickers.join(', ')}${
+          status ? ` with status ${status}` : ''
+        }: ${typeof data === 'string' ? data : JSON.stringify(data || {})}`
+      );
+      throw new ServiceUnavailableException(
+        'Comparison unavailable for this pair at the moment'
+      );
     }
   }
 }

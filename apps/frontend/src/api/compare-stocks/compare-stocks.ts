@@ -1,4 +1,4 @@
-import { AxiosInstance } from 'axios';
+import { AxiosError, AxiosInstance } from 'axios';
 
 export interface CompareStocksRequest {
   tickers: string[];
@@ -46,9 +46,19 @@ export const compareStocks = async (
   apiClient: AxiosInstance,
   request: CompareStocksRequest
 ): Promise<CompareStocksResponse> => {
-  const response = await apiClient.post<CompareStocksResponse>(
-    '/compare-stocks/compare',
-    request
-  );
-  return response.data;
+  try {
+    const response = await apiClient.post<CompareStocksResponse>(
+      '/compare-stocks/compare',
+      request
+    );
+    return response.data;
+  } catch (error) {
+    const axiosError = error as AxiosError<{ message?: string | string[] }>;
+    const message = axiosError.response?.data?.message;
+    throw new Error(
+      Array.isArray(message)
+        ? message.join(' ')
+        : message || 'Comparison unavailable for this pair at the moment'
+    );
+  }
 };

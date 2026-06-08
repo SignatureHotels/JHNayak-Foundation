@@ -129,6 +129,14 @@ export const useCompareStocksModalStyles = () => {
       width: '100%',
       },
     gridHeight: 'calc(90vh - 200px)',
+    agGridCustomStyles: `
+      .compare-stocks-centered-header .ag-header-cell-label {
+        justify-content: center;
+      }
+      .compare-stocks-centered-header .ag-header-cell-text {
+        text-align: center;
+      }
+    `,
     metricHeaderCell: {
       color: themeColors.white,
       paddingLeft: theme.spacing(2),
@@ -148,6 +156,7 @@ export const useCompareStocksModalStyles = () => {
       borderBottom: `2px solid ${themeColors.lightBlue}`,
       borderRadius: 0,
       color: themeColors.lightBlue,
+      textAlign: 'center' as const,
       fontWeight: theme.typography.button.fontWeight as number,
       fontSize: theme.typography.body2.fontSize as string,
       fontFamily: theme.typography.fontFamily,
@@ -160,6 +169,7 @@ export const useCompareStocksModalStyles = () => {
       paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
       backgroundColor: 'transparent',
+      textAlign: 'center' as const,
     },
   };
 };
@@ -202,9 +212,11 @@ export const useCompareStocksGridStyles = () => {
       paddingTop: theme.spacing(1.5),
       paddingBottom: theme.spacing(1.5),
       whiteSpace: 'nowrap' as const,
+      textAlign: 'center' as const,
     },
     industryText: {
       color: alpha(themeColors.white, 0.6),
+      textAlign: 'center' as const,
       // fontSize, fontFamily, and fontWeight handled by Typography variant="body2"
     },
   };
