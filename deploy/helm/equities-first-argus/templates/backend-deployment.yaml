@@ -75,12 +75,8 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      tolerations: # This is the start of the tolerations list
-        - key: "dedicated" # This is the first item in the list
-          operator: "Equal"
-          value: "system"
-          effect: "NoSchedule"
-        {{- with .Values.backend.tolerations }} # This should be .Values.backend.tolerations, and indented correctly
-        {{- toYaml . | nindent 8 }} # This will append additional tolerations from values.yaml as new list items
-        {{- end }}
+      {{- with .Values.backend.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 {{- end }}
