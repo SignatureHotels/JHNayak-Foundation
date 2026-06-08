@@ -29,6 +29,12 @@ const menuItems = [
     icon: mdiChartLine,
   },
   {
+    id: 'technical-indicator',
+    label: 'Technical Indicator',
+    path: '/stock-analysis/technical-indicator',
+    icon: mdiChartLine,
+  },
+  {
     id: 'chatroom-listening',
     label: 'Chatroom Listening',
     path: '/stock-analysis/chatroom-listening',
