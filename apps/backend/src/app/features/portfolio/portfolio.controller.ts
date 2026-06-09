@@ -49,12 +49,15 @@ import { LogMethod } from '../../common/logger';
 
 @Controller('portfolio')
 export class PortfolioController {
-  constructor(private readonly portfolioService: PortfolioService) { }
+  constructor(private readonly portfolioService: PortfolioService) {}
 
   /**
    * IDOR guard: path `userId` must match JWT `sub`, or caller must be `admin`.
    */
-  private assertPortfolioUserIdAccess(req: { user?: { sub?: unknown; role?: string } }, userId: number): void {
+  private assertPortfolioUserIdAccess(
+    req: { user?: { sub?: unknown; role?: string } },
+    userId: number
+  ): void {
     const sub = req.user?.sub;
     if (sub == null) {
       throw new UnauthorizedException('Unauthorized');
@@ -108,10 +111,18 @@ export class PortfolioController {
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
     @Query('sector_filters') sectorFilters?: string,
-    @Query('sentiment_filters') sentimentFilters?: string
+    @Query('sentiment_filters') sentimentFilters?: string,
+    @Query('source_type_filters') sourceTypeFilters?: string
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sectors = (sectorFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sourceTypes = (sourceTypeFilters || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
@@ -121,6 +132,7 @@ export class PortfolioController {
       offset,
       sectors,
       sentiments,
+      sourceTypes,
       req.user?.sub != null ? Number(req.user.sub) : undefined
     );
   }
@@ -145,7 +157,10 @@ export class PortfolioController {
     @Query('sector_filters') sectorFilters?: string,
     @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
-    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sectors = (sectorFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const sentiments = (sentimentFilters || '')
       .split(',')
       .map((s) => s.trim())
@@ -167,7 +182,10 @@ export class PortfolioController {
     @Query('sector_filters') sectorFilters?: string,
     @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
-    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sectors = (sectorFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const sentiments = (sentimentFilters || '')
       .split(',')
       .map((s) => s.trim())
@@ -340,10 +358,18 @@ export class PortfolioController {
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
     @Query('sector_filters') sectorFilters?: string,
-    @Query('sentiment_filters') sentimentFilters?: string
+    @Query('sentiment_filters') sentimentFilters?: string,
+    @Query('source_type_filters') sourceTypeFilters?: string
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sectors = (sectorFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sourceTypes = (sourceTypeFilters || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
@@ -353,7 +379,8 @@ export class PortfolioController {
       limit,
       offset,
       sectors,
-      sentiments
+      sentiments,
+      sourceTypes
     );
   }
 
@@ -367,7 +394,10 @@ export class PortfolioController {
     @Query('sector_filters') sectorFilters?: string,
     @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
-    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sectors = (sectorFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const sentiments = (sentimentFilters || '')
       .split(',')
       .map((s) => s.trim())
@@ -392,7 +422,10 @@ export class PortfolioController {
     @Query('sector_filters') sectorFilters?: string,
     @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
-    const sectors = (sectorFilters || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const sectors = (sectorFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
     const sentiments = (sentimentFilters || '')
       .split(',')
       .map((s) => s.trim())
@@ -413,7 +446,10 @@ export class PortfolioController {
     @Request() req: any,
     @Query('country') country?: string
   ): Promise<PortfolioSectorWiseStocksAllocation[]> {
-    return this.portfolioService.getSectorWiseUserStocksAllocation(req.user.sub, country);
+    return this.portfolioService.getSectorWiseUserStocksAllocation(
+      req.user.sub,
+      country
+    );
   }
 
   @Get('user-benchmark-drawdown-trend')
@@ -423,7 +459,11 @@ export class PortfolioController {
     @Query('country') country?: string,
     @Query('days') days?: number
   ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
-    return this.portfolioService.getUserPortfolioBenchmarkDrawdownValueTrend(req.user.sub, country, days);
+    return this.portfolioService.getUserPortfolioBenchmarkDrawdownValueTrend(
+      req.user.sub,
+      country,
+      days
+    );
   }
 
   @Get('summary/:portfolioId')
@@ -431,7 +471,10 @@ export class PortfolioController {
     @Param('portfolioId') portfolioId: number,
     @Request() req: any
   ): Promise<PortfolioSummary[]> {
-    return this.portfolioService.getPortfolioSummary(portfolioId, req.user?.sub);
+    return this.portfolioService.getPortfolioSummary(
+      portfolioId,
+      req.user?.sub
+    );
   }
 
   @Get('market-summary/:countryName')
@@ -557,7 +600,12 @@ export class PortfolioController {
   @Post('add-stocks/:id')
   async addStocksToPortfolio(
     @Param('id', ParseIntPipe) id: number,
-    @Body() addRequest: { tickers: string[]; catalog_ids?: string[]; canonical_tickers?: string[] },
+    @Body()
+    addRequest: {
+      tickers: string[];
+      catalog_ids?: string[];
+      canonical_tickers?: string[];
+    },
     @Request() req: { user?: { sub?: unknown; role?: string; email?: string } }
   ): Promise<any> {
     const auth = this.requireAuthUser(req);
@@ -704,7 +752,9 @@ export class PortfolioController {
   ): Promise<{ success: boolean; count: number }> {
     const auth = this.requireAuthUser(req);
     if (auth.role !== 'admin') {
-      throw new ForbiddenException('Only administrators can perform system-wide deletions');
+      throw new ForbiddenException(
+        'Only administrators can perform system-wide deletions'
+      );
     }
     return this.portfolioService.deleteStockSystemWide(stockId);
   }

@@ -1,4 +1,5 @@
 import { useState, lazy, Suspense, useEffect, useMemo } from 'react';
+import { useQueries } from '@tanstack/react-query';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
@@ -8,6 +9,8 @@ import { useTransriptsPageStyles } from './TransriptsPage.styles';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 import { useTranscripts } from '../../api-hooks/transcripts/useTranscripts';
 import { useFilteredTranscriptGroups } from '../../api-hooks/transcripts/useFilteredTranscriptGroups';
+import { transcriptsQueries } from '../../api/transcripts';
+import { useApiClient } from '../../providers/ApiClientProvider';
 import { CompanyTranscript } from '@ef-workspace/shared-utility';
 
 // Lazy load components
@@ -67,7 +70,8 @@ const TransriptsPage = () => {
         document_url: t.document_url,
       };
 
-      const groupKey = t.transcript_type === 'DOCUMENT'
+      const isDocumentType = t.transcript_type?.toUpperCase() === 'DOCUMENT';
+      const groupKey = isDocumentType
         ? `DOC-${t.transcript_id}`
         : `${t.fiscal_year}-${t.quarter}`;
 
@@ -97,7 +101,41 @@ const TransriptsPage = () => {
     });
   }, [transcriptsData, stockDetails, effectiveTicker]);
 
-  const { visibleGroups } = useFilteredTranscriptGroups(groups);
+  const apiClient = useApiClient();
+  const documentExistsQueries = useQueries({
+    queries: groups.map((group) => {
+      const path = group.reports[0]?.document_url?.trim() || '';
+      const queryConfig = transcriptsQueries.documentExists(path);
+      const queryKey = path
+        ? queryConfig.queryKey
+        : ['transcripts', 'document-exists', group.id] as const;
+      return {
+        queryKey,
+        queryFn: () => queryConfig.queryFn(apiClient),
+        enabled: !!path && group.reports[0]?.transcript_type?.toUpperCase() === 'DOCUMENT',
+        staleTime: 1000 * 60 * 5,
+        retry: false,
+      };
+    }),
+  });
+
+  const validGroups = useMemo(() => {
+    return groups.filter((group, index) => {
+      const report = group.reports[0];
+      const isDocumentType = report?.transcript_type?.toUpperCase() === 'DOCUMENT';
+      if (!isDocumentType) return true;
+
+      const path = report?.document_url?.trim();
+      if (!path) return false;
+
+      const query = documentExistsQueries[index];
+      if (!query) return true;
+      if (query.isLoading || query.isFetching) return true;
+      return query.data?.exists !== false;
+    });
+  }, [groups, documentExistsQueries]);
+
+  const { visibleGroups } = useFilteredTranscriptGroups(validGroups);
 
   const activeGroup = useMemo(() => {
     if (!visibleGroups.length) {
@@ -120,7 +158,7 @@ const TransriptsPage = () => {
   }, [visibleGroups, selectedGroup]);
 
   const isDocumentGroup = (group: QuarterlyReportGroup) =>
-    group.reports.length === 1 && group.reports[0].transcript_type === 'DOCUMENT';
+    group.reports.length === 1 && group.reports[0].transcript_type?.toUpperCase() === 'DOCUMENT';
 
   const handleGroupSelect = (group: QuarterlyReportGroup) => {
     setSelectedGroup(group);
@@ -168,6 +206,7 @@ const TransriptsPage = () => {
                 selectedGroup={activeGroup}
                 hasGroups={visibleGroups.length > 0}
                 documentViewMode={documentViewMode}
+                onDocumentSummaryFallbackToPdf={() => setDocumentViewMode('pdf')}
               />
             </Suspense>
           </Box>

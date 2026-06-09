@@ -102,7 +102,8 @@ export const getPortfolioNews = async (
   limit?: number,
   offset?: number,
   sectors?: string[],
-  sentiments?: string[]
+  sentiments?: string[],
+  sourceTypes?: string[]
 ): Promise<PortfolioStocksMarketNewsPaginated> => {
   const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
     `/portfolio/news/${portfolioId}`,
@@ -112,6 +113,7 @@ export const getPortfolioNews = async (
         offset,
         sector_filters: sectors?.join(','),
         sentiment_filters: sentiments?.join(','),
+        source_type_filters: sourceTypes?.join(','),
       },
     }
   );
@@ -354,7 +356,8 @@ export const getUserNews = async (
   limit?: number,
   offset?: number,
   sectors?: string[],
-  sentiments?: string[]
+  sentiments?: string[],
+  sourceTypes?: string[]
 ): Promise<PortfolioStocksMarketNewsPaginated> => {
   const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
     '/portfolio/user-news',
@@ -365,6 +368,7 @@ export const getUserNews = async (
         offset,
         sector_filters: sectors?.join(','),
         sentiment_filters: sentiments?.join(','),
+        source_type_filters: sourceTypes?.join(','),
       },
     }
   );
@@ -604,7 +608,9 @@ export const getStockIngestionJobs = async (
       params: {
         limit,
         audited_request_ids:
-          auditedRequestIds.length > 0 ? auditedRequestIds.join(',') : undefined,
+          auditedRequestIds.length > 0
+            ? auditedRequestIds.join(',')
+            : undefined,
       },
     }
   );

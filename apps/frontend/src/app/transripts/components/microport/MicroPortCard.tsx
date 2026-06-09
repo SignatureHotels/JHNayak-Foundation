@@ -57,7 +57,7 @@ const MicroPortCard = ({
 
   // Determine the display title. 
   // If the group contains exactly one report and it's a DOCUMENT type, use its actual title.
-  const isDocument = group.reports.length === 1 && group.reports[0].transcript_type === 'DOCUMENT';
+  const isDocument = group.reports.length === 1 && group.reports[0].transcript_type?.toUpperCase() === 'DOCUMENT';
   const title = isDocument
     ? group.reports[0].title
     : `Q${group.quarter.replace('Q', '')} ${group.year} Earnings`;
