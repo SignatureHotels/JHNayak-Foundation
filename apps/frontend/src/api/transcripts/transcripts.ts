@@ -48,6 +48,19 @@ export const getSignedDocumentUrl = async (
     return data;
 };
 
+export const getDocumentExists = async (
+    apiClient: AxiosInstance,
+    documentPath: string
+) => {
+    const { data } = await apiClient.get<{ exists: boolean }>(
+        `/transcripts/document-exists`,
+        {
+            params: { path: documentPath },
+        }
+    );
+    return data;
+};
+
 export const getTranscriptContent = async (
     apiClient: AxiosInstance,
     ticker: string,

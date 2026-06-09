@@ -16,8 +16,54 @@ export const useNewsStyles = () => {
     headerStack: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyBetween,
       flexShrink: 0,
       ...commonStyles.paddingBottom(2),
+    },
+    headerTitleStack: {
+      ...commonStyles.flexRowGap(1),
+      ...commonStyles.flexAlignCenter,
+      minWidth: 0,
+    },
+    sourceTypeControl: {
+      minWidth: 220,
+      flexShrink: 0,
+    },
+    sourceTypeSelect: {
+      color: themeColors.white,
+      fontSize: theme.typography.body2.fontSize,
+      height: theme.spacing(4),
+      backgroundColor: 'rgba(255, 255, 255, 0.04)',
+      borderRadius: theme.spacing(0.75),
+      '& .MuiSelect-select': {
+        padding: theme.spacing(0.75, 3.5, 0.75, 1.25),
+      },
+      '& .MuiOutlinedInput-notchedOutline': {
+        borderColor: 'rgba(255, 255, 255, 0.16)',
+      },
+      '&:hover .MuiOutlinedInput-notchedOutline': {
+        borderColor: themeColors.lightBlue,
+      },
+      '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+        borderColor: themeColors.lightBlue,
+      },
+      '& .MuiSvgIcon-root': {
+        color: themeColors.white,
+      },
+    },
+    sourceTypeMenu: {
+      backgroundColor: themeColors.grey1,
+      color: themeColors.white,
+      border: '1px solid rgba(255, 255, 255, 0.12)',
+      '& .MuiMenuItem-root': {
+        fontSize: theme.typography.body2.fontSize,
+      },
+      '& .Mui-selected': {
+        backgroundColor: 'rgba(79, 195, 247, 0.16)',
+      },
+      '& .MuiMenuItem-root:hover': {
+        backgroundColor: 'rgba(79, 195, 247, 0.12)',
+      },
     },
     iconColor: themeColors.white,
     newsList: {
