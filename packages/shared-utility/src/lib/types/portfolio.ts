@@ -133,6 +133,9 @@ export const PortfolioStocksMarketNewsSchema = {
     market_name: {
       type: 'string',
     },
+    source_type: {
+      type: 'string',
+    },
     canonical_ticker: {
       type: ['string', 'null'],
     },
@@ -461,7 +464,6 @@ export const MarketSummarySchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
-
     country_name: {
       type: 'string',
     },
@@ -496,7 +498,6 @@ export const MarketSummarySchema = {
 } as const;
 
 export type MarketSummary = FromSchema<typeof MarketSummarySchema>;
-
 
 export const PortfolioAiAnalysisSchema = {
   type: 'object',
@@ -758,7 +759,9 @@ export const CreatePortfolioRequestSchema = {
   },
 } as const;
 
-export type CreatePortfolioRequest = FromSchema<typeof CreatePortfolioRequestSchema>;
+export type CreatePortfolioRequest = FromSchema<
+  typeof CreatePortfolioRequestSchema
+>;
 
 export const PortfolioStockFlagSchema = {
   type: 'object',

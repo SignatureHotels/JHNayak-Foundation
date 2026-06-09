@@ -20,7 +20,11 @@ export const useUserNews = (
   limit = 100,
   shouldFetchWhenInView = false,
   options?: { enabled?: boolean },
-  filters?: { sectors?: string[]; sentiments?: string[] }
+  filters?: {
+    sectors?: string[];
+    sentiments?: string[];
+    sourceTypes?: string[];
+  }
 ) => {
   return useApiInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
     queryKey: [
@@ -30,6 +34,7 @@ export const useUserNews = (
       country,
       (filters?.sectors || []).join('|'),
       (filters?.sentiments || []).join('|'),
+      (filters?.sourceTypes || []).join('|'),
     ],
     queryFn: (apiClient, pageParam) => {
       return getUserNews(
@@ -38,7 +43,8 @@ export const useUserNews = (
         limit,
         pageParam,
         filters?.sectors,
-        filters?.sentiments
+        filters?.sentiments,
+        filters?.sourceTypes
       );
     },
     options: {
@@ -159,7 +165,8 @@ export const useUserUpcomingEarningsInfinite = (
         lastPage: PortfolioStocksUpcomingEarnings[],
         allPages: PortfolioStocksUpcomingEarnings[][]
       ) => {
-        if (!Array.isArray(lastPage) || lastPage.length < limit) return undefined;
+        if (!Array.isArray(lastPage) || lastPage.length < limit)
+          return undefined;
         return allPages.length * limit;
       },
     },

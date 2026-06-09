@@ -6,7 +6,11 @@ export const usePortfolioNews = (
   portfolioId: number,
   limit = 100,
   shouldFetchWhenInView = false,
-  filters?: { sectors?: string[]; sentiments?: string[] }
+  filters?: {
+    sectors?: string[];
+    sentiments?: string[];
+    sourceTypes?: string[];
+  }
 ) => {
   return useApiInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
     queryKey: [
@@ -16,6 +20,7 @@ export const usePortfolioNews = (
       portfolioId,
       (filters?.sectors || []).join('|'),
       (filters?.sentiments || []).join('|'),
+      (filters?.sourceTypes || []).join('|'),
     ],
     queryFn: (apiClient, pageParam) => {
       return getPortfolioNews(
@@ -24,7 +29,8 @@ export const usePortfolioNews = (
         limit,
         pageParam,
         filters?.sectors,
-        filters?.sentiments
+        filters?.sentiments,
+        filters?.sourceTypes
       );
     },
     options: {

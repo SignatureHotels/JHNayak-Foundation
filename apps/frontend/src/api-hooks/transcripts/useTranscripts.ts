@@ -42,6 +42,23 @@ export const useTranscriptAudio = (
     );
 };
 
+export const useDocumentExists = (
+    documentPath: string,
+    enabled = false
+) => {
+    const query = transcriptsQueries.documentExists(documentPath);
+    return useApiQuery<{ exists: boolean }>(
+        query.queryKey,
+        query.queryFn,
+        true,
+        {
+            enabled: !!documentPath && enabled,
+            staleTime: 1000 * 60 * 5,
+            retry: false,
+        }
+    );
+};
+
 export const useTranscriptDocument = (
     documentPath: string,
     enabled = false
