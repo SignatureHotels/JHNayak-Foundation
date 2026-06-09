@@ -1,20 +1,27 @@
 import { alpha, useTheme } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
-import { themeColors } from '../../../../theme/palette';
+import {
+  getTechnicalIndicatorPalette,
+  TechnicalIndicatorColorMode,
+} from '../../utils/colorMode';
 
-export const useTechnicalIndicatorHeaderStyles = () => {
+export const useTechnicalIndicatorHeaderStyles = (
+  colorMode: TechnicalIndicatorColorMode
+) => {
   const theme = useTheme();
   const commonStyles = useCommonStyles();
+  const colors = getTechnicalIndicatorPalette(colorMode);
 
   return {
     container: {
       width: '100%',
-      ...commonStyles.backgroundColor(themeColors.black),
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
+      ...commonStyles.backgroundColor(colors.surface),
+      border: `1px solid ${colors.border}`,
       ...commonStyles.borderRadius(1),
       padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
       position: 'relative' as const,
-      zIndex: 100,
+      zIndex: 0,
+      transition: 'background-color 180ms ease, border-color 180ms ease',
       [theme.breakpoints.down('md')]: {
         padding: `${theme.spacing(1)} ${theme.spacing(2)}`,
       },
@@ -59,8 +66,9 @@ export const useTechnicalIndicatorHeaderStyles = () => {
       },
     },
     title: {
-      color: themeColors.white,
+      color: colors.text,
       lineHeight: 1.25,
+      transition: 'color 180ms ease',
       [theme.breakpoints.down('md')]: {
         fontSize: theme.typography.h5.fontSize,
       },
@@ -80,6 +88,26 @@ export const useTechnicalIndicatorHeaderStyles = () => {
       [theme.breakpoints.down('md')]: {
         minWidth: '100%',
         maxWidth: '100%',
+      },
+    },
+    modeToggle: {
+      appearance: 'none',
+      width: theme.spacing(4.5),
+      height: theme.spacing(4.5),
+      flexShrink: 0,
+      display: 'grid',
+      placeItems: 'center',
+      marginRight: theme.spacing(1),
+      borderRadius: theme.spacing(0.6),
+      border: `1px solid ${colors.border}`,
+      backgroundColor: colors.surfaceAlt,
+      color: colors.text,
+      cursor: 'pointer',
+      transition:
+        'background-color 180ms ease, border-color 180ms ease, color 180ms ease',
+      '&:hover': {
+        borderColor: alpha(colors.accent, 0.75),
+        color: colors.accent,
       },
     },
   };

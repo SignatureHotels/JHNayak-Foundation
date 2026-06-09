@@ -1,0 +1,94 @@
+import { alpha, useTheme } from '@mui/material';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import {
+  getTechnicalIndicatorPalette,
+  TechnicalIndicatorColorMode,
+} from '../../utils/colorMode';
+
+export const useTechnicalIndicatorAnalysisStyles = (
+  colorMode: TechnicalIndicatorColorMode
+) => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+  const pageFontFamily = theme.typography.fontFamily;
+  const colors = getTechnicalIndicatorPalette(colorMode);
+
+  return {
+    container: {
+      ...commonStyles.flexColumnGap(1.5),
+      width: '100%',
+      minWidth: 0,
+      height: '100%',
+    },
+    title: {
+      color: colors.text,
+      fontFamily: pageFontFamily,
+      fontSize: '1.15rem',
+      fontWeight: 700,
+      lineHeight: 1.25,
+      letterSpacing: 0,
+    },
+    card: {
+      width: '100%',
+      height: '100%',
+      minHeight: theme.spacing(42),
+      padding: theme.spacing(1.8),
+      ...commonStyles.backgroundColor(colors.surface),
+      border: `1px solid ${colors.border}`,
+      ...commonStyles.borderRadius(1),
+      boxSizing: 'border-box' as const,
+      overflowX: 'auto' as const,
+      transition: 'background-color 180ms ease, border-color 180ms ease',
+    },
+    table: {
+      width: '100%',
+      minWidth: theme.spacing(62),
+      borderCollapse: 'collapse' as const,
+    },
+    headCell: {
+      color: colors.text,
+      fontFamily: pageFontFamily,
+      fontSize: '0.92rem',
+      fontWeight: 500,
+      lineHeight: 1.25,
+      textAlign: 'left' as const,
+      padding: theme.spacing(0.6, 1, 1),
+      borderBottom: `1px solid ${colors.border}`,
+    },
+    bodyCell: {
+      color: colors.text,
+      fontFamily: pageFontFamily,
+      fontSize: '0.8rem',
+      fontWeight: 500,
+      lineHeight: 1.25,
+      padding: theme.spacing(0.8, 1),
+      borderBottom: `1px solid ${alpha(colors.text, 0.1)}`,
+      whiteSpace: 'nowrap' as const,
+    },
+    mutedCell: {
+      color: colors.textMuted,
+      fontFamily: pageFontFamily,
+      fontSize: '0.8rem',
+      fontWeight: 500,
+      lineHeight: 1.25,
+      padding: theme.spacing(0.8, 1),
+      borderBottom: `1px solid ${alpha(colors.text, 0.1)}`,
+      whiteSpace: 'nowrap' as const,
+    },
+    statusPill: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: theme.spacing(7.6),
+      padding: theme.spacing(0.35, 1.1),
+      borderRadius: theme.spacing(0.65),
+      border: `1px solid ${alpha(colors.textMuted, 0.9)}`,
+      backgroundColor: alpha(colors.textMuted, colorMode === 'light' ? 0.1 : 0.22),
+      color: colors.textMuted,
+      fontFamily: pageFontFamily,
+      fontSize: '0.78rem',
+      fontWeight: 700,
+      lineHeight: 1.1,
+    },
+  };
+};

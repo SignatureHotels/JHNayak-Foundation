@@ -1,0 +1,147 @@
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
+import { ConfigService } from '@nestjs/config';
+import { sql } from 'drizzle-orm';
+import { firstValueFrom } from 'rxjs';
+import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
+import { QueryEngine } from '../../common/query-engine';
+
+type FmpCompanyProfileItem = {
+  symbol?: string;
+  volume?: unknown;
+  averageVolume?: unknown;
+  marketCap?: unknown;
+  currency?: string | null;
+};
+
+export type TechnicalIndicatorProfile = {
+  symbol: string;
+  volume: number | null;
+  averageVolume: number | null;
+  marketCap: number | null;
+  currency: string | null;
+};
+
+export type TechnicalIndicatorPriceHigh = {
+  stockId: number;
+  highPrice: number | null;
+};
+
+@Injectable()
+export class TechnicalIndicatorService {
+  private readonly profileUrl: string;
+  private readonly apiKey: string;
+  private readonly profileRequestTimeoutMs = 3000;
+
+  constructor(
+    private readonly httpService: HttpService,
+    private readonly queryEngine: QueryEngine,
+    private readonly configService: ConfigService
+  ) {
+    this.profileUrl =
+      this.configService.get<string>('EARNINGS_PROFILE_URL') ||
+      'https://financialmodelingprep.com/stable/profile';
+    this.apiKey =
+      this.configService.get<string>('EARNINGS_CALENDAR_API_KEY') ||
+      this.configService.get<string>('FMP_API_KEY') ||
+      '';
+  }
+
+  async getProfile(symbol: string): Promise<TechnicalIndicatorProfile | null> {
+    const normalizedSymbol = symbol.trim().toUpperCase();
+
+    if (!normalizedSymbol) {
+      throw new BadRequestException('symbol is required');
+    }
+
+    const url = this.buildCompanyProfileUrl(normalizedSymbol);
+    let data: FmpCompanyProfileItem[];
+
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<FmpCompanyProfileItem[]>(url, {
+          timeout: this.profileRequestTimeoutMs,
+        })
+      );
+
+      data = Array.isArray(response.data) ? response.data : [];
+    } catch {
+      return null;
+    }
+
+    const profile =
+      data.find(
+        (item) => item.symbol?.trim().toUpperCase() === normalizedSymbol
+      ) ||
+      data[0] ||
+      null;
+
+    if (!profile) {
+      return null;
+    }
+
+    return {
+      symbol: profile.symbol?.trim() || normalizedSymbol,
+      volume: this.toNullableNumber(profile.volume),
+      averageVolume: this.toNullableNumber(profile.averageVolume),
+      marketCap: this.toNullableNumber(profile.marketCap),
+      currency: profile.currency?.trim() || null,
+    };
+  }
+
+  async getPriceHigh24h(stockId: number): Promise<TechnicalIndicatorPriceHigh> {
+    const normalizedStockId = Number(stockId);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const result = await this.queryEngine.executeSql<{
+      high_price: number | string | null;
+    }>`
+      SELECT MAX(price_local_curr) AS high_price
+      FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
+      )}
+      WHERE stock_id = ${normalizedStockId}
+        AND captured_at >= NOW() - INTERVAL '24 hours'
+        AND price_local_curr IS NOT NULL
+    `;
+
+    return {
+      stockId: normalizedStockId,
+      highPrice: this.toNullableNumber(result.rows[0]?.high_price),
+    };
+  }
+
+  private buildCompanyProfileUrl(symbol: string): string {
+    const url = new URL(this.profileUrl);
+
+    url.searchParams.set('symbol', symbol);
+
+    if (!url.searchParams.has('apikey')) {
+      if (!this.apiKey) {
+        throw new InternalServerErrorException(
+          'Technical indicator profile API key is not configured'
+        );
+      }
+
+      url.searchParams.set('apikey', this.apiKey);
+    }
+
+    return url.toString();
+  }
+
+  private toNullableNumber(value: unknown): number | null {
+    if (value === null || value === undefined || value === '') {
+      return null;
+    }
+
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+}

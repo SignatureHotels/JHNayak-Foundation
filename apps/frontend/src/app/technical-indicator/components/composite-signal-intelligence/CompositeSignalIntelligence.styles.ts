@@ -1,0 +1,197 @@
+import { alpha, useTheme } from '@mui/material';
+import { useCommonStyles } from '../../../../assets/styles/commonStyles';
+import {
+  getTechnicalIndicatorPalette,
+  TechnicalIndicatorColorMode,
+} from '../../utils/colorMode';
+
+export const useCompositeSignalIntelligenceStyles = (
+  colorMode: TechnicalIndicatorColorMode
+) => {
+  const theme = useTheme();
+  const commonStyles = useCommonStyles();
+  const pageFontFamily = theme.typography.fontFamily;
+  const colors = getTechnicalIndicatorPalette(colorMode);
+
+  return {
+    container: {
+      ...commonStyles.flexColumnGap(1.5),
+      width: '100%',
+    },
+    title: {
+      color: colors.text,
+      fontFamily: pageFontFamily,
+      fontSize: '1.15rem',
+      fontWeight: 700,
+      lineHeight: 1.25,
+      letterSpacing: 0,
+    },
+    cardsGrid: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(1, minmax(0, 1fr))',
+      gap: theme.spacing(1.5),
+      width: '100%',
+      [theme.breakpoints.up('md')]: {
+        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      },
+      [theme.breakpoints.up('lg')]: {
+        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+      },
+      [theme.breakpoints.up('xl')]: {
+        gap: theme.spacing(2),
+      },
+    },
+    card: {
+      ...commonStyles.flexColumnGap(1.4),
+      minHeight: theme.spacing(31),
+      padding: theme.spacing(1.85),
+      ...commonStyles.backgroundColor(colors.surface),
+      border: `1px solid ${colors.border}`,
+      ...commonStyles.borderRadius(1),
+      boxSizing: 'border-box' as const,
+      transition:
+        'background-color 180ms ease, border-color 180ms ease, color 180ms ease',
+    },
+    cardTop: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: theme.spacing(1.5),
+    },
+    signalGroup: {
+      ...commonStyles.flexColumnGap(0.8),
+      minWidth: 0,
+    },
+    cardTitle: {
+      color: colors.text,
+      fontFamily: pageFontFamily,
+      fontSize: '0.78rem',
+      fontWeight: 700,
+      lineHeight: 1.25,
+      letterSpacing: 0,
+    },
+    statusPill: {
+      width: 'fit-content',
+      minWidth: theme.spacing(7.2),
+      padding: theme.spacing(0.35, 1.15),
+      borderRadius: theme.spacing(0.7),
+      border: `1px solid ${colors.green}`,
+      color: colors.green,
+      fontFamily: pageFontFamily,
+      fontSize: '0.75rem',
+      fontWeight: 700,
+      lineHeight: 1.15,
+      textAlign: 'center' as const,
+      backgroundColor: alpha(colors.green, colorMode === 'light' ? 0.08 : 0.12),
+    },
+    confidenceGroup: {
+      ...commonStyles.flexColumnGap(0.25),
+      alignItems: 'flex-end',
+      flexShrink: 0,
+    },
+    confidenceLabel: {
+      color: colors.textMuted,
+      fontFamily: pageFontFamily,
+      fontSize: '0.78rem',
+      fontWeight: 500,
+      lineHeight: 1.2,
+    },
+    confidenceValue: {
+      color: '#4EA3FF',
+      fontFamily: pageFontFamily,
+      fontSize: '1.55rem',
+      fontWeight: 800,
+      lineHeight: 1,
+    },
+    rows: {
+      ...commonStyles.flexColumnGap(0),
+      width: '100%',
+    },
+    row: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing(1),
+      paddingTop: theme.spacing(0.65),
+      paddingBottom: theme.spacing(0.65),
+      borderBottom: `1px solid ${alpha(colors.text, 0.1)}`,
+      minWidth: 0,
+    },
+    rowLabel: {
+      color: colors.textMuted,
+      fontFamily: pageFontFamily,
+      fontSize: '0.78rem',
+      fontWeight: 600,
+      lineHeight: 1.25,
+    },
+    rowValue: {
+      color: colors.text,
+      fontFamily: pageFontFamily,
+      fontSize: '0.78rem',
+      fontWeight: 700,
+      lineHeight: 1.25,
+      textAlign: 'right' as const,
+    },
+    evidenceBlock: {
+      ...commonStyles.flexColumnGap(0.7),
+    },
+    evidenceLabel: {
+      color: colors.textMuted,
+      fontFamily: pageFontFamily,
+      fontSize: '0.78rem',
+      fontWeight: 600,
+      lineHeight: 1.25,
+    },
+    evidenceList: {
+      ...commonStyles.flexColumnGap(0.55),
+      margin: 0,
+      padding: 0,
+      listStyle: 'none',
+    },
+    evidenceItem: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(0.75),
+      color: colors.text,
+      fontFamily: pageFontFamily,
+      fontSize: '0.75rem',
+      fontWeight: 600,
+      lineHeight: 1.25,
+    },
+    checkIcon: {
+      width: theme.spacing(1.45),
+      height: theme.spacing(1.45),
+      flexShrink: 0,
+      display: 'grid',
+      placeItems: 'center',
+      borderRadius: '50%',
+      border: `1px solid ${colors.green}`,
+      color: colors.green,
+      fontSize: '0.58rem',
+      fontWeight: 800,
+      lineHeight: 1,
+    },
+    interpretationBox: {
+      marginTop: 'auto',
+      padding: theme.spacing(1.1),
+      borderRadius: theme.spacing(0.5),
+      border: `1px solid ${alpha(colors.accent, 0.5)}`,
+      backgroundColor: alpha(colors.accent, colorMode === 'light' ? 0.08 : 0.1),
+    },
+    interpretationLabel: {
+      color: colors.textMuted,
+      fontFamily: pageFontFamily,
+      fontSize: '0.72rem',
+      fontWeight: 700,
+      lineHeight: 1.2,
+      marginBottom: theme.spacing(0.45),
+    },
+    interpretationText: {
+      color: colors.text,
+      fontFamily: pageFontFamily,
+      fontSize: '0.75rem',
+      fontWeight: 600,
+      lineHeight: 1.25,
+    },
+  };
+};

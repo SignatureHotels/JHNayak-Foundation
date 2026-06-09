@@ -84,6 +84,12 @@ const matchesNewsSearch = (item: NewsSectionItem, search: string) => {
     .some((value) => String(value).toLowerCase().includes(query));
 };
 
+const getItemDedupeKey = (item: NewsSectionItem) => {
+  const url = typeof item.url === 'string' ? item.url.trim().toLowerCase() : '';
+  if (url) return `url:${url}`;
+  return `item:${item.source}|${item.headline}|${item.date}`.toLowerCase();
+};
+
 const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
 const trailingUrlPunctuationRegex = /[),.;:\]}]+$/;
 
@@ -227,9 +233,17 @@ const NewsSection = ({ filters, selectedStock }: NewsSectionProps) => {
   }, [causalityEvents, endDate, filters.newsSearch, startDate]);
 
   const allItems = useMemo<NewsSectionItem[]>(() => {
-    return [...newsItems, ...eventItems].sort(
-      (a, b) => sortTimeFromRawTimestamp(b.date) - sortTimeFromRawTimestamp(a.date)
-    );
+    const seen = new Set<string>();
+    return [...newsItems, ...eventItems]
+      .filter((item) => {
+        const key = getItemDedupeKey(item);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort(
+        (a, b) => sortTimeFromRawTimestamp(b.date) - sortTimeFromRawTimestamp(a.date)
+      );
   }, [eventItems, newsItems]);
 
   const items =

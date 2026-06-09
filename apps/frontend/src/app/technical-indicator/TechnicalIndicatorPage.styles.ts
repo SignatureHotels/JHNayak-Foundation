@@ -1,21 +1,28 @@
 import { useTheme } from '@mui/material';
 import { useCommonStyles } from '../../assets/styles/commonStyles';
-import { themeColors } from '../../theme/palette';
+import {
+  getTechnicalIndicatorPalette,
+  TechnicalIndicatorColorMode,
+} from './utils/colorMode';
 
-export const useTechnicalIndicatorPageStyles = () => {
+export const useTechnicalIndicatorPageStyles = (
+  colorMode: TechnicalIndicatorColorMode
+) => {
   const theme = useTheme();
   const commonStyles = useCommonStyles();
+  const colors = getTechnicalIndicatorPalette(colorMode);
 
   return {
     pageContainer: {
       ...commonStyles.flexColumnGap(0),
-      ...commonStyles.backgroundColor(themeColors.grey1),
+      ...commonStyles.backgroundColor(colors.page),
       minHeight: '100vh',
       paddingTop: theme.spacing(1),
       paddingBottom: theme.spacing(1),
       paddingLeft: theme.spacing(0.5),
       paddingRight: theme.spacing(0.5),
       overflowX: 'hidden' as const,
+      transition: 'background-color 180ms ease',
       [theme.breakpoints.up('md')]: {
         paddingLeft: theme.spacing(1.5),
         paddingRight: theme.spacing(1.5),
@@ -43,6 +50,53 @@ export const useTechnicalIndicatorPageStyles = () => {
     headerWrapper: {
       width: '100%',
       flexShrink: 0,
+      position: 'relative' as const,
+      zIndex: 1400,
+    },
+    stockValuesWrapper: {
+      width: '100%',
+      display: 'flex',
+      justifyContent: 'flex-end',
+      marginTop: theme.spacing(0.75),
+      position: 'relative' as const,
+      zIndex: 1,
+    },
+    indicatorCardsWrapper: {
+      width: '100%',
+      marginTop: theme.spacing(2),
+    },
+    chartOutlookWrapper: {
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr)',
+      gap: theme.spacing(2),
+      width: '100%',
+      marginTop: theme.spacing(2),
+      [theme.breakpoints.up('lg')]: {
+        gridTemplateColumns: 'minmax(0, 1fr) minmax(260px, 0.32fr)',
+      },
+    },
+    evidenceWrapper: {
+      width: '100%',
+      marginTop: theme.spacing(2),
+    },
+    compositeSignalWrapper: {
+      width: '100%',
+      marginTop: theme.spacing(2.5),
+    },
+    analysisBreakdownWrapper: {
+      display: 'grid',
+      gridTemplateColumns: 'minmax(0, 1fr)',
+      gap: theme.spacing(2),
+      width: '100%',
+      marginTop: theme.spacing(2.5),
+      alignItems: 'stretch',
+      [theme.breakpoints.up('lg')]: {
+        gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+      },
+    },
+    chatbotWrapper: {
+      width: '100%',
+      marginTop: theme.spacing(2.5),
     },
   };
 };

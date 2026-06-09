@@ -279,10 +279,7 @@ export class InsightsService {
 
     switch (tab) {
       case 'direct':
-        /** Main “News” feed: direct stock rows, excluding regulatory filings (those use `announcements`). */
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`
-        );
+        /** Direct stock news: stock + primary_stock rows, excluding rows shown in Events. */
         conditions.push(
           sql`NOT (
             LOWER(TRIM(COALESCE(news_category, ''))) = 'issuer_ir_events'

@@ -4,21 +4,58 @@
  * Outside these windows we rely on EOD history only for the Day % column.
  */
 
-type SessionDef = {
+export type SessionDef = {
   timeZone: string;
   open: [number, number];
   close: [number, number];
 };
 
+const HK_SESSION: SessionDef = {
+  timeZone: 'Asia/Hong_Kong',
+  open: [9, 30],
+  close: [16, 0],
+};
+const AU_SESSION: SessionDef = {
+  timeZone: 'Australia/Sydney',
+  open: [10, 0],
+  close: [16, 0],
+};
+const JP_SESSION: SessionDef = {
+  timeZone: 'Asia/Tokyo',
+  open: [9, 0],
+  close: [15, 0],
+};
+const KR_SESSION: SessionDef = {
+  timeZone: 'Asia/Seoul',
+  open: [9, 0],
+  close: [15, 30],
+};
+const UK_SESSION: SessionDef = {
+  timeZone: 'Europe/London',
+  open: [8, 0],
+  close: [16, 30],
+};
+const US_SESSION: SessionDef = {
+  timeZone: 'America/New_York',
+  // Keep US market polling on during extended hours.
+  open: [4, 0],
+  close: [20, 0],
+};
+const EU_SESSION: SessionDef = {
+  timeZone: 'Europe/Berlin',
+  open: [9, 0],
+  close: [17, 30],
+};
+
 const MAJOR_SESSIONS: SessionDef[] = [
   // US extended trading hours (pre + regular + after-hours)
-  { timeZone: 'America/New_York', open: [4, 0], close: [20, 0] },
-  { timeZone: 'Europe/London', open: [8, 0], close: [16, 30] },
-  { timeZone: 'Europe/Berlin', open: [9, 0], close: [17, 30] },
-  { timeZone: 'Asia/Hong_Kong', open: [9, 30], close: [16, 0] },
-  { timeZone: 'Asia/Tokyo', open: [9, 0], close: [15, 0] },
-  { timeZone: 'Asia/Seoul', open: [9, 0], close: [15, 30] },
-  { timeZone: 'Australia/Sydney', open: [10, 0], close: [16, 0] },
+  US_SESSION,
+  UK_SESSION,
+  EU_SESSION,
+  HK_SESSION,
+  JP_SESSION,
+  KR_SESSION,
+  AU_SESSION,
 ];
 
 const WEEKDAY_MAP: Record<string, number> = {
@@ -77,6 +114,62 @@ function anyMajorSessionOpen(date: Date): boolean {
   return MAJOR_SESSIONS.some((s) => isWithinSession(date, s));
 }
 
+export function getMarketSessionForInsights(
+  countryNameDisplay: string | undefined | null,
+  symbol?: string | null
+): SessionDef | null {
+  const c = (countryNameDisplay || '').trim().toLowerCase();
+  const normalizedSymbol = (symbol || '').trim().toUpperCase();
+
+  if (
+    c.includes('hong kong') ||
+    c === 'hk' ||
+    normalizedSymbol.endsWith('.HK')
+  ) {
+    return HK_SESSION;
+  }
+  if (c.includes('australia') || normalizedSymbol.endsWith('.AX')) {
+    return AU_SESSION;
+  }
+  if (c.includes('japan') || normalizedSymbol.endsWith('.T')) {
+    return JP_SESSION;
+  }
+  if (
+    c.includes('korea') ||
+    c.includes('south korea') ||
+    normalizedSymbol.endsWith('.KS') ||
+    normalizedSymbol.endsWith('.KQ')
+  ) {
+    return KR_SESSION;
+  }
+  if (
+    c.includes('united kingdom') ||
+    c.includes('uk') ||
+    c.includes('britain') ||
+    c.includes('ireland') ||
+    normalizedSymbol.endsWith('.L')
+  ) {
+    return UK_SESSION;
+  }
+  if (
+    c.includes('united states') ||
+    c.includes('usa') ||
+    c.includes('canada')
+  ) {
+    return US_SESSION;
+  }
+  if (
+    c.includes('germany') ||
+    c.includes('france') ||
+    c.includes('euro') ||
+    c.includes('europe')
+  ) {
+    return EU_SESSION;
+  }
+
+  return null;
+}
+
 /**
  * When true, the portfolio stocks grid may poll `/insights/realtime-price`.
  * When false, use EOD-only day change (no 1‑minute polling).
@@ -96,69 +189,10 @@ export function shouldPollIntradayForPortfolioGrid(
     return anyMajorSessionOpen(now);
   }
 
-  if (c.includes('hong kong') || c === 'hk' || c.includes('hong kong')) {
-    return isWithinSession(now, {
-      timeZone: 'Asia/Hong_Kong',
-      open: [9, 30],
-      close: [16, 0],
-    });
-  }
-  if (c.includes('australia')) {
-    return isWithinSession(now, {
-      timeZone: 'Australia/Sydney',
-      open: [10, 0],
-      close: [16, 0],
-    });
-  }
-  if (c.includes('japan')) {
-    return isWithinSession(now, {
-      timeZone: 'Asia/Tokyo',
-      open: [9, 0],
-      close: [15, 0],
-    });
-  }
-  if (c.includes('korea') || c.includes('south korea')) {
-    return isWithinSession(now, {
-      timeZone: 'Asia/Seoul',
-      open: [9, 0],
-      close: [15, 30],
-    });
-  }
-  if (
-    c.includes('united kingdom') ||
-    c.includes('uk') ||
-    c.includes('britain') ||
-    c.includes('ireland')
-  ) {
-    return isWithinSession(now, {
-      timeZone: 'Europe/London',
-      open: [8, 0],
-      close: [16, 30],
-    });
-  }
-  if (
-    c.includes('united states') ||
-    c.includes('usa') ||
-    c.includes('canada')
-  ) {
-    return isWithinSession(now, {
-      timeZone: 'America/New_York',
-      // Keep US market polling on during extended hours.
-      open: [4, 0],
-      close: [20, 0],
-    });
-  }
-  if (
-    c.includes('germany') ||
-    c.includes('france') ||
-    c.includes('euro') ||
-    c.includes('europe')
-  ) {
-    return isWithinSession(now, {
-      timeZone: 'Europe/Berlin',
-      open: [9, 0],
-      close: [17, 30],
-    });
+  const session = getMarketSessionForInsights(c);
+
+  if (session) {
+    return isWithinSession(now, session);
   }
 
   return anyMajorSessionOpen(now);
