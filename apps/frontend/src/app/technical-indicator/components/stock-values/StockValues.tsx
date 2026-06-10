@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Box, MenuItem, Select, Typography } from '@mui/material';
-import type { SelectChangeEvent } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import {
   calculateIntradayChange,
   formatCurrency,
@@ -17,10 +16,6 @@ import {
   INTRADAY_LIVE_STALE_TIME_MS,
   shouldPollIntradayForInsights,
 } from '../../../portfolio/utils/equityMarketSession';
-import {
-  TIME_PERIOD_OPTIONS,
-  TimePeriodValue,
-} from '../../utils/constants';
 import { TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useStockValuesStyles } from './StockValues.styles';
 import {
@@ -41,15 +36,9 @@ const formatCompactNumber = (value: number | null | undefined) => {
 
 type StockValuesProps = {
   colorMode: TechnicalIndicatorColorMode;
-  selectedPeriod: TimePeriodValue;
-  onPeriodChange: (period: TimePeriodValue) => void;
 };
 
-const StockValues = ({
-  colorMode,
-  selectedPeriod,
-  onPeriodChange,
-}: StockValuesProps) => {
+const StockValues = ({ colorMode }: StockValuesProps) => {
   const styles = useStockValuesStyles(colorMode);
   const { ticker, stockId, stockData } = useStockFromTicker();
   const effectiveTicker =
@@ -238,14 +227,6 @@ const StockValues = ({
     },
   ];
 
-  const handlePeriodChange = (event: SelectChangeEvent) => {
-    onPeriodChange(event.target.value as TimePeriodValue);
-  };
-
-  const selectedPeriodLabel =
-    TIME_PERIOD_OPTIONS.find((option) => option.value === selectedPeriod)
-      ?.label ?? TIME_PERIOD_OPTIONS[0].label;
-
   return (
     <Box sx={styles.container}>
       <Box sx={styles.metricsWrapper}>
@@ -259,33 +240,6 @@ const StockValues = ({
             </Typography>
           </Box>
         ))}
-      </Box>
-
-      <Box sx={styles.selectWrapper}>
-        <Select
-          value={selectedPeriod}
-          onChange={handlePeriodChange}
-          displayEmpty
-          renderValue={() => selectedPeriodLabel}
-          sx={styles.select}
-          MenuProps={{
-            PaperProps: {
-              sx: {
-                mt: 1,
-              },
-            },
-          }}
-        >
-          {TIME_PERIOD_OPTIONS.map((option) => (
-            <MenuItem
-              key={option.value}
-              value={option.value}
-              sx={styles.menuItem}
-            >
-              {option.label}
-            </MenuItem>
-          ))}
-        </Select>
       </Box>
     </Box>
   );

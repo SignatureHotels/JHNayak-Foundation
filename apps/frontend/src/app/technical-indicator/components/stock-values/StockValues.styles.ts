@@ -1,4 +1,4 @@
-import { alpha, useTheme } from '@mui/material';
+import { useTheme } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import {
   getTechnicalIndicatorPalette,
@@ -72,59 +72,5 @@ export const useStockValuesStyles = (colorMode: TechnicalIndicatorColorMode) => 
         fontSize: '0.875rem',
       },
     }),
-    selectWrapper: {
-      flexShrink: 0,
-      minWidth: theme.spacing(19),
-      [theme.breakpoints.down('lg')]: {
-        alignSelf: 'flex-end',
-      },
-      [theme.breakpoints.down('sm')]: {
-        alignSelf: 'stretch',
-        minWidth: 0,
-        width: '100%',
-      },
-    },
-    select: {
-      width: '100%',
-      height: theme.spacing(4.5),
-      color: colors.text,
-      fontSize: '0.9375rem',
-      fontWeight: 700,
-      ...commonStyles.backgroundColor(colors.surfaceAlt),
-      transition: 'background-color 180ms ease, color 180ms ease',
-      '& .MuiOutlinedInput-notchedOutline': {
-        borderColor: colors.border,
-        borderWidth: 1,
-      },
-      '&:hover .MuiOutlinedInput-notchedOutline': {
-        borderColor: alpha(colors.accent, 0.55),
-      },
-      '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-        borderColor: colors.accent,
-      },
-      '& .MuiSelect-select': {
-        display: 'flex',
-        alignItems: 'center',
-        padding: theme.spacing(0, 1.5),
-      },
-      '& .MuiSelect-icon': {
-        color: colors.text,
-      },
-      [theme.breakpoints.down('md')]: {
-        height: theme.spacing(4.25),
-        fontSize: '0.875rem',
-      },
-    },
-    menuItem: {
-      fontSize: '0.875rem',
-      color: colors.text,
-      backgroundColor: colors.menu,
-      '&.Mui-selected, &.Mui-selected:hover': {
-        backgroundColor: colors.menuHover,
-      },
-      '&:hover': {
-        backgroundColor: colors.menuHover,
-      },
-    },
   };
 };

@@ -28,6 +28,7 @@ import TechnicalChartModal from './TechnicalChartModal';
 import { buildTechnicalChartOptions } from './chartOptions';
 import {
   getAverageClose,
+  getAutoSupportResistanceLevels,
   getCandleTimestamp,
   filterIntradayCandlesToLatestSession,
   getHistoricalChange,
@@ -36,11 +37,14 @@ import {
 import {
   ChartCandle,
   ChartDisplayMode,
+  DrawingClickPosition,
   ChartInteractionMode,
   ChartThemeMode,
   DrawingLine,
   DrawingPoint,
+  DrawingSelection,
   IndicatorName,
+  PendingTextAnnotation,
   TechnicalChartProps,
   TextAnnotation,
 } from './types';
@@ -89,7 +93,10 @@ const getRowsForSymbol = (
   return fallbackEntry?.[1];
 };
 
-const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
+const TechnicalChart = ({
+  selectedPeriod,
+  onPeriodChange,
+}: TechnicalChartProps) => {
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const [chartDisplayMode, setChartDisplayMode] =
     useState<ChartDisplayMode>('candlestick');
@@ -104,6 +111,10 @@ const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
     useState<DrawingPoint | null>(null);
   const [drawingLines, setDrawingLines] = useState<DrawingLine[]>([]);
   const [textAnnotations, setTextAnnotations] = useState<TextAnnotation[]>([]);
+  const [pendingTextAnnotation, setPendingTextAnnotation] =
+    useState<PendingTextAnnotation | null>(null);
+  const [selectedDrawing, setSelectedDrawing] =
+    useState<DrawingSelection | null>(null);
   const [sessionClock, setSessionClock] = useState(0);
   const [lastIntradayCandles, setLastIntradayCandles] = useState<ChartCandle[]>(
     []
@@ -194,10 +205,13 @@ const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
       ),
     [realtimeBySymbol, symbolCandidates]
   );
-  const eodCandles = useMemo(
-    () =>
-      mapRowsToCandles(getRowsForSymbol(eodBySymbol, symbolCandidates), false),
+  const eodRowsForSymbol = useMemo(
+    () => getRowsForSymbol(eodBySymbol, symbolCandidates),
     [eodBySymbol, symbolCandidates]
+  );
+  const eodCandles = useMemo(
+    () => mapRowsToCandles(eodRowsForSymbol, false),
+    [eodRowsForSymbol]
   );
 
   useEffect(() => {
@@ -249,12 +263,19 @@ const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
       return getHistoricalChange(allCandles);
     }
 
-    return calculateIntradayChange(allCandles, eodBySymbol[stockSymbol || '']);
-  }, [allCandles, eodBySymbol, isIntradayPeriod, stockSymbol]);
+    return calculateIntradayChange(
+      allCandles,
+      Array.isArray(eodRowsForSymbol) ? eodRowsForSymbol : undefined
+    );
+  }, [allCandles, eodRowsForSymbol, isIntradayPeriod]);
 
   const ma20 = useMemo(() => getAverageClose(allCandles, 20), [allCandles]);
   const ma50 = useMemo(() => getAverageClose(allCandles, 50), [allCandles]);
   const ma200 = useMemo(() => getAverageClose(allCandles, 200), [allCandles]);
+  const autoPriceLevels = useMemo(
+    () => getAutoSupportResistanceLevels(candles),
+    [candles]
+  );
   const chartTitle = `${stockSymbol || effectiveTicker || 'Stock'} Technical Chart`;
   const priceSeriesName = stockSymbol || effectiveTicker || 'Price';
   const showChart = candles.length > 0;
@@ -320,42 +341,38 @@ const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
     [chartXRange.max, chartXRange.min]
   );
 
-  const handleDrawingPoint = useCallback((nextPoint: DrawingPoint) => {
-    if (activeInteractionMode === 'text') {
-      const text = window.prompt('Annotation text');
+  const handleDrawingPoint = useCallback(
+    (nextPoint: DrawingPoint, position?: DrawingClickPosition) => {
+      if (activeInteractionMode === 'text') {
+        if (!position) return;
 
-      if (!text?.trim()) return;
-
-      setTextAnnotations((currentAnnotations) => [
-        ...currentAnnotations,
-        {
-          id: `${Date.now()}-${currentAnnotations.length}`,
+        setPendingTextAnnotation({
           point: nextPoint,
-          text: text.trim(),
-        },
-      ]);
-      setActiveInteractionMode(null);
-      return;
-    }
-
-    setPendingDrawingPoint((currentPoint) => {
-      if (!currentPoint) {
-        return nextPoint;
+          position,
+        });
+        return;
       }
 
-      const nextLine =
-        activeInteractionMode === 'trendLine'
-          ? createTrendLine(currentPoint, nextPoint)
-          : [currentPoint, nextPoint];
+      setPendingDrawingPoint((currentPoint) => {
+        if (!currentPoint) {
+          return nextPoint;
+        }
 
-      setDrawingLines((currentLines) => [
-        ...currentLines,
-        nextLine as DrawingLine,
-      ]);
+        const nextLine =
+          activeInteractionMode === 'trendLine'
+            ? createTrendLine(currentPoint, nextPoint)
+            : [currentPoint, nextPoint];
 
-      return null;
-    });
-  }, [activeInteractionMode, createTrendLine]);
+        setDrawingLines((currentLines) => [
+          ...currentLines,
+          nextLine as DrawingLine,
+        ]);
+
+        return null;
+      });
+    },
+    [activeInteractionMode, createTrendLine]
+  );
 
   const handleToggleIndicator = useCallback((indicator: IndicatorName) => {
     setActiveIndicators((currentIndicators) => {
@@ -388,23 +405,51 @@ const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
     setDrawingLines([]);
     setTextAnnotations([]);
     setPendingDrawingPoint(null);
+    setSelectedDrawing(null);
   }, []);
 
   const handleRemoveDrawingLine = useCallback((index: number) => {
     setDrawingLines((currentLines) =>
       currentLines.filter((_, currentIndex) => currentIndex !== index)
     );
+    setSelectedDrawing(null);
   }, []);
 
   const handleRemoveTextAnnotation = useCallback((id: string) => {
     setTextAnnotations((currentAnnotations) =>
       currentAnnotations.filter((annotation) => annotation.id !== id)
     );
+    setSelectedDrawing(null);
+  }, []);
+
+  const handleSelectDrawing = useCallback((selection: DrawingSelection) => {
+    setSelectedDrawing(selection);
+  }, []);
+
+  const handleDeleteSelectedDrawing = useCallback(() => {
+    if (!selectedDrawing) return;
+
+    if (selectedDrawing.type === 'line') {
+      handleRemoveDrawingLine(selectedDrawing.index);
+      return;
+    }
+
+    handleRemoveTextAnnotation(selectedDrawing.id);
+  }, [
+    handleRemoveDrawingLine,
+    handleRemoveTextAnnotation,
+    selectedDrawing,
+  ]);
+
+  const handleCancelDrawingSelection = useCallback(() => {
+    setSelectedDrawing(null);
   }, []);
 
   const handleSelectInteractionMode = useCallback(
     (mode: ChartInteractionMode | null) => {
       setPendingDrawingPoint(null);
+      setPendingTextAnnotation(null);
+      setSelectedDrawing(null);
       setActiveInteractionMode((currentMode) =>
         currentMode === mode ? null : mode
       );
@@ -414,6 +459,33 @@ const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
 
   const handleResetIndicators = useCallback(() => {
     setActiveIndicators(new Set(DEFAULT_ACTIVE_INDICATORS));
+  }, []);
+
+  const handleSubmitTextAnnotation = useCallback(
+    (text: string) => {
+      const trimmedText = text.trim();
+
+      if (!pendingTextAnnotation || !trimmedText) {
+        setPendingTextAnnotation(null);
+        return;
+      }
+
+      setTextAnnotations((currentAnnotations) => [
+        ...currentAnnotations,
+        {
+          id: `${Date.now()}-${currentAnnotations.length}`,
+          point: pendingTextAnnotation.point,
+          text: trimmedText,
+        },
+      ]);
+      setPendingTextAnnotation(null);
+      setActiveInteractionMode(null);
+    },
+    [pendingTextAnnotation]
+  );
+
+  const handleCancelTextAnnotation = useCallback(() => {
+    setPendingTextAnnotation(null);
   }, []);
 
   const highchartsOptions = useMemo(
@@ -427,14 +499,15 @@ const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
         highchartsLineData,
         highchartsOhlcData,
         highchartsVolumeData,
+        autoPriceLevels,
         isIntradayPeriod,
         latestCandle,
         pendingDrawingPoint,
         priceSeriesName,
+        selectedDrawing,
         textAnnotations,
         onDrawingPoint: handleDrawingPoint,
-        onRemoveDrawingLine: handleRemoveDrawingLine,
-        onRemoveTextAnnotation: handleRemoveTextAnnotation,
+        onSelectDrawing: handleSelectDrawing,
       }),
     [
       activeInteractionMode,
@@ -443,15 +516,16 @@ const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
       chartThemeMode,
       drawingLines,
       handleDrawingPoint,
-      handleRemoveDrawingLine,
-      handleRemoveTextAnnotation,
+      handleSelectDrawing,
       highchartsLineData,
       highchartsOhlcData,
       highchartsVolumeData,
+      autoPriceLevels,
       isIntradayPeriod,
       latestCandle,
       pendingDrawingPoint,
       priceSeriesName,
+      selectedDrawing,
       textAnnotations,
     ]
   );
@@ -475,13 +549,21 @@ const TechnicalChart = ({ selectedPeriod }: TechnicalChartProps) => {
       ma50={ma50}
       ma200={ma200}
       percentChange={percentChange}
+      pendingTextAnnotation={pendingTextAnnotation}
       priceChange={priceChange}
+      selectedPeriod={selectedPeriod}
+      selectedDrawing={selectedDrawing}
       showChart={showChart}
       onClearDrawings={handleClearDrawings}
       onCloseFullscreen={() => setIsFullscreenOpen(false)}
       onOpenFullscreen={() => setIsFullscreenOpen(true)}
       onResetIndicators={handleResetIndicators}
       onSelectInteractionMode={handleSelectInteractionMode}
+      onSubmitTextAnnotation={handleSubmitTextAnnotation}
+      onCancelTextAnnotation={handleCancelTextAnnotation}
+      onDeleteSelectedDrawing={handleDeleteSelectedDrawing}
+      onCancelDrawingSelection={handleCancelDrawingSelection}
+      onPeriodChange={onPeriodChange}
       onToggleChartMode={setChartDisplayMode}
       onToggleChartTheme={setChartThemeMode}
       onToggleIndicator={handleToggleIndicator}

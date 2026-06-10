@@ -1,14 +1,17 @@
-import { useCallback, useRef } from 'react';
-import { Box, Typography } from '@mui/material';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Box, MenuItem, Select, Typography } from '@mui/material';
+import type { SelectChangeEvent } from '@mui/material';
 import Icon from '@mdi/react';
 import StockChart from '@highcharts/react/Stock';
 import {
   mdiClose,
   mdiFullscreen,
   mdiMoonWaningCrescent,
+  mdiTrashCanOutline,
   mdiWhiteBalanceSunny,
 } from '@mdi/js';
 import type { ChartOptions, HighchartsReactRefObject } from '@highcharts/react/Stock';
+import { TIME_PERIOD_OPTIONS, TimePeriodValue } from '../../utils/constants';
 import { CHART_MODE_TOOLS, INDICATORS, TOOLBAR_ICONS } from './constants';
 import CandlestickIcon from './CandlestickIcon';
 import { useTechnicalChartStyles } from './TechnicalChart.styles';
@@ -17,11 +20,14 @@ import {
   ChartDisplayMode,
   ChartInteractionMode,
   ChartThemeMode,
+  DrawingSelection,
   IndicatorName,
+  PendingTextAnnotation,
 } from './types';
 import {
   formatPrice,
   formatSignedNumber,
+  formatSignedPercent,
   formatVolume,
 } from './chartUtils';
 
@@ -39,13 +45,21 @@ type TechnicalChartContentProps = {
   ma50: number | null;
   ma200: number | null;
   percentChange: number;
+  pendingTextAnnotation: PendingTextAnnotation | null;
   priceChange: number;
+  selectedPeriod: TimePeriodValue;
+  selectedDrawing: DrawingSelection | null;
   showChart: boolean;
   onClearDrawings: () => void;
   onCloseFullscreen: () => void;
   onOpenFullscreen: () => void;
   onResetIndicators: () => void;
   onSelectInteractionMode: (mode: ChartInteractionMode | null) => void;
+  onSubmitTextAnnotation: (text: string) => void;
+  onCancelTextAnnotation: () => void;
+  onDeleteSelectedDrawing: () => void;
+  onCancelDrawingSelection: () => void;
+  onPeriodChange: (period: TimePeriodValue) => void;
   onToggleChartMode: (mode: ChartDisplayMode) => void;
   onToggleChartTheme: (mode: ChartThemeMode) => void;
   onToggleIndicator: (indicator: IndicatorName) => void;
@@ -69,19 +83,29 @@ const TechnicalChartContent = ({
   ma50,
   ma200,
   percentChange,
+  pendingTextAnnotation,
   priceChange,
+  selectedPeriod,
+  selectedDrawing,
   showChart,
   onClearDrawings,
   onCloseFullscreen,
   onOpenFullscreen,
   onResetIndicators,
   onSelectInteractionMode,
+  onSubmitTextAnnotation,
+  onCancelTextAnnotation,
+  onDeleteSelectedDrawing,
+  onCancelDrawingSelection,
+  onPeriodChange,
   onToggleChartMode,
   onToggleChartTheme,
   onToggleIndicator,
 }: TechnicalChartContentProps) => {
   const styles = useTechnicalChartStyles(chartThemeMode);
   const chartRef = useRef<HighchartsReactRefObject>(null);
+  const textInputRef = useRef<HTMLInputElement>(null);
+  const [textAnnotationValue, setTextAnnotationValue] = useState('');
   const changeColor =
     priceChange > 0
       ? styles.positiveValue
@@ -92,6 +116,25 @@ const TechnicalChartContent = ({
     () => chartRef.current?.chart as ExportableChart | undefined,
     []
   );
+
+  useEffect(() => {
+    if (!pendingTextAnnotation) {
+      setTextAnnotationValue('');
+      return;
+    }
+
+    setTextAnnotationValue('');
+    window.requestAnimationFrame(() => textInputRef.current?.focus());
+  }, [pendingTextAnnotation]);
+
+  const handleTextAnnotationSubmit = useCallback(() => {
+    onSubmitTextAnnotation(textAnnotationValue);
+  }, [onSubmitTextAnnotation, textAnnotationValue]);
+
+  const handleTextAnnotationCancel = useCallback(() => {
+    setTextAnnotationValue('');
+    onCancelTextAnnotation();
+  }, [onCancelTextAnnotation]);
 
   const handleSnapshot = useCallback(async () => {
     const chart = getChart();
@@ -201,6 +244,14 @@ const TechnicalChartContent = ({
     return null;
   };
 
+  const selectedPeriodLabel =
+    TIME_PERIOD_OPTIONS.find((option) => option.value === selectedPeriod)
+      ?.label ?? TIME_PERIOD_OPTIONS[0].label;
+
+  const handlePeriodChange = (event: SelectChangeEvent) => {
+    onPeriodChange(event.target.value as TimePeriodValue);
+  };
+
   return (
     <Box sx={isModal ? styles.modalChartCard : styles.card}>
       <Box sx={styles.header}>
@@ -226,6 +277,30 @@ const TechnicalChartContent = ({
           ))}
         </Box>
         <Box sx={styles.headerActions}>
+          <Box sx={styles.chartPeriodSelectWrapper}>
+            <Select
+              value={selectedPeriod}
+              onChange={handlePeriodChange}
+              displayEmpty
+              renderValue={() => selectedPeriodLabel}
+              sx={styles.chartPeriodSelect}
+              MenuProps={{
+                PaperProps: {
+                  sx: styles.chartPeriodMenu,
+                },
+              }}
+            >
+              {TIME_PERIOD_OPTIONS.map((option) => (
+                <MenuItem
+                  key={option.value}
+                  value={option.value}
+                  sx={styles.chartPeriodMenuItem}
+                >
+                  {option.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </Box>
           <Box sx={styles.themeToggle} aria-label="Chart theme">
             <Box
               component="button"
@@ -291,7 +366,7 @@ const TechnicalChartContent = ({
           {formatSignedNumber(priceChange)}
         </Typography>
         <Typography sx={[styles.summaryValue, changeColor]}>
-          {formatSignedNumber(percentChange)}%
+          {formatSignedPercent(percentChange)}%
         </Typography>
         <Typography sx={styles.summaryLabel}>Vol</Typography>
         <Typography sx={styles.summaryValue}>
@@ -395,6 +470,75 @@ const TechnicalChartContent = ({
               },
             }}
           />
+        )}
+        {pendingTextAnnotation && (
+          <Box
+            sx={[
+              styles.textAnnotationEditor,
+              {
+                left: pendingTextAnnotation.position.chartX,
+                top: pendingTextAnnotation.position.chartY,
+              },
+            ]}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Box
+              component="input"
+              ref={textInputRef}
+              value={textAnnotationValue}
+              placeholder="Add note"
+              sx={styles.textAnnotationInput}
+              onChange={(event) => setTextAnnotationValue(event.target.value)}
+              onBlur={handleTextAnnotationSubmit}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  handleTextAnnotationSubmit();
+                }
+
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  handleTextAnnotationCancel();
+                }
+              }}
+            />
+          </Box>
+        )}
+        {selectedDrawing && (
+          <Box
+            sx={[
+              styles.drawingEditPopover,
+              {
+                left: selectedDrawing.position.chartX,
+                top: selectedDrawing.position.chartY,
+              },
+            ]}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Typography sx={styles.drawingEditLabel}>
+              {selectedDrawing.type === 'line' ? 'Line' : 'Text'}
+            </Typography>
+            <Box
+              component="button"
+              type="button"
+              aria-label="Delete selected drawing"
+              title="Delete"
+              sx={styles.drawingEditButton}
+              onClick={onDeleteSelectedDrawing}
+            >
+              <Icon path={mdiTrashCanOutline} size={0.72} />
+            </Box>
+            <Box
+              component="button"
+              type="button"
+              aria-label="Cancel drawing selection"
+              title="Cancel"
+              sx={styles.drawingEditButton}
+              onClick={onCancelDrawingSelection}
+            >
+              <Icon path={mdiClose} size={0.72} />
+            </Box>
+          </Box>
         )}
         {!showChart && (
           <Box sx={styles.emptyState}>

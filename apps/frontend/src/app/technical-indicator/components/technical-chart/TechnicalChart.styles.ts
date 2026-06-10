@@ -11,28 +11,28 @@ export const useTechnicalChartStyles = (chartThemeMode: ChartThemeMode = 'dark')
   const pageFontFamily = theme.typography.fontFamily;
   const isLightTheme = chartThemeMode === 'light';
   const chartPalette = {
-    background: isLightTheme ? '#EEF3F7' : themeColors.black,
+    background: isLightTheme ? '#F8FAFC' : themeColors.black,
     border: isLightTheme
-      ? alpha('#1D2939', 0.22)
+      ? alpha('#0F172A', 0.16)
       : alpha(themeColors.white, 0.12),
     divider: isLightTheme
-      ? alpha('#1D2939', 0.16)
+      ? alpha('#0F172A', 0.1)
       : alpha(themeColors.white, 0.08),
-    text: isLightTheme ? '#111827' : themeColors.white,
-    secondaryText: isLightTheme ? '#4B5563' : themeColors.textSecondary,
-    chipBackground: isLightTheme ? alpha('#D8E2ED', 0.95) : alpha('#465A78', 0.42),
-    chipHover: isLightTheme ? alpha('#C7D3E0', 1) : alpha('#465A78', 0.6),
+    text: isLightTheme ? '#0F172A' : themeColors.white,
+    secondaryText: isLightTheme ? '#334155' : themeColors.textSecondary,
+    chipBackground: isLightTheme ? alpha('#E2E8F0', 0.54) : alpha('#465A78', 0.42),
+    chipHover: isLightTheme ? alpha('#CBD5E1', 0.72) : alpha('#465A78', 0.6),
     inactiveChipBackground: isLightTheme
-      ? alpha('#E2E8F0', 0.82)
+      ? alpha('#E2E8F0', 0.36)
       : alpha('#465A78', 0.18),
     buttonBackground: isLightTheme
-      ? alpha('#D5DEE8', 0.96)
+      ? alpha('#E2E8F0', 0.62)
       : alpha(themeColors.white, 0.1),
     buttonHover: isLightTheme
-      ? alpha('#C4D1DE', 1)
+      ? alpha('#CBD5E1', 0.82)
       : alpha(themeColors.white, 0.16),
     activeButton: isLightTheme
-      ? alpha(themeColors.lightBlue, 0.24)
+      ? alpha(themeColors.lightBlue, 0.16)
       : alpha(themeColors.lightBlue, 0.18),
   };
 
@@ -98,10 +98,10 @@ export const useTechnicalChartStyles = (chartThemeMode: ChartThemeMode = 'dark')
       },
     },
     activeChip: {
-      color: chartPalette.secondaryText,
+      color: isLightTheme ? chartPalette.text : chartPalette.secondaryText,
     },
     inactiveChip: {
-      color: alpha(chartPalette.secondaryText, 0.48),
+      color: alpha(chartPalette.secondaryText, isLightTheme ? 0.62 : 0.48),
       backgroundColor: chartPalette.inactiveChipBackground,
     },
     headerActions: {
@@ -117,7 +117,7 @@ export const useTechnicalChartStyles = (chartThemeMode: ChartThemeMode = 'dark')
       borderRadius: theme.spacing(0.7),
       border: `1px solid ${chartPalette.border}`,
       backgroundColor: isLightTheme
-        ? alpha('#D7E0EA', 0.98)
+        ? alpha('#E2E8F0', 0.42)
         : alpha(themeColors.white, 0.06),
     },
     themeToggleButton: {
@@ -139,9 +139,9 @@ export const useTechnicalChartStyles = (chartThemeMode: ChartThemeMode = 'dark')
       },
     },
     activeThemeToggleButton: {
-      color: themeColors.lightBlue,
+      color: isLightTheme ? '#0F172A' : themeColors.lightBlue,
       backgroundColor: chartPalette.activeButton,
-      boxShadow: `inset 0 0 0 1px ${alpha(themeColors.lightBlue, 0.42)}`,
+      boxShadow: `inset 0 0 0 1px ${alpha(themeColors.lightBlue, isLightTheme ? 0.36 : 0.42)}`,
     },
     expandButton: {
       appearance: 'none',
@@ -222,11 +222,11 @@ export const useTechnicalChartStyles = (chartThemeMode: ChartThemeMode = 'dark')
       },
     },
     activeToolButton: {
-      color: themeColors.lightBlue,
+      color: isLightTheme ? '#0F172A' : themeColors.lightBlue,
       backgroundColor: chartPalette.activeButton,
-      boxShadow: `inset 0 0 0 1px ${alpha(themeColors.lightBlue, 0.5)}`,
+      boxShadow: `inset 0 0 0 1px ${alpha(themeColors.lightBlue, isLightTheme ? 0.42 : 0.5)}`,
       '&:hover': {
-        backgroundColor: alpha(themeColors.lightBlue, 0.24),
+        backgroundColor: alpha(themeColors.lightBlue, isLightTheme ? 0.22 : 0.24),
       },
     },
     movingAverage: {
@@ -236,6 +236,55 @@ export const useTechnicalChartStyles = (chartThemeMode: ChartThemeMode = 'dark')
       lineHeight: 1,
       marginLeft: theme.spacing(0.4),
       textShadow: 'none',
+    },
+    chartPeriodSelectWrapper: {
+      flexShrink: 0,
+      minWidth: theme.spacing(10.5),
+    },
+    chartPeriodSelect: {
+      width: '100%',
+      height: theme.spacing(3),
+      color: chartPalette.text,
+      fontFamily: pageFontFamily,
+      fontSize: '0.78rem',
+      fontWeight: 700,
+      backgroundColor: chartPalette.buttonBackground,
+      borderRadius: theme.spacing(0.35),
+      transition: 'background-color 160ms ease, color 160ms ease',
+      '& .MuiOutlinedInput-notchedOutline': {
+        border: 'none',
+      },
+      '&:hover': {
+        backgroundColor: chartPalette.buttonHover,
+      },
+      '& .MuiSelect-select': {
+        display: 'flex',
+        alignItems: 'center',
+        minHeight: '0 !important',
+        padding: theme.spacing(0, 2.6, 0, 0.9),
+      },
+      '& .MuiSelect-icon': {
+        color: chartPalette.text,
+        right: theme.spacing(0.35),
+      },
+    },
+    chartPeriodMenu: {
+      mt: 0.75,
+      color: chartPalette.text,
+      backgroundColor: isLightTheme ? '#FFFFFF' : '#0A0F15',
+      border: `1px solid ${chartPalette.border}`,
+    },
+    chartPeriodMenuItem: {
+      color: chartPalette.text,
+      fontFamily: pageFontFamily,
+      fontSize: '0.82rem',
+      fontWeight: 600,
+      '&.Mui-selected, &.Mui-selected:hover': {
+        backgroundColor: chartPalette.activeButton,
+      },
+      '&:hover': {
+        backgroundColor: chartPalette.buttonHover,
+      },
     },
     chartWrap: {
       position: 'relative' as const,
@@ -256,6 +305,85 @@ export const useTechnicalChartStyles = (chartThemeMode: ChartThemeMode = 'dark')
       },
       '& .highcharts-navigator-outline, & .highcharts-scrollbar-track': {
         stroke: `${chartPalette.border} !important`,
+      },
+    },
+    textAnnotationEditor: {
+      position: 'absolute' as const,
+      zIndex: 20,
+      transform: 'translate(8px, -50%)',
+      maxWidth: 'min(220px, calc(100% - 16px))',
+      pointerEvents: 'auto' as const,
+    },
+    textAnnotationInput: {
+      width: theme.spacing(18),
+      maxWidth: '100%',
+      height: theme.spacing(3.4),
+      boxSizing: 'border-box' as const,
+      border: `1px solid ${alpha(themeColors.lightBlue, isLightTheme ? 0.52 : 0.7)}`,
+      borderRadius: theme.spacing(0.65),
+      outline: 'none',
+      color: chartPalette.text,
+      backgroundColor: isLightTheme
+        ? alpha(themeColors.white, 0.96)
+        : alpha('#0A0F15', 0.94),
+      boxShadow: isLightTheme
+        ? `0 8px 18px ${alpha('#0F172A', 0.14)}`
+        : `0 8px 18px ${alpha(themeColors.black, 0.45)}`,
+      fontFamily: pageFontFamily,
+      fontSize: '0.78rem',
+      fontWeight: 600,
+      lineHeight: 1,
+      padding: theme.spacing(0.6, 0.9),
+      '&::placeholder': {
+        color: alpha(chartPalette.secondaryText, 0.7),
+      },
+      '&:focus': {
+        borderColor: themeColors.lightBlue,
+        boxShadow: `0 0 0 2px ${alpha(themeColors.lightBlue, 0.2)}`,
+      },
+    },
+    drawingEditPopover: {
+      position: 'absolute' as const,
+      zIndex: 21,
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(0.45),
+      transform: 'translate(8px, -50%)',
+      padding: theme.spacing(0.35),
+      border: `1px solid ${alpha(themeColors.lightBlue, isLightTheme ? 0.42 : 0.6)}`,
+      borderRadius: theme.spacing(0.65),
+      backgroundColor: isLightTheme
+        ? alpha(themeColors.white, 0.96)
+        : alpha('#0A0F15', 0.94),
+      boxShadow: isLightTheme
+        ? `0 8px 18px ${alpha('#0F172A', 0.14)}`
+        : `0 8px 18px ${alpha(themeColors.black, 0.45)}`,
+      pointerEvents: 'auto' as const,
+      whiteSpace: 'nowrap' as const,
+    },
+    drawingEditLabel: {
+      color: chartPalette.secondaryText,
+      fontFamily: pageFontFamily,
+      fontSize: '0.72rem',
+      fontWeight: 700,
+      lineHeight: 1,
+      padding: theme.spacing(0, 0.35),
+    },
+    drawingEditButton: {
+      appearance: 'none',
+      width: theme.spacing(2.45),
+      height: theme.spacing(2.35),
+      display: 'grid',
+      placeItems: 'center',
+      padding: 0,
+      border: 'none',
+      borderRadius: theme.spacing(0.4),
+      color: chartPalette.text,
+      backgroundColor: chartPalette.buttonBackground,
+      cursor: 'pointer',
+      '&:hover': {
+        color: themeColors.lightBlue,
+        backgroundColor: chartPalette.buttonHover,
       },
     },
     modalPaper: {

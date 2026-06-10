@@ -1,12 +1,15 @@
 import type { ChartOptions } from '@highcharts/react/Stock';
 import { themeColors } from '../../../../theme/palette';
-import {
+import type {
+  AutoPriceLevel,
   ChartCandle,
   ChartDisplayMode,
+  DrawingClickPosition,
   ChartInteractionMode,
   ChartThemeMode,
   DrawingLine,
   DrawingPoint,
+  DrawingSelection,
   IndicatorName,
   TextAnnotation,
 } from './types';
@@ -19,15 +22,19 @@ type BuildTechnicalChartOptionsArgs = {
   highchartsLineData: number[][];
   highchartsOhlcData: number[][];
   highchartsVolumeData: number[][];
+  autoPriceLevels: AutoPriceLevel[];
   activeInteractionMode: ChartInteractionMode | null;
   isIntradayPeriod: boolean;
   latestCandle?: ChartCandle;
   pendingDrawingPoint: DrawingPoint | null;
   priceSeriesName: string;
+  selectedDrawing: DrawingSelection | null;
   textAnnotations: TextAnnotation[];
-  onDrawingPoint: (point: DrawingPoint) => void;
-  onRemoveDrawingLine: (index: number) => void;
-  onRemoveTextAnnotation: (id: string) => void;
+  onDrawingPoint: (
+    point: DrawingPoint,
+    position?: DrawingClickPosition
+  ) => void;
+  onSelectDrawing: (selection: DrawingSelection) => void;
 };
 
 export const buildTechnicalChartOptions = ({
@@ -38,59 +45,67 @@ export const buildTechnicalChartOptions = ({
   highchartsLineData,
   highchartsOhlcData,
   highchartsVolumeData,
+  autoPriceLevels,
   activeInteractionMode,
   isIntradayPeriod,
   latestCandle,
   pendingDrawingPoint,
   priceSeriesName,
+  selectedDrawing,
   textAnnotations,
   onDrawingPoint,
-  onRemoveDrawingLine,
-  onRemoveTextAnnotation,
+  onSelectDrawing,
 }: BuildTechnicalChartOptionsArgs) => {
   const isLightTheme = chartThemeMode === 'light';
   const chartPalette = {
-    background: isLightTheme ? '#EEF3F7' : themeColors.black,
-    surface: isLightTheme ? '#F8FAFC' : themeColors.black,
-    text: isLightTheme ? '#111827' : themeColors.white,
-    secondaryText: isLightTheme ? '#4B5563' : themeColors.textSecondary,
-    grid: isLightTheme ? 'rgba(30, 41, 59, 0.16)' : 'rgba(255,255,255,0.11)',
-    axis: isLightTheme ? 'rgba(30, 41, 59, 0.22)' : 'rgba(255,255,255,0.1)',
+    background: isLightTheme ? '#F8FAFC' : themeColors.black,
+    surface: isLightTheme ? '#FFFFFF' : themeColors.black,
+    text: isLightTheme ? '#0F172A' : themeColors.white,
+    secondaryText: isLightTheme ? '#334155' : themeColors.textSecondary,
+    grid: isLightTheme ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255,255,255,0.11)',
+    axis: isLightTheme ? 'rgba(15, 23, 42, 0.18)' : 'rgba(255,255,255,0.1)',
     crosshair: isLightTheme
-      ? 'rgba(30, 41, 59, 0.45)'
+      ? 'rgba(15, 23, 42, 0.38)'
       : 'rgba(255,255,255,0.36)',
     tooltipBorder: isLightTheme
-      ? 'rgba(30, 41, 59, 0.26)'
+      ? 'rgba(15, 23, 42, 0.18)'
       : 'rgba(255,255,255,0.16)',
     navigatorMask: isLightTheme
-      ? 'rgba(2, 132, 199, 0.2)'
+      ? 'rgba(14, 165, 233, 0.12)'
       : 'rgba(79, 195, 247, 0.18)',
-    scrollbar: isLightTheme ? '#93A4B7' : '#465161',
-    scrollbarTrack: isLightTheme ? '#D6DEE8' : '#101820',
+    scrollbar: isLightTheme ? '#64748B' : '#465161',
+    scrollbarTrack: isLightTheme ? '#E2E8F0' : '#101820',
   };
-  const bullishColor = isLightTheme ? '#059669' : '#00D9B2';
-  const bearishColor = isLightTheme ? '#DC2626' : '#FF3D73';
+  const bullishColor = isLightTheme ? '#047857' : '#00D9B2';
+  const bearishColor = isLightTheme ? '#B91C1C' : '#FF3D73';
   const volumeBullishColor = isLightTheme
-    ? 'rgba(5, 150, 105, 0.5)'
+    ? 'rgba(4, 120, 87, 0.46)'
     : 'rgba(8, 153, 129, 0.58)';
   const volumeBearishColor = isLightTheme
-    ? 'rgba(220, 38, 38, 0.42)'
+    ? 'rgba(185, 28, 28, 0.38)'
     : 'rgba(242, 54, 69, 0.58)';
-  const accentBlue = isLightTheme ? '#0284C7' : themeColors.lightBlue;
-  const cyanLine = isLightTheme ? '#0891B2' : '#00DDF2';
-  const yellowLine = isLightTheme ? '#B7791F' : '#FFCF33';
-  const purpleLine = isLightTheme ? '#7C3AED' : '#B45CFF';
-  const candlePointRange = isIntradayPeriod ? 60 * 1000 : 24 * 60 * 60 * 1000;
-  const volumeSeriesData = highchartsVolumeData.map(([timestamp, volume], index) => {
-    const candle = highchartsOhlcData[index];
-    const isBullish = candle ? candle[4] >= candle[1] : true;
+  const accentBlue = isLightTheme ? '#0369A1' : themeColors.lightBlue;
+  const cyanLine = isLightTheme ? '#0E7490' : '#00DDF2';
+  const yellowLine = isLightTheme ? '#92400E' : '#FFCF33';
+  const purpleLine = isLightTheme ? '#6D28D9' : '#B45CFF';
+  const supportColor = isLightTheme ? '#047857' : '#00D9B2';
+  const resistanceColor = isLightTheme ? '#B91C1C' : '#FF3D73';
+  const selectedDrawingColor = isLightTheme ? '#7C2D12' : '#FFCF33';
+  const candlePointRange = isIntradayPeriod
+    ? 60 * 1000
+    : 24 * 60 * 60 * 1000;
+  const volumeSeriesData = highchartsVolumeData.map(
+    ([timestamp, volume], index) => {
+      const candle = highchartsOhlcData[index];
+      const isBullish = candle ? candle[4] >= candle[1] : true;
 
-    return {
-      x: timestamp,
-      y: volume,
-      color: isBullish ? volumeBullishColor : volumeBearishColor,
-    };
-  });
+      return {
+        x: timestamp,
+        y: volume,
+        color: isBullish ? volumeBullishColor : volumeBearishColor,
+      };
+    }
+  );
   const showVolumePane = activeIndicators.has('Volume');
   const showOscillatorPane =
     activeIndicators.has('RSI') || activeIndicators.has('MACD');
@@ -128,6 +143,32 @@ export const buildTechnicalChartOptions = ({
       title: {
         text: undefined,
       },
+      plotLines: autoPriceLevels.map((level) => {
+        const color =
+          level.type === 'resistance' ? resistanceColor : supportColor;
+        const label =
+          level.type === 'resistance' ? 'Resistance' : 'Support';
+
+        return {
+          value: level.price,
+          color,
+          width: 1.4,
+          dashStyle: 'ShortDash',
+          zIndex: 4,
+          label: {
+            text: `${label} ${level.price.toFixed(level.price < 1 ? 5 : 2)}`,
+            align: level.type === 'resistance' ? 'left' : 'right',
+            x: level.type === 'resistance' ? 8 : -8,
+            y: -6,
+            style: {
+              color,
+              fontSize: '12px',
+              fontWeight: '700',
+              textOutline: 'none',
+            },
+          },
+        };
+      }),
     },
     ...(showVolumePane
       ? [
@@ -203,7 +244,10 @@ export const buildTechnicalChartOptions = ({
             return;
           }
 
-          onDrawingPoint([xAxisValue, yAxisValue]);
+          onDrawingPoint([xAxisValue, yAxisValue], {
+            chartX: event.chartX,
+            chartY: event.chartY,
+          });
         },
       },
     },
@@ -241,7 +285,7 @@ export const buildTechnicalChartOptions = ({
         borderColor: chartPalette.secondaryText,
       },
       series: {
-        color: accentBlue,
+        color: isLightTheme ? 'rgba(3, 105, 161, 0.24)' : accentBlue,
         lineColor: accentBlue,
       },
       xAxis: {
@@ -514,14 +558,27 @@ export const buildTechnicalChartOptions = ({
         name: `Drawing ${index + 1}`,
         data: line,
         yAxis: 0,
-        color: accentBlue,
-        lineWidth: 2,
+        color:
+          selectedDrawing?.type === 'line' && selectedDrawing.index === index
+            ? selectedDrawingColor
+            : accentBlue,
+        lineWidth:
+          selectedDrawing?.type === 'line' && selectedDrawing.index === index
+            ? 3
+            : 2,
         cursor: activeInteractionMode === 'edit' ? 'pointer' : undefined,
         enableMouseTracking: activeInteractionMode === 'edit',
         events: {
-          click() {
+          click(event) {
             if (activeInteractionMode === 'edit') {
-              onRemoveDrawingLine(index);
+              onSelectDrawing({
+                type: 'line',
+                index,
+                position: {
+                  chartX: event.chartX,
+                  chartY: event.chartY,
+                },
+              });
             }
           },
         },
@@ -536,12 +593,19 @@ export const buildTechnicalChartOptions = ({
         name: annotation.text,
         data: [annotation.point],
         yAxis: 0,
-        color: accentBlue,
+        color:
+          selectedDrawing?.type === 'text' && selectedDrawing.id === annotation.id
+            ? selectedDrawingColor
+            : accentBlue,
         cursor: activeInteractionMode === 'edit' ? 'pointer' : undefined,
         enableMouseTracking: activeInteractionMode === 'edit',
         marker: {
           enabled: true,
-          radius: 3,
+          radius:
+            selectedDrawing?.type === 'text' &&
+            selectedDrawing.id === annotation.id
+              ? 5
+              : 3,
           symbol: 'circle',
         },
         dataLabels: {
@@ -565,7 +629,11 @@ export const buildTechnicalChartOptions = ({
             : 'rgba(79, 195, 247, 0.6)',
           borderWidth: 1,
           style: {
-            color: chartPalette.text,
+            color:
+              selectedDrawing?.type === 'text' &&
+              selectedDrawing.id === annotation.id
+                ? selectedDrawingColor
+                : chartPalette.text,
             fontSize: '11px',
             fontWeight: '600',
             textOutline: 'none',
@@ -573,9 +641,16 @@ export const buildTechnicalChartOptions = ({
         },
         point: {
           events: {
-            click() {
+            click(event) {
               if (activeInteractionMode === 'edit') {
-                onRemoveTextAnnotation(annotation.id);
+                onSelectDrawing({
+                  type: 'text',
+                  id: annotation.id,
+                  position: {
+                    chartX: event.chartX,
+                    chartY: event.chartY,
+                  },
+                });
               }
             },
           },

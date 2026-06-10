@@ -61,7 +61,6 @@ export const TOOLBAR_ICONS = [
   { label: 'Zoom in', icon: mdiMagnifyPlus },
   { label: 'Zoom out', icon: mdiMagnifyMinus },
   { label: 'Text annotation', icon: mdiFormatText },
-  { label: 'Indicators', icon: mdiChartLineVariant },
   { label: 'Trend line', icon: mdiVectorPolyline },
   { label: 'Edit drawing', icon: mdiPencil },
 ] as const;

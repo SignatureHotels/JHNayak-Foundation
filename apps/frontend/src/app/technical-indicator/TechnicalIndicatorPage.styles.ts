@@ -51,7 +51,7 @@ export const useTechnicalIndicatorPageStyles = (
       width: '100%',
       flexShrink: 0,
       position: 'relative' as const,
-      zIndex: 1400,
+      zIndex: 100,
     },
     stockValuesWrapper: {
       width: '100%',

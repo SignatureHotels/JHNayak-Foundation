@@ -20,7 +20,7 @@ export const useTechnicalIndicatorHeaderStyles = (
       ...commonStyles.borderRadius(1),
       padding: `${theme.spacing(1)} ${theme.spacing(3)}`,
       position: 'relative' as const,
-      zIndex: 0,
+      zIndex: 100,
       transition: 'background-color 180ms ease, border-color 180ms ease',
       [theme.breakpoints.down('md')]: {
         padding: `${theme.spacing(1)} ${theme.spacing(2)}`,

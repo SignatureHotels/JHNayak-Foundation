@@ -42,19 +42,15 @@ const TechnicalIndicatorPage = () => {
               />
             </Box>
             <Box sx={styles.stockValuesWrapper}>
-              <StockValues
-                colorMode={colorMode}
-                selectedPeriod={selectedPeriod}
-                onPeriodChange={setSelectedPeriod}
-              />
+              <StockValues colorMode={colorMode} />
             </Box>
             <Box sx={styles.indicatorCardsWrapper}>
               <IndicatorCards colorMode={colorMode} />
             </Box>
             <Box sx={styles.chartOutlookWrapper}>
               <TechnicalChart
-                colorMode={colorMode}
                 selectedPeriod={selectedPeriod}
+                onPeriodChange={setSelectedPeriod}
               />
               <AiTechnicalOutlook colorMode={colorMode} />
             </Box>

@@ -1,5 +1,5 @@
-import { ChartCandle } from './types';
 import type { SessionDef } from '../../../portfolio/utils/equityMarketSession';
+import type { AutoPriceLevel, ChartCandle } from './types';
 
 export const toFiniteNumber = (value: number | string | null | undefined) => {
   const numericValue = Number(value);
@@ -14,6 +14,11 @@ export const formatPrice = (value: number | null | undefined) =>
 export const formatSignedNumber = (value: number) => {
   const sign = value > 0 ? '+' : '';
   return `${sign}${value.toFixed(Math.abs(value) < 1 ? 5 : 2)}`;
+};
+
+export const formatSignedPercent = (value: number) => {
+  const sign = value > 0 ? '+' : '';
+  return `${sign}${value.toFixed(2)}`;
 };
 
 export const formatVolume = (value: number | null | undefined) => {
@@ -73,6 +78,143 @@ export const getHistoricalChange = (candles: ChartCandle[]) => {
     priceChange,
     percentChange: (priceChange / previous.close) * 100,
   };
+};
+
+type PriceLevelCluster = {
+  price: number;
+  touches: number;
+  latestIndex: number;
+};
+
+const clusterPriceLevels = (
+  candidates: Array<{ price: number; index: number }>,
+  tolerance: number
+) =>
+  candidates.reduce<PriceLevelCluster[]>((clusters, candidate) => {
+    const cluster = clusters.find(
+      (item) => Math.abs(item.price - candidate.price) <= tolerance
+    );
+
+    if (!cluster) {
+      clusters.push({
+        price: candidate.price,
+        touches: 1,
+        latestIndex: candidate.index,
+      });
+      return clusters;
+    }
+
+    cluster.price =
+      (cluster.price * cluster.touches + candidate.price) /
+      (cluster.touches + 1);
+    cluster.touches += 1;
+    cluster.latestIndex = Math.max(cluster.latestIndex, candidate.index);
+
+    return clusters;
+  }, []);
+
+const scorePriceLevel = (
+  cluster: PriceLevelCluster,
+  currentPrice: number,
+  candleCount: number
+) => {
+  const recencyScore = candleCount > 1 ? cluster.latestIndex / candleCount : 0;
+  const proximityScore =
+    currentPrice > 0
+      ? 1 / (1 + Math.abs(cluster.price - currentPrice) / currentPrice)
+      : 0;
+
+  return cluster.touches * 10 + recencyScore * 4 + proximityScore * 3;
+};
+
+export const getAutoSupportResistanceLevels = (
+  candles: ChartCandle[]
+): AutoPriceLevel[] => {
+  if (candles.length < 4) return [];
+
+  const highs = candles.map((candle) => candle.high);
+  const lows = candles.map((candle) => candle.low);
+  const highestHigh = Math.max(...highs);
+  const lowestLow = Math.min(...lows);
+  const range = highestHigh - lowestLow;
+  const latestClose = candles[candles.length - 1]?.close;
+
+  if (!Number.isFinite(range) || range <= 0 || !latestClose) {
+    return [];
+  }
+
+  const tolerance = Math.max(range * 0.018, latestClose * 0.0025);
+  const pivotWindow = candles.length > 80 ? 3 : 2;
+  const resistanceCandidates: Array<{ price: number; index: number }> = [];
+  const supportCandidates: Array<{ price: number; index: number }> = [];
+
+  candles.forEach((candle, index) => {
+    const start = Math.max(0, index - pivotWindow);
+    const end = Math.min(candles.length, index + pivotWindow + 1);
+    const nearbyCandles = candles.slice(start, end);
+    const isSwingHigh = nearbyCandles.every(
+      (nearbyCandle) => candle.high >= nearbyCandle.high
+    );
+    const isSwingLow = nearbyCandles.every(
+      (nearbyCandle) => candle.low <= nearbyCandle.low
+    );
+
+    if (isSwingHigh) {
+      resistanceCandidates.push({ price: candle.high, index });
+    }
+
+    if (isSwingLow) {
+      supportCandidates.push({ price: candle.low, index });
+    }
+  });
+
+  resistanceCandidates.push({
+    price: highestHigh,
+    index: highs.indexOf(highestHigh),
+  });
+  supportCandidates.push({
+    price: lowestLow,
+    index: lows.indexOf(lowestLow),
+  });
+
+  const getBestLevel = (
+    clusters: PriceLevelCluster[],
+    type: AutoPriceLevel['type']
+  ) => {
+    const directionalClusters = clusters.filter((cluster) =>
+      type === 'resistance'
+        ? cluster.price >= latestClose - tolerance
+        : cluster.price <= latestClose + tolerance
+    );
+    const candidateClusters =
+      directionalClusters.length > 0 ? directionalClusters : clusters;
+    const bestCluster = [...candidateClusters].sort(
+      (a, b) =>
+        scorePriceLevel(b, latestClose, candles.length) -
+        scorePriceLevel(a, latestClose, candles.length)
+    )[0];
+
+    return bestCluster
+      ? {
+          type,
+          price: bestCluster.price,
+          touches: bestCluster.touches,
+        }
+      : null;
+  };
+
+  const resistance = getBestLevel(
+    clusterPriceLevels(resistanceCandidates, tolerance),
+    'resistance'
+  );
+  const support = getBestLevel(
+    clusterPriceLevels(supportCandidates, tolerance),
+    'support'
+  );
+
+  return [resistance, support].filter(
+    (level): level is AutoPriceLevel => level !== null
+  );
 };
 
 export const getCandleTimestamp = (
