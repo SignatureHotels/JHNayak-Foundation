@@ -127,6 +127,13 @@ const TechnicalChartContent = ({
     window.requestAnimationFrame(() => textInputRef.current?.focus());
   }, [pendingTextAnnotation]);
 
+  useEffect(() => {
+    const chart = getChart();
+    if (chart?.xAxis?.[0]) {
+      chart.xAxis[0].setExtremes(null, null);
+    }
+  }, [selectedPeriod, getChart]);
+
   const handleTextAnnotationSubmit = useCallback(() => {
     onSubmitTextAnnotation(textAnnotationValue);
   }, [onSubmitTextAnnotation, textAnnotationValue]);
@@ -379,22 +386,22 @@ const TechnicalChartContent = ({
           const toolMode = getToolbarMode(tool.label);
 
           return (
-          <Box
-            key={tool.label}
-            component="button"
-            type="button"
-            aria-label={tool.label}
-            title={tool.label}
-            sx={[
-              styles.toolButton,
-              toolMode && activeInteractionMode === toolMode
-                ? styles.activeToolButton
-                : false,
-            ]}
-            onClick={() => handleToolbarAction(tool.label)}
-          >
-            <Icon path={tool.icon} size={0.76} />
-          </Box>
+            <Box
+              key={tool.label}
+              component="button"
+              type="button"
+              aria-label={tool.label}
+              title={tool.label}
+              sx={[
+                styles.toolButton,
+                toolMode && activeInteractionMode === toolMode
+                  ? styles.activeToolButton
+                  : false,
+              ]}
+              onClick={() => handleToolbarAction(tool.label)}
+            >
+              <Icon path={tool.icon} size={0.76} />
+            </Box>
           );
         })}
         {activeIndicators.has('SMA20') && (
@@ -438,22 +445,22 @@ const TechnicalChartContent = ({
           const toolMode = getToolbarMode(tool.label);
 
           return (
-          <Box
-            key={tool.label}
-            component="button"
-            type="button"
-            aria-label={tool.label}
-            title={tool.label}
-            sx={[
-              styles.toolButton,
-              toolMode && activeInteractionMode === toolMode
-                ? styles.activeToolButton
-                : false,
-            ]}
-            onClick={() => handleToolbarAction(tool.label)}
-          >
-            <Icon path={tool.icon} size={0.76} />
-          </Box>
+            <Box
+              key={tool.label}
+              component="button"
+              type="button"
+              aria-label={tool.label}
+              title={tool.label}
+              sx={[
+                styles.toolButton,
+                toolMode && activeInteractionMode === toolMode
+                  ? styles.activeToolButton
+                  : false,
+              ]}
+              onClick={() => handleToolbarAction(tool.label)}
+            >
+              <Icon path={tool.icon} size={0.76} />
+            </Box>
           );
         })}
       </Box>

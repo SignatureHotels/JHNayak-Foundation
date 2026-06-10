@@ -161,6 +161,15 @@ const TechnicalChart = ({
     return () => window.clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    setDrawingLines([]);
+    setTextAnnotations([]);
+    setSelectedDrawing(null);
+    setPendingDrawingPoint(null);
+    setPendingTextAnnotation(null);
+    setActiveInteractionMode(null);
+  }, [selectedPeriod]);
+
   const pollIntraday = useMemo(() => {
     void sessionClock;
     return shouldPollIntradayForInsights(

@@ -36,10 +36,7 @@ const TechnicalIndicatorPage = () => {
         <Box sx={styles.contentContainer}>
           <Box sx={styles.pageContentWrapper}>
             <Box sx={styles.headerWrapper}>
-              <TechnicalIndicatorHeader
-                colorMode={colorMode}
-                onColorModeChange={setColorMode}
-              />
+              <TechnicalIndicatorHeader />
             </Box>
             <Box sx={styles.stockValuesWrapper}>
               <StockValues colorMode={colorMode} />
