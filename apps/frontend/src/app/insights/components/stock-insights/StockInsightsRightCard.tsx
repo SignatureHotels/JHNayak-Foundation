@@ -3,6 +3,7 @@ import { COMPONENT_LABELS } from '../../utils/constants';
 import {
   calculateIntradayChange,
   formatCurrency,
+  hasFreshIntradayPrice,
   resolveStockPriceDisplay,
 } from '../../../../utils';
 import { useStockInsightsRightCardStyles } from './StockInsights.styles';
@@ -10,14 +11,13 @@ import {
   PortfolioStocksDetails,
   StocksDetails,
 } from '@ef-workspace/shared-utility';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
 import {
-  shouldPollIntradayForInsights,
   INTRADAY_LIVE_REFETCH_MS,
   INTRADAY_LIVE_STALE_TIME_MS,
 } from '../../../portfolio/utils/equityMarketSession';
@@ -50,19 +50,6 @@ const StockInsightsRightCard = ({
     [stockSymbol]
   );
 
-  const [sessionClock, setSessionClock] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => setSessionClock((n) => n + 1), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const pollIntraday = useMemo(() => {
-    void sessionClock;
-    return shouldPollIntradayForInsights(
-      stocksDetails?.country_name_display || stocksDetails?.country_name
-    );
-  }, [sessionClock, stocksDetails?.country_name_display, stocksDetails?.country_name]);
-
   const { data: historicalData = {} } = useHistoricalPriceEod(
     symbols,
     7,
@@ -73,9 +60,9 @@ const StockInsightsRightCard = ({
     symbols,
     !!stockSymbol,
     {
-      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
+      refetchInterval: INTRADAY_LIVE_REFETCH_MS,
       refetchIntervalInBackground: false,
-      staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
+      staleTime: INTRADAY_LIVE_STALE_TIME_MS,
     }
   );
 
@@ -102,7 +89,9 @@ const StockInsightsRightCard = ({
     [realtimeBySymbol, historicalData, stockSymbol]
   );
 
-  const hasLiveIntraday = pollIntraday && calcStatus === 'ok';
+  const hasLiveIntraday =
+    calcStatus === 'ok' &&
+    hasFreshIntradayPrice(realtimeBySymbol?.[stockSymbol || '']);
 
   const {
     displayPrice,

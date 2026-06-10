@@ -14,10 +14,14 @@ import {
 } from '../../../../../api/insights/insights';
 import { useStockChartMetadata } from '../../../../../api-hooks/insights/useStockChartMetadata';
 import { useAfterMarketData } from '../../../../../api-hooks/insights/useAfterMarketData';
+import { useResolvedStockPriceDisplay } from '../../../../../api-hooks/insights/useResolvedStockPriceDisplay';
 import { normalizeTickerForInsights } from '../../../../../utils/normalizeTickerForInsights';
 import { transformHistoricalEodToChart } from '../../../../insights/utils/price-chart-transforms';
 import { getPriceAxisScale } from '../../../../insights/utils/price-formatting';
-import { buildAfterMarketDataMap } from '../../../../insights/utils/chart-price-helpers';
+import {
+    buildAfterMarketDataMap,
+    buildNextMinutePricePointTime,
+} from '../../../../insights/utils/chart-price-helpers';
 
 export type SessionSentimentOverlay = string[];
 
@@ -71,7 +75,7 @@ export const useSentimentChartData = ({
 
     /** EOD lookback with buffer (aligned with Insights chart patterns). */
     const eodFetchDays = useMemo(() => {
-        if (isToday) return undefined;
+        if (isToday) return 14;
         if (customDateRange?.start && customDateRange?.end) {
             const span =
                 Math.ceil(
@@ -141,7 +145,7 @@ export const useSentimentChartData = ({
         useHistoricalPriceEod(
             symbols,
             eodFetchDays,
-            Boolean(ticker) && !isToday && symbols.length > 0
+            Boolean(ticker) && symbols.length > 0
         );
 
     // Prepare filters for global API calls (fallback)
@@ -165,7 +169,12 @@ export const useSentimentChartData = ({
         );
 
     // After-Market data for price line
-    const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
+    const { data: afterMarketData } = useAfterMarketData(stockId, isToday);
+    const {
+        displayPrice: resolvedDisplayPrice,
+        hasLiveIntraday: hasResolvedLiveIntraday,
+    } =
+        useResolvedStockPriceDisplay(stockId, ticker);
 
     // Generate dates for filtered API
     const dates = useMemo(() => {
@@ -248,23 +257,98 @@ export const useSentimentChartData = ({
         if (isToday && stockTicker) {
             const rt: RealTimePriceRecord[] =
                 realtimeBySymbol?.[stockTicker] || [];
+
+            const todayStart = startOfDay(new Date());
+            const todayKey = format(todayStart, 'yyyy-MM-dd');
+            const todayEod = Array.isArray(eodBySymbol[stockTicker])
+                ? (eodBySymbol[stockTicker] as any[]).find(
+                    (row) => row.date === todayKey && row.close != null
+                )
+                : undefined;
+            const todayClosePrice = todayEod
+                ? typeof todayEod.close === 'number'
+                    ? todayEod.close
+                    : parseFloat(String(todayEod.close))
+                : undefined;
+
             if (Array.isArray(rt) && rt.length > 0) {
-                return rt.map((r) => ({
+                const sortedRt = [...rt].sort(
+                    (a, b) => parseRtDate(a.date).getTime() - parseRtDate(b.date).getTime()
+                );
+                const closeTime = buildNextMinutePricePointTime(
+                    sortedRt[sortedRt.length - 1]?.date,
+                    todayStart
+                );
+                const rows = sortedRt.map((r) => ({
                     stock_id: stockId,
                     price_usd: r.close,
                     captured_at: r.date || new Date().toISOString(),
                 }));
+
+                if (
+                    todayClosePrice !== undefined &&
+                    todayClosePrice !== null &&
+                    rows.length > 0
+                ) {
+                    const lastRtTime = new Date(rows[rows.length - 1].captured_at).getTime();
+                    if (closeTime.getTime() > lastRtTime) {
+                        return [
+                            ...rows,
+                            {
+                                stock_id: stockId,
+                                price_usd: todayClosePrice,
+                                captured_at: closeTime.toISOString(),
+                            },
+                        ];
+                    }
+                }
+
+                return rows;
             }
+
             if (dbMapped.length > 0) {
-                return dbMapped;
+                const rows = [...dbMapped];
+                const lastCapturedAt = rows[rows.length - 1]?.captured_at;
+                const closeTime = buildNextMinutePricePointTime(undefined, todayStart);
+                if (
+                    todayClosePrice !== undefined &&
+                    todayClosePrice !== null &&
+                    lastCapturedAt
+                ) {
+                    const lastRowTime = new Date(lastCapturedAt).getTime();
+                    if (closeTime.getTime() > lastRowTime) {
+                        rows.push({
+                            stock_id: stockId,
+                            price_usd: todayClosePrice,
+                            captured_at: closeTime.toISOString(),
+                        });
+                    }
+                }
+                return rows;
             }
-            const eod = eodBySymbol[stockTicker];
-            if (Array.isArray(eod) && eod.length > 0) {
-                return eod.map((row) => ({
+
+            if (Array.isArray(eodBySymbol[stockTicker]) && eodBySymbol[stockTicker].length > 0) {
+                const closeTime = buildNextMinutePricePointTime(undefined, todayStart);
+                const rows = (eodBySymbol[stockTicker] as any[]).map((row) => ({
                     stock_id: stockId,
                     price_usd: row.close,
-                    captured_at: `${row.date}T00:00:00Z`,
+                    captured_at:
+                        row.date === todayKey
+                            ? closeTime.toISOString()
+                            : `${row.date}T00:00:00Z`,
                 }));
+                if (
+                    todayClosePrice !== undefined &&
+                    todayClosePrice !== null &&
+                    (rows.length === 0 || rows[rows.length - 1].captured_at !== closeTime.toISOString())
+                ) {
+                    rows.push({
+                        stock_id: stockId,
+                        price_usd: todayClosePrice,
+                        captured_at: closeTime.toISOString(),
+                    });
+                }
+                return rows;
             }
             return [];
         }
@@ -323,7 +407,8 @@ export const useSentimentChartData = ({
         }
 
         if (
-            isToday &&
+            isTodayIncluded &&
+            hasResolvedLiveIntraday &&
             stockTicker &&
             realtimeBySymbol?.[stockTicker]
         ) {
@@ -376,6 +461,23 @@ export const useSentimentChartData = ({
             }
         }
 
+        const resolvedPrice =
+            typeof resolvedDisplayPrice === 'number'
+                ? resolvedDisplayPrice
+                : Number(resolvedDisplayPrice);
+
+        if (
+            isTodayIncluded &&
+            Number.isFinite(resolvedPrice) &&
+            resolvedPrice > 0 &&
+            rows.length > 0
+        ) {
+            const lastIndex = rows.length - 1;
+            rows = rows.map((row, index) =>
+                index === lastIndex ? { ...row, price_usd: resolvedPrice } : row
+            );
+        }
+
         return rows;
     }, [
         isToday,
@@ -388,6 +490,8 @@ export const useSentimentChartData = ({
         isTodayIncluded,
         dbPriceHistory,
         startDate,
+        resolvedDisplayPrice,
+        hasResolvedLiveIntraday,
     ]);
 
     // Track After-Market flags in a more persistent way during chartData construction
@@ -912,7 +1016,9 @@ export const useSentimentChartData = ({
     const echartsEventData = useMemo(() => {
         if (!events || events.length === 0 || !startDate) return [];
 
-        const startTs = new Date(startDate).getTime();
+        const startTs = isToday
+            ? startOfDay(new Date()).getTime()
+            : new Date(startDate).getTime();
         const endTs = new Date(endDate).getTime();
 
         // 1. Filter and sort raw events
@@ -970,16 +1076,18 @@ export const useSentimentChartData = ({
 
             if (validPricePoints.length === 0) return null;
 
-            let nearest = validPricePoints.find((p) => isSameDay(new Date(p.timeValue), group.time));
-
-            if (!nearest) {
-                // Fallback: find closest by time difference
-                nearest = validPricePoints.reduce((prev, curr) => {
+            const nearest = isToday
+                ? validPricePoints.reduce((prev, curr) => {
+                    const prevDiff = Math.abs(prev.timeValue - group.time.getTime());
+                    const currDiff = Math.abs(curr.timeValue - group.time.getTime());
+                    return currDiff < prevDiff ? curr : prev;
+                })
+                : validPricePoints.find((p) => isSameDay(new Date(p.timeValue), group.time)) ??
+                validPricePoints.reduce((prev, curr) => {
                     const prevDiff = Math.abs(prev.timeValue - group.time.getTime());
                     const currDiff = Math.abs(curr.timeValue - group.time.getTime());
                     return currDiff < prevDiff ? curr : prev;
                 });
-            }
 
             // If the nearest point is too far away (e.g. > 24 hours), usually we shouldn't show it or show it on X axis?
             // But for 'Events on Price', it must be on price.
@@ -1000,7 +1108,7 @@ export const useSentimentChartData = ({
             };
         }).filter((item): item is NonNullable<typeof item> => item !== null);
 
-    }, [events, startDate, endDate, transformedData]); // transformedData dependency ensures we have price points
+    }, [events, startDate, endDate, transformedData, isToday]); // transformedData dependency ensures we have price points
 
     const isLoading = isFilteredLoading || (isToday ? isRealtimeLoading : isEodLoading) || isDbPriceLoading || (isLoadingGlobalSentiment && !hasActiveFilters && !filteredApiData) || eventsLoading;
 

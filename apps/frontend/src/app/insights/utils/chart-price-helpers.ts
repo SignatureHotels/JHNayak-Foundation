@@ -15,6 +15,27 @@ const buildDateKey = (value: Date | string) => {
   )}`;
 };
 
+export const buildNextMinutePricePointTime = (
+  latestIntradayTime?: Date | string | null,
+  fallbackDate: Date = new Date()
+): Date => {
+  const parsedLatest =
+    typeof latestIntradayTime === 'string'
+      ? new Date(latestIntradayTime.replace(' ', 'T'))
+      : latestIntradayTime;
+
+  if (parsedLatest && !Number.isNaN(parsedLatest.getTime())) {
+    const nextMinute = new Date(parsedLatest);
+    nextMinute.setSeconds(0, 0);
+    nextMinute.setMinutes(nextMinute.getMinutes() + 1);
+    return nextMinute;
+  }
+
+  const fallback = new Date(fallbackDate);
+  fallback.setHours(16, 0, 0, 0);
+  return fallback;
+};
+
 export const buildAfterMarketDataMap = (
   afterMarketData: AfterMarketDataRecord[]
 ): Map<string, AfterMarketDataRecord> => {
@@ -83,7 +104,7 @@ export const mergeAfterMarketPricePoints = <T extends { time: Date }>(
       isAfterMarket: true,
       ...(volumeKey ? { [volumeKey]: amData.off_market_volume } : {}),
       ...defaultFields,
-    } as T));
+    } as unknown as T));
 
   const merged = mergedPoints.concat(appendedPoints);
   return merged.sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -112,11 +133,11 @@ export const mergeLatestRealtimePoint = <T extends { time: Date }>(
         [priceKey]: latestRecord.close,
         ...(volumeKey
           ? {
-              [volumeKey]: Math.max(
-                Number((lastPoint as any)[volumeKey]) || 0,
-                Number(latestRecord.volume) || 0
-              ),
-            }
+            [volumeKey]: Math.max(
+              Number((lastPoint as any)[volumeKey]) || 0,
+              Number(latestRecord.volume) || 0
+            ),
+          }
           : {}),
       } as T;
       return updatedPoints;
@@ -187,7 +208,7 @@ export const enforceLatestAfterMarketFinalPoint = <T extends { time: Date }>(
       isAfterMarket: true,
       ...(volumeKey ? { [volumeKey]: latestAfterMarket.off_market_volume } : {}),
       ...defaultFields,
-    } as T);
+    } as unknown as T);
     return updatedPoints;
   }
 
@@ -213,8 +234,22 @@ export const enforceLatestAfterMarketFinalPoint = <T extends { time: Date }>(
       isAfterMarket: true,
       ...(volumeKey ? { [volumeKey]: latestAfterMarket.off_market_volume } : {}),
       ...defaultFields,
-    } as T);
+    } as unknown as T);
   }
 
   return updatedPoints;
+};
+
+export const buildTodayBaselinePoint = <T extends { time: Date }>(
+  priceKey: string,
+  price: number,
+  extraFields?: Record<string, unknown>
+): T => {
+  const baselineTime = new Date();
+  baselineTime.setHours(0, 0, 0, 0);
+  return {
+    time: baselineTime,
+    [priceKey]: price,
+    ...extraFields,
+  } as unknown as T;
 };

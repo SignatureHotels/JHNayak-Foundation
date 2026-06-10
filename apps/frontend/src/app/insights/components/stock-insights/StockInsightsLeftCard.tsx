@@ -6,12 +6,13 @@ import {
   formatNumber,
   formatShortDate,
   calculateIntradayChange,
+  hasFreshIntradayPrice,
   resolveStockPriceDisplay,
 } from '../../../../utils';
 import { useStockInsightsLeftCardStyles } from './StockInsights.styles';
 import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import { useStockAlerts } from '../../../../api-hooks/insights/useStockAlerts';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
@@ -22,7 +23,6 @@ import {
   StocksDetails,
 } from '@ef-workspace/shared-utility';
 import {
-  shouldPollIntradayForInsights,
   INTRADAY_LIVE_REFETCH_MS,
   INTRADAY_LIVE_STALE_TIME_MS,
 } from '../../../portfolio/utils/equityMarketSession';
@@ -49,31 +49,14 @@ const StockInsightsLeftCard = ({
   const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
   const stockSymbol = chartMeta?.stock_ticker;
 
-  const [sessionClock, setSessionClock] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => setSessionClock((n) => n + 1), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const pollIntraday = useMemo(() => {
-    void sessionClock;
-    return shouldPollIntradayForInsights(
-      stocksDetails?.country_name_display || stocksDetails?.country_name
-    );
-  }, [
-    sessionClock,
-    stocksDetails?.country_name_display,
-    stocksDetails?.country_name,
-  ]);
-
-  // Realtime (1m) prices — refetch often only while a relevant session is open
+  // Realtime (1m) prices for the active stock analysis page.
   const { data: realtimeBySymbol } = useRealtimePrices(
     stockSymbol ? [stockSymbol] : [],
     !!stockSymbol,
     {
-      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
+      refetchInterval: INTRADAY_LIVE_REFETCH_MS,
       refetchIntervalInBackground: false,
-      staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
+      staleTime: INTRADAY_LIVE_STALE_TIME_MS,
     }
   );
 
@@ -125,7 +108,9 @@ const StockInsightsLeftCard = ({
     );
   }, [realtimeBySymbol, eodBySymbol, stockSymbol]);
 
-  const hasLiveIntraday = pollIntraday && calcStatus === 'ok';
+  const hasLiveIntraday =
+    calcStatus === 'ok' &&
+    hasFreshIntradayPrice(realtimeBySymbol?.[stockSymbol || '']);
   const {
     displayPrice,
     displayChangePct,

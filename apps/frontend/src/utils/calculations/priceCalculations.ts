@@ -18,6 +18,28 @@ const toPositivePriceCalculationNumber = (
     : undefined;
 };
 
+const DEFAULT_LIVE_INTRADAY_MAX_AGE_MS = 45 * 60 * 1000;
+
+export const hasFreshIntradayPrice = (
+  intradayData: any[] | undefined,
+  maxAgeMs = DEFAULT_LIVE_INTRADAY_MAX_AGE_MS
+) => {
+  if (!intradayData || intradayData.length === 0) return false;
+
+  const latest = [...intradayData]
+    .filter((row) => row?.date)
+    .sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+    )[0];
+
+  if (!latest?.date) return false;
+
+  const latestTime = new Date(String(latest.date).replace(' ', 'T')).getTime();
+  if (!Number.isFinite(latestTime)) return false;
+
+  return Math.abs(Date.now() - latestTime) <= maxAgeMs;
+};
+
 export const getPriceDisplayDecimals = (
   price: number | string | null | undefined
 ) => {

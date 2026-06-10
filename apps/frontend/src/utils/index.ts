@@ -42,6 +42,7 @@ export {
   calculateIntradayChange,
   resolveDayChangePctWithYfinanceFallback,
   resolveDayChangeValueWithYfinanceFallback,
+  hasFreshIntradayPrice,
   getPriceDisplayDecimals,
   getPercentDisplayDecimals,
   resolvePriceWithYfinanceFallback,
