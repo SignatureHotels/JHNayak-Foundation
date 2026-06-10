@@ -26,6 +26,7 @@ interface SummaryProps {
   selectedGroup: QuarterlyReportGroup | null;
   hasGroups: boolean;
   documentViewMode: DocumentViewMode;
+  onDocumentSummaryFallbackToPdf?: () => void;
 }
 
 const parseDuration = (duration: string): number => {
@@ -148,7 +149,12 @@ const processTranscriptData = (
   return merged;
 };
 
-const Summary = ({ selectedGroup, hasGroups, documentViewMode }: SummaryProps) => {
+const Summary = ({
+  selectedGroup,
+  hasGroups,
+  documentViewMode,
+  onDocumentSummaryFallbackToPdf,
+}: SummaryProps) => {
   const styles = useSummaryStyles();
   const [searchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
@@ -224,7 +230,9 @@ const Summary = ({ selectedGroup, hasGroups, documentViewMode }: SummaryProps) =
     return selectedGroup.reports.find((r) => r.id === effectiveActiveTabId) || null;
   }, [selectedGroup, effectiveActiveTabId]);
 
-  const isDocumentType = selectedReport?.transcript_type === 'DOCUMENT';
+  const isDocumentType = selectedReport?.transcript_type?.toUpperCase() === 'DOCUMENT';
+
+  const [hasAutoFallbacked, setHasAutoFallbacked] = useState(false);
 
   // Audio State
   const [isPlaying, setIsPlaying] = useState(false);
@@ -266,7 +274,7 @@ const Summary = ({ selectedGroup, hasGroups, documentViewMode }: SummaryProps) =
 
   // Document State
   const documentPath = useMemo(() => {
-    if (selectedReport?.transcript_type === 'DOCUMENT') {
+    if (selectedReport?.transcript_type?.toUpperCase() === 'DOCUMENT') {
       return selectedReport.document_url || '';
     }
     return '';
@@ -342,6 +350,44 @@ const Summary = ({ selectedGroup, hasGroups, documentViewMode }: SummaryProps) =
   const isSummaryContentLoading =
     isTranscriptContentLoading ||
     (isTranscriptContentFetching && (!transcriptContentData || transcriptContentData.length === 0));
+
+  const isBlankOrPlaceholderSummary = useMemo(() => {
+    if (summaryContent.length === 0) return true;
+
+    return summaryContent.every((section) =>
+      section.points.every((point) =>
+        !point ||
+        point.toLowerCase().includes('summary will upload soon') ||
+        point.toLowerCase().includes('no transcript available') ||
+        point.toLowerCase().includes('no content available')
+      )
+    );
+  }, [summaryContent]);
+
+  useEffect(() => {
+    setHasAutoFallbacked(false);
+  }, [selectedGroup?.id, selectedReport?.id]);
+
+  useEffect(() => {
+    if (
+      isDocumentType &&
+      documentViewMode === 'summary' &&
+      !isSummaryContentLoading &&
+      isBlankOrPlaceholderSummary &&
+      !hasAutoFallbacked
+    ) {
+      onDocumentSummaryFallbackToPdf?.();
+      setHasAutoFallbacked(true);
+    }
+  }, [
+    documentViewMode,
+    hasAutoFallbacked,
+    isBlankOrPlaceholderSummary,
+    isDocumentType,
+    isSummaryContentLoading,
+    onDocumentSummaryFallbackToPdf,
+    selectedReport?.id,
+  ]);
 
   const finalDuration =
     audioDuration ||
@@ -505,10 +551,10 @@ const Summary = ({ selectedGroup, hasGroups, documentViewMode }: SummaryProps) =
   // Determine view mode based on selected report
   // If Q&A, show TranscriptQA. Otherwise show SummaryContent.
   const isQnA =
-    selectedReport?.transcript_type === 'QNA' ||
+    selectedReport?.transcript_type?.toUpperCase() === 'QNA' ||
     selectedReport?.title?.toUpperCase().includes('Q&A');
   const isPresentation =
-    selectedReport?.transcript_type === 'PRESENTATION' ||
+    selectedReport?.transcript_type?.toUpperCase() === 'PRESENTATION' ||
     selectedReport?.title?.toUpperCase().includes('PRESENTATION');
   const showSummaryView = !isQnA;
 

@@ -28,8 +28,8 @@ export const getPriceDisplayDecimals = (
 };
 
 export const getPercentDisplayDecimals = (
-  referencePrice: number | string | null | undefined
-) => getPriceDisplayDecimals(referencePrice);
+  _referencePrice?: number | string | null
+) => 2;
 
 export const resolveDayChangePctWithYfinanceFallback = (
   dayPriceChangePct: number | string | null | undefined,

@@ -90,15 +90,14 @@ export class PortfolioService extends BaseService {
   /**
    * Predicates on causality alias `cf` for portfolio / user market news. Matches Insights
    * `tab=direct`: valid mapping, **only** `entity_type = stock` and `relation_type = primary_stock`,
-   * excluding `exchange_announcement` rows (calendar-style items are not mixed in here).
+   * with source type controlled by the optional news source filter.
    * A DBeaver query on `canonical_ticker` alone will still show `country` / `country_context` rows;
    * those are excluded by this predicate set.
    */
   private causalityPrimaryStockNewsRowFilters(): SQL {
     return sql`LOWER(TRIM(COALESCE(cf.mapping_status, ''))) = 'valid'
       AND LOWER(TRIM(COALESCE(cf.entity_type, ''))) = 'stock'
-      AND LOWER(TRIM(COALESCE(cf.relation_type, ''))) = 'primary_stock'
-      AND LOWER(TRIM(COALESCE(cf.source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`;
+      AND LOWER(TRIM(COALESCE(cf.relation_type, ''))) = 'primary_stock'`;
   }
 
   private checkPortfolioId(portfolioId: number) {
@@ -310,7 +309,7 @@ export class PortfolioService extends BaseService {
   /**
    * News from `vw_stock_causality_news_feed` for portfolio holdings. Same causality rules as
    * Insights `tab=direct`: `mapping_status = valid`, `entity_type = stock`, `relation_type = primary_stock`,
-   * and `source_type` distinct from `exchange_announcement` (plus assignment / grid filters on `det`).
+   * with optional source type / assignment / grid filters.
    */
   async getPortfolioNews(
     portfolioId: number,
@@ -318,6 +317,7 @@ export class PortfolioService extends BaseService {
     offset = 0,
     sectors?: string[],
     sentiments?: string[],
+    sourceTypes?: string[],
     userId?: number
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
     this.checkPortfolioId(portfolioId);
@@ -344,6 +344,7 @@ export class PortfolioService extends BaseService {
       sentiments,
       'det'
     );
+    const sourceTypeFilter = this.buildNewsSourceTypeFilterSql(sourceTypes);
     const causalityNewsView = sql.raw(
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
     );
@@ -370,6 +371,7 @@ export class PortfolioService extends BaseService {
             x.canonical_url,
             x.sentiment_score,
             x.sentiment_label,
+            x.source_type,
             x.canonical_ticker,
             x.sort_ts
           FROM active_stocks a
@@ -390,6 +392,7 @@ export class PortfolioService extends BaseService {
                 ELSE 0::double precision
               END AS sentiment_score,
               cf.sentiment_label,
+              cf.source_type,
               s.canonical_ticker,
               COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
             FROM ${causalityNewsView} cf
@@ -406,6 +409,7 @@ export class PortfolioService extends BaseService {
               ${assignmentSql}
               ${sectorFilter}
               ${sentimentFilter}
+              ${sourceTypeFilter}
             ORDER BY sort_ts DESC NULLS LAST, cf.fetched_at DESC NULLS LAST
             LIMIT 150
           ) x ON true
@@ -445,6 +449,7 @@ export class PortfolioService extends BaseService {
           COALESCE(lateral_news.fetched_at, lateral_news.published_at)::text AS created_at,
           0::int AS user_id,
           ''::text AS market_name,
+          COALESCE(lateral_news.source_type, '')::text AS source_type,
           lateral_news.canonical_ticker
         FROM lateral_news
         INNER JOIN ${sql.raw(
@@ -710,7 +715,7 @@ export class PortfolioService extends BaseService {
 
   /**
    * Market-scoped user news from `vw_stock_causality_news_feed`. Same `stock` / `primary_stock` /
-   * valid-mapping / non-`exchange_announcement` filters as {@link getPortfolioNews}.
+   * valid-mapping filters as {@link getPortfolioNews}.
    */
   async getUserPortfolioNews(
     userId: number,
@@ -718,7 +723,8 @@ export class PortfolioService extends BaseService {
     limit = 250,
     offset = 0,
     sectors?: string[],
-    sentiments?: string[]
+    sentiments?: string[],
+    sourceTypes?: string[]
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
     const displayLabels = await this.resolveAssignmentDisplayLabels(userId);
     const c = (countryName || '').trim();
@@ -757,6 +763,7 @@ export class PortfolioService extends BaseService {
 
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
+    const sourceTypeFilter = this.buildNewsSourceTypeFilterSql(sourceTypes);
 
     const rows = await this.queryEngine.executeSql<PortfolioStocksMarketNews>`
         WITH ${eligibleStocksCte},
@@ -773,6 +780,7 @@ export class PortfolioService extends BaseService {
             x.canonical_url,
             x.sentiment_score,
             x.sentiment_label,
+            x.source_type,
             x.canonical_ticker,
             x.sort_ts
           FROM eligible_stocks es
@@ -793,6 +801,7 @@ export class PortfolioService extends BaseService {
                 ELSE 0::double precision
               END AS sentiment_score,
               cf.sentiment_label,
+              cf.source_type,
               s.canonical_ticker,
               COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
             FROM ${causalityNewsViewUser} cf
@@ -808,6 +817,7 @@ export class PortfolioService extends BaseService {
                 >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
               ${this.buildStocksGridSectorFilterSql(sectors, 'det')}
               ${this.buildStocksGridSentimentFilterSql(sentiments, 'det')}
+              ${sourceTypeFilter}
             ORDER BY sort_ts DESC NULLS LAST, cf.fetched_at DESC NULLS LAST
             LIMIT 150
           ) x ON true
@@ -847,6 +857,7 @@ export class PortfolioService extends BaseService {
           COALESCE(lateral_news.fetched_at, lateral_news.published_at)::text AS created_at,
           0::int AS user_id,
           ''::text AS market_name,
+          COALESCE(lateral_news.source_type, '')::text AS source_type,
           lateral_news.canonical_ticker
         FROM lateral_news
         INNER JOIN ${sql.raw(
@@ -1251,6 +1262,21 @@ export class PortfolioService extends BaseService {
     if (clauses.length === 0) return sql``;
 
     return sql`AND (${sql.join(clauses, sql` OR `)})`;
+  }
+
+  private buildNewsSourceTypeFilterSql(sourceTypes?: string[], alias = 'cf') {
+    const normalized = (sourceTypes || [])
+      .map((sourceType) => sourceType.trim().toLowerCase())
+      .filter((sourceType) => sourceType && sourceType !== 'all');
+
+    if (normalized.length === 0) return sql``;
+
+    return sql`AND LOWER(TRIM(COALESCE(${sql.raw(
+      alias
+    )}.source_type, ''))) IN (${sql.join(
+      normalized.map((sourceType) => sql`${sourceType}`),
+      sql`, `
+    )})`;
   }
 
   private async getAllowedMarkets(

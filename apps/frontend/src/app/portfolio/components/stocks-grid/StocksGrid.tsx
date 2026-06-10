@@ -55,7 +55,7 @@ import {
   PortfolioStocksDetails,
 } from '@ef-workspace/shared-utility';
 import { AddedStockSummary } from '../add-stocks/ExistingStockNtification';
-import { StockData, FilterOptions } from '../../utils/types';
+import { FilterOptions } from '../../utils/types';
 import { useApiClient } from '../../../../providers/ApiClientProvider';
 import {
   getPortfolioStocksDetails,
@@ -454,11 +454,7 @@ const StocksGrid = ({
   const [stockToDelete, setStockToDelete] = useState<
     (PortfolioStocksDetails & { isGlobal?: boolean }) | null
   >(null);
-  const [selectedRowsCount, setSelectedRowsCount] = useState(0);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
-  const [selectedStocks, setSelectedStocks] = useState<
-    PortfolioStocksDetails[]
-  >([]);
   const [noPortfolioModalOpen, setNoPortfolioModalOpen] = useState(false);
   const [newPortfolioModalOpen, setNewPortfolioModalOpen] = useState(false);
 
@@ -864,23 +860,12 @@ const StocksGrid = ({
     }
   }, [gridLiveDayPctByTicker]);
 
-  const onSelectionChanged = () => {
-    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
-    setSelectedRowsCount(selectedRows.length);
-  };
-
   const handleCompare = () => {
-    const selectedRows = gridRef.current?.api?.getSelectedRows() || [];
-    if (selectedRows.length < 2) {
-      return;
-    }
-    setSelectedStocks(selectedRows);
     setCompareModalOpen(true);
   };
 
   const handleCloseModal = () => {
     setCompareModalOpen(false);
-    setSelectedStocks([]);
   };
 
   const handleAddStocks = (
@@ -1292,7 +1277,6 @@ const StocksGrid = ({
             color="fairButton"
             size="small"
             onClick={handleCompare}
-            disabled={selectedRowsCount < 2}
           >
             Compare Stocks
           </Button>
@@ -1360,13 +1344,6 @@ const StocksGrid = ({
           }}
           gridContainerStyle={styles.gridContainerStyle}
           customStyles={styles.agGridCustomStyles}
-          rowSelection={{
-            mode: 'multiRow',
-            enableClickSelection: true,
-            checkboxes: true,
-            headerCheckbox: true,
-          }}
-          onSelectionChanged={onSelectionChanged}
           onSortChanged={handleSortChanged}
           onBodyScroll={scheduleViewportSymbolRefresh as any}
           onModelUpdated={scheduleViewportSymbolRefresh as any}
@@ -1385,53 +1362,12 @@ const StocksGrid = ({
           }}
         />
       </Box>
-      {compareModalOpen && selectedStocks.length > 0 && (
+      {compareModalOpen && (
         <Suspense fallback={<LoadingFallbackComponents />}>
           <CompareStocksModal
             open={compareModalOpen}
             onClose={handleCloseModal}
-            selectedStocks={selectedStocks.map(
-              (stock): StockData => ({
-                ticker: stock.canonical_ticker || stock.ticker || '',
-                company: stock.company_name || '',
-                quantity: stock.quantity || 0,
-                lastPrice: (() => {
-                  const u = getGridRowLastUnitPrice(stock, {
-                    gridLiveLastPriceByTicker,
-                  });
-                  return u ?? stock.last_price_usd ?? 0;
-                })(),
-                value: (() => {
-                  const u = getGridRowLastUnitPrice(stock, {
-                    gridLiveLastPriceByTicker,
-                  });
-                  if (u == null) return stock.value_usd || 0;
-                  return (Number(stock.quantity) || 0) * u;
-                })(),
-                dailyChange: (() => {
-                  const tk = (
-                    stock.ticker ||
-                    stock.canonical_ticker ||
-                    ''
-                  ).trim();
-                  const live =
-                    pollIntraday &&
-                    tk &&
-                    gridLiveDayPctByTicker[tk] !== undefined
-                      ? gridLiveDayPctByTicker[tk]
-                      : undefined;
-                  return live ?? resolveDayChangePctWithYfinanceFallback(
-                    stock.day_price_change_pct,
-                    stock.yfinance_close_price_change_pct,
-                    stock.last_price_local_curr ?? stock.last_price_usd,
-                    stock.yfinance_closing_price
-                  );
-                })(),
-                volume_30d: 'Low' as const, // Volume level not needed for comparison
-                sentiment: stock.sentiment_score || 0,
-                flag: stock.flag_type || '',
-              })
-            )}
+            selectedStocks={[]}
           />
         </Suspense>
       )}
