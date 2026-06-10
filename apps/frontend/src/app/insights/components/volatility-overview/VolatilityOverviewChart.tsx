@@ -17,6 +17,12 @@ import {
   eodRowsToPriceHistoryForVolChart,
 } from '../../utils/volatility-chart-transforms';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import {
+  enforceLatestAfterMarketFinalPoint,
+  getLatestRealtimeRecord,
+  mergeAfterMarketPricePoints,
+  mergeLatestRealtimePoint,
+} from '../../utils/chart-price-helpers';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { Timeframe } from '../../utils/historical-price-transform';
 
@@ -333,108 +339,29 @@ const VolatilityOverviewChart = ({
       (p) => p.time.getTime() >= historyStartDate.getTime()
     );
 
-    // Append Realtime Point if available and newer
-    if (realtimeBySymbol && effectiveMeta?.stock_ticker) {
-      const rawRecords = realtimeBySymbol[effectiveMeta.stock_ticker];
-      if (Array.isArray(rawRecords) && rawRecords.length > 0) {
-        const latestRecord = [...rawRecords]
-          .sort(
-            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-          )
-          .pop();
-
-        if (latestRecord) {
-          const latestRealTime = new Date(latestRecord.date.replace(' ', 'T'));
-          const lastHist = historicalPoints[historicalPoints.length - 1];
-
-          if (lastHist) {
-            const isSameDay =
-              format(lastHist.time, 'yyyy-MM-dd') ===
-              format(latestRealTime, 'yyyy-MM-dd');
-
-            if (isSameDay) {
-              lastHist.time = latestRealTime;
-              lastHist.price = latestRecord.close;
-            } else if (latestRealTime.getTime() > lastHist.time.getTime()) {
-              const lastVol = (lastHist as any)[activeVolKey];
-              const newPoint: any = {
-                time: latestRealTime,
-                price: latestRecord.close,
-              };
-              if (lastVol != null) newPoint[activeVolKey] = lastVol;
-              historicalPoints.push(newPoint);
-            }
-          } else {
-            historicalPoints.push({
-              time: latestRealTime,
-              price: latestRecord.close,
-            } as any);
-          }
-        }
-      }
-    }
-
-    // Append/Update After-Market Data
-    if (
-      !isToday &&
-      Array.isArray(afterMarketData) &&
-      afterMarketData.length > 0
-    ) {
-      const sortedAfterMarket = [...afterMarketData].sort(
-        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    // Only show realtime/after-market values for the today chart.
+    if (isToday && realtimeBySymbol && effectiveMeta?.stock_ticker) {
+      const latestRecord = getLatestRealtimeRecord(
+        realtimeBySymbol,
+        effectiveMeta.stock_ticker
       );
 
-      // Create a map of after-market data by date for efficient lookup
-      const afterMarketMap = new Map<string, (typeof sortedAfterMarket)[0]>();
-      sortedAfterMarket.forEach((am) => {
-        const dateKey = format(new Date(am.date), 'yyyy-MM-dd');
-        afterMarketMap.set(dateKey, am);
-      });
+      if (latestRecord) {
+        const lastHist = historicalPoints[historicalPoints.length - 1];
+        const extraFields = lastHist
+          ? { [activeVolKey]: (lastHist as any)[activeVolKey] }
+          : undefined;
 
-      // First pass: Update existing historical points with after-market data
-      historicalPoints.forEach((point) => {
-        const pointDateKey = format(point.time, 'yyyy-MM-dd');
-        const amData = afterMarketMap.get(pointDateKey);
+        const mergedHistoricalPoints = mergeLatestRealtimePoint(
+          historicalPoints,
+          latestRecord,
+          'price',
+          undefined,
+          extraFields
+        );
 
-        if (amData) {
-          // Update with after-market data
-          const amTime = new Date(amData.date);
-          amTime.setHours(23, 59, 59, 999); // End of day
-
-          point.time = amTime;
-          point.price = amData.off_market_price;
-          (point as any).afterMarketVolume = amData.off_market_volume;
-          (point as any).isAfterMarket = true;
-          afterMarketMap.delete(pointDateKey);
-        }
-      });
-
-      // Second pass: Append remaining
-      if (afterMarketMap.size > 0) {
-        const lastHistTime =
-          historicalPoints.length > 0
-            ? historicalPoints[historicalPoints.length - 1].time.getTime()
-            : 0;
-
-        afterMarketMap.forEach((amData, dateKey) => {
-          const amTime = new Date(amData.date);
-          amTime.setHours(23, 59, 59, 999);
-          const amTimestamp = amTime.getTime();
-
-          if (amTimestamp > lastHistTime) {
-            const lastPoint = historicalPoints[historicalPoints.length - 1];
-            const lastVol = lastPoint ? (lastPoint as any)[activeVolKey] : null;
-
-            const newPoint: any = {
-              time: amTime,
-              price: amData.off_market_price,
-              isAfterMarket: true,
-              afterMarketVolume: amData.off_market_volume,
-            };
-            if (lastVol != null) newPoint[activeVolKey] = lastVol;
-            historicalPoints.push(newPoint);
-          }
-        });
+        historicalPoints.length = 0;
+        historicalPoints.push(...mergedHistoricalPoints);
       }
     }
 

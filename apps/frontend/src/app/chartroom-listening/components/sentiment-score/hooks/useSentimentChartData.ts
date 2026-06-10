@@ -17,6 +17,7 @@ import { useAfterMarketData } from '../../../../../api-hooks/insights/useAfterMa
 import { normalizeTickerForInsights } from '../../../../../utils/normalizeTickerForInsights';
 import { transformHistoricalEodToChart } from '../../../../insights/utils/price-chart-transforms';
 import { getPriceAxisScale } from '../../../../insights/utils/price-formatting';
+import { buildAfterMarketDataMap } from '../../../../insights/utils/chart-price-helpers';
 
 export type SessionSentimentOverlay = string[];
 
@@ -322,8 +323,8 @@ export const useSentimentChartData = ({
         }
 
         if (
+            isToday &&
             stockTicker &&
-            isTodayIncluded &&
             realtimeBySymbol?.[stockTicker]
         ) {
             const rawRecords = realtimeBySymbol[stockTicker];
@@ -390,19 +391,17 @@ export const useSentimentChartData = ({
     ]);
 
     // Track After-Market flags in a more persistent way during chartData construction
+    // Only apply after-market overrides for the today chart.
     const afterMarketMap = useMemo(() => {
-        const amMap = new Map<string, any>();
-        if (!isToday && Array.isArray(afterMarketData)) {
-            afterMarketData.forEach(am => {
-                const dateKey = format(new Date(am.date), 'yyyy-MM-dd');
-                amMap.set(dateKey, am);
-            });
+        if (isToday && Array.isArray(afterMarketData)) {
+            return buildAfterMarketDataMap(afterMarketData);
         }
-        return amMap;
+        return new Map<string, any>();
     }, [isToday, afterMarketData]);
 
     // Main Chart Data Merge & Aggregation Logic
     const chartData = useMemo(() => {
+        const currentAfterMarketMap = new Map(afterMarketMap);
         if (
             !stockId ||
             (!hasActiveFilters && isLoadingGlobalSentiment && !filteredApiData) ||
@@ -687,12 +686,13 @@ export const useSentimentChartData = ({
 
                 // Check After-Market status
                 const dateKey = format(new Date(data.timestamp), 'yyyy-MM-dd');
-                const amData = afterMarketMap.get(dateKey);
+                const amData = currentAfterMarketMap.get(dateKey);
                 let isAfterMarket = false;
                 if (amData && stockPrice !== null) {
                     // Update price to off-market price
                     stockPrice = amData.off_market_price;
                     isAfterMarket = true;
+                    currentAfterMarketMap.delete(dateKey);
                 }
 
                 const bucketMs = new Date(data.timestamp).getTime();
@@ -718,11 +718,11 @@ export const useSentimentChartData = ({
             .sort((a, b) => a.time.getTime() - b.time.getTime());
 
         // Second pass: Append remaining After-Market data that didn't match an existing bucket
-        if (!isToday && afterMarketMap.size > 0) {
+        if (!isToday && currentAfterMarketMap.size > 0) {
             const lastDataTime = sortedData.length > 0 ? sortedData[sortedData.length - 1].time.getTime() : 0;
             const remainingAM: any[] = [];
 
-            afterMarketMap.forEach((amData) => {
+            currentAfterMarketMap.forEach((amData) => {
                 const amTime = new Date(amData.date);
                 amTime.setHours(23, 59, 59, 999);
                 const amTimestamp = amTime.getTime();
