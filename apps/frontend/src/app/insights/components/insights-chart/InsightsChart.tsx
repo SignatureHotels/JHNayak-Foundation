@@ -21,7 +21,9 @@ import {
 import {
   buildNextMinutePricePointTime,
   buildTodayBaselinePoint,
+  getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
+  hasRealtimeRowsForDate,
   mergeLatestRealtimePoint,
 } from '../../utils/chart-price-helpers';
 import { StockChartMetadata } from '../../../../api/insights/insights';
@@ -112,6 +114,42 @@ const InsightsChart = ({
     symbols,
     !!ticker && symbols.length > 0
   );
+
+  const hasTodayRealtimeRows = useMemo(
+    () =>
+      hasRealtimeRowsForDate(
+        realtimeBySymbol,
+        effectiveMeta?.stock_ticker
+      ),
+    [realtimeBySymbol, effectiveMeta?.stock_ticker]
+  );
+  const latestRealtimeDateKey = useMemo(
+    () =>
+      getLatestRealtimeDateKey(
+        realtimeBySymbol,
+        effectiveMeta?.stock_ticker
+      ),
+    [realtimeBySymbol, effectiveMeta?.stock_ticker]
+  );
+
+  const latestStockRealtimeTime = useMemo(() => {
+    const stockRecords = effectiveMeta?.stock_ticker
+      ? realtimeBySymbol?.[effectiveMeta.stock_ticker]
+      : undefined;
+
+    if (!Array.isArray(stockRecords) || !latestRealtimeDateKey) {
+      return undefined;
+    }
+
+    return stockRecords
+      .filter((record) =>
+        String(record.date || '').startsWith(latestRealtimeDateKey)
+      )
+      .map((record) => new Date(String(record.date).replace(' ', 'T')))
+      .filter((date) => !Number.isNaN(date.getTime()))
+      .sort((a, b) => a.getTime() - b.getTime())
+      .pop();
+  }, [realtimeBySymbol, effectiveMeta?.stock_ticker, latestRealtimeDateKey]);
 
   const { data: afterMarketData } = useAfterMarketData(stockId, isToday);
 
@@ -296,17 +334,18 @@ const InsightsChart = ({
       timeframe === 'today'
         ? realtimeBySymbol
           ? (() => {
-            // Optimization: Pre-filter raw data to only include today's points BEFORE transformation
-            const startOfToday = startOfDay(new Date());
+            if (!latestRealtimeDateKey) {
+              return [];
+            }
+
             const filteredRawData: typeof realtimeBySymbol = {}; // Use same type structure
 
             Object.entries(realtimeBySymbol).forEach(([ticker, records]) => {
               // Ensure records is an array before filtering
               if (Array.isArray(records)) {
-                filteredRawData[ticker] = records.filter((r) => {
-                  const rDate = new Date(r.date.replace(' ', 'T'));
-                  return rDate >= startOfToday;
-                });
+                filteredRawData[ticker] = records.filter((r) =>
+                  String(r.date || '').startsWith(latestRealtimeDateKey)
+                );
               }
             });
 
@@ -320,7 +359,9 @@ const InsightsChart = ({
               ? [todayBaselinePoint, ...realtimePoints]
               : realtimePoints;
 
-            const todayClosePoint = getTodayClosePoint(realtimePoints);
+            const todayClosePoint = hasResolvedLiveIntraday
+              ? undefined
+              : getTodayClosePoint(realtimePoints);
 
             if (todayClosePoint) {
               const lastPoint = basePoints[basePoints.length - 1];
@@ -422,7 +463,16 @@ const InsightsChart = ({
       typeof resolvedDisplayPrice === 'number'
         ? resolvedDisplayPrice
         : Number(resolvedDisplayPrice);
-    if (Number.isFinite(resolvedPrice) && resolvedPrice > 0 && allPoints.length > 0) {
+    const shouldApplyResolvedTail =
+      (timeframe === 'today' && !hasResolvedLiveIntraday) ||
+      (timeframe !== 'today' && (hasResolvedLiveIntraday || hasTodayRealtimeRows));
+
+    if (
+      shouldApplyResolvedTail &&
+      Number.isFinite(resolvedPrice) &&
+      resolvedPrice > 0 &&
+      allPoints.length > 0
+    ) {
       const lastIndex = allPoints.length - 1;
       allPoints = allPoints.map((point, index) =>
         index === lastIndex ? { ...point, stock: resolvedPrice } : point
@@ -433,9 +483,16 @@ const InsightsChart = ({
 
     // Filter "today" data to only show today's data (remove stale previous day data)
     if (timeframe === 'today') {
-      const startOfToday = startOfDay(new Date());
-      // Filter in place or reassign
-      const todayPoints = allPoints.filter((p) => p.time >= startOfToday);
+      if (!latestRealtimeDateKey) return [];
+      const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
+      const sessionEnd = new Date(sessionStart);
+      sessionEnd.setDate(sessionEnd.getDate() + 1);
+      const todayPoints = allPoints.filter(
+        (p) =>
+          p.time >= sessionStart &&
+          p.time < sessionEnd &&
+          (!latestStockRealtimeTime || p.time <= latestStockRealtimeTime)
+      );
       // Sort
       return todayPoints.sort((a, b) => a.time.getTime() - b.time.getTime());
     }
@@ -449,6 +506,9 @@ const InsightsChart = ({
     timeframe,
     effectiveMeta,
     realtimeBySymbol,
+    hasTodayRealtimeRows,
+    latestRealtimeDateKey,
+    latestStockRealtimeTime,
     historicalData,
     startDate,
     afterMarketData, // Added afterMarketData to dependencies
@@ -471,13 +531,17 @@ const InsightsChart = ({
   /* ===================== AXES ===================== */
   const timeRange = useMemo(() => {
     if (chartPoints.length === 0) return null;
-    const times = chartPoints.map((p) => p.time.getTime());
+    const stockTimedPoints =
+      timeframe === 'today'
+        ? chartPoints.filter((p) => typeof p.stock === 'number')
+        : chartPoints;
+    const times = stockTimedPoints.map((p) => p.time.getTime());
+    if (times.length === 0) return null;
     let min = Math.min(...times);
     const max = Math.max(...times);
 
-    if (timeframe === 'today') {
-      const today = new Date();
-      const marketOpen = new Date(today);
+    if (timeframe === 'today' && latestRealtimeDateKey) {
+      const marketOpen = new Date(`${latestRealtimeDateKey}T00:00:00`);
       marketOpen.setHours(8, 30, 0, 0);
       min = marketOpen.getTime();
     }
@@ -486,7 +550,7 @@ const InsightsChart = ({
       min,
       max,
     };
-  }, [chartPoints, timeframe]);
+  }, [chartPoints, timeframe, latestRealtimeDateKey]);
 
   const stockPriceValues = chartPoints
     .map((point) => point.stock)
@@ -960,6 +1024,7 @@ const InsightsChart = ({
         onPeerChange={setShowPeer}
         timeframe={timeframe}
         onTimeframeChange={onTimeframeChange}
+        isTodayAvailable={realtimeLoading || Boolean(latestRealtimeDateKey)}
         rsiValue={latestRSI}
       />
       <Box sx={styles.chartContainer}>

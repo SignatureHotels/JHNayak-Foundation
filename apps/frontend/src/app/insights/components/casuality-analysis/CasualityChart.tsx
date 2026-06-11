@@ -17,7 +17,9 @@ import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 import {
   buildNextMinutePricePointTime,
   buildTodayBaselinePoint,
+  getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
+  hasRealtimeRowsForDate,
   mergeLatestRealtimePoint,
 } from '../../utils/chart-price-helpers';
 import type { StockChartMetadata } from '../../../../api/insights/insights';
@@ -154,19 +156,36 @@ const CasualityChart = ({
 
     if (isToday) {
       if (!effectiveMeta || !realtimeBySymbol) return [];
+      const latestRealtimeDateKey = getLatestRealtimeDateKey(
+        realtimeBySymbol,
+        effectiveMeta.stock_ticker
+      );
+      if (!latestRealtimeDateKey) return [];
+
       // transformRealtimeToChart returns PriceChartPoint[]
       // We map it to { time, price } to match existing local structure
+      const filteredRealtimeBySymbol = Object.fromEntries(
+        Object.entries(realtimeBySymbol).map(([symbol, records]) => [
+          symbol,
+          Array.isArray(records)
+            ? records.filter((record) =>
+              String(record.date || '').startsWith(latestRealtimeDateKey)
+            )
+            : records,
+        ])
+      ) as typeof realtimeBySymbol;
+
       const realPoints = transformRealtimeToChart(
-        realtimeBySymbol,
+        filteredRealtimeBySymbol,
         effectiveMeta,
         0
       ); // 0 = no limit
 
-      const startOfToday = startOfDay(new Date());
-      const marketOpen = new Date(startOfToday);
+      const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
+      const marketOpen = new Date(sessionStart);
       marketOpen.setHours(8, 30, 0, 0);
       const filteredRealPoints = realPoints.filter(
-        (p) => p.time >= startOfToday
+        (p) => format(p.time, 'yyyy-MM-dd') === latestRealtimeDateKey
       );
 
       const baselinePrice = dbPriceHistory
@@ -175,7 +194,7 @@ const CasualityChart = ({
           const rawPrice = row.price_local_curr ?? row.closing_price_local_curr;
           if (!rawDate || rawPrice == null) return null;
           const date = new Date(rawDate);
-          if (Number.isNaN(date.getTime()) || date >= startOfToday) return null;
+          if (Number.isNaN(date.getTime()) || date >= sessionStart) return null;
           const price =
             typeof rawPrice === 'number'
               ? rawPrice
@@ -202,16 +221,15 @@ const CasualityChart = ({
         }))
         .sort((a, b) => a.time.getTime() - b.time.getTime());
 
-      const todayClosePoint = (() => {
-        const todayKey = format(startOfToday, 'yyyy-MM-dd');
+      const todayClosePoint = hasResolvedLiveIntraday ? undefined : (() => {
         const closeTime = buildNextMinutePricePointTime(
           livePoints[livePoints.length - 1]?.time,
-          startOfToday
+          sessionStart
         );
 
         const todayEod = effectiveMeta.stock_ticker
           ? (historicalEod[effectiveMeta.stock_ticker] ?? []).find(
-            (row) => row.date === todayKey && row.close != null
+            (row) => row.date === latestRealtimeDateKey && row.close != null
           )
           : undefined;
 
@@ -237,7 +255,9 @@ const CasualityChart = ({
         })()
         : [...baselinePoints, ...livePoints];
 
-      return applyResolvedTailPrice(pointsWithEodClose);
+      return hasResolvedLiveIntraday
+        ? pointsWithEodClose
+        : applyResolvedTailPrice(pointsWithEodClose);
     }
 
     const startObj = new Date(startDateIso);
@@ -298,7 +318,13 @@ const CasualityChart = ({
       }
     }
 
-    return applyResolvedTailPrice(historicalPoints);
+    const shouldApplyResolvedHistoricalTail =
+      hasResolvedLiveIntraday ||
+      hasRealtimeRowsForDate(realtimeBySymbol, effectiveMeta?.stock_ticker);
+
+    return shouldApplyResolvedHistoricalTail
+      ? applyResolvedTailPrice(historicalPoints)
+      : historicalPoints;
   }, [
     dbPriceHistory,
     historicalEod,
@@ -311,7 +337,11 @@ const CasualityChart = ({
   ]);
 
   const eventMarkers = useMemo(() => {
-    const eventWindowStart = isToday ? startOfDay(new Date()) : new Date(startDateIso);
+    const eventWindowStart = isToday && pricePoints[0]?.time
+      ? startOfDay(pricePoints[0].time)
+      : isToday
+        ? startOfDay(new Date())
+        : new Date(startDateIso);
     const startTs = eventWindowStart.getTime();
 
     // 1. Filter and sort raw events
@@ -361,7 +391,7 @@ const CasualityChart = ({
     });
 
     return grouped;
-  }, [events, startDateIso]);
+  }, [events, startDateIso, isToday, pricePoints]);
 
   const onChartClick = (params: any) => {
     if (params.componentType === 'series' && params.seriesName === 'Events') {
@@ -385,6 +415,14 @@ const CasualityChart = ({
     const priceDecimals = getPriceDecimalsForRange(minPrice, maxPrice);
     const priceAxisScale = getPriceAxisScale(minPrice, maxPrice, 8);
     const startTime = new Date(startDateIso).getTime();
+    const sessionStartTime = (() => {
+      if (!isToday) return startTime;
+      const firstPointTime = pricePoints[0]?.time;
+      if (!firstPointTime) return startTime;
+      const sessionStart = startOfDay(firstPointTime);
+      sessionStart.setHours(8, 30, 0, 0);
+      return sessionStart.getTime();
+    })();
 
     return {
       backgroundColor: 'transparent',
@@ -477,7 +515,7 @@ const CasualityChart = ({
       xAxis: {
         type: 'time',
         boundaryGap: ['0%', '0%'],
-        min: isToday ? new Date().setHours(8, 30, 0, 0) : startTime,
+        min: sessionStartTime,
         axisLabel: {
           color: ChartConfig.CASUALITY_CHART.AXIS_LABEL_COLOR,
           formatter: (value: number) => {

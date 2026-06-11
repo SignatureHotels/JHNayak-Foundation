@@ -20,7 +20,9 @@ import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistori
 import {
   buildNextMinutePricePointTime,
   buildTodayBaselinePoint,
+  getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
+  hasRealtimeRowsForDate,
   mergeLatestRealtimePoint,
 } from '../../utils/chart-price-helpers';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
@@ -302,19 +304,35 @@ const VolatilityOverviewChart = ({
 
     if (isToday) {
       if (!realtimeBySymbol || !effectiveMeta?.stock_ticker) return [];
-      // Transform realtime
-      const realPoints = transformRealtimeToChart(
+      const latestRealtimeDateKey = getLatestRealtimeDateKey(
         realtimeBySymbol,
+        effectiveMeta.stock_ticker
+      );
+      if (!latestRealtimeDateKey) return [];
+
+      // Transform realtime
+      const filteredRealtimeBySymbol = Object.fromEntries(
+        Object.entries(realtimeBySymbol).map(([symbol, records]) => [
+          symbol,
+          Array.isArray(records)
+            ? records.filter((record) =>
+              String(record.date || '').startsWith(latestRealtimeDateKey)
+            )
+            : records,
+        ])
+      ) as typeof realtimeBySymbol;
+
+      const realPoints = transformRealtimeToChart(
+        filteredRealtimeBySymbol,
         effectiveMeta,
         0
       );
 
-      // Filter for strictly today to avoid showing yesterday's data
-      const startOfToday = startOfDay(new Date());
-      const marketOpen = new Date(startOfToday);
+      const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
+      const marketOpen = new Date(sessionStart);
       marketOpen.setHours(8, 30, 0, 0);
       const filteredRealPoints = realPoints.filter(
-        (p) => p.time >= startOfToday
+        (p) => format(p.time, 'yyyy-MM-dd') === latestRealtimeDateKey
       );
 
       const todayBaselinePoint = (() => {
@@ -326,7 +344,7 @@ const VolatilityOverviewChart = ({
             const rawPrice = row.price_local_curr ?? row.closing_price_local_curr;
             if (!rawDate || rawPrice == null) return null;
             const date = new Date(rawDate);
-            if (Number.isNaN(date.getTime()) || date >= startOfToday) return null;
+            if (Number.isNaN(date.getTime()) || date >= sessionStart) return null;
             const price =
               typeof rawPrice === 'number'
                 ? rawPrice
@@ -344,20 +362,19 @@ const VolatilityOverviewChart = ({
           : undefined;
       })();
 
-      const todayClosePoint = (() => {
-        const todayKey = format(startOfToday, 'yyyy-MM-dd');
+      const todayClosePoint = hasResolvedLiveIntraday ? undefined : (() => {
         const latestIntradayTime = filteredRealPoints
           .filter((point) => typeof point.stock === 'number')
           .sort((a, b) => a.time.getTime() - b.time.getTime())
           .pop()?.time;
         const closeTime = buildNextMinutePricePointTime(
           latestIntradayTime,
-          startOfToday
+          sessionStart
         );
 
         const todayEod = effectiveMeta.stock_ticker
           ? (historicalEod[effectiveMeta.stock_ticker] ?? []).find(
-            (row) => row.date === todayKey && row.close != null
+            (row) => row.date === latestRealtimeDateKey && row.close != null
           )
           : undefined;
 
@@ -421,7 +438,9 @@ const VolatilityOverviewChart = ({
         })
         .sort((a, b) => a.time.getTime() - b.time.getTime());
 
-      return applyResolvedTailPrice(todayPoints);
+      return hasResolvedLiveIntraday
+        ? todayPoints
+        : applyResolvedTailPrice(todayPoints);
     }
 
     const periods = activePeriod ? [activePeriod] : [];
@@ -464,7 +483,13 @@ const VolatilityOverviewChart = ({
       }
     }
 
-    return applyResolvedTailPrice(historicalPoints);
+    const shouldApplyResolvedHistoricalTail =
+      hasResolvedLiveIntraday ||
+      hasRealtimeRowsForDate(realtimeBySymbol, effectiveMeta?.stock_ticker);
+
+    return shouldApplyResolvedHistoricalTail
+      ? applyResolvedTailPrice(historicalPoints)
+      : historicalPoints;
   }, [
     priceHistory,
     instrumentVolForChart,
@@ -518,6 +543,15 @@ const VolatilityOverviewChart = ({
   // Build ECharts options
   // Build ECharts options
   const chartOptions = useMemo(() => {
+    const sessionStartTime = (() => {
+      if (!isToday) return historyStartDate.getTime();
+      const firstPointTime = chartData[0]?.time;
+      if (!firstPointTime) return historyStartDate.getTime();
+      const sessionStart = startOfDay(firstPointTime);
+      sessionStart.setHours(8, 30, 0, 0);
+      return sessionStart.getTime();
+    })();
+
     // Determine color based on active period name
     let activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR; // Default
     if (activeVolKey === 'volatility60Days') {
@@ -605,9 +639,7 @@ const VolatilityOverviewChart = ({
       xAxis: {
         type: 'time', // 🔥 KEY FIX
         boundaryGap: ['0%', '0%'],
-        min: isToday
-          ? new Date().setHours(8, 30, 0, 0)
-          : historyStartDate.getTime(),
+        min: sessionStartTime,
         axisLabel: {
           color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
           hideOverlap: true,
@@ -728,6 +760,8 @@ const VolatilityOverviewChart = ({
     priceDecimals,
     priceAxisScale,
     localCurrency,
+    historyStartDate,
+    isToday,
   ]);
 
   return (

@@ -72,17 +72,17 @@ export const useResolvedStockPriceDisplay = (
 
   return {
     ...resolveStockPriceDisplay({
-    price: stocksDetails?.last_price_local_curr,
-    yfinanceClosingPrice: stocksDetails?.yfinance_closing_price,
-    dayPriceChangePct: stocksDetails?.day_price_change_pct,
-    yfinanceChangePct: stocksDetails?.yfinance_close_price_change_pct,
-    dayPriceChange: stocksDetails?.day_price_change_local_curr,
-    yfinancePriceChange: stocksDetails?.yfinance_close_price_change,
-    livePrice: calculatedPrice,
-    liveChangePct: calculatedChangePct,
-    liveChangeValue: calculatedChangeValue,
-    afterMarketPrice: mostRecentAfterMarket?.off_market_price,
-    hasLiveIntraday,
+      price: stocksDetails?.last_price_local_curr,
+      yfinanceClosingPrice: stocksDetails?.yfinance_closing_price,
+      dayPriceChangePct: stocksDetails?.day_price_change_pct,
+      yfinanceChangePct: stocksDetails?.yfinance_close_price_change_pct,
+      dayPriceChange: stocksDetails?.day_price_change_local_curr,
+      yfinancePriceChange: stocksDetails?.yfinance_close_price_change,
+      livePrice: calculatedPrice,
+      liveChangePct: calculatedChangePct,
+      liveChangeValue: calculatedChangeValue,
+      afterMarketPrice: mostRecentAfterMarket?.off_market_price,
+      hasLiveIntraday,
     }),
     hasLiveIntraday,
   };

@@ -8,6 +8,35 @@ export type AfterMarketDataRecord = {
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
+export const getLocalDateKey = (date: Date = new Date()) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+export const hasRealtimeRowsForDate = (
+  realtimeBySymbol: Record<string, RealTimePriceRecord[]> | undefined,
+  symbol: string | undefined,
+  dateKey = getLocalDateKey()
+) => {
+  if (!symbol) return false;
+  const records = realtimeBySymbol?.[symbol];
+  if (!Array.isArray(records) || records.length === 0) return false;
+  return records.some((record) => String(record.date || '').startsWith(dateKey));
+};
+
+export const getLatestRealtimeDateKey = (
+  realtimeBySymbol: Record<string, RealTimePriceRecord[]> | undefined,
+  symbol: string | undefined
+) => {
+  if (!symbol) return undefined;
+  const records = realtimeBySymbol?.[symbol];
+  if (!Array.isArray(records) || records.length === 0) return undefined;
+
+  return records
+    .map((record) => String(record.date || '').slice(0, 10))
+    .filter(Boolean)
+    .sort()
+    .pop();
+};
+
 const buildDateKey = (value: Date | string) => {
   const date = typeof value === 'string' ? new Date(value.replace(' ', 'T')) : value;
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(
