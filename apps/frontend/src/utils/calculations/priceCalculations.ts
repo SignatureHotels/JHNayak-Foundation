@@ -18,6 +18,102 @@ const toPositivePriceCalculationNumber = (
     : undefined;
 };
 
+const DEFAULT_LIVE_INTRADAY_MAX_AGE_MS = 45 * 60 * 1000;
+type ParsedIntradayTimestamp = {
+  dateKey: string;
+  minutesFromMidnight: number;
+  epochMs: number;
+};
+
+const parseIntradayTimestamp = (
+  value: unknown
+): ParsedIntradayTimestamp | null => {
+  const raw = String(value ?? '').trim();
+  const match = raw.match(
+    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::\d{2})?/
+  );
+
+  if (match) {
+    const hour = Number(match[2]);
+    const minute = Number(match[3]);
+    if (Number.isFinite(hour) && Number.isFinite(minute)) {
+      return {
+        dateKey: match[1],
+        minutesFromMidnight: hour * 60 + minute,
+        epochMs: new Date(raw.replace(' ', 'T')).getTime(),
+      };
+    }
+  }
+
+  const parsed = new Date(raw.replace(' ', 'T'));
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  return {
+    dateKey: raw.slice(0, 10),
+    minutesFromMidnight: parsed.getHours() * 60 + parsed.getMinutes(),
+    epochMs: parsed.getTime(),
+  };
+};
+
+export const hasFreshIntradayPrice = (
+  intradayData: any[] | undefined,
+  _eodData?: any[],
+  maxAgeMs = DEFAULT_LIVE_INTRADAY_MAX_AGE_MS
+) => {
+  if (!intradayData || intradayData.length === 0) return false;
+
+  const parsedRows = intradayData
+    .map((row) => ({
+      row,
+      parsed: parseIntradayTimestamp(row?.date),
+    }))
+    .filter(
+      (item): item is { row: any; parsed: ParsedIntradayTimestamp } =>
+        item.parsed !== null
+    )
+    .sort((a, b) => {
+      const dateCompare = a.parsed.dateKey.localeCompare(b.parsed.dateKey);
+      if (dateCompare !== 0) return dateCompare;
+      return a.parsed.minutesFromMidnight - b.parsed.minutesFromMidnight;
+    });
+
+  const latest = parsedRows[parsedRows.length - 1];
+  if (!latest) return false;
+
+  const latestDateKey = latest.parsed.dateKey;
+  const latestMinute = latest.parsed.minutesFromMidnight;
+
+  const priorDayCloseMinutes = Array.from(
+    parsedRows.reduce((acc, item) => {
+      if (item.parsed.dateKey === latestDateKey) return acc;
+      const previous = acc.get(item.parsed.dateKey);
+      acc.set(
+        item.parsed.dateKey,
+        previous === undefined
+          ? item.parsed.minutesFromMidnight
+          : Math.max(previous, item.parsed.minutesFromMidnight)
+      );
+      return acc;
+    }, new Map<string, number>())
+      .values()
+  ).sort((a, b) => a - b);
+
+  const inferredCloseMinute =
+    priorDayCloseMinutes.length > 0
+      ? priorDayCloseMinutes[Math.floor(priorDayCloseMinutes.length / 2)]
+      : undefined;
+
+  if (inferredCloseMinute !== undefined) {
+    return latestMinute < inferredCloseMinute;
+  }
+
+  // FMP intraday timestamps are exchange-local strings without a timezone.
+  // Parsing them in the browser timezone can put active markets east of the
+  // user (for example Hong Kong from India) slightly in the "future". This is
+  // only a fallback when the endpoint has no prior day to infer a close minute.
+  return latest.parsed.epochMs >= Date.now() - maxAgeMs;
+};
+
 export const getPriceDisplayDecimals = (
   price: number | string | null | undefined
 ) => {
