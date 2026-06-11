@@ -4,7 +4,7 @@ import { PortfolioStocksUpcomingEarnings } from '@ef-workspace/shared-utility';
 import {
   formatShortDate,
   formatCurrency,
-  formatCurrencyTrillion,
+  formatCurrencyCompact,
 } from '../../../../utils';
 import { useUpcomingEarningCardStyles } from './UpcomingEarnings.styles';
 import { useNavigate } from 'react-router';
@@ -36,7 +36,7 @@ const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
               {upcomingEarning.canonical_ticker || upcomingEarning.ticker || ''}
             </Typography>
             <Chip
-              label={formatCurrencyTrillion(marketCapUsd, 2)}
+              label={formatCurrencyCompact(marketCapUsd, 2, false, true, 'USD')}
               variant="outlined"
               color="greyChip"
               size="small"
