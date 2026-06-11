@@ -91,7 +91,10 @@ const StockInsightsRightCard = ({
 
   const hasLiveIntraday =
     calcStatus === 'ok' &&
-    hasFreshIntradayPrice(realtimeBySymbol?.[stockSymbol || '']);
+    hasFreshIntradayPrice(
+      realtimeBySymbol?.[stockSymbol || ''],
+      historicalData[stockSymbol || '']
+    );
 
   const {
     displayPrice,

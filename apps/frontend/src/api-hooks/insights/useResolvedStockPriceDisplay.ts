@@ -68,7 +68,10 @@ export const useResolvedStockPriceDisplay = (
 
   const hasLiveIntraday =
     calcStatus === 'ok' &&
-    hasFreshIntradayPrice(realtimeBySymbol?.[stockSymbol || '']);
+    hasFreshIntradayPrice(
+      realtimeBySymbol?.[stockSymbol || ''],
+      historicalData[stockSymbol || '']
+    );
 
   return {
     ...resolveStockPriceDisplay({

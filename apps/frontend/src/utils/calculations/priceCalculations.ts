@@ -57,6 +57,7 @@ const parseIntradayTimestamp = (
 
 export const hasFreshIntradayPrice = (
   intradayData: any[] | undefined,
+  _eodData?: any[],
   maxAgeMs = DEFAULT_LIVE_INTRADAY_MAX_AGE_MS
 ) => {
   if (!intradayData || intradayData.length === 0) return false;
@@ -98,7 +99,9 @@ export const hasFreshIntradayPrice = (
   ).sort((a, b) => a - b);
 
   const inferredCloseMinute =
-    priorDayCloseMinutes[priorDayCloseMinutes.length - 1];
+    priorDayCloseMinutes.length > 0
+      ? priorDayCloseMinutes[Math.floor(priorDayCloseMinutes.length / 2)]
+      : undefined;
 
   if (inferredCloseMinute !== undefined) {
     return latestMinute < inferredCloseMinute;

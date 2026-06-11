@@ -110,7 +110,10 @@ const StockInsightsLeftCard = ({
 
   const hasLiveIntraday =
     calcStatus === 'ok' &&
-    hasFreshIntradayPrice(realtimeBySymbol?.[stockSymbol || '']);
+    hasFreshIntradayPrice(
+      realtimeBySymbol?.[stockSymbol || ''],
+      eodBySymbol[stockSymbol || '']
+    );
   const {
     displayPrice,
     displayChangePct,
