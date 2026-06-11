@@ -21,6 +21,7 @@ import {
   formatCurrency,
   calculateIntradayChange,
   getPriceDisplayDecimals,
+  hasFreshIntradayPrice,
   resolveDayChangePctWithYfinanceFallback,
   resolvePriceWithYfinanceFallback,
 } from '../../../../utils';
@@ -803,7 +804,12 @@ const StocksGrid = ({
         intraday,
         eodBySymbol[sym]
       );
-      if (pollIntraday && status === 'ok') {
+      const hasLiveIntraday =
+        pollIntraday &&
+        status === 'ok' &&
+        hasFreshIntradayPrice(intraday, eodBySymbol[sym]);
+
+      if (hasLiveIntraday) {
         out[sym] = percentChange;
       }
     }
@@ -819,11 +825,16 @@ const StocksGrid = ({
         | Array<{ date?: string; close?: number | string }>
         | undefined;
       if (!intraday || intraday.length === 0) continue;
+      if (!pollIntraday || !hasFreshIntradayPrice(intraday, eodBySymbol[sym])) {
+        continue;
+      }
 
       let bestTime = -Infinity;
       let bestClose: number | undefined;
       for (const bar of intraday) {
-        const t = bar?.date ? new Date(bar.date).getTime() : NaN;
+        const t = bar?.date
+          ? new Date(bar.date.replace(' ', 'T')).getTime()
+          : NaN;
         const closeRaw = bar?.close;
         const close =
           typeof closeRaw === 'string' ? Number(closeRaw) : closeRaw;
@@ -840,7 +851,7 @@ const StocksGrid = ({
     }
 
     return out;
-  }, [fmpSymbols, realtimeBySymbol]);
+  }, [fmpSymbols, realtimeBySymbol, eodBySymbol, pollIntraday]);
 
   const availableSectors = useMemo(() => {
     if (propData) return extractSectorsFromRows(baseStocksData);
