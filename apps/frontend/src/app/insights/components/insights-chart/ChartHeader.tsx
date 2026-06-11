@@ -20,6 +20,7 @@ interface ChartHeaderProps {
   timeframe: Timeframe;
   onTimeframeChange: (value: Timeframe) => void;
   rsiValue?: number;
+  isTodayAvailable?: boolean;
 }
 
 const ChartHeader: React.FC<ChartHeaderProps> = ({
@@ -38,6 +39,7 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
   timeframe,
   onTimeframeChange,
   rsiValue,
+  isTodayAvailable = true,
 }) => {
   const styles = useChartHeaderStyles();
 
@@ -59,7 +61,9 @@ const ChartHeader: React.FC<ChartHeaderProps> = ({
         onChange={(e) => onTimeframeChange(e.target.value as Timeframe)}
         sx={styles.timeframeSelect}
       >
-        <MenuItem value="today">1 Day</MenuItem>
+        <MenuItem value="today" disabled={!isTodayAvailable}>
+          1 Day
+        </MenuItem>
         <MenuItem value="1w">1 Week</MenuItem>
         <MenuItem value="1m">1 Month</MenuItem>
         <MenuItem value="2m">2 Months</MenuItem>
