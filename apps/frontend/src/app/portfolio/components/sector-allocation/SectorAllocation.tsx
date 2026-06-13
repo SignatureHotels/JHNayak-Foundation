@@ -2,6 +2,7 @@ import { SectionHeader, LoadingFallbackComponents } from '../../../../components
 import { CardLayout } from '../../../../components/card-layout';
 import { SectorAllocationChart } from './';
 import { usePortfolioSectorWiseAllocation } from '../../../../api-hooks/portfolio/usePortfolioSectorWiseAllocation';
+import { useUserSectorWiseAllocation } from '../../../../api-hooks/portfolio/useUserPortfolioData';
 import { Box, Typography } from '@mui/material';
 
 interface SectorAllocationProps {
@@ -19,13 +20,31 @@ const SectorAllocation = ({
   userId,
 }: SectorAllocationProps) => {
   const {
-    data: sectorAllocationData,
-    isLoading,
-    error,
-    ref,
+    data: portfolioSectorAllocationData,
+    isLoading: isPortfolioLoading,
+    error: portfolioError,
+    ref: portfolioRef,
   } = usePortfolioSectorWiseAllocation(portfolioId, true, {
     userId,
+    enabled: viewMode === 'portfolio' && !!portfolioId,
   });
+  const {
+    data: marketSectorAllocationData,
+    isLoading: isMarketLoading,
+    error: marketError,
+    ref: marketRef,
+  } = useUserSectorWiseAllocation(activeCountry, true, {
+    enabled: viewMode === 'market',
+  });
+
+  const sectorAllocationData =
+    viewMode === 'market'
+      ? marketSectorAllocationData
+      : portfolioSectorAllocationData;
+  const isLoading =
+    viewMode === 'market' ? isMarketLoading : isPortfolioLoading;
+  const error = viewMode === 'market' ? marketError : portfolioError;
+  const ref = viewMode === 'market' ? marketRef : portfolioRef;
 
   if (isLoading) {
     return (

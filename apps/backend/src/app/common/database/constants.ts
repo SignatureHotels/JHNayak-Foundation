@@ -9,6 +9,7 @@ export const TABLE_NAMES = {
     STOCKS: `${SCHEMA_NAMES.INGEST_DB}.stocks`,
     PORTFOLIO: `${SCHEMA_NAMES.INGEST_DB}.portfolio`,
     PORTFOLIO_STOCKS: `${SCHEMA_NAMES.INGEST_DB}.portfolio_stocks`,
+    STOCKS_PRICE_DATA: `${SCHEMA_NAMES.INGEST_DB}.stocks_price_data`,
     STOCK_COPILOT_CHAT_HISTORY: `${SCHEMA_NAMES.INGEST_DB}.stock_copilot_chat_history`,
     PORTFOLIO_COPILOT_CHAT_HISTORY: `${SCHEMA_NAMES.INGEST_DB}.portfolio_copilot_chat_history`,
     CHATROOM_AI_CHAT_INTERACTIONS: `${SCHEMA_NAMES.INGEST_DB}.chatroom_ai_chat_interactions`,

@@ -25,13 +25,28 @@ const PortfolioValue = ({
   const [showDrawdown] = useState(false);
 
   const {
-    data: apiData,
-    isLoading,
-    error,
-    ref,
+    data: portfolioApiData,
+    isLoading: isPortfolioLoading,
+    error: portfolioError,
+    ref: portfolioRef,
   } = usePortfolioBenchmarkDrawdownValueTrend(portfolioId, 90, true, {
     userId,
+    enabled: viewMode === 'portfolio' && !!portfolioId,
   });
+  const {
+    data: marketApiData,
+    isLoading: isMarketLoading,
+    error: marketError,
+    ref: marketRef,
+  } = useUserBenchmarkDrawdownValueTrend(activeCountry, 90, true, {
+    enabled: viewMode === 'market',
+  });
+
+  const apiData = viewMode === 'market' ? marketApiData : portfolioApiData;
+  const isLoading =
+    viewMode === 'market' ? isMarketLoading : isPortfolioLoading;
+  const error = viewMode === 'market' ? marketError : portfolioError;
+  const ref = viewMode === 'market' ? marketRef : portfolioRef;
 
   if (isLoading) {
     return (

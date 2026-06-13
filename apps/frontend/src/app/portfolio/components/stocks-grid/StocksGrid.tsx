@@ -474,8 +474,12 @@ const StocksGrid = ({
     string[]
   >([]);
 
-  /** Server / AG Grid block size for infinite scroll (larger ⇒ fewer HTTP calls while scrolling). */
-  const INFINITE_BLOCK_SIZE = 50;
+  /** Server / AG Grid block size for infinite scroll; roughly one visible page plus buffer. */
+  const INFINITE_BLOCK_SIZE = 20;
+  /** Keep slow portfolio DB calls from piling up while the user scrolls. */
+  const INFINITE_MAX_CONCURRENT_REQUESTS = 1;
+  /** Coalesce small scroll movements into a single next-block fetch. */
+  const INFINITE_BLOCK_LOAD_DEBOUNCE_MS = 150;
   /** In infinite mode: hide placeholder rows until the first block is applied to the grid. */
   const [isAwaitingFirstRows, setIsAwaitingFirstRows] = useState(
     () => !propData
@@ -1341,7 +1345,8 @@ const StocksGrid = ({
           rowModelType={propData ? 'clientSide' : 'infinite'}
           pagination={false}
           cacheBlockSize={INFINITE_BLOCK_SIZE}
-          maxConcurrentDatasourceRequests={3}
+          maxConcurrentDatasourceRequests={INFINITE_MAX_CONCURRENT_REQUESTS}
+          blockLoadDebounceMillis={INFINITE_BLOCK_LOAD_DEBOUNCE_MS}
           rowData={propData ? stocksData : undefined}
           datasource={propData ? undefined : gridInfiniteDatasource}
           columnDefs={columnDefs}
