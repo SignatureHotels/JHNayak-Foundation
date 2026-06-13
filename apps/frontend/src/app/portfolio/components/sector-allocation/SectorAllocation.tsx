@@ -13,9 +13,7 @@ interface SectorAllocationProps {
 }
 
 const SectorAllocation = ({
-  viewMode = 'market',
   portfolioId = 0,
-  activeCountry,
   userId,
 }: SectorAllocationProps) => {
   const {
@@ -25,6 +23,7 @@ const SectorAllocation = ({
     ref,
   } = usePortfolioSectorWiseAllocation(portfolioId, true, {
     userId,
+    enabled: !!portfolioId,
   });
 
   if (isLoading) {
