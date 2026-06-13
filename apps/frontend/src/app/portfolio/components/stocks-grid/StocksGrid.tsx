@@ -975,7 +975,7 @@ const StocksGrid = ({
           INFINITE_BLOCK_SIZE,
           offset,
           activeTab === 'watchlist' ? 'Active' : undefined,
-          false,
+          true, // include sentiment_reasons so Flag column shows keywords (e.g. "Financial & Earnings")
           activeSort.sortBy,
           activeSort.sortOrder,
           filters.sectors,
@@ -989,7 +989,7 @@ const StocksGrid = ({
           INFINITE_BLOCK_SIZE,
           offset,
           activeTab === 'watchlist' ? 'Active' : undefined,
-          false,
+          true, // include sentiment_reasons so Flag column shows keywords (e.g. "Financial & Earnings")
           activeSort.sortBy,
           activeSort.sortOrder,
           filters.sectors,
