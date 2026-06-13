@@ -1713,6 +1713,7 @@ export class PortfolioService extends BaseService {
     const displayLabels = Number.isFinite(uid)
       ? await this.resolveAssignmentDisplayLabels(uid)
       : null;
+
     const assignedMarketFilter =
       displayLabels === null
         ? sql``
@@ -1722,50 +1723,194 @@ export class PortfolioService extends BaseService {
 
     // Optional watchlist filter: only show bookmarked (Active) stocks
     const watchlistFilter = actionFilter
-      ? sql`AND LOWER(COALESCE(v.action, '')) = ${actionFilter.toLowerCase()}`
+      ? sql`AND LOWER(COALESCE(ph.action, '')) = ${actionFilter.toLowerCase()}`
       : sql``;
 
-    const viewBaseWhere = sql`
-        WHERE v.portfolio_id = ${portfolioId}
-          AND (v.action IS NULL OR LOWER(v.action) != 'delete')
-          ${assignedMarketFilter}
-          ${watchlistFilter}
-    `;
-    const sectorFilter = this.buildStocksGridSectorFilterSql(sectors);
-    const sentimentFilter = this.buildStocksGridSentimentFilterSql(sentiments);
+    const hasDetailFilters =
+      (sectors?.length ?? 0) > 0 || (sentiments?.length ?? 0) > 0;
+    const canPageHoldingsBeforeDetails =
+      !hasDetailFilters && !sortBy;
 
-    // Read `semantic.vw_portfolio_stocks_details` only (no join to `stocks` / `portfolio_stocks`; peer
-    // and portfolio fields are expected to be reflected in the view for faster grid loads).
-    // Avoid expensive COUNT(DISTINCT stock_id) for initial portfolio grid load.
-    // Fetch one extra row to infer hasNextPage.
+    const fastPathAssignmentFilter =
+      displayLabels === null
+        ? sql``
+        : displayLabels.length === 0
+        ? sql`AND FALSE`
+        : sql`AND ${this.buildAssignedMarketDisplayClause(
+            's_ps',
+            displayLabels
+          )}`;
+
+    const sectorFilter = this.buildStocksGridSectorFilterSql(sectors, 'v');
+    const sentimentFilter = this.buildStocksGridSentimentFilterSql(sentiments, 'v');
+
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
 
-    const portfolioStocksDetails = await this.queryEngine
-      .executeSql<PortfolioStocksDetails>`
-        SELECT * FROM (
-          SELECT DISTINCT ON (v.stock_id) v.*
-          FROM ${sql.raw(
-            VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
-          )} v
-          ${viewBaseWhere}
-          ORDER BY v.stock_id, v.price_date DESC NULLS LAST
-        ) t
+    const portfolioStocksDetails = await this.queryEngine.executeSql<PortfolioStocksDetails>`
+      ${
+        canPageHoldingsBeforeDetails
+          ? sql`
+      WITH scoped_portfolio_stocks AS (
+        SELECT
+          ps.stock_id,
+          ps.quantity,
+          ps.priority,
+          ps.portfolio_id,
+          ps.last_updated,
+          ps.action
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s_ps
+          ON s_ps.stock_id = ps.stock_id
+         AND s_ps.is_peer = false
+        WHERE ps.portfolio_id = ${portfolioId}
+          AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+          ${fastPathAssignmentFilter}
+      ),
+      paged_holdings AS (
+        SELECT ph.*
+        FROM scoped_portfolio_stocks ph
         WHERE 1=1
-          ${sectorFilter}
-          ${sentimentFilter}
-        ORDER BY ${this.buildStocksGridOrderBySql(sortBy, sortOrder)}
+          ${watchlistFilter}
+        ORDER BY COALESCE(ph.priority, 0) DESC, ph.last_updated DESC NULLS LAST, ph.stock_id DESC
         LIMIT ${fetchLimit} OFFSET ${Number(offset)}
-      `;
+      )
+      SELECT
+        ph.portfolio_id,
+        s.stock_id,
+        s.ticker,
+        s.canonical_ticker,
+        s.company_name,
+        s.sector,
+        s.country_name,
+        s.country_name_display,
+        ph.action,
+        ph.quantity,
+        v.local_currency,
+        v.last_price_local_curr,
+        v.last_price_usd,
+        v.off_market_price_local_curr,
+        v.off_market_price_usd,
+        ph.quantity * v.last_price_local_curr AS value_local_curr,
+        ph.quantity * v.last_price_usd AS value_usd,
+        v.day_price_change_local_curr,
+        v.day_price_change_usd,
+        v.day_price_change_pct,
+        v.yfinance_closing_price,
+        v.yfinance_close_price_change_pct,
+        v.yfinance_close_price_change,
+        v.volume,
+        v.volume_30d,
+        v.off_market_volume,
+        v.off_market_volume_30d,
+        v.sentiment_score,
+        v.sentiment_label,
+        v.flag_type,
+        v.flag_description,
+        v.price_date,
+        ph.priority,
+        ph.last_updated,
+        v.sentiment_reasons
+      FROM paged_holdings ph
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+        ON s.stock_id = ph.stock_id
+       AND s.is_peer = false
+      JOIN LATERAL (
+        SELECT v.*
+        FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} v
+        WHERE v.stock_id = ph.stock_id
+        ORDER BY v.price_date DESC NULLS LAST
+        LIMIT 1
+      ) v ON true
+      ORDER BY COALESCE(ph.priority, 0) DESC, ph.last_updated DESC NULLS LAST, ph.stock_id DESC
+      `
+          : sql`
+      WITH scoped_portfolio_stocks AS (
+        SELECT
+          ps.stock_id,
+          ps.quantity,
+          ps.priority,
+          ps.portfolio_id,
+          ps.last_updated,
+          ps.action
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s_ps
+          ON s_ps.stock_id = ps.stock_id
+         AND s_ps.is_peer = false
+        WHERE ps.portfolio_id = ${portfolioId}
+          AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+      )
+      SELECT * FROM (
+        SELECT
+          ph.portfolio_id,
+          v.stock_id,
+          v.ticker,
+          v.canonical_ticker,
+          v.company_name,
+          s.sector,
+          v.country_name,
+          v.country_name_display,
+          ph.action,
+          ph.quantity,
+          v.local_currency,
+          v.last_price_local_curr,
+          v.last_price_usd,
+          v.off_market_price_local_curr,
+          v.off_market_price_usd,
+          ph.quantity * v.last_price_local_curr AS value_local_curr,
+          ph.quantity * v.last_price_usd AS value_usd,
+          v.day_price_change_local_curr,
+          v.day_price_change_usd,
+          v.day_price_change_pct,
+          v.yfinance_closing_price,
+          v.yfinance_close_price_change_pct,
+          v.yfinance_close_price_change,
+          v.volume,
+          v.volume_30d,
+          v.off_market_volume,
+          v.off_market_volume_30d,
+          v.sentiment_score,
+          v.sentiment_label,
+          v.flag_type,
+          v.flag_description,
+          v.price_date,
+          ph.priority,
+          ph.last_updated,
+          v.sentiment_reasons
+        FROM scoped_portfolio_stocks ph
+        JOIN LATERAL (
+          SELECT v.*
+          FROM ${sql.raw(
+            VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+          )} v
+          WHERE v.stock_id = ph.stock_id
+            ${assignedMarketFilter}
+            ${sectorFilter}
+            ${sentimentFilter}
+          ORDER BY v.price_date DESC NULLS LAST
+          LIMIT 1
+        ) v ON true
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+          ON s.stock_id = v.stock_id
+         AND s.is_peer = false
+        WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
+          ${watchlistFilter}
+      ) t
+      ORDER BY ${this.buildStocksGridOrderBySql(sortBy, sortOrder)}
+      LIMIT ${fetchLimit} OFFSET ${Number(offset)}
+      `
+      }
+    `;
 
     const hasNextPage = portfolioStocksDetails.rows.length > requestedLimit;
     const pageRows = hasNextPage
       ? portfolioStocksDetails.rows.slice(0, requestedLimit)
       : portfolioStocksDetails.rows;
 
-    const enrichedRows = includeSentimentReasons
-      ? await this.attachLatestSentimentReasons(pageRows)
-      : pageRows;
+    // sentiment_reasons is now fetched inline in the main query via LEFT JOIN LATERAL
+    const enrichedRows = pageRows;
     const configuredRows =
       applyYfinancePriceDataConfigToRows(enrichedRows);
 
@@ -2049,7 +2194,8 @@ export class PortfolioService extends BaseService {
         v.flag_description,
         v.price_date,
         ph.priority,
-        ph.last_updated
+        ph.last_updated,
+        v.sentiment_reasons
       FROM paged_holdings ph
       JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
         ON s.stock_id = ph.stock_id
@@ -2123,7 +2269,8 @@ export class PortfolioService extends BaseService {
           v.flag_description,
           v.price_date,
           ph.priority,
-          ph.last_updated
+          ph.last_updated,
+          v.sentiment_reasons
         FROM scoped_portfolio_stocks ph
         JOIN LATERAL (
           SELECT v.*
@@ -2154,9 +2301,8 @@ export class PortfolioService extends BaseService {
       ? userPortfolioStocksDetails.rows.slice(0, requestedLimit)
       : userPortfolioStocksDetails.rows;
 
-    const enrichedRows = includeSentimentReasons
-      ? await this.attachLatestSentimentReasons(pageRows)
-      : pageRows;
+    // sentiment_reasons is now fetched inline in the main query via LEFT JOIN LATERAL
+    const enrichedRows = pageRows;
     const configuredRows =
       applyYfinancePriceDataConfigToRows(enrichedRows);
 

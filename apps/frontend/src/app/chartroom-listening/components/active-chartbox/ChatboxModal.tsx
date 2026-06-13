@@ -68,30 +68,38 @@ const ChatboxModal = ({
 
   // Filter messages based on search query
   const filteredMessages = useMemo(() => {
-    if (!debouncedSearchQuery.trim()) return messages;
+    let result = messages;
 
-    const lowerQuery = debouncedSearchQuery.toLowerCase();
+    if (debouncedSearchQuery.trim()) {
+      const lowerQuery = debouncedSearchQuery.toLowerCase();
 
-    return messages.filter(msg => {
-      // Check Content (Message Text)
-      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-      const rawText = msg.message_text as any;
-      if (rawText) {
-        if (typeof rawText === 'string' && rawText.toLowerCase().includes(lowerQuery)) return true;
-        if (typeof rawText === 'object') {
-          if (rawText.content && typeof rawText.content === 'string' && rawText.content.toLowerCase().includes(lowerQuery)) return true;
-          if (rawText.text_en && typeof rawText.text_en === 'string' && rawText.text_en.toLowerCase().includes(lowerQuery)) return true;
+      result = messages.filter(msg => {
+        // Check Content (Message Text)
+        /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+        const rawText = msg.message_text as any;
+        if (rawText) {
+          if (typeof rawText === 'string' && rawText.toLowerCase().includes(lowerQuery)) return true;
+          if (typeof rawText === 'object') {
+            if (rawText.content && typeof rawText.content === 'string' && rawText.content.toLowerCase().includes(lowerQuery)) return true;
+            if (rawText.text_en && typeof rawText.text_en === 'string' && rawText.text_en.toLowerCase().includes(lowerQuery)) return true;
+          }
         }
-      }
 
-      // Check Author
-      if (msg.message_author && msg.message_author.toLowerCase().includes(lowerQuery)) return true;
+        // Check Author
+        if (msg.message_author && msg.message_author.toLowerCase().includes(lowerQuery)) return true;
 
-      // Check Source Name
-      if (msg.source_name && msg.source_name.toLowerCase().includes(lowerQuery)) return true;
+        // Check Source Name
+        if (msg.source_name && msg.source_name.toLowerCase().includes(lowerQuery)) return true;
 
-      return false;
-    });
+        return false;
+      });
+    }
+
+    // Always sort descending by analyzed_at (newest first), same as the chatbox panel
+    return [...result].sort(
+      (a, b) =>
+        new Date(b.analyzed_at || '').getTime() - new Date(a.analyzed_at || '').getTime()
+    );
   }, [messages, debouncedSearchQuery]);
 
   const styles = useChatboxModalStyles();
