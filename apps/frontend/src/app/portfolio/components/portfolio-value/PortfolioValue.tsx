@@ -5,7 +5,6 @@ import { Box, Typography } from '@mui/material';
 import { usePortfolioValueStyles } from './PortfolioValue.styles';
 import { useState } from 'react';
 import { usePortfolioBenchmarkDrawdownValueTrend } from '../../../../api-hooks/portfolio/usePortfolioBenchmarkDrawdownValueTrend';
-import { useUserBenchmarkDrawdownValueTrend } from '../../../../api-hooks/portfolio/useUserPortfolioData';
 
 interface PortfolioValueProps {
   viewMode?: 'market' | 'portfolio';
@@ -25,28 +24,14 @@ const PortfolioValue = ({
   const [showDrawdown] = useState(false);
 
   const {
-    data: portfolioApiData,
-    isLoading: isPortfolioLoading,
-    error: portfolioError,
-    ref: portfolioRef,
+    data: apiData,
+    isLoading,
+    error,
+    ref,
   } = usePortfolioBenchmarkDrawdownValueTrend(portfolioId, 90, true, {
     userId,
-    enabled: viewMode === 'portfolio' && !!portfolioId,
+    enabled: !!portfolioId,
   });
-  const {
-    data: marketApiData,
-    isLoading: isMarketLoading,
-    error: marketError,
-    ref: marketRef,
-  } = useUserBenchmarkDrawdownValueTrend(activeCountry, 90, true, {
-    enabled: viewMode === 'market',
-  });
-
-  const apiData = viewMode === 'market' ? marketApiData : portfolioApiData;
-  const isLoading =
-    viewMode === 'market' ? isMarketLoading : isPortfolioLoading;
-  const error = viewMode === 'market' ? marketError : portfolioError;
-  const ref = viewMode === 'market' ? marketRef : portfolioRef;
 
   if (isLoading) {
     return (

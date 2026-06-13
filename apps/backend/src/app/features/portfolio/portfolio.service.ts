@@ -1722,7 +1722,7 @@ export class PortfolioService extends BaseService {
 
     // Optional watchlist filter: only show bookmarked (Active) stocks
     const watchlistFilter = actionFilter
-      ? sql`AND LOWER(COALESCE(ph.action, '')) = ${actionFilter.toLowerCase()}`
+      ? sql`AND LOWER(COALESCE(v.action, '')) = ${actionFilter.toLowerCase()}`
       : sql``;
 
     const viewBaseWhere = sql`
@@ -2026,76 +2026,44 @@ export class PortfolioService extends BaseService {
         s.country_name_display,
         ph.action,
         ph.quantity,
-        COALESCE((upper(md.currency_code::text))::character(3), s.currency_code) AS local_currency,
-        md.price AS last_price_local_curr,
-        CASE
-          WHEN md.currency_code IS NULL THEN NULL
-          WHEN upper(md.currency_code::text) = 'USD' THEN md.price
-          ELSE md.price * fr.exchange_rate
-        END AS last_price_usd,
-        md.off_market_price AS off_market_price_local_curr,
-        CASE
-          WHEN md.currency_code IS NULL THEN NULL
-          WHEN upper(md.currency_code::text) = 'USD' THEN md.off_market_price
-          ELSE md.off_market_price * fr.exchange_rate
-        END AS off_market_price_usd,
-        ph.quantity * md.price AS value_local_curr,
-        ph.quantity * CASE
-          WHEN md.currency_code IS NULL THEN NULL
-          WHEN upper(md.currency_code::text) = 'USD' THEN md.price
-          ELSE md.price * fr.exchange_rate
-        END AS value_usd,
-        md.day_price_change AS day_price_change_local_curr,
-        CASE
-          WHEN md.currency_code IS NULL THEN NULL
-          WHEN upper(md.currency_code::text) = 'USD' THEN md.day_price_change
-          ELSE md.day_price_change * fr.exchange_rate
-        END AS day_price_change_usd,
-        md.day_price_change_pct,
-        md.yfinance_closing_price,
-        md.yfinance_close_price_change_pct,
-        md.yfinance_close_price_change,
-        md.volume,
-        md.volume_30d,
-        md.off_market_volume,
-        md.off_market_volume_30d,
-        sl.sentiment_score,
-        sl.sentiment_label,
-        sl.sentiment_reasons,
-        COALESCE(
-          sl.sentiment_reasons->>'flag_keyword',
-          sl.sentiment_reasons->'keywords'->>0
-        ) AS flag_type,
-        NULL::text AS flag_description,
-        md.price_date,
+        v.local_currency,
+        v.last_price_local_curr,
+        v.last_price_usd,
+        v.off_market_price_local_curr,
+        v.off_market_price_usd,
+        ph.quantity * v.last_price_local_curr AS value_local_curr,
+        ph.quantity * v.last_price_usd AS value_usd,
+        v.day_price_change_local_curr,
+        v.day_price_change_usd,
+        v.day_price_change_pct,
+        v.yfinance_closing_price,
+        v.yfinance_close_price_change_pct,
+        v.yfinance_close_price_change,
+        v.volume,
+        v.volume_30d,
+        v.off_market_volume,
+        v.off_market_volume_30d,
+        v.sentiment_score,
+        v.sentiment_label,
+        v.flag_type,
+        v.flag_description,
+        v.price_date,
         ph.priority,
         ph.last_updated
       FROM paged_holdings ph
       JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
         ON s.stock_id = ph.stock_id
        AND s.is_peer = false
-      LEFT JOIN LATERAL (
-        SELECT md.*
+      JOIN LATERAL (
+        SELECT v.*
         FROM ${sql.raw(
-          TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS_PRICE_DATA
-        )} md
-        WHERE md.stock_id = ph.stock_id
-        ORDER BY md.price_date DESC
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} v
+        WHERE v.stock_id = ph.stock_id
+          ${marketFilter}
+        ORDER BY v.price_date DESC NULLS LAST
         LIMIT 1
-      ) md ON true
-      LEFT JOIN ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_FOREX_RATES
-      )} fr
-        ON upper(md.currency_code::text) = upper(fr.source_currency::text)
-       AND fr.target_currency::text = 'USD'
-      LEFT JOIN LATERAL (
-        SELECT sl.*
-        FROM ${sql.raw(
-          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_SENTIMENT_LATEST
-        )} sl
-        WHERE sl.stock_id = ph.stock_id
-        LIMIT 1
-      ) sl ON true
+      ) v ON true
       ORDER BY COALESCE(ph.priority, 0) DESC, ph.last_updated DESC NULLS LAST, ph.stock_id DESC
     `
           : this.queryEngine.executeSql<PortfolioStocksDetails>`
