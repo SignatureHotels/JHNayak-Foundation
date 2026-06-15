@@ -241,7 +241,9 @@ export const useSentimentChartOptions = ({
                         // Detailed format for tooltip: "Jan 12, 2024" or "Jan 12, 10:30 AM" depending on range
                         // Always include Month and Day as requested
                         if (timeFilter === 'today') {
-                            tooltipDate = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                            const monthDay = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                            const time = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+                            tooltipDate = `${monthDay}, ${time}`;
                         } else {
                             tooltipDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
                         }

@@ -17,17 +17,25 @@ import {
   eodRowsToPriceHistoryForVolChart,
 } from '../../utils/volatility-chart-transforms';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import {
+  buildNextMinutePricePointTime,
+  buildTodayBaselinePoint,
+  getLatestRealtimeDateKey,
+  getLatestRealtimeRecord,
+  hasRealtimeRowsForDate,
+  mergeLatestRealtimePoint,
+} from '../../utils/chart-price-helpers';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { Timeframe } from '../../utils/historical-price-transform';
 
 import { useStocksPriceVolatility } from '../../../../api-hooks/insights/useStocksPriceVolatility';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
-import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
 import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
-import { StockChartMetadata } from '../../../../api/insights/insights';
+import type { StockChartMetadata } from '../../../../api/insights/insights';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
+import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
 import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
@@ -40,6 +48,11 @@ interface VolatilityOverviewChartProps {
 }
 
 const CHART_STYLE = { width: '100%', height: '100%' };
+
+type RealtimePricePoint = {
+  time: Date;
+  stock?: number | null;
+};
 
 const VolatilityOverviewChart = ({
   stockId,
@@ -118,7 +131,11 @@ const VolatilityOverviewChart = ({
   const { data: realtimeBySymbol, isLoading: realtimeLoading } =
     useRealtimePrices(symbols, !!ticker && symbols.length > 0);
 
-  const { data: afterMarketData } = useAfterMarketData(stockId, !isToday);
+  const {
+    displayPrice: resolvedDisplayPrice,
+    hasLiveIntraday: hasResolvedLiveIntraday,
+  } =
+    useResolvedStockPriceDisplay(stockId, ticker);
 
   const latestRSI = useMemo(() => {
     if (!rsiData || rsiData.length === 0) return undefined;
@@ -180,7 +197,7 @@ const VolatilityOverviewChart = ({
   }, [globalTimeframe]);
 
   const eodDaysToFetch = useMemo((): number | undefined => {
-    if (isToday) return undefined;
+    if (isToday) return 14;
     const map: Record<Exclude<Timeframe, 'today'>, number> = {
       '1w': 10,
       '1m': 35,
@@ -200,7 +217,7 @@ const VolatilityOverviewChart = ({
   } = useHistoricalPriceEod(
     symbols,
     eodDaysToFetch,
-    !isToday && !!ticker && symbols.length > 0
+    symbols.length > 0
   );
 
   const historyStartDateIso = useMemo(
@@ -212,7 +229,7 @@ const VolatilityOverviewChart = ({
     useStocksPriceDataHistory(
       stockId,
       { startDate: historyStartDateIso },
-      !isToday && !!stockId
+      !!stockId
     );
 
   const priceHistory = useMemo(
@@ -268,20 +285,123 @@ const VolatilityOverviewChart = ({
   // Build chart points combining price history and selected instrument vol period
   // Build chart points combining price history and selected instrument vol period
   const chartData = useMemo(() => {
+    const applyResolvedTailPrice = <T extends { price?: number | null }>(
+      points: T[]
+    ) => {
+      const resolvedPrice =
+        typeof resolvedDisplayPrice === 'number'
+          ? resolvedDisplayPrice
+          : Number(resolvedDisplayPrice);
+      if (!Number.isFinite(resolvedPrice) || resolvedPrice <= 0 || points.length === 0) {
+        return points;
+      }
+
+      const lastIndex = points.length - 1;
+      return points.map((point, index) =>
+        index === lastIndex ? { ...point, price: resolvedPrice } : point
+      );
+    };
+
     if (isToday) {
       if (!realtimeBySymbol || !effectiveMeta?.stock_ticker) return [];
-      // Transform realtime
-      const realPoints = transformRealtimeToChart(
+      const latestRealtimeDateKey = getLatestRealtimeDateKey(
         realtimeBySymbol,
+        effectiveMeta.stock_ticker
+      );
+      if (!latestRealtimeDateKey) return [];
+
+      // Transform realtime
+      const filteredRealtimeBySymbol = Object.fromEntries(
+        Object.entries(realtimeBySymbol).map(([symbol, records]) => [
+          symbol,
+          Array.isArray(records)
+            ? records.filter((record) =>
+              String(record.date || '').startsWith(latestRealtimeDateKey)
+            )
+            : records,
+        ])
+      ) as typeof realtimeBySymbol;
+
+      const realPoints = transformRealtimeToChart(
+        filteredRealtimeBySymbol,
         effectiveMeta,
         0
       );
 
-      // Filter for strictly today to avoid showing yesterday's data
-      const startOfToday = startOfDay(new Date());
+      const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
+      const marketOpen = new Date(sessionStart);
+      marketOpen.setHours(8, 30, 0, 0);
       const filteredRealPoints = realPoints.filter(
-        (p) => p.time >= startOfToday
+        (p) => format(p.time, 'yyyy-MM-dd') === latestRealtimeDateKey
       );
+
+      const todayBaselinePoint = (() => {
+        if (!priceHistory || priceHistory.length === 0) return undefined;
+
+        const baseline = priceHistory
+          .map((row) => {
+            const rawDate = row.price_date || row.captured_at;
+            const rawPrice = row.price_local_curr ?? row.closing_price_local_curr;
+            if (!rawDate || rawPrice == null) return null;
+            const date = new Date(rawDate);
+            if (Number.isNaN(date.getTime()) || date >= sessionStart) return null;
+            const price =
+              typeof rawPrice === 'number'
+                ? rawPrice
+                : parseFloat(String(rawPrice));
+            if (!Number.isFinite(price)) return null;
+            return { time: date, price };
+          })
+          .filter((item): item is { time: Date; price: number } => !!item)
+          .sort((a, b) => b.time.getTime() - a.time.getTime())[0];
+
+        return baseline
+          ? buildTodayBaselinePoint<RealtimePricePoint>('stock', baseline.price, {
+            time: marketOpen,
+          })
+          : undefined;
+      })();
+
+      const todayClosePoint = hasResolvedLiveIntraday ? undefined : (() => {
+        const latestIntradayTime = filteredRealPoints
+          .filter((point) => typeof point.stock === 'number')
+          .sort((a, b) => a.time.getTime() - b.time.getTime())
+          .pop()?.time;
+        const closeTime = buildNextMinutePricePointTime(
+          latestIntradayTime,
+          sessionStart
+        );
+
+        const todayEod = effectiveMeta.stock_ticker
+          ? (historicalEod[effectiveMeta.stock_ticker] ?? []).find(
+            (row) => row.date === latestRealtimeDateKey && row.close != null
+          )
+          : undefined;
+
+        if (!todayEod || todayEod.close == null) return undefined;
+        const todayClose =
+          typeof todayEod.close === 'number'
+            ? todayEod.close
+            : parseFloat(String(todayEod.close));
+        if (!Number.isFinite(todayClose)) return undefined;
+        return buildTodayBaselinePoint<RealtimePricePoint>('stock', todayClose, {
+          time: closeTime,
+        });
+      })();
+
+      const pointsWithBaseline = todayBaselinePoint
+        ? [todayBaselinePoint, ...filteredRealPoints]
+        : filteredRealPoints;
+
+      const pointsWithEodClose = todayClosePoint
+        ? (() => {
+          const lastPoint = pointsWithBaseline[pointsWithBaseline.length - 1];
+          if (!lastPoint || todayClosePoint.time.getTime() > lastPoint.time.getTime()) {
+            return [...pointsWithBaseline, todayClosePoint];
+          }
+          return pointsWithBaseline;
+        })()
+        : pointsWithBaseline;
 
       // Find latest volatility value to project
       let latestVol: number | null = null;
@@ -302,7 +422,7 @@ const VolatilityOverviewChart = ({
         }
       }
 
-      return filteredRealPoints
+      const todayPoints = pointsWithEodClose
         .filter((p) => typeof p.stock === 'number')
         .map((p) => {
           // Return shape matching buildVolatilityChartPoints result
@@ -317,6 +437,10 @@ const VolatilityOverviewChart = ({
           return point;
         })
         .sort((a, b) => a.time.getTime() - b.time.getTime());
+
+      return hasResolvedLiveIntraday
+        ? todayPoints
+        : applyResolvedTailPrice(todayPoints);
     }
 
     const periods = activePeriod ? [activePeriod] : [];
@@ -333,112 +457,39 @@ const VolatilityOverviewChart = ({
       (p) => p.time.getTime() >= historyStartDate.getTime()
     );
 
-    // Append Realtime Point if available and newer
-    if (realtimeBySymbol && effectiveMeta?.stock_ticker) {
-      const rawRecords = realtimeBySymbol[effectiveMeta.stock_ticker];
-      if (Array.isArray(rawRecords) && rawRecords.length > 0) {
-        const latestRecord = [...rawRecords]
-          .sort(
-            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-          )
-          .pop();
-
-        if (latestRecord) {
-          const latestRealTime = new Date(latestRecord.date.replace(' ', 'T'));
-          const lastHist = historicalPoints[historicalPoints.length - 1];
-
-          if (lastHist) {
-            const isSameDay =
-              format(lastHist.time, 'yyyy-MM-dd') ===
-              format(latestRealTime, 'yyyy-MM-dd');
-
-            if (isSameDay) {
-              lastHist.time = latestRealTime;
-              lastHist.price = latestRecord.close;
-            } else if (latestRealTime.getTime() > lastHist.time.getTime()) {
-              const lastVol = (lastHist as any)[activeVolKey];
-              const newPoint: any = {
-                time: latestRealTime,
-                price: latestRecord.close,
-              };
-              if (lastVol != null) newPoint[activeVolKey] = lastVol;
-              historicalPoints.push(newPoint);
-            }
-          } else {
-            historicalPoints.push({
-              time: latestRealTime,
-              price: latestRecord.close,
-            } as any);
-          }
-        }
-      }
-    }
-
-    // Append/Update After-Market Data
-    if (
-      !isToday &&
-      Array.isArray(afterMarketData) &&
-      afterMarketData.length > 0
-    ) {
-      const sortedAfterMarket = [...afterMarketData].sort(
-        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    // Use EOD/DB as the spine, with latest 1-minute data merged at the right edge when available.
+    if (hasResolvedLiveIntraday && realtimeBySymbol && effectiveMeta?.stock_ticker) {
+      const latestRecord = getLatestRealtimeRecord(
+        realtimeBySymbol,
+        effectiveMeta.stock_ticker
       );
 
-      // Create a map of after-market data by date for efficient lookup
-      const afterMarketMap = new Map<string, (typeof sortedAfterMarket)[0]>();
-      sortedAfterMarket.forEach((am) => {
-        const dateKey = format(new Date(am.date), 'yyyy-MM-dd');
-        afterMarketMap.set(dateKey, am);
-      });
+      if (latestRecord) {
+        const lastHist = historicalPoints[historicalPoints.length - 1];
+        const extraFields = lastHist
+          ? { [activeVolKey]: (lastHist as any)[activeVolKey] }
+          : undefined;
 
-      // First pass: Update existing historical points with after-market data
-      historicalPoints.forEach((point) => {
-        const pointDateKey = format(point.time, 'yyyy-MM-dd');
-        const amData = afterMarketMap.get(pointDateKey);
+        const mergedHistoricalPoints = mergeLatestRealtimePoint(
+          historicalPoints,
+          latestRecord,
+          'price',
+          undefined,
+          extraFields
+        );
 
-        if (amData) {
-          // Update with after-market data
-          const amTime = new Date(amData.date);
-          amTime.setHours(23, 59, 59, 999); // End of day
-
-          point.time = amTime;
-          point.price = amData.off_market_price;
-          (point as any).afterMarketVolume = amData.off_market_volume;
-          (point as any).isAfterMarket = true;
-          afterMarketMap.delete(pointDateKey);
-        }
-      });
-
-      // Second pass: Append remaining
-      if (afterMarketMap.size > 0) {
-        const lastHistTime =
-          historicalPoints.length > 0
-            ? historicalPoints[historicalPoints.length - 1].time.getTime()
-            : 0;
-
-        afterMarketMap.forEach((amData, dateKey) => {
-          const amTime = new Date(amData.date);
-          amTime.setHours(23, 59, 59, 999);
-          const amTimestamp = amTime.getTime();
-
-          if (amTimestamp > lastHistTime) {
-            const lastPoint = historicalPoints[historicalPoints.length - 1];
-            const lastVol = lastPoint ? (lastPoint as any)[activeVolKey] : null;
-
-            const newPoint: any = {
-              time: amTime,
-              price: amData.off_market_price,
-              isAfterMarket: true,
-              afterMarketVolume: amData.off_market_volume,
-            };
-            if (lastVol != null) newPoint[activeVolKey] = lastVol;
-            historicalPoints.push(newPoint);
-          }
-        });
+        historicalPoints.length = 0;
+        historicalPoints.push(...mergedHistoricalPoints);
       }
     }
 
-    return historicalPoints;
+    const shouldApplyResolvedHistoricalTail =
+      hasResolvedLiveIntraday ||
+      hasRealtimeRowsForDate(realtimeBySymbol, effectiveMeta?.stock_ticker);
+
+    return shouldApplyResolvedHistoricalTail
+      ? applyResolvedTailPrice(historicalPoints)
+      : historicalPoints;
   }, [
     priceHistory,
     instrumentVolForChart,
@@ -447,9 +498,10 @@ const VolatilityOverviewChart = ({
     isToday,
     realtimeBySymbol,
     effectiveMeta,
-    afterMarketData,
     filteredStocksVol,
     activeVolKey,
+    resolvedDisplayPrice,
+    hasResolvedLiveIntraday,
   ]);
 
   // Compute axis ranges
@@ -491,6 +543,15 @@ const VolatilityOverviewChart = ({
   // Build ECharts options
   // Build ECharts options
   const chartOptions = useMemo(() => {
+    const sessionStartTime = (() => {
+      if (!isToday) return historyStartDate.getTime();
+      const firstPointTime = chartData[0]?.time;
+      if (!firstPointTime) return historyStartDate.getTime();
+      const sessionStart = startOfDay(firstPointTime);
+      sessionStart.setHours(8, 30, 0, 0);
+      return sessionStart.getTime();
+    })();
+
     // Determine color based on active period name
     let activeColor = ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR; // Default
     if (activeVolKey === 'volatility60Days') {
@@ -549,11 +610,10 @@ const VolatilityOverviewChart = ({
           const isAM = (dataPoint as any)?.isAfterMarket;
 
           const date = dateVal ? format(new Date(dateVal), dateFormat) : '';
-          const htmlHeader = `<strong>${date}${
-            isAM
+          const htmlHeader = `<strong>${date}${isAM
               ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
               : ''
-          }</strong>`;
+            }</strong>`;
 
           const lines = typed
             .map((p) => {
@@ -579,9 +639,7 @@ const VolatilityOverviewChart = ({
       xAxis: {
         type: 'time', // 🔥 KEY FIX
         boundaryGap: ['0%', '0%'],
-        min: isToday
-          ? new Date().setHours(8, 30, 0, 0)
-          : historyStartDate.getTime(),
+        min: sessionStartTime,
         axisLabel: {
           color: ChartConfig.VOLATILITY_CHART.AXIS_LABEL_COLOR,
           hideOverlap: true,
@@ -666,8 +724,8 @@ const VolatilityOverviewChart = ({
               activeVolKey === 'volatility60Days'
                 ? ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR
                 : activeVolKey === 'volatility90Days'
-                ? ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR
-                : ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR,
+                  ? ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR
+                  : ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR,
             width: 2,
           },
           areaStyle: {
@@ -702,6 +760,8 @@ const VolatilityOverviewChart = ({
     priceDecimals,
     priceAxisScale,
     localCurrency,
+    historyStartDate,
+    isToday,
   ]);
 
   return (

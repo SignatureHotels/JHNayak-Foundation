@@ -4,7 +4,7 @@ import { PortfolioStocksUpcomingEarnings } from '@ef-workspace/shared-utility';
 import {
   formatShortDate,
   formatCurrency,
-  formatCurrencyTrillion,
+  formatCurrencyCompact,
 } from '../../../../utils';
 import { useUpcomingEarningCardStyles } from './UpcomingEarnings.styles';
 import { useNavigate } from 'react-router';
@@ -17,7 +17,8 @@ const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
   const styles = useUpcomingEarningCardStyles();
   const navigate = useNavigate();
   const earningsDate = upcomingEarning.earnings_date || '';
-  const estimatedEps = upcomingEarning.estimated_eps_usd || 0;
+  const marketCapUsd = upcomingEarning.market_cap_usd || 0;
+  const estimatedEpsUsd = upcomingEarning.estimated_eps_usd || 0;
 
   const handleClick = () => {
     const ticker = upcomingEarning.canonical_ticker || upcomingEarning.ticker;
@@ -35,7 +36,7 @@ const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
               {upcomingEarning.canonical_ticker || upcomingEarning.ticker || ''}
             </Typography>
             <Chip
-              label={formatCurrencyTrillion(estimatedEps, 2)}
+              label={formatCurrencyCompact(marketCapUsd, 2, false, true, 'USD')}
               variant="outlined"
               color="greyChip"
               size="small"
@@ -54,7 +55,7 @@ const UpcomingEarningCard = ({ upcomingEarning }: UpcomingEarningCardProps) => {
               Est:
             </Typography>
             <Typography variant="body2" color="whiteText">
-              {formatCurrency(estimatedEps, 2)}
+              {formatCurrency(estimatedEpsUsd, 2)}
             </Typography>
           </Box>
         </Box>

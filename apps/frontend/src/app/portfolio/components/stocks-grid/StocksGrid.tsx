@@ -21,6 +21,7 @@ import {
   formatCurrency,
   calculateIntradayChange,
   getPriceDisplayDecimals,
+  hasFreshIntradayPrice,
   resolveDayChangePctWithYfinanceFallback,
   resolvePriceWithYfinanceFallback,
 } from '../../../../utils';
@@ -473,8 +474,12 @@ const StocksGrid = ({
     string[]
   >([]);
 
-  /** Server / AG Grid block size for infinite scroll (larger ⇒ fewer HTTP calls while scrolling). */
+  /** Server / AG Grid block size for infinite scroll; roughly one visible page plus buffer. */
   const INFINITE_BLOCK_SIZE = 50;
+  /** Keep slow portfolio DB calls from piling up while the user scrolls. */
+  const INFINITE_MAX_CONCURRENT_REQUESTS = 1;
+  /** Coalesce small scroll movements into a single next-block fetch. */
+  const INFINITE_BLOCK_LOAD_DEBOUNCE_MS = 150;
   /** In infinite mode: hide placeholder rows until the first block is applied to the grid. */
   const [isAwaitingFirstRows, setIsAwaitingFirstRows] = useState(
     () => !propData
@@ -803,7 +808,12 @@ const StocksGrid = ({
         intraday,
         eodBySymbol[sym]
       );
-      if (pollIntraday && status === 'ok') {
+      const hasLiveIntraday =
+        pollIntraday &&
+        status === 'ok' &&
+        hasFreshIntradayPrice(intraday, eodBySymbol[sym]);
+
+      if (hasLiveIntraday) {
         out[sym] = percentChange;
       }
     }
@@ -819,11 +829,16 @@ const StocksGrid = ({
         | Array<{ date?: string; close?: number | string }>
         | undefined;
       if (!intraday || intraday.length === 0) continue;
+      if (!pollIntraday || !hasFreshIntradayPrice(intraday, eodBySymbol[sym])) {
+        continue;
+      }
 
       let bestTime = -Infinity;
       let bestClose: number | undefined;
       for (const bar of intraday) {
-        const t = bar?.date ? new Date(bar.date).getTime() : NaN;
+        const t = bar?.date
+          ? new Date(bar.date.replace(' ', 'T')).getTime()
+          : NaN;
         const closeRaw = bar?.close;
         const close =
           typeof closeRaw === 'string' ? Number(closeRaw) : closeRaw;
@@ -840,7 +855,7 @@ const StocksGrid = ({
     }
 
     return out;
-  }, [fmpSymbols, realtimeBySymbol]);
+  }, [fmpSymbols, realtimeBySymbol, eodBySymbol, pollIntraday]);
 
   const availableSectors = useMemo(() => {
     if (propData) return extractSectorsFromRows(baseStocksData);
@@ -960,7 +975,7 @@ const StocksGrid = ({
           INFINITE_BLOCK_SIZE,
           offset,
           activeTab === 'watchlist' ? 'Active' : undefined,
-          false,
+          true, // include sentiment_reasons so Flag column shows keywords (e.g. "Financial & Earnings")
           activeSort.sortBy,
           activeSort.sortOrder,
           filters.sectors,
@@ -974,7 +989,7 @@ const StocksGrid = ({
           INFINITE_BLOCK_SIZE,
           offset,
           activeTab === 'watchlist' ? 'Active' : undefined,
-          false,
+          true, // include sentiment_reasons so Flag column shows keywords (e.g. "Financial & Earnings")
           activeSort.sortBy,
           activeSort.sortOrder,
           filters.sectors,
@@ -1330,7 +1345,8 @@ const StocksGrid = ({
           rowModelType={propData ? 'clientSide' : 'infinite'}
           pagination={false}
           cacheBlockSize={INFINITE_BLOCK_SIZE}
-          maxConcurrentDatasourceRequests={3}
+          maxConcurrentDatasourceRequests={INFINITE_MAX_CONCURRENT_REQUESTS}
+          blockLoadDebounceMillis={INFINITE_BLOCK_LOAD_DEBOUNCE_MS}
           rowData={propData ? stocksData : undefined}
           datasource={propData ? undefined : gridInfiniteDatasource}
           columnDefs={columnDefs}
