@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   Controller,
   Get,
@@ -132,8 +133,7 @@ export class PortfolioController {
       offset,
       sectors,
       sentiments,
-      sourceTypes,
-      req.user?.sub != null ? Number(req.user.sub) : undefined
+      sourceTypes
     );
   }
 
