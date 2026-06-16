@@ -71,7 +71,7 @@ const Navbar = () => {
         <CommonContainer hFull>
           <Box sx={styles.navbarFlex}>
             <Box>
-              <img src={'/assets/brand-logo.png'} alt="logo" style={styles.logo} />
+              <img src={import.meta.env.VITE_APP_LOGO} alt="logo" style={styles.logo} />
             </Box>
 
             <Box sx={styles.rightSection}>
