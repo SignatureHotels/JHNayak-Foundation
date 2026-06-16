@@ -15,6 +15,7 @@ import { QueryEngine } from '../../../common/query-engine';
 import {
   SCHEMA_NAMES,
   VIEW_NAMES,
+  TABLE_NAMES,
 } from '../../../common/database/constants';
 import {
   PortfolioStocksDetails,
@@ -464,18 +465,20 @@ export class MarketStocksService {
       'dbQuery',
       debugContext,
       () => this.queryEngine.executeSql<PortfolioStocksUpcomingEarnings>`
-      WITH ${eligibleStocksCte}
+      WITH eligible_stocks AS (
+        SELECT DISTINCT ps.stock_id
+        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON ps.portfolio_id = p.portfolio_id
+        WHERE (p.user_id = ${userId} OR ps.portfolio_id = ${SHARED_PORTFOLIO_ID})
+          AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+      )
       SELECT
         v.*,
-        (SELECT vsd.canonical_ticker
-         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} vsd
-         WHERE vsd.stock_id = v.stock_id
-         ORDER BY vsd.price_date DESC NULLS LAST
-         LIMIT 1) AS canonical_ticker
+        s.canonical_ticker
       FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS)} v
-      WHERE 1=1
-      AND v.earnings_date >= CURRENT_DATE
-      AND v.stock_id IN (SELECT stock_id FROM eligible_stocks)
+      JOIN eligible_stocks e ON e.stock_id = v.stock_id
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
+      WHERE v.earnings_date >= CURRENT_DATE
       ORDER BY v.earnings_date ASC, v.stock_id
       LIMIT ${limit} OFFSET ${offset}
     `
@@ -590,12 +593,9 @@ export class MarketStocksService {
         WITH ${eligibleStocksCte}
         SELECT DISTINCT ON (v.alert_date, v.stock_id, v.alert_type)
           v.*,
-          (SELECT vsd.canonical_ticker
-           FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} vsd
-           WHERE vsd.stock_id = v.stock_id
-           ORDER BY vsd.price_date DESC NULLS LAST
-           LIMIT 1) AS canonical_ticker
+          s.canonical_ticker
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_MARKET_ALERTS)} v
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
         WHERE 1=1
           AND UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
           AND v.stock_id IN (SELECT stock_id FROM eligible_stocks)

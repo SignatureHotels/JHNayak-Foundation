@@ -8,6 +8,7 @@ import { QueryEngine } from '../../../common/query-engine';
 import {
   SCHEMA_NAMES,
   VIEW_NAMES,
+  TABLE_NAMES,
 } from '../../../common/database/constants';
 import {
   PortfolioStocksMarketNews,
@@ -82,13 +83,10 @@ export class PortfolioNewsService {
                 ELSE 0::double precision
               END AS sentiment_score,
               cf.sentiment_label, cf.source_type,
-              (SELECT vsd.canonical_ticker
-               FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} vsd
-               WHERE vsd.stock_id = cf.stock_id
-               ORDER BY vsd.price_date DESC NULLS LAST
-               LIMIT 1) AS canonical_ticker,
+              s.canonical_ticker,
               COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
             FROM ${causalityNewsView} cf
+            JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON cf.stock_id = s.stock_id
             WHERE cf.stock_id = ps.stock_id
               AND ${causalityPrimaryStockNewsRowFilters()}
               AND COALESCE(cf.published_at, cf.fetched_at) >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
@@ -208,13 +206,10 @@ export class PortfolioNewsService {
                 ELSE 0::double precision
               END AS sentiment_score,
               cf.sentiment_label, cf.source_type,
-              (SELECT vsd.canonical_ticker
-               FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} vsd
-               WHERE vsd.stock_id = cf.stock_id
-               ORDER BY vsd.price_date DESC NULLS LAST
-               LIMIT 1) AS canonical_ticker,
+              s.canonical_ticker,
               COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
             FROM ${causalityNewsViewUser} cf
+            JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON cf.stock_id = s.stock_id
             WHERE cf.stock_id = es.stock_id
               AND ${causalityPrimaryStockNewsRowFilters()}
               AND COALESCE(cf.published_at, cf.fetched_at) >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
