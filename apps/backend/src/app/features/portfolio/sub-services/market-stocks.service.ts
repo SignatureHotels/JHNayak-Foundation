@@ -36,6 +36,7 @@ import {
   buildVwStocksDetailsMarketFilter,
   buildUserPortfolioEligibleStocksCte,
   pickActiveMarketTabsFromCatalog,
+  SHARED_PORTFOLIO_ID,
   withPortfolioTiming,
 } from './portfolio-query-helpers';
 
@@ -195,6 +196,85 @@ export class MarketStocksService {
       sectors,
       sentiments
     );
+  }
+
+  /**
+   * Global search overlay universe: stocks held by the current user's portfolios
+   * plus the shared default portfolio, still constrained by assigned markets.
+   */
+  async getUserDefaultPortfolioStocksDetails(
+    userId: number,
+    country?: string,
+    limit = 500,
+    offset = 0,
+    actionFilter?: string,
+    includeSentimentReasons = false,
+    sortBy?: string,
+    sortOrder?: string,
+    sectors?: string[],
+    sentiments?: string[]
+  ): Promise<any> {
+    const displayLabels = await this.helper.resolveAssignmentDisplayLabels(userId);
+    const c = (country || '').trim();
+    const isGlobal = !c || c.toLowerCase() === 'global';
+    const assignmentFilter =
+      displayLabels === null
+        ? sql``
+        : displayLabels.length === 0
+        ? sql`AND FALSE`
+        : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+    const countryFilter = !isGlobal
+      ? sql`AND v.country_name_display = ${c}`
+      : sql``;
+    const watchlistFilter = actionFilter
+      ? sql`AND LOWER(COALESCE(v.action, '')) = ${actionFilter.toLowerCase()}`
+      : sql``;
+    const sectorFilter = buildStocksGridSectorFilterSql(sectors);
+    const sentimentFilter = buildStocksGridSentimentFilterSql(sentiments);
+
+    const numLimit = Number(limit);
+    const numOffset = Number(offset);
+    const requestedLimit = Math.max(1, numLimit || 1);
+    const fetchLimit = requestedLimit + 1;
+
+    const result = await this.queryEngine
+      .executeSql<PortfolioStocksDetails>`
+      SELECT * FROM (
+        SELECT DISTINCT ON (v.stock_id)
+          v.*
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+        WHERE (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
+          AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
+          ${assignmentFilter}
+          ${countryFilter}
+          ${watchlistFilter}
+        ORDER BY v.stock_id, v.last_updated DESC NULLS LAST
+      ) t
+      WHERE 1=1
+        ${sectorFilter}
+        ${sentimentFilter}
+      ORDER BY ${buildStocksGridOrderBySql(sortBy, sortOrder)}
+      LIMIT ${fetchLimit} OFFSET ${numOffset}
+    `;
+
+    const hasNextPage = result.rows.length > requestedLimit;
+    const pageRows = hasNextPage ? result.rows.slice(0, requestedLimit) : result.rows;
+    const enrichedRows = includeSentimentReasons
+      ? await this.helper.attachLatestSentimentReasons(pageRows)
+      : pageRows;
+    const configuredRows = applyYfinancePriceDataConfigToRows(enrichedRows);
+    const total = hasNextPage
+      ? numOffset + configuredRows.length + 1
+      : numOffset + configuredRows.length;
+    const page = Math.floor(numOffset / requestedLimit) + 1;
+
+    return {
+      data: configuredRows,
+      total,
+      page,
+      limit: requestedLimit,
+      hasNextPage,
+    };
   }
 
   // ---------------------------------------------------------------------------

@@ -9,6 +9,7 @@
  */
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -45,6 +46,28 @@ import {
   inputMatchesStockRow,
   readPgRowField,
 } from './portfolio-query-helpers';
+
+type StockDeleteActionRequest = UpdatePortfolioStockActionRequest & {
+  ticker?: string;
+  dry_run?: boolean;
+};
+
+type StockDeleteApiResponse = {
+  ok: boolean;
+  dry_run?: boolean;
+  applied?: boolean;
+  transaction?: string;
+  schemas?: string[];
+  targets?: Array<{
+    stock_id: number;
+    ticker: string;
+    company_name?: string | null;
+  }>;
+  deleted?: Array<{ schema: string; table: string; rows: number }>;
+  total_deleted_rows?: number;
+  error?: string;
+  details?: unknown;
+};
 
 @Injectable()
 export class PortfolioMutationsService {
@@ -593,13 +616,15 @@ export class PortfolioMutationsService {
 
     await this.helper.assertPortfolioWriteAllowed(portfolioId, requestingUserId, role);
 
-    let actionedBy: string | null = null;
-    let userEmail = '';
     if (updateRequest.action === 'Delete') {
-      const userInfo = await this.supportMailService.getLoggedUserInfo(requestingUserId);
-      actionedBy = userInfo.fullName;
-      userEmail = userInfo.email;
+      return (await this.deleteStockViaExternalApi(
+        stockId,
+        (updateRequest as StockDeleteActionRequest).ticker,
+        requestingUserId
+      )) as any;
     }
+
+    const actionedBy: string | null = null;
 
     const updateResult = await this.queryEngine
       .executeSql<UpdatePortfolioStockActionResponse>`
@@ -616,14 +641,6 @@ export class PortfolioMutationsService {
     if (updateResult.rows.length === 0) {
       throw new BadRequestException(
         `Portfolio stock with portfolio_id ${portfolioId} and stock_id ${stockId} not found`
-      );
-    }
-
-    if (updateRequest.action === 'Delete') {
-      await this.supportMailService.notifyStockDeletion(
-        stockId,
-        actionedBy || 'Unknown User',
-        userEmail
       );
     }
 
@@ -688,13 +705,15 @@ export class PortfolioMutationsService {
     if (!stockId) throw new BadRequestException('Stock ID is required');
     if (!updateRequest.action) throw new BadRequestException('Action is required');
 
-    let actionedBy: string | null = null;
-    let userEmail = '';
     if (updateRequest.action === 'Delete') {
-      const userInfo = await this.supportMailService.getLoggedUserInfo(userId);
-      actionedBy = userInfo.fullName;
-      userEmail = userInfo.email;
+      return this.deleteStockViaExternalApi(
+        stockId,
+        (updateRequest as StockDeleteActionRequest).ticker,
+        userId
+      );
     }
+
+    const actionedBy: string | null = null;
 
     return this.database.transaction(async (tx) => {
       const portfoliosResult = await tx.execute<{ portfolio_id: number }>(sql`
@@ -747,40 +766,16 @@ export class PortfolioMutationsService {
         }
       }
 
-      if (updateRequest.action === 'Delete' && (updateResult.rowCount ?? 0) > 0) {
-        await this.supportMailService.notifyStockDeletion(
-          stockId,
-          actionedBy || 'Unknown User',
-          userEmail
-        );
-      }
-
       return { success: true, count: updateResult.rowCount ?? 0 };
     });
   }
 
   async deleteStockSystemWide(
-    stockId: number
+    stockId: number,
+    requestingUserId?: number
   ): Promise<{ success: boolean; count: number }> {
     if (!stockId) throw new BadRequestException('Stock ID is required');
-
-    return this.database.transaction(async (tx) => {
-      await tx.execute(sql`DELETE FROM ${sql.raw('ingest_db.alerts')} WHERE stock_id = ${stockId}`);
-      await tx.execute(sql`DELETE FROM ${sql.raw('ingest_db.news')} WHERE stock_id = ${stockId}`);
-      await tx.execute(sql`DELETE FROM ${sql.raw('ingest_db.upcoming_earnings')} WHERE stock_id = ${stockId}`);
-      await tx.execute(sql`DELETE FROM ${sql.raw('ingest_db.stock_price_data')} WHERE stock_id = ${stockId}`);
-      await tx.execute(sql`
-        DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
-        WHERE stock_id = ${stockId}
-      `);
-
-      const deleteResult = await tx.execute(sql`
-        DELETE FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
-        WHERE stock_id = ${stockId}
-      `);
-
-      return { success: true, count: deleteResult.rowCount ?? 0 };
-    });
+    return this.deleteStockViaExternalApi(stockId, undefined, requestingUserId);
   }
 
   async updateStockActionSystemWide(
@@ -791,13 +786,15 @@ export class PortfolioMutationsService {
     if (!stockId) throw new BadRequestException('Stock ID is required');
     if (!updateRequest.action) throw new BadRequestException('Action is required');
 
-    let actionedBy: string | null = null;
-    let userEmail = '';
     if (updateRequest.action === 'Delete') {
-      const userInfo = await this.supportMailService.getLoggedUserInfo(requestingUserId);
-      actionedBy = userInfo.fullName;
-      userEmail = userInfo.email;
+      return this.deleteStockViaExternalApi(
+        stockId,
+        (updateRequest as StockDeleteActionRequest).ticker,
+        requestingUserId
+      );
     }
+
+    const actionedBy: string | null = null;
 
     const updateResult = await this.queryEngine.executeSql`
       UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
@@ -808,15 +805,114 @@ export class PortfolioMutationsService {
       WHERE stock_id = ${stockId}
     `;
 
-    if (updateRequest.action === 'Delete' && (updateResult.rowCount ?? 0) > 0) {
-      await this.supportMailService.notifyStockDeletion(
-        stockId,
-        actionedBy || 'Unknown User',
-        userEmail
+    return { success: true, count: updateResult.rowCount ?? 0 };
+  }
+
+  private async resolveStockDeleteTicker(
+    stockId: number,
+    requestedTicker?: string
+  ): Promise<string> {
+    const stockResult = await this.queryEngine.executeSql<{
+      ticker: string | null;
+      canonical_ticker: string | null;
+    }>`
+      SELECT ticker, canonical_ticker
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)}
+      WHERE stock_id = ${stockId}
+      ORDER BY price_date DESC NULLS LAST
+      LIMIT 1
+    `;
+
+    const row = stockResult.rows[0];
+    const resolved = (row?.ticker || '').trim();
+    if (!resolved) {
+      const fallback = requestedTicker?.trim();
+      if (fallback) return fallback;
+      throw new BadRequestException(
+        `Unable to resolve ticker for stock_id ${stockId}`
+      );
+    }
+    return resolved;
+  }
+
+  private async deleteStockViaExternalApi(
+    stockId: number,
+    requestedTicker?: string,
+    requestingUserId?: number
+  ): Promise<{ success: boolean; count: number } & StockDeleteApiResponse> {
+    const deleteStocksUrl = this.configService
+      .get<string>('DELETE_STOCKS_URL')
+      ?.trim();
+    if (!deleteStocksUrl) {
+      throw new InternalServerErrorException(
+        'DELETE_STOCKS_URL not configured'
       );
     }
 
-    return { success: true, count: updateResult.rowCount ?? 0 };
+    const ticker = await this.resolveStockDeleteTicker(stockId, requestedTicker);
+    const payload = {
+      stock_id: stockId,
+      ticker,
+      dry_run: false,
+    };
+
+    try {
+      const response = await axios.post<StockDeleteApiResponse>(
+        deleteStocksUrl,
+        payload,
+        { headers: { 'Content-Type': 'application/json' } }
+      );
+      const data = response.data;
+      if (!data?.ok) {
+        throw new InternalServerErrorException(
+          data?.error || 'Stock delete API returned an unsuccessful response'
+        );
+      }
+      if (data.dry_run !== false || data.applied !== true) {
+        throw new InternalServerErrorException(
+          'Stock delete API did not confirm an applied delete'
+        );
+      }
+
+      if (requestingUserId) {
+        const userInfo =
+          await this.supportMailService.getLoggedUserInfo(requestingUserId);
+        await this.supportMailService.notifyStockDeletion(
+          stockId,
+          userInfo.fullName || 'Unknown User',
+          userInfo.email
+        );
+      }
+
+      return {
+        ...data,
+        success: true,
+        count: data.total_deleted_rows ?? 0,
+      };
+    } catch (error: any) {
+      const status = error?.response?.status;
+      const data = error?.response?.data;
+      if (status === 409) {
+        throw new ConflictException(
+          data || 'Stock validation failed before deletion'
+        );
+      }
+      if (status) {
+        throw new InternalServerErrorException(
+          data?.error || data?.details || 'Stock delete API failed'
+        );
+      }
+      if (
+        error instanceof BadRequestException ||
+        error instanceof ConflictException ||
+        error instanceof InternalServerErrorException
+      ) {
+        throw error;
+      }
+      throw new InternalServerErrorException(
+        error?.message || 'Failed to call stock delete API'
+      );
+    }
   }
 
   // ---------------------------------------------------------------------------

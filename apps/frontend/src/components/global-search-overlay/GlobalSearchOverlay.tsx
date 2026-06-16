@@ -8,7 +8,7 @@ import { useGlobalSearchOverlayStyles } from './GlobalSearchOverlay.styles';
 import { RecommendationCard } from './components/RecommendationCard';
 import { useProfile } from '../../api-hooks/auth/useAuth';
 import { useUserMarkets } from '../../api-hooks/users/useUserMarkets';
-import { getUserPortfolioStocksDetails } from '../../api/portfolio/portfolio';
+import { getUserDefaultPortfolioStocksDetails } from '../../api/portfolio/portfolio';
 import { useApiClient } from '../../providers/ApiClientProvider';
 
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
@@ -39,7 +39,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
   const location = useLocation();
   const apiClient = useApiClient();
 
-  // Fetch the same user + shared default portfolio universe that backs the market grid.
+  // Fetch user-owned portfolio holdings plus the shared default portfolio, scoped by assigned markets.
   const { data: profile } = useProfile();
   const { data: portfolioStocksResponse, isLoading: isPortfolioStocksLoading } =
     useQuery({
@@ -49,7 +49,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
         profile?.user_id,
       ],
       queryFn: () =>
-        getUserPortfolioStocksDetails(
+        getUserDefaultPortfolioStocksDetails(
           apiClient,
           'Global',
           profile?.user_id,

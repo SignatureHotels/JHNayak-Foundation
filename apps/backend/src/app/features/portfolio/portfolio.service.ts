@@ -293,6 +293,32 @@ export class PortfolioService extends BaseService {
     );
   }
 
+  getUserDefaultPortfolioStocksDetails(
+    userId: number,
+    country?: string,
+    limit?: number,
+    offset?: number,
+    actionFilter?: string,
+    includeSentimentReasons?: boolean,
+    sortBy?: string,
+    sortOrder?: string,
+    sectors?: string[],
+    sentiments?: string[]
+  ): Promise<any> {
+    return this.marketStocksService.getUserDefaultPortfolioStocksDetails(
+      userId,
+      country,
+      limit,
+      offset,
+      actionFilter,
+      includeSentimentReasons,
+      sortBy,
+      sortOrder,
+      sectors,
+      sentiments
+    );
+  }
+
   getMarketSummary(
     countryName: string,
     userId?: number
@@ -584,9 +610,13 @@ export class PortfolioService extends BaseService {
   }
 
   deleteStockSystemWide(
-    stockId: number
+    stockId: number,
+    requestingUserId?: number
   ): Promise<{ success: boolean; count: number }> {
-    return this.mutationsService.deleteStockSystemWide(stockId);
+    return this.mutationsService.deleteStockSystemWide(
+      stockId,
+      requestingUserId
+    );
   }
 
   updateStockActionSystemWide(
