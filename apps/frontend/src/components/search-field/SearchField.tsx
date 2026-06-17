@@ -26,6 +26,10 @@ interface SearchFieldProps {
   debounceMs?: number;
 }
 
+type SearchChangeHandler = ((value: string) => void) & {
+  cancel?: () => void;
+};
+
 const SearchField: React.FC<SearchFieldProps> = ({
   placeholder = 'Type here',
   value,
@@ -54,15 +58,21 @@ const SearchField: React.FC<SearchFieldProps> = ({
 
   const isRightIconDisabled = disabled || !internalValue.trim();
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const debouncedOnChange = React.useCallback(
-    debounceMs > 0 
-      ? debounce((val: string) => {
-          onChange(val);
-        }, debounceMs)
-      : onChange,
+  const debouncedOnChange = React.useMemo<SearchChangeHandler>(
+    () =>
+      debounceMs > 0
+        ? debounce((val: string) => {
+            onChange(val);
+          }, debounceMs)
+        : onChange,
     [onChange, debounceMs]
   );
+
+  React.useEffect(() => {
+    return () => {
+      debouncedOnChange.cancel?.();
+    };
+  }, [debouncedOnChange]);
 
   const handleChange = (val: string) => {
     setInternalValue(val);

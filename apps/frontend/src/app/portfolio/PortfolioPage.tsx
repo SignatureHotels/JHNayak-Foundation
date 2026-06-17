@@ -159,8 +159,7 @@ const PortfolioPage = () => {
     // 'portfolio' prefix invalidates all portfolio queries (holdings, jobs, analysis, etc.)
     void queryClient.invalidateQueries({ queryKey: ['portfolio'] });
     void queryClient.invalidateQueries({ queryKey: ['user'] });
-    void queryClient.invalidateQueries({ queryKey: ['global-watchlist'] });
-    // 'user_markets' and 'user-portfolios' are handled implicitly or don't need redundant invalidation
+    // 'global-watchlist', 'user_markets', and 'user-portfolios' do not need redundant invalidation here.
   }, [queryClient]);
 
   const successModalVariantRef = useRef(successModalVariant);
@@ -363,7 +362,7 @@ const PortfolioPage = () => {
       }
     });
 
-    let filteredCountryList = uniqueActiveMarkets;
+    const filteredCountryList = uniqueActiveMarkets;
 
     // Only admins may see a Global tab; Country Head / others use assigned markets only.
     if (

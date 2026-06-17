@@ -1,16 +1,15 @@
 import React, { useState } from 'react';
 import { Box, Typography, ClickAwayListener } from '@mui/material';
-import { useSearchParams } from 'react-router';
 import { SearchField } from '../../../../components/search-field';
 import CardLayout from '../../../../components/card-layout/CardLayout';
 import { COMPONENT_ICONS, COMPONENT_LABELS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { useSectionHeaderStyles } from './ChatRoomHeader.styles';
-import { StocksDetails } from '@ef-workspace/shared-utility';
+import { StocksDetails, PortfolioStocksDetails } from '@ef-workspace/shared-utility';
 import GlobalSearchOverlay from '../../../../components/global-search-overlay/GlobalSearchOverlay';
 
 interface ChatRoomHeaderProps {
-  stockDetails?: StocksDetails | null;
+  stockDetails?: StocksDetails | PortfolioStocksDetails | null;
 }
 
 const SectionHeader = ({ stockDetails }: ChatRoomHeaderProps) => {

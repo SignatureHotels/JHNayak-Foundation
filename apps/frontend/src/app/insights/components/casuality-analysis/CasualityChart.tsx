@@ -229,7 +229,7 @@ const CasualityChart = ({
 
         const todayEod = effectiveMeta.stock_ticker
           ? (historicalEod[effectiveMeta.stock_ticker] ?? []).find(
-            (row) => row.date === latestRealtimeDateKey && row.close != null
+            (row) => row && row.date === latestRealtimeDateKey && row.close != null
           )
           : undefined;
 
@@ -285,12 +285,22 @@ const CasualityChart = ({
       effectiveMeta?.stock_ticker
         ? (historicalEod[effectiveMeta.stock_ticker] ?? [])
           .map((row) => {
+            if (!row || typeof row.date !== 'string') return null;
             const day = startOfDay(parseISO(row.date));
+            if (Number.isNaN(day.getTime())) return null;
+            const price =
+              typeof row.close === 'number'
+                ? row.close
+                : typeof row.close === 'string'
+                  ? parseFloat(row.close)
+                  : null;
+            if (price == null || !Number.isFinite(price)) return null;
             return {
               time: day,
-              price: row.close,
+              price: price,
             };
           })
+          .filter((p): p is { time: Date; price: number } => !!p)
         : [];
 
     const historicalPoints = (historicalPointsFromDb.length > 0

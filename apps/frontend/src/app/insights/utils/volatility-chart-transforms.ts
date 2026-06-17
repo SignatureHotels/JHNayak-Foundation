@@ -8,12 +8,14 @@ export function eodRowsToPriceHistoryForVolChart(
   rows: HistoricalEodRecord[] | undefined
 ): StocksPriceDataHistory[] {
   if (!rows?.length) return [];
-  return rows.map((row) => ({
-    price_date: row.date,
-    captured_at: row.date,
-    price_local_curr: row.close,
-    closing_price_local_curr: row.close,
-  })) as StocksPriceDataHistory[];
+  return rows
+    .filter((row) => row && row.date)
+    .map((row) => ({
+      price_date: row.date,
+      captured_at: row.date,
+      price_local_curr: row.close,
+      closing_price_local_curr: row.close,
+    })) as StocksPriceDataHistory[];
 }
 
 export interface VolatilityChartPoint {

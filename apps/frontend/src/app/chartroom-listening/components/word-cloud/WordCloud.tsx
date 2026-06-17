@@ -77,7 +77,7 @@ const WordCloud = ({
     stockId,
     dates,
     apiFilters,
-    true, // includeMessages: true (Matches ActiveChartBox)
+    false, // includeMessages: false keeps initial word cloud payload light
     true  // includeKeywordSamples: true
   );
 

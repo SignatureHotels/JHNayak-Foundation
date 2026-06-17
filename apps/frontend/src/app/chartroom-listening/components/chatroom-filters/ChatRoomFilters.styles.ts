@@ -50,7 +50,6 @@ export const useChartRoomFiltersStyles = () => {
 };
 
 export const useFilterHeaderStyles = () => {
-  const theme = useTheme();
   const commonStyles = useCommonStyles();
 
   return {

@@ -48,7 +48,7 @@ export class MarketStocksService {
   constructor(
     private readonly queryEngine: QueryEngine,
     private readonly helper: PortfolioHelperService
-  ) {}
+  ) { }
 
   // ---------------------------------------------------------------------------
   // Active market tabs
@@ -222,8 +222,8 @@ export class MarketStocksService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-        ? sql`AND FALSE`
-        : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+          ? sql`AND FALSE`
+          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
     const countryFilter = !isGlobal
       ? sql`AND v.country_name_display = ${c}`
       : sql``;
@@ -509,8 +509,8 @@ export class MarketStocksService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-        ? sql`AND FALSE`
-        : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+          ? sql`AND FALSE`
+          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
     const countryFilter = !isGlobal
       ? sql`AND v.country_name_display = ${c}`
       : sql``;
@@ -641,8 +641,8 @@ export class MarketStocksService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-        ? sql`AND FALSE`
-        : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+          ? sql`AND FALSE`
+          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
 
     const whereClause =
       country && country !== 'Global'
@@ -665,9 +665,9 @@ export class MarketStocksService {
           END as action
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
         WHERE v.portfolio_id IN (${sql.join(
-          portfolioIds.map((id) => sql`${id}`),
-          sql`, `
-        )})
+        portfolioIds.map((id) => sql`${id}`),
+        sql`, `
+      )})
           AND (v.action IS NULL OR LOWER(v.action) != 'delete')
         GROUP BY v.stock_id
       )

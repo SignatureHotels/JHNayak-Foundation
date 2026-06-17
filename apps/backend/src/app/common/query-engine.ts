@@ -22,7 +22,8 @@ export class QueryEngine extends BaseService {
       return await this.database.execute(q);
     } catch (error: any) {
       // Catch PostgreSQL statement_timeout and return a user-friendly message
-      if (error?.code === PG_STATEMENT_TIMEOUT_CODE) {
+      const pgCode = error?.code ?? error?.cause?.code;
+      if (pgCode === PG_STATEMENT_TIMEOUT_CODE) {
         throw new RequestTimeoutException(
           'Query timed out. Try filtering by a specific date range or sector.'
         );

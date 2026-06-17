@@ -284,9 +284,6 @@ export const useSentimentChartStyles = () => {
 };
 
 export const useCommentsBarOverlayStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
   return {
     overlay: {
       position: 'absolute' as const,

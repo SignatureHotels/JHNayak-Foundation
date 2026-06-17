@@ -23,9 +23,8 @@ export const useRealtimePrices = (
       refetchInterval: pollOptions?.refetchInterval ?? 60_000,
       refetchIntervalInBackground:
         pollOptions?.refetchIntervalInBackground ?? true,
-      staleTime: pollOptions?.staleTime ?? 0,
+      staleTime: pollOptions?.staleTime ?? 5 * 60 * 1000,
     }
   );
 };
-
 

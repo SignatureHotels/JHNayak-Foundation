@@ -1,7 +1,9 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import {
   StocksIndicators,
@@ -26,9 +28,10 @@ import {
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { sql, type SQL } from 'drizzle-orm';
-import { applyYfinancePriceDataConfig } from '../../common/yfinance-price-data.config';
+import { applyYfinancePriceDataConfig, applyYfinancePriceHistoryConfigToRows } from '../../common/yfinance-price-data.config';
 import axios from 'axios';
 import Redis from 'ioredis';
+import { REDIS_CLIENT } from '../../common/redis/redis.constants';
 
 /** Tab / filter for `vw_stock_causality_news_feed` (see product spec). */
 const CAUSALITY_NEWS_FEED_TABS = [
@@ -60,6 +63,7 @@ function parseCausalityNewsFeedTab(tab: string | undefined): CausalityNewsFeedTa
 
 @Injectable()
 export class InsightsService {
+  private readonly logger = new Logger(InsightsService.name);
 
   /**
    * `getRealTimePrices` used to `Promise.all` one DB lookup per symbol (`getStocksDetails` via
@@ -69,21 +73,14 @@ export class InsightsService {
   private static readonly INTRADAY_SYMBOL_CONCURRENCY = 4;
   private static readonly HISTORICAL_SYMBOL_CONCURRENCY = 4;
 
-  private readonly redis: Redis;
   private readonly redisCacheTtl: number;
 
-  constructor(private readonly queryEngine: QueryEngine) {
-    const redisUrl = process.env.REDIS_URL;
-    const redisHost = process.env.REDIS_HOST;
-    const redisPort = parseInt(process.env.REDIS_PORT as string, 10);
+  constructor(
+    private readonly queryEngine: QueryEngine,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis
+  ) {
     const ttlStr = process.env.REDIS_CACHE_TTL_SECONDS;
     this.redisCacheTtl = ttlStr ? parseInt(ttlStr, 10) : 60;
-
-    if (redisUrl) {
-      this.redis = new Redis(redisUrl);
-    } else {
-      this.redis = new Redis({ host: redisHost, port: redisPort });
-    }
   }
 
   private async mapInBatches<TInput, TOutput>(
@@ -370,7 +367,6 @@ export class InsightsService {
       FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} 
       WHERE canonical_ticker = ${ticker} 
          OR ticker = ${ticker} 
-         OR ticker LIKE ${'%' + ticker} 
       LIMIT 1
     `;
 
@@ -566,14 +562,14 @@ export class InsightsService {
       if (peerRes.data && peerRes.data.length > 0 && peerRes.data[0].peersList && peerRes.data[0].peersList.length > 0) {
         peer = peerRes.data[0].peersList[0];
       }
-    } catch (e) {
+    } catch (_e) {
       // If FMP peer fetch fails, leave it empty
     }
 
     // Standard fallback structure
     return {
       stock_ticker: fmpStockTicker,
-      peer_ticker: peer, 
+      peer_ticker: peer,
       benchmark_ticker: benchmark,
       forex_pairs: forex,
       local_currency: localCurr,
@@ -592,13 +588,13 @@ export class InsightsService {
   }> {
     const key = requested.trim().toUpperCase();
     const redisKey = `SYMBOL_RESOLVE_${key}`;
-    
+
     try {
       const cached = await this.redis.get(redisKey);
       if (cached) {
         return { fmpSymbol: cached };
       }
-    } catch (e) {
+    } catch (_e) {
       // Ignore Redis errors, fallback to DB
     }
 
@@ -613,10 +609,10 @@ export class InsightsService {
     try {
       // Cache for 5 minutes (300 seconds)
       await this.redis.set(redisKey, fmpSymbol, 'EX', 300);
-    } catch (e) {
+    } catch (_e) {
       // Ignore Redis errors
     }
-    
+
     return { fmpSymbol };
   }
 
@@ -637,7 +633,7 @@ export class InsightsService {
       if (cached) {
         return { clientKey: symbol, data: JSON.parse(cached) };
       }
-    } catch (e) {
+    } catch (_e) {
       // Redis error, fallback to fetching
     }
 
@@ -662,7 +658,7 @@ export class InsightsService {
         const itemTime = new Date(item.date).getTime();
         return itemTime >= cutoffTime;
       });
-      await this.redis.set(cacheKey, JSON.stringify(filteredData), 'EX', this.redisCacheTtl).catch((e) => console.warn('Redis cache set error:', e.message));
+      await this.redis.set(cacheKey, JSON.stringify(filteredData), 'EX', this.redisCacheTtl).catch(() => undefined);
       return { clientKey: symbol, data: filteredData };
     } catch {
       return { clientKey: symbol, data: [] };
@@ -741,14 +737,14 @@ export class InsightsService {
     const fetchOneHistorical = async (symbol: string) => {
       const url = baseUrlHistorical;
       const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
-      
+
       const cacheKey = `HISTORICAL_${fmpSymbol}_${days || 'ALL'}`;
       try {
         const cached = await this.redis.get(cacheKey);
         if (cached) {
           return { clientKey: symbol, data: JSON.parse(cached) };
         }
-      } catch (e) {
+      } catch (_e) {
         // Ignore redis errors
       }
 
@@ -768,9 +764,13 @@ export class InsightsService {
           })
           : data;
 
+        if (filtered.length === 0) {
+          throw new Error('Empty FMP data, triggering fallback');
+        }
+
         try {
           await this.redis.set(cacheKey, JSON.stringify(filtered), 'EX', this.redisCacheTtl);
-        } catch (e) {
+        } catch (_e) {
           // Ignore redis set errors
         }
 
@@ -778,7 +778,37 @@ export class InsightsService {
           clientKey: symbol,
           data: filtered,
         };
-      } catch (error) {
+      } catch (_error) {
+        // Fallback to database VW_STOCKS_PRICE_DATA_HISTORY
+        try {
+          const details = await this.getStocksDetails(symbol);
+          if (details && details.stock_id) {
+            const conditions = [sql`stock_id = ${details.stock_id}`];
+            if (cutoff) {
+              const cutoffIso = cutoff.toISOString().split('T')[0];
+              conditions.push(sql`captured_at >= ${cutoffIso}::timestamp`);
+            }
+            const whereClause = sql.join(conditions, sql` AND `);
+            const priceData = await this.queryEngine.executeSql<StocksPriceDataHistory>`
+              SELECT * FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY)}
+              WHERE ${whereClause}
+              ORDER BY captured_at ASC
+            `;
+
+            const fallbackData = applyYfinancePriceHistoryConfigToRows(priceData.rows);
+
+            try {
+              await this.redis.set(cacheKey, JSON.stringify(fallbackData), 'EX', this.redisCacheTtl);
+            } catch {
+              void 0;
+            }
+
+            return { clientKey: symbol, data: fallbackData };
+          }
+        } catch (dbError) {
+          this.logger.error(`Database fallback failed for ${symbol}:`, dbError);
+        }
+
         return { clientKey: symbol, data: [] };
       }
     };
@@ -788,7 +818,7 @@ export class InsightsService {
       InsightsService.HISTORICAL_SYMBOL_CONCURRENCY,
       fetchOneHistorical
     );
-    
+
     results.forEach((item) => {
       bySymbol[item.clientKey] = item.data;
     });
@@ -858,6 +888,7 @@ export class InsightsService {
     const numOffset = Number(offset);
     const page = Math.floor(numOffset / numLimit) + 1;
     const hasNextPage = numOffset + numLimit < total;
+
 
     return {
       data: rows.rows,
@@ -996,7 +1027,7 @@ export class InsightsService {
       if (cached) {
         return JSON.parse(cached);
       }
-    } catch (e) {
+    } catch (_e) {
       // Redis error, fallback to fetching
     }
 
@@ -1019,9 +1050,9 @@ export class InsightsService {
         },
       });
 
-      await this.redis.set(cacheKey, JSON.stringify(response.data), 'EX', this.redisCacheTtl).catch((e) => console.warn('Redis cache set error:', e.message));
+      await this.redis.set(cacheKey, JSON.stringify(response.data), 'EX', this.redisCacheTtl).catch(() => undefined);
       return response.data;
-    } catch (error) {
+    } catch (_error) {
       return [];
     }
   }
@@ -1037,11 +1068,7 @@ export class InsightsService {
       const response = await axios.get(url);
       // Extract the data array from the nested response structure
       return response.data?.data || [];
-    } catch (error) {
-      console.error(
-        `Error fetching after-market data for stock ${stockId}:`,
-        error
-      );
+    } catch {
       return [];
     }
   }

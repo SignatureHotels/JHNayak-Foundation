@@ -243,7 +243,7 @@ export class PortfolioStocksService {
           ? sql``
           : displayLabels.length === 0
           ? sql`AND FALSE`
-          : sql`AND ${buildAssignedMarketDisplayClause('det', displayLabels)}`;
+          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
     }
 
     const requestedLimit = Math.max(1, Number(limit) || 1);
@@ -359,27 +359,41 @@ export class PortfolioStocksService {
   ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
     if (!portfolioId) throw new BadRequestException('Portfolio ID is required');
 
+    const isSharedPortfolio = Number(portfolioId) === SHARED_PORTFOLIO_ID;
     const numUserId = userId != null ? Number(userId) : NaN;
-    const userScopeClause = Number.isFinite(numUserId)
-      ? sql`AND user_id = ${numUserId}`
-      : sql``;
+    const userScopeClause =
+      !isSharedPortfolio && Number.isFinite(numUserId)
+        ? sql`AND user_id = ${numUserId}`
+        : sql``;
 
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
     const cutoffDateStr = cutoffDate.toISOString().split('T')[0];
 
-    const results = await this.queryEngine
-      .executeSql<PortfolioBenchmarkDrawdownValueTrend>`
-      SELECT *
-      FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
-      )}
-      WHERE portfolio_id = ${portfolioId}
-        ${userScopeClause}
-        AND valuation_date >= ${cutoffDateStr}
-      ORDER BY valuation_date ASC
-    `;
-    return results.rows;
+    try {
+      const results = await this.queryEngine
+        .executeSql<PortfolioBenchmarkDrawdownValueTrend>`
+        SELECT *
+        FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
+        )}
+        WHERE portfolio_id = ${portfolioId}
+          ${userScopeClause}
+          AND valuation_date >= ${cutoffDateStr}
+        ORDER BY valuation_date ASC
+      `;
+      return results.rows;
+    } catch (error: unknown) {
+      const errObj = error as { code?: string; message?: string };
+      this.logger.error(
+        `getPortfolioBenchmarkDrawdownValueTrend failed portfolioId=${portfolioId} pgCode=${
+          errObj?.code ?? 'n/a'
+        }: ${errObj?.message ?? String(error)}`
+      );
+      throw new InternalServerErrorException(
+        'Failed to load benchmark drawdown trend for this portfolio'
+      );
+    }
   }
 
   // ---------------------------------------------------------------------------
