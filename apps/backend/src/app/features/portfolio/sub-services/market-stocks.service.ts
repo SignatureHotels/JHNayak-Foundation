@@ -400,34 +400,50 @@ export class MarketStocksService {
     userId: number,
     countryName?: string
   ): Promise<PortfolioSectorWiseStocksAllocation[]> {
-    // quantity / action / last_price_usd / sector are all in vw_stocks_details.
-    // No need to join portfolio_stocks, stocks, or vw_stocks_price_data_latest.
     const displayLabels = await this.helper.resolveAssignmentDisplayLabels(userId);
-    const marketFilter = buildVwStocksDetailsMarketFilter(countryName, displayLabels);
+    const c = (countryName || '').trim();
+    const isGlobal = !c || c.toLowerCase() === 'global';
+    const assignmentFilter =
+      displayLabels === null
+        ? sql``
+        : displayLabels.length === 0
+          ? sql`AND FALSE`
+          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+    const countryFilter = !isGlobal
+      ? sql`AND v.country_name_display = ${c}`
+      : sql``;
 
     const results = await this.queryEngine
       .executeSql<PortfolioSectorWiseStocksAllocation>`
-      WITH stock_values AS (
-        SELECT DISTINCT ON (v.stock_id)
+      WITH user_portfolios AS (
+        SELECT DISTINCT v.portfolio_id
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
+        WHERE (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
+          AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
+          ${assignmentFilter}
+          ${countryFilter}
+      ),
+      sector_vals AS (
+        SELECT
           v.sector,
-          COALESCE(v.quantity, 0) * COALESCE(v.last_price_usd, 0) AS value_usd
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
-        WHERE (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
-          ${marketFilter}
-        ORDER BY v.stock_id, v.price_date DESC NULLS LAST
+          SUM(v.allocation_value_local_curr) AS value_local_curr,
+          SUM(v.allocation_value_usd) AS value_usd
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION)} v
+        JOIN user_portfolios up ON v.portfolio_id = up.portfolio_id
+        GROUP BY v.sector
       ),
       total AS (
-        SELECT COALESCE(SUM(value_usd), 0) AS total_value FROM stock_values
+        SELECT SUM(value_local_curr) AS total_val FROM sector_vals
       )
       SELECT
         sv.sector,
-        SUM(sv.value_usd) AS value_usd,
-        CASE WHEN (SELECT total_value FROM total) > 0
-          THEN (SUM(sv.value_usd) / (SELECT total_value FROM total)) * 100
+        sv.value_local_curr AS allocation_value_local_curr,
+        sv.value_local_curr AS allocation_value_usd,
+        CASE WHEN (SELECT total_val FROM total) > 0
+          THEN (sv.value_local_curr / (SELECT total_val FROM total)) * 100
           ELSE 0
         END AS allocation_pct
-      FROM stock_values sv
-      GROUP BY sv.sector
+      FROM sector_vals sv
       ORDER BY allocation_pct DESC
     `;
     return results.rows;
@@ -524,33 +540,43 @@ export class MarketStocksService {
       'dbQuery',
       debugContext,
       () => this.queryEngine.executeSql<PortfolioBenchmarkDrawdownValueTrend>`
-      WITH portfolio_holdings AS (
-        -- vw_portfolio_stocks_details already has user_id, is_peer=false, country_name_display
-        SELECT v.stock_id, MAX(v.quantity) AS quantity
+      WITH user_portfolios AS (
+        SELECT DISTINCT v.portfolio_id
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-        WHERE v.user_id = ${userId}
+        WHERE (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
           AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
           ${assignmentFilter}
           ${countryFilter}
-        GROUP BY v.stock_id
+      ),
+      daily_totals AS (
+        SELECT 
+          v.valuation_date,
+          SUM(v.portfolio_value_local_curr) AS total_portfolio_value_local_curr,
+          SUM(v.drawdown_value_local_curr) AS total_drawdown_value_local_curr
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND)} v
+        JOIN user_portfolios up ON v.portfolio_id = up.portfolio_id
+        WHERE v.valuation_date >= ${cutoffDateStr}
+        GROUP BY v.valuation_date
       )
       SELECT
-        spd.price_date AS valuation_date,
-        SUM(ph.quantity * CASE
-          WHEN spd.currency_code IS NULL THEN NULL
-          WHEN upper(spd.currency_code::text) = 'USD' THEN spd.price
-          ELSE spd.price * fr.exchange_rate
-        END) AS portfolio_value_usd,
-        NULL::numeric AS benchmark_value_usd,
-        NULL::varchar AS benchmark_name,
-        NULL::numeric AS drawdown_value_usd
-      FROM portfolio_holdings ph
-      JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY)} spd ON spd.stock_id = ph.stock_id AND spd.price_date >= ${cutoffDateStr}
-      LEFT JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_FOREX_RATES)} fr
-        ON upper(spd.currency_code::text) = upper(fr.source_currency::text)
-       AND fr.target_currency::text = 'USD'
-      GROUP BY spd.price_date
-      ORDER BY spd.price_date ASC
+        v.valuation_date,
+        dt.total_portfolio_value_local_curr AS portfolio_value_usd,
+        dt.total_portfolio_value_local_curr AS portfolio_value_local_curr,
+        v.benchmark_name,
+        AVG(v.benchmark_value_local_curr) AS benchmark_value_usd,
+        AVG(v.benchmark_value_local_curr) AS benchmark_value_local_curr,
+        dt.total_drawdown_value_local_curr AS drawdown_value_usd,
+        dt.total_drawdown_value_local_curr AS drawdown_value_local_curr
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND)} v
+      JOIN user_portfolios up ON v.portfolio_id = up.portfolio_id
+      JOIN daily_totals dt ON v.valuation_date = dt.valuation_date
+      WHERE v.valuation_date >= ${cutoffDateStr}
+      GROUP BY 
+        v.valuation_date, 
+        dt.total_portfolio_value_local_curr, 
+        dt.total_drawdown_value_local_curr, 
+        v.benchmark_name
+      ORDER BY v.valuation_date ASC
     `
     );
     return results.rows;
