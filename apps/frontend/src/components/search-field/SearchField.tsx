@@ -1,4 +1,5 @@
 import React from 'react';
+import debounce from 'lodash/debounce';
 import { TextField, IconButton, SxProps, Theme, Box } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiArrowRight, mdiMagnify } from '@mdi/js';
@@ -22,6 +23,7 @@ interface SearchFieldProps {
   placeholderColor?: string;
   onFocus?: () => void;
   onBlur?: () => void;
+  debounceMs?: number;
 }
 
 const SearchField: React.FC<SearchFieldProps> = ({
@@ -40,9 +42,32 @@ const SearchField: React.FC<SearchFieldProps> = ({
   placeholderColor,
   onFocus,
   onBlur,
+  debounceMs = 300,
 }) => {
   const styles = useSearchFieldStyles();
-  const isRightIconDisabled = disabled || !value.trim();
+  
+  const [internalValue, setInternalValue] = React.useState(value);
+
+  React.useEffect(() => {
+    setInternalValue(value);
+  }, [value]);
+
+  const isRightIconDisabled = disabled || !internalValue.trim();
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const debouncedOnChange = React.useCallback(
+    debounceMs > 0 
+      ? debounce((val: string) => {
+          onChange(val);
+        }, debounceMs)
+      : onChange,
+    [onChange, debounceMs]
+  );
+
+  const handleChange = (val: string) => {
+    setInternalValue(val);
+    debouncedOnChange(val);
+  };
 
   const getLeftIconColor = () => {
     return leftIconColor || themeColors.textSecondary;
@@ -75,8 +100,8 @@ const SearchField: React.FC<SearchFieldProps> = ({
         <TextField
           fullWidth={fullWidth}
           placeholder={placeholder}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
+          value={internalValue}
+          onChange={(e) => handleChange(e.target.value)}
           onKeyDown={onKeyDown}
           disabled={disabled}
           onFocus={onFocus}

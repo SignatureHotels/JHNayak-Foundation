@@ -123,7 +123,7 @@ const ChartRoomListeningPage = () => {
   const handleLoadMore = useCallback(() => {
     setLookbackDate((prev) => {
       const newDate = new Date(prev);
-      newDate.setDate(newDate.getDate() - 90);
+      newDate.setDate(newDate.getDate() - 60);
       return newDate;
     });
   }, []);
