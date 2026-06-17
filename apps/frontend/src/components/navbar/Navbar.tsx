@@ -26,7 +26,7 @@ const Navbar = () => {
 
   // Fetch aggregated alerts for the entire user (across all portfolios)
   // The backend handles unique de-duplication across portfolios for us
-  const { data: alerts } = useUserAlerts(undefined, 100, false, {
+  const { data: alerts } = useUserAlerts(undefined, 99, false, {
     enabled: shouldFetchAlerts,
   });
 
