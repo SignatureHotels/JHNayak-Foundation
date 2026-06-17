@@ -70,19 +70,29 @@ export const useCompositeSignalIntelligenceStyles = (
       lineHeight: 1.25,
       letterSpacing: 0,
     },
-    statusPill: {
-      width: 'fit-content',
-      minWidth: theme.spacing(7.2),
-      padding: theme.spacing(0.35, 1.15),
-      borderRadius: theme.spacing(0.7),
-      border: `1px solid ${colors.green}`,
-      color: colors.green,
-      fontFamily: pageFontFamily,
-      fontSize: '0.75rem',
-      fontWeight: 700,
-      lineHeight: 1.15,
-      textAlign: 'center' as const,
-      backgroundColor: alpha(colors.green, colorMode === 'light' ? 0.08 : 0.12),
+    statusPill: (status: string) => {
+      const norm = status.toLowerCase();
+      let statusColor = colors.green;
+      if (norm.includes('bearish')) {
+        statusColor = colors.bearish;
+      } else if (norm.includes('neutral')) {
+        statusColor = colors.warning;
+      }
+
+      return {
+        width: 'fit-content',
+        minWidth: theme.spacing(7.2),
+        padding: theme.spacing(0.35, 1.15),
+        borderRadius: theme.spacing(0.7),
+        border: `1px solid ${statusColor}`,
+        color: statusColor,
+        fontFamily: pageFontFamily,
+        fontSize: '0.75rem',
+        fontWeight: 700,
+        lineHeight: 1.15,
+        textAlign: 'center' as const,
+        backgroundColor: alpha(statusColor, colorMode === 'light' ? 0.08 : 0.12),
+      };
     },
     confidenceGroup: {
       ...commonStyles.flexColumnGap(0.25),

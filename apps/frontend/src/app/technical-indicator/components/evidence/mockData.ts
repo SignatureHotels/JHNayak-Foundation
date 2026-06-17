@@ -16,16 +16,7 @@ export type EvidenceCardData = {
 };
 
 export const evidenceCards: EvidenceCardData[] = [
-  {
-    title: 'Technical Evidence',
-    icon: mdiChartLineVariant,
-    rows: [
-      { label: 'Score', value: '82/100' },
-      { label: 'Signal', value: 'Bullish' },
-      { label: 'MACD', value: 'Bullish Cross' },
-      { label: 'Volume', value: '1.3% Avg.' },
-    ],
-  },
+  
   {
     title: 'Sentiment Evidence',
     icon: mdiMessageOutline,
@@ -37,7 +28,7 @@ export const evidenceCards: EvidenceCardData[] = [
     ],
   },
   {
-    title: 'Historical Evidence',
+    title: 'fundamental Evidence',
     icon: mdiEyeOutline,
     rows: [
       { label: 'Similar Event', value: 'High' },
@@ -64,6 +55,16 @@ export const evidenceCards: EvidenceCardData[] = [
       { label: 'Earning', value: '$275.5 B' },
       { label: 'Dates', value: '$275.5 B' },
       { label: 'Inspect', value: '31.17%' },
+    ],
+  },
+  {
+    title: 'Technical Evidence',
+    icon: mdiChartLineVariant,
+    rows: [
+      { label: 'Score', value: '82/100' },
+      { label: 'Signal', value: 'Bullish' },
+      { label: 'MACD', value: 'Bullish Cross' },
+      { label: 'Volume', value: '1.3% Avg.' },
     ],
   },
 ];

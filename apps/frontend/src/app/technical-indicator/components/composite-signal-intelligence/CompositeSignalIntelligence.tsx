@@ -21,7 +21,7 @@ const CompositeSignalIntelligence = ({
             <Box sx={styles.cardTop}>
               <Box sx={styles.signalGroup}>
                 <Typography sx={styles.cardTitle}>{card.title}</Typography>
-                <Box sx={styles.statusPill}>{card.status}</Box>
+                <Box sx={styles.statusPill(card.status)}>{card.status}</Box>
               </Box>
               <Box sx={styles.confidenceGroup}>
                 <Typography sx={styles.confidenceLabel}>Confidence</Typography>
