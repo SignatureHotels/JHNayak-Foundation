@@ -46,7 +46,7 @@ export class PortfolioStocksService {
   constructor(
     private readonly queryEngine: QueryEngine,
     private readonly helper: PortfolioHelperService
-  ) {}
+  ) { }
 
   // ---------------------------------------------------------------------------
   // Holdings identifiers
@@ -131,8 +131,8 @@ export class PortfolioStocksService {
           displayLabels === null
             ? sql``
             : displayLabels.length === 0
-            ? sql`AND FALSE`
-            : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+              ? sql`AND FALSE`
+              : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
       }
     }
 
@@ -209,8 +209,7 @@ export class PortfolioStocksService {
     } catch (error: unknown) {
       const errObj = error as { code?: string; message?: string };
       this.logger.error(
-        `getSectorWisePortfolioStocksAllocation failed portfolioId=${portfolioId} pgCode=${
-          errObj?.code ?? 'n/a'
+        `getSectorWisePortfolioStocksAllocation failed portfolioId=${portfolioId} pgCode=${errObj?.code ?? 'n/a'
         }: ${errObj?.message ?? String(error)}`
       );
       throw new InternalServerErrorException(
@@ -242,8 +241,8 @@ export class PortfolioStocksService {
         displayLabels === null
           ? sql``
           : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+            ? sql`AND FALSE`
+            : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
     }
 
     const requestedLimit = Math.max(1, Number(limit) || 1);
@@ -320,8 +319,8 @@ export class PortfolioStocksService {
         displayLabels === null
           ? sql``
           : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+            ? sql`AND FALSE`
+            : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
     }
 
     const earningsView =
@@ -386,8 +385,7 @@ export class PortfolioStocksService {
     } catch (error: unknown) {
       const errObj = error as { code?: string; message?: string };
       this.logger.error(
-        `getPortfolioBenchmarkDrawdownValueTrend failed portfolioId=${portfolioId} pgCode=${
-          errObj?.code ?? 'n/a'
+        `getPortfolioBenchmarkDrawdownValueTrend failed portfolioId=${portfolioId} pgCode=${errObj?.code ?? 'n/a'
         }: ${errObj?.message ?? String(error)}`
       );
       throw new InternalServerErrorException(
