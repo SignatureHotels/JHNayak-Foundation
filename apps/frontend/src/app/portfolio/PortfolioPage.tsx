@@ -12,6 +12,7 @@ import {
   useRef,
 } from 'react';
 import { Grid } from '@mui/material';
+import { useInView } from 'react-intersection-observer';
 import HorizontalNav from './components/horizontal-nav/HorizontalNav';
 import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
@@ -155,27 +156,12 @@ const PortfolioPage = () => {
 
   const bumpStocksGridRefresh = useCallback(() => {
     setStocksGridRefreshToken((n) => n + 1);
+    // 'portfolio' prefix invalidates all portfolio queries (holdings, jobs, analysis, etc.)
     void queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-    void queryClient.invalidateQueries({
-      queryKey: ['portfolio', 'holdings-identifiers'],
-    });
     void queryClient.invalidateQueries({ queryKey: ['user'] });
     void queryClient.invalidateQueries({ queryKey: ['global-watchlist'] });
-    void queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
-    const uid = profile?.user_id;
-    if (uid) {
-      void queryClient.invalidateQueries({
-        queryKey: ['portfolio', 'active-markets', uid],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ['user_markets', uid],
-      });
-    } else {
-      void queryClient.invalidateQueries({
-        queryKey: ['portfolio', 'active-markets'],
-      });
-    }
-  }, [queryClient, profile?.user_id]);
+    // 'user_markets' and 'user-portfolios' are handled implicitly or don't need redundant invalidation
+  }, [queryClient]);
 
   const successModalVariantRef = useRef(successModalVariant);
   successModalVariantRef.current = successModalVariant;
@@ -438,6 +424,11 @@ const PortfolioPage = () => {
     setDeleteModalOpen(false);
   };
 
+  const { ref: bottomRef, inView: bottomInView } = useInView({
+    triggerOnce: true,
+    rootMargin: '400px 0px',
+  });
+
   const handleDeletePortfolio = () => {
     // Handle delete portfolio logic here
   };
@@ -677,36 +668,42 @@ const PortfolioPage = () => {
         </Grid>
       </Grid>
 
-      <Grid container spacing={2} sx={styles.secondGridContainer}>
-        <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
-          <Suspense fallback={<LoadingFallbackComponents />}>
-            <SectorAllocation
-              viewMode={viewMode}
-              portfolioId={marketBackedPortfolioId}
-              activeCountry={activeCountry}
-              userId={profile?.user_id}
-            />
-          </Suspense>
-        </Grid>
-        <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
-          <Suspense fallback={<LoadingFallbackComponents />}>
-            <PortfolioValue
-              viewMode={viewMode}
-              portfolioId={marketBackedPortfolioId}
-              activeCountry={activeCountry}
-              userId={profile?.user_id}
-            />
-          </Suspense>
-        </Grid>
-      </Grid>
+      <div ref={bottomRef} style={{ minHeight: '800px', width: '100%' }}>
+        {bottomInView && (
+          <>
+            <Grid container spacing={2} sx={styles.secondGridContainer}>
+              <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <SectorAllocation
+                    viewMode={viewMode}
+                    portfolioId={marketBackedPortfolioId}
+                    activeCountry={activeCountry}
+                    userId={profile?.user_id}
+                  />
+                </Suspense>
+              </Grid>
+              <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <PortfolioValue
+                    viewMode={viewMode}
+                    portfolioId={marketBackedPortfolioId}
+                    activeCountry={activeCountry}
+                    userId={profile?.user_id}
+                  />
+                </Suspense>
+              </Grid>
+            </Grid>
 
-      <Suspense fallback={<LoadingFallbackComponents />}>
-        <PortfolioAnalysis
-          viewMode={viewMode}
-          portfolioId={viewMode === 'portfolio' ? dataPortfolioId || 0 : 0}
-          activeCountry={activeCountry}
-        />
-      </Suspense>
+            <Suspense fallback={<LoadingFallbackComponents />}>
+              <PortfolioAnalysis
+                viewMode={viewMode}
+                portfolioId={viewMode === 'portfolio' ? dataPortfolioId || 0 : 0}
+                activeCountry={activeCountry}
+              />
+            </Suspense>
+          </>
+        )}
+      </div>
 
       <DeletePortfolioModal
         open={deleteModalOpen}
