@@ -14,6 +14,7 @@ import type {
 } from '@ef-workspace/shared-utility';
 import {
   SCHEMA_NAMES,
+  TABLE_NAMES,
   VIEW_NAMES,
 } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -447,28 +448,33 @@ export class EarningsService {
         ? sql``
         : displayLabels.length === 0
         ? sql`AND FALSE`
-        : sql`AND ${this.buildAssignedMarketDisplayClause(displayLabels)}`;
+        : sql`AND ${this.buildAssignedMarketDisplayClause(displayLabels, 's')}`;
     const portfolioFilter =
       normalizedUserId === null
-        ? sql`v.portfolio_id = 4`
-        : sql`(v.user_id = ${normalizedUserId} OR v.portfolio_id = 4)`;
+        ? sql`p.portfolio_id = 4`
+        : sql`(p.user_id = ${normalizedUserId} OR p.portfolio_id = 4)`;
 
+    // Use base tables directly (ingest_db.portfolio + portfolio_stocks + stocks).
+    // vw_portfolio_stocks_details joins price data and aggregates which makes it ~27s.
+    // Base table query is ~5s for 136 stocks — no price join needed for ticker resolution.
     const result = await this.queryEngine.executeSql<AppStockDetails>`
-      SELECT DISTINCT ON (v.ticker)
-        v.stock_id,
-        v.ticker,
-        v.company_name,
-        v.country_name,
-        v.country_name_display,
-        v.canonical_ticker
-      FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
-      )} v
+      SELECT DISTINCT ON (s.ticker)
+        ps.stock_id,
+        s.ticker,
+        s.company_name,
+        s.country_name,
+        s.country_name_display,
+        s.canonical_ticker
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        ON ps.portfolio_id = p.portfolio_id
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+        ON s.stock_id = ps.stock_id
       WHERE ${portfolioFilter}
-        AND v.ticker IS NOT NULL
-        AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+        AND s.ticker IS NOT NULL
+        AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
         ${assignmentFilter}
-      ORDER BY v.ticker, v.stock_id, v.last_updated DESC NULLS LAST, v.price_date DESC NULLS LAST
+      ORDER BY s.ticker, ps.stock_id
     `;
 
     const stockDetailsByTicker = new Map<string, AppStockDetails>();
@@ -545,10 +551,13 @@ export class EarningsService {
     return markets.includes('Global') || markets.length === 0 ? null : markets;
   }
 
-  private buildAssignedMarketDisplayClause(displayLabels: string[]) {
+  private buildAssignedMarketDisplayClause(
+    displayLabels: string[],
+    tableAlias = 'v'
+  ) {
     const clauses = displayLabels.map(
       (displayLabel) =>
-        sql`upper(trim(COALESCE(v.country_name_display, ''))) = upper(trim(${displayLabel}))`
+        sql`upper(trim(COALESCE(${sql.raw(tableAlias)}.country_name_display, ''))) = upper(trim(${displayLabel}))`
     );
 
     return sql`(${sql.join(clauses, sql` OR `)})`;
