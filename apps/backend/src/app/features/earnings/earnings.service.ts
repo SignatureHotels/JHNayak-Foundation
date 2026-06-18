@@ -14,7 +14,6 @@ import type {
 } from '@ef-workspace/shared-utility';
 import {
   SCHEMA_NAMES,
-  TABLE_NAMES,
   VIEW_NAMES,
 } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -51,8 +50,9 @@ export class EarningsService {
   private readonly baseUrl: string;
   private readonly profileUrl: string;
   private readonly apiKey: string;
-  private readonly profileRequestConcurrency = 12;
-  private readonly profileRequestTimeoutMs = 3000;
+  /** Max symbols per batch request — stays well within URL length limits. */
+  private readonly SYMBOLS_BATCH_SIZE = 100;
+  private readonly profileRequestTimeoutMs = 8000;
 
   constructor(
     private readonly httpService: HttpService,
@@ -291,6 +291,12 @@ export class EarningsService {
     }
   }
 
+  /**
+   * Fetch company profiles in parallel batches of SYMBOLS_BATCH_SIZE.
+   * FMP /stable/profile supports comma-separated symbols so we send up to
+   * 100 tickers per request. All batches run in parallel — 500 stocks
+   * becomes ~5 concurrent calls instead of 42 sequential rounds.
+   */
   private async getCompanyProfilesBySymbol(
     symbols: string[]
   ): Promise<Map<string, FmpCompanyProfileItem>> {
@@ -307,27 +313,52 @@ export class EarningsService {
       return profilesBySymbol;
     }
 
-    for (
-      let index = 0;
-      index < uniqueSymbols.length;
-      index += this.profileRequestConcurrency
-    ) {
-      const symbolBatch = uniqueSymbols.slice(
-        index,
-        index + this.profileRequestConcurrency
-      );
+    // Split into batches of SYMBOLS_BATCH_SIZE and run ALL batches in parallel.
+    const batches: string[][] = [];
+    for (let i = 0; i < uniqueSymbols.length; i += this.SYMBOLS_BATCH_SIZE) {
+      batches.push(uniqueSymbols.slice(i, i + this.SYMBOLS_BATCH_SIZE));
+    }
 
-      await Promise.all(
-        symbolBatch.map(async (symbol) => {
-          const profile = await this.getCompanyProfile(symbol);
-          if (profile) {
-            profilesBySymbol.set(symbol, profile);
-          }
-        })
-      );
+    const batchResults = await Promise.all(
+      batches.map((batch) => this.getCompanyProfilesBatch(batch))
+    );
+
+    for (const profiles of batchResults) {
+      for (const profile of profiles) {
+        const sym = profile.symbol?.trim().toUpperCase();
+        if (sym) {
+          profilesBySymbol.set(sym, profile);
+        }
+      }
     }
 
     return profilesBySymbol;
+  }
+
+  /**
+   * Fetch profiles for a batch of symbols in a single HTTP call.
+   * Uses comma-separated `symbols` param supported by FMP stable API.
+   */
+  private async getCompanyProfilesBatch(
+    symbols: string[]
+  ): Promise<FmpCompanyProfileItem[]> {
+    if (symbols.length === 0) return [];
+    try {
+      const url = new URL(this.profileUrl);
+      url.searchParams.set('symbols', symbols.join(','));
+      if (!url.searchParams.has('apikey')) {
+        if (!this.apiKey) return [];
+        url.searchParams.set('apikey', this.apiKey);
+      }
+      const { data } = await firstValueFrom(
+        this.httpService.get<FmpCompanyProfileItem[]>(url.toString(), {
+          timeout: this.profileRequestTimeoutMs,
+        })
+      );
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
   }
 
   private getProfileImage(
@@ -419,8 +450,8 @@ export class EarningsService {
         : sql`AND ${this.buildAssignedMarketDisplayClause(displayLabels)}`;
     const portfolioFilter =
       normalizedUserId === null
-        ? sql`p.portfolio_id = 4`
-        : sql`(p.user_id = ${normalizedUserId} OR p.portfolio_id = 4)`;
+        ? sql`v.portfolio_id = 4`
+        : sql`(v.user_id = ${normalizedUserId} OR v.portfolio_id = 4)`;
 
     const result = await this.queryEngine.executeSql<AppStockDetails>`
       SELECT DISTINCT ON (v.ticker)
@@ -433,8 +464,6 @@ export class EarningsService {
       FROM ${sql.raw(
         VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
       )} v
-      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p
-        ON p.portfolio_id = v.portfolio_id
       WHERE ${portfolioFilter}
         AND v.ticker IS NOT NULL
         AND (v.action IS NULL OR LOWER(v.action) != 'delete')
@@ -479,12 +508,11 @@ export class EarningsService {
     const normalize = (value: string) => value.trim().toUpperCase();
     const displayLabels = new Set<string>();
 
+    // Match only against country_name_display — market tokens are stored as display names.
     allowedMarkets.forEach((market) => {
       const normalizedMarket = normalize(market);
       const matchingMarket = catalogResult.rows.find(
-        (row) =>
-          normalize(row.country_name) === normalizedMarket ||
-          normalize(row.country_name_display || '') === normalizedMarket
+        (row) => normalize(row.country_name_display || '') === normalizedMarket
       );
 
       if (matchingMarket?.country_name_display?.trim()) {

@@ -325,7 +325,7 @@ export function buildUserPortfolioEligibleStocksCte(
     : sql``;
 
   return sql`eligible_stocks AS (
-    SELECT DISTINCT v.stock_id
+    SELECT DISTINCT ON (v.stock_id) v.stock_id, v.canonical_ticker
     FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
     WHERE (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
       AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
@@ -333,6 +333,7 @@ export function buildUserPortfolioEligibleStocksCte(
       ${countryClause}
       ${buildStocksGridSectorFilterSql(sectors, 'v')}
       ${buildStocksGridSentimentFilterSql(sentiments, 'v')}
+    ORDER BY v.stock_id
   )`;
 }
 
@@ -348,9 +349,9 @@ export function resolveMarketTokensToDisplayLabels(
   const displays = new Set<string>();
   for (const token of tokens) {
     const nt = normKey(token);
-    const row =
-      catalog.find((r) => normKey(r.name) === nt) ||
-      catalog.find((r) => !!r.display_name && normKey(r.display_name) === nt);
+    const row = catalog.find(
+      (r) => !!r.display_name && normKey(r.display_name) === nt
+    );
     if (row?.display_name?.trim()) {
       displays.add(row.display_name.trim());
     }

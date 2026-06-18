@@ -880,7 +880,8 @@ export class PortfolioMutationsService {
         await this.supportMailService.notifyStockDeletion(
           stockId,
           userInfo.fullName || 'Unknown User',
-          userInfo.email
+          userInfo.email,
+          ticker  // pre-resolved before the external delete — stock may no longer exist in DB
         );
       }
 

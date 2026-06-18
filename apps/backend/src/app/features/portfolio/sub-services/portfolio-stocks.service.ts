@@ -247,14 +247,12 @@ export class PortfolioStocksService {
 
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
-    const sectorFilter = buildStocksGridSectorFilterSql(sectors, 'det');
-    const sentimentFilter = buildStocksGridSentimentFilterSql(sentiments, 'det');
 
     // Use vw_portfolio_stocks_details to get active stock_ids — no ingest_db join needed.
     const rows = await this.queryEngine
       .executeSql<PortfolioStocksMarketAlerts>`
         WITH active_stocks AS (
-          SELECT DISTINCT v.stock_id
+          SELECT DISTINCT v.stock_id, v.canonical_ticker, v.ticker
           FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
           WHERE v.portfolio_id = ${portfolioId}
             AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
@@ -264,7 +262,7 @@ export class PortfolioStocksService {
           ${portfolioId}::int AS portfolio_id,
           v.alert_id,
           v.stock_id,
-          COALESCE(v.stock_symbol, det.ticker)::text AS stock_symbol,
+          COALESCE(v.stock_symbol, a.ticker)::text AS stock_symbol,
           COALESCE(v.alert_type, '')::text AS alert_type,
           COALESCE(v.description, '')::text AS description,
           COALESCE(v.source, '')::text AS source,
@@ -275,13 +273,10 @@ export class PortfolioStocksService {
           COALESCE(v.created_at, v.alert_date)::text AS created_at,
           0::int AS user_id,
           ''::text AS market_name,
-          det.canonical_ticker
+          a.canonical_ticker
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS)} v
         JOIN active_stocks a ON a.stock_id = v.stock_id
-        JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} det ON det.stock_id = v.stock_id
         WHERE UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
-          ${sectorFilter}
-          ${sentimentFilter}
         ORDER BY COALESCE(v.alert_date, v.created_at) DESC, v.alert_id DESC
         LIMIT ${fetchLimit} OFFSET ${offset}
       `;
@@ -310,38 +305,18 @@ export class PortfolioStocksService {
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
     if (!portfolioId) throw new BadRequestException('Portfolio ID is required');
 
-    // Portfolio 4 (Default shared) → filter by user's assigned market.
-    const isSharedPortfolio = Number(portfolioId) === SHARED_PORTFOLIO_ID;
-    let assignmentSql = sql``;
-    if (isSharedPortfolio && userId != null && Number.isFinite(Number(userId))) {
-      const displayLabels = await this.helper.resolveAssignmentDisplayLabels(Number(userId));
-      assignmentSql =
-        displayLabels === null
-          ? sql``
-          : displayLabels.length === 0
-            ? sql`AND FALSE`
-            : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
-    }
-
     const earningsView =
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS;
 
+    // Simplified: query the view directly by portfolio_id — no CTE needed.
+    // The old eligible CTE was joining vw_portfolio_stocks_details (heavy price-data scan)
+    // causing 25s latency. The view already scopes rows by portfolio_id correctly.
     const result = await this.queryEngine
       .executeSql<PortfolioStocksUpcomingEarnings>`
-        WITH eligible AS (
-          SELECT DISTINCT v.stock_id
-          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-          WHERE v.portfolio_id = ${portfolioId}
-            AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
-            ${assignmentSql}
-            ${buildStocksGridSectorFilterSql(sectors, 'v')}
-            ${buildStocksGridSentimentFilterSql(sentiments, 'v')}
-        )
         SELECT e.*
         FROM ${sql.raw(earningsView)} e
         WHERE e.portfolio_id = ${portfolioId}
           AND e.earnings_date >= CURRENT_DATE
-          AND e.stock_id IN (SELECT stock_id FROM eligible)
         ORDER BY e.earnings_date ASC
       `;
     return result.rows;

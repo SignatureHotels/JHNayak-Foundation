@@ -15,7 +15,6 @@ import { QueryEngine } from '../../../common/query-engine';
 import {
   SCHEMA_NAMES,
   VIEW_NAMES,
-  TABLE_NAMES,
 } from '../../../common/database/constants';
 import {
   PortfolioStocksDetails,
@@ -34,8 +33,8 @@ import {
   buildStocksGridOrderBySql,
   buildStocksGridSectorFilterSql,
   buildStocksGridSentimentFilterSql,
-  buildVwStocksDetailsMarketFilter,
   buildUserPortfolioEligibleStocksCte,
+  buildVwStocksDetailsMarketFilter,
   pickActiveMarketTabsFromCatalog,
   SHARED_PORTFOLIO_ID,
   withPortfolioTiming,
@@ -182,10 +181,11 @@ export class MarketStocksService {
     sectors?: string[],
     sentiments?: string[]
   ): Promise<any> {
-    // quantity / action / priority are universal in this system — when updated
-    // they apply to all users globally. vw_stocks_details already reflects the
-    // latest values, so no portfolio_stocks + portfolio join is needed here.
-    return this.getUserStocksDetails(
+    // Market view stocks grid should only show stocks from the user's own portfolios
+    // + the shared default portfolio (id=4), scoped by their assigned markets.
+    // Delegates to getUserDefaultPortfolioStocksDetails which reads
+    // vw_portfolio_stocks_details filtered by (user_id = userId OR portfolio_id = SHARED_PORTFOLIO_ID).
+    return this.getUserDefaultPortfolioStocksDetails(
       userId,
       country,
       limit,
@@ -462,43 +462,27 @@ export class MarketStocksService {
     sectors?: string[],
     sentiments?: string[]
   ): Promise<PortfolioStocksUpcomingEarnings[]> {
-    const debugContext = { userId, country: countryName || 'Global', limit, offset, sectors, sentiments };
-    const displayLabels = await withPortfolioTiming(
-      this.logger,
-      'getUserPortfolioUpcomingEarnings',
-      'resolveAssignments',
-      debugContext,
-      () => this.helper.resolveAssignmentDisplayLabels(userId)
-    );
+    // Country filter: skip for 'global' or empty, apply for specific country tabs
+    const c = (countryName || '').trim();
+    const isGlobal = !c || c.toLowerCase() === 'global';
+    const countryFilter = !isGlobal
+      ? sql`AND v.country_name_display = ${c}`
+      : sql``;
 
-    const eligibleStocksCte = buildUserPortfolioEligibleStocksCte(
-      userId, countryName, displayLabels, sectors, sentiments
-    );
-
-    const results = await withPortfolioTiming(
-      this.logger,
-      'getUserPortfolioUpcomingEarnings',
-      'dbQuery',
-      debugContext,
-      () => this.queryEngine.executeSql<PortfolioStocksUpcomingEarnings>`
-      WITH eligible_stocks AS (
-        SELECT DISTINCT ps.stock_id
-        FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
-        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p ON ps.portfolio_id = p.portfolio_id
-        WHERE (p.user_id = ${userId} OR ps.portfolio_id = ${SHARED_PORTFOLIO_ID})
-          AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
-      )
-      SELECT
-        v.*,
-        s.canonical_ticker
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS)} v
-      JOIN eligible_stocks e ON e.stock_id = v.stock_id
-      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
-      WHERE v.earnings_date >= CURRENT_DATE
-      ORDER BY v.earnings_date ASC, v.stock_id
-      LIMIT ${limit} OFFSET ${offset}
-    `
-    );
+    // Simplified: filter the view directly by user_id + shared portfolio.
+    // The old approach built an eligible_stocks CTE (portfolio + portfolio_stocks join)
+    // and did an extra stocks JOIN for canonical_ticker — all already present in the view.
+    const results = await this.queryEngine
+      .executeSql<PortfolioStocksUpcomingEarnings>`
+        SELECT DISTINCT ON (v.stock_id)
+          v.*
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS)} v
+        WHERE v.earnings_date >= CURRENT_DATE
+          AND (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
+          ${countryFilter}
+        ORDER BY v.stock_id, v.earnings_date ASC
+        LIMIT ${limit} OFFSET ${offset}
+      `;
     return results.rows;
   }
 
@@ -619,12 +603,10 @@ export class MarketStocksService {
         WITH ${eligibleStocksCte}
         SELECT DISTINCT ON (v.alert_date, v.stock_id, v.alert_type)
           v.*,
-          s.canonical_ticker
+          es.canonical_ticker
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS)} v
-        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON v.stock_id = s.stock_id
-        WHERE 1=1
-          AND UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
-          AND v.stock_id IN (SELECT stock_id FROM eligible_stocks)
+        JOIN eligible_stocks es ON es.stock_id = v.stock_id
+        WHERE UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
         ORDER BY v.alert_date DESC, v.stock_id, v.alert_type, v.created_at DESC
         LIMIT ${fetchLimit} OFFSET ${offset}
       `
