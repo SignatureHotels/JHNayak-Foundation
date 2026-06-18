@@ -850,9 +850,18 @@ export class PortfolioMutationsService {
     }
 
     const ticker = await this.resolveStockDeleteTicker(stockId, requestedTicker);
+
+    // Resolve user info before the API call so we can:
+    // 1. Include email in the Lambda payload (for deleted_by_email audit)
+    // 2. Reuse it for the notification email without a second DB lookup
+    const userInfo = requestingUserId
+      ? await this.supportMailService.getLoggedUserInfo(requestingUserId)
+      : null;
+
     const payload = {
       stock_id: stockId,
       ticker,
+      email: userInfo?.email || '',   // Lambda uses this for deleted_by_email audit
       dry_run: false,
     };
 
@@ -874,9 +883,7 @@ export class PortfolioMutationsService {
         );
       }
 
-      if (requestingUserId) {
-        const userInfo =
-          await this.supportMailService.getLoggedUserInfo(requestingUserId);
+      if (userInfo) {
         await this.supportMailService.notifyStockDeletion(
           stockId,
           userInfo.fullName || 'Unknown User',
