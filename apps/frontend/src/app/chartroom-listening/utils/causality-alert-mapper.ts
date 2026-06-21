@@ -32,7 +32,7 @@ export function stableAlertIdFromCausalityRow(
 export function mapCausalityNewsFeedToChatroomAlert(
   row: StockCausalityNewsFeed,
   alertType: 'NEWS' | 'COMPANY_ANNOUNCEMENT'
-): ChatroomStocksAlerts {
+): ChatroomStocksAlerts & { summary_short?: string } {
   const pub =
     typeof row.published_at === 'string' ? row.published_at.trim() : '';
   const fet =
