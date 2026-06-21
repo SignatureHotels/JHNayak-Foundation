@@ -16,8 +16,10 @@ export const useFilteredSentiment = (
     includeKeywordSamples = true, // Default true
     enabled = true
 ) => {
+    const datesKey = [...dates].sort().join(',');
+
     return useApiQuery<FilteredSentimentResponse>(
-        ['filtered-sentiment', stockId, dates.sort().join(','), JSON.stringify(filters), includeMessages, includeKeywordSamples],
+        ['filtered-sentiment', stockId, datesKey, JSON.stringify(filters), includeMessages, includeKeywordSamples],
         (apiClient) =>
             getFilteredSentiment(apiClient, stockId, dates, filters, includeMessages, includeKeywordSamples),
         false,
@@ -26,4 +28,3 @@ export const useFilteredSentiment = (
         }
     );
 };
-

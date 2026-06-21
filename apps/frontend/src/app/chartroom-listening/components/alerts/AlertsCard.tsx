@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import React, { Fragment, useMemo } from 'react';
 import { Box, Typography, Tooltip } from '@mui/material';
 import { formatShortDate } from '../../../../utils';
 import Icon from '@mdi/react';
@@ -9,11 +9,47 @@ import { ChatroomStocksAlerts } from '@ef-workspace/shared-utility';
 import { useAlertsCardStyles } from './Alerts.styles';
 
 interface AlertsCardProps {
-  alert: ChatroomStocksAlerts & { url?: string };
+  alert: ChatroomStocksAlerts & { url?: string; summary_short?: string };
   onInfluencerClick?: (name: string) => void;
   isSelected?: boolean;
   onClick?: () => void;
 }
+
+const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
+const trailingUrlPunctuationRegex = /[),.;:\]}]+$/;
+
+const renderTextWithLinks = (
+  text: string,
+  linkStyles: ReturnType<typeof useAlertsCardStyles>['descriptionLink']
+) =>
+  text.split(urlRegex).map((part, index) => {
+    urlRegex.lastIndex = 0;
+    if (!urlRegex.test(part)) {
+      return <Fragment key={`${part}-${index}`}>{part}</Fragment>;
+    }
+
+    urlRegex.lastIndex = 0;
+    const trailingPunctuation = part.match(trailingUrlPunctuationRegex)?.[0] || '';
+    const url = trailingPunctuation
+      ? part.slice(0, -trailingPunctuation.length)
+      : part;
+
+    return (
+      <Fragment key={`${url}-${index}`}>
+        <Box
+          component="a"
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          sx={linkStyles}
+        >
+          {url}
+        </Box>
+        {trailingPunctuation}
+      </Fragment>
+    );
+  });
 
 // Determine icon type based on alert_type or severity
 const getIconType = (
@@ -149,6 +185,11 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
         <Typography variant="body2" sx={styles.alertMessage}>
           {alertMessage}
         </Typography>
+        {alert.summary_short && (
+          <Typography variant="body2" sx={styles.description}>
+            {renderTextWithLinks(alert.summary_short, styles.descriptionLink)}
+          </Typography>
+        )}
         {(alert.source || alert.alert_date) && (
           <Box sx={styles.alertFooter}>
             {alert.source && (

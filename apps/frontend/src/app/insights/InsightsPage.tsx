@@ -7,6 +7,7 @@ import { useInsightsPageStyles } from './InsightsPage.styles';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 import { Timeframe } from './utils/historical-price-transform';
 import { useState } from 'react';
+import { useInView } from 'react-intersection-observer';
 
 // Lazy load components
 const StockInsights = lazy(
@@ -26,6 +27,11 @@ const InsightsPage = () => {
   const effectiveTicker = providerTicker || ticker;
 
   const [globalTimeframe, setGlobalTimeframe] = useState<Timeframe>('2m');
+
+  const { ref: casualityRef, inView: casualityInView } = useInView({
+    triggerOnce: true,
+    rootMargin: '400px 0px',
+  });
 
   return (
     <Box sx={styles.pageContainer}>
@@ -65,14 +71,18 @@ const InsightsPage = () => {
               </Suspense>
             </Box>
           </Box>
-          <Suspense fallback={<LoadingFallbackComponents />}>
-            <CasualityAnalysis
-              key={`casuality-${effectiveTicker || stockId}`}
-              stockId={stockId}
-              ticker={effectiveTicker}
-              globalTimeframe={globalTimeframe}
-            />
-          </Suspense>
+          <div ref={casualityRef} style={{ minHeight: '400px', width: '100%' }}>
+            {casualityInView && (
+              <Suspense fallback={<LoadingFallbackComponents />}>
+                <CasualityAnalysis
+                  key={`casuality-${effectiveTicker || stockId}`}
+                  stockId={stockId}
+                  ticker={effectiveTicker}
+                  globalTimeframe={globalTimeframe}
+                />
+              </Suspense>
+            )}
+          </div>
           {/* <Suspense fallback={<LoadingFallbackComponents />}>
             <AISummary stockId={stockId} />
           </Suspense> */}

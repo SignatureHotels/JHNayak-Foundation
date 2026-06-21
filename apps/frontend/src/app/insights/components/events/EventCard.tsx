@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Fragment } from 'react';
 import { Box, Typography } from '@mui/material';
 import { EventData } from '../../utils/types';
 import { formatShortDate } from '../../../../utils';
@@ -7,6 +7,42 @@ import { useEventCardStyles } from './Events.styles';
 interface EventCardProps {
   event: EventData;
 }
+
+const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
+const trailingUrlPunctuationRegex = /[),.;:\]}]+$/;
+
+const renderTextWithLinks = (
+  text: string,
+  linkStyles: ReturnType<typeof useEventCardStyles>['descriptionLink']
+) =>
+  text.split(urlRegex).map((part, index) => {
+    urlRegex.lastIndex = 0;
+    if (!urlRegex.test(part)) {
+      return <Fragment key={`${part}-${index}`}>{part}</Fragment>;
+    }
+
+    urlRegex.lastIndex = 0;
+    const trailingPunctuation = part.match(trailingUrlPunctuationRegex)?.[0] || '';
+    const url = trailingPunctuation
+      ? part.slice(0, -trailingPunctuation.length)
+      : part;
+
+    return (
+      <Fragment key={`${url}-${index}`}>
+        <Box
+          component="a"
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          sx={linkStyles}
+        >
+          {url}
+        </Box>
+        {trailingPunctuation}
+      </Fragment>
+    );
+  });
 
 const EventCard: React.FC<EventCardProps> = ({ event }) => {
   const styles = useEventCardStyles();
@@ -33,6 +69,11 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
       <Typography variant="body2" sx={styles.headline}>
         {event.headline}
       </Typography>
+      {event.description && (
+        <Typography variant="body2" sx={styles.description}>
+          {renderTextWithLinks(event.description, styles.descriptionLink)}
+        </Typography>
+      )}
       <Typography variant="body2" sx={styles.dateTime}>
         {formatShortDate(event.date)} {event.time}
       </Typography>

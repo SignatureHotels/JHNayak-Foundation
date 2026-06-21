@@ -74,7 +74,6 @@ export const useWordCloudHeaderStyles = () => {
 
 export const useWordCloudContentStyles = () => {
   const theme = useTheme();
-  const commonStyles = useCommonStyles();
 
   return {
     scrollContainer: {

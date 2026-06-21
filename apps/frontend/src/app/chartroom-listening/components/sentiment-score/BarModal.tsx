@@ -1,8 +1,6 @@
 import { Dialog, Button, Box } from '@mui/material';
 import { CardLayout } from '../../../../components/card-layout';
 import { useSentimentChartStyles } from './SentimentScore.styles';
-import { useTheme } from '@mui/material';
-import { themeColors } from '../../../../theme/palette';
 
 interface BarModalProps {
   open: boolean;
@@ -15,7 +13,6 @@ interface BarModalProps {
 
 const BarModal = ({ open, onClose, onLike, onDislike, onAll, timestamp }: BarModalProps) => {
   const styles = useSentimentChartStyles();
-  const theme = useTheme();
 
   // Simple wrappers to close on click
   const handleLike = () => { onLike(); onClose(); };
@@ -69,4 +66,3 @@ const BarModal = ({ open, onClose, onLike, onDislike, onAll, timestamp }: BarMod
 };
 
 export default BarModal;
-

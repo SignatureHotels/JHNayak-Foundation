@@ -1,5 +1,5 @@
 import { useState, useMemo, memo } from 'react';
-import { Box, Typography, Avatar, IconButton, Popover, Modal, Button, alpha } from '@mui/material';
+import { Box, Typography, Avatar, IconButton, Popover, Modal, alpha } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiDotsVertical, mdiArrowExpandAll, mdiClose } from '@mdi/js';
 import { COMPONENT_ICONS } from '../../utils/constants';

@@ -286,14 +286,16 @@ Please do not reply to this message.
   async notifyStockDeletion(
     stockId: number,
     userFullName: string,
-    userEmail: string
+    userEmail: string,
+    ticker?: string
   ): Promise<void> {
     await this.notifyStockAuditAction({
       stockId,
       userFullName,
       userEmail,
+      ticker,
       subjectAction: 'Deleted',
-      actionLabel: 'Stock Deleted (Soft Delete)',
+      actionLabel: 'Stock Deleted',
       description:
         'a stock has been removed from the active portfolio listings on the ARGUS platform.',
       accentColor: '#EF4444',
@@ -321,6 +323,7 @@ Please do not reply to this message.
     stockId: number;
     userFullName: string;
     userEmail: string;
+    ticker?: string;
     subjectAction: string;
     actionLabel: string;
     description: string;
@@ -347,13 +350,15 @@ Please do not reply to this message.
         return;
       }
 
-      const stockResult = await this.queryEngine.executeSql<{ ticker: string }>`
-        SELECT ticker FROM ${sql.raw(
-        TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS
-      )}
-        WHERE stock_id = ${stockId}
-      `;
-      const ticker = stockResult.rows[0]?.ticker || `ID ${stockId}`;
+      // Use pre-resolved ticker if provided (avoids DB lookup after hard-delete).
+      let ticker = params.ticker?.trim();
+      if (!ticker) {
+        const stockResult = await this.queryEngine.executeSql<{ ticker: string }>`
+          SELECT ticker FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+          WHERE stock_id = ${stockId}
+        `;
+        ticker = stockResult.rows[0]?.ticker || `ID ${stockId}`;
+      }
       const timestamp = new Date();
       const subject = `[ARGUS] Stock ${subjectAction} Notice - ${ticker}`;
 

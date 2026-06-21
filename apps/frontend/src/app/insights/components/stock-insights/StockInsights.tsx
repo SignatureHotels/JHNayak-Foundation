@@ -7,6 +7,8 @@ import { StockInsightsHeaderCard } from './';
 import { useStockInsightsStyles } from './StockInsights.styles';
 import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 import { Timeframe } from '../../utils/historical-price-transform';
+import { useInView } from 'react-intersection-observer';
+import { LoadingFallbackComponents } from '../../../../components';
 
 interface StockInsightsProps {
   stockId: number;
@@ -24,6 +26,10 @@ const StockInsights = ({
   onTimeframeChange,
 }: StockInsightsProps) => {
   const styles = useStockInsightsStyles();
+  const { ref: lowerChartsRef, inView: lowerChartsInView } = useInView({
+    triggerOnce: true,
+    rootMargin: '350px 0px',
+  });
 
   return (
     <Box sx={styles.container}>
@@ -36,15 +42,23 @@ const StockInsights = ({
         onTimeframeChange={onTimeframeChange}
       />
 
-      <VolatilityOverviewChart
-        stockId={stockId}
-        ticker={ticker}
-        globalTimeframe={globalTimeframe}
-      />
+      <Box ref={lowerChartsRef} sx={{ minHeight: 480 }}>
+        {lowerChartsInView ? (
+          <>
+            <VolatilityOverviewChart
+              stockId={stockId}
+              ticker={ticker}
+              globalTimeframe={globalTimeframe}
+            />
 
-      <Box sx={styles.bottomChartsContainer}>
-        <CorrelationHeatmap stockId={stockId} />
-        <VolatilityBenchmark stockId={stockId} ticker={ticker} />
+            <Box sx={styles.bottomChartsContainer}>
+              <CorrelationHeatmap stockId={stockId} />
+              <VolatilityBenchmark stockId={stockId} ticker={ticker} />
+            </Box>
+          </>
+        ) : (
+          <LoadingFallbackComponents />
+        )}
       </Box>
     </Box>
   );

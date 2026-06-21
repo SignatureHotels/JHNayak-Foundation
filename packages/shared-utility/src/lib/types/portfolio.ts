@@ -407,6 +407,10 @@ export const PortfolioStocksDetailsSchema = {
     catalog_id: {
       type: ['string', 'null'],
     },
+    /** From vw_portfolio_stocks_details; identifies which user's portfolio this row belongs to. */
+    user_id: {
+      type: ['integer', 'null'],
+    },
     /** From ingest_db.portfolio_stocks; used for recency ordering in the grid. */
     last_updated: {
       type: ['string', 'null'],

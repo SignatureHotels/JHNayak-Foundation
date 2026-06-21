@@ -67,6 +67,11 @@ const databaseProvider: Provider = {
     const dbPassword = getDbConfigValue('DB_PASSWORD');
     const dbName = getDbConfigValue('DB_NAME');
 
+    // Read timeout from env — default 5 minutes (300,000 ms)
+    const queryTimeoutMs = Number(
+      getDbConfigValue('DB_QUERY_TIMEOUT_MS') || 300000
+    );
+
     const pool = new Pool({
       host: dbHost,
       port: dbPort,
@@ -80,6 +85,15 @@ const databaseProvider: Provider = {
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 10000,
       keepAlive: true,
+    });
+
+    // Set statement_timeout on every new connection automatically.
+    // This ensures ALL queries across the entire backend are cancelled
+    // if they exceed the configured timeout — no changes needed per service.
+    pool.on('connect', (client) => {
+      client.query(`SET statement_timeout = ${queryTimeoutMs}`).catch(() => {
+        // Non-fatal: log but don't block the connection
+      });
     });
 
     return drizzle(pool);

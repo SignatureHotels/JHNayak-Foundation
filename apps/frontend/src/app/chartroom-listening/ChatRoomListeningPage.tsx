@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
+import { useInView } from 'react-intersection-observer';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
 import { LoadingFallbackComponents } from '../../components';
@@ -8,6 +9,8 @@ import { useStockFromTicker } from '../../hooks/useStockFromTicker';
 // Import getTimeRange
 import { getTimeRange } from './utils/dateFilters';
 import { WordCloudWord } from './mock-data/word-cloud';
+import type { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
+import type { ChatRoomFilterState } from './components/chatroom-filters/ChatRoomFilters';
 
 // Lazy load components
 const ChartRoomFilters = lazy(
@@ -52,7 +55,7 @@ const ChartRoomListeningPage = () => {
   });
 
   // State for time filter (lifted from SentimentScore)
-  const [timeFilter, setTimeFilter] = useState<string>('last-month');
+  const [timeFilter, setTimeFilter] = useState<string>('last-2-months');
 
   // State for bar filter (from SentimentChart bar clicks)
   const [barFilterState, setBarFilterState] = useState<{
@@ -66,8 +69,8 @@ const ChartRoomListeningPage = () => {
   }>({ start: null, end: null });
 
   // Get stockId using the central hook
-  const { stockId: resolvedStockId, providerTicker, stockData } = useStockFromTicker();
-  const stockId = resolvedStockId || 1; // Fallback to 1 for testing if not found
+  const { stockId: resolvedStockId, providerTicker, stockData, isLoading } = useStockFromTicker();
+  const stockId = resolvedStockId ?? 0;
 
   // Handle bar like click
   const handleBarLikeClick = useCallback((timestamp: string) => {
@@ -103,7 +106,7 @@ const ChartRoomListeningPage = () => {
 
   // State for data lookback window (default 90 days)
   const [lookbackDate, setLookbackDate] = useState<Date>(() => {
-    const { startDate } = getTimeRange('last-month'); // Initialize with default timeFilter
+    const { startDate } = getTimeRange('last-2-months'); // Initialize with default timeFilter
     return new Date(startDate);
   });
 
@@ -123,12 +126,12 @@ const ChartRoomListeningPage = () => {
   const handleLoadMore = useCallback(() => {
     setLookbackDate((prev) => {
       const newDate = new Date(prev);
-      newDate.setDate(newDate.getDate() - 90);
+      newDate.setDate(newDate.getDate() - 60);
       return newDate;
     });
   }, []);
 
-  const [selectedWordMessages, setSelectedWordMessages] = useState<any[] | null>(null);
+  const [selectedWordMessages, setSelectedWordMessages] = useState<ChatroomStocksChatSentiments[] | null>(null);
   const [selectedAlertId, setSelectedAlertId] = useState<number | null>(null);
 
   const activeChartBoxRef = useRef<HTMLDivElement>(null);
@@ -162,9 +165,14 @@ const ChartRoomListeningPage = () => {
     if (range.start && range.end) {
       setTimeFilter('custom');
     } else {
-      setTimeFilter('last-month');
+      setTimeFilter('last-2-months');
     }
   }, []);
+
+  const { ref: aiBotRef, inView: aiBotInView } = useInView({
+    triggerOnce: true,
+    rootMargin: '400px 0px',
+  });
 
   const handleInfluencerClick = useCallback((name: string) => {
     setActiveFilters((prev) => ({
@@ -182,7 +190,7 @@ const ChartRoomListeningPage = () => {
     }, 100);
   }, []);
 
-  const handleFiltersChange = useCallback((newFilters: any) => {
+  const handleFiltersChange = useCallback((newFilters: ChatRoomFilterState) => {
     setActiveFilters(newFilters);
     setSelectedWordMessages(null); // Clear word cloud selection when filters change
 
@@ -196,9 +204,9 @@ const ChartRoomListeningPage = () => {
     <Box sx={styles.pageContainer}>
       <CommonContainer>
         <Box sx={styles.contentContainer}>
-          <SectionHeader stockDetails={stockData as any} />
+          <SectionHeader stockDetails={stockData} />
           <Box sx={styles.mainContent}>
-            {!stockId ? (
+            {isLoading || !stockId ? (
               <LoadingFallbackComponents />
             ) : (
               <>
@@ -285,12 +293,14 @@ const ChartRoomListeningPage = () => {
 
           </Box>
           {/* Full Width Chatbot Section */}
-          {stockId && (
-            <Box sx={{ marginTop: 3, width: '100%' }}>
-              <Suspense fallback={<LoadingFallbackComponents />}>
-                <AIChartBot stockId={stockId} />
-              </Suspense>
-            </Box>
+          {stockId > 0 && (
+            <div ref={aiBotRef} style={{ minHeight: '400px', width: '100%', marginTop: '24px' }}>
+              {aiBotInView && (
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <AIChartBot stockId={stockId} />
+                </Suspense>
+              )}
+            </div>
           )}
         </Box>
 
