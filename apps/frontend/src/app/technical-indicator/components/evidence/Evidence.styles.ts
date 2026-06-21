@@ -41,7 +41,7 @@ export const useEvidenceStyles = (colorMode: TechnicalIndicatorColorMode) => {
     },
     card: {
       ...commonStyles.flexColumnGap(1.25),
-      minHeight: theme.spacing(19),
+      minHeight: theme.spacing(24),
       padding: theme.spacing(1.85),
       ...commonStyles.backgroundColor(colors.surface),
       border: `1px solid ${colors.border}`,

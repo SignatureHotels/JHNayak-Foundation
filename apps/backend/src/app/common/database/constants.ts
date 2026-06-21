@@ -92,5 +92,7 @@ export const VIEW_NAMES = {
     VW_MARKET_AI_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_market_ai_analysis`,
     /** Ingestion jobs list API — `vw_stock_ingestion_request_progress` (not `vw_stock_ingestion_job_progress`). */
     VW_STOCK_INGESTION_JOB_PROGRESS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stock_ingestion_request_progress`,
+    VW_TECHNICAL_SENTIMENT_DAILY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_sentiment_daily`,
+    VW_TECHNICAL_INDICATOR_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_indicator_analysis`,
   },
 };

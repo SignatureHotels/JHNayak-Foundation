@@ -1,6 +1,7 @@
 /// <reference types='vitest' />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import path from 'path';
 
 const securityHeaders = {
   'X-Frame-Options': 'DENY',
@@ -18,7 +19,7 @@ export default defineConfig(() => ({
       '/api/v1': {
         target: 'http://localhost:8080',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+        rewrite: (p) => p.replace(/^\/api\/v1/, ''),
       },
     },
   },
@@ -26,6 +27,20 @@ export default defineConfig(() => ({
     port: 3000,
     host: 'localhost',
     headers: securityHeaders,
+  },
+  resolve: {
+    alias: {
+      // @highcharts/react v5 has no "exports" field, so Vite can't resolve
+      // subpath imports. We alias them directly to the physical files.
+      'highcharts/highstock': path.resolve(
+        __dirname,
+        '../../node_modules/highcharts/highstock.js'
+      ),
+      '@highcharts/react/Stock': path.resolve(
+        __dirname,
+        '../../node_modules/@highcharts/react/Stock.js'
+      ),
+    },
   },
   plugins: [react()],
   // Uncomment this if you are using workers.

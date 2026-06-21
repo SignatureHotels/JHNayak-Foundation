@@ -1,4 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
+import { TechnicalIndicatorAnalysis, TechnicalSentimentDaily } from '@ef-workspace/shared-utility';
 import {
   TechnicalIndicatorPriceHigh,
   TechnicalIndicatorProfile,
@@ -24,4 +25,23 @@ export class TechnicalIndicatorController {
   ): Promise<TechnicalIndicatorPriceHigh> {
     return this.technicalIndicatorService.getPriceHigh24h(Number(stockId));
   }
+
+  @Get('sentiment-daily')
+  async getSentimentDaily(
+    @Query('stockId') stockId = '',
+    @Query('days') days = '30'
+  ): Promise<TechnicalSentimentDaily[]> {
+    return this.technicalIndicatorService.getSentimentDaily(
+      Number(stockId),
+      Number(days)
+    );
+  }
+
+  @Get('analysis')
+  async getIndicatorAnalysis(
+    @Query('stockId') stockId = ''
+  ): Promise<TechnicalIndicatorAnalysis[]> {
+    return this.technicalIndicatorService.getIndicatorAnalysis(Number(stockId));
+  }
 }
+

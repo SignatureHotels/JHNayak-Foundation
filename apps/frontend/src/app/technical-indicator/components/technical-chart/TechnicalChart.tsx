@@ -10,8 +10,13 @@ import { setHighcharts } from '@highcharts/react/Stock';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
+import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
-import { calculateIntradayChange } from '../../../../utils';
+import {
+  calculateIntradayChange,
+  hasFreshIntradayPrice,
+  resolveStockPriceDisplay,
+} from '../../../../utils';
 import {
   getMarketSessionForInsights,
   INTRADAY_LIVE_REFETCH_MS,
@@ -49,7 +54,7 @@ import {
   TextAnnotation,
 } from './types';
 
-setHighcharts(Highcharts);
+setHighcharts(Highcharts as any);
 
 const sortCandlesByDate = (
   candles: ChartCandle[],
@@ -121,7 +126,7 @@ const TechnicalChart = ({
   );
   const [lastEodCandles, setLastEodCandles] = useState<ChartCandle[]>([]);
 
-  const { ticker, stockData } = useStockFromTicker();
+  const { ticker, stockId, stockData } = useStockFromTicker();
   const effectiveTicker =
     ticker || stockData?.canonical_ticker || stockData?.ticker || '';
   const { data: chartMeta } = useStockChartMetadata(
@@ -267,16 +272,90 @@ const TechnicalChart = ({
     [allCandles, visibleCandleLimit]
   );
   const latestCandle = allCandles[allCandles.length - 1];
+
+  // After-market data — same as StockValues for consistent price display
+  const { data: afterMarketData } = useAfterMarketData(stockId, !!stockId);
+  const mostRecentAfterMarket = useMemo(() => {
+    if (!afterMarketData || afterMarketData.length === 0) return undefined;
+    return [...afterMarketData]
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .pop();
+  }, [afterMarketData]);
+
+  // Raw realtime rows — use symbolCandidates fallback (same as candle pipeline)
+  // to avoid key-mismatch when API returns a different symbol variant
+  const rawRealtimeRows = useMemo(
+    () => {
+      const rows = getRowsForSymbol(realtimeBySymbol, symbolCandidates);
+      return Array.isArray(rows) ? rows : undefined;
+    },
+    [realtimeBySymbol, symbolCandidates]
+  ) as any[] | undefined;
+  const rawEodRows = Array.isArray(eodRowsForSymbol) ? eodRowsForSymbol : undefined;
+
+  // Use identical logic to StockValues: resolve price through live → after-market → fallback
+  const {
+    currentPrice: calculatedPrice,
+    priceChange: calculatedChangeValue,
+    percentChange: calculatedChangePct,
+    status: calcStatus,
+  } = useMemo(
+    () => calculateIntradayChange(rawRealtimeRows, rawEodRows),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [realtimeBySymbol, eodBySymbol, stockSymbol]
+  );
+
+  const hasLiveIntraday =
+    pollIntraday &&
+    calcStatus === 'ok' &&
+    hasFreshIntradayPrice(rawRealtimeRows, rawEodRows);
+
+  const resolvedPriceDisplay = useMemo(
+    () =>
+      resolveStockPriceDisplay({
+        price: stockData?.last_price_local_curr,
+        yfinanceClosingPrice: stockData?.yfinance_closing_price,
+        dayPriceChangePct: stockData?.day_price_change_pct,
+        yfinanceChangePct: stockData?.yfinance_close_price_change_pct,
+        dayPriceChange: stockData?.day_price_change_local_curr,
+        yfinancePriceChange: stockData?.yfinance_close_price_change,
+        livePrice: calculatedPrice,
+        liveChangePct: calculatedChangePct,
+        liveChangeValue: calculatedChangeValue,
+        afterMarketPrice: mostRecentAfterMarket?.off_market_price,
+        hasLiveIntraday,
+      }),
+    [
+      calculatedChangePct,
+      calculatedChangeValue,
+      calculatedPrice,
+      hasLiveIntraday,
+      mostRecentAfterMarket?.off_market_price,
+      stockData,
+    ]
+  );
+
+  // priceChange / percentChange: use resolved live values when available,
+  // otherwise fall back to candle-based calculation (non-1D periods)
   const { priceChange, percentChange } = useMemo(() => {
     if (!isIntradayPeriod) {
       return getHistoricalChange(allCandles);
     }
+    // For 1D: use the same resolved values as StockValues
+    return {
+      priceChange: resolvedPriceDisplay.displayChangeValue ?? 0,
+      percentChange: resolvedPriceDisplay.displayChangePct ?? 0,
+    };
+  }, [allCandles, isIntradayPeriod, resolvedPriceDisplay]);
 
-    return calculateIntradayChange(
-      allCandles,
-      Array.isArray(eodRowsForSymbol) ? eodRowsForSymbol : undefined
-    );
-  }, [allCandles, eodRowsForSymbol, isIntradayPeriod]);
+  // Volume: for 1D show total session volume (sum all candles), for other
+  // periods latestCandle.volume is already the full day bar volume
+  const displayVolume = useMemo(() => {
+    if (isIntradayPeriod && allCandles.length > 0) {
+      return allCandles.reduce((sum, c) => sum + (c.volume ?? 0), 0);
+    }
+    return latestCandle?.volume ?? null;
+  }, [allCandles, isIntradayPeriod, latestCandle?.volume]);
 
   const ma20 = useMemo(() => getAverageClose(allCandles, 20), [allCandles]);
   const ma50 = useMemo(() => getAverageClose(allCandles, 50), [allCandles]);
@@ -554,6 +633,7 @@ const TechnicalChart = ({
       }
       isModal={isModal}
       latestCandle={latestCandle}
+      displayVolume={displayVolume}
       ma20={ma20}
       ma50={ma50}
       ma200={ma200}

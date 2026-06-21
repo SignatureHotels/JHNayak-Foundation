@@ -7,6 +7,7 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { sql } from 'drizzle-orm';
 import { firstValueFrom } from 'rxjs';
+import { TechnicalIndicatorAnalysis, TechnicalSentimentDaily } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 
@@ -134,6 +135,55 @@ export class TechnicalIndicatorService {
     }
 
     return url.toString();
+  }
+
+  async getSentimentDaily(
+    stockId: number,
+    days = 30
+  ): Promise<TechnicalSentimentDaily[]> {
+    const normalizedStockId = Number(stockId);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const result = await this.queryEngine.executeSql<TechnicalSentimentDaily>`
+      SELECT *
+      FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_SENTIMENT_DAILY
+      )}
+      WHERE stock_id = ${normalizedStockId}
+      ORDER BY evidence_date DESC
+      LIMIT ${days}
+    `;
+
+    return result.rows;
+  }
+
+  async getIndicatorAnalysis(stockId: number): Promise<TechnicalIndicatorAnalysis[]> {
+    const normalizedStockId = Number(stockId);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const result = await this.queryEngine.executeSql<TechnicalIndicatorAnalysis>`
+      SELECT *
+      FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_ANALYSIS
+      )}
+      WHERE stock_id = ${normalizedStockId}
+        AND analysis_date = (
+          SELECT MAX(analysis_date)
+          FROM ${sql.raw(
+            VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_ANALYSIS
+          )}
+          WHERE stock_id = ${normalizedStockId}
+        )
+      ORDER BY sort_order ASC
+    `;
+
+    return result.rows;
   }
 
   private toNullableNumber(value: unknown): number | null {

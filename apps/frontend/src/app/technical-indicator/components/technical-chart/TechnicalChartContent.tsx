@@ -41,6 +41,7 @@ type TechnicalChartContentProps = {
   isLoading: boolean;
   isModal?: boolean;
   latestCandle?: ChartCandle;
+  displayVolume?: number | null;
   ma20: number | null;
   ma50: number | null;
   ma200: number | null;
@@ -79,6 +80,7 @@ const TechnicalChartContent = ({
   isLoading,
   isModal = false,
   latestCandle,
+  displayVolume,
   ma20,
   ma50,
   ma200,
@@ -130,7 +132,7 @@ const TechnicalChartContent = ({
   useEffect(() => {
     const chart = getChart();
     if (chart?.xAxis?.[0]) {
-      chart.xAxis[0].setExtremes(null, null);
+      chart.xAxis[0].setExtremes(undefined, undefined);
     }
   }, [selectedPeriod, getChart]);
 
@@ -217,7 +219,7 @@ const TechnicalChartContent = ({
         return;
       }
 
-      if (label === 'Indicators') {
+      if ((label as string) === 'Indicators') {
         onResetIndicators();
         return;
       }
@@ -377,7 +379,7 @@ const TechnicalChartContent = ({
         </Typography>
         <Typography sx={styles.summaryLabel}>Vol</Typography>
         <Typography sx={styles.summaryValue}>
-          {formatVolume(latestCandle?.volume)}
+          {formatVolume(displayVolume ?? latestCandle?.volume)}
         </Typography>
       </Box>
 

@@ -26,6 +26,13 @@ export const formatVolume = (value: number | null | undefined) => {
     return '--';
   }
 
+  if (value >= 1_000_000) {
+    return new Intl.NumberFormat('en-US', {
+      notation: 'compact',
+      maximumFractionDigits: 2,
+    }).format(value);
+  }
+
   return new Intl.NumberFormat('en-US').format(value);
 };
 
