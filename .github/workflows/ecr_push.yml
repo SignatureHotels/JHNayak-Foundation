@@ -8,6 +8,16 @@ on:
         required: false
         type: string
         default: ap-south-1
+      vite_app_logo:
+        description: Frontend logo asset path (baked in at build time)
+        required: false
+        type: string
+        default: /assets/brand-logo.png
+      vite_app_favicon:
+        description: Frontend favicon asset path (baked in at build time)
+        required: false
+        type: string
+        default: /assets/icon2.png
     secrets:
       aws_access_key_id:
         required: false
@@ -89,6 +99,8 @@ jobs:
           tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.FRONTEND_REPOSITORY }}:${{ github.sha }}
           build-args: |
             VITE_API_URL=/api
+            VITE_APP_LOGO=${{ inputs.vite_app_logo || '/assets/demo-logo.png' }}
+            VITE_APP_FAVICON=${{ inputs.vite_app_favicon || '/assets/icon3.png' }}
             NPM_AUTH_TOKEN=${{ env.NPM_AUTH_TOKEN }}
 
       - name: Build and push Backend Docker image

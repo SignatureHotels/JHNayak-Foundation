@@ -18,6 +18,8 @@ jobs:
     uses: ./.github/workflows/ecr_push.yml
     with:
       aws_region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      vite_app_logo: /assets/demo-logo.png
+      vite_app_favicon: /assets/icon3.png
     secrets:
       aws_access_key_id: ${{ secrets.AWS_KEY_DEV }}
       aws_secret_access_key: ${{ secrets.AWS_SECRET_DEV }}
