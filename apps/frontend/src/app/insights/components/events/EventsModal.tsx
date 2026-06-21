@@ -18,7 +18,6 @@ import { SectionHeader } from '../../../../components/section-header';
 import { themeColors } from '../../../../theme/palette';
 import { parseCalendarDateFromTimestampText } from '../../../../utils';
 import { useStockCausalityNewsFeed } from '../../../../api-hooks/insights/useStockCausalityNewsFeed';
-import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
 import { EventData } from '../../utils/types';
 import EventCard from './EventCard';
 import { useEventsStyles } from './Events.styles';
@@ -111,18 +110,27 @@ const EventsModal = ({
 
   const {
     data: causalityNews = [],
-    isLoading,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
+    isLoading: isNewsLoading,
+    fetchNextPage: fetchNextNewsPage,
+    hasNextPage: hasNextNewsPage,
+    isFetchingNextPage: isFetchingNextNewsPage,
   } = useStockCausalityNewsFeed(stockId, 100, open, {
     tab: 'direct',
     startDate,
     endDate,
   });
 
-  const { data: stockEvents = [], isLoading: isEventsLoading } =
-    useStocksEvents(stockId, open);
+  const {
+    data: causalityEvents = [],
+    isLoading: isEventsLoading,
+    fetchNextPage: fetchNextEventsPage,
+    hasNextPage: hasNextEventsPage,
+    isFetchingNextPage: isFetchingNextEventsPage,
+  } = useStockCausalityNewsFeed(stockId, 100, open, {
+    tab: 'events',
+    startDate,
+    endDate,
+  });
 
   const modalEvents = useMemo<EventData[]>(() => {
     const seenNewsKeys = new Set<string>();
@@ -153,6 +161,9 @@ const EventsModal = ({
             (typeof item.source_domain === 'string' && item.source_domain.trim()) ||
             'News',
           headline: (typeof item.headline === 'string' && item.headline) || '',
+          description:
+            (typeof item.summary_short === 'string' && item.summary_short.trim()) ||
+            undefined,
           date: at,
           time:
             dt && !Number.isNaN(dt.getTime())
@@ -162,27 +173,43 @@ const EventsModal = ({
         };
       });
 
-    const seenEventIds = new Set<number>();
-    const mappedEvents = stockEvents
-      .filter((event) => {
-        if (!event.event_id || seenEventIds.has(event.event_id)) return false;
-        seenEventIds.add(event.event_id);
+    const seenEventKeys = new Set<string>();
+    const mappedEvents = causalityEvents
+      .filter((item) => {
+        const url =
+          typeof item.canonical_url === 'string' ? item.canonical_url.trim() : '';
+        const key = url || `news_item_id:${String(item.news_item_id)}`;
+        if (!key || seenEventKeys.has(key)) return false;
+        seenEventKeys.add(key);
         return true;
       })
-      .map((event) => {
-        const dt = event.event_time ? new Date(event.event_time) : null;
+      .map((item) => {
+        const at = newsTimestampForDisplay(item.published_at, item.fetched_at);
+        const cal = parseCalendarDateFromTimestampText(at);
+        const dt =
+          cal ??
+          (at
+            ? (() => {
+                const parsed = new Date(at);
+                return Number.isNaN(parsed.getTime()) ? null : parsed;
+              })()
+            : null);
         return {
-          id: `event-${String(event.event_id)}`,
-          source: event.event_source || 'Event',
-          headline: event.event_description || '',
-          date:
-            dt && !Number.isNaN(dt.getTime())
-              ? dt.toISOString()
-              : event.event_time || '',
+          id: `event-${item.canonical_url || String(item.news_item_id)}`,
+          source:
+            (typeof item.source_name === 'string' && item.source_name.trim()) ||
+            (typeof item.source_domain === 'string' && item.source_domain.trim()) ||
+            'Event',
+          headline: (typeof item.headline === 'string' && item.headline) || '',
+          description:
+            (typeof item.summary_short === 'string' && item.summary_short.trim()) ||
+            undefined,
+          date: at,
           time:
             dt && !Number.isNaN(dt.getTime())
               ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
               : '',
+          url: item.canonical_url,
         };
       });
 
@@ -190,14 +217,19 @@ const EventsModal = ({
       .filter((item) => isWithinDateRange(item.date, startDate, endDate))
       .filter((item) => matchesSearch(item, search))
       .sort((a, b) => sortTimeFromRawTimestamp(b.date) - sortTimeFromRawTimestamp(a.date));
-  }, [causalityNews, stockEvents, startDate, endDate, search]);
+  }, [causalityNews, causalityEvents, startDate, endDate, search]);
 
   const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.currentTarget;
     const distanceFromBottom =
       target.scrollHeight - target.scrollTop - target.clientHeight;
-    if (distanceFromBottom < 160 && hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
+    if (distanceFromBottom < 160) {
+      if (hasNextNewsPage && !isFetchingNextNewsPage) {
+        fetchNextNewsPage();
+      }
+      if (hasNextEventsPage && !isFetchingNextEventsPage) {
+        fetchNextEventsPage();
+      }
     }
   };
 
@@ -205,7 +237,9 @@ const EventsModal = ({
     setSearch('');
   };
 
-  const isInitialLoading = isLoading || isEventsLoading;
+  const isInitialLoading = isNewsLoading || isEventsLoading;
+  const isFetchingNextPage = isFetchingNextNewsPage || isFetchingNextEventsPage;
+
 
   return (
     <Dialog

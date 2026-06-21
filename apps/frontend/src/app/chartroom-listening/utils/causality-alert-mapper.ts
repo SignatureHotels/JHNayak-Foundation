@@ -68,5 +68,9 @@ export function mapCausalityNewsFeedToChatroomAlert(
     url,
     status: '',
     created_at: createdAt,
+    summary_short:
+      typeof row.summary_short === 'string' && row.summary_short.trim()
+        ? row.summary_short.trim()
+        : undefined,
   };
 }

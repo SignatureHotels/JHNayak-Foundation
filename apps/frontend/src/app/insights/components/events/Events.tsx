@@ -7,7 +7,6 @@ import { SectionHeader } from '../../../../components/section-header';
 import { EventCard, EventsModal } from './';
 import { useEventsStyles } from './Events.styles';
 import { useStockCausalityNewsFeed } from '../../../../api-hooks/insights/useStockCausalityNewsFeed';
-import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
 import { EventData } from '../../utils/types';
 import { useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -69,10 +68,10 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
 
   const {
     data: causalityNews = [],
-    isLoading,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
+    isLoading: isNewsLoading,
+    fetchNextPage: fetchNextNewsPage,
+    hasNextPage: hasNextNewsPage,
+    isFetchingNextPage: isFetchingNextNewsPage,
   } = useStockCausalityNewsFeed(stockId, 100, true, {
     tab: 'direct',
     startDate,
@@ -80,9 +79,20 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
   });
 
   const {
-    data: stockEvents = [],
+    data: causalityEvents = [],
     isLoading: isEventsLoading,
-  } = useStocksEvents(stockId, true);
+    fetchNextPage: fetchNextEventsPage,
+    hasNextPage: hasNextEventsPage,
+    isFetchingNextPage: isFetchingNextEventsPage,
+  } = useStockCausalityNewsFeed(stockId, 100, true, {
+    tab: 'events',
+    startDate,
+    endDate,
+  });
+
+  const isLoading = isNewsLoading || isEventsLoading;
+  const isFetchingNextPage = isFetchingNextNewsPage || isFetchingNextEventsPage;
+  const hasNextPage = hasNextNewsPage || hasNextEventsPage;
 
   // Calculate cutoff date first
   const cutoff = useMemo(() => {
@@ -134,33 +144,56 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
             (typeof item.source_domain === 'string' && item.source_domain.trim()) ||
             'News',
           headline: (typeof item.headline === 'string' && item.headline) || '',
+          description:
+            (typeof item.summary_short === 'string' && item.summary_short.trim()) ||
+            undefined,
           date: dateString,
           time: timeString,
           url: item.canonical_url,
         };
       });
 
-    const seenEventIds = new Set<number>();
-    const mappedEvents = stockEvents
-      .filter((event) => {
-        if (!event.event_id || seenEventIds.has(event.event_id)) return false;
-        seenEventIds.add(event.event_id);
+    const seenEventKeys = new Set<string>();
+    const mappedEvents = causalityEvents
+      .filter((item) => {
+        const url =
+          typeof item.canonical_url === 'string' ? item.canonical_url.trim() : '';
+        const key = url || `news_item_id:${String(item.news_item_id)}`;
+        if (!key || seenEventKeys.has(key)) return false;
+        seenEventKeys.add(key);
         return true;
       })
-      .map((event) => {
-        const dt = event.event_time ? new Date(event.event_time) : null;
-        const dateString =
-          dt && !isNaN(dt.getTime()) ? dt.toISOString() : event.event_time || '';
+      .map((item) => {
+        const url =
+          typeof item.canonical_url === 'string' ? item.canonical_url.trim() : '';
+        const at = newsTimestampForDisplay(item.published_at, item.fetched_at);
+        const cal = parseCalendarDateFromTimestampText(at);
+        const dt =
+          cal ??
+          (at
+            ? (() => {
+                const parsed = new Date(at);
+                return Number.isNaN(parsed.getTime()) ? null : parsed;
+              })()
+            : null);
+        const dateString = at;
         const timeString =
-          dt && !isNaN(dt.getTime())
+          dt && !Number.isNaN(dt.getTime())
             ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : '';
         return {
-          id: `event-${String(event.event_id)}`,
-          source: event.event_source || 'Event',
-          headline: event.event_description || '',
+          id: `event-${url || String(item.news_item_id)}`,
+          source:
+            (typeof item.source_name === 'string' && item.source_name.trim()) ||
+            (typeof item.source_domain === 'string' && item.source_domain.trim()) ||
+            'Event',
+          headline: (typeof item.headline === 'string' && item.headline) || '',
+          description:
+            (typeof item.summary_short === 'string' && item.summary_short.trim()) ||
+            undefined,
           date: dateString,
           time: timeString,
+          url: item.canonical_url,
         };
       });
 
@@ -173,7 +206,7 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
       .sort((a, b) => {
         return sortTimeFromRawTimestamp(b.date) - sortTimeFromRawTimestamp(a.date);
       });
-  }, [causalityNews, stockEvents, cutoff]);
+  }, [causalityNews, causalityEvents, cutoff]);
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -192,10 +225,7 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
     const distanceFromBottom =
       target.scrollHeight - target.scrollTop - target.clientHeight;
 
-    let shouldFetchMore =
-      hasNextPage && !isFetchingNextPage && !scrollFetchTriggeredRef.current;
-
-    // Strict cutoff check
+    let newsPassedCutoff = false;
     if (causalityNews.length > 0 && cutoff) {
       const lastRow = causalityNews[causalityNews.length - 1];
       const lastAt = newsTimestampForDisplay(
@@ -204,18 +234,37 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
       );
       const lastMs = sortTimeFromRawTimestamp(lastAt);
       const lastRawDate = lastMs ? new Date(lastMs) : null;
-      // If cutoff is AFTER lastRawDate (meaning lastRawDate is older than cutoff)
       if (lastRawDate && isAfter(cutoff, lastRawDate)) {
-        shouldFetchMore = false;
+        newsPassedCutoff = true;
       }
     }
 
+    let eventsPassedCutoff = false;
+    if (causalityEvents.length > 0 && cutoff) {
+      const lastRow = causalityEvents[causalityEvents.length - 1];
+      const lastAt = newsTimestampForDisplay(
+        lastRow.published_at,
+        lastRow.fetched_at
+      );
+      const lastMs = sortTimeFromRawTimestamp(lastAt);
+      const lastRawDate = lastMs ? new Date(lastMs) : null;
+      if (lastRawDate && isAfter(cutoff, lastRawDate)) {
+        eventsPassedCutoff = true;
+      }
+    }
+
+    const shouldFetchNews = hasNextNewsPage && !isFetchingNextNewsPage && !newsPassedCutoff;
+    const shouldFetchEvents = hasNextEventsPage && !isFetchingNextEventsPage && !eventsPassedCutoff;
+    const shouldFetchMore = shouldFetchNews || shouldFetchEvents;
+
     if (
       distanceFromBottom < 100 &&
-      shouldFetchMore
+      shouldFetchMore &&
+      !scrollFetchTriggeredRef.current
     ) {
       scrollFetchTriggeredRef.current = true;
-      fetchNextPage();
+      if (shouldFetchNews) fetchNextNewsPage();
+      if (shouldFetchEvents) fetchNextEventsPage();
     } else if (distanceFromBottom >= 150) {
       // User moved away from the bottom enough; allow next trigger
       scrollFetchTriggeredRef.current = false;
@@ -251,7 +300,7 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
             }}
             onScroll={handleScroll}
           >
-            {(isLoading || isEventsLoading) && (
+            {isLoading && (
               <Box sx={styles.statusText}>Loading...</Box>
             )}
             {!isLoading && filteredNews.length === 0 && (
@@ -269,17 +318,30 @@ const Events = ({ stockId, globalTimeframe }: EventsProps) => {
                   const isLoaderRow =
                     virtualRow.index > filteredNews.length - 1;
                   const event = filteredNews[virtualRow.index];
-                  // Hide loader if we passed cutoff
-                  let showLoader = hasNextPage && isFetchingNextPage;
-                  if (causalityNews.length > 0 && cutoff) {
-                    const last = causalityNews[causalityNews.length - 1];
-                    const lastAt = newsTimestampForDisplay(
-                      last.published_at,
-                      last.fetched_at
-                    );
-                    const lastMs = sortTimeFromRawTimestamp(lastAt);
-                    const lastRawDate = lastMs ? new Date(lastMs) : null;
-                    if (lastRawDate && isAfter(cutoff, lastRawDate)) {
+                  
+                  let showLoader = isFetchingNextPage;
+                  if (cutoff) {
+                    let newsPassed = false;
+                    let eventsPassed = false;
+                    if (causalityNews.length > 0) {
+                      const last = causalityNews[causalityNews.length - 1];
+                      const lastAt = newsTimestampForDisplay(last.published_at, last.fetched_at);
+                      const lastMs = sortTimeFromRawTimestamp(lastAt);
+                      const lastRawDate = lastMs ? new Date(lastMs) : null;
+                      if (lastRawDate && isAfter(cutoff, lastRawDate)) {
+                        newsPassed = true;
+                      }
+                    }
+                    if (causalityEvents.length > 0) {
+                      const last = causalityEvents[causalityEvents.length - 1];
+                      const lastAt = newsTimestampForDisplay(last.published_at, last.fetched_at);
+                      const lastMs = sortTimeFromRawTimestamp(lastAt);
+                      const lastRawDate = lastMs ? new Date(lastMs) : null;
+                      if (lastRawDate && isAfter(cutoff, lastRawDate)) {
+                        eventsPassed = true;
+                      }
+                    }
+                    if (newsPassed && eventsPassed) {
                       showLoader = false;
                     }
                   }

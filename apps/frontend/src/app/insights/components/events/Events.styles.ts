@@ -117,8 +117,21 @@ export const useEventCardStyles = () => {
       color: themeColors.white,
       // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1.5,
+      ...commonStyles.mb(1),
+    },
+    description: {
+      color: themeColors.textSecondary,
+      lineHeight: 1.4,
+      overflowWrap: 'anywhere' as const,
       ...commonStyles.mb(2),
-
+    },
+    descriptionLink: {
+      color: themeColors.lightBlue,
+      textDecoration: 'underline',
+      textUnderlineOffset: theme.spacing(0.25),
+      '&:hover': {
+        color: alpha(themeColors.lightBlue, 0.82),
+      },
     },
     dateTime: {
       color: alpha(themeColors.white, 0.7),

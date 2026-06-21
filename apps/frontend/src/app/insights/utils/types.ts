@@ -12,6 +12,7 @@ export interface EventData {
   id: string;
   source: string;
   headline: string;
+  description?: string;
   date: string;
   time: string;
   url?: string | null;
