@@ -118,12 +118,9 @@ export const useSentimentChartData = ({
         };
     }, [metadata, fallbackStockTicker]);
 
-    const symbols = useMemo(() => {
-        if (!effectiveMeta) return [];
-        return Array.from(
-            new Set([effectiveMeta.stock_ticker].filter(Boolean))
-        );
-    }, [effectiveMeta]);
+    const mainSymbolList = useMemo(() => {
+        return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
+    }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
 
     const currencyCode =
         metadata?.local_currency ?? effectiveMeta?.local_currency;
@@ -141,7 +138,7 @@ export const useSentimentChartData = ({
     }, [startDate, endDate]);
 
     const { data: realtimeBySymbol, isLoading: isRealtimeLoading } =
-        useRealtimePrices(symbols, Boolean(ticker) && symbols.length > 0);
+        useRealtimePrices(mainSymbolList, Boolean(ticker) && mainSymbolList.length > 0);
 
     const latestRealtimeDateKey = useMemo(
         () =>
@@ -154,9 +151,9 @@ export const useSentimentChartData = ({
 
     const { data: eodBySymbol = {}, isLoading: isEodLoading } =
         useHistoricalPriceEod(
-            symbols,
+            mainSymbolList,
             eodFetchDays,
-            Boolean(ticker) && symbols.length > 0
+            Boolean(ticker) && mainSymbolList.length > 0
         );
 
     // Prepare filters for global API calls (fallback)
