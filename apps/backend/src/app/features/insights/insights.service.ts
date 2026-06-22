@@ -556,14 +556,21 @@ export class InsightsService {
     }
 
     let peer = '';
+    const peerCacheKey = `PEER_RESOLVE_${fmpStockTicker}`;
     try {
-      const apiKey = this.requireEnv('INTRADAY_1MIN_API');
-      const peerRes = await axios.get(`https://financialmodelingprep.com/api/v4/stock_peers?symbol=${fmpStockTicker}&apikey=${apiKey}`);
-      if (peerRes.data && peerRes.data.length > 0 && peerRes.data[0].peersList && peerRes.data[0].peersList.length > 0) {
-        peer = peerRes.data[0].peersList[0];
+      const cachedPeer = await this.redis.get(peerCacheKey);
+      if (cachedPeer !== null) {
+        peer = cachedPeer;
+      } else {
+        const apiKey = this.requireEnv('INTRADAY_1MIN_API');
+        const peerRes = await axios.get(`https://financialmodelingprep.com/api/v4/stock_peers?symbol=${fmpStockTicker}&apikey=${apiKey}`);
+        if (peerRes.data && peerRes.data.length > 0 && peerRes.data[0].peersList && peerRes.data[0].peersList.length > 0) {
+          peer = peerRes.data[0].peersList[0] || '';
+        }
+        await this.redis.set(peerCacheKey, peer, 'EX', 86400).catch(() => undefined);
       }
     } catch (_e) {
-      // If FMP peer fetch fails, leave it empty
+      // If FMP peer fetch or Redis fails, fallback
     }
 
     // Standard fallback structure

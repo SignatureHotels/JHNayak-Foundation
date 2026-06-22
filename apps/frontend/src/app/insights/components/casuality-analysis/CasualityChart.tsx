@@ -85,15 +85,15 @@ const CasualityChart = ({
   }, [metadata, fallbackStockTicker]);
 
   // Realtime: use FMP listing symbol from metadata (.L for UK), not URL canonical (.GB)
-  const symbols = useMemo(
-    () => (effectiveMeta?.stock_ticker ? [effectiveMeta.stock_ticker] : []),
-    [effectiveMeta?.stock_ticker]
-  );
+  const mainSymbolList = useMemo(() => {
+    return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
+  }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
+
   const {
     data: realtimeBySymbol,
     isLoading: realtimeLoading,
     isError: realtimeError,
-  } = useRealtimePrices(symbols, !!ticker && symbols.length > 0);
+  } = useRealtimePrices(mainSymbolList, !!ticker && mainSymbolList.length > 0);
 
   const eodDaysToFetch = useMemo((): number | undefined => {
     if (isToday) return 14;
@@ -114,9 +114,9 @@ const CasualityChart = ({
     isLoading: eodLoading,
     isError: eodError,
   } = useHistoricalPriceEod(
-    symbols,
+    mainSymbolList,
     eodDaysToFetch,
-    !!ticker && symbols.length > 0
+    !!ticker && mainSymbolList.length > 0
   );
 
   const { data: dbPriceHistory = [], isLoading: dbPriceLoading } =
