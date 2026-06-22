@@ -7,8 +7,7 @@ import { mdiTrendingUp } from '@mdi/js';
 import { useGlobalSearchOverlayStyles } from './GlobalSearchOverlay.styles';
 import { RecommendationCard } from './components/RecommendationCard';
 import { useProfile } from '../../api-hooks/auth/useAuth';
-import { useUserMarkets } from '../../api-hooks/users/useUserMarkets';
-import { getUserPortfolioStocksDetails } from '../../api/portfolio/portfolio';
+import { getUserDefaultPortfolioStocksDetails } from '../../api/portfolio/portfolio';
 import { useApiClient } from '../../providers/ApiClientProvider';
 
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
@@ -25,9 +24,27 @@ import {
   INTRADAY_GRID_STALE_TIME_MS,
 } from '../../app/portfolio/utils/equityMarketSession';
 
+const INITIAL_PRICE_BATCH_SIZE = 40;
+const SEARCH_PRICE_BATCH_SIZE = 80;
+
 interface GlobalSearchOverlayProps {
   onClose: () => void;
   searchQuery?: string;
+}
+
+interface OverlayStock {
+  stock_id?: number | null;
+  canonical_ticker?: string | null;
+  ticker?: string | null;
+  company_name?: string | null;
+  country_name?: string | null;
+  country_name_display?: string | null;
+  day_price_change_local_curr?: number | null;
+  day_price_change_pct?: number | null;
+  yfinance_close_price_change_pct?: number | null;
+  yfinance_closing_price?: number | null;
+  last_price_local_curr?: number | null;
+  local_currency?: string | null;
 }
 
 const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
@@ -39,7 +56,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
   const location = useLocation();
   const apiClient = useApiClient();
 
-  // Fetch the same user + shared default portfolio universe that backs the market grid.
+  // Fetch user-owned portfolio holdings plus the shared default portfolio, scoped by assigned markets.
   const { data: profile } = useProfile();
   const { data: portfolioStocksResponse, isLoading: isPortfolioStocksLoading } =
     useQuery({
@@ -49,7 +66,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
         profile?.user_id,
       ],
       queryFn: () =>
-        getUserPortfolioStocksDetails(
+        getUserDefaultPortfolioStocksDetails(
           apiClient,
           'Global',
           profile?.user_id,
@@ -61,10 +78,18 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
       enabled: !!profile?.user_id,
       staleTime: 300000,
     });
-  const { isLoading: isMarketsLoading } = useUserMarkets(profile?.user_id || 0);
-  const stockDetails = portfolioStocksResponse?.data || [];
+  const stockDetails: OverlayStock[] = portfolioStocksResponse?.data || [];
 
-  const isLoading = isPortfolioStocksLoading || isMarketsLoading;
+  const isLoading = isPortfolioStocksLoading;
+  const [priceBatchCount, setPriceBatchCount] = useState(
+    searchQuery.trim() ? SEARCH_PRICE_BATCH_SIZE : INITIAL_PRICE_BATCH_SIZE
+  );
+
+  useEffect(() => {
+    setPriceBatchCount(
+      searchQuery.trim() ? SEARCH_PRICE_BATCH_SIZE : INITIAL_PRICE_BATCH_SIZE
+    );
+  }, [searchQuery]);
 
   const uniqueStocks = useMemo(() => {
     if (!stockDetails) return [];
@@ -109,12 +134,19 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     return sorted;
   }, [stockDetails, searchQuery]);
 
-  /** Listing symbols for FMP (same as StocksGrid viewport) — not shown in the card title */
-  const allTickers = useMemo(() => {
-    return uniqueStocks
+  const priceEligibleStocks = useMemo(
+    () => uniqueStocks.slice(0, priceBatchCount),
+    [priceBatchCount, uniqueStocks]
+  );
+
+  /** Listing symbols for FMP (same as StocksGrid viewport) — not shown in the card title. */
+  const priceTickers = useMemo(() => {
+    return priceEligibleStocks
       .map((s) => (s.ticker || s.canonical_ticker || '').trim())
       .filter(Boolean);
-  }, [uniqueStocks]);
+  }, [priceEligibleStocks]);
+
+  const priceTickerSet = useMemo(() => new Set(priceTickers), [priceTickers]);
 
   const [sessionClock, setSessionClock] = useState(0);
   useEffect(() => {
@@ -129,15 +161,15 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
 
   // Fetch EOD data for consistency
   const { data: eodDataMap = {} } = useHistoricalPriceEod(
-    allTickers,
+    priceTickers,
     7,
-    allTickers.length > 0
+    priceTickers.length > 0
   );
 
-  // Realtime: poll only when any major session is open (many tickers — use grid-style cadence)
+  // Realtime: hydrate the first visible/search batch only, then use row DB/yfinance values for the rest.
   const { data: realtimeDataMap = {} } = useRealtimePrices(
-    allTickers,
-    allTickers.length > 0,
+    priceTickers,
+    priceTickers.length > 0,
     {
       refetchInterval: pollIntraday ? INTRADAY_GRID_REFETCH_MS : false,
       refetchIntervalInBackground: false,
@@ -152,6 +184,18 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
       : '/stock-analysis/insights';
     navigate(`${targetPath}?ticker=${encodeURIComponent(ticker)}`);
     onClose();
+  };
+
+  const handleOverlayScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const target = event.currentTarget;
+    const distanceFromBottom =
+      target.scrollHeight - target.scrollTop - target.clientHeight;
+
+    if (distanceFromBottom < 320 && priceBatchCount < uniqueStocks.length) {
+      setPriceBatchCount((count) =>
+        Math.min(count + INITIAL_PRICE_BATCH_SIZE, uniqueStocks.length)
+      );
+    }
   };
 
   const formatPrice = (
@@ -174,22 +218,14 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
   };
 
   /** Day % + live price: use `ticker` (ingest listing) for realtime/EOD map keys, like the grid. */
-  const getIntradayDisplay = (stock: {
-    canonical_ticker?: string | null;
-    ticker?: string | null;
-    country_name?: string | null;
-    country_name_display?: string | null;
-    day_price_change_local_curr?: number | null;
-    day_price_change_pct?: number | null;
-    yfinance_close_price_change_pct?: number | null;
-    yfinance_closing_price?: number | null;
-    last_price_local_curr?: number | null;
-    local_currency?: string | null;
-  }) => {
+  const getIntradayDisplay = (stock: OverlayStock) => {
     const feedSymbol = (stock.ticker || stock.canonical_ticker || '').trim();
-    const shouldUseLiveForStock = shouldPollIntradayForInsights(
-      stock.country_name_display || stock.country_name || 'Global'
-    );
+    const canUseHydratedPrices = priceTickerSet.has(feedSymbol);
+    const shouldUseLiveForStock =
+      canUseHydratedPrices &&
+      shouldPollIntradayForInsights(
+        stock.country_name_display || stock.country_name || 'Global'
+      );
     const getDisplay = ({
       livePrice,
       liveChangePct,
@@ -240,7 +276,7 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
   };
 
   return (
-    <Box sx={styles.overlayContainer}>
+    <Box sx={styles.overlayContainer} onScroll={handleOverlayScroll}>
       {/* Recommendations Section */}
       <Box>
         <Typography sx={styles.sectionTitle}>

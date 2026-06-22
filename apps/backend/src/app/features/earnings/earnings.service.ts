@@ -51,8 +51,9 @@ export class EarningsService {
   private readonly baseUrl: string;
   private readonly profileUrl: string;
   private readonly apiKey: string;
-  private readonly profileRequestConcurrency = 12;
-  private readonly profileRequestTimeoutMs = 3000;
+  /** Max symbols per batch request — stays well within URL length limits. */
+  private readonly SYMBOLS_BATCH_SIZE = 100;
+  private readonly profileRequestTimeoutMs = 8000;
 
   constructor(
     private readonly httpService: HttpService,
@@ -291,6 +292,12 @@ export class EarningsService {
     }
   }
 
+  /**
+   * Fetch company profiles in parallel batches of SYMBOLS_BATCH_SIZE.
+   * FMP /stable/profile supports comma-separated symbols so we send up to
+   * 100 tickers per request. All batches run in parallel — 500 stocks
+   * becomes ~5 concurrent calls instead of 42 sequential rounds.
+   */
   private async getCompanyProfilesBySymbol(
     symbols: string[]
   ): Promise<Map<string, FmpCompanyProfileItem>> {
@@ -307,27 +314,52 @@ export class EarningsService {
       return profilesBySymbol;
     }
 
-    for (
-      let index = 0;
-      index < uniqueSymbols.length;
-      index += this.profileRequestConcurrency
-    ) {
-      const symbolBatch = uniqueSymbols.slice(
-        index,
-        index + this.profileRequestConcurrency
-      );
+    // Split into batches of SYMBOLS_BATCH_SIZE and run ALL batches in parallel.
+    const batches: string[][] = [];
+    for (let i = 0; i < uniqueSymbols.length; i += this.SYMBOLS_BATCH_SIZE) {
+      batches.push(uniqueSymbols.slice(i, i + this.SYMBOLS_BATCH_SIZE));
+    }
 
-      await Promise.all(
-        symbolBatch.map(async (symbol) => {
-          const profile = await this.getCompanyProfile(symbol);
-          if (profile) {
-            profilesBySymbol.set(symbol, profile);
-          }
-        })
-      );
+    const batchResults = await Promise.all(
+      batches.map((batch) => this.getCompanyProfilesBatch(batch))
+    );
+
+    for (const profiles of batchResults) {
+      for (const profile of profiles) {
+        const sym = profile.symbol?.trim().toUpperCase();
+        if (sym) {
+          profilesBySymbol.set(sym, profile);
+        }
+      }
     }
 
     return profilesBySymbol;
+  }
+
+  /**
+   * Fetch profiles for a batch of symbols in a single HTTP call.
+   * Uses comma-separated `symbols` param supported by FMP stable API.
+   */
+  private async getCompanyProfilesBatch(
+    symbols: string[]
+  ): Promise<FmpCompanyProfileItem[]> {
+    if (symbols.length === 0) return [];
+    try {
+      const url = new URL(this.profileUrl);
+      url.searchParams.set('symbols', symbols.join(','));
+      if (!url.searchParams.has('apikey')) {
+        if (!this.apiKey) return [];
+        url.searchParams.set('apikey', this.apiKey);
+      }
+      const { data } = await firstValueFrom(
+        this.httpService.get<FmpCompanyProfileItem[]>(url.toString(), {
+          timeout: this.profileRequestTimeoutMs,
+        })
+      );
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
   }
 
   private getProfileImage(
@@ -416,30 +448,33 @@ export class EarningsService {
         ? sql``
         : displayLabels.length === 0
         ? sql`AND FALSE`
-        : sql`AND ${this.buildAssignedMarketDisplayClause(displayLabels)}`;
+        : sql`AND ${this.buildAssignedMarketDisplayClause(displayLabels, 's')}`;
     const portfolioFilter =
       normalizedUserId === null
         ? sql`p.portfolio_id = 4`
         : sql`(p.user_id = ${normalizedUserId} OR p.portfolio_id = 4)`;
 
+    // Use base tables directly (ingest_db.portfolio + portfolio_stocks + stocks).
+    // vw_portfolio_stocks_details joins price data and aggregates which makes it ~27s.
+    // Base table query is ~5s for 136 stocks — no price join needed for ticker resolution.
     const result = await this.queryEngine.executeSql<AppStockDetails>`
-      SELECT DISTINCT ON (v.ticker)
-        v.stock_id,
-        v.ticker,
-        v.company_name,
-        v.country_name,
-        v.country_name_display,
-        v.canonical_ticker
-      FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS
-      )} v
-      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p
-        ON p.portfolio_id = v.portfolio_id
+      SELECT DISTINCT ON (s.ticker)
+        ps.stock_id,
+        s.ticker,
+        s.company_name,
+        s.country_name,
+        s.country_name_display,
+        s.canonical_ticker
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+        ON ps.portfolio_id = p.portfolio_id
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+        ON s.stock_id = ps.stock_id
       WHERE ${portfolioFilter}
-        AND v.ticker IS NOT NULL
-        AND (v.action IS NULL OR LOWER(v.action) != 'delete')
+        AND s.ticker IS NOT NULL
+        AND (ps.action IS NULL OR LOWER(ps.action) != 'delete')
         ${assignmentFilter}
-      ORDER BY v.ticker, v.stock_id, v.last_updated DESC NULLS LAST, v.price_date DESC NULLS LAST
+      ORDER BY s.ticker, ps.stock_id
     `;
 
     const stockDetailsByTicker = new Map<string, AppStockDetails>();
@@ -479,12 +514,11 @@ export class EarningsService {
     const normalize = (value: string) => value.trim().toUpperCase();
     const displayLabels = new Set<string>();
 
+    // Match only against country_name_display — market tokens are stored as display names.
     allowedMarkets.forEach((market) => {
       const normalizedMarket = normalize(market);
       const matchingMarket = catalogResult.rows.find(
-        (row) =>
-          normalize(row.country_name) === normalizedMarket ||
-          normalize(row.country_name_display || '') === normalizedMarket
+        (row) => normalize(row.country_name_display || '') === normalizedMarket
       );
 
       if (matchingMarket?.country_name_display?.trim()) {
@@ -517,10 +551,13 @@ export class EarningsService {
     return markets.includes('Global') || markets.length === 0 ? null : markets;
   }
 
-  private buildAssignedMarketDisplayClause(displayLabels: string[]) {
+  private buildAssignedMarketDisplayClause(
+    displayLabels: string[],
+    tableAlias = 'v'
+  ) {
     const clauses = displayLabels.map(
       (displayLabel) =>
-        sql`upper(trim(COALESCE(v.country_name_display, ''))) = upper(trim(${displayLabel}))`
+        sql`upper(trim(COALESCE(${sql.raw(tableAlias)}.country_name_display, ''))) = upper(trim(${displayLabel}))`
     );
 
     return sql`(${sql.join(clauses, sql` OR `)})`;

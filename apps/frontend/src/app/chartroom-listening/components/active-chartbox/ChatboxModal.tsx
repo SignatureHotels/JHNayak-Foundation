@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { Box, Modal, IconButton, Typography, alpha, useTheme, CircularProgress, InputBase } from '@mui/material';
+import { Box, Modal, IconButton, Typography, alpha, CircularProgress, InputBase } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiClose, mdiMagnify } from '@mdi/js';
 import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
@@ -45,7 +45,6 @@ const ChatboxModal = ({
   isModal = true,
   initialSearchQuery,
 }: ChatboxModalProps) => {
-  const theme = useTheme();
   // Search State
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');

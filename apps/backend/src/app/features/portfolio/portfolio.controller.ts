@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   Controller,
   Get,
@@ -132,8 +133,7 @@ export class PortfolioController {
       offset,
       sectors,
       sentiments,
-      sourceTypes,
-      req.user?.sub != null ? Number(req.user.sub) : undefined
+      sourceTypes
     );
   }
 
@@ -338,6 +338,44 @@ export class PortfolioController {
       .filter(Boolean);
     return this.portfolioService.getUserPortfolioStocksDetails(
       req.user?.sub,
+      country,
+      limit,
+      offset,
+      action,
+      includeSr,
+      sortBy,
+      sortOrder,
+      sectors,
+      sentiments
+    );
+  }
+
+  @Get('user-default-portfolio-stocks-details')
+  @LogMethod()
+  async getUserDefaultPortfolioStocksDetails(
+    @Request() req: { user?: { sub?: unknown; role?: string; email?: string } },
+    @Query('country') country?: string,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+    @Query('action') action?: string,
+    @Query('include_sentiment_reasons') includeSentimentReasons?: string,
+    @Query('sort_by') sortBy?: string,
+    @Query('sort_order') sortOrder?: string,
+    @Query('sector_filters') sectorFilters?: string,
+    @Query('sentiment_filters') sentimentFilters?: string
+  ): Promise<any> {
+    const auth = this.requireAuthUser(req);
+    const includeSr = includeSentimentReasons === 'true';
+    const sectors = (sectorFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sentiments = (sentimentFilters || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return this.portfolioService.getUserDefaultPortfolioStocksDetails(
+      auth.sub,
       country,
       limit,
       offset,
@@ -756,7 +794,7 @@ export class PortfolioController {
         'Only administrators can perform system-wide deletions'
       );
     }
-    return this.portfolioService.deleteStockSystemWide(stockId);
+    return this.portfolioService.deleteStockSystemWide(stockId, auth.sub);
   }
 
   @Post('check-existence')

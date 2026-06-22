@@ -1,7 +1,9 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import {
   StocksIndicators,
@@ -26,8 +28,10 @@ import {
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { sql, type SQL } from 'drizzle-orm';
-import { applyYfinancePriceDataConfig } from '../../common/yfinance-price-data.config';
+import { applyYfinancePriceDataConfig, applyYfinancePriceHistoryConfigToRows } from '../../common/yfinance-price-data.config';
 import axios from 'axios';
+import Redis from 'ioredis';
+import { REDIS_CLIENT } from '../../common/redis/redis.constants';
 
 /** Tab / filter for `vw_stock_causality_news_feed` (see product spec). */
 const CAUSALITY_NEWS_FEED_TABS = [
@@ -59,7 +63,7 @@ function parseCausalityNewsFeedTab(tab: string | undefined): CausalityNewsFeedTa
 
 @Injectable()
 export class InsightsService {
-  private readonly baseUrl: string;
+  private readonly logger = new Logger(InsightsService.name);
 
   /**
    * `getRealTimePrices` used to `Promise.all` one DB lookup per symbol (`getStocksDetails` via
@@ -68,14 +72,15 @@ export class InsightsService {
    */
   private static readonly INTRADAY_SYMBOL_CONCURRENCY = 4;
   private static readonly HISTORICAL_SYMBOL_CONCURRENCY = 4;
-  private static readonly SYMBOL_RESOLVE_CACHE_TTL_MS = 5 * 60 * 1000;
-  private readonly symbolResolveCache = new Map<
-    string,
-    { fmpSymbol: string; expiresAt: number }
-  >();
 
-  constructor(private readonly queryEngine: QueryEngine) {
-    this.baseUrl = process.env.FMP_BASE_URL || '';
+  private readonly redisCacheTtl: number;
+
+  constructor(
+    private readonly queryEngine: QueryEngine,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis
+  ) {
+    const ttlStr = process.env.REDIS_CACHE_TTL_SECONDS;
+    this.redisCacheTtl = ttlStr ? parseInt(ttlStr, 10) : 60;
   }
 
   private async mapInBatches<TInput, TOutput>(
@@ -120,120 +125,6 @@ export class InsightsService {
     }
     return s;
   }
-
-  /**
-   * Static mapping for chart metadata. This keeps the mapping in one place while
-   * the backend integration with a persistent store is pending. Keys are
-   * upper-cased tickers to keep lookups case-insensitive.
-   */
-  private readonly chartMetadataByTicker: Record<
-    string,
-    {
-      stock_ticker: string;
-      peer_ticker: string;
-      benchmark_ticker: string;
-      forex_pairs: string[];
-      local_currency: string;
-      target_currency: string;
-    }
-  > = {
-      '0853.HK': {
-        stock_ticker: '0853.HK',
-        peer_ticker: 'MDT',
-        benchmark_ticker: '^HSI',
-        forex_pairs: ['HKDUSD', 'USDHKD'],
-        local_currency: 'HKD',
-        target_currency: 'USD',
-      },
-      '6887.HK': {
-        stock_ticker: '6887.HK',
-        peer_ticker: '1093.HK',
-        benchmark_ticker: '^HSI',
-        forex_pairs: ['HKDUSD', 'USDHKD'],
-        local_currency: 'HKD',
-        target_currency: 'USD',
-      },
-      '9618.HK': {
-        stock_ticker: '9618.HK',
-        peer_ticker: '3690.HK',
-        benchmark_ticker: '^HSI',
-        forex_pairs: ['HKDUSD', 'USDHKD'],
-        local_currency: 'HKD',
-        target_currency: 'USD',
-      },
-      '008930.KS': {
-        stock_ticker: '008930.KS',
-        peer_ticker: '000100.KS',
-        benchmark_ticker: '^KS11',
-        forex_pairs: ['KRWUSD', 'USDKRW'],
-        local_currency: 'KRW',
-        target_currency: 'USD',
-      },
-      '068270.KS': {
-        stock_ticker: '068270.KS',
-        peer_ticker: '207940.KS',
-        benchmark_ticker: '^KS11',
-        forex_pairs: ['KRWUSD', 'USDKRW'],
-        local_currency: 'KRW',
-        target_currency: 'USD',
-      },
-      '032350.KS': {
-        stock_ticker: '032350.KS',
-        peer_ticker: '114090.KS',
-        benchmark_ticker: '^KS11',
-        forex_pairs: ['KRWUSD', 'USDKRW'],
-        local_currency: 'KRW',
-        target_currency: 'USD',
-      },
-      '5216.T': {
-        stock_ticker: '5216.T',
-        peer_ticker: '5214.T',
-        benchmark_ticker: '^N225',
-        forex_pairs: ['JPYUSD', 'USDJPY'],
-        local_currency: 'JPY',
-        target_currency: 'USD',
-      },
-      '5216.JP': {
-        stock_ticker: '5216.T',
-        peer_ticker: '5214.T',
-        benchmark_ticker: '^N225',
-        forex_pairs: ['JPYUSD', 'USDJPY'],
-        local_currency: 'JPY',
-        target_currency: 'USD',
-      },
-      '6098.T': {
-        stock_ticker: '6098.T',
-        peer_ticker: '2181.T',
-        benchmark_ticker: '^N225',
-        forex_pairs: ['JPYUSD', 'USDJPY'],
-        local_currency: 'JPY',
-        target_currency: 'USD',
-      },
-      '6098.JP': {
-        stock_ticker: '6098.T',
-        peer_ticker: '2181.T',
-        benchmark_ticker: '^N225',
-        forex_pairs: ['JPYUSD', 'USDJPY'],
-        local_currency: 'JPY',
-        target_currency: 'USD',
-      },
-      'CS.ST': {
-        stock_ticker: 'CS.ST',
-        peer_ticker: 'COIN',
-        benchmark_ticker: '^SSMI',
-        forex_pairs: ['SEKUSD', 'USDSEK'],
-        local_currency: 'SEK',
-        target_currency: 'USD',
-      },
-      'NB2.DE': {
-        stock_ticker: 'NB2.DE',
-        peer_ticker: 'EQIX',
-        benchmark_ticker: '^GDAXI',
-        forex_pairs: ['EURUSD', 'USDEUR'],
-        local_currency: 'EUR',
-        target_currency: 'USD',
-      },
-    };
 
   private checkStockId(stockId: number) {
     if (!stockId) {
@@ -476,7 +367,6 @@ export class InsightsService {
       FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} 
       WHERE canonical_ticker = ${ticker} 
          OR ticker = ${ticker} 
-         OR ticker LIKE ${'%' + ticker} 
       LIMIT 1
     `;
 
@@ -583,18 +473,8 @@ export class InsightsService {
     if (!ticker || ticker.trim() === '') {
       throw new BadRequestException('Ticker is required');
     }
-    const hardcoded = this.chartMetadataByTicker[ticker.toUpperCase()]; // Using existing class member for consistency
-    if (hardcoded) {
-      return {
-        ...hardcoded,
-        stock_ticker: this.mapSymbolForFmpRequest(hardcoded.stock_ticker),
-        peer_ticker: hardcoded.peer_ticker
-          ? this.mapSymbolForFmpRequest(hardcoded.peer_ticker)
-          : hardcoded.peer_ticker,
-      };
-    }
 
-    // Fallback for unknown tickers: derive from suffix or database
+    // Dynamic resolution from suffix or database
     let benchmark = '^GSPC'; // S&P 500 default
     let localCurr = 'USD';
     let forex: string[] = []; // Initialize as empty, will be populated
@@ -675,10 +555,28 @@ export class InsightsService {
       }
     }
 
+    let peer = '';
+    const peerCacheKey = `PEER_RESOLVE_${fmpStockTicker}`;
+    try {
+      const cachedPeer = await this.redis.get(peerCacheKey);
+      if (cachedPeer !== null) {
+        peer = cachedPeer;
+      } else {
+        const apiKey = this.requireEnv('INTRADAY_1MIN_API');
+        const peerRes = await axios.get(`https://financialmodelingprep.com/api/v4/stock_peers?symbol=${fmpStockTicker}&apikey=${apiKey}`);
+        if (peerRes.data && peerRes.data.length > 0 && peerRes.data[0].peersList && peerRes.data[0].peersList.length > 0) {
+          peer = peerRes.data[0].peersList[0] || '';
+        }
+        await this.redis.set(peerCacheKey, peer, 'EX', 86400).catch(() => undefined);
+      }
+    } catch (_e) {
+      // If FMP peer fetch or Redis fails, fallback
+    }
+
     // Standard fallback structure
     return {
       stock_ticker: fmpStockTicker,
-      peer_ticker: '', // No peer by default for unknown
+      peer_ticker: peer,
       benchmark_ticker: benchmark,
       forex_pairs: forex,
       local_currency: localCurr,
@@ -696,9 +594,15 @@ export class InsightsService {
     fmpSymbol: string;
   }> {
     const key = requested.trim().toUpperCase();
-    const cached = this.symbolResolveCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) {
-      return { fmpSymbol: cached.fmpSymbol };
+    const redisKey = `SYMBOL_RESOLVE_${key}`;
+
+    try {
+      const cached = await this.redis.get(redisKey);
+      if (cached) {
+        return { fmpSymbol: cached };
+      }
+    } catch (_e) {
+      // Ignore Redis errors, fallback to DB
     }
 
     const details = await this.getStocksDetails(requested);
@@ -709,10 +613,13 @@ export class InsightsService {
       fmpSymbol = this.mapSymbolForFmpRequest(requested);
     }
 
-    this.symbolResolveCache.set(key, {
-      fmpSymbol,
-      expiresAt: Date.now() + InsightsService.SYMBOL_RESOLVE_CACHE_TTL_MS,
-    });
+    try {
+      // Cache for 5 minutes (300 seconds)
+      await this.redis.set(redisKey, fmpSymbol, 'EX', 300);
+    } catch (_e) {
+      // Ignore Redis errors
+    }
+
     return { fmpSymbol };
   }
 
@@ -722,23 +629,23 @@ export class InsightsService {
   private async fetchIntradayOneMinForSymbol(
     symbol: string,
     baseUrl1Min: string,
-    internalTicker: string,
     twoDaysAgo: Date,
     now: Date
   ): Promise<{ clientKey: string; data: unknown[] }> {
-    if (symbol.toUpperCase() === internalTicker && this.baseUrl) {
-      try {
-        const intradayData = await this.getInternalIntradayData(symbol);
-        return { clientKey: symbol, data: intradayData };
-      } catch {
-        return { clientKey: symbol, data: [] };
+    const to = now.toISOString().split('T')[0];
+    const from = twoDaysAgo.toISOString().split('T')[0];
+    const cacheKey = `INTRADAY_${symbol}_${from}_${to}`;
+    try {
+      const cached = await this.redis.get(cacheKey);
+      if (cached) {
+        return { clientKey: symbol, data: JSON.parse(cached) };
       }
+    } catch (_e) {
+      // Redis error, fallback to fetching
     }
 
     const apiKey = this.requireEnv('INTRADAY_1MIN_API');
     const url = baseUrl1Min;
-    const to = now.toISOString().split('T')[0];
-    const from = twoDaysAgo.toISOString().split('T')[0];
 
     const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
 
@@ -758,6 +665,7 @@ export class InsightsService {
         const itemTime = new Date(item.date).getTime();
         return itemTime >= cutoffTime;
       });
+      await this.redis.set(cacheKey, JSON.stringify(filteredData), 'EX', this.redisCacheTtl).catch(() => undefined);
       return { clientKey: symbol, data: filteredData };
     } catch {
       return { clientKey: symbol, data: [] };
@@ -783,7 +691,6 @@ export class InsightsService {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const INTERNAL_TICKER = '6887.HK';
     const now = new Date();
     const twoDaysAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
@@ -794,7 +701,6 @@ export class InsightsService {
         this.fetchIntradayOneMinForSymbol(
           symbol,
           baseUrl1Min,
-          INTERNAL_TICKER,
           twoDaysAgo,
           now
         )
@@ -803,122 +709,16 @@ export class InsightsService {
       (acc, curr) => ({ ...acc, [curr.clientKey]: curr.data }),
       {} as Record<string, unknown[]>
     );
-    // Internal HK feed: duplicate under canonical 6887.HK so lookups match DB tickers
-    if (merged[INTERNAL_TICKER] === undefined) {
-      const internalKey = Object.keys(merged).find(
-        (k) => k.toUpperCase() === INTERNAL_TICKER
-      );
-      if (internalKey !== undefined) {
-        merged[INTERNAL_TICKER] = merged[internalKey];
-      }
-    }
+
     return merged;
   }
 
-  /**
-   * Helper to fetch intraday data from internal API and map to FMP format
-   */
-  private async getInternalIntradayData(symbol: string): Promise<any[]> {
-    if (!this.baseUrl) return [];
 
-    const response = await axios.get(`${this.baseUrl}/intraday/${symbol}`, {
-      params: { interval: '1m', range_period: '1d' },
-    });
-
-    if (!response.data || !response.data.data_points) return [];
-
-    return response.data.data_points.map((p: any) => ({
-      date: p.date,
-      open: p.open,
-      low: p.low,
-      high: p.high,
-      close: p.close,
-      volume: p.volume,
-    }));
-  }
-
-  /**
-   * Helper to fetch internal history from DB.
-   * Maps DB fields to FMP-like structure.
-   */
-  private async getInternalStockHistory(
-    stockId: number,
-    days?: number
-  ): Promise<any[]> {
-    const cutoffDate =
-      days && days > 0
-        ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
-          .toISOString()
-          .split('T')[0]
-        : null;
-
-    const conditions = [sql`stock_id = ${stockId}`];
-    if (cutoffDate) {
-      conditions.push(sql`price_date >= ${cutoffDate}::date`);
-    }
-    const whereClause = sql.join(conditions, sql` AND `);
-
-    const result = await this.queryEngine.executeSql<StocksPriceDataHistory>`
-      SELECT * FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
-    )} 
-      WHERE ${whereClause} 
-      ORDER BY price_date ASC
-    `;
-
-    // Map rows and calculate change from previous day
-    return result.rows.map((row, index, array) => {
-      // Use correct column mapping based on DB schema
-      const date = row.price_date
-        ? new Date(row.price_date).toISOString().split('T')[0]
-        : '';
-
-      // Use closing_price_local_curr as the primary price
-      const price =
-        typeof row.closing_price_local_curr === 'string'
-          ? parseFloat(row.closing_price_local_curr)
-          : row.closing_price_local_curr || 0;
-
-      // Calculate change from previous day (array is sorted ASC by date)
-      let change = 0;
-      let changePercent = 0;
-
-      if (index > 0) {
-        const prevRow = array[index - 1];
-        const prevPrice =
-          typeof prevRow.closing_price_local_curr === 'string'
-            ? parseFloat(prevRow.closing_price_local_curr)
-            : prevRow.closing_price_local_curr || 0;
-
-        if (prevPrice !== 0) {
-          change = price - prevPrice;
-          changePercent = (change / prevPrice) * 100;
-        }
-      }
-
-      return {
-        date,
-        close: price,
-        adjClose: price,
-        open: price, // Fallback
-        high: price,
-        low: price,
-        volume: row.volume || 0,
-        unadjustedVolume: row.volume || 0,
-        change: change,
-        changePercent: changePercent,
-        vwap: price,
-        label: date,
-        changeOverTime: 0,
-      };
-    });
-  }
 
   /**
    * Proxy to FMP historical EOD (full) endpoint for one or more symbols.
-   * Special handling for 6887.HK to fetch from internal DB.
    * Optionally filters by the last N days (days param).
-   * Response keys match `symbolsParam` (any market) plus canonical `6887.HK` for internal data.
+   * Response keys match `symbolsParam`.
    */
   async getHistoricalPriceEod(symbolsParam: string, days?: number) {
     if (!symbolsParam || symbolsParam.trim() === '') {
@@ -933,129 +733,102 @@ export class InsightsService {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    // Identify specialized stocks
-    const INTERNAL_TICKER = '6887.HK';
-    const INTERNAL_STOCK_ID = 2; // Sunshine Lake Pharma Co., Ltd.
-
-    // Match realtime path: case-insensitive so 6887.hk and 6887.HK both use internal history
-    const internalSymbols = allSymbols.filter(
-      (s) => s.toUpperCase() === INTERNAL_TICKER
-    );
-    const externalSymbols = allSymbols.filter(
-      (s) => s.toUpperCase() !== INTERNAL_TICKER
-    );
-
     const bySymbol: Record<string, unknown> = {};
 
-    // 1. Fetch External
-    if (externalSymbols.length > 0) {
-      const apiKey = this.requireEnv('INTRADAY_HISTORICAL_API');
-      const cutoff =
-        days && days > 0
-          ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
-          : null;
+    const apiKey = this.requireEnv('INTRADAY_HISTORICAL_API');
+    const cutoff =
+      days && days > 0
+        ? new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+        : null;
 
-      const fetchOneHistorical = async (symbol: string) => {
-        const url = baseUrlHistorical;
-        const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
-        try {
-          const response = await axios.get(url, {
-            params: {
-              symbol: fmpSymbol,
-              apikey: apiKey,
-            },
-          });
+    const fetchOneHistorical = async (symbol: string) => {
+      const url = baseUrlHistorical;
+      const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
 
-          const data = Array.isArray(response.data) ? response.data : [];
-          const filtered = cutoff
-            ? data.filter((row: { date?: string }) => {
-              const date = row?.date ? new Date(row.date) : null;
-              return date && !Number.isNaN(date.getTime()) && date >= cutoff;
-            })
-            : data;
-
-          return {
-            clientKey: symbol,
-            data: filtered,
-          };
-        } catch (error) {
-          return { clientKey: symbol, data: [] };
-        }
-      };
-
-      const results = await this.mapInBatches(
-        externalSymbols,
-        InsightsService.HISTORICAL_SYMBOL_CONCURRENCY,
-        fetchOneHistorical
-      );
-      results.forEach((item) => {
-        bySymbol[item.clientKey] = item.data;
-      });
-    }
-
-    // 2. Fetch Internal
-    if (internalSymbols.length > 0) {
+      const cacheKey = `HISTORICAL_${fmpSymbol}_${days || 'ALL'}`;
       try {
-        const [internalData, latestIntraday] = await Promise.all([
-          this.getInternalStockHistory(INTERNAL_STOCK_ID, days),
-          this.getInternalIntradayData(INTERNAL_TICKER).catch(() => []),
-        ]);
+        const cached = await this.redis.get(cacheKey);
+        if (cached) {
+          return { clientKey: symbol, data: JSON.parse(cached) };
+        }
+      } catch (_e) {
+        // Ignore redis errors
+      }
 
-        // Append the latest intraday point as "today" if it exists
-        const mappedData = [...internalData];
-        if (latestIntraday.length > 0) {
-          const latest = latestIntraday[latestIntraday.length - 1];
-          // Check if latest date is already in internalData to avoid duplication
-          const lastHistoryDate =
-            mappedData.length > 0
-              ? mappedData[mappedData.length - 1].date
-              : null;
-          const todayDate = latest.date.split(' ')[0]; // E.g., "2025-12-30"
+      try {
+        const response = await axios.get(url, {
+          params: {
+            symbol: fmpSymbol,
+            apikey: apiKey,
+          },
+        });
 
-          if (todayDate !== lastHistoryDate) {
-            // Calculate change relative to previous close
-            let change = 0;
-            let changePercent = 0;
-            if (mappedData.length > 0) {
-              const previousClose = mappedData[mappedData.length - 1].close;
-              if (previousClose !== 0) {
-                change = latest.close - previousClose;
-                changePercent = (change / previousClose) * 100;
-              }
+        const data = Array.isArray(response.data) ? response.data : [];
+        const filtered = cutoff
+          ? data.filter((row: { date?: string }) => {
+            const date = row?.date ? new Date(row.date) : null;
+            return date && !Number.isNaN(date.getTime()) && date >= cutoff;
+          })
+          : data;
+
+        if (filtered.length === 0) {
+          throw new Error('Empty FMP data, triggering fallback');
+        }
+
+        try {
+          await this.redis.set(cacheKey, JSON.stringify(filtered), 'EX', this.redisCacheTtl);
+        } catch (_e) {
+          // Ignore redis set errors
+        }
+
+        return {
+          clientKey: symbol,
+          data: filtered,
+        };
+      } catch (_error) {
+        // Fallback to database VW_STOCKS_PRICE_DATA_HISTORY
+        try {
+          const details = await this.getStocksDetails(symbol);
+          if (details && details.stock_id) {
+            const conditions = [sql`stock_id = ${details.stock_id}`];
+            if (cutoff) {
+              const cutoffIso = cutoff.toISOString().split('T')[0];
+              conditions.push(sql`captured_at >= ${cutoffIso}::timestamp`);
+            }
+            const whereClause = sql.join(conditions, sql` AND `);
+            const priceData = await this.queryEngine.executeSql<StocksPriceDataHistory>`
+              SELECT * FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY)}
+              WHERE ${whereClause}
+              ORDER BY captured_at ASC
+            `;
+
+            const fallbackData = applyYfinancePriceHistoryConfigToRows(priceData.rows);
+
+            try {
+              await this.redis.set(cacheKey, JSON.stringify(fallbackData), 'EX', this.redisCacheTtl);
+            } catch {
+              void 0;
             }
 
-            mappedData.push({
-              date: todayDate,
-              close: latest.close,
-              adjClose: latest.close,
-              open: latest.open,
-              high: latest.high,
-              low: latest.low,
-              volume: latest.volume,
-              unadjustedVolume: latest.volume,
-              change: change,
-              changePercent: changePercent,
-              label: todayDate,
-            });
+            return { clientKey: symbol, data: fallbackData };
           }
+        } catch (dbError) {
+          this.logger.error(`Database fallback failed for ${symbol}:`, dbError);
         }
 
-        internalSymbols.forEach((sym) => {
-          bySymbol[sym] = mappedData;
-        });
-        // Canonical key so clients using 6887.HK always find data (request may differ by case)
-        if (internalSymbols.length > 0) {
-          bySymbol[INTERNAL_TICKER] = mappedData;
-        }
-      } catch (error) {
-        internalSymbols.forEach((sym) => {
-          bySymbol[sym] = [];
-        });
-        if (internalSymbols.length > 0) {
-          bySymbol[INTERNAL_TICKER] = [];
-        }
+        return { clientKey: symbol, data: [] };
       }
-    }
+    };
+
+    const results = await this.mapInBatches(
+      allSymbols,
+      InsightsService.HISTORICAL_SYMBOL_CONCURRENCY,
+      fetchOneHistorical
+    );
+
+    results.forEach((item) => {
+      bySymbol[item.clientKey] = item.data;
+    });
 
     return bySymbol;
   }
@@ -1122,6 +895,7 @@ export class InsightsService {
     const numOffset = Number(offset);
     const page = Math.floor(numOffset / numLimit) + 1;
     const hasNextPage = numOffset + numLimit < total;
+
 
     return {
       data: rows.rows,
@@ -1254,6 +1028,16 @@ export class InsightsService {
       throw new BadRequestException('symbol query param is required');
     }
 
+    const cacheKey = `RSI_${symbol}_${timeframe}_${period}`;
+    try {
+      const cached = await this.redis.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } catch (_e) {
+      // Redis error, fallback to fetching
+    }
+
     const details = await this.getStocksDetails(symbol);
     const fmpSymbol = this.mapSymbolForFmpRequest(
       details?.ticker?.trim() || symbol
@@ -1261,7 +1045,7 @@ export class InsightsService {
 
     const apiKey = this.requireEnv('INTRADAY_1MIN_API');
     // Base URL for technical indicators
-    const url = `https://financialmodelingprep.com/stable/technical-indicators/rsi`;
+    const url = process.env.TECHNICAL_INDICATOR_RSI_URL || `https://financialmodelingprep.com/stable/technical-indicators/rsi`;
 
     try {
       const response = await axios.get(url, {
@@ -1273,8 +1057,9 @@ export class InsightsService {
         },
       });
 
+      await this.redis.set(cacheKey, JSON.stringify(response.data), 'EX', this.redisCacheTtl).catch(() => undefined);
       return response.data;
-    } catch (error) {
+    } catch (_error) {
       return [];
     }
   }
@@ -1290,11 +1075,7 @@ export class InsightsService {
       const response = await axios.get(url);
       // Extract the data array from the nested response structure
       return response.data?.data || [];
-    } catch (error) {
-      console.error(
-        `Error fetching after-market data for stock ${stockId}:`,
-        error
-      );
+    } catch {
       return [];
     }
   }

@@ -19,6 +19,12 @@ ENV NODE_OPTIONS=--experimental-specifier-resolution=node
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
 
+ARG VITE_APP_LOGO=/assets/brand-logo.png
+ENV VITE_APP_LOGO=$VITE_APP_LOGO
+
+ARG VITE_APP_FAVICON=/assets/icon2.png
+ENV VITE_APP_FAVICON=$VITE_APP_FAVICON
+
 #RUN yarn workspace @fortifai-app/frontend build && yarn cache clean
 #RUN yarn ui:build
 RUN yarn ui:build

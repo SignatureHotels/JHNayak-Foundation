@@ -26,7 +26,7 @@ const Navbar = () => {
 
   // Fetch aggregated alerts for the entire user (across all portfolios)
   // The backend handles unique de-duplication across portfolios for us
-  const { data: alerts } = useUserAlerts(undefined, 100, false, {
+  const { data: alerts } = useUserAlerts(undefined, 99, false, {
     enabled: shouldFetchAlerts,
   });
 
@@ -71,7 +71,7 @@ const Navbar = () => {
         <CommonContainer hFull>
           <Box sx={styles.navbarFlex}>
             <Box>
-              <img src={'/assets/brand-logo.png'} alt="logo" style={styles.logo} />
+              <img src={import.meta.env.VITE_APP_LOGO} alt="logo" style={styles.logo} />
             </Box>
 
             <Box sx={styles.rightSection}>

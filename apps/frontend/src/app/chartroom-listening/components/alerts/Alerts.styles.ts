@@ -227,6 +227,21 @@ export const useAlertsCardStyles = () => {
       // fontSize and fontWeight handled by Typography variant="body2"
       lineHeight: 1.4,
     },
+    description: {
+      color: themeColors.textSecondary,
+      lineHeight: 1.4,
+      overflowWrap: 'anywhere' as const,
+      marginTop: theme.spacing(0.5),
+      marginBottom: theme.spacing(0.5),
+    },
+    descriptionLink: {
+      color: themeColors.lightBlue,
+      textDecoration: 'underline',
+      textUnderlineOffset: theme.spacing(0.25),
+      '&:hover': {
+        color: alpha(themeColors.lightBlue, 0.82),
+      },
+    },
     alertSource: {
       color: COMPONENT_COLORS.TEXT_WHITE_70,
       // fontSize and fontWeight handled by Typography variant="body2"

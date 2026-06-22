@@ -56,6 +56,8 @@ jobs:
         run: |
           docker build \
             --build-arg VITE_API_URL=/api \
+            --build-arg VITE_APP_LOGO=/assets/brand-logo.png \
+            --build-arg VITE_APP_FAVICON=/assets/icon2.png \
             --build-arg NPM_AUTH_TOKEN="${NPM_AUTH_TOKEN}" \
             -f Dockerfile-Frontend \
             -t test-frontend:pr-${{ github.sha }} \

@@ -350,6 +350,40 @@ export const getUserPortfolioStocksDetails = async (
   return response.data;
 };
 
+export const getUserDefaultPortfolioStocksDetails = async (
+  apiClient: AxiosInstance,
+  country?: string,
+  userId?: number,
+  limit?: number,
+  offset?: number,
+  action?: string,
+  /** Pass `true` to merge latest `stocks_sentiment_analysis` (extra round-trip). Default: omit / false. */
+  includeSentimentReasons = false,
+  sortBy?: string,
+  sortOrder?: 'asc' | 'desc',
+  sectors?: string[],
+  sentiments?: string[]
+): Promise<any> => {
+  const response = await apiClient.get<any>(
+    '/portfolio/user-default-portfolio-stocks-details',
+    {
+      params: {
+        country,
+        limit,
+        offset,
+        userId,
+        action,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        sector_filters: sectors?.join(','),
+        sentiment_filters: sentiments?.join(','),
+        ...(includeSentimentReasons ? { include_sentiment_reasons: true } : {}),
+      },
+    }
+  );
+  return response.data;
+};
+
 export const getUserNews = async (
   apiClient: AxiosInstance,
   country?: string,
@@ -515,7 +549,7 @@ export const updateGlobalStockAction = async (
 export const updateSystemWideStockAction = async (
   apiClient: AxiosInstance,
   stockId: number,
-  updateRequest: UpdatePortfolioStockActionRequest
+  updateRequest: UpdatePortfolioStockActionRequest & { ticker?: string }
 ): Promise<{ success: boolean; count: number }> => {
   const response = await apiClient.put<{ success: boolean; count: number }>(
     `/portfolio/stocks-action-system-wide/${stockId}`,

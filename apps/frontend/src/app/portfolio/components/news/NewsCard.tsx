@@ -1,3 +1,4 @@
+import React, { Fragment } from 'react';
 import Icon from '@mdi/react';
 import { CardLayout } from '../../../../components/card-layout';
 import { Box, Stack, Typography, IconButton } from '@mui/material';
@@ -41,6 +42,42 @@ const getIconColor = (trend: 'positive' | 'negative' | 'neutral') => {
   return themeColors.white;
 };
 
+const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
+const trailingUrlPunctuationRegex = /[),.;:\]}]+$/;
+
+const renderTextWithLinks = (
+  text: string,
+  linkStyles: ReturnType<typeof useNewsCardStyles>['descriptionLink']
+) =>
+  text.split(urlRegex).map((part, index) => {
+    urlRegex.lastIndex = 0;
+    if (!urlRegex.test(part)) {
+      return <Fragment key={`${part}-${index}`}>{part}</Fragment>;
+    }
+
+    urlRegex.lastIndex = 0;
+    const trailingPunctuation = part.match(trailingUrlPunctuationRegex)?.[0] || '';
+    const url = trailingPunctuation
+      ? part.slice(0, -trailingPunctuation.length)
+      : part;
+
+    return (
+      <Fragment key={`${url}-${index}`}>
+        <Box
+          component="a"
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          sx={linkStyles}
+        >
+          {url}
+        </Box>
+        {trailingPunctuation}
+      </Fragment>
+    );
+  });
+
 interface NewsCardProps {
   news: PortfolioStocksMarketNews;
 }
@@ -72,6 +109,8 @@ const NewsCard = ({ news }: NewsCardProps) => {
     }
   };
 
+  const hasDescription = news.description && news.description.trim() !== '' && news.description !== news.headline;
+
   return (
     <CardLayout>
       <FadeWrapper timeout={150}>
@@ -96,6 +135,14 @@ const NewsCard = ({ news }: NewsCardProps) => {
                 {formattedDate || '—'}
               </Typography>
             </Stack>
+            {hasDescription && (
+              <Typography
+                variant="body2"
+                sx={styles.description}
+              >
+                {renderTextWithLinks(news.description!, styles.descriptionLink)}
+              </Typography>
+            )}
             <Typography
               variant="body2"
               color="whiteText"
