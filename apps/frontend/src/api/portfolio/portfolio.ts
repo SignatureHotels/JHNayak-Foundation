@@ -242,16 +242,6 @@ export const getPortfolioHoldingsIdentifiers = async (
   return response.data;
 };
 
-export const getPortfolioSoftDeletedHoldingsIdentifiers = async (
-  apiClient: AxiosInstance,
-  portfolioId: number
-): Promise<{ ticker: string; canonical_ticker: string | null }[]> => {
-  const response = await apiClient.get<
-    { ticker: string; canonical_ticker: string | null }[]
-  >(`/portfolio/deleted-holdings-identifiers/${portfolioId}`);
-  return response.data;
-};
-
 export const getPortfolioStocksDetails = async (
   apiClient: AxiosInstance,
   portfolioId: number,

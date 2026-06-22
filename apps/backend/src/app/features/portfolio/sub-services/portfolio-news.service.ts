@@ -15,6 +15,7 @@ import {
 } from '@ef-workspace/shared-utility';
 import { PortfolioHelperService } from './portfolio-helper.service';
 import {
+  buildPortfolioStocksScopedCte,
   buildUserPortfolioEligibleStocksCte,
   buildNewsSourceTypeFilterSql,
   causalityPrimaryStockNewsRowFilters,
@@ -60,12 +61,7 @@ export class PortfolioNewsService {
       'dbQuery',
       debugContext,
       () => this.queryEngine.executeSql<PortfolioStocksMarketNews>`
-        WITH portfolio_stocks_scoped AS (
-          SELECT DISTINCT v.stock_id
-          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-          WHERE v.portfolio_id = ${portfolioId}
-            AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
-        ),
+        WITH ${buildPortfolioStocksScopedCte(portfolioId)},
         lateral_news AS (
           SELECT
             x.news_item_id, x.stock_id, x.ticker, x.company_name, x.headline, x.summary_short,

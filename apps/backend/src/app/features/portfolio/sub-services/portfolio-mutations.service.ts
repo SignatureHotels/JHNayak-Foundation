@@ -666,7 +666,7 @@ export class PortfolioMutationsService {
       UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
       SET priority = ${updateRequest.priority}, last_updated = CURRENT_TIMESTAMP
       WHERE ps.stock_id = ${stockId}
-        AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+        AND LOWER(ps.action) IS DISTINCT FROM 'delete'
       RETURNING ps.portfolio_stock_id, ps.portfolio_id, ps.stock_id, ps.priority, ps.last_updated
     `;
 
@@ -692,7 +692,7 @@ export class PortfolioMutationsService {
       UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
       SET priority = ${updateRequest.priority}, last_updated = CURRENT_TIMESTAMP
       WHERE ps.stock_id = ${stockId}
-        AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+        AND LOWER(ps.action) IS DISTINCT FROM 'delete'
     `;
     return { success: true, count: updateResult.rowCount ?? 0 };
   }
@@ -746,10 +746,9 @@ export class PortfolioMutationsService {
           currency_code: string;
           country_name: string;
         }>(sql`
-          SELECT DISTINCT ON (stock_id) ticker, local_currency AS currency_code, country_name
-          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)}
+          SELECT ticker, local_currency AS currency_code, country_name
+          FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
           WHERE stock_id = ${stockId}
-          ORDER BY stock_id, price_date DESC NULLS LAST
           LIMIT 1
         `);
 
@@ -817,9 +816,8 @@ export class PortfolioMutationsService {
       canonical_ticker: string | null;
     }>`
       SELECT ticker, canonical_ticker
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)}
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
       WHERE stock_id = ${stockId}
-      ORDER BY price_date DESC NULLS LAST
       LIMIT 1
     `;
 
@@ -984,7 +982,7 @@ export class PortfolioMutationsService {
 
     const stocksResult = await this.queryEngine.executeSql<{ ticker: string }>`
       SELECT DISTINCT ticker
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)}
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
       WHERE ticker IN (${sql.join(
         tickers.map((t) => sql`${t}`),
         sql`, `
@@ -1273,7 +1271,7 @@ export class PortfolioMutationsService {
         SELECT portfolio_id, stock_id, avg_buy_price, currency_code
         FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)}
         WHERE stock_id = ${stockId}
-          AND (action IS NULL OR LOWER(COALESCE(action, '')) != 'delete')
+          AND LOWER(action) IS DISTINCT FROM 'delete'
         ORDER BY last_updated DESC
         LIMIT 1
       `;
@@ -1315,7 +1313,7 @@ export class PortfolioMutationsService {
       UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
       SET quantity = ${quantity}, last_updated = CURRENT_TIMESTAMP
       WHERE ps.stock_id = ${stockId}
-        AND (ps.action IS NULL OR LOWER(COALESCE(ps.action, '')) != 'delete')
+        AND LOWER(ps.action) IS DISTINCT FROM 'delete'
       RETURNING ps.portfolio_stock_id, ps.portfolio_id, ps.stock_id, ps.quantity, ps.last_updated
     `;
 
@@ -1529,9 +1527,8 @@ export class PortfolioMutationsService {
       canonical_ticker: string | null;
       company_name: string | null;
     }>`
-      SELECT DISTINCT ON (stock_id)
-        stock_id, ticker, canonical_ticker, company_name
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)}
+      SELECT stock_id, ticker, canonical_ticker, company_name
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
       WHERE UPPER(TRIM(COALESCE(ticker, ''))) IN (${sql.join(
         uniqueIdentifiers.map((t) => sql`${t}`),
         sql`, `
@@ -1540,7 +1537,6 @@ export class PortfolioMutationsService {
            uniqueIdentifiers.map((t) => sql`${t}`),
            sql`, `
          )})
-      ORDER BY stock_id, price_date DESC NULLS LAST
     `;
 
     const matchedKeys = new Set<string>();
@@ -1606,9 +1602,8 @@ export class PortfolioMutationsService {
           company_name: string | null;
         }>`
           WITH requested_stocks AS (
-            SELECT DISTINCT ON (stock_id)
-              stock_id, ticker, canonical_ticker, company_name
-            FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)}
+            SELECT stock_id, ticker, canonical_ticker, company_name
+            FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
             WHERE UPPER(TRIM(COALESCE(ticker, ''))) IN (${sql.join(
               uniqueIdentifiers.map((t) => sql`${t}`),
               sql`, `
@@ -1617,7 +1612,6 @@ export class PortfolioMutationsService {
                  uniqueIdentifiers.map((t) => sql`${t}`),
                  sql`, `
                )})
-            ORDER BY stock_id, price_date DESC NULLS LAST
           )
           UPDATE ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
           SET actioned_by = ${userInfo.fullName}
@@ -1712,10 +1706,19 @@ export class PortfolioMutationsService {
     if (allInputs.length === 0) return [];
 
     const result = await this.queryEngine.executeSql<any>`
-      SELECT v.stock_id, v.ticker, v.canonical_ticker, v.country_name, v.country_name_display, v.local_currency
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-      WHERE v.portfolio_id = ${portfolioId}
-        AND LOWER(COALESCE(v.action, '')) = 'delete'
+      SELECT DISTINCT ON (ps.stock_id)
+        ps.stock_id,
+        sd.ticker,
+        sd.canonical_ticker,
+        sd.country_name,
+        sd.country_name_display,
+        sd.local_currency
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS)} ps
+      JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} sd
+        ON sd.stock_id = ps.stock_id
+      WHERE ps.portfolio_id = ${portfolioId}
+        AND LOWER(COALESCE(ps.action, '')) = 'delete'
+      ORDER BY ps.stock_id, sd.price_date DESC NULLS LAST
     `;
 
     const seen = new Set<number>();
@@ -1762,9 +1765,8 @@ export class PortfolioMutationsService {
     }
 
     const result = await this.queryEngine.executeSql<any>`
-      SELECT DISTINCT ON (stock_id)
-        stock_id, ticker, canonical_ticker, country_name_display AS country_name_display, local_currency
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)}
+      SELECT stock_id, ticker, canonical_ticker, country_name_display AS country_name_display, local_currency
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
       WHERE ticker IN (${sql.join(
         allInputStrings.map((t) => sql`${t}`),
         sql`, `
@@ -1773,7 +1775,6 @@ export class PortfolioMutationsService {
            allInputStrings.map((t) => sql`${t}`),
            sql`, `
          )})
-      ORDER BY stock_id, price_date DESC NULLS LAST
     `;
 
     const existing = result.rows;

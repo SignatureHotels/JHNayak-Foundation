@@ -18,17 +18,17 @@ import {
   StocksDetails,
   StocksEvents,
   StocksPriceVolatility,
-  StocksPriceDataHistory,
   PaginatedResponse,
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
   StocksMarketAlerts,
   StockCausalityNewsFeed,
 } from '@ef-workspace/shared-utility';
-import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
+import { SCHEMA_NAMES, TABLE_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
+import { buildLatestStocksDetailsLateralJoinSql } from '../portfolio/sub-services/portfolio-query-helpers';
 import { sql, type SQL } from 'drizzle-orm';
-import { applyYfinancePriceDataConfig, applyYfinancePriceHistoryConfigToRows } from '../../common/yfinance-price-data.config';
+import { applyYfinancePriceDataConfig } from '../../common/yfinance-price-data.config';
 import axios from 'axios';
 import Redis from 'ioredis';
 import { REDIS_CLIENT } from '../../common/redis/redis.constants';
@@ -362,16 +362,59 @@ export class InsightsService {
       throw new BadRequestException('Ticker is required');
     }
 
+    const trimmed = ticker.trim();
+    const cacheKey = `STOCKS_DETAILS_${trimmed.toUpperCase()}`;
+
+    try {
+      const cached = await this.redis.get(cacheKey);
+      if (cached) {
+        return applyYfinancePriceDataConfig(JSON.parse(cached) as StocksDetails);
+      }
+    } catch (_e) {
+      // Ignore Redis errors, fallback to DB
+    }
+
+    // Resolve on ingest_db.stocks (indexed), then latest price row via LATERAL —
+    // avoids scanning vw_stocks_details with an unordered LIMIT 1.
     const stocksDetailsData = await this.queryEngine.executeSql<StocksDetails>`
-      SELECT * 
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} 
-      WHERE canonical_ticker = ${ticker} 
-         OR ticker = ${ticker} 
+      SELECT sd.*
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+      ${buildLatestStocksDetailsLateralJoinSql('s.stock_id')}
+      WHERE UPPER(TRIM(COALESCE(s.canonical_ticker, ''))) = UPPER(TRIM(${trimmed}))
+         OR UPPER(TRIM(COALESCE(s.ticker, ''))) = UPPER(TRIM(${trimmed}))
       LIMIT 1
     `;
 
     const row = stocksDetailsData.rows[0];
-    return row ? applyYfinancePriceDataConfig(row) : null;
+    if (!row) {
+      return null;
+    }
+
+    const configured = applyYfinancePriceDataConfig(row);
+
+    try {
+      await this.redis.set(cacheKey, JSON.stringify(configured), 'EX', 300);
+    } catch (_e) {
+      // Ignore Redis errors
+    }
+
+    return configured;
+  }
+
+  /** Fast stock_id lookup for price fallbacks (avoids vw_stocks_details). */
+  private async resolveStockIdByTicker(ticker: string): Promise<number | null> {
+    const trimmed = ticker.trim();
+    if (!trimmed) return null;
+
+    const result = await this.queryEngine.executeSql<{ stock_id: number }>`
+      SELECT stock_id
+      FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)}
+      WHERE UPPER(TRIM(COALESCE(canonical_ticker, ''))) = UPPER(TRIM(${trimmed}))
+         OR UPPER(TRIM(COALESCE(ticker, ''))) = UPPER(TRIM(${trimmed}))
+      LIMIT 1
+    `;
+    const id = result.rows[0]?.stock_id;
+    return typeof id === 'number' && Number.isFinite(id) ? id : null;
   }
 
   async getStocksEvents(stockId: number): Promise<StocksEvents[]> {
@@ -786,31 +829,45 @@ export class InsightsService {
           data: filtered,
         };
       } catch (_error) {
-        // Fallback to database VW_STOCKS_PRICE_DATA_HISTORY
+        // Fallback: base-table price history (FMP-shaped rows for grid intraday math).
         try {
-          const details = await this.getStocksDetails(symbol);
-          if (details && details.stock_id) {
-            const conditions = [sql`stock_id = ${details.stock_id}`];
-            if (cutoff) {
-              const cutoffIso = cutoff.toISOString().split('T')[0];
-              conditions.push(sql`captured_at >= ${cutoffIso}::timestamp`);
-            }
-            const whereClause = sql.join(conditions, sql` AND `);
-            const priceData = await this.queryEngine.executeSql<StocksPriceDataHistory>`
-              SELECT * FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY)}
-              WHERE ${whereClause}
-              ORDER BY captured_at ASC
+          const stockId = await this.resolveStockIdByTicker(symbol);
+          if (stockId) {
+            const cutoffIso = cutoff
+              ? cutoff.toISOString().split('T')[0]
+              : null;
+            const priceData = await this.queryEngine.executeSql<{
+              date: string;
+              close: number | null;
+            }>`
+              SELECT
+                spd.price_date::date::text AS date,
+                spd.price::double precision AS close
+              FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS_PRICE_DATA)} spd
+              WHERE spd.stock_id = ${stockId}
+                ${cutoffIso ? sql`AND spd.price_date >= ${cutoffIso}::date` : sql``}
+              ORDER BY spd.price_date ASC
+              LIMIT 64
             `;
 
-            const fallbackData = applyYfinancePriceHistoryConfigToRows(priceData.rows);
+            const fallbackData = priceData.rows.filter(
+              (row) => row.date && row.close != null
+            );
 
-            try {
-              await this.redis.set(cacheKey, JSON.stringify(fallbackData), 'EX', this.redisCacheTtl);
-            } catch {
-              void 0;
+            if (fallbackData.length > 0) {
+              try {
+                await this.redis.set(
+                  cacheKey,
+                  JSON.stringify(fallbackData),
+                  'EX',
+                  this.redisCacheTtl
+                );
+              } catch {
+                void 0;
+              }
+
+              return { clientKey: symbol, data: fallbackData };
             }
-
-            return { clientKey: symbol, data: fallbackData };
           }
         } catch (dbError) {
           this.logger.error(`Database fallback failed for ${symbol}:`, dbError);

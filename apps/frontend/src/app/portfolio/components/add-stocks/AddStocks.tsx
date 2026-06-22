@@ -24,7 +24,6 @@ import { useUserMarkets } from '../../../../api-hooks/users/useUserMarkets';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
 import {
   usePortfolioHoldingsIdentifiers,
-  usePortfolioSoftDeletedHoldingsIdentifiers,
 } from '../../../../api-hooks/portfolio/usePortfolioHoldingsIdentifiers';
 import { IngestionTriggerResponse } from '@ef-workspace/shared-utility';
 import { parseTickersFromCsv } from '../../../../utils/csv-parser';
@@ -38,8 +37,6 @@ import {
   marketDenialMessageForCountry,
   normalizeTickerKey,
   resolveCountryForTickerKey,
-  selectedStocksOverlapSymbolSet,
-  csvSoftDeletedRestoreSummary,
   skipClientMarketFilterWhileAssignmentsLoading,
 } from '../../utils/portfolioHoldingsMatch';
 import { AddedStockSummary } from './ExistingStockNtification';
@@ -110,39 +107,12 @@ const AddStocks = ({
     isError: isHoldingsError,
   } = usePortfolioHoldingsIdentifiers(selectedPortfolioId, open);
 
-  const {
-    data: softDeletedRows = [],
-    isLoading: isSoftDeletedLoading,
-    isError: isSoftDeletedError,
-  } = usePortfolioSoftDeletedHoldingsIdentifiers(
-    selectedPortfolioId,
-    open && !!selectedPortfolioId
-  );
-
   const portfolioSymbolSet = useMemo(
     () => buildPortfolioSymbolSet(holdingsRows),
     [holdingsRows]
   );
 
-  const softDeletedSymbolSet = useMemo(
-    () => buildPortfolioSymbolSet(softDeletedRows),
-    [softDeletedRows]
-  );
-
   const holdingsReady = !isHoldingsLoading && !isHoldingsError;
-  const softDeletedIdentifiersReady =
-    !isSoftDeletedLoading && !isSoftDeletedError;
-
-  const softDeletedRestoreMessage =
-    'This stock was removed from this portfolio. You can add it again.';
-
-  const showSoftDeletedRestoreHint = useMemo(
-    () =>
-      softDeletedIdentifiersReady &&
-      selectedStocks.length > 0 &&
-      selectedStocksOverlapSymbolSet(selectedStocks, softDeletedSymbolSet),
-    [softDeletedIdentifiersReady, selectedStocks, softDeletedSymbolSet]
-  );
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -174,51 +144,6 @@ const AddStocks = ({
     }
   );
 
-  const softDeletedTypingHint = useMemo(() => {
-    if (!softDeletedIdentifiersReady || softDeletedSymbolSet.size === 0) {
-      return false;
-    }
-    if (showSoftDeletedRestoreHint) return false;
-
-    const matchesDeleted = (raw: string) => {
-      const qn = normalizeTickerKey(raw.trim());
-      return !!qn && softDeletedSymbolSet.has(qn);
-    };
-
-    if (matchesDeleted(searchQuery) || matchesDeleted(debouncedSearchQuery)) {
-      return true;
-    }
-
-    const qTrim = debouncedSearchQuery.trim();
-    if (!qTrim || tickerSearchData.length === 0) return false;
-    const qn = normalizeTickerKey(qTrim);
-
-    const strongMatches = tickerSearchData.filter((stock) => {
-      const displayTicker =
-        stock.canonical_ticker || stock.ticker || stock.symbol || '';
-      const dt = normalizeTickerKey(displayTicker);
-      const rt = normalizeTickerKey(stock.ticker || stock.symbol || '');
-      return dt === qn || rt === qn;
-    });
-
-    return strongMatches.some((stock) =>
-      isResolvedRowAlreadyInPortfolio(
-        stock.ticker || stock.symbol || '',
-        stock.canonical_ticker || stock.ticker || stock.symbol || '',
-        softDeletedSymbolSet
-      )
-    );
-  }, [
-    softDeletedIdentifiersReady,
-    softDeletedSymbolSet,
-    showSoftDeletedRestoreHint,
-    searchQuery,
-    debouncedSearchQuery,
-    tickerSearchData,
-  ]);
-
-  const showSoftDeletedInfoBanner =
-    showSoftDeletedRestoreHint || softDeletedTypingHint;
 
   const portfolioOptions = useMemo(
     () =>
@@ -604,27 +529,15 @@ const AddStocks = ({
           );
         }
 
-        const flushCsvMessages = (softHintTickers: string[] | null) => {
+        const flushCsvMessages = () => {
           const parts = [...infoParts];
-          if (
-            softHintTickers &&
-            softHintTickers.length > 0 &&
-            softDeletedIdentifiersReady &&
-            softDeletedSymbolSet.size > 0
-          ) {
-            const soft = csvSoftDeletedRestoreSummary(
-              softHintTickers,
-              softDeletedSymbolSet
-            );
-            if (soft) parts.push(soft);
-          }
           if (parts.length > 0) {
             setCsvInfoMessage(parts.join(' '));
           }
         };
 
         if (newUniqueTickers.length === 0) {
-          flushCsvMessages(null);
+          flushCsvMessages();
           if (
             tickers.length > 0 &&
             alreadyInPortfolio.length + alreadySelected.length ===
@@ -722,19 +635,6 @@ const AddStocks = ({
                 ', '
               )}. Those rows were not added.`
             );
-          }
-          if (
-            toAdd.length > 0 &&
-            softDeletedIdentifiersReady &&
-            softDeletedSymbolSet.size > 0
-          ) {
-            const soft = csvSoftDeletedRestoreSummary(
-              toAdd.map((r) => r.canonicalTicker),
-              softDeletedSymbolSet
-            );
-            if (soft) {
-              parts.push(soft);
-            }
           }
           if (parts.length > 0) {
             setCsvInfoMessage(parts.join(' '));
@@ -1172,11 +1072,6 @@ const AddStocks = ({
                 );
               })}
             </Box>
-            {showSoftDeletedInfoBanner && (
-              <Alert severity="info" sx={{ ...styles.errorAlert, mt: 1 }}>
-                {softDeletedRestoreMessage}
-              </Alert>
-            )}
             {csvInfoMessage && (
               <Alert
                 severity="info"

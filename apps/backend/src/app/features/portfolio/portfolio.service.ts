@@ -127,16 +127,6 @@ export class PortfolioService extends BaseService {
     );
   }
 
-  getPortfolioSoftDeletedHoldingsIdentifiers(
-    portfolioId: number,
-    requestingUserId: number
-  ): Promise<{ ticker: string; canonical_ticker: string | null }[]> {
-    return this.portfolioStocksService.getPortfolioSoftDeletedHoldingsIdentifiers(
-      portfolioId,
-      requestingUserId
-    );
-  }
-
   getPortfolioStocksDetails(
     portfolioId: number,
     userId?: number,

@@ -323,21 +323,17 @@ const PortfolioPage = () => {
     return activePortfolioId ?? 0;
   }, [viewMode, portfoliosLoading, selectedPortfolioId, activePortfolioId]);
 
-  // Market cards that are portfolio-backed (sector allocation/value trend)
-  // should use a real user portfolio instead of 0. Prefer `activePortfolioId` (validated against
-  // `userPortfolios`) — not raw `selectedPortfolioId` from the URL, which can belong to a previous user.
+  // Sector allocation + portfolio value charts: portfolio mode uses the selected tab;
+  // market mode always uses the shared "Default" portfolio (not the last-selected personal portfolio).
   const marketBackedPortfolioId = useMemo(() => {
-    if (viewMode !== 'market') {
+    if (viewMode === 'portfolio') {
       return dataPortfolioId || 0;
-    }
-    if (activePortfolioId != null && Number(activePortfolioId) > 0) {
-      return Number(activePortfolioId);
     }
     if (defaultPortfolioId != null && Number(defaultPortfolioId) > 0) {
       return Number(defaultPortfolioId);
     }
-    return 0;
-  }, [viewMode, dataPortfolioId, activePortfolioId, defaultPortfolioId]);
+    return 4;
+  }, [viewMode, dataPortfolioId, defaultPortfolioId]);
 
   /** Tabs for market view: backend merges user-to-market assignments with the semantic catalog (`getActiveMarkets`). */
   const availableCountries = useMemo(() => {

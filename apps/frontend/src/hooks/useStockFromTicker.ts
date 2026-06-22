@@ -38,10 +38,10 @@ export const useStockFromTicker = (defaultStockId = 1) => {
           stockData: stockDetails,
         };
       }
-      
+
       // Fallback: search in already loaded portfolio stocks (watchlist)
       if (portfolioStocks) {
-        const match = portfolioStocks.find(s => 
+        const match = portfolioStocks.find(s =>
           s.canonical_ticker?.toLowerCase() === ticker.toLowerCase() ||
           s.ticker?.toLowerCase() === ticker.toLowerCase()
         );
@@ -49,7 +49,7 @@ export const useStockFromTicker = (defaultStockId = 1) => {
           return { stockId: match.stock_id ?? defaultStockId, stockData: match };
         }
       }
-      
+
       // If we are still loading, don't fallback to default ID yet to avoid "Stock ID 1" flash
       if (isLoadingDetails || isLoadingPortfolio) {
         return { stockId: 0, stockData: null };

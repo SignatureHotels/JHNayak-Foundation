@@ -194,9 +194,9 @@ export class InsightsController {
     const types = alertType ? [alertType] : undefined;
     const excludedTypes = excludeAlertTypes
       ? excludeAlertTypes
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean)
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
       : undefined;
     return this.insightsService.getStocksMarketAlerts(
       stockId,
