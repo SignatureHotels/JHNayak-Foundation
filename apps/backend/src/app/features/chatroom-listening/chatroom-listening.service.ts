@@ -15,6 +15,7 @@ import { SCHEMA_NAMES, TABLE_NAMES, VIEW_NAMES } from '../../common/database/con
 import { QueryEngine } from '../../common/query-engine';
 import { sql } from 'drizzle-orm';
 import { applyYfinancePriceHistoryConfigToRows } from '../../common/yfinance-price-data.config';
+import { STOCKS_PRICE_DATA_RETENTION_DAYS } from '../../common/price-history.constants';
 
 import { HttpService } from '@nestjs/axios';
 
@@ -81,21 +82,19 @@ export class ChatroomListeningService {
       throw new BadRequestException('Stock ID is required');
     }
 
+    const retentionFloorSql = sql`(CURRENT_DATE - ${STOCKS_PRICE_DATA_RETENTION_DAYS} * INTERVAL '1 day')::timestamp`;
     const conditions = [sql`stock_id = ${stockId}`];
 
     if (startDate) {
-      conditions.push(sql`captured_at >= ${startDate}::timestamp`);
+      conditions.push(
+        sql`captured_at >= GREATEST(${startDate}::timestamp, ${retentionFloorSql})`
+      );
+    } else {
+      conditions.push(sql`captured_at >= ${retentionFloorSql}`);
     }
 
     if (endDate) {
       conditions.push(sql`captured_at <= ${endDate}::timestamp`);
-    }
-
-    // If no date filters provided, default to last 60 days for performance optimization
-    if (!startDate && !endDate) {
-      conditions.push(
-        sql`captured_at >= CURRENT_DATE - INTERVAL '180 days'`
-      );
     }
 
     const whereClause = sql.join(conditions, sql` AND `);

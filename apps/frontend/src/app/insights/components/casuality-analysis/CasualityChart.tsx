@@ -30,6 +30,10 @@ import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
 } from '../../utils/price-formatting';
+import {
+  insightsTimeframeLookbackDays,
+  shouldFetchDbPriceHistory,
+} from '../../../../utils/priceHistoryRetention';
 
 interface CasualityChartProps {
   stockId: number;
@@ -119,11 +123,17 @@ const CasualityChart = ({
     !!ticker && mainSymbolList.length > 0
   );
 
+  const fetchDbPriceHistory = shouldFetchDbPriceHistory(
+    insightsTimeframeLookbackDays(
+      globalTimeframe === 'today' ? 'today' : globalTimeframe
+    )
+  );
+
   const { data: dbPriceHistory = [], isLoading: dbPriceLoading } =
     useStocksPriceDataHistory(
       stockId,
       { startDate: startDateIso },
-      !!stockId
+      !!stockId && fetchDbPriceHistory
     );
 
   const {

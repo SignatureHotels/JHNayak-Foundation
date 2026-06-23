@@ -40,6 +40,10 @@ import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
 } from '../../utils/price-formatting';
+import {
+  insightsTimeframeLookbackDays,
+  shouldFetchDbPriceHistory,
+} from '../../../../utils/priceHistoryRetention';
 
 interface VolatilityOverviewChartProps {
   stockId: number;
@@ -225,11 +229,15 @@ const VolatilityOverviewChart = ({
     [historyStartDate]
   );
 
+  const fetchDbPriceHistory = shouldFetchDbPriceHistory(
+    isToday ? 1 : insightsTimeframeLookbackDays(globalTimeframe)
+  );
+
   const { data: dbPriceHistory = [], isLoading: isLoadingDbPrice } =
     useStocksPriceDataHistory(
       stockId,
       { startDate: historyStartDateIso },
-      !!stockId
+      !!stockId && fetchDbPriceHistory
     );
 
   const priceHistory = useMemo(
