@@ -49,3 +49,37 @@ export const TechnicalIndicatorAnalysisSchema = {
 export type TechnicalIndicatorAnalysis = FromSchema<
   typeof TechnicalIndicatorAnalysisSchema
 >;
+
+/**
+ * Aligned with semantic_db.vw_enhanced_composite_signals
+ */
+export const EnhancedCompositeSignalSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: ['integer', 'null'] },
+    stock_id: { type: ['integer', 'null'] },
+    ticker: { type: ['string', 'null'] },
+    timeframe: { type: ['string', 'null'] },
+    signal_time: { type: ['string', 'null'] },
+    composite_code: { type: ['string', 'null'] },
+    composite_name: { type: ['string', 'null'] },
+    direction: { type: ['string', 'null'] },
+    strength: { type: ['string', 'null'] },
+    confidence_score: { type: ['number', 'null'] },
+    technical_score: { type: ['number', 'null'] },
+    sentiment_score: { type: ['number', 'null'] },
+    sentiment_label: { type: ['string', 'null'] },
+    news_sentiment_score: { type: ['number', 'null'] },
+    news_confirmation: { type: ['boolean', 'null'] },
+    volume_confirmation: { type: ['boolean', 'null'] },
+    interpretation: { type: ['string', 'null'] },
+    evidence: {},
+    created_at: { type: ['string', 'null'] },
+    conditions: {},
+  },
+} as const;
+
+export type EnhancedCompositeSignal = FromSchema<
+  typeof EnhancedCompositeSignalSchema
+>;

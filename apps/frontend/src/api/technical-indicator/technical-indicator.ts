@@ -1,5 +1,9 @@
 import { AxiosInstance } from 'axios';
-import { TechnicalIndicatorAnalysis, TechnicalSentimentDaily } from '@ef-workspace/shared-utility';
+import {
+  EnhancedCompositeSignal,
+  TechnicalIndicatorAnalysis,
+  TechnicalSentimentDaily,
+} from '@ef-workspace/shared-utility';
 
 export const getTechnicalSentimentDaily = async (
   apiClient: AxiosInstance,
@@ -20,6 +24,19 @@ export const getTechnicalIndicatorAnalysis = async (
   const response = await apiClient.get<TechnicalIndicatorAnalysis[]>(
     '/technical-indicator/analysis',
     { params: { stockId } }
+  );
+  return response.data;
+};
+
+export const getEnhancedCompositeSignals = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  timeframe = '1D',
+  limit = 10
+): Promise<EnhancedCompositeSignal[]> => {
+  const response = await apiClient.get<EnhancedCompositeSignal[]>(
+    '/technical-indicator/enhanced-composite-signals',
+    { params: { stockId, timeframe, limit } }
   );
   return response.data;
 };

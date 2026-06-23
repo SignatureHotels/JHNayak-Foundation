@@ -10,4 +10,15 @@ export const TECHNICAL_INDICATOR_QUERY_KEYS = {
     'analysis',
     stockId,
   ],
+  ENHANCED_COMPOSITE_SIGNALS: (
+    stockId: number,
+    timeframe?: string,
+    limit?: number
+  ) => [
+    'technical-indicator',
+    'enhanced-composite-signals',
+    stockId,
+    timeframe ?? '1D',
+    limit ?? 10,
+  ],
 };

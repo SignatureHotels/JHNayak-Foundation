@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { TechnicalIndicatorAnalysis, TechnicalSentimentDaily } from '@ef-workspace/shared-utility';
+import { TechnicalIndicatorAnalysis, TechnicalSentimentDaily, EnhancedCompositeSignal } from '@ef-workspace/shared-utility';
 import {
   TechnicalIndicatorPriceHigh,
   TechnicalIndicatorProfile,
@@ -43,5 +43,17 @@ export class TechnicalIndicatorController {
   ): Promise<TechnicalIndicatorAnalysis[]> {
     return this.technicalIndicatorService.getIndicatorAnalysis(Number(stockId));
   }
-}
 
+  @Get('enhanced-composite-signals')
+  async getEnhancedCompositeSignals(
+    @Query('stockId') stockId = '',
+    @Query('timeframe') timeframe = '1D',
+    @Query('limit') limit = '10'
+  ): Promise<EnhancedCompositeSignal[]> {
+    return this.technicalIndicatorService.getEnhancedCompositeSignals(
+      Number(stockId),
+      timeframe,
+      Number(limit)
+    );
+  }
+}

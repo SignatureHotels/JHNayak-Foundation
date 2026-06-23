@@ -7,7 +7,7 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { sql } from 'drizzle-orm';
 import { firstValueFrom } from 'rxjs';
-import { TechnicalIndicatorAnalysis, TechnicalSentimentDaily } from '@ef-workspace/shared-utility';
+import { TechnicalIndicatorAnalysis, TechnicalSentimentDaily, EnhancedCompositeSignal } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 
@@ -181,6 +181,40 @@ export class TechnicalIndicatorService {
           WHERE stock_id = ${normalizedStockId}
         )
       ORDER BY sort_order ASC
+    `;
+
+    return result.rows;
+  }
+
+  async getEnhancedCompositeSignals(
+    stockId: number,
+    timeframe = '1D',
+    limit = 10
+  ): Promise<EnhancedCompositeSignal[]> {
+    const normalizedStockId = Number(stockId);
+    const normalizedLimit = Math.min(Math.max(Number(limit) || 10, 1), 50);
+    const normalizedTimeframe = timeframe.trim().toUpperCase() || '1D';
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_ENHANCED_COMPOSITE_SIGNALS;
+
+    const result = await this.queryEngine.executeSql<EnhancedCompositeSignal>`
+      SELECT *
+      FROM ${sql.raw(viewName)}
+      WHERE stock_id = ${normalizedStockId}
+        AND UPPER(timeframe) = ${normalizedTimeframe}
+        AND signal_time = (
+          SELECT MAX(signal_time)
+          FROM ${sql.raw(viewName)}
+          WHERE stock_id = ${normalizedStockId}
+            AND UPPER(timeframe) = ${normalizedTimeframe}
+        )
+      ORDER BY confidence_score DESC NULLS LAST
+      LIMIT ${normalizedLimit}
     `;
 
     return result.rows;

@@ -20,13 +20,6 @@ type IndicatorCardsProps = {
   colorMode: TechnicalIndicatorColorMode;
 };
 
-const getSignalPrefix = (signal: string | null | undefined): string => {
-  const s = (signal || '').toLowerCase();
-  if (s.includes('bull')) return '▲ ';
-  if (s.includes('bear')) return '▼ ';
-  return '';
-};
-
 const capitalize = (val: string | null | undefined): string => {
   if (!val) return '';
   return val.charAt(0).toUpperCase() + val.slice(1).toLowerCase();
@@ -55,7 +48,7 @@ const IndicatorCards = ({ colorMode }: IndicatorCardsProps) => {
           if (isTechnical && record) {
             const signalText = record.tech_signal ? capitalize(record.tech_signal) : 'Neutral';
             const scoreVal = record.tech_score ?? 0;
-            displayScore = `${getSignalPrefix(record.tech_signal)}${scoreVal}`;
+            displayScore = String(scoreVal);
             showSuffix = true;
             suffixText = '/100';
             gaugeScore = scoreVal;

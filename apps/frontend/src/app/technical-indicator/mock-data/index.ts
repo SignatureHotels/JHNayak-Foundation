@@ -46,7 +46,7 @@ export const indicatorScoreCards: IndicatorScoreCard[] = [
     tone: 'positive',
   },
   {
-    title: 'Historical EV',
+    title: 'Fundamental',
     score: 91,
     label: 'Very High',
     tone: 'danger',

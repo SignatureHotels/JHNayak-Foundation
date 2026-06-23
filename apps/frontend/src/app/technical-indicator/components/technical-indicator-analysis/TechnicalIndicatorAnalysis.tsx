@@ -1,6 +1,9 @@
 import { alpha, Box, CircularProgress, Typography } from '@mui/material';
-import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
+import { useMemo } from 'react';
+import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useTechnicalIndicatorAnalysis } from '../../../../api-hooks/technical-indicator/useTechnicalIndicatorAnalysis';
+import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
+import { formatAmount, formatCurrency } from '../../../../utils';
 import { getTechnicalIndicatorPalette, TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useTechnicalIndicatorAnalysisStyles } from './TechnicalIndicatorAnalysis.styles';
 
@@ -8,32 +11,63 @@ type TechnicalIndicatorAnalysisProps = {
   colorMode: TechnicalIndicatorColorMode;
 };
 
-const formatValue = (metric: string, val: number | null | undefined): string => {
+const isCurrencyMetric = (metric: string): boolean => {
+  const lowerMetric = metric.toLowerCase();
+
+  return (
+    /\b(sma|ema|vwap|atr|supertrend)\b/.test(lowerMetric) ||
+    lowerMetric.includes('bollinger') ||
+    lowerMetric.includes('macd line') ||
+    lowerMetric.includes('macd signal') ||
+    lowerMetric.includes('macd histogram') ||
+    lowerMetric.includes('pivot') ||
+    lowerMetric.includes('support') ||
+    lowerMetric.includes('resistance')
+  );
+};
+
+const isPercentMetric = (metric: string): boolean => {
+  const lowerMetric = metric.toLowerCase();
+
+  return (
+    lowerMetric.includes('%') ||
+    lowerMetric.includes('percent') ||
+    lowerMetric.includes('change %') ||
+    /\broc\b/.test(lowerMetric)
+  );
+};
+
+const isRatioMetric = (metric: string): boolean => {
+  const lowerMetric = metric.toLowerCase();
+
+  return (
+    (lowerMetric.includes('volume') && !lowerMetric.includes('confirmation')) ||
+    lowerMetric.includes('ratio')
+  );
+};
+
+const formatValue = (
+  metric: string,
+  val: number | null | undefined,
+  currencyCode?: string
+): string => {
   if (val === null || val === undefined) return '-';
   const num = Number(val);
   if (isNaN(num)) return String(val);
 
-  const lowerMetric = metric.toLowerCase();
-  if (
-    lowerMetric.includes('sma') ||
-    lowerMetric.includes('ema') ||
-    lowerMetric.includes('bollinger upper') ||
-    lowerMetric.includes('bollinger middle') ||
-    lowerMetric.includes('bollinger lower') ||
-    lowerMetric.includes('supertrend') ||
-    lowerMetric.includes('macd line') ||
-    lowerMetric.includes('macd signal') ||
-    lowerMetric.includes('macd histogram')
-  ) {
-    return `$${num.toFixed(2)}`;
+  if (isPercentMetric(metric)) {
+    return `${formatAmount(num, 2)}%`;
   }
-  if (lowerMetric.includes('volume') || lowerMetric.includes('ratio')) {
-    return `${num.toFixed(2)}x`;
+
+  if (isRatioMetric(metric)) {
+    return `${formatAmount(num, 2)}x`;
   }
-  if (lowerMetric.includes('%') || lowerMetric.includes('percent') || lowerMetric.includes('change %')) {
-    return `${num.toFixed(2)}%`;
+
+  if (isCurrencyMetric(metric)) {
+    return formatCurrency(num, 2, currencyCode);
   }
-  return num.toFixed(2);
+
+  return formatAmount(num, 2);
 };
 
 const TechnicalIndicatorAnalysis = ({
@@ -41,7 +75,17 @@ const TechnicalIndicatorAnalysis = ({
 }: TechnicalIndicatorAnalysisProps) => {
   const styles = useTechnicalIndicatorAnalysisStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
-  const { stockId } = useStockFromTicker();
+  const { stockId, stockData, ticker } = useStockFromTicker();
+  const effectiveTicker =
+    ticker || stockData?.canonical_ticker || stockData?.ticker || '';
+  const { data: chartMeta } = useStockChartMetadata(
+    effectiveTicker,
+    !!effectiveTicker
+  );
+  const displayCurrency = useMemo(
+    () => stockData?.local_currency || chartMeta?.local_currency,
+    [chartMeta?.local_currency, stockData?.local_currency]
+  );
 
   const { data: rows = [], isLoading, error } = useTechnicalIndicatorAnalysis(stockId);
 
@@ -116,16 +160,19 @@ const TechnicalIndicatorAnalysis = ({
           <Box component="table" sx={styles.table}>
             <thead>
               <tr>
-                <Box component="th" sx={styles.headCell}>
+                <Box component="th" sx={[styles.headCell, styles.metricHeadCell]}>
                   Metric
                 </Box>
-                <Box component="th" sx={styles.headCell}>
+                <Box component="th" sx={[styles.headCell, styles.valueHeadCell]}>
                   Value
                 </Box>
-                <Box component="th" sx={styles.headCell}>
+                <Box
+                  component="th"
+                  sx={[styles.headCell, styles.interpretationHeadCell]}
+                >
                   Interpretation
                 </Box>
-                <Box component="th" sx={styles.headCell}>
+                <Box component="th" sx={[styles.headCell, styles.statusHeadCell]}>
                   Status
                 </Box>
               </tr>
@@ -133,16 +180,16 @@ const TechnicalIndicatorAnalysis = ({
             <tbody>
               {rows.map((row, idx) => (
                 <tr key={`${row.metric}-${idx}`}>
-                  <Box component="td" sx={styles.bodyCell}>
+                  <Box component="td" sx={[styles.bodyCell, styles.metricCell]}>
                     {row.metric}
                   </Box>
-                  <Box component="td" sx={styles.bodyCell}>
-                    {formatValue(row.metric || '', row.value)}
+                  <Box component="td" sx={[styles.bodyCell, styles.valueCell]}>
+                    {formatValue(row.metric || '', row.value, displayCurrency)}
                   </Box>
-                  <Box component="td" sx={styles.mutedCell}>
+                  <Box component="td" sx={styles.interpretationCell}>
                     {row.interpretation}
                   </Box>
-                  <Box component="td" sx={styles.bodyCell}>
+                  <Box component="td" sx={[styles.bodyCell, styles.statusCell]}>
                     <Box sx={[styles.statusPill, getStatusStyle(row.status)]}>
                       {row.status}
                     </Box>

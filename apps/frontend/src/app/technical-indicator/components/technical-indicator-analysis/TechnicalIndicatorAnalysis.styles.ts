@@ -40,13 +40,13 @@ export const useTechnicalIndicatorAnalysisStyles = (
       border: `1px solid ${colors.border}`,
       ...commonStyles.borderRadius(1),
       boxSizing: 'border-box' as const,
-      overflowX: 'auto' as const,
+      overflowX: 'hidden' as const,
       overflowY: 'auto' as const,
       transition: 'background-color 180ms ease, border-color 180ms ease',
     },
     table: {
       width: '100%',
-      minWidth: theme.spacing(62),
+      tableLayout: 'fixed' as const,
       borderCollapse: 'collapse' as const,
     },
     headCell: {
@@ -63,6 +63,18 @@ export const useTechnicalIndicatorAnalysisStyles = (
       backgroundColor: colors.surface,
       zIndex: 1,
     },
+    metricHeadCell: {
+      width: '18%',
+    },
+    valueHeadCell: {
+      width: '14%',
+    },
+    interpretationHeadCell: {
+      width: 'auto',
+    },
+    statusHeadCell: {
+      width: theme.spacing(11),
+    },
     bodyCell: {
       color: colors.text,
       fontFamily: pageFontFamily,
@@ -71,17 +83,32 @@ export const useTechnicalIndicatorAnalysisStyles = (
       lineHeight: 1.25,
       padding: theme.spacing(0.8, 1),
       borderBottom: `1px solid ${alpha(colors.text, 0.1)}`,
+      verticalAlign: 'middle' as const,
+    },
+    metricCell: {
+      whiteSpace: 'nowrap' as const,
+      overflow: 'hidden' as const,
+      textOverflow: 'ellipsis' as const,
+    },
+    valueCell: {
       whiteSpace: 'nowrap' as const,
     },
-    mutedCell: {
+    interpretationCell: {
       color: colors.textMuted,
       fontFamily: pageFontFamily,
       fontSize: '0.8rem',
       fontWeight: 500,
-      lineHeight: 1.25,
+      lineHeight: 1.4,
       padding: theme.spacing(0.8, 1),
       borderBottom: `1px solid ${alpha(colors.text, 0.1)}`,
+      whiteSpace: 'normal' as const,
+      wordBreak: 'break-word' as const,
+      verticalAlign: 'middle' as const,
+    },
+    statusCell: {
       whiteSpace: 'nowrap' as const,
+      verticalAlign: 'middle' as const,
+      textAlign: 'left' as const,
     },
     statusPill: {
       display: 'inline-flex',
