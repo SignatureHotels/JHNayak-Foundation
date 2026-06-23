@@ -27,39 +27,17 @@ import {
 import { SCHEMA_NAMES, TABLE_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { buildLatestStocksDetailsLateralJoinSql } from '../portfolio/sub-services/portfolio-query-helpers';
-import { sql, type SQL } from 'drizzle-orm';
+import { resolveChartRegionFromSymbol } from './insights-chart-region.config';
+import {
+  buildCausalityNewsFeedWhereClause,
+  buildStocksMarketAlertsWhereClause,
+  parseCausalityNewsFeedTab,
+} from './insights-query-helpers';
+import { sql } from 'drizzle-orm';
 import { applyYfinancePriceDataConfig } from '../../common/yfinance-price-data.config';
 import axios from 'axios';
 import Redis from 'ioredis';
 import { REDIS_CLIENT } from '../../common/redis/redis.constants';
-
-/** Tab / filter for `vw_stock_causality_news_feed` (see product spec). */
-const CAUSALITY_NEWS_FEED_TABS = [
-  'direct',
-  'google',
-  'bing',
-  'yahoo',
-  'ir',
-  'exchange',
-  /** Exchange + issuer IR / newsroom (Chatroom “Announcements”). */
-  'announcements',
-  'market_news',
-  'events',
-] as const;
-
-type CausalityNewsFeedTab = (typeof CAUSALITY_NEWS_FEED_TABS)[number];
-
-function parseCausalityNewsFeedTab(tab: string | undefined): CausalityNewsFeedTab {
-  const normalized = (tab ?? 'direct').trim().toLowerCase();
-  if (
-    (CAUSALITY_NEWS_FEED_TABS as readonly string[]).includes(normalized)
-  ) {
-    return normalized as CausalityNewsFeedTab;
-  }
-  throw new BadRequestException(
-    `Invalid causality news feed tab "${tab ?? ''}". Allowed: ${CAUSALITY_NEWS_FEED_TABS.join(', ')}`
-  );
-}
 
 @Injectable()
 export class InsightsService {
@@ -142,102 +120,6 @@ export class InsightsService {
     if (!benchmarkId) {
       throw new BadRequestException('Benchmark ID is required');
     }
-  }
-
-  /**
-   * WHERE clause for causality news feed: `mapping_status = valid`, always
-   * `entity_type = stock` AND `relation_type = primary_stock`, plus tab-specific
-   * `source_type` (see semantic_db.vw_stock_causality_news_feed spec).
-   * Portfolio news (`getPortfolioNews` / `getUserPortfolioNews`) mirrors `tab=direct` for the same row shape.
-   */
-  private buildCausalityNewsFeedWhereClause(
-    stockId: number,
-    tab: CausalityNewsFeedTab,
-    startDate?: string,
-    endDate?: string
-  ): SQL {
-    const conditions: SQL[] = [sql`stock_id = ${stockId}`];
-
-    conditions.push(
-      sql`LOWER(TRIM(COALESCE(mapping_status, ''))) = 'valid'`
-    );
-    conditions.push(
-      sql`LOWER(TRIM(COALESCE(entity_type, ''))) = 'stock'`
-    );
-    conditions.push(
-      sql`LOWER(TRIM(COALESCE(relation_type, ''))) = 'primary_stock'`
-    );
-
-    switch (tab) {
-      case 'direct':
-        /** Main “News” feed: direct stock rows, excluding regulatory filings (those use `announcements`). */
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(source_type, ''))) IS DISTINCT FROM 'exchange_announcement'`
-        );
-        conditions.push(
-          sql`NOT (
-            LOWER(TRIM(COALESCE(news_category, ''))) = 'issuer_ir_events'
-            AND LOWER(TRIM(COALESCE(causality_type, ''))) = 'direct_company_event'
-          )`
-        );
-        break;
-      case 'google':
-      case 'bing':
-      case 'yahoo': {
-        const source =
-          tab === 'google'
-            ? 'google_rss'
-            : tab === 'bing'
-              ? 'bing_rss'
-              : 'yahoo_finance_rss';
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(source_type, ''))) = ${source}`
-        );
-        break;
-      }
-      case 'ir':
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(source_type, ''))) IN ('issuer_ir', 'issuer_newsroom')`
-        );
-        break;
-      case 'exchange':
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'exchange_announcement'`
-        );
-        break;
-      case 'announcements':
-        /** Chatroom / “Announcements”: HKEX-style filings only (`exchange` tab shares the same filter). */
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'exchange_announcement'`
-        );
-        break;
-      case 'market_news':
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(source_type, ''))) = 'market_news'`
-        );
-        break;
-      case 'events':
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(news_category, ''))) IN ('issuer_ir_events')`
-        );
-        conditions.push(
-          sql`LOWER(TRIM(COALESCE(causality_type, ''))) = 'direct_company_event'`
-        );
-        break;
-    }
-
-    if (startDate?.trim()) {
-      conditions.push(
-        sql`COALESCE(published_at, fetched_at) >= ${startDate.trim()}::timestamptz`
-      );
-    }
-    if (endDate?.trim()) {
-      conditions.push(
-        sql`COALESCE(published_at, fetched_at) <= ${endDate.trim()}::timestamptz`
-      );
-    }
-
-    return sql.join(conditions, sql` AND `);
   }
 
   async getStocksIndicators(stockId: number): Promise<StocksIndicators[]> {
@@ -452,7 +334,7 @@ export class InsightsService {
     );
     const dedupKeySql = sql`COALESCE(NULLIF(BTRIM(canonical_url), ''), '::news_item_id::' || news_item_id::text)`;
     const effectiveDateSql = sql`COALESCE(published_at, fetched_at)`;
-    const whereClause = this.buildCausalityNewsFeedWhereClause(
+    const whereClause = buildCausalityNewsFeedWhereClause(
       stockId,
       feedTab,
       startDate,
@@ -503,6 +385,31 @@ export class InsightsService {
     };
   }
 
+  private async resolvePeerTicker(fmpStockTicker: string): Promise<string> {
+    const peerCacheKey = `PEER_RESOLVE_${fmpStockTicker}`;
+    try {
+      const cachedPeer = await this.redis.get(peerCacheKey);
+      if (cachedPeer !== null) {
+        return cachedPeer;
+      }
+
+      const apiKey = this.requireEnv('INTRADAY_1MIN_API');
+      const peerRes = await axios.get(
+        `https://financialmodelingprep.com/api/v4/stock_peers?symbol=${fmpStockTicker}&apikey=${apiKey}`
+      );
+      const peer =
+        peerRes.data?.[0]?.peersList?.[0] &&
+        typeof peerRes.data[0].peersList[0] === 'string'
+          ? peerRes.data[0].peersList[0]
+          : '';
+
+      await this.redis.set(peerCacheKey, peer, 'EX', 86400).catch(() => undefined);
+      return peer;
+    } catch {
+      return '';
+    }
+  }
+
   async getStockChartMetadata(
     ticker: string
   ): Promise<{
@@ -517,113 +424,28 @@ export class InsightsService {
       throw new BadRequestException('Ticker is required');
     }
 
-    // Dynamic resolution from suffix or database
-    let benchmark = '^GSPC'; // S&P 500 default
-    let localCurr = 'USD';
-    let forex: string[] = []; // Initialize as empty, will be populated
-
-    // Try to get actual currency from database if available
     const dbDetails = await this.getStocksDetails(ticker);
-    // FMP listing symbol: e.g. HOC.L and STX.AX, not catalog canonical HOC.GB / STX.AU.
     const fmpStockTicker = this.mapSymbolForFmpRequest(
       dbDetails?.ticker?.trim() || ticker
     );
-    // Use listing symbol for region heuristics so .AX in DB lines up with FMP (URL may be .AU).
     const symbolForRegionRules = (
       dbDetails?.ticker?.trim() || ticker
     ).toUpperCase();
 
-    if (dbDetails?.local_currency) {
-      localCurr = dbDetails.local_currency;
-    }
+    const { benchmark, localCurrency, forexPairs } = resolveChartRegionFromSymbol(
+      symbolForRegionRules,
+      dbDetails?.local_currency
+    );
 
-    // Determine benchmark and forex based on suffix, prioritizing DB currency if not set by suffix
-    if (symbolForRegionRules.endsWith('.HK')) {
-      benchmark = '^HSI';
-      if (!dbDetails?.local_currency) localCurr = 'HKD';
-      forex = ['HKDUSD', 'USDHKD'];
-    } else if (symbolForRegionRules.endsWith('.KS')) {
-      benchmark = '^KS11';
-      if (!dbDetails?.local_currency) localCurr = 'KRW';
-      forex = ['KRWUSD', 'USDKRW'];
-    } else if (
-      symbolForRegionRules.endsWith('.T') ||
-      symbolForRegionRules.endsWith('.JP')
-    ) {
-      benchmark = '^N225';
-      if (!dbDetails?.local_currency) localCurr = 'JPY';
-      forex = ['JPYUSD', 'USDJPY'];
-    } else if (
-      symbolForRegionRules.endsWith('.AX') ||
-      symbolForRegionRules.endsWith('.AU')
-    ) {
-      benchmark = '^AXJO';
-      if (!dbDetails?.local_currency) localCurr = 'AUD';
-      forex = ['AUDUSD', 'USDAUD'];
-    } else if (symbolForRegionRules.endsWith('.NS')) {
-      benchmark = '^NSEI'; // Nifty 50
-      if (!dbDetails?.local_currency) localCurr = 'INR';
-      forex = ['INRUSD', 'USDINR'];
-    } else if (symbolForRegionRules.endsWith('.BO')) {
-      benchmark = '^BSESN'; // Sensex
-      if (!dbDetails?.local_currency) localCurr = 'INR';
-      forex = ['INRUSD', 'USDINR'];
-    } else if (symbolForRegionRules.endsWith('.ST')) {
-      benchmark = '^OMX'; // Stockholm
-      if (!dbDetails?.local_currency) localCurr = 'SEK';
-      forex = ['SEKUSD', 'USDSEK'];
-    } else if (symbolForRegionRules.endsWith('.DE')) {
-      benchmark = '^GDAXI'; // DAX
-      if (!dbDetails?.local_currency) localCurr = 'EUR';
-      forex = ['EURUSD', 'USDEUR'];
-    } else if (
-      symbolForRegionRules.endsWith('.GB') ||
-      symbolForRegionRules.endsWith('.L')
-    ) {
-      benchmark = '^FTSE';
-      if (!dbDetails?.local_currency) localCurr = 'GBP';
-      forex = ['GBPUSD', 'USDGBP'];
-    } else {
-      // If no suffix match, and no DB currency, default to USD and EURUSD/USDEUR
-      if (!dbDetails?.local_currency) {
-        localCurr = 'USD';
-      }
-      // If forex was not set by suffix, set a default based on localCurr
-      if (forex.length === 0) {
-        forex = [`${localCurr}USD`, `USD${localCurr}`];
-        // Handle special case for USD itself to avoid USDUSD
-        if (localCurr === 'USD') {
-          forex = ['EURUSD', 'USDEUR']; // A common default pair
-        }
-      }
-    }
+    const peer = await this.resolvePeerTicker(fmpStockTicker);
 
-    let peer = '';
-    const peerCacheKey = `PEER_RESOLVE_${fmpStockTicker}`;
-    try {
-      const cachedPeer = await this.redis.get(peerCacheKey);
-      if (cachedPeer !== null) {
-        peer = cachedPeer;
-      } else {
-        const apiKey = this.requireEnv('INTRADAY_1MIN_API');
-        const peerRes = await axios.get(`https://financialmodelingprep.com/api/v4/stock_peers?symbol=${fmpStockTicker}&apikey=${apiKey}`);
-        if (peerRes.data && peerRes.data.length > 0 && peerRes.data[0].peersList && peerRes.data[0].peersList.length > 0) {
-          peer = peerRes.data[0].peersList[0] || '';
-        }
-        await this.redis.set(peerCacheKey, peer, 'EX', 86400).catch(() => undefined);
-      }
-    } catch (_e) {
-      // If FMP peer fetch or Redis fails, fallback
-    }
-
-    // Standard fallback structure
     return {
       stock_ticker: fmpStockTicker,
       peer_ticker: peer,
       benchmark_ticker: benchmark,
-      forex_pairs: forex,
-      local_currency: localCurr,
-      target_currency: 'USD'
+      forex_pairs: forexPairs,
+      local_currency: localCurrency,
+      target_currency: 'USD',
     };
   }
 
@@ -1016,30 +838,13 @@ export class InsightsService {
   ): Promise<PaginatedResponse<StocksMarketAlerts>> {
     this.checkStockId(stockId);
 
-    const conditions = [sql`stock_id = ${stockId}`];
-    if (Array.isArray(alertTypes) && alertTypes.length > 0) {
-      const normalizedTypes = alertTypes.map((type) => type.toUpperCase());
-      const typeConditions = normalizedTypes.map(
-        (type) => sql`UPPER(alert_type) = ${type}`
-      );
-      conditions.push(sql`(${sql.join(typeConditions, sql` OR `)})`);
-    }
-    if (Array.isArray(excludeAlertTypes) && excludeAlertTypes.length > 0) {
-      const normalizedExcludes = excludeAlertTypes.map((type) =>
-        type.toUpperCase()
-      );
-      const excludeConditions = normalizedExcludes.map(
-        (type) => sql`UPPER(alert_type) <> ${type}`
-      );
-      conditions.push(sql`(${sql.join(excludeConditions, sql` AND `)})`);
-    }
-    if (startDate) {
-      conditions.push(sql`alert_date >= ${startDate}::timestamp`);
-    }
-    if (endDate) {
-      conditions.push(sql`alert_date <= ${endDate}::timestamp`);
-    }
-    const whereClause = sql.join(conditions, sql` AND `);
+    const whereClause = buildStocksMarketAlertsWhereClause(
+      stockId,
+      alertTypes,
+      startDate,
+      endDate,
+      excludeAlertTypes
+    );
 
     const [rows, countResult] = await Promise.all([
       this.queryEngine.executeSql<StocksMarketAlerts>`
