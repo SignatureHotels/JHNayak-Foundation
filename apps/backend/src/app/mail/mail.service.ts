@@ -23,21 +23,22 @@ export class MailService {
      * Callers supply the final subject/body (including any links) they want delivered.
      */
     queueUserEmail(
-        to: string,
+        to: string | string[],
         subject: string,
         text: string,
         html?: string,
         attachment?: any
     ): void {
+        const recipients = Array.isArray(to) ? to.join(', ') : to;
         void Promise.resolve()
             .then(() => this.sendUserEmail(to, subject, text, html, attachment))
             .catch((err) =>
-                this.logger.error(`Background email failed (to=${to}):`, err)
+                this.logger.error(`Background email failed (to=${recipients}):`, err)
             );
     }
 
     async sendUserEmail(
-        to: string,
+        to: string | string[],
         subject: string,
         text: string,
         html?: string,
