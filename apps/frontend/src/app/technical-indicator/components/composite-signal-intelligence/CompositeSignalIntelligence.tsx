@@ -1,4 +1,4 @@
-import { Box, CircularProgress, Typography } from '@mui/material';
+import { Box, CircularProgress, Fade, Tooltip, Typography } from '@mui/material';
 import { EnhancedCompositeSignal } from '@ef-workspace/shared-utility';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useEnhancedCompositeSignals } from '../../../../api-hooks/technical-indicator/useEnhancedCompositeSignals';
@@ -103,7 +103,6 @@ const mapSignalToCard = (signal: EnhancedCompositeSignal) => ({
   status: capitalize(signal.direction),
   confidence: formatConfidence(signal.confidence_score),
   rows: [
-    { label: 'Technical', value: formatScore(signal.technical_score) },
     {
       label: 'Sentiment',
       value: formatSentiment(signal.sentiment_score, signal.sentiment_label),
@@ -112,6 +111,7 @@ const mapSignalToCard = (signal: EnhancedCompositeSignal) => ({
   ],
   conditions: parseConditions(signal.conditions),
   interpretation: signal.interpretation || '-',
+  triggerReason: signal.trigger_reason?.trim() || '',
 });
 
 const CompositeSignalIntelligence = ({
@@ -204,7 +204,6 @@ const CompositeSignalIntelligence = ({
             <Box sx={styles.cardTop}>
               <Box sx={styles.signalGroup}>
                 <Typography sx={styles.cardTitle}>{card.title}</Typography>
-                <Box sx={styles.statusPill(card.status)}>{card.status}</Box>
               </Box>
               <Box sx={styles.confidenceGroup}>
                 <Typography sx={styles.confidenceLabel}>Confidence</Typography>
@@ -215,6 +214,10 @@ const CompositeSignalIntelligence = ({
             </Box>
 
             <Box sx={styles.rows}>
+              <Box sx={styles.row}>
+                <Typography sx={styles.rowLabel}>Technical</Typography>
+                <Box sx={styles.rowStatusPill(card.status)}>{card.status}</Box>
+              </Box>
               {card.rows.map((row) => (
                 <Box key={`${card.title}-${index}-${row.label}`} sx={styles.row}>
                   <Typography sx={styles.rowLabel}>{row.label}</Typography>
@@ -243,14 +246,49 @@ const CompositeSignalIntelligence = ({
               </Box>
             </Box>
 
-            <Box sx={styles.interpretationBox}>
-              <Typography sx={styles.interpretationLabel}>
-                Interpretation
-              </Typography>
-              <Typography sx={styles.interpretationText}>
-                {card.interpretation}
-              </Typography>
-            </Box>
+            <Tooltip
+              title={card.triggerReason}
+              arrow
+              placement="top"
+              enterDelay={250}
+              leaveDelay={120}
+              enterNextDelay={120}
+              TransitionComponent={Fade}
+              TransitionProps={{ timeout: { enter: 220, exit: 180 } }}
+              disableHoverListener={!card.triggerReason}
+              disableFocusListener={!card.triggerReason}
+              disableTouchListener={!card.triggerReason}
+              slotProps={{
+                tooltip: {
+                  sx: styles.interpretationTooltip,
+                },
+                arrow: {
+                  sx: styles.interpretationTooltipArrow,
+                },
+                popper: {
+                  modifiers: [
+                    {
+                      name: 'offset',
+                      options: { offset: [0, -6] },
+                    },
+                  ],
+                },
+              }}
+            >
+              <Box
+                sx={[
+                  styles.interpretationBox,
+                  card.triggerReason ? styles.interpretationBoxInteractive : false,
+                ]}
+              >
+                <Typography sx={styles.interpretationLabel}>
+                  Interpretation
+                </Typography>
+                <Typography sx={styles.interpretationText}>
+                  {card.interpretation}
+                </Typography>
+              </Box>
+            </Tooltip>
           </Box>
         ))}
       </Box>

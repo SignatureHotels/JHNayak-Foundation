@@ -65,10 +65,11 @@ export const useCompositeSignalIntelligenceStyles = (
     cardTitle: {
       color: colors.text,
       fontFamily: pageFontFamily,
-      fontSize: '0.78rem',
+      fontSize: '1rem',
       fontWeight: 700,
-      lineHeight: 1.25,
+      lineHeight: 1.3,
       letterSpacing: 0,
+      wordBreak: 'break-word' as const,
     },
     statusPill: (status: string) => {
       const norm = status.toLowerCase();
@@ -92,6 +93,31 @@ export const useCompositeSignalIntelligenceStyles = (
         lineHeight: 1.15,
         textAlign: 'center' as const,
         backgroundColor: alpha(statusColor, colorMode === 'light' ? 0.08 : 0.12),
+      };
+    },
+    rowStatusPill: (status: string) => {
+      const norm = status.toLowerCase();
+      let statusColor = colors.green;
+      if (norm.includes('bearish')) {
+        statusColor = colors.bearish;
+      } else if (norm.includes('neutral')) {
+        statusColor = colors.warning;
+      }
+
+      return {
+        width: 'fit-content',
+        minWidth: theme.spacing(7.2),
+        padding: theme.spacing(0.35, 1.1),
+        borderRadius: theme.spacing(0.65),
+        border: `1px solid ${statusColor}`,
+        color: statusColor,
+        fontFamily: pageFontFamily,
+        fontSize: '0.75rem',
+        fontWeight: 700,
+        lineHeight: 1.15,
+        textAlign: 'center' as const,
+        backgroundColor: alpha(statusColor, colorMode === 'light' ? 0.1 : 0.16),
+        flexShrink: 0,
       };
     },
     confidenceGroup: {
@@ -202,6 +228,38 @@ export const useCompositeSignalIntelligenceStyles = (
       fontSize: '0.75rem',
       fontWeight: 600,
       lineHeight: 1.25,
+      display: '-webkit-box',
+      WebkitLineClamp: 3,
+      WebkitBoxOrient: 'vertical' as const,
+      overflow: 'hidden',
+    },
+    interpretationBoxInteractive: {
+      cursor: 'help',
+      transition: 'border-color 200ms ease, background-color 200ms ease',
+      '&:hover': {
+        borderColor: alpha(colors.accent, 0.85),
+        backgroundColor: alpha(colors.accent, colorMode === 'light' ? 0.12 : 0.16),
+      },
+    },
+    interpretationTooltip: {
+      backgroundColor: '#000000',
+      color: '#FFFFFF',
+      border: `1px solid rgba(255, 255, 255, 0.14)`,
+      fontFamily: pageFontFamily,
+      fontSize: '0.75rem',
+      fontWeight: 500,
+      lineHeight: 1.45,
+      padding: theme.spacing(1.1, 1.35),
+      maxWidth: theme.spacing(36),
+      whiteSpace: 'normal' as const,
+      wordBreak: 'break-word' as const,
+      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+    },
+    interpretationTooltipArrow: {
+      color: '#000000',
+      '&::before': {
+        border: '1px solid rgba(255, 255, 255, 0.14)',
+      },
     },
   };
 };

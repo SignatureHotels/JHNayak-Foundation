@@ -74,6 +74,7 @@ export const EnhancedCompositeSignalSchema = {
     news_confirmation: { type: ['boolean', 'null'] },
     volume_confirmation: { type: ['boolean', 'null'] },
     interpretation: { type: ['string', 'null'] },
+    trigger_reason: { type: ['string', 'null'] },
     evidence: {},
     created_at: { type: ['string', 'null'] },
     conditions: {},
