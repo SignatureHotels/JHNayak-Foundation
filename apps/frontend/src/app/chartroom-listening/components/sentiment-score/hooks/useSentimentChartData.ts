@@ -290,8 +290,8 @@ export const useSentimentChartData = ({
                         String(record.date || '').startsWith(latestRealtimeDateKey)
                     )
                     .sort(
-                    (a, b) => parseRtDate(a.date).getTime() - parseRtDate(b.date).getTime()
-                );
+                        (a, b) => parseRtDate(a.date).getTime() - parseRtDate(b.date).getTime()
+                    );
                 if (sortedRt.length === 0) return [];
                 const closeTime = buildNextMinutePricePointTime(
                     sortedRt[sortedRt.length - 1]?.date,

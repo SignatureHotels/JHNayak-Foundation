@@ -2,7 +2,7 @@ import React, { Fragment, useMemo } from 'react';
 import { Box, Typography, Tooltip } from '@mui/material';
 import { formatShortDate } from '../../../../utils';
 import Icon from '@mdi/react';
-import { mdiNewspaperVariantOutline, mdiBullhornOutline } from '@mdi/js';
+import { mdiNewspaperVariantOutline, mdiBullhornOutline, mdiCalendarOutline } from '@mdi/js';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { ChatroomStocksAlerts } from '@ef-workspace/shared-utility';
@@ -55,7 +55,7 @@ const renderTextWithLinks = (
 const getIconType = (
   alertType?: string,
   severity?: string
-): 'exclamation' | 'trending' | 'news' | 'announcement' => {
+): 'exclamation' | 'trending' | 'news' | 'announcement' | 'event' => {
   const type = (alertType || '').toUpperCase();
   const sev = (severity || '').toLowerCase();
 
@@ -75,6 +75,10 @@ const getIconType = (
     return 'news';
   }
 
+  if (type === 'EVENT') {
+    return 'event';
+  }
+
   if (type === 'COMPANY_ANNOUNCEMENT') {
     return 'announcement';
   }
@@ -90,9 +94,10 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
     return getIconType(alert.alert_type, alert.severity);
   }, [alert.alert_type, alert.severity]);
 
-  const getIconPath = (type: 'exclamation' | 'trending' | 'news' | 'announcement') => {
+  const getIconPath = (type: 'exclamation' | 'trending' | 'news' | 'announcement' | 'event') => {
     if (type === 'exclamation') return COMPONENT_ICONS.ALERT;
     if (type === 'news') return mdiNewspaperVariantOutline;
+    if (type === 'event') return mdiCalendarOutline;
     if (type === 'announcement') return mdiBullhornOutline;
     return COMPONENT_ICONS.TRENDING_UP;
   };
@@ -171,7 +176,7 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
         />
       </Box>
       <Box sx={styles.alertContent}>
-        {alert.alert_type !== 'NEWS' && (
+        {alert.alert_type !== 'NEWS' && alert.alert_type !== 'EVENT' && (
           <Typography
             variant="caption"
             sx={{

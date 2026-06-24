@@ -92,6 +92,51 @@ export const useEventsStyles = () => {
         filter: 'invert(1)',
       },
     },
+    modalHeaderRow: {
+      ...commonStyles.flexRowGap(2),
+      justifyContent: 'flex-end',
+      ...commonStyles.flexAlignCenter,
+      flexWrap: 'wrap' as const,
+      flexShrink: 0,
+    },
+    tabGroup: {
+      height: theme.spacing(5),
+      backgroundColor: themeColors.grey1,
+      border: `1px solid ${alpha(themeColors.white, 0.16)}`,
+      ...commonStyles.borderRadius(1),
+      overflow: 'hidden',
+      '& .MuiToggleButtonGroup-grouped': {
+        border: 0,
+        margin: 0,
+        '&:not(:first-of-type)': {
+          borderLeft: `1px solid ${alpha(themeColors.white, 0.08)}`,
+        },
+      },
+    },
+    tabButton: {
+      minWidth: theme.spacing(12),
+      height: theme.spacing(5),
+      color: themeColors.textSecondary,
+      textTransform: 'none' as const,
+      fontWeight: 700,
+      letterSpacing: 0,
+      ...commonStyles.paddingX(2),
+      '&:hover': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.08),
+        color: themeColors.white,
+      },
+      '&.Mui-selected': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.22),
+        color: themeColors.lightBlue,
+        '&:hover': {
+          backgroundColor: alpha(themeColors.lightBlue, 0.24),
+        },
+      },
+      [theme.breakpoints.down('sm')]: {
+        flex: 1,
+        minWidth: 0,
+      },
+    },
   };
 };
 

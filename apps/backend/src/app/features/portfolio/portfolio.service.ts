@@ -11,7 +11,6 @@
  *   portfolio-helper.service    → shared DB lookups (market auth, ownership)
  *   portfolio-stocks.service    → portfolio-mode stocks grid
  *   market-stocks.service       → market-mode stocks grid, summaries, watchlist
- *   portfolio-news.service      → news feed (portfolio + market mode)
  *   portfolio-summary.service   → portfolio/AI summaries
  *   portfolio-mutations.service → all writes + ingestion + ticker search
  */
@@ -24,7 +23,6 @@ import { SupportMailService } from './supportmail.service';
 
 import {
   PortfolioSectorWiseStocksAllocation,
-  PortfolioStocksMarketNews,
   PortfolioStocksMarketAlerts,
   PortfolioStocksUpcomingEarnings,
   PortfolioBenchmarkDrawdownValueTrend,
@@ -53,7 +51,6 @@ import {
 import { PortfolioHelperService } from './sub-services/portfolio-helper.service';
 import { PortfolioStocksService } from './sub-services/portfolio-stocks.service';
 import { MarketStocksService } from './sub-services/market-stocks.service';
-import { PortfolioNewsService } from './sub-services/portfolio-news.service';
 import { PortfolioSummaryService } from './sub-services/portfolio-summary.service';
 import { PortfolioMutationsService } from './sub-services/portfolio-mutations.service';
 
@@ -74,7 +71,6 @@ export class PortfolioService extends BaseService {
     private readonly helperService: PortfolioHelperService,
     private readonly portfolioStocksService: PortfolioStocksService,
     private readonly marketStocksService: MarketStocksService,
-    private readonly portfolioNewsService: PortfolioNewsService,
     private readonly portfolioSummaryService: PortfolioSummaryService,
     private readonly mutationsService: PortfolioMutationsService
   ) {
@@ -386,48 +382,6 @@ export class PortfolioService extends BaseService {
     country?: string
   ): Promise<PortfolioStocksDetails[]> {
     return this.marketStocksService.getGlobalWatchlist(userId, country);
-  }
-
-  // ---------------------------------------------------------------------------
-  // News
-  // ---------------------------------------------------------------------------
-
-  getPortfolioNews(
-    portfolioId: number,
-    limit?: number,
-    offset?: number,
-    sectors?: string[],
-    sentiments?: string[],
-    sourceTypes?: string[]
-  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    return this.portfolioNewsService.getPortfolioNews(
-      portfolioId,
-      limit,
-      offset,
-      sectors,
-      sentiments,
-      sourceTypes
-    );
-  }
-
-  getUserPortfolioNews(
-    userId: number,
-    countryName?: string,
-    limit?: number,
-    offset?: number,
-    sectors?: string[],
-    sentiments?: string[],
-    sourceTypes?: string[]
-  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    return this.portfolioNewsService.getUserPortfolioNews(
-      userId,
-      countryName,
-      limit,
-      offset,
-      sectors,
-      sentiments,
-      sourceTypes
-    );
   }
 
   // ---------------------------------------------------------------------------

@@ -17,7 +17,6 @@ import {
 import { PortfolioService } from './portfolio.service';
 import {
   PortfolioSectorWiseStocksAllocation,
-  PortfolioStocksMarketNews,
   PortfolioStocksMarketAlerts,
   PortfolioStocksUpcomingEarnings,
   PortfolioBenchmarkDrawdownValueTrend,
@@ -102,39 +101,6 @@ export class PortfolioController {
   ): Promise<any[]> {
     this.assertPortfolioUserIdAccess(req, userId);
     return this.portfolioService.getActiveMarkets(userId);
-  }
-
-  @Get('news/:portfolioId')
-  @LogMethod()
-  async getPortfolioNews(
-    @Param('portfolioId') portfolioId: number,
-    @Request() req: any,
-    @Query('limit') limit?: number,
-    @Query('offset') offset?: number,
-    @Query('sector_filters') sectorFilters?: string,
-    @Query('sentiment_filters') sentimentFilters?: string,
-    @Query('source_type_filters') sourceTypeFilters?: string
-  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    const sectors = (sectorFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const sentiments = (sentimentFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const sourceTypes = (sourceTypeFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return this.portfolioService.getPortfolioNews(
-      portfolioId,
-      limit,
-      offset,
-      sectors,
-      sentiments,
-      sourceTypes
-    );
   }
 
   @Get('sector-wise-allocation/:portfolioId')
@@ -389,40 +355,6 @@ export class PortfolioController {
       sortOrder,
       sectors,
       sentiments
-    );
-  }
-
-  @Get('user-news')
-  @LogMethod()
-  async getUserPortfolioNews(
-    @Request() req: any,
-    @Query('country') country?: string,
-    @Query('limit') limit?: number,
-    @Query('offset') offset?: number,
-    @Query('sector_filters') sectorFilters?: string,
-    @Query('sentiment_filters') sentimentFilters?: string,
-    @Query('source_type_filters') sourceTypeFilters?: string
-  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    const sectors = (sectorFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const sentiments = (sentimentFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const sourceTypes = (sourceTypeFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return this.portfolioService.getUserPortfolioNews(
-      req.user.sub,
-      country,
-      limit,
-      offset,
-      sectors,
-      sentiments,
-      sourceTypes
     );
   }
 

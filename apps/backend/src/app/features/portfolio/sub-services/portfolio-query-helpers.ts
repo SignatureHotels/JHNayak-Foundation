@@ -160,11 +160,7 @@ export function getDbErrorDetails(error: unknown): string {
  * Causality row filters for `portfolio / user market news`.
  * Matches Insights `tab=direct`: valid mapping, entity_type = stock, relation_type = primary_stock.
  */
-export function causalityPrimaryStockNewsRowFilters(): SQL {
-  return sql`LOWER(TRIM(COALESCE(cf.mapping_status, ''))) = 'valid'
-    AND LOWER(TRIM(COALESCE(cf.entity_type, ''))) = 'stock'
-    AND LOWER(TRIM(COALESCE(cf.relation_type, ''))) = 'primary_stock'`;
-}
+export { causalityPrimaryStockNewsRowFilters } from '../../news/news-query-helpers';
 
 /** SQL: OR-match on country_name_display using resolved display labels. */
 export function buildAssignedMarketDisplayClause(

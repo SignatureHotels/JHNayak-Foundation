@@ -92,13 +92,15 @@ export class ChatroomListeningController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
     @Query('alertType') alertType?: string,
-    @Query('excludeAlertTypes') excludeAlertTypesRaw?: string
+    @Query('excludeAlertTypes') excludeAlertTypesRaw?: string,
+    @Query('includeTotal') includeTotal?: string
   ): Promise<PaginatedResponse<ChatroomStocksAlerts>> {
     const types = alertType ? [alertType] : undefined;
     const excludeAlertTypes = excludeAlertTypesRaw
       ?.split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    const shouldIncludeTotal = includeTotal === 'true';
     return this.chatroomListeningService.getChatroomStocksAlerts(
       stockId,
       limit,
@@ -106,7 +108,8 @@ export class ChatroomListeningController {
       startDate,
       endDate,
       types,
-      excludeAlertTypes
+      excludeAlertTypes,
+      shouldIncludeTotal
     );
   }
 

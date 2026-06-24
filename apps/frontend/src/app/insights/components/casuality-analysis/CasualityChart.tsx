@@ -487,8 +487,8 @@ const CasualityChart = ({
           const isAM = (dataPoint as any)?.isAfterMarket;
 
           let html = `<div style="font-weight:bold;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.2);padding-bottom:3px;">${dateStr}${isAM
-              ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
-              : ''
+            ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
+            : ''
             }</div>`;
 
           params.forEach((p) => {

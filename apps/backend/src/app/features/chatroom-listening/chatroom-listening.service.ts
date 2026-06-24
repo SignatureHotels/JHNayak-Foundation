@@ -130,10 +130,9 @@ export class ChatroomListeningService {
    * Paginated rows from `vw_stocks_market_alerts` (chatroom + legacy alert types).
    *
    * Chartroom **News** and **Announcements** in the UI do not hit this method: the client
-   * calls `GET /insights/stock-causality-news-feed/:stockId` with `tab=direct` (news) or
-   * `tab=announcements` (exchange filings). That path always applies `mapping_status = valid`,
-   * `entity_type = stock`, and `relation_type = primary_stock`, then tab-specific `source_type`
-   * filters — see `buildCausalityNewsFeedWhereClause` in insights-query-helpers.
+   * calls `GET /news/stock/:stockId` with `kind=news` or `kind=announcements`.
+   * That path always applies `mapping_status = valid`, `entity_type = stock`, and
+   * `relation_type = primary_stock`, then kind-specific filters — see news-query-helpers.
    */
   async getChatroomStocksAlerts(
     stockId: number,
@@ -142,7 +141,8 @@ export class ChatroomListeningService {
     startDate?: string,
     endDate?: string,
     alertTypes?: string[],
-    excludeAlertTypes?: string[]
+    excludeAlertTypes?: string[],
+    includeTotal = false
   ): Promise<PaginatedResponse<ChatroomStocksAlerts>> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
@@ -184,6 +184,10 @@ export class ChatroomListeningService {
     }
     const whereClause = sql.join(conditions, sql` AND `);
 
+    const numLimit = Math.max(1, Number(limit) || 1);
+    const numOffset = Math.max(0, Number(offset) || 0);
+    const rowsLimit = includeTotal ? numLimit : numLimit + 1;
+
     const finalQuery = sql`
       SELECT * FROM (
         SELECT DISTINCT ON (alert_id)
@@ -203,28 +207,30 @@ export class ChatroomListeningService {
         ORDER BY alert_id, alert_date DESC
       ) AS sub
       ORDER BY alert_date DESC, created_at DESC
-      LIMIT ${limit} OFFSET ${offset}
+      LIMIT ${rowsLimit} OFFSET ${numOffset}
     `;
 
-    const countQuery = sql`
-      SELECT COUNT(DISTINCT alert_id) as count
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS)}
-      WHERE ${whereClause}
-    `;
+    const rows = await this.queryEngine.executeSql<ChatroomStocksAlerts>`${finalQuery}`;
+    const dataRows = includeTotal ? rows.rows : rows.rows.slice(0, numLimit);
+    let hasNextPage = !includeTotal && rows.rows.length > numLimit;
+    let total = numOffset + dataRows.length;
 
-    const [rows, countResult] = await Promise.all([
-      this.queryEngine.executeSql<ChatroomStocksAlerts>`${finalQuery}`,
-      this.queryEngine.executeSql<{ count: string }>`${countQuery}`,
-    ]);
+    if (includeTotal) {
+      const countResult = await this.queryEngine.executeSql<{ count: string }>`
+        SELECT COUNT(DISTINCT alert_id) as count
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS)}
+        WHERE ${whereClause}
+      `;
+      total = parseInt(countResult.rows[0]?.count || '0', 10);
+      hasNextPage = numOffset + numLimit < total;
+    } else if (hasNextPage) {
+      total += 1;
+    }
 
-    const total = parseInt(countResult.rows[0]?.count || '0', 10);
-    const numLimit = Number(limit);
-    const numOffset = Number(offset);
     const page = Math.floor(numOffset / numLimit) + 1;
-    const hasNextPage = numOffset + numLimit < total;
 
     return {
-      data: rows.rows,
+      data: dataRows,
       total,
       page,
       limit: numLimit,

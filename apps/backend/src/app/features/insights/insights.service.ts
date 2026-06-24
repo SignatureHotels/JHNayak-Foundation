@@ -22,16 +22,13 @@ import {
   PortfolioStocksMarketAlerts,
   PortfolioStocksMarketNews,
   StocksMarketAlerts,
-  StockCausalityNewsFeed,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, TABLE_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 import { buildLatestStocksDetailsLateralJoinSql } from '../portfolio/sub-services/portfolio-query-helpers';
 import { resolveChartRegionFromSymbol } from './insights-chart-region.config';
 import {
-  buildCausalityNewsFeedWhereClause,
   buildStocksMarketAlertsWhereClause,
-  parseCausalityNewsFeedTab,
 } from './insights-query-helpers';
 import { sql } from 'drizzle-orm';
 import { applyYfinancePriceDataConfig } from '../../common/yfinance-price-data.config';
@@ -310,81 +307,6 @@ export class InsightsService {
     return stocksEventsData.rows;
   }
 
-  /**
-   * Paginated rows from `vw_stock_causality_news_feed`: dedupe by URL (fallback `news_item_id`),
-   * tab-specific filters, then recency using `published_at` with `fetched_at` as fallback.
-   */
-  async getStockCausalityNewsFeed(
-    stockId: number,
-    limit = 500,
-    offset = 0,
-    tab?: string,
-    startDate?: string,
-    endDate?: string,
-    includeTotal = true
-  ): Promise<PaginatedResponse<StockCausalityNewsFeed>> {
-    this.checkStockId(stockId);
-
-    const feedTab = parseCausalityNewsFeedTab(tab);
-    const numLimit = Math.min(Math.max(Number(limit) || 500, 1), 2000);
-    const numOffset = Math.max(Number(offset) || 0, 0);
-
-    const viewRef = sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
-    );
-    const dedupKeySql = sql`COALESCE(NULLIF(BTRIM(canonical_url), ''), '::news_item_id::' || news_item_id::text)`;
-    const effectiveDateSql = sql`COALESCE(published_at, fetched_at)`;
-    const whereClause = buildCausalityNewsFeedWhereClause(
-      stockId,
-      feedTab,
-      startDate,
-      endDate
-    );
-
-    const rowsLimit = includeTotal ? numLimit : numLimit + 1;
-    const rows = await this.queryEngine.executeSql<StockCausalityNewsFeed>`
-        SELECT * FROM (
-          SELECT DISTINCT ON (${dedupKeySql}) *
-          FROM ${viewRef}
-          WHERE ${whereClause}
-          ORDER BY ${dedupKeySql}, ${effectiveDateSql} DESC NULLS LAST, fetched_at DESC NULLS LAST
-        ) AS deduped
-        ORDER BY
-          ${effectiveDateSql} DESC NULLS LAST,
-          fetched_at DESC NULLS LAST
-        LIMIT ${rowsLimit} OFFSET ${numOffset}
-      `;
-
-    const dataRows = includeTotal ? rows.rows : rows.rows.slice(0, numLimit);
-    let total = numOffset + dataRows.length;
-    let hasNextPage = !includeTotal && rows.rows.length > numLimit;
-
-    if (includeTotal) {
-      const countResult = await this.queryEngine.executeSql<{ count: string }>`
-        SELECT COUNT(*)::text AS count FROM (
-          SELECT DISTINCT ON (${dedupKeySql}) 1
-          FROM ${viewRef}
-          WHERE ${whereClause}
-          ORDER BY ${dedupKeySql}, ${effectiveDateSql} DESC NULLS LAST, fetched_at DESC NULLS LAST
-        ) t
-      `;
-      total = parseInt(countResult.rows[0]?.count || '0', 10);
-      hasNextPage = numOffset + numLimit < total;
-    } else if (hasNextPage) {
-      total += 1;
-    }
-
-    const page = Math.floor(numOffset / numLimit) + 1;
-
-    return {
-      data: dataRows,
-      total,
-      page,
-      limit: numLimit,
-      hasNextPage,
-    };
-  }
-
   private async resolvePeerTicker(fmpStockTicker: string): Promise<string> {
     const peerCacheKey = `PEER_RESOLVE_${fmpStockTicker}`;
     try {
@@ -399,7 +321,7 @@ export class InsightsService {
       );
       const peer =
         peerRes.data?.[0]?.peersList?.[0] &&
-        typeof peerRes.data[0].peersList[0] === 'string'
+          typeof peerRes.data[0].peersList[0] === 'string'
           ? peerRes.data[0].peersList[0]
           : '';
 

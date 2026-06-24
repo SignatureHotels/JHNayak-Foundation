@@ -1,43 +1,35 @@
-/**
- * PortfolioNewsService — news feed for both portfolio-mode and market-mode.
- * Covers: getPortfolioNews (portfolio-scoped), getUserPortfolioNews (market-scoped).
- */
 import { Injectable, Logger } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
-import { QueryEngine } from '../../../common/query-engine';
 import {
-  SCHEMA_NAMES,
-  VIEW_NAMES,
-} from '../../../common/database/constants';
-import {
-  PortfolioStocksMarketNews,
   PaginatedResponse,
+  PortfolioStocksMarketNews,
 } from '@ef-workspace/shared-utility';
-import { PortfolioHelperService } from './portfolio-helper.service';
+import { QueryEngine } from '../../../common/query-engine';
+import { PortfolioHelperService } from '../../portfolio/sub-services/portfolio-helper.service';
 import {
+  buildNewsSourceTypeFilterSql,
   buildPortfolioStocksScopedCte,
   buildUserPortfolioEligibleStocksCte,
-  buildNewsSourceTypeFilterSql,
-  causalityPrimaryStockNewsRowFilters,
-  withPortfolioTiming,
   formatPortfolioDebugContext,
   logPortfolioDebug,
-} from './portfolio-query-helpers';
+  withPortfolioTiming,
+} from '../../portfolio/sub-services/portfolio-query-helpers';
+import {
+  causalityPrimaryStockNewsRowFilters,
+  PORTFOLIO_LATERAL_OUTER_SELECT_SQL,
+  portfolioLateralInnerSelectSql,
+} from '../news-query-helpers';
+import { causalityNewsFeedViewSql } from './news-sql.constants';
 
 @Injectable()
-export class PortfolioNewsService {
-  private readonly logger = new Logger(PortfolioNewsService.name);
+export class NewsPortfolioFeedService {
+  private readonly logger = new Logger(NewsPortfolioFeedService.name);
 
   constructor(
     private readonly queryEngine: QueryEngine,
-    private readonly helper: PortfolioHelperService
+    private readonly portfolioHelper: PortfolioHelperService
   ) {}
 
-  // ---------------------------------------------------------------------------
-  // Portfolio-mode news
-  // ---------------------------------------------------------------------------
-
-  async getPortfolioNews(
+  async getPortfolioNewsLegacy(
     portfolioId: number,
     limit = 250,
     offset = 0,
@@ -45,12 +37,15 @@ export class PortfolioNewsService {
     sentiments?: string[],
     sourceTypes?: string[]
   ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    const debugContext = { portfolioId, limit, offset, sectors, sentiments, sourceTypes };
-
-    const causalityNewsView = sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
-    );
-
+    const debugContext = {
+      portfolioId,
+      limit,
+      offset,
+      sectors,
+      sentiments,
+      sourceTypes,
+    };
+    const causalityNewsView = causalityNewsFeedViewSql();
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
     const sourceTypeFilter = buildNewsSourceTypeFilterSql(sourceTypes);
@@ -64,24 +59,11 @@ export class PortfolioNewsService {
         WITH ${buildPortfolioStocksScopedCte(portfolioId)},
         lateral_news AS (
           SELECT
-            x.news_item_id, x.stock_id, x.ticker, x.company_name, x.headline, x.summary_short,
-            x.source_name, x.source_domain,
-            x.published_at, x.fetched_at, x.canonical_url, x.sentiment_score, x.sentiment_label,
-            x.source_type, x.canonical_ticker, x.sort_ts
+            ${PORTFOLIO_LATERAL_OUTER_SELECT_SQL}
           FROM portfolio_stocks_scoped ps
           INNER JOIN LATERAL (
             SELECT
-              cf.news_item_id, cf.stock_id, cf.ticker, cf.company_name, cf.headline, cf.summary_short,
-              cf.source_name, cf.source_domain,
-              cf.published_at, cf.fetched_at, cf.canonical_url,
-              CASE
-                WHEN trim(both ' ' from coalesce(cf.sentiment_score::text, '')) ~ '^[-+]?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$'
-                THEN trim(both ' ' from cf.sentiment_score::text)::double precision
-                ELSE 0::double precision
-              END AS sentiment_score,
-              cf.sentiment_label, cf.source_type,
-              cf.canonical_ticker,
-              COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
+              ${portfolioLateralInnerSelectSql('cf')}
             FROM ${causalityNewsView} cf
             WHERE cf.stock_id = ps.stock_id
               AND ${causalityPrimaryStockNewsRowFilters()}
@@ -115,21 +97,14 @@ export class PortfolioNewsService {
       `
     );
 
-    const hasNextPage = rows.rows.length > requestedLimit;
-    const pageRows = hasNextPage ? rows.rows.slice(0, requestedLimit) : rows.rows;
-    const numLimit = requestedLimit;
-    const numOffset = Number(offset);
-    const page = Math.floor(numOffset / numLimit) + 1;
-    const total = hasNextPage ? numOffset + pageRows.length + 1 : numOffset + pageRows.length;
-
-    return { data: pageRows, total, page, limit: numLimit, hasNextPage };
+    return this.buildLegacyPaginatedResponse(
+      rows.rows,
+      requestedLimit,
+      offset
+    );
   }
 
-  // ---------------------------------------------------------------------------
-  // Market-mode news
-  // ---------------------------------------------------------------------------
-
-  async getUserPortfolioNews(
+  async getUserPortfolioNewsLegacy(
     userId: number,
     countryName?: string,
     limit = 250,
@@ -152,29 +127,28 @@ export class PortfolioNewsService {
       'getUserPortfolioNews',
       'resolveAssignments',
       debugContext,
-      () => this.helper.resolveAssignmentDisplayLabels(userId)
+      () => this.portfolioHelper.resolveAssignmentDisplayLabels(userId)
     );
     const c = (countryName || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
-    const unrestricted = displayLabels === null;
     logPortfolioDebug(
       this.logger,
       `[portfolio-debug] getUserPortfolioNews.scope ${formatPortfolioDebugContext({
         ...debugContext,
         isGlobal,
-        unrestricted,
+        unrestricted: displayLabels === null,
         assignmentCount: displayLabels?.length ?? 'unrestricted',
       })}`
     );
 
     const eligibleStocksCte = buildUserPortfolioEligibleStocksCte(
-      userId, countryName, displayLabels, sectors, sentiments
+      userId,
+      countryName,
+      displayLabels,
+      sectors,
+      sentiments
     );
-
-    const causalityNewsViewUser = sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCK_CAUSALITY_NEWS_FEED
-    );
-
+    const causalityNewsView = causalityNewsFeedViewSql();
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
     const sourceTypeFilter = buildNewsSourceTypeFilterSql(sourceTypes);
@@ -188,25 +162,12 @@ export class PortfolioNewsService {
         WITH ${eligibleStocksCte},
         lateral_news AS (
           SELECT
-            x.news_item_id, x.stock_id, x.ticker, x.company_name, x.headline, x.summary_short,
-            x.source_name, x.source_domain,
-            x.published_at, x.fetched_at, x.canonical_url, x.sentiment_score, x.sentiment_label,
-            x.source_type, x.canonical_ticker, x.sort_ts
+            ${PORTFOLIO_LATERAL_OUTER_SELECT_SQL}
           FROM eligible_stocks es
           INNER JOIN LATERAL (
             SELECT
-              cf.news_item_id, cf.stock_id, cf.ticker, cf.company_name, cf.headline, cf.summary_short,
-              cf.source_name, cf.source_domain,
-              cf.published_at, cf.fetched_at, cf.canonical_url,
-              CASE
-                WHEN trim(both ' ' from coalesce(cf.sentiment_score::text, '')) ~ '^[-+]?[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?$'
-                THEN trim(both ' ' from cf.sentiment_score::text)::double precision
-                ELSE 0::double precision
-              END AS sentiment_score,
-              cf.sentiment_label, cf.source_type,
-              cf.canonical_ticker,
-              COALESCE(cf.published_at, cf.fetched_at) AS sort_ts
-            FROM ${causalityNewsViewUser} cf
+              ${portfolioLateralInnerSelectSql('cf')}
+            FROM ${causalityNewsView} cf
             WHERE cf.stock_id = es.stock_id
               AND ${causalityPrimaryStockNewsRowFilters()}
               AND COALESCE(cf.published_at, cf.fetched_at) >= (CURRENT_TIMESTAMP - INTERVAL '540 days')
@@ -239,23 +200,44 @@ export class PortfolioNewsService {
       `
     );
 
-    const hasNextPage = rows.rows.length > requestedLimit;
-    const pageRows = hasNextPage ? rows.rows.slice(0, requestedLimit) : rows.rows;
-    const numLimit = requestedLimit;
-    const numOffset = Number(offset);
-    const page = Math.floor(numOffset / numLimit) + 1;
-    const total = hasNextPage ? numOffset + pageRows.length + 1 : numOffset + pageRows.length;
-
-    const result = { data: pageRows, total, page, limit: numLimit, hasNextPage };
+    const result = this.buildLegacyPaginatedResponse(
+      rows.rows,
+      requestedLimit,
+      offset
+    );
     logPortfolioDebug(
       this.logger,
       `[portfolio-debug] getUserPortfolioNews.result ${formatPortfolioDebugContext({
         ...debugContext,
         fetchedRows: rows.rows.length,
-        returnedRows: pageRows.length,
-        hasNextPage,
+        returnedRows: result.data.length,
+        hasNextPage: result.hasNextPage,
       })}`
     );
     return result;
+  }
+
+  private buildLegacyPaginatedResponse(
+    allRows: PortfolioStocksMarketNews[],
+    requestedLimit: number,
+    offset: number
+  ): PaginatedResponse<PortfolioStocksMarketNews> {
+    const hasNextPage = allRows.length > requestedLimit;
+    const pageRows = hasNextPage
+      ? allRows.slice(0, requestedLimit)
+      : allRows;
+    const numOffset = Number(offset);
+    const page = Math.floor(numOffset / requestedLimit) + 1;
+    const total = hasNextPage
+      ? numOffset + pageRows.length + 1
+      : numOffset + pageRows.length;
+
+    return {
+      data: pageRows,
+      total,
+      page,
+      limit: requestedLimit,
+      hasNextPage,
+    };
   }
 }
