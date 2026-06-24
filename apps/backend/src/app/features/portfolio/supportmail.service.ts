@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { sql } from 'drizzle-orm';
 import { TABLE_NAMES, SCHEMA_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
+import { ADDING_NEW_STOCKS_ALERTS_ENV } from '../../mail/mail-recipients.helpers';
 import { MailService } from '../../mail/mail.service';
 
 type UserAuditInfo = {
@@ -26,21 +27,7 @@ export class SupportMailService {
     private readonly queryEngine: QueryEngine,
     private readonly configService: ConfigService,
     private readonly mailService: MailService
-  ) { }
-
-  /** Comma/semicolon-separated list from ADDING_NEW_STOCKS_ALERTS. */
-  private resolveAddingNewStocksAlertRecipients(): string[] {
-    const raw = this.configService.get<string>('ADDING_NEW_STOCKS_ALERTS')?.trim();
-    if (!raw) return [];
-    return [
-      ...new Set(
-        raw
-          .split(/[,;]/)
-          .map((email) => email.trim())
-          .filter(Boolean)
-      ),
-    ];
-  }
+  ) {}
 
   private resolveClientBaseUrl(): string {
     return (
@@ -253,10 +240,10 @@ export class SupportMailService {
     if (stocks.length === 0) return;
 
     try {
-      const recipients = this.resolveAddingNewStocksAlertRecipients();
+      const recipients = this.mailService.getAddingNewStocksAlertRecipients();
       if (recipients.length === 0) {
         this.logger.warn(
-          'ADDING_NEW_STOCKS_ALERTS not set, skipping new stock added email notification'
+          `${ADDING_NEW_STOCKS_ALERTS_ENV} not set or has no valid emails, skipping new stock added email notification`
         );
         return;
       }
@@ -434,10 +421,10 @@ Please do not reply to this message.
     } = params;
 
     try {
-      const recipients = this.resolveAddingNewStocksAlertRecipients();
+      const recipients = this.mailService.getAddingNewStocksAlertRecipients();
       if (recipients.length === 0) {
         this.logger.warn(
-          `ADDING_NEW_STOCKS_ALERTS not set, skipping stock ${subjectAction.toLowerCase()} email notification`
+          `${ADDING_NEW_STOCKS_ALERTS_ENV} not set or has no valid emails, skipping stock ${subjectAction.toLowerCase()} email notification`
         );
         return;
       }
