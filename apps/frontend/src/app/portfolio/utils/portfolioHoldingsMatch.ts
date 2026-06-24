@@ -199,17 +199,6 @@ export function isResolvedRowAlreadyInPortfolio(
   return false;
 }
 
-/** True when any selected row matches a symbol in `symbolSet` (e.g. soft-deleted holdings). */
-export function selectedStocksOverlapSymbolSet(
-  selected: ReadonlyArray<{ ticker: string; canonicalTicker: string }>,
-  symbolSet: Set<string>
-): boolean {
-  if (!selected.length || symbolSet.size === 0) return false;
-  return selected.some((s) =>
-    isResolvedRowAlreadyInPortfolio(s.ticker, s.canonicalTicker, symbolSet)
-  );
-}
-
 /** Row from getPortfolioStocksDetails (e.g. vw_portfolio_stocks_details). */
 export type PortfolioStockCountryRow = {
   ticker?: string | null;
@@ -275,26 +264,3 @@ export function enrichAddedStockSummariesFromPortfolioRows<
   });
 }
 
-const CSV_SOFT_DELETED_PREVIEW_MAX = 15;
-
-/**
- * Sentence for CSV import when some raw tickers match soft-deleted portfolio rows.
- * `rawCsvTickers` should be the tickers actually queued for add (after active-dedupe / market filter).
- */
-export function csvSoftDeletedRestoreSummary(
-  rawCsvTickers: string[],
-  softDeletedSymbolSet: Set<string>
-): string | null {
-  if (!rawCsvTickers.length || softDeletedSymbolSet.size === 0) return null;
-  const hits = rawCsvTickers.filter((t) =>
-    isResolvedRowAlreadyInPortfolio(t.trim(), t.trim(), softDeletedSymbolSet)
-  );
-  if (hits.length === 0) return null;
-  const preview =
-    hits.length <= CSV_SOFT_DELETED_PREVIEW_MAX
-      ? hits.join(', ')
-      : `${hits.slice(0, CSV_SOFT_DELETED_PREVIEW_MAX).join(', ')} (+${
-          hits.length - CSV_SOFT_DELETED_PREVIEW_MAX
-        } more)`;
-  return `${hits.length} ticker(s) from this CSV were previously removed from this portfolio and will be restored when you add (Delete → Inactive): ${preview}.`;
-}

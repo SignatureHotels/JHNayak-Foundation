@@ -70,6 +70,7 @@ backend:
     AUTH_FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS: "900"
     YFINANCE_PRICE_DATA_STOCK_IDS: 8543,8541
     DB_QUERY_TIMEOUT_MS: 300000
+    CLIENT_BASE_URL: https://dev.argus.bernailab.com
   resources:
     requests:
       cpu: 50m

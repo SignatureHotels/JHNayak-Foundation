@@ -218,8 +218,8 @@ export const getChatroomStocksAlerts = async (
     startDate?: string;
     endDate?: string;
     alertType?: string;
-    /** Comma-separated on the wire; excludes rows from `vw_stocks_market_alerts` (e.g. NEWS, COMPANY_ANNOUNCEMENT). */
     excludeAlertTypes?: string[];
+    includeTotal?: boolean;
   }
 ): Promise<PaginatedResponse<ChatroomStocksAlerts>> => {
   const params: Record<string, unknown> = { limit, offset };
@@ -228,6 +228,9 @@ export const getChatroomStocksAlerts = async (
   if (filters?.alertType) params.alertType = filters.alertType;
   if (filters?.excludeAlertTypes?.length) {
     params.excludeAlertTypes = filters.excludeAlertTypes.join(',');
+  }
+  if (filters?.includeTotal === true) {
+    params.includeTotal = true;
   }
 
   const response = await apiClient.get<PaginatedResponse<ChatroomStocksAlerts>>(

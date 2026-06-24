@@ -18,7 +18,7 @@ const NewsPage = () => {
   const hasAutoSelectedStock = useRef(false);
   const [filters, setFilters] = useState<NewsFilters>({
     stockSearch: '',
-    fromDate: format(subDays(today, 30), 'yyyy-MM-dd'),
+    fromDate: format(subDays(today, 60), 'yyyy-MM-dd'),
     toDate: format(today, 'yyyy-MM-dd'),
     newsSearch: '',
   });

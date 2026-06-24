@@ -17,7 +17,6 @@ import {
 import { PortfolioService } from './portfolio.service';
 import {
   PortfolioSectorWiseStocksAllocation,
-  PortfolioStocksMarketNews,
   PortfolioStocksMarketAlerts,
   PortfolioStocksUpcomingEarnings,
   PortfolioBenchmarkDrawdownValueTrend,
@@ -104,39 +103,6 @@ export class PortfolioController {
     return this.portfolioService.getActiveMarkets(userId);
   }
 
-  @Get('news/:portfolioId')
-  @LogMethod()
-  async getPortfolioNews(
-    @Param('portfolioId') portfolioId: number,
-    @Request() req: any,
-    @Query('limit') limit?: number,
-    @Query('offset') offset?: number,
-    @Query('sector_filters') sectorFilters?: string,
-    @Query('sentiment_filters') sentimentFilters?: string,
-    @Query('source_type_filters') sourceTypeFilters?: string
-  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    const sectors = (sectorFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const sentiments = (sentimentFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const sourceTypes = (sourceTypeFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return this.portfolioService.getPortfolioNews(
-      portfolioId,
-      limit,
-      offset,
-      sectors,
-      sentiments,
-      sourceTypes
-    );
-  }
-
   @Get('sector-wise-allocation/:portfolioId')
   async getSectorWisePortfolioStocksAllocation(
     @Param('portfolioId', ParseIntPipe) portfolioId: number,
@@ -157,6 +123,8 @@ export class PortfolioController {
     @Query('sector_filters') sectorFilters?: string,
     @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
+    const logLabel = `[HTTP ROUTE] GET /portfolio/alerts/${portfolioId}`;
+    console.time(logLabel);
     const sectors = (sectorFilters || '')
       .split(',')
       .map((s) => s.trim())
@@ -165,14 +133,21 @@ export class PortfolioController {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    return this.portfolioService.getPortfolioAlerts(
-      portfolioId,
-      limit,
-      offset,
-      sectors,
-      sentiments,
-      req.user?.sub != null ? Number(req.user.sub) : undefined
-    );
+    try {
+      const res = await this.portfolioService.getPortfolioAlerts(
+        portfolioId,
+        limit,
+        offset,
+        sectors,
+        sentiments,
+        req.user?.sub != null ? Number(req.user.sub) : undefined
+      );
+      console.timeEnd(logLabel);
+      return res;
+    } catch (e) {
+      console.timeEnd(logLabel);
+      throw e;
+    }
   }
 
   @Get('upcoming-earnings/:portfolioId')
@@ -224,6 +199,8 @@ export class PortfolioController {
     @Query('sector_filters') sectorFilters?: string,
     @Query('sentiment_filters') sentimentFilters?: string
   ): Promise<any> {
+    const logLabel = `[HTTP ROUTE] GET /portfolio/stocks-details/${portfolioId}`;
+    console.time(logLabel);
     const includeSr = includeSentimentReasons !== 'false';
     const sectors = (sectorFilters || '')
       .split(',')
@@ -233,18 +210,25 @@ export class PortfolioController {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    return this.portfolioService.getPortfolioStocksDetails(
-      portfolioId,
-      req.user?.sub,
-      limit,
-      offset,
-      action,
-      includeSr,
-      sortBy,
-      sortOrder,
-      sectors,
-      sentiments
-    );
+    try {
+      const res = await this.portfolioService.getPortfolioStocksDetails(
+        portfolioId,
+        req.user?.sub,
+        limit,
+        offset,
+        action,
+        includeSr,
+        sortBy,
+        sortOrder,
+        sectors,
+        sentiments
+      );
+      console.timeEnd(logLabel);
+      return res;
+    } catch (e) {
+      console.timeEnd(logLabel);
+      throw e;
+    }
   }
 
   @Get('holdings-identifiers/:portfolioId')
@@ -256,20 +240,6 @@ export class PortfolioController {
       throw new UnauthorizedException('Authentication required');
     }
     return this.portfolioService.getPortfolioHoldingsIdentifiers(
-      portfolioId,
-      Number(req.user.sub)
-    );
-  }
-
-  @Get('deleted-holdings-identifiers/:portfolioId')
-  async getPortfolioSoftDeletedHoldingsIdentifiers(
-    @Param('portfolioId', ParseIntPipe) portfolioId: number,
-    @Request() req: any
-  ): Promise<{ ticker: string; canonical_ticker: string | null }[]> {
-    if (!req.user?.sub) {
-      throw new UnauthorizedException('Authentication required');
-    }
-    return this.portfolioService.getPortfolioSoftDeletedHoldingsIdentifiers(
       portfolioId,
       Number(req.user.sub)
     );
@@ -385,40 +355,6 @@ export class PortfolioController {
       sortOrder,
       sectors,
       sentiments
-    );
-  }
-
-  @Get('user-news')
-  @LogMethod()
-  async getUserPortfolioNews(
-    @Request() req: any,
-    @Query('country') country?: string,
-    @Query('limit') limit?: number,
-    @Query('offset') offset?: number,
-    @Query('sector_filters') sectorFilters?: string,
-    @Query('sentiment_filters') sentimentFilters?: string,
-    @Query('source_type_filters') sourceTypeFilters?: string
-  ): Promise<PaginatedResponse<PortfolioStocksMarketNews>> {
-    const sectors = (sectorFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const sentiments = (sentimentFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const sourceTypes = (sourceTypeFilters || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return this.portfolioService.getUserPortfolioNews(
-      req.user.sub,
-      country,
-      limit,
-      offset,
-      sectors,
-      sentiments,
-      sourceTypes
     );
   }
 

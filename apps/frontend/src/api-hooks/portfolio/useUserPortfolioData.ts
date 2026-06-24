@@ -1,17 +1,17 @@
 import {
-  PortfolioStocksMarketNewsPaginated,
+  NewsFeedPaginated,
   PortfolioStocksMarketAlertsPaginated,
   PortfolioStocksUpcomingEarnings,
   PortfolioSectorWiseStocksAllocation,
   PortfolioBenchmarkDrawdownValueTrend,
 } from '@ef-workspace/shared-utility';
 import {
-  getUserNews,
   getUserAlerts,
   getUserUpcomingEarnings,
   getUserSectorWiseAllocation,
   getUserBenchmarkDrawdownValueTrend,
 } from '../../api/portfolio/portfolio';
+import { getMarketNewsFeed } from '../../api/news/news';
 import { useApiInfiniteQuery } from '../../hooks/useApiInfiniteQuery';
 import { useApiQuery } from '../../hooks/useApiQuery';
 
@@ -26,10 +26,10 @@ export const useUserNews = (
     sourceTypes?: string[];
   }
 ) => {
-  return useApiInfiniteQuery<PortfolioStocksMarketNewsPaginated>({
+  return useApiInfiniteQuery<NewsFeedPaginated>({
     queryKey: [
-      'user',
       'news',
+      'market',
       'infinite',
       country,
       (filters?.sectors || []).join('|'),
@@ -37,7 +37,7 @@ export const useUserNews = (
       (filters?.sourceTypes || []).join('|'),
     ],
     queryFn: (apiClient, pageParam) => {
-      return getUserNews(
+      return getMarketNewsFeed(
         apiClient,
         country,
         limit,
@@ -51,7 +51,7 @@ export const useUserNews = (
       shouldFetchWhenInView,
       enabled: options?.enabled !== undefined ? options.enabled : true,
       initialPageParam: 0,
-      getNextPageParam: (lastPage: PortfolioStocksMarketNewsPaginated) => {
+      getNextPageParam: (lastPage: NewsFeedPaginated) => {
         if (!lastPage.hasNextPage) return undefined;
         const pageSize = lastPage.limit ?? limit;
         return lastPage.page * pageSize;

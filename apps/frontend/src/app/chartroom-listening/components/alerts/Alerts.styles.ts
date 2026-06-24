@@ -108,6 +108,63 @@ export const useAlertsStyles = () => {
       borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
       paddingBottom: theme.spacing(1.5),
     },
+    modalHeaderRow: {
+      display: 'flex',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+      flexWrap: 'wrap' as const,
+      flexShrink: 0,
+      gap: theme.spacing(1.5),
+    },
+    modalAlertsTabGroup: {
+      height: theme.spacing(5),
+      backgroundColor: themeColors.grey1,
+      border: `1px solid ${alpha(themeColors.white, 0.16)}`,
+      ...commonStyles.borderRadius(1),
+      overflow: 'hidden',
+      '& .MuiToggleButtonGroup-grouped': {
+        border: 0,
+        margin: 0,
+      },
+    },
+    tabGroup: {
+      height: theme.spacing(5),
+      backgroundColor: themeColors.grey1,
+      border: `1px solid ${alpha(themeColors.white, 0.16)}`,
+      ...commonStyles.borderRadius(1),
+      overflow: 'hidden',
+      '& .MuiToggleButtonGroup-grouped': {
+        border: 0,
+        margin: 0,
+        '&:not(:first-of-type)': {
+          borderLeft: `1px solid ${alpha(themeColors.white, 0.08)}`,
+        },
+      },
+    },
+    tabButton: {
+      minWidth: theme.spacing(12),
+      height: theme.spacing(5),
+      color: themeColors.textSecondary,
+      textTransform: 'none' as const,
+      fontWeight: 700,
+      letterSpacing: 0,
+      ...commonStyles.paddingX(2),
+      '&:hover': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.08),
+        color: themeColors.white,
+      },
+      '&.Mui-selected': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.22),
+        color: themeColors.lightBlue,
+        '&:hover': {
+          backgroundColor: alpha(themeColors.lightBlue, 0.24),
+        },
+      },
+      [theme.breakpoints.down('sm')]: {
+        flex: 1,
+        minWidth: 0,
+      },
+    },
   };
 };
 
@@ -126,6 +183,8 @@ export const useAlertsHeaderStyles = () => {
     headerLeft: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignCenter,
+      flex: 1,
+      minWidth: 0,
     },
     alertIconContainer: {
       ...commonStyles.flexAlignCenter,
@@ -136,6 +195,45 @@ export const useAlertsHeaderStyles = () => {
       ...commonStyles.flexRowGap(0.5),
       ...commonStyles.flexAlignCenter,
       cursor: 'pointer',
+    },
+    compactTabGroup: {
+      height: theme.spacing(4),
+      backgroundColor: themeColors.grey1,
+      border: `1px solid ${alpha(themeColors.white, 0.16)}`,
+      ...commonStyles.borderRadius(0.75),
+      overflow: 'hidden',
+      flex: 1,
+      maxWidth: theme.spacing(36),
+      '& .MuiToggleButtonGroup-grouped': {
+        border: 0,
+        margin: 0,
+        '&:not(:first-of-type)': {
+          borderLeft: `1px solid ${alpha(themeColors.white, 0.08)}`,
+        },
+      },
+    },
+    compactTabButton: {
+      flex: 1,
+      minWidth: 0,
+      height: theme.spacing(4),
+      color: themeColors.textSecondary,
+      textTransform: 'none' as const,
+      fontWeight: 700,
+      fontSize: '0.75rem',
+      letterSpacing: 0,
+      ...commonStyles.paddingX(1),
+      whiteSpace: 'nowrap' as const,
+      '&:hover': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.08),
+        color: themeColors.white,
+      },
+      '&.Mui-selected': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.22),
+        color: themeColors.lightBlue,
+        '&:hover': {
+          backgroundColor: alpha(themeColors.lightBlue, 0.24),
+        },
+      },
     },
     headerTitle: {
       color: themeColors.white,

@@ -5,9 +5,9 @@ import AlertsHeader from './AlertsHeader';
 import AlertsCard from './AlertsCard';
 import AlertsModal from './AlertsModal';
 import { useAlertsStyles } from './Alerts.styles';
-import { useChatroomStocksAlerts, AlertsViewType } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
+import { useChatroomStocksAlerts, AlertsCompactViewType, compactViewToFeedView } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
 
-/** News / Announcements load causality rows via insights API (`stock` + `primary_stock`); Alerts / All use chatroom `vw_stocks_market_alerts`. */
+/** News / Events load via unified `/news/stock`; Alerts use chatroom `vw_stocks_market_alerts`. */
 
 interface AlertsProps {
   stockId: number;
@@ -27,22 +27,20 @@ const Alerts = ({
   onAlertSelect
 }: AlertsProps) => {
   const styles = useAlertsStyles();
-  const [selectedView, setSelectedView] = useState<AlertsViewType>('news'); // Default to 'news' as requested
+  const [selectedView, setSelectedView] = useState<AlertsCompactViewType>('news-events');
   const [isModalOpen, setIsModalOpen] = useState(false);
-
-  // stockId is now passed as a prop
+  const feedView = compactViewToFeedView(selectedView);
 
   // Fetch alerts with infinite query - Pass filters to hook
   const {
     data: alerts = [],
-    total: _totalAlertsCount,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
     isInitialLoading
-  } = useChatroomStocksAlerts(stockId, 100, true, timeFilter, customDateRange, selectedView);
+  } = useChatroomStocksAlerts(stockId, 100, true, timeFilter, customDateRange, feedView);
 
-  // Deduplicate by alert_id (causality-backed news/announcements use synthetic ids from the mapper)
+  // Deduplicate by alert_id (news-feed rows use synthetic ids from the mapper)
   const deduplicatedAlerts = useMemo(() => {
     const seenIds = new Set<number>();
     return alerts.filter((alert) => {
@@ -75,7 +73,6 @@ const Alerts = ({
   return (
     <CardLayout variant="black" sx={styles.container}>
       <AlertsHeader
-        totalAlerts={_totalAlertsCount}
         selectedView={selectedView}
         onViewChange={setSelectedView}
         onOpenModal={() => setIsModalOpen(true)}
@@ -86,11 +83,9 @@ const Alerts = ({
           <Box sx={styles.loadingContainer}>Loading alerts...</Box>
         ) : deduplicatedAlerts.length === 0 ? (
           <Box sx={styles.emptyContainer}>
-            {selectedView === 'news' 
-              ? 'No news available' 
-              : selectedView === 'announcements' 
-                ? 'No announcements available' 
-                : 'No alerts available'}
+            {selectedView === 'news-events'
+              ? 'No news or events available'
+              : 'No alerts available'}
           </Box>
         ) : (
           <>

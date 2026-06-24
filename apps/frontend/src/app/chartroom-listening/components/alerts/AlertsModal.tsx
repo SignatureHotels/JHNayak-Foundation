@@ -6,8 +6,9 @@ import {
   DialogContent,
   IconButton,
   InputAdornment,
-  MenuItem,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
   alpha,
 } from '@mui/material';
@@ -18,7 +19,11 @@ import { ChatroomStocksAlerts } from '@ef-workspace/shared-utility';
 import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
 import { themeColors } from '../../../../theme/palette';
-import { useChatroomStocksAlerts, AlertsViewType } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
+import {
+  useChatroomStocksAlerts,
+  AlertsCompactViewType,
+  AlertsViewType,
+} from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
 import { getTimeRange } from '../../utils/dateFilters';
 import AlertsCard from './AlertsCard';
 import { useAlertsStyles } from './Alerts.styles';
@@ -28,10 +33,13 @@ interface AlertsModalProps {
   onClose: () => void;
   stockId: number;
   timeFilter: string;
-  selectedView: AlertsViewType;
+  selectedView: AlertsCompactViewType;
   customDateRange?: { start: Date | null; end: Date | null };
   onInfluencerClick?: (name: string) => void;
 }
+
+type NewsFeedTab = 'all' | 'news' | 'events';
+type ModalFeedMode = 'alerts' | 'news';
 
 const dateInputValue = (value?: Date | null) => {
   if (!value) return '';
@@ -75,11 +83,26 @@ const matchesSearch = (alert: ChatroomStocksAlerts & { url?: string }, search: s
     .some((value) => String(value).toLowerCase().includes(query));
 };
 
-const viewOptions: Array<{ value: AlertsViewType; label: string }> = [
-  { value: 'alerts', label: 'Alerts' },
-  { value: 'news', label: 'News' },
-  { value: 'announcements', label: 'Announcements' },
-];
+const emptyLabelForView = (view: AlertsViewType) => {
+  switch (view) {
+    case 'alerts':
+      return 'alerts';
+    case 'news':
+      return 'news';
+    case 'events':
+      return 'events';
+    case 'all':
+    default:
+      return 'news or events';
+  }
+};
+
+const initialModalState = (compactView: AlertsCompactViewType) => {
+  if (compactView === 'alerts') {
+    return { feedMode: 'alerts' as ModalFeedMode, newsTab: 'all' as NewsFeedTab };
+  }
+  return { feedMode: 'news' as ModalFeedMode, newsTab: 'all' as NewsFeedTab };
+};
 
 const AlertsModal = ({
   open,
@@ -96,16 +119,23 @@ const AlertsModal = ({
     () => getInitialDateRange(timeFilter, customDateRange),
     [timeFilter, customDateRange]
   );
-  const [view, setView] = useState<AlertsViewType>(selectedView);
+  const [feedMode, setFeedMode] = useState<ModalFeedMode>('news');
+  const [newsTab, setNewsTab] = useState<NewsFeedTab>('all');
   const [fromDate, setFromDate] = useState(dateInputValue(initialDateRange.start));
   const [toDate, setToDate] = useState(dateInputValue(initialDateRange.end));
   const [search, setSearch] = useState('');
 
+  const apiView: AlertsViewType =
+    feedMode === 'alerts' ? 'alerts' : newsTab;
+
   useEffect(() => {
     if (!open) return;
-    setView(selectedView);
+    const initial = initialModalState(selectedView);
+    setFeedMode(initial.feedMode);
+    setNewsTab(initial.newsTab);
     setFromDate(dateInputValue(initialDateRange.start));
     setToDate(dateInputValue(initialDateRange.end));
+    setSearch('');
   }, [open, selectedView, initialDateRange]);
 
   const modalDateRange = useMemo(() => {
@@ -131,7 +161,8 @@ const AlertsModal = ({
     open,
     effectiveTimeFilter,
     effectiveCustomRange,
-    view
+    apiView,
+    true // includeTotal for "Showing X of Y" in modal
   );
 
   const filteredAlerts = useMemo(() => {
@@ -199,7 +230,7 @@ const AlertsModal = ({
           }}
         >
           <SectionHeader
-            title="Alerts, News & Announcements"
+            title="Alerts, News & Events"
             innerHeader
             rightComponent={
               <IconButton onClick={onClose} sx={{ color: themeColors.white }}>
@@ -208,14 +239,49 @@ const AlertsModal = ({
             }
           />
 
+          <Box sx={styles.modalHeaderRow}>
+            <ToggleButtonGroup
+              value={feedMode === 'alerts' ? 'alerts' : null}
+              exclusive
+              onChange={(_event, value: 'alerts' | null) => {
+                if (value) setFeedMode('alerts');
+              }}
+              sx={styles.modalAlertsTabGroup}
+            >
+              <ToggleButton value="alerts" sx={styles.tabButton}>
+                Alerts
+              </ToggleButton>
+            </ToggleButtonGroup>
+            <ToggleButtonGroup
+              value={feedMode === 'news' ? newsTab : null}
+              exclusive
+              onChange={(_event, value: NewsFeedTab | null) => {
+                if (!value) return;
+                setFeedMode('news');
+                setNewsTab(value);
+              }}
+              sx={styles.tabGroup}
+            >
+              <ToggleButton value="all" sx={styles.tabButton}>
+                All
+              </ToggleButton>
+              <ToggleButton value="news" sx={styles.tabButton}>
+                News
+              </ToggleButton>
+              <ToggleButton value="events" sx={styles.tabButton}>
+                Events
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
+
           <Box
             sx={{
               display: 'grid',
               gridTemplateColumns: {
                 xs: '1fr',
                 sm: 'repeat(2, minmax(0, 1fr))',
-                md: '180px 180px minmax(180px, 220px) minmax(260px, 1fr)',
-                lg: '180px 180px 220px minmax(260px, 480px) auto',
+                md: '180px 180px minmax(260px, 1fr) auto',
+                lg: '180px 180px minmax(260px, 480px) auto',
               },
               gap: 1.5,
               alignItems: 'center',
@@ -242,23 +308,9 @@ const AlertsModal = ({
               sx={styles.modalTextField}
             />
             <TextField
-              select
-              label="Type"
-              value={view}
-              onChange={(event) => setView(event.target.value as AlertsViewType)}
-              size="small"
-              sx={styles.modalTextField}
-            >
-              {viewOptions.map((option) => (
-                <MenuItem key={option.value} value={option.value}>
-                  {option.label}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search alerts, news, announcements"
+              placeholder="Search alerts, news, events"
               size="small"
               sx={styles.modalTextField}
               InputProps={{
@@ -309,7 +361,9 @@ const AlertsModal = ({
             {isInitialLoading ? (
               <Box sx={styles.loadingContainer}>Loading...</Box>
             ) : filteredAlerts.length === 0 ? (
-              <Box sx={styles.emptyContainer}>No records available</Box>
+              <Box sx={styles.emptyContainer}>
+                No {emptyLabelForView(apiView)} available
+              </Box>
             ) : (
               filteredAlerts.map((alert) => (
                 <AlertsCard
