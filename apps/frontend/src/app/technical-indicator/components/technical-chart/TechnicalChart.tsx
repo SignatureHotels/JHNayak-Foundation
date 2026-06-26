@@ -126,32 +126,21 @@ const TechnicalChart = ({
   );
   const [lastEodCandles, setLastEodCandles] = useState<ChartCandle[]>([]);
 
-  const { ticker, stockId, stockData } = useStockFromTicker();
-  const effectiveTicker =
-    ticker || stockData?.canonical_ticker || stockData?.ticker || '';
+  const { stockId, stockData, dataTicker } = useStockFromTicker();
   const { data: chartMeta } = useStockChartMetadata(
-    effectiveTicker,
-    !!effectiveTicker
+    dataTicker,
+    !!dataTicker
   );
-  const stockSymbol = chartMeta?.stock_ticker || effectiveTicker;
+  const stockSymbol = chartMeta?.stock_ticker || dataTicker;
   const symbolCandidates = useMemo(
     () =>
       [
         stockSymbol,
-        effectiveTicker,
+        dataTicker,
         chartMeta?.stock_ticker,
-        ticker,
-        stockData?.canonical_ticker,
         stockData?.ticker,
       ].filter((symbol): symbol is string => Boolean(symbol)),
-    [
-      chartMeta?.stock_ticker,
-      effectiveTicker,
-      stockData?.canonical_ticker,
-      stockData?.ticker,
-      stockSymbol,
-      ticker,
-    ]
+    [chartMeta?.stock_ticker, dataTicker, stockData?.ticker, stockSymbol]
   );
   const isIntradayPeriod = selectedPeriod === '1d';
   const eodDays = isIntradayPeriod
@@ -364,8 +353,8 @@ const TechnicalChart = ({
     () => getAutoSupportResistanceLevels(candles),
     [candles]
   );
-  const chartTitle = `${stockSymbol || effectiveTicker || 'Stock'} Technical Chart`;
-  const priceSeriesName = stockSymbol || effectiveTicker || 'Price';
+  const chartTitle = `${stockSymbol || dataTicker || 'Stock'} Technical Chart`;
+  const priceSeriesName = stockSymbol || dataTicker || 'Price';
   const showChart = candles.length > 0;
 
   const highchartsOhlcData = useMemo(

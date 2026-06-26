@@ -71,9 +71,17 @@ export const useTechnicalIndicatorPageStyles = (
       gap: theme.spacing(2),
       width: '100%',
       marginTop: theme.spacing(2),
+      alignItems: 'stretch',
       [theme.breakpoints.up('lg')]: {
         gridTemplateColumns: 'minmax(0, 1fr) minmax(260px, 0.32fr)',
       },
+    },
+    outlookWrapper: {
+      height: 0,
+      minHeight: '100%',
+      minWidth: 0,
+      display: 'flex',
+      flexDirection: 'column',
     },
     evidenceWrapper: {
       width: '100%',

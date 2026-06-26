@@ -1,5 +1,5 @@
 import Icon from '@mdi/react';
-import { alpha, Box, CircularProgress, Typography } from '@mui/material';
+import { Box, CircularProgress, Fade, Tooltip, Typography } from '@mui/material';
 import {
   mdiChartLineVariant,
   mdiEyeOutline,
@@ -9,21 +9,250 @@ import {
 } from '@mdi/js';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useTechnicalSentimentDaily } from '../../../../api-hooks/technical-indicator/useTechnicalSentimentDaily';
+import { useAiNewsSummary } from '../../../../api-hooks/technical-indicator/useAiNewsSummary';
+import { useTechnicalEvents } from '../../../../api-hooks/technical-indicator/useTechnicalEvents';
 import { getTechnicalIndicatorPalette, TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useEvidenceStyles } from './Evidence.styles';
+
+type EvidenceCardData = {
+  title: string;
+  icon: string;
+  rows?: { label: string; value: string }[];
+  isEmpty?: boolean;
+};
+
+const EMPTY_PLACEHOLDER = '-';
 
 type EvidenceProps = {
   colorMode: TechnicalIndicatorColorMode;
 };
 
+const MAX_LABEL_WORDS = 2;
+
+const formatSignedScore = (
+  value: number | null | undefined,
+  decimals = 2
+): string => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return '-';
+  }
+  const num = Number(value);
+  const formatted = num.toFixed(decimals);
+  if (num > 0) return `+${formatted}`;
+  return formatted;
+};
+
+const formatImportanceScore = (value: number | null | undefined): string => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return EMPTY_PLACEHOLDER;
+  }
+  return Number(value).toFixed(2);
+};
+
+const formatAiEventHeadline = (
+  headline: string | null | undefined,
+  summaryShort: string | null | undefined
+): string => {
+  const text = headline?.trim() || summaryShort?.trim();
+  return text || EMPTY_PLACEHOLDER;
+};
+
+const formatEventDate = (value: string | null | undefined): string => {
+  if (!value) return EMPTY_PLACEHOLDER;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: '2-digit',
+  });
+};
+
+const formatCategoryLabel = (value: string | null | undefined): string => {
+  if (!value?.trim()) return EMPTY_PLACEHOLDER;
+  return value
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ');
+};
+
+const formatBullishTone = (sentimentSplit: string | null | undefined): string => {
+  if (!sentimentSplit) return '-';
+
+  const trimmed = sentimentSplit.trim();
+  if (!trimmed) return '-';
+
+  try {
+    const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+    const bullish =
+      parsed.bullish ??
+      parsed.Bullish ??
+      parsed.positive ??
+      parsed.Positive;
+
+    if (bullish != null && !Number.isNaN(Number(bullish))) {
+      return `${Number(bullish).toFixed(0)}%`;
+    }
+  } catch {
+    // fall through
+  }
+
+  const positiveMatch = trimmed.match(
+    /(\d+(?:\.\d+)?)\s*(?:positive|pos|bullish|bull)/i
+  );
+  const negativeMatch = trimmed.match(
+    /(\d+(?:\.\d+)?)\s*(?:negative|neg|bearish|bear)/i
+  );
+
+  if (positiveMatch || negativeMatch) {
+    const positive = Number(positiveMatch?.[1] ?? 0);
+    const negative = Number(negativeMatch?.[1] ?? 0);
+    const total = positive + negative;
+
+    if (total > 0) {
+      return `${Math.round((positive / total) * 100)}%`;
+    }
+
+    return `${positive.toFixed(0)}%`;
+  }
+
+  const percentMatch = trimmed.match(/(\d+(?:\.\d+)?)\s*%/);
+  if (percentMatch) {
+    return `${Number(percentMatch[1]).toFixed(0)}%`;
+  }
+
+  return trimmed;
+};
+
+const truncateToWords = (
+  text: string,
+  maxWords = MAX_LABEL_WORDS
+): { display: string; isTruncated: boolean } => {
+  const trimmed = text.trim();
+  if (!trimmed) return { display: text, isTruncated: false };
+
+  const words = trimmed.split(/\s+/);
+  if (words.length <= maxWords) {
+    return { display: trimmed, isTruncated: false };
+  }
+
+  return {
+    display: `${words.slice(0, maxWords).join(' ')}...`,
+    isTruncated: true,
+  };
+};
+
+type RowTextProps = {
+  text: string;
+  sx: object;
+  tooltipSx: object;
+  tooltipArrowSx: object;
+  truncateWords?: boolean;
+};
+
+const RowText = ({
+  text,
+  sx,
+  tooltipSx,
+  tooltipArrowSx,
+  truncateWords = false,
+}: RowTextProps) => {
+  const normalizedText = String(text);
+  const { display, isTruncated } = truncateWords
+    ? truncateToWords(normalizedText)
+    : { display: normalizedText, isTruncated: false };
+
+  const content = (
+    <Typography
+      noWrap
+      sx={[sx, isTruncated ? { cursor: 'help' } : false]}
+    >
+      {display}
+    </Typography>
+  );
+
+  if (!isTruncated && !truncateWords) {
+    return (
+      <Tooltip
+        title={normalizedText}
+        arrow
+        placement="top"
+        enterDelay={400}
+        leaveDelay={120}
+        disableHoverListener={normalizedText === EMPTY_PLACEHOLDER}
+        TransitionComponent={Fade}
+        TransitionProps={{ timeout: { enter: 220, exit: 180 } }}
+        slotProps={{
+          tooltip: { sx: tooltipSx },
+          arrow: { sx: tooltipArrowSx },
+        }}
+      >
+        {content}
+      </Tooltip>
+    );
+  }
+
+  if (!isTruncated) return content;
+
+  return (
+    <Tooltip
+      title={normalizedText}
+      arrow
+      placement="top"
+      enterDelay={250}
+      leaveDelay={120}
+      TransitionComponent={Fade}
+      TransitionProps={{ timeout: { enter: 220, exit: 180 } }}
+      slotProps={{
+        tooltip: { sx: tooltipSx },
+        arrow: { sx: tooltipArrowSx },
+      }}
+    >
+      {content}
+    </Tooltip>
+  );
+};
+
 const Evidence = ({ colorMode }: EvidenceProps) => {
   const styles = useEvidenceStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
-  const { stockId } = useStockFromTicker();
+  const { stockId, ticker, dataTicker, isLoading: isStockLoading } = useStockFromTicker();
+  const canFetchStockData = Boolean(stockId) && Boolean(dataTicker) && !isStockLoading;
 
-  // Fetch the latest 1 day of data
-  const { data = [], isLoading, error } = useTechnicalSentimentDaily(stockId, 1);
+  const { data = [], isLoading: isSentimentLoading } = useTechnicalSentimentDaily(stockId, 1, {
+    enabled: canFetchStockData,
+  });
+  const { data: newsSummary, isLoading: isNewsLoading } = useAiNewsSummary(stockId, {
+    enabled: canFetchStockData,
+  });
+  const { data: events = [], isLoading: isEventsLoading } = useTechnicalEvents(stockId, 1, {
+    enabled: canFetchStockData,
+  });
+
   const record = data?.[0];
+  const latestEvent = events?.[0];
+  const isLoading =
+    isStockLoading ||
+    (canFetchStockData && (isSentimentLoading || isNewsLoading || isEventsLoading));
+
+  const hasNewsData = Boolean(
+    newsSummary &&
+      Number(newsSummary.stock_id) === Number(stockId) &&
+      (newsSummary.news_score != null ||
+        newsSummary.news_count != null ||
+        newsSummary.news_tone?.trim() ||
+        newsSummary.sentiment_split?.trim() ||
+        newsSummary.sentiment?.trim())
+  );
+  const hasEventData = Boolean(
+    latestEvent &&
+      Number(latestEvent.stock_id) === Number(stockId) &&
+      (latestEvent.importance_score != null ||
+        latestEvent.headline?.trim() ||
+        latestEvent.summary_short?.trim() ||
+        latestEvent.published_at)
+  );
 
   // Helper to format themes safely
   const formatThemesValue = (themesField: unknown): string => {
@@ -40,12 +269,7 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
     }
     if (!Array.isArray(themes) || themes.length === 0) return '0';
 
-    const count = themes.length;
-    const list = themes.slice(0, 2).map(t => {
-      return t.length > 15 ? t.slice(0, 15) + '...' : t;
-    }).join(', ');
-
-    return `${count} (${list}${themes.length > 2 ? '...' : ''})`;
+    return `${themes.length} (${themes.join(', ')})`;
   };
 
   const getSignalPrefix = (signal: string | null | undefined): string => {
@@ -84,7 +308,7 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
   const technicalRows = [
     {
       label: 'Signal',
-      value: record ? `${getSignalPrefix(record.tech_signal)}${capitalize(record.tech_signal)} (${record.tech_score ?? 0}/100)` : '-',
+      value: record ? `${getSignalPrefix(record.tech_signal)}${capitalize(record.tech_signal)} (${Math.round(Number(record.technical_score ?? 0) * 100)}/100)` : '-',
     },
     {
       label: 'Trend',
@@ -111,7 +335,7 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
     },
     {
       label: 'Mentions',
-      value: record?.sent_mentions ?? '0',
+      value: record?.sent_mentions != null ? String(record.sent_mentions) : '0',
     },
     {
       label: 'Trending',
@@ -121,8 +345,65 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
       label: 'Themes',
       value: record ? formatThemesValue(record.sent_themes) : '0',
     },
-  ];  // All cards collection (Live + Mock)
-  const cards = [
+  ];
+
+  const newsRows = hasNewsData
+    ? [
+      {
+        label: 'Score',
+        value:
+          newsSummary?.news_score != null
+            ? formatSignedScore(newsSummary.news_score, 2)
+            : EMPTY_PLACEHOLDER,
+      },
+      {
+        label: 'Article',
+        value:
+          newsSummary?.news_count != null
+            ? String(newsSummary.news_count)
+            : EMPTY_PLACEHOLDER,
+      },
+      {
+        label: 'News',
+        value: newsSummary?.news_tone
+          ? capitalize(newsSummary.news_tone)
+          : EMPTY_PLACEHOLDER,
+      },
+      {
+        label: 'Bullish Tone',
+        value:
+          newsSummary?.sentiment_split || newsSummary?.sentiment
+            ? formatBullishTone(newsSummary.sentiment_split || newsSummary.sentiment)
+            : EMPTY_PLACEHOLDER,
+      },
+    ]
+    : [];
+
+  const eventRows = hasEventData
+    ? [
+      {
+        label: 'Score',
+        value: formatImportanceScore(latestEvent?.importance_score),
+      },
+      {
+        label: 'Event',
+        value: formatAiEventHeadline(
+          latestEvent?.headline,
+          latestEvent?.summary_short
+        ),
+      },
+      {
+        label: 'Date',
+        value: formatEventDate(latestEvent?.published_at),
+      },
+      {
+        label: 'Category',
+        value: formatCategoryLabel(latestEvent?.news_category),
+      },
+    ]
+    : [];
+
+  const cards: EvidenceCardData[] = [
     {
       title: 'TECHNICAL EVIDENCE',
       icon: mdiChartLineVariant,
@@ -146,22 +427,14 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
     {
       title: 'NEWS EVIDENCE',
       icon: mdiNewspaperVariantOutline,
-      rows: [
-        { label: 'Score', value: '$275.5 B' },
-        { label: 'Article', value: '$275.5 B' },
-        { label: 'News', value: '$275.5 B' },
-        { label: 'Bullish Tone', value: '31.17%' },
-      ],
+      rows: newsRows,
+      isEmpty: !hasNewsData,
     },
     {
       title: 'EVENT EVIDENCE',
       icon: mdiNewspaperVariantMultipleOutline,
-      rows: [
-        { label: 'Score', value: '$275.5 B' },
-        { label: 'Earning', value: '$275.5 B' },
-        { label: 'Dates', value: '$275.5 B' },
-        { label: 'Inspect', value: '31.17%' },
-      ],
+      rows: eventRows,
+      isEmpty: !hasEventData,
     },
   ];
 
@@ -178,20 +451,35 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
               <Typography sx={styles.cardTitle}>{card.title}</Typography>
             </Box>
             <Box sx={styles.rows}>
-              {card.rows.map((row, index) => {
-                const isLast = index === card.rows.length - 1;
-                return (
-                  <Box
-                    key={`row-${row.label}-${index}`}
-                    sx={[
-                      styles.row(isLast),
-                    ]}
-                  >
-                    <Typography sx={styles.rowLabel}>{row.label}</Typography>
-                    <Typography sx={styles.rowValue}>{row.value}</Typography>
-                  </Box>
-                );
-              })}
+              {card.isEmpty ? (
+                <Typography sx={styles.emptyState}>No data available</Typography>
+              ) : (
+                card.rows?.map((row, index) => {
+                  const isLast = index === (card.rows?.length ?? 0) - 1;
+                  return (
+                    <Box
+                      key={`row-${row.label}-${index}`}
+                      sx={[
+                        styles.row(isLast),
+                      ]}
+                    >
+                      <RowText
+                        text={row.label}
+                        sx={styles.rowLabel}
+                        tooltipSx={styles.rowTooltip}
+                        tooltipArrowSx={styles.rowTooltipArrow}
+                        truncateWords
+                      />
+                      <RowText
+                        text={String(row.value)}
+                        sx={styles.rowValue}
+                        tooltipSx={styles.rowTooltip}
+                        tooltipArrowSx={styles.rowTooltipArrow}
+                      />
+                    </Box>
+                  );
+                })
+              )}
             </Box>
           </Box>
         ))}

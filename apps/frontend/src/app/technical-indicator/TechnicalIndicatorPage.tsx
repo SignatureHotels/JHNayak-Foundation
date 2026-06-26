@@ -49,7 +49,9 @@ const TechnicalIndicatorPage = () => {
                 selectedPeriod={selectedPeriod}
                 onPeriodChange={setSelectedPeriod}
               />
-              <AiTechnicalOutlook colorMode={colorMode} />
+              <Box sx={styles.outlookWrapper}>
+                <AiTechnicalOutlook colorMode={colorMode} />
+              </Box>
             </Box>
             <Box sx={styles.evidenceWrapper}>
               <Evidence colorMode={colorMode} />

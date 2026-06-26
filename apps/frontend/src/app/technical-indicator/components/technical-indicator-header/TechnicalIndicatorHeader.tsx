@@ -31,8 +31,8 @@ const TechnicalIndicatorHeader = ({ }: TechnicalIndicatorHeaderProps) => {
         <Box sx={styles.centerWrapper}>
           {stockDetails?.company_name && (
             <Typography variant="h4" sx={styles.title}>
-              {stockDetails.canonical_ticker || stockDetails.ticker
-                ? `${stockDetails.canonical_ticker || stockDetails.ticker} - `
+              {stockDetails.ticker
+                ? `${stockDetails.ticker} - `
                 : ''}
               {stockDetails.company_name}
             </Typography>

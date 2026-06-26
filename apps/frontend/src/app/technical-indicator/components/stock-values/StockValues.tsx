@@ -40,15 +40,13 @@ type StockValuesProps = {
 
 const StockValues = ({ colorMode }: StockValuesProps) => {
   const styles = useStockValuesStyles(colorMode);
-  const { ticker, stockId, stockData } = useStockFromTicker();
-  const effectiveTicker =
-    ticker || stockData?.canonical_ticker || stockData?.ticker || '';
+  const { dataTicker, stockId, stockData } = useStockFromTicker();
   const { data: chartMeta } = useStockChartMetadata(
-    effectiveTicker,
-    !!effectiveTicker
+    dataTicker,
+    !!dataTicker
   );
   const stockSymbol = chartMeta?.stock_ticker;
-  const profileSymbol = stockSymbol || effectiveTicker;
+  const profileSymbol = stockSymbol || dataTicker;
   const { data: profileData } = useTechnicalIndicatorProfile(
     profileSymbol,
     !!profileSymbol

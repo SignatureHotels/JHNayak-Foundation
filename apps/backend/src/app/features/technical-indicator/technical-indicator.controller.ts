@@ -1,5 +1,12 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { TechnicalIndicatorAnalysis, TechnicalSentimentDaily, EnhancedCompositeSignal } from '@ef-workspace/shared-utility';
+import {
+  TechnicalIndicatorAnalysis,
+  TechnicalSentimentDaily,
+  EnhancedCompositeSignal,
+  TechnicalAiOutlook,
+  TechnicalAiNewsSummary,
+  TechnicalAiEvent,
+} from '@ef-workspace/shared-utility';
 import {
   TechnicalIndicatorPriceHigh,
   TechnicalIndicatorProfile,
@@ -10,7 +17,7 @@ import {
 export class TechnicalIndicatorController {
   constructor(
     private readonly technicalIndicatorService: TechnicalIndicatorService
-  ) {}
+  ) { }
 
   @Get('profile')
   async getProfile(
@@ -53,6 +60,35 @@ export class TechnicalIndicatorController {
     return this.technicalIndicatorService.getEnhancedCompositeSignals(
       Number(stockId),
       timeframe,
+      Number(limit)
+    );
+  }
+
+  @Get('ai-technical-outlook')
+  async getAiTechnicalOutlook(
+    @Query('stockId') stockId = '',
+    @Query('timeframe') timeframe = '1D'
+  ): Promise<TechnicalAiOutlook | null> {
+    return this.technicalIndicatorService.getAiTechnicalOutlook(
+      Number(stockId),
+      timeframe
+    );
+  }
+
+  @Get('news-summary')
+  async getAiNewsSummary(
+    @Query('stockId') stockId = ''
+  ): Promise<TechnicalAiNewsSummary | null> {
+    return this.technicalIndicatorService.getAiNewsSummary(Number(stockId));
+  }
+
+  @Get('events')
+  async getTechnicalEvents(
+    @Query('stockId') stockId = '',
+    @Query('limit') limit = '1'
+  ): Promise<TechnicalAiEvent[]> {
+    return this.technicalIndicatorService.getTechnicalEvents(
+      Number(stockId),
       Number(limit)
     );
   }

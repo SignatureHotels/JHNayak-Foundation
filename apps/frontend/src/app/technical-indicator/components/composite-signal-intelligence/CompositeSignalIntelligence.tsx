@@ -198,7 +198,7 @@ const CompositeSignalIntelligence = ({
   return (
     <Box sx={styles.container}>
       <Typography sx={styles.title}>Composite Signal Intelligence</Typography>
-      <Box sx={styles.cardsGrid}>
+      <Box sx={styles.cardsRow}>
         {cards.map((card, index) => (
           <Box key={`${card.title}-${index}`} sx={styles.card}>
             <Box sx={styles.cardTop}>

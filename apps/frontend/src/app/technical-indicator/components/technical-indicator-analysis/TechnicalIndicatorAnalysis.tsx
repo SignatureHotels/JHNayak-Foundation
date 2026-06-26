@@ -46,6 +46,13 @@ const isRatioMetric = (metric: string): boolean => {
   );
 };
 
+const getStatusRank = (status: string | null | undefined): number => {
+  const s = (status || '').toLowerCase();
+  if (s.includes('bull')) return 0;
+  if (s.includes('bear')) return 1;
+  return 2;
+};
+
 const formatValue = (
   metric: string,
   val: number | null | undefined,
@@ -75,12 +82,10 @@ const TechnicalIndicatorAnalysis = ({
 }: TechnicalIndicatorAnalysisProps) => {
   const styles = useTechnicalIndicatorAnalysisStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
-  const { stockId, stockData, ticker } = useStockFromTicker();
-  const effectiveTicker =
-    ticker || stockData?.canonical_ticker || stockData?.ticker || '';
+  const { stockId, stockData, dataTicker } = useStockFromTicker();
   const { data: chartMeta } = useStockChartMetadata(
-    effectiveTicker,
-    !!effectiveTicker
+    dataTicker,
+    !!dataTicker
   );
   const displayCurrency = useMemo(
     () => stockData?.local_currency || chartMeta?.local_currency,
@@ -88,6 +93,21 @@ const TechnicalIndicatorAnalysis = ({
   );
 
   const { data: rows = [], isLoading, error } = useTechnicalIndicatorAnalysis(stockId);
+
+  const sortedRows = useMemo(
+    () =>
+      [...rows].sort((a, b) => {
+        const statusDiff = getStatusRank(a.status) - getStatusRank(b.status);
+        if (statusDiff !== 0) return statusDiff;
+
+        const orderA = a.sort_order ?? Number.MAX_SAFE_INTEGER;
+        const orderB = b.sort_order ?? Number.MAX_SAFE_INTEGER;
+        if (orderA !== orderB) return orderA - orderB;
+
+        return (a.metric || '').localeCompare(b.metric || '');
+      }),
+    [rows]
+  );
 
   const getStatusStyle = (status: string | null | undefined) => {
     const s = (status || '').toLowerCase();
@@ -178,7 +198,7 @@ const TechnicalIndicatorAnalysis = ({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, idx) => (
+              {sortedRows.map((row, idx) => (
                 <tr key={`${row.metric}-${idx}`}>
                   <Box component="td" sx={[styles.bodyCell, styles.metricCell]}>
                     {row.metric}

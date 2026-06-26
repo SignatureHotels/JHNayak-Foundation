@@ -26,16 +26,23 @@ export const useCompositeSignalIntelligenceStyles = (
       lineHeight: 1.25,
       letterSpacing: 0,
     },
-    cardsGrid: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(1, minmax(0, 1fr))',
+    cardsRow: {
+      display: 'flex',
+      flexDirection: 'row',
       gap: theme.spacing(1.5),
       width: '100%',
-      [theme.breakpoints.up('md')]: {
-        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      overflowX: 'auto' as const,
+      overflowY: 'hidden' as const,
+      paddingBottom: theme.spacing(0.5),
+      '&::-webkit-scrollbar': {
+        height: '6px',
       },
-      [theme.breakpoints.up('lg')]: {
-        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+      '&::-webkit-scrollbar-track': {
+        backgroundColor: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        borderRadius: theme.spacing(0.5),
+        backgroundColor: colors.border,
       },
       [theme.breakpoints.up('xl')]: {
         gap: theme.spacing(2),
@@ -43,6 +50,9 @@ export const useCompositeSignalIntelligenceStyles = (
     },
     card: {
       ...commonStyles.flexColumnGap(1.4),
+      flexShrink: 0,
+      width: theme.spacing(34),
+      minWidth: theme.spacing(34),
       minHeight: theme.spacing(31),
       padding: theme.spacing(1.85),
       ...commonStyles.backgroundColor(colors.surface),

@@ -1,6 +1,9 @@
 import { AxiosInstance } from 'axios';
 import {
+  getAiNewsSummary,
+  getAiTechnicalOutlook,
   getEnhancedCompositeSignals,
+  getTechnicalEvents,
   getTechnicalIndicatorAnalysis,
   getTechnicalSentimentDaily,
 } from './technical-indicator';
@@ -29,5 +32,23 @@ export const technicalIndicatorQueries = {
     ),
     queryFn: (apiClient: AxiosInstance) =>
       getEnhancedCompositeSignals(apiClient, stockId, timeframe, limit),
+  }),
+  aiTechnicalOutlook: (stockId: number, timeframe = '1D') => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.AI_TECHNICAL_OUTLOOK(
+      stockId,
+      timeframe
+    ),
+    queryFn: (apiClient: AxiosInstance) =>
+      getAiTechnicalOutlook(apiClient, stockId, timeframe),
+  }),
+  newsSummary: (stockId: number) => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.NEWS_SUMMARY(stockId),
+    queryFn: (apiClient: AxiosInstance) =>
+      getAiNewsSummary(apiClient, stockId),
+  }),
+  events: (stockId: number, limit = 1) => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.EVENTS(stockId, limit),
+    queryFn: (apiClient: AxiosInstance) =>
+      getTechnicalEvents(apiClient, stockId, limit),
   }),
 };

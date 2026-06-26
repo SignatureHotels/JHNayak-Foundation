@@ -7,7 +7,14 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { sql } from 'drizzle-orm';
 import { firstValueFrom } from 'rxjs';
-import { TechnicalIndicatorAnalysis, TechnicalSentimentDaily, EnhancedCompositeSignal } from '@ef-workspace/shared-utility';
+import {
+  TechnicalIndicatorAnalysis,
+  TechnicalSentimentDaily,
+  EnhancedCompositeSignal,
+  TechnicalAiOutlook,
+  TechnicalAiNewsSummary,
+  TechnicalAiEvent,
+} from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
 
@@ -106,8 +113,8 @@ export class TechnicalIndicatorService {
     }>`
       SELECT MAX(price_local_curr) AS high_price
       FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
-      )}
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_PRICE_DATA_HISTORY
+    )}
       WHERE stock_id = ${normalizedStockId}
         AND captured_at >= NOW() - INTERVAL '24 hours'
         AND price_local_curr IS NOT NULL
@@ -150,8 +157,8 @@ export class TechnicalIndicatorService {
     const result = await this.queryEngine.executeSql<TechnicalSentimentDaily>`
       SELECT *
       FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_SENTIMENT_DAILY
-      )}
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_SENTIMENT_DAILY
+    )}
       WHERE stock_id = ${normalizedStockId}
       ORDER BY evidence_date DESC
       LIMIT ${days}
@@ -170,14 +177,14 @@ export class TechnicalIndicatorService {
     const result = await this.queryEngine.executeSql<TechnicalIndicatorAnalysis>`
       SELECT *
       FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_ANALYSIS
-      )}
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_ANALYSIS
+    )}
       WHERE stock_id = ${normalizedStockId}
         AND analysis_date = (
           SELECT MAX(analysis_date)
           FROM ${sql.raw(
-            VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_ANALYSIS
-          )}
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_ANALYSIS
+    )}
           WHERE stock_id = ${normalizedStockId}
         )
       ORDER BY sort_order ASC
@@ -214,6 +221,87 @@ export class TechnicalIndicatorService {
             AND UPPER(timeframe) = ${normalizedTimeframe}
         )
       ORDER BY confidence_score DESC NULLS LAST
+      LIMIT ${normalizedLimit}
+    `;
+
+    return result.rows;
+  }
+
+  async getAiTechnicalOutlook(
+    stockId: number,
+    timeframe = '1D'
+  ): Promise<TechnicalAiOutlook | null> {
+    const normalizedStockId = Number(stockId);
+    const normalizedTimeframe = timeframe.trim().toUpperCase() || '1D';
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_AI_OUTLOOK;
+
+    const result = await this.queryEngine.executeSql<TechnicalAiOutlook>`
+      SELECT *
+      FROM ${sql.raw(viewName)}
+      WHERE stock_id = ${normalizedStockId}
+        AND UPPER(timeframe) = ${normalizedTimeframe}
+        AND outlook_date = (
+          SELECT MAX(outlook_date)
+          FROM ${sql.raw(viewName)}
+          WHERE stock_id = ${normalizedStockId}
+            AND UPPER(timeframe) = ${normalizedTimeframe}
+        )
+      LIMIT 1
+    `;
+
+    return result.rows[0] ?? null;
+  }
+
+  async getAiNewsSummary(stockId: number): Promise<TechnicalAiNewsSummary | null> {
+    const normalizedStockId = Number(stockId);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_AI_NEWS_SUMMARY;
+
+    const result = await this.queryEngine.executeSql<TechnicalAiNewsSummary>`
+      SELECT *
+      FROM ${sql.raw(viewName)}
+      WHERE stock_id = ${normalizedStockId}
+        AND news_date = (
+          SELECT MAX(news_date)
+          FROM ${sql.raw(viewName)}
+          WHERE stock_id = ${normalizedStockId}
+        )
+      LIMIT 1
+    `;
+
+    return result.rows[0] ?? null;
+  }
+
+  async getTechnicalEvents(
+    stockId: number,
+    limit = 1
+  ): Promise<TechnicalAiEvent[]> {
+    const normalizedStockId = Number(stockId);
+    const normalizedLimit = Math.min(Math.max(Number(limit) || 1, 1), 50);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_AI_EVENTS;
+
+    const result = await this.queryEngine.executeSql<TechnicalAiEvent>`
+      SELECT *
+      FROM ${sql.raw(viewName)}
+      WHERE stock_id = ${normalizedStockId}
+      ORDER BY published_at DESC NULLS LAST, importance_score DESC NULLS LAST
       LIMIT ${normalizedLimit}
     `;
 

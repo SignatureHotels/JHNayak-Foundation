@@ -1,6 +1,9 @@
 import { AxiosInstance } from 'axios';
 import {
   EnhancedCompositeSignal,
+  TechnicalAiNewsSummary,
+  TechnicalAiOutlook,
+  TechnicalAiEvent,
   TechnicalIndicatorAnalysis,
   TechnicalSentimentDaily,
 } from '@ef-workspace/shared-utility';
@@ -37,6 +40,41 @@ export const getEnhancedCompositeSignals = async (
   const response = await apiClient.get<EnhancedCompositeSignal[]>(
     '/technical-indicator/enhanced-composite-signals',
     { params: { stockId, timeframe, limit } }
+  );
+  return response.data;
+};
+
+export const getAiTechnicalOutlook = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  timeframe = '1D'
+): Promise<TechnicalAiOutlook | null> => {
+  const response = await apiClient.get<TechnicalAiOutlook | null>(
+    '/technical-indicator/ai-technical-outlook',
+    { params: { stockId, timeframe } }
+  );
+  return response.data;
+};
+
+export const getAiNewsSummary = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<TechnicalAiNewsSummary | null> => {
+  const response = await apiClient.get<TechnicalAiNewsSummary | null>(
+    '/technical-indicator/news-summary',
+    { params: { stockId } }
+  );
+  return response.data;
+};
+
+export const getTechnicalEvents = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  limit = 1
+): Promise<TechnicalAiEvent[]> => {
+  const response = await apiClient.get<TechnicalAiEvent[]>(
+    '/technical-indicator/events',
+    { params: { stockId, limit } }
   );
   return response.data;
 };

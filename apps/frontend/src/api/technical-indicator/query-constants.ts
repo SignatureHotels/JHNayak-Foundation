@@ -15,10 +15,27 @@ export const TECHNICAL_INDICATOR_QUERY_KEYS = {
     timeframe?: string,
     limit?: number
   ) => [
+      'technical-indicator',
+      'enhanced-composite-signals',
+      stockId,
+      timeframe ?? '1D',
+      limit ?? 10,
+    ],
+  AI_TECHNICAL_OUTLOOK: (stockId: number, timeframe?: string) => [
     'technical-indicator',
-    'enhanced-composite-signals',
+    'ai-technical-outlook',
     stockId,
     timeframe ?? '1D',
-    limit ?? 10,
+  ],
+  NEWS_SUMMARY: (stockId: number) => [
+    'technical-indicator',
+    'news-summary',
+    stockId,
+  ],
+  EVENTS: (stockId: number, limit?: number) => [
+    'technical-indicator',
+    'events',
+    stockId,
+    limit ?? 1,
   ],
 };
