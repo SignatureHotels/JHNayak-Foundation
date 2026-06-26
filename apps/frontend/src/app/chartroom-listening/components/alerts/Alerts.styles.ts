@@ -188,7 +188,7 @@ export const useAlertsCardStyles = () => {
     alertItem: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignStart,
-      padding: theme.spacing(1.5, 2),
+      padding: theme.spacing(1.5, 1.5),
       borderLeft: '4px solid transparent', // Default transparent border
       transition: 'all 0.2s ease',
     },
