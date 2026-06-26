@@ -12,12 +12,7 @@ import { startOfDay, endOfDay } from 'date-fns';
 import { getTimeRange } from '../../app/chartroom-listening/utils/dateFilters';
 import { mapNewsFeedItemToChatroomAlert } from '../../app/chartroom-listening/utils/causality-alert-mapper';
 
-export type AlertsCompactViewType = 'news-events' | 'alerts';
 export type AlertsViewType = 'all' | 'news' | 'events' | 'alerts';
-
-export const compactViewToFeedView = (
-  view: AlertsCompactViewType
-): AlertsViewType => (view === 'alerts' ? 'alerts' : 'all');
 
 export const useChatroomStocksAlerts = (
   stockId: number,

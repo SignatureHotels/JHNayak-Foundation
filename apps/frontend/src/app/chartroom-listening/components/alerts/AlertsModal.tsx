@@ -21,7 +21,6 @@ import { SectionHeader } from '../../../../components/section-header';
 import { themeColors } from '../../../../theme/palette';
 import {
   useChatroomStocksAlerts,
-  AlertsCompactViewType,
   AlertsViewType,
 } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
 import { getTimeRange } from '../../utils/dateFilters';
@@ -33,13 +32,11 @@ interface AlertsModalProps {
   onClose: () => void;
   stockId: number;
   timeFilter: string;
-  selectedView: AlertsCompactViewType;
   customDateRange?: { start: Date | null; end: Date | null };
   onInfluencerClick?: (name: string) => void;
 }
 
 type NewsFeedTab = 'all' | 'news' | 'events';
-type ModalFeedMode = 'alerts' | 'news';
 
 const dateInputValue = (value?: Date | null) => {
   if (!value) return '';
@@ -85,8 +82,6 @@ const matchesSearch = (alert: ChatroomStocksAlerts & { url?: string }, search: s
 
 const emptyLabelForView = (view: AlertsViewType) => {
   switch (view) {
-    case 'alerts':
-      return 'alerts';
     case 'news':
       return 'news';
     case 'events':
@@ -97,19 +92,11 @@ const emptyLabelForView = (view: AlertsViewType) => {
   }
 };
 
-const initialModalState = (compactView: AlertsCompactViewType) => {
-  if (compactView === 'alerts') {
-    return { feedMode: 'alerts' as ModalFeedMode, newsTab: 'all' as NewsFeedTab };
-  }
-  return { feedMode: 'news' as ModalFeedMode, newsTab: 'all' as NewsFeedTab };
-};
-
 const AlertsModal = ({
   open,
   onClose,
   stockId,
   timeFilter,
-  selectedView,
   customDateRange,
   onInfluencerClick,
 }: AlertsModalProps) => {
@@ -119,24 +106,20 @@ const AlertsModal = ({
     () => getInitialDateRange(timeFilter, customDateRange),
     [timeFilter, customDateRange]
   );
-  const [feedMode, setFeedMode] = useState<ModalFeedMode>('news');
   const [newsTab, setNewsTab] = useState<NewsFeedTab>('all');
   const [fromDate, setFromDate] = useState(dateInputValue(initialDateRange.start));
   const [toDate, setToDate] = useState(dateInputValue(initialDateRange.end));
   const [search, setSearch] = useState('');
 
-  const apiView: AlertsViewType =
-    feedMode === 'alerts' ? 'alerts' : newsTab;
+  const apiView: AlertsViewType = newsTab;
 
   useEffect(() => {
     if (!open) return;
-    const initial = initialModalState(selectedView);
-    setFeedMode(initial.feedMode);
-    setNewsTab(initial.newsTab);
+    setNewsTab('all');
     setFromDate(dateInputValue(initialDateRange.start));
     setToDate(dateInputValue(initialDateRange.end));
     setSearch('');
-  }, [open, selectedView, initialDateRange]);
+  }, [open, initialDateRange]);
 
   const modalDateRange = useMemo(() => {
     const start = parseInputDate(fromDate, 'start');
@@ -230,7 +213,7 @@ const AlertsModal = ({
           }}
         >
           <SectionHeader
-            title="Alerts, News & Events"
+            title="News & Events"
             innerHeader
             rightComponent={
               <IconButton onClick={onClose} sx={{ color: themeColors.white }}>
@@ -241,23 +224,10 @@ const AlertsModal = ({
 
           <Box sx={styles.modalHeaderRow}>
             <ToggleButtonGroup
-              value={feedMode === 'alerts' ? 'alerts' : null}
-              exclusive
-              onChange={(_event, value: 'alerts' | null) => {
-                if (value) setFeedMode('alerts');
-              }}
-              sx={styles.modalAlertsTabGroup}
-            >
-              <ToggleButton value="alerts" sx={styles.tabButton}>
-                Alerts
-              </ToggleButton>
-            </ToggleButtonGroup>
-            <ToggleButtonGroup
-              value={feedMode === 'news' ? newsTab : null}
+              value={newsTab}
               exclusive
               onChange={(_event, value: NewsFeedTab | null) => {
                 if (!value) return;
-                setFeedMode('news');
                 setNewsTab(value);
               }}
               sx={styles.tabGroup}
@@ -310,7 +280,7 @@ const AlertsModal = ({
             <TextField
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search alerts, news, events"
+              placeholder="Search news, events"
               size="small"
               sx={styles.modalTextField}
               InputProps={{
