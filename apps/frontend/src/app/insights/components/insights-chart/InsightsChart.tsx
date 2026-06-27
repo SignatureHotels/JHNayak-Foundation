@@ -39,6 +39,10 @@ import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
 } from '../../utils/price-formatting';
+import {
+  insightsTimeframeLookbackDays,
+  shouldFetchDbPriceHistory,
+} from '../../../../utils/priceHistoryRetention';
 
 interface InsightsChartProps {
   stockId: number;
@@ -105,15 +109,47 @@ const InsightsChart = ({
   const isToday = timeframe === 'today';
   const isHistorical = timeframe !== 'today';
 
+  const mainSymbolList = useMemo(() => {
+    return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
+  }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
+
+  const overlaySymbols = useMemo(() => {
+    if (!metadata) return [];
+    return [
+      metadata.peer_ticker,
+      metadata.benchmark_ticker,
+      metadata.forex_pairs?.[0],
+    ].filter((s): s is string => !!s);
+  }, [metadata]);
+
   /* ===================== REALTIME ===================== */
   const {
-    data: realtimeBySymbol,
-    isLoading: realtimeLoading,
-    isError: realtimeError,
+    data: mainRealtimeBySymbol = {},
+    isLoading: mainRealtimeLoading,
+    isError: mainRealtimeError,
   } = useRealtimePrices(
-    symbols,
-    !!ticker && symbols.length > 0
+    mainSymbolList,
+    !!ticker && mainSymbolList.length > 0
   );
+
+  const {
+    data: overlayRealtimeBySymbol = {},
+    isLoading: overlayRealtimeLoading,
+    isError: overlayRealtimeError,
+  } = useRealtimePrices(
+    overlaySymbols,
+    overlaySymbols.length > 0
+  );
+
+  const realtimeBySymbol = useMemo(() => {
+    return {
+      ...mainRealtimeBySymbol,
+      ...overlayRealtimeBySymbol,
+    };
+  }, [mainRealtimeBySymbol, overlayRealtimeBySymbol]);
+
+  const realtimeLoading = mainRealtimeLoading;
+  const realtimeError = mainRealtimeError;
 
   const hasTodayRealtimeRows = useMemo(
     () =>
@@ -188,24 +224,47 @@ const InsightsChart = ({
 
   const startDateIso = useMemo(() => startDate?.toISOString(), [startDate]);
 
-  // Historical data fetch logic
-
+  // Historical data fetch logic - split to load main stock immediately without waiting for metadata
   const {
-    data: historicalData = {},
-    isLoading: historicalLoading,
-    isError: historicalError,
+    data: mainHistoricalData = {},
+    isLoading: mainHistoricalLoading,
+    isError: mainHistoricalError,
   } = useHistoricalPriceEod(
-    symbols,
+    mainSymbolList,
     daysToFetch,
-    symbols.length > 0
+    mainSymbolList.length > 0
   );
 
-  // Use StocksPriceDataHistory for the MAIN stock to ensure consistency with other charts
+  const {
+    data: overlayHistoricalData = {},
+    isLoading: overlayHistoricalLoading,
+    isError: overlayHistoricalError,
+  } = useHistoricalPriceEod(
+    overlaySymbols,
+    daysToFetch,
+    overlaySymbols.length > 0
+  );
+
+  const historicalData = useMemo(() => {
+    return {
+      ...mainHistoricalData,
+      ...overlayHistoricalData,
+    };
+  }, [mainHistoricalData, overlayHistoricalData]);
+
+  const historicalLoading = mainHistoricalLoading;
+  const historicalError = mainHistoricalError;
+
+  const fetchDbPriceHistory = shouldFetchDbPriceHistory(
+    insightsTimeframeLookbackDays(timeframe)
+  );
+
+  // DB history only retained ~90 days; longer ranges use FMP EOD only.
   const { data: priceHistory = [], isLoading: priceHistoryLoading } =
     useStocksPriceDataHistory(
       stockId,
       { startDate: startDateIso },
-      !!stockId
+      !!stockId && fetchDbPriceHistory
     );
 
   // Fetch RSI Data

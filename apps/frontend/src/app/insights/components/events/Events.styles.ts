@@ -92,6 +92,51 @@ export const useEventsStyles = () => {
         filter: 'invert(1)',
       },
     },
+    modalHeaderRow: {
+      ...commonStyles.flexRowGap(2),
+      justifyContent: 'flex-end',
+      ...commonStyles.flexAlignCenter,
+      flexWrap: 'wrap' as const,
+      flexShrink: 0,
+    },
+    tabGroup: {
+      height: theme.spacing(5),
+      backgroundColor: themeColors.grey1,
+      border: `1px solid ${alpha(themeColors.white, 0.16)}`,
+      ...commonStyles.borderRadius(1),
+      overflow: 'hidden',
+      '& .MuiToggleButtonGroup-grouped': {
+        border: 0,
+        margin: 0,
+        '&:not(:first-of-type)': {
+          borderLeft: `1px solid ${alpha(themeColors.white, 0.08)}`,
+        },
+      },
+    },
+    tabButton: {
+      minWidth: theme.spacing(12),
+      height: theme.spacing(5),
+      color: themeColors.textSecondary,
+      textTransform: 'none' as const,
+      fontWeight: 700,
+      letterSpacing: 0,
+      ...commonStyles.paddingX(2),
+      '&:hover': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.08),
+        color: themeColors.white,
+      },
+      '&.Mui-selected': {
+        backgroundColor: alpha(themeColors.lightBlue, 0.22),
+        color: themeColors.lightBlue,
+        '&:hover': {
+          backgroundColor: alpha(themeColors.lightBlue, 0.24),
+        },
+      },
+      [theme.breakpoints.down('sm')]: {
+        flex: 1,
+        minWidth: 0,
+      },
+    },
   };
 };
 
@@ -117,8 +162,21 @@ export const useEventCardStyles = () => {
       color: themeColors.white,
       // fontSize, fontWeight, and fontFamily handled by Typography variant="body2"
       lineHeight: 1.5,
+      ...commonStyles.mb(1),
+    },
+    description: {
+      color: themeColors.textSecondary,
+      lineHeight: 1.4,
+      overflowWrap: 'anywhere' as const,
       ...commonStyles.mb(2),
-
+    },
+    descriptionLink: {
+      color: themeColors.lightBlue,
+      textDecoration: 'underline',
+      textUnderlineOffset: theme.spacing(0.25),
+      '&:hover': {
+        color: alpha(themeColors.lightBlue, 0.82),
+      },
     },
     dateTime: {
       color: alpha(themeColors.white, 0.7),

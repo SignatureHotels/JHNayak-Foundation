@@ -30,6 +30,10 @@ import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
 } from '../../utils/price-formatting';
+import {
+  insightsTimeframeLookbackDays,
+  shouldFetchDbPriceHistory,
+} from '../../../../utils/priceHistoryRetention';
 
 interface CasualityChartProps {
   stockId: number;
@@ -85,15 +89,15 @@ const CasualityChart = ({
   }, [metadata, fallbackStockTicker]);
 
   // Realtime: use FMP listing symbol from metadata (.L for UK), not URL canonical (.GB)
-  const symbols = useMemo(
-    () => (effectiveMeta?.stock_ticker ? [effectiveMeta.stock_ticker] : []),
-    [effectiveMeta?.stock_ticker]
-  );
+  const mainSymbolList = useMemo(() => {
+    return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
+  }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
+
   const {
     data: realtimeBySymbol,
     isLoading: realtimeLoading,
     isError: realtimeError,
-  } = useRealtimePrices(symbols, !!ticker && symbols.length > 0);
+  } = useRealtimePrices(mainSymbolList, !!ticker && mainSymbolList.length > 0);
 
   const eodDaysToFetch = useMemo((): number | undefined => {
     if (isToday) return 14;
@@ -114,16 +118,22 @@ const CasualityChart = ({
     isLoading: eodLoading,
     isError: eodError,
   } = useHistoricalPriceEod(
-    symbols,
+    mainSymbolList,
     eodDaysToFetch,
-    !!ticker && symbols.length > 0
+    !!ticker && mainSymbolList.length > 0
+  );
+
+  const fetchDbPriceHistory = shouldFetchDbPriceHistory(
+    insightsTimeframeLookbackDays(
+      globalTimeframe === 'today' ? 'today' : globalTimeframe
+    )
   );
 
   const { data: dbPriceHistory = [], isLoading: dbPriceLoading } =
     useStocksPriceDataHistory(
       stockId,
       { startDate: startDateIso },
-      !!stockId
+      !!stockId && fetchDbPriceHistory
     );
 
   const {
@@ -229,7 +239,7 @@ const CasualityChart = ({
 
         const todayEod = effectiveMeta.stock_ticker
           ? (historicalEod[effectiveMeta.stock_ticker] ?? []).find(
-            (row) => row.date === latestRealtimeDateKey && row.close != null
+            (row) => row && row.date === latestRealtimeDateKey && row.close != null
           )
           : undefined;
 
@@ -285,12 +295,22 @@ const CasualityChart = ({
       effectiveMeta?.stock_ticker
         ? (historicalEod[effectiveMeta.stock_ticker] ?? [])
           .map((row) => {
+            if (!row || typeof row.date !== 'string') return null;
             const day = startOfDay(parseISO(row.date));
+            if (Number.isNaN(day.getTime())) return null;
+            const price =
+              typeof row.close === 'number'
+                ? row.close
+                : typeof row.close === 'string'
+                  ? parseFloat(row.close)
+                  : null;
+            if (price == null || !Number.isFinite(price)) return null;
             return {
               time: day,
-              price: row.close,
+              price: price,
             };
           })
+          .filter((p): p is { time: Date; price: number } => !!p)
         : [];
 
     const historicalPoints = (historicalPointsFromDb.length > 0
@@ -467,8 +487,8 @@ const CasualityChart = ({
           const isAM = (dataPoint as any)?.isAfterMarket;
 
           let html = `<div style="font-weight:bold;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.2);padding-bottom:3px;">${dateStr}${isAM
-              ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
-              : ''
+            ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
+            : ''
             }</div>`;
 
           params.forEach((p) => {

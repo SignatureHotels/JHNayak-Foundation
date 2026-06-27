@@ -40,6 +40,10 @@ import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
 } from '../../utils/price-formatting';
+import {
+  insightsTimeframeLookbackDays,
+  shouldFetchDbPriceHistory,
+} from '../../../../utils/priceHistoryRetention';
 
 interface VolatilityOverviewChartProps {
   stockId: number;
@@ -124,12 +128,12 @@ const VolatilityOverviewChart = ({
   );
 
   // Realtime Prices (fetch always to append latest point to historical)
-  const symbols = useMemo(
-    () => (effectiveMeta?.stock_ticker ? [effectiveMeta.stock_ticker] : []),
-    [effectiveMeta?.stock_ticker]
-  );
+  const mainSymbolList = useMemo(() => {
+    return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
+  }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
+
   const { data: realtimeBySymbol, isLoading: realtimeLoading } =
-    useRealtimePrices(symbols, !!ticker && symbols.length > 0);
+    useRealtimePrices(mainSymbolList, !!ticker && mainSymbolList.length > 0);
 
   const {
     displayPrice: resolvedDisplayPrice,
@@ -215,9 +219,9 @@ const VolatilityOverviewChart = ({
     isLoading: isLoadingEod,
     isError: isErrorEod,
   } = useHistoricalPriceEod(
-    symbols,
+    mainSymbolList,
     eodDaysToFetch,
-    symbols.length > 0
+    mainSymbolList.length > 0
   );
 
   const historyStartDateIso = useMemo(
@@ -225,11 +229,15 @@ const VolatilityOverviewChart = ({
     [historyStartDate]
   );
 
+  const fetchDbPriceHistory = shouldFetchDbPriceHistory(
+    isToday ? 1 : insightsTimeframeLookbackDays(globalTimeframe)
+  );
+
   const { data: dbPriceHistory = [], isLoading: isLoadingDbPrice } =
     useStocksPriceDataHistory(
       stockId,
       { startDate: historyStartDateIso },
-      !!stockId
+      !!stockId && fetchDbPriceHistory
     );
 
   const priceHistory = useMemo(

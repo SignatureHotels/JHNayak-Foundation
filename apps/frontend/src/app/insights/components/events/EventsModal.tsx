@@ -7,6 +7,8 @@ import {
   IconButton,
   InputAdornment,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
   alpha,
 } from '@mui/material';
@@ -16,9 +18,14 @@ import { format, isAfter, isBefore } from 'date-fns';
 import { CardLayout } from '../../../../components/card-layout';
 import { SectionHeader } from '../../../../components/section-header';
 import { themeColors } from '../../../../theme/palette';
-import { parseCalendarDateFromTimestampText } from '../../../../utils';
-import { useStockCausalityNewsFeed } from '../../../../api-hooks/insights/useStockCausalityNewsFeed';
-import { useStocksEvents } from '../../../../api-hooks/insights/useStocksEvents';
+import {
+  mapNewsFeedItemToEventData,
+  newsFeedDisplayTimestamp,
+  newsTabToFeedKind,
+  sortTimeFromNewsFeedItem,
+} from '../../../../utils/news-feed';
+import { useNewsFeed } from '../../../../api-hooks/news/useNewsFeed';
+import { NewsTab } from '../../../news/utils/types';
 import { EventData } from '../../utils/types';
 import EventCard from './EventCard';
 import { useEventsStyles } from './Events.styles';
@@ -49,27 +56,14 @@ const toEndIso = (value: string) => {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };
 
-const newsTimestampForDisplay = (published: unknown, fetched: unknown) => {
-  const pub = typeof published === 'string' ? published.trim() : '';
-  const fet = typeof fetched === 'string' ? fetched.trim() : '';
-  return pub || fet || '';
-};
-
-const sortTimeFromRawTimestamp = (raw: string) => {
-  if (!raw) return 0;
-  const cal = parseCalendarDateFromTimestampText(raw);
-  if (cal) return cal.getTime();
-  const t = new Date(raw).getTime();
-  return Number.isNaN(t) ? 0 : t;
-};
-
 const isWithinDateRange = (
   rawDate: string,
   startDate?: string,
   endDate?: string
 ) => {
-  const time = sortTimeFromRawTimestamp(rawDate);
-  if (!time) return false;
+  if (!rawDate) return false;
+  const time = new Date(rawDate).getTime();
+  if (Number.isNaN(time)) return false;
   const date = new Date(time);
   const start = startDate ? new Date(startDate) : null;
   const end = endDate ? new Date(endDate) : null;
@@ -99,98 +93,50 @@ const EventsModal = ({
   const [fromDate, setFromDate] = useState(dateInputValue(initialStartDate));
   const [toDate, setToDate] = useState(dateInputValue(initialEndDate));
   const [search, setSearch] = useState('');
+  const [activeTab, setActiveTab] = useState<NewsTab>('all');
 
   useEffect(() => {
     if (!open) return;
     setFromDate(dateInputValue(initialStartDate));
     setToDate(dateInputValue(initialEndDate));
+    setActiveTab('all');
   }, [open, initialStartDate, initialEndDate]);
 
   const startDate = useMemo(() => toStartIso(fromDate), [fromDate]);
   const endDate = useMemo(() => toEndIso(toDate), [toDate]);
+  const feedKind = newsTabToFeedKind(activeTab);
 
   const {
-    data: causalityNews = [],
+    data: feedItems = [],
     isLoading,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useStockCausalityNewsFeed(stockId, 100, open, {
-    tab: 'direct',
+  } = useNewsFeed(100, open, {
+    scope: 'stock',
+    stockId,
+    kind: feedKind,
     startDate,
     endDate,
+    search: search.trim() || undefined,
   });
 
-  const { data: stockEvents = [], isLoading: isEventsLoading } =
-    useStocksEvents(stockId, open);
-
   const modalEvents = useMemo<EventData[]>(() => {
-    const seenNewsKeys = new Set<string>();
-    const mappedNews = causalityNews
+    const seen = new Set<string>();
+    return feedItems
       .filter((item) => {
-        const url =
-          typeof item.canonical_url === 'string' ? item.canonical_url.trim() : '';
-        const key = url || `news_item_id:${String(item.news_item_id)}`;
-        if (!key || seenNewsKeys.has(key)) return false;
-        seenNewsKeys.add(key);
-        return true;
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return isWithinDateRange(
+          newsFeedDisplayTimestamp(item),
+          startDate,
+          endDate
+        );
       })
-      .map((item) => {
-        const at = newsTimestampForDisplay(item.published_at, item.fetched_at);
-        const cal = parseCalendarDateFromTimestampText(at);
-        const dt =
-          cal ??
-          (at
-            ? (() => {
-                const parsed = new Date(at);
-                return Number.isNaN(parsed.getTime()) ? null : parsed;
-              })()
-            : null);
-        return {
-          id: `news-${item.canonical_url || String(item.news_item_id)}`,
-          source:
-            (typeof item.source_name === 'string' && item.source_name.trim()) ||
-            (typeof item.source_domain === 'string' && item.source_domain.trim()) ||
-            'News',
-          headline: (typeof item.headline === 'string' && item.headline) || '',
-          date: at,
-          time:
-            dt && !Number.isNaN(dt.getTime())
-              ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-              : '',
-          url: item.canonical_url,
-        };
-      });
-
-    const seenEventIds = new Set<number>();
-    const mappedEvents = stockEvents
-      .filter((event) => {
-        if (!event.event_id || seenEventIds.has(event.event_id)) return false;
-        seenEventIds.add(event.event_id);
-        return true;
-      })
-      .map((event) => {
-        const dt = event.event_time ? new Date(event.event_time) : null;
-        return {
-          id: `event-${String(event.event_id)}`,
-          source: event.event_source || 'Event',
-          headline: event.event_description || '',
-          date:
-            dt && !Number.isNaN(dt.getTime())
-              ? dt.toISOString()
-              : event.event_time || '',
-          time:
-            dt && !Number.isNaN(dt.getTime())
-              ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-              : '',
-        };
-      });
-
-    return [...mappedNews, ...mappedEvents]
-      .filter((item) => isWithinDateRange(item.date, startDate, endDate))
-      .filter((item) => matchesSearch(item, search))
-      .sort((a, b) => sortTimeFromRawTimestamp(b.date) - sortTimeFromRawTimestamp(a.date));
-  }, [causalityNews, stockEvents, startDate, endDate, search]);
+      .sort((a, b) => sortTimeFromNewsFeedItem(b) - sortTimeFromNewsFeedItem(a))
+      .map(mapNewsFeedItemToEventData)
+      .filter((item) => matchesSearch(item, search));
+  }, [feedItems, startDate, endDate, search]);
 
   const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.currentTarget;
@@ -205,7 +151,12 @@ const EventsModal = ({
     setSearch('');
   };
 
-  const isInitialLoading = isLoading || isEventsLoading;
+  const emptyLabel =
+    activeTab === 'all'
+      ? 'events or news'
+      : activeTab === 'news'
+        ? 'news'
+        : 'events';
 
   return (
     <Dialog
@@ -256,6 +207,27 @@ const EventsModal = ({
               </IconButton>
             }
           />
+
+          <Box sx={styles.modalHeaderRow}>
+            <ToggleButtonGroup
+              value={activeTab}
+              exclusive
+              onChange={(_event, value: NewsTab | null) => {
+                if (value) setActiveTab(value);
+              }}
+              sx={styles.tabGroup}
+            >
+              <ToggleButton value="all" sx={styles.tabButton}>
+                All
+              </ToggleButton>
+              <ToggleButton value="news" sx={styles.tabButton}>
+                News
+              </ToggleButton>
+              <ToggleButton value="events" sx={styles.tabButton}>
+                Events
+              </ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
 
           <Box
             sx={{
@@ -337,11 +309,11 @@ const EventsModal = ({
               gap: 2,
             }}
           >
-            {isInitialLoading && <Box sx={styles.statusText}>Loading...</Box>}
-            {!isInitialLoading && modalEvents.length === 0 && (
-              <Box sx={styles.statusText}>No events or news available</Box>
+            {isLoading && <Box sx={styles.statusText}>Loading...</Box>}
+            {!isLoading && modalEvents.length === 0 && (
+              <Box sx={styles.statusText}>No {emptyLabel} available</Box>
             )}
-            {!isInitialLoading &&
+            {!isLoading &&
               modalEvents.map((event) => <EventCard key={event.id} event={event} />)}
             {isFetchingNextPage && (
               <Typography sx={{ color: alpha(themeColors.white, 0.65), py: 2 }}>

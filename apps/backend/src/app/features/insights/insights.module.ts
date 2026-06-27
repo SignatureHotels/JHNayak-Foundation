@@ -10,4 +10,3 @@ import { QueryEngine } from '../../common/query-engine';
   controllers: [InsightsController],
 })
 export class InsightsModule { }
-

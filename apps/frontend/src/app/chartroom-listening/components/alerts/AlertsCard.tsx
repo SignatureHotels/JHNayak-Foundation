@@ -1,25 +1,61 @@
-import { useMemo } from 'react';
+import React, { Fragment, useMemo } from 'react';
 import { Box, Typography, Tooltip } from '@mui/material';
 import { formatShortDate } from '../../../../utils';
 import Icon from '@mdi/react';
-import { mdiNewspaperVariantOutline, mdiBullhornOutline } from '@mdi/js';
+import { mdiNewspaperVariantOutline, mdiBullhornOutline, mdiCalendarOutline } from '@mdi/js';
 import { COMPONENT_ICONS } from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { ChatroomStocksAlerts } from '@ef-workspace/shared-utility';
 import { useAlertsCardStyles } from './Alerts.styles';
 
 interface AlertsCardProps {
-  alert: ChatroomStocksAlerts & { url?: string };
+  alert: ChatroomStocksAlerts & { url?: string; summary_short?: string };
   onInfluencerClick?: (name: string) => void;
   isSelected?: boolean;
   onClick?: () => void;
 }
 
+const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
+const trailingUrlPunctuationRegex = /[),.;:\]}]+$/;
+
+const renderTextWithLinks = (
+  text: string,
+  linkStyles: ReturnType<typeof useAlertsCardStyles>['descriptionLink']
+) =>
+  text.split(urlRegex).map((part, index) => {
+    urlRegex.lastIndex = 0;
+    if (!urlRegex.test(part)) {
+      return <Fragment key={`${part}-${index}`}>{part}</Fragment>;
+    }
+
+    urlRegex.lastIndex = 0;
+    const trailingPunctuation = part.match(trailingUrlPunctuationRegex)?.[0] || '';
+    const url = trailingPunctuation
+      ? part.slice(0, -trailingPunctuation.length)
+      : part;
+
+    return (
+      <Fragment key={`${url}-${index}`}>
+        <Box
+          component="a"
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          sx={linkStyles}
+        >
+          {url}
+        </Box>
+        {trailingPunctuation}
+      </Fragment>
+    );
+  });
+
 // Determine icon type based on alert_type or severity
 const getIconType = (
   alertType?: string,
   severity?: string
-): 'exclamation' | 'trending' | 'news' | 'announcement' => {
+): 'exclamation' | 'trending' | 'news' | 'announcement' | 'event' => {
   const type = (alertType || '').toUpperCase();
   const sev = (severity || '').toLowerCase();
 
@@ -39,6 +75,10 @@ const getIconType = (
     return 'news';
   }
 
+  if (type === 'EVENT') {
+    return 'event';
+  }
+
   if (type === 'COMPANY_ANNOUNCEMENT') {
     return 'announcement';
   }
@@ -54,9 +94,10 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
     return getIconType(alert.alert_type, alert.severity);
   }, [alert.alert_type, alert.severity]);
 
-  const getIconPath = (type: 'exclamation' | 'trending' | 'news' | 'announcement') => {
+  const getIconPath = (type: 'exclamation' | 'trending' | 'news' | 'announcement' | 'event') => {
     if (type === 'exclamation') return COMPONENT_ICONS.ALERT;
     if (type === 'news') return mdiNewspaperVariantOutline;
+    if (type === 'event') return mdiCalendarOutline;
     if (type === 'announcement') return mdiBullhornOutline;
     return COMPONENT_ICONS.TRENDING_UP;
   };
@@ -135,7 +176,7 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
         />
       </Box>
       <Box sx={styles.alertContent}>
-        {alert.alert_type !== 'NEWS' && (
+        {alert.alert_type !== 'NEWS' && alert.alert_type !== 'EVENT' && (
           <Typography
             variant="caption"
             sx={{
@@ -149,6 +190,11 @@ const AlertsCard = ({ alert, onInfluencerClick, isSelected, onClick }: AlertsCar
         <Typography variant="body2" sx={styles.alertMessage}>
           {alertMessage}
         </Typography>
+        {alert.summary_short && (
+          <Typography variant="body2" sx={styles.description}>
+            {renderTextWithLinks(alert.summary_short, styles.descriptionLink)}
+          </Typography>
+        )}
         {(alert.source || alert.alert_date) && (
           <Box sx={styles.alertFooter}>
             {alert.source && (

@@ -1,7 +1,6 @@
 import { AxiosInstance } from 'axios';
 import {
   PortfolioSectorWiseStocksAllocation,
-  PortfolioStocksMarketNewsPaginated,
   PortfolioStocksMarketAlertsPaginated,
   PortfolioStocksUpcomingEarnings,
   PortfolioBenchmarkDrawdownValueTrend,
@@ -92,30 +91,6 @@ export const getActiveMarkets = async (
 ): Promise<string[]> => {
   const response = await apiClient.get<string[]>(
     `/portfolio/active-markets/${userId}`
-  );
-  return response.data;
-};
-
-export const getPortfolioNews = async (
-  apiClient: AxiosInstance,
-  portfolioId: number,
-  limit?: number,
-  offset?: number,
-  sectors?: string[],
-  sentiments?: string[],
-  sourceTypes?: string[]
-): Promise<PortfolioStocksMarketNewsPaginated> => {
-  const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
-    `/portfolio/news/${portfolioId}`,
-    {
-      params: {
-        limit,
-        offset,
-        sector_filters: sectors?.join(','),
-        sentiment_filters: sentiments?.join(','),
-        source_type_filters: sourceTypes?.join(','),
-      },
-    }
   );
   return response.data;
 };
@@ -242,16 +217,6 @@ export const getPortfolioHoldingsIdentifiers = async (
   return response.data;
 };
 
-export const getPortfolioSoftDeletedHoldingsIdentifiers = async (
-  apiClient: AxiosInstance,
-  portfolioId: number
-): Promise<{ ticker: string; canonical_ticker: string | null }[]> => {
-  const response = await apiClient.get<
-    { ticker: string; canonical_ticker: string | null }[]
-  >(`/portfolio/deleted-holdings-identifiers/${portfolioId}`);
-  return response.data;
-};
-
 export const getPortfolioStocksDetails = async (
   apiClient: AxiosInstance,
   portfolioId: number,
@@ -350,25 +315,34 @@ export const getUserPortfolioStocksDetails = async (
   return response.data;
 };
 
-export const getUserNews = async (
+export const getUserDefaultPortfolioStocksDetails = async (
   apiClient: AxiosInstance,
   country?: string,
+  userId?: number,
   limit?: number,
   offset?: number,
+  action?: string,
+  /** Pass `true` to merge latest `stocks_sentiment_analysis` (extra round-trip). Default: omit / false. */
+  includeSentimentReasons = false,
+  sortBy?: string,
+  sortOrder?: 'asc' | 'desc',
   sectors?: string[],
-  sentiments?: string[],
-  sourceTypes?: string[]
-): Promise<PortfolioStocksMarketNewsPaginated> => {
-  const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
-    '/portfolio/user-news',
+  sentiments?: string[]
+): Promise<any> => {
+  const response = await apiClient.get<any>(
+    '/portfolio/user-default-portfolio-stocks-details',
     {
       params: {
         country,
         limit,
         offset,
+        userId,
+        action,
+        sort_by: sortBy,
+        sort_order: sortOrder,
         sector_filters: sectors?.join(','),
         sentiment_filters: sentiments?.join(','),
-        source_type_filters: sourceTypes?.join(','),
+        ...(includeSentimentReasons ? { include_sentiment_reasons: true } : {}),
       },
     }
   );
@@ -515,7 +489,7 @@ export const updateGlobalStockAction = async (
 export const updateSystemWideStockAction = async (
   apiClient: AxiosInstance,
   stockId: number,
-  updateRequest: UpdatePortfolioStockActionRequest
+  updateRequest: UpdatePortfolioStockActionRequest & { ticker?: string }
 ): Promise<{ success: boolean; count: number }> => {
   const response = await apiClient.put<{ success: boolean; count: number }>(
     `/portfolio/stocks-action-system-wide/${stockId}`,

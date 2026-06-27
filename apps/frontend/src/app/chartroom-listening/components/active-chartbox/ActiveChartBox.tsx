@@ -88,7 +88,6 @@ const ActiveChartBox = ({
   // Pagination hook for main News Chat feed
   const {
     data: newsChatData = [],
-    total: newsChatTotal,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -421,18 +420,24 @@ const ActiveChartBox = ({
   });
 
   const virtualItems = rowVirtualizer.getVirtualItems();
+  const lastFetchIndexRef = useRef<number | null>(null);
 
   // Infinite scroll trigger
   useEffect(() => {
     if (hasServerSideFilters) return;
+    const container = parentRef.current;
+    if (!container || container.scrollTop <= 0) return;
+
     const lastItem = virtualItems[virtualItems.length - 1];
     if (!lastItem) return;
+    if (lastFetchIndexRef.current === lastItem.index) return;
 
     if (
       lastItem.index >= displayedMessages.length - 1 &&
       hasNextPage &&
       !isFetchingNextPage
     ) {
+      lastFetchIndexRef.current = lastItem.index;
       fetchNextPage();
     }
   }, [virtualItems, displayedMessages.length, hasNextPage, isFetchingNextPage, fetchNextPage, hasServerSideFilters]);

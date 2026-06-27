@@ -937,7 +937,13 @@ const StocksGrid = ({
         {
           portfolioId: stockToDelete.portfolio_id || 0,
           stockId: stockToDelete.stock_id,
-          request: { action: 'Delete' as any },
+          request: {
+            action: 'Delete' as any,
+            ticker:
+              stockToDelete.ticker ||
+              stockToDelete.canonical_ticker ||
+              undefined,
+          } as any,
           isSystemWide: true,
         },
         {

@@ -1,13 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, IconButton, Tooltip, Typography } from '@mui/material';
+import Icon from '@mdi/react';
+import { mdiFullscreen } from '@mdi/js';
 import { CardLayout } from '../../../../components/card-layout';
-import AlertsHeader from './AlertsHeader';
+import { SectionHeader } from '../../../../components/section-header';
 import AlertsCard from './AlertsCard';
 import AlertsModal from './AlertsModal';
 import { useAlertsStyles } from './Alerts.styles';
-import { useChatroomStocksAlerts, AlertsViewType } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
+import { useChatroomStocksAlerts } from '../../../../api-hooks/chatroom-listening/useChatroomStocksAlerts';
 
-/** News / Announcements load causality rows via insights API (`stock` + `primary_stock`); Alerts / All use chatroom `vw_stocks_market_alerts`. */
+/** News / Events load via unified `/news/stock`. */
 
 interface AlertsProps {
   stockId: number;
@@ -27,22 +29,16 @@ const Alerts = ({
   onAlertSelect
 }: AlertsProps) => {
   const styles = useAlertsStyles();
-  const [selectedView, setSelectedView] = useState<AlertsViewType>('news'); // Default to 'news' as requested
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // stockId is now passed as a prop
-
-  // Fetch alerts with infinite query - Pass filters to hook
   const {
     data: alerts = [],
-    total: _totalAlertsCount,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
     isInitialLoading
-  } = useChatroomStocksAlerts(stockId, 100, true, timeFilter, customDateRange, selectedView);
+  } = useChatroomStocksAlerts(stockId, 100, true, timeFilter, customDateRange, 'all');
 
-  // Deduplicate by alert_id (causality-backed news/announcements use synthetic ids from the mapper)
   const deduplicatedAlerts = useMemo(() => {
     const seenIds = new Set<number>();
     return alerts.filter((alert) => {
@@ -73,56 +69,64 @@ const Alerts = ({
   };
 
   return (
-    <CardLayout variant="black" sx={styles.container}>
-      <AlertsHeader
-        totalAlerts={_totalAlertsCount}
-        selectedView={selectedView}
-        onViewChange={setSelectedView}
-        onOpenModal={() => setIsModalOpen(true)}
-      />
-
-      <Box sx={styles.alertsContainer} onScroll={handleScroll}>
-        {isInitialLoading ? (
-          <Box sx={styles.loadingContainer}>Loading alerts...</Box>
-        ) : deduplicatedAlerts.length === 0 ? (
-          <Box sx={styles.emptyContainer}>
-            {selectedView === 'news' 
-              ? 'No news available' 
-              : selectedView === 'announcements' 
-                ? 'No announcements available' 
-                : 'No alerts available'}
-          </Box>
-        ) : (
-          <>
-            {deduplicatedAlerts.map((alert) => (
-              <AlertsCard
-                key={`${alert.alert_id}-${alert.alert_type}`}
-                alert={alert}
-                onInfluencerClick={onInfluencerClick}
-                isSelected={alert.alert_id === selectedAlertId}
-                onClick={() => onAlertSelect && onAlertSelect(alert.alert_id ?? null)}
-              />
-            ))}
-            {isFetchingNextPage && (
-              <Box sx={{ p: 2, textAlign: 'center' }}>
-                <Typography variant="body2" color="textSecondary">
-                  Loading more...
-                </Typography>
+    <Box>
+      <CardLayout variant="black" sx={styles.container}>
+        <Box sx={styles.contentWrapper}>
+          <SectionHeader
+            title="News & Events"
+            innerHeader
+            rightComponent={
+              <Tooltip title="Open full screen">
+                <IconButton
+                  size="small"
+                  sx={styles.headerIconButton}
+                  onClick={() => setIsModalOpen(true)}
+                >
+                  <Icon path={mdiFullscreen} size={0.8} />
+                </IconButton>
+              </Tooltip>
+            }
+          />
+          <Box sx={styles.divider} />
+          <Box sx={styles.alertsContainer} onScroll={handleScroll}>
+            {isInitialLoading ? (
+              <Box sx={styles.loadingContainer}>Loading...</Box>
+            ) : deduplicatedAlerts.length === 0 ? (
+              <Box sx={styles.emptyContainer}>
+                No news or events available
               </Box>
+            ) : (
+              <>
+                {deduplicatedAlerts.map((alert) => (
+                  <AlertsCard
+                    key={`${alert.alert_id}-${alert.alert_type}`}
+                    alert={alert}
+                    onInfluencerClick={onInfluencerClick}
+                    isSelected={alert.alert_id === selectedAlertId}
+                    onClick={() => onAlertSelect && onAlertSelect(alert.alert_id ?? null)}
+                  />
+                ))}
+                {isFetchingNextPage && (
+                  <Box sx={{ p: 2, textAlign: 'center' }}>
+                    <Typography variant="body2" color="textSecondary">
+                      Loading more...
+                    </Typography>
+                  </Box>
+                )}
+              </>
             )}
-          </>
-        )}
-      </Box>
+          </Box>
+        </Box>
+      </CardLayout>
       <AlertsModal
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         stockId={stockId}
         timeFilter={timeFilter}
-        selectedView={selectedView}
         customDateRange={customDateRange}
         onInfluencerClick={onInfluencerClick}
       />
-    </CardLayout>
+    </Box>
   );
 };
 

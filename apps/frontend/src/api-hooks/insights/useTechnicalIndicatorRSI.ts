@@ -17,7 +17,7 @@ export const useTechnicalIndicatorRSI = (
             enabled: !!symbol && enabled,
             refetchInterval: 60_000, // 1 minute polling
             refetchIntervalInBackground: true,
-            staleTime: 0,
+            staleTime: 5 * 60 * 1000,
         }
     );
 };

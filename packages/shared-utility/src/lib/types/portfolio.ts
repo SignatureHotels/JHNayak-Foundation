@@ -294,6 +294,7 @@ export type PortfolioBenchmarkDrawdownValueTrend = FromSchema<
  * Aligned with semantic `vw_portfolio_stocks_details`.
  * `catalog_id` is optional and may be supplied by API mappers when not on the view.
  */
+
 export const PortfolioStocksDetailsSchema = {
   type: 'object',
   additionalProperties: false,
@@ -406,6 +407,10 @@ export const PortfolioStocksDetailsSchema = {
     },
     catalog_id: {
       type: ['string', 'null'],
+    },
+    /** From vw_portfolio_stocks_details; identifies which user's portfolio this row belongs to. */
+    user_id: {
+      type: ['integer', 'null'],
     },
     /** From ingest_db.portfolio_stocks; used for recency ordering in the grid. */
     last_updated: {

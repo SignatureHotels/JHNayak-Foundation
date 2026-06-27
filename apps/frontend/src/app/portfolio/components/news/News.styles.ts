@@ -1,4 +1,4 @@
-import { useTheme } from '@mui/material';
+import { useTheme, alpha } from '@mui/material';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 
@@ -131,6 +131,21 @@ export const useNewsCardStyles = () => {
     },
     sourceText: {
       ...commonStyles.mt(0.5),
+    },
+    description: {
+      color: themeColors.textSecondary,
+      lineHeight: 1.4,
+      overflowWrap: 'anywhere' as const,
+      marginTop: theme.spacing(0.5),
+      marginBottom: theme.spacing(0.5),
+    },
+    descriptionLink: {
+      color: themeColors.lightBlue,
+      textDecoration: 'underline',
+      textUnderlineOffset: theme.spacing(0.25),
+      '&:hover': {
+        color: alpha(themeColors.lightBlue, 0.82),
+      },
     },
     linkButton: {
       flexShrink: 0,

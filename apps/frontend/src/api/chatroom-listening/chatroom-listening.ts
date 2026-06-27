@@ -11,6 +11,8 @@ import {
   ChatroomStocksChatSentiments,
   StocksSentimentLatest,
   PaginatedResponse,
+  ChatRequestPayload,
+  ChatResponse,
 } from '@ef-workspace/shared-utility';
 import apiClient from '../../utils/api-client';
 
@@ -18,7 +20,7 @@ export interface FilteredSentimentMessage {
   message_id: number;
   source_message_id: number;
   message_author: string;
-  message_text: string | { text_en?: string; lang?: string; content?: string;[key: string]: any };
+  message_text: string | { text_en?: string; lang?: string; content?: string;[key: string]: unknown };
   source_name: string;
   platform: string;
   country: string;
@@ -78,7 +80,7 @@ export interface FilteredSentimentResponse {
   overall_sentiment_label: string;
   overall_weighted_sentiment: number;
   overall_weighted_label: string;
-  wordcloud: any[];
+  wordcloud: unknown[];
   error?: string;
 }
 
@@ -95,9 +97,47 @@ export interface StockMetadataResponse {
   available_dates: string[];
   total_messages: number;
   total_influencer_messages: number;
-  date_range: any;
+  date_range: unknown;
   error?: string;
 }
+
+export interface ChatSentimentStreamEvent {
+  event_type?: string;
+  data_type?: string;
+  event?: string;
+  type?: string;
+  session_id?: string | number;
+  answer?: string;
+  message?: string;
+  final_answer?: string;
+  causality_analysis?: string;
+  chat_data_filename?: string;
+  final_answer_file?: string;
+  relevant_messages?: unknown[];
+  data?: ChatSentimentStreamEvent;
+  payload?: ChatSentimentStreamEvent;
+}
+
+export interface ChatDataCommentItem {
+  message_text?: unknown;
+  [key: string]: unknown;
+}
+
+interface ChatDataSqlResultSet {
+  query_id?: string;
+  query_category?: string;
+  results?: unknown[];
+  [key: string]: unknown;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const isSqlResultSet = (value: unknown): value is ChatDataSqlResultSet =>
+  isRecord(value);
+
+const toChatDataCommentItem = (value: unknown): ChatDataCommentItem =>
+  isRecord(value) ? value : {};
 
 export const getStocksChatroomFilters = async (
   apiClient: AxiosInstance
@@ -153,8 +193,7 @@ export const getStocksPriceDataHistory = async (
   }
 
   const queryString = params.toString();
-  const url = `/chatroom-listening/price-data-history/${stockId}${queryString ? ` ?${queryString}` : ''
-    }`;
+  const url = `/chatroom-listening/price-data-history/${stockId}${queryString ? `?${queryString}` : ''}`;
 
   const response = await apiClient.get<StocksPriceDataHistory[]>(url);
   return response.data;
@@ -179,8 +218,8 @@ export const getChatroomStocksAlerts = async (
     startDate?: string;
     endDate?: string;
     alertType?: string;
-    /** Comma-separated on the wire; excludes rows from `vw_stocks_market_alerts` (e.g. NEWS, COMPANY_ANNOUNCEMENT). */
     excludeAlertTypes?: string[];
+    includeTotal?: boolean;
   }
 ): Promise<PaginatedResponse<ChatroomStocksAlerts>> => {
   const params: Record<string, unknown> = { limit, offset };
@@ -189,6 +228,9 @@ export const getChatroomStocksAlerts = async (
   if (filters?.alertType) params.alertType = filters.alertType;
   if (filters?.excludeAlertTypes?.length) {
     params.excludeAlertTypes = filters.excludeAlertTypes.join(',');
+  }
+  if (filters?.includeTotal === true) {
+    params.includeTotal = true;
   }
 
   const response = await apiClient.get<PaginatedResponse<ChatroomStocksAlerts>>(
@@ -267,7 +309,6 @@ export const getStocksSentimentLatest = async (
 
 // AI Chatbot Sentiment API
 // Using shared types to ensure consistency with Research Copilot
-import { ChatRequestPayload, ChatResponse } from '@ef-workspace/shared-utility';
 
 export const postChatSentiment = async (
   apiClient: AxiosInstance,
@@ -282,7 +323,7 @@ export const postChatSentiment = async (
 
 export const streamChatSentiment = async function* (
   request: ChatRequestPayload
-): AsyncGenerator<any, void, unknown> {
+): AsyncGenerator<ChatSentimentStreamEvent, void, unknown> {
   const baseUrl = apiClient.defaults.baseURL || '/api'; // Fallback to /api if not set, though it usually is
   // Using fetch because axios doesn't support streaming seamlessly in browser
   const response = await fetchWithAuth(`${baseUrl}/ai-integration/chat/stream`, {
@@ -354,8 +395,8 @@ export const getFilteredSentiment = async (
     countries?: string[];
     main_source_urls?: string[];
   },
-  includeMessages: boolean = true, // Default to true to maintain backward compatibility
-  includeKeywordSamples: boolean = true // Default to true for word cloud
+  includeMessages = true, // Default to true to maintain backward compatibility
+  includeKeywordSamples = true // Default to true for word cloud
 ): Promise<FilteredSentimentResponse> => {
   const response = await apiClient.post<FilteredSentimentResponse>(
     `/chatroom-listening/external/filtered-sentiment`,
@@ -385,7 +426,7 @@ export const searchStockComments = async (
   apiClient: AxiosInstance,
   stockId: number,
   text: string,
-  topK: number = 20
+  topK = 20
 ): Promise<{
   match_count: number;
   results: {
@@ -396,7 +437,7 @@ export const searchStockComments = async (
     // timestamp?
     // User request image had minimal info. Assuming text and maybe source.
     // Let's use 'any' for now to be safe until we see actual response or assume standard struct.
-    [key: string]: any;
+    [key: string]: unknown;
   }[];
   csv_download_url: string; // The backend returns relative link likely
 }> => {
@@ -417,7 +458,7 @@ export const getChatDataFile = async (
   filename: string
 ): Promise<{
   total_found: number;
-  results: any[];
+  results: Record<string, unknown>[];
   csv_download_url: string;
 }> => {
   const response = await apiClient.get(
@@ -427,27 +468,29 @@ export const getChatDataFile = async (
   console.log('[API] getChatDataFile raw response:', response.data);
 
   // Map the new response structure
-  let results: any[] = [];
+  let results: Record<string, unknown>[] = [];
 
   // Logic to handle the provided JSON structure
   // Structure: response.data.data.retrieved_data.sql_results -> array of objects -> results array
   if (response.data?.data?.retrieved_data?.sql_results) {
-    const sqlResults = response.data.data.retrieved_data.sql_results;
+    const sqlResults: ChatDataSqlResultSet[] = Array.isArray(response.data.data.retrieved_data.sql_results)
+      ? response.data.data.retrieved_data.sql_results.filter(isSqlResultSet)
+      : [];
 
     // Heuristic: Find the result set that looks most like comments.
     // 1. Must be an array with items.
     // 2. Items should ideally have 'message_text'.
     // 3. Among candidates, prefer the one with the most items (usually the main retrieval).
 
-    let bestCandidate: any = null;
+    let bestCandidate: ChatDataSqlResultSet | null = null;
     let maxLen = -1;
 
     // First pass: Look for result sets containing 'message_text'
     for (const res of sqlResults) {
       if (Array.isArray(res.results) && res.results.length > 0) {
-        const sample = res.results[0];
+        const sample = res.results[0] as { message_text?: unknown };
         // Check signature of a comment
-        if (sample.message_text !== undefined) {
+        if (sample?.message_text !== undefined) {
           if (res.results.length > maxLen) {
             maxLen = res.results.length;
             bestCandidate = res;
@@ -458,25 +501,29 @@ export const getChatDataFile = async (
 
     // Second pass: If no message_text found, fallback to 'RANK' category
     if (!bestCandidate) {
-      const rankResult = sqlResults.find((r: any) => r.query_category === 'RANK' && Array.isArray(r.results) && r.results.length > 0);
+      const rankResult = sqlResults.find((r) => r.query_category === 'RANK' && Array.isArray(r.results) && r.results.length > 0);
       if (rankResult) bestCandidate = rankResult;
     }
 
     // Third pass: Fallback to any SELECT with data
     if (!bestCandidate) {
-      bestCandidate = sqlResults.find((r: any) => r.query_category === 'SELECT' && Array.isArray(r.results) && r.results.length > 0);
+      bestCandidate = sqlResults.find((r) => r.query_category === 'SELECT' && Array.isArray(r.results) && r.results.length > 0) ?? null;
     }
 
     if (bestCandidate && Array.isArray(bestCandidate.results)) {
       console.log(`[API] Selected result set from query_id: ${bestCandidate.query_id}, count: ${bestCandidate.results.length}`);
 
-      results = bestCandidate.results.map((item: any) => {
+      results = bestCandidate.results.map((rawItem) => {
+        const item = toChatDataCommentItem(rawItem);
         // message_text is often a JSON string, we need to parse it for the UI to see 'content' or 'text_en'
-        let parsedText = {};
+        let parsedText: Record<string, unknown> = {};
         if (item.message_text && typeof item.message_text === 'string') {
           try {
             parsedText = JSON.parse(item.message_text);
-          } catch (e) {
+            if (!isRecord(parsedText)) {
+              parsedText = {};
+            }
+          } catch {
             // Only warn if it looks like json but failed? Or just silent.
             // Some text might be just string.
           }

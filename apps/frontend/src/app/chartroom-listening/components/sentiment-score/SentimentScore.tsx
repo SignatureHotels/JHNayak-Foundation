@@ -9,7 +9,6 @@ import {
 } from '@mui/material';
 import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { useSearchParams } from 'react-router';
 import { CardLayout } from '../../../../components/card-layout';
 import SentimentChart from './SentimentChart';
 import FilterSection from '../filter-section/FilterSection';
@@ -103,8 +102,8 @@ const SentimentScore = ({
     <Box sx={styles.container}>
       <CardLayout variant="black" sx={styles.cardLayout}>
         <FilterSection
-          onTimeChange={onTimeChange || (() => {})} // Handle optional
-          onReactionChange={onReactionChange || (() => {})}
+          onTimeChange={onTimeChange || (() => { })} // Handle optional
+          onReactionChange={onReactionChange || (() => { })}
           onFullscreenClick={() => setIsModalOpen(true)}
           initialTimeFilter={timeFilter}
           initialReactionFilter={reactionFilter}
@@ -143,8 +142,8 @@ const SentimentScore = ({
         timeFilter={timeFilter}
         reactionFilter={reactionFilter}
         customDateRange={customDateRange}
-        onTimeChange={onTimeChange || (() => {})}
-        onReactionChange={onReactionChange || (() => {})}
+        onTimeChange={onTimeChange || (() => { })}
+        onReactionChange={onReactionChange || (() => { })}
         activeFilters={activeFilters}
         rsiValue={latestRSI}
         sessionSentimentOverlay={sessionSentimentOverlay}

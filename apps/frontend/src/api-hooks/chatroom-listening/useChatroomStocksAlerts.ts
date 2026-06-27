@@ -4,15 +4,15 @@ import {
   PaginatedResponse,
 } from '@ef-workspace/shared-utility';
 import { chatroomListeningQueries } from '../../api/chatroom-listening';
-import { getStockCausalityNewsFeed } from '../../api/insights/insights';
+import { getStockNewsFeed } from '../../api/news/news';
 import { useApiClient } from '../../providers/ApiClientProvider';
 import { useMemo } from 'react';
 
 import { startOfDay, endOfDay } from 'date-fns';
 import { getTimeRange } from '../../app/chartroom-listening/utils/dateFilters';
-import { mapCausalityNewsFeedToChatroomAlert } from '../../app/chartroom-listening/utils/causality-alert-mapper';
+import { mapNewsFeedItemToChatroomAlert } from '../../app/chartroom-listening/utils/causality-alert-mapper';
 
-export type AlertsViewType = 'all' | 'news' | 'alerts' | 'announcements';
+export type AlertsViewType = 'all' | 'news' | 'events' | 'alerts';
 
 export const useChatroomStocksAlerts = (
   stockId: number,
@@ -20,7 +20,8 @@ export const useChatroomStocksAlerts = (
   enabled = true,
   timeFilter = 'today',
   customDateRange?: { start: Date | null; end: Date | null },
-  viewType: AlertsViewType = 'all'
+  viewType: AlertsViewType = 'all',
+  includeTotal = false
 ) => {
   const apiClient = useApiClient();
 
@@ -42,25 +43,28 @@ export const useChatroomStocksAlerts = (
   const { alertType, excludeAlertTypes } = useMemo(() => {
     switch (viewType) {
       case 'news':
-        return { alertType: 'NEWS' as const, excludeAlertTypes: undefined };
+      case 'events':
+      case 'all':
+        return { alertType: undefined, excludeAlertTypes: undefined };
       case 'alerts':
-        /** Chatroom “Alerts”: all `vw_stocks_market_alerts` rows except news & issuer/exchange announcements. */
+        /** Chatroom “Alerts”: market alerts except news & exchange/issuer filings. */
         return {
           alertType: undefined,
           excludeAlertTypes: ['NEWS', 'COMPANY_ANNOUNCEMENT'] as const,
-        };
-      case 'announcements':
-        return {
-          alertType: 'COMPANY_ANNOUNCEMENT' as const,
-          excludeAlertTypes: undefined,
         };
       default:
         return { alertType: undefined, excludeAlertTypes: undefined };
     }
   }, [viewType]);
 
-  /** Uses insights causality feed (`vw_stock_causality_news_feed`): always `entity_type=stock` + `relation_type=primary_stock` after `mapping_status=valid`; `tab` is `direct` (news) or `announcements`. */
-  const usesCausalityFeed = viewType === 'news' || viewType === 'announcements';
+  const usesNewsFeed =
+    viewType === 'all' || viewType === 'news' || viewType === 'events';
+
+  const newsFeedKind = useMemo(() => {
+    if (viewType === 'news') return 'news' as const;
+    if (viewType === 'events') return 'events' as const;
+    return 'all' as const;
+  }, [viewType]);
 
   const query = useInfiniteQuery<PaginatedResponse<ChatroomStocksAlerts>>({
     queryKey: [
@@ -72,29 +76,27 @@ export const useChatroomStocksAlerts = (
       startDate,
       endDate,
       viewType,
-      usesCausalityFeed ? 'causality' : 'market-alerts',
+      usesNewsFeed ? 'news-feed' : 'market-alerts',
+      usesNewsFeed ? newsFeedKind : null,
+      includeTotal,
     ],
     queryFn: async ({ pageParam = 0 }) => {
       if (!apiClient) {
         throw new Error('API client cannot be empty');
       }
-      if (usesCausalityFeed) {
-        const tab = viewType === 'news' ? 'direct' : 'announcements';
-        const res = await getStockCausalityNewsFeed(apiClient, stockId, {
+      if (usesNewsFeed) {
+        const res = await getStockNewsFeed(apiClient, stockId, {
           limit,
           offset: pageParam as number,
-          tab,
+          kind: newsFeedKind,
           startDate,
           endDate,
+          includeTotal: includeTotal ? true : undefined,
         });
-        const alertTypeForRow: 'NEWS' | 'COMPANY_ANNOUNCEMENT' =
-          viewType === 'news' ? 'NEWS' : 'COMPANY_ANNOUNCEMENT';
         const dataRows = res?.data || [];
         return {
           ...res,
-          data: dataRows.map((row) =>
-            mapCausalityNewsFeedToChatroomAlert(row, alertTypeForRow)
-          ),
+          data: dataRows.map((row) => mapNewsFeedItemToChatroomAlert(row)),
         };
       }
       return chatroomListeningQueries
@@ -106,6 +108,7 @@ export const useChatroomStocksAlerts = (
             excludeAlertTypes === undefined
               ? undefined
               : [...excludeAlertTypes],
+          includeTotal: includeTotal ? true : undefined,
         })
         .queryFn(apiClient);
     },

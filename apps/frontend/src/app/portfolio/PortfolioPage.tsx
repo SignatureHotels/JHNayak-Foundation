@@ -12,6 +12,7 @@ import {
   useRef,
 } from 'react';
 import { Grid } from '@mui/material';
+import { useInView } from 'react-intersection-observer';
 import HorizontalNav from './components/horizontal-nav/HorizontalNav';
 import { DeletePortfolioModal } from './components/delete-portfolio';
 import { usePortfolioPageStyles } from './PortfolioPage.styles';
@@ -155,27 +156,11 @@ const PortfolioPage = () => {
 
   const bumpStocksGridRefresh = useCallback(() => {
     setStocksGridRefreshToken((n) => n + 1);
+    // 'portfolio' prefix invalidates all portfolio queries (holdings, jobs, analysis, etc.)
     void queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-    void queryClient.invalidateQueries({
-      queryKey: ['portfolio', 'holdings-identifiers'],
-    });
     void queryClient.invalidateQueries({ queryKey: ['user'] });
-    void queryClient.invalidateQueries({ queryKey: ['global-watchlist'] });
-    void queryClient.invalidateQueries({ queryKey: ['user-portfolios'] });
-    const uid = profile?.user_id;
-    if (uid) {
-      void queryClient.invalidateQueries({
-        queryKey: ['portfolio', 'active-markets', uid],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ['user_markets', uid],
-      });
-    } else {
-      void queryClient.invalidateQueries({
-        queryKey: ['portfolio', 'active-markets'],
-      });
-    }
-  }, [queryClient, profile?.user_id]);
+    // 'global-watchlist', 'user_markets', and 'user-portfolios' do not need redundant invalidation here.
+  }, [queryClient]);
 
   const successModalVariantRef = useRef(successModalVariant);
   successModalVariantRef.current = successModalVariant;
@@ -338,21 +323,17 @@ const PortfolioPage = () => {
     return activePortfolioId ?? 0;
   }, [viewMode, portfoliosLoading, selectedPortfolioId, activePortfolioId]);
 
-  // Market cards that are portfolio-backed (sector allocation/value trend)
-  // should use a real user portfolio instead of 0. Prefer `activePortfolioId` (validated against
-  // `userPortfolios`) — not raw `selectedPortfolioId` from the URL, which can belong to a previous user.
+  // Sector allocation + portfolio value charts: portfolio mode uses the selected tab;
+  // market mode always uses the shared "Default" portfolio (not the last-selected personal portfolio).
   const marketBackedPortfolioId = useMemo(() => {
-    if (viewMode !== 'market') {
+    if (viewMode === 'portfolio') {
       return dataPortfolioId || 0;
-    }
-    if (activePortfolioId != null && Number(activePortfolioId) > 0) {
-      return Number(activePortfolioId);
     }
     if (defaultPortfolioId != null && Number(defaultPortfolioId) > 0) {
       return Number(defaultPortfolioId);
     }
-    return 0;
-  }, [viewMode, dataPortfolioId, activePortfolioId, defaultPortfolioId]);
+    return 4;
+  }, [viewMode, dataPortfolioId, defaultPortfolioId]);
 
   /** Tabs for market view: backend merges user-to-market assignments with the semantic catalog (`getActiveMarkets`). */
   const availableCountries = useMemo(() => {
@@ -377,7 +358,7 @@ const PortfolioPage = () => {
       }
     });
 
-    let filteredCountryList = uniqueActiveMarkets;
+    const filteredCountryList = uniqueActiveMarkets;
 
     // Only admins may see a Global tab; Country Head / others use assigned markets only.
     if (
@@ -437,6 +418,11 @@ const PortfolioPage = () => {
   const handleCloseDeleteModal = () => {
     setDeleteModalOpen(false);
   };
+
+  const { ref: bottomRef, inView: bottomInView } = useInView({
+    triggerOnce: true,
+    rootMargin: '400px 0px',
+  });
 
   const handleDeletePortfolio = () => {
     // Handle delete portfolio logic here
@@ -677,36 +663,42 @@ const PortfolioPage = () => {
         </Grid>
       </Grid>
 
-      <Grid container spacing={2} sx={styles.secondGridContainer}>
-        <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
-          <Suspense fallback={<LoadingFallbackComponents />}>
-            <SectorAllocation
-              viewMode={viewMode}
-              portfolioId={marketBackedPortfolioId}
-              activeCountry={activeCountry}
-              userId={profile?.user_id}
-            />
-          </Suspense>
-        </Grid>
-        <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
-          <Suspense fallback={<LoadingFallbackComponents />}>
-            <PortfolioValue
-              viewMode={viewMode}
-              portfolioId={marketBackedPortfolioId}
-              activeCountry={activeCountry}
-              userId={profile?.user_id}
-            />
-          </Suspense>
-        </Grid>
-      </Grid>
+      <div ref={bottomRef} style={{ minHeight: '800px', width: '100%' }}>
+        {bottomInView && (
+          <>
+            <Grid container spacing={2} sx={styles.secondGridContainer}>
+              <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <SectorAllocation
+                    viewMode={viewMode}
+                    portfolioId={marketBackedPortfolioId}
+                    activeCountry={activeCountry}
+                    userId={profile?.user_id}
+                  />
+                </Suspense>
+              </Grid>
+              <Grid size={{ xs: 12, md: 6, lg: 6, xl: 6 }} sx={styles.gridItemLarge}>
+                <Suspense fallback={<LoadingFallbackComponents />}>
+                  <PortfolioValue
+                    viewMode={viewMode}
+                    portfolioId={marketBackedPortfolioId}
+                    activeCountry={activeCountry}
+                    userId={profile?.user_id}
+                  />
+                </Suspense>
+              </Grid>
+            </Grid>
 
-      <Suspense fallback={<LoadingFallbackComponents />}>
-        <PortfolioAnalysis
-          viewMode={viewMode}
-          portfolioId={viewMode === 'portfolio' ? dataPortfolioId || 0 : 0}
-          activeCountry={activeCountry}
-        />
-      </Suspense>
+            <Suspense fallback={<LoadingFallbackComponents />}>
+              <PortfolioAnalysis
+                viewMode={viewMode}
+                portfolioId={viewMode === 'portfolio' ? dataPortfolioId || 0 : 0}
+                activeCountry={activeCountry}
+              />
+            </Suspense>
+          </>
+        )}
+      </div>
 
       <DeletePortfolioModal
         open={deleteModalOpen}

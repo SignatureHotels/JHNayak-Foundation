@@ -5,6 +5,7 @@ import { PortfolioModule } from './features/portfolio/portfolio.module';
 import { ChatroomListeningModule } from './features/chatroom-listening/chatroom-listening.module';
 import { FundamentalsModule } from './features/fundamentals/fundamentals.module';
 import { InsightsModule } from './features/insights/insights.module';
+import { NewsModule } from './features/news/news.module';
 import { ResearchCopilotModule } from './features/research-copilot/research-copilot.module';
 import { AiIntegrationModule } from './features/ai-integration/ai-integration.module';
 import { MailModule } from './mail/mail.module';
@@ -47,6 +48,7 @@ import { UsersModule } from './features/users/users.module';
     ChatroomListeningModule,
     FundamentalsModule,
     InsightsModule,
+    NewsModule,
     ResearchCopilotModule,
     AiIntegrationModule,
     MailModule,

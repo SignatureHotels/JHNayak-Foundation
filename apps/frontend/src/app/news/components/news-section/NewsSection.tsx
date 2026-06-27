@@ -6,12 +6,16 @@ import {
   Typography,
   alpha,
 } from '@mui/material';
+import { PortfolioStocksDetails } from '@ef-workspace/shared-utility';
+import { useNewsFeed } from '../../../../api-hooks/news/useNewsFeed';
+import { formatShortDate } from '../../../../utils';
 import {
-  PortfolioStocksDetails,
-  StockCausalityNewsFeed,
-} from '@ef-workspace/shared-utility';
-import { useStockCausalityNewsFeed } from '../../../../api-hooks/insights/useStockCausalityNewsFeed';
-import { formatShortDate, parseCalendarDateFromTimestampText } from '../../../../utils';
+  mapNewsFeedItemToListItem,
+  matchesNewsFeedSearch,
+  newsTabToFeedKind,
+  sortTimeFromNewsFeedItem,
+  textContainsUrl,
+} from '../../../../utils/news-feed';
 import { themeColors } from '../../../../theme/palette';
 import { NewsFilters, NewsTab } from '../../utils/types';
 import { COMPONENT_LABELS } from '../../utils/constants';
@@ -20,16 +24,6 @@ import { useNewsSectionStyles } from './NewsSection.styles';
 interface NewsSectionProps {
   filters: NewsFilters;
   selectedStock: PortfolioStocksDetails | null;
-}
-
-interface NewsSectionItem {
-  id: string;
-  source: string;
-  headline: string;
-  description?: string;
-  date: string;
-  time?: string;
-  url?: string | null;
 }
 
 const toStartIso = (value: string) => {
@@ -42,52 +36,6 @@ const toEndIso = (value: string) => {
   if (!value) return undefined;
   const date = new Date(`${value}T23:59:59.999`);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
-};
-
-const getDisplayTimestamp = (published: unknown, fetched: unknown) => {
-  const pub = typeof published === 'string' ? published.trim() : '';
-  const fet = typeof fetched === 'string' ? fetched.trim() : '';
-  return pub || fet || '';
-};
-
-const sortTimeFromRawTimestamp = (raw: string) => {
-  if (!raw) return 0;
-  const cal = parseCalendarDateFromTimestampText(raw);
-  if (cal) return cal.getTime();
-  const t = new Date(raw).getTime();
-  return Number.isNaN(t) ? 0 : t;
-};
-
-const isWithinDateRange = (
-  rawDate: string,
-  startDate?: string,
-  endDate?: string
-) => {
-  const time = sortTimeFromRawTimestamp(rawDate);
-  if (!time) return false;
-  if (startDate && time < new Date(startDate).getTime()) return false;
-  if (endDate && time > new Date(endDate).getTime()) return false;
-  return true;
-};
-
-const getTimeText = (rawDate: string) => {
-  const parsed = rawDate ? new Date(rawDate) : null;
-  if (!parsed || Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-};
-
-const matchesNewsSearch = (item: NewsSectionItem, search: string) => {
-  const query = search.trim().toLowerCase();
-  if (!query) return true;
-  return [item.source, item.headline, item.description, item.date, item.url]
-    .filter(Boolean)
-    .some((value) => String(value).toLowerCase().includes(query));
-};
-
-const getItemDedupeKey = (item: NewsSectionItem) => {
-  const url = typeof item.url === 'string' ? item.url.trim().toLowerCase() : '';
-  if (url) return `url:${url}`;
-  return `item:${item.source}|${item.headline}|${item.date}`.toLowerCase();
 };
 
 const urlRegex = /(https?:\/\/[^\s<>"']+)/g;
@@ -126,42 +74,6 @@ const renderTextWithLinks = (
     );
   });
 
-const mapNewsRow = (item: StockCausalityNewsFeed): NewsSectionItem => {
-  const timestamp = getDisplayTimestamp(item.published_at, item.fetched_at);
-  return {
-    id: `news-${item.canonical_url || String(item.news_item_id)}`,
-    source:
-      (typeof item.source_name === 'string' && item.source_name.trim()) ||
-      (typeof item.source_domain === 'string' && item.source_domain.trim()) ||
-      'News',
-    headline: (typeof item.headline === 'string' && item.headline) || '',
-    description:
-      (typeof item.summary_short === 'string' && item.summary_short.trim()) ||
-      undefined,
-    date: timestamp,
-    time: getTimeText(timestamp),
-    url: item.canonical_url,
-  };
-};
-
-const mapEventRow = (item: StockCausalityNewsFeed): NewsSectionItem => {
-  const timestamp = getDisplayTimestamp(item.published_at, item.fetched_at);
-  return {
-    id: `event-${item.canonical_url || String(item.news_item_id)}`,
-    source:
-      (typeof item.source_name === 'string' && item.source_name.trim()) ||
-      (typeof item.source_domain === 'string' && item.source_domain.trim()) ||
-      'Event',
-    headline: (typeof item.headline === 'string' && item.headline) || '',
-    description:
-      (typeof item.summary_short === 'string' && item.summary_short.trim()) ||
-      undefined,
-    date: timestamp,
-    time: getTimeText(timestamp),
-    url: item.canonical_url,
-  };
-};
-
 const NewsSection = ({ filters, selectedStock }: NewsSectionProps) => {
   const styles = useNewsSectionStyles();
   const [activeTab, setActiveTab] = useState<NewsTab>('all');
@@ -169,130 +81,48 @@ const NewsSection = ({ filters, selectedStock }: NewsSectionProps) => {
 
   const startDate = useMemo(() => toStartIso(filters.fromDate), [filters.fromDate]);
   const endDate = useMemo(() => toEndIso(filters.toDate), [filters.toDate]);
+  const feedKind = newsTabToFeedKind(activeTab);
 
   const {
-    data: causalityNews = [],
-    total: newsTotal,
-    isLoading: isNewsLoading,
-    fetchNextPage: fetchNextNewsPage,
-    hasNextPage: hasNextNewsPage,
-    isFetchingNextPage: isFetchingNextNewsPage,
-  } = useStockCausalityNewsFeed(stockId, 100, !!stockId, {
-    tab: 'direct',
+    data: feedItems = [],
+    total,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useNewsFeed(100, !!stockId, {
+    scope: 'stock',
+    stockId,
+    kind: feedKind,
     startDate,
     endDate,
+    search: filters.newsSearch.trim() || undefined,
     includeTotal: false,
   });
 
-  const {
-    data: causalityEvents = [],
-    total: eventsTotal,
-    isLoading: isEventsLoading,
-    fetchNextPage: fetchNextEventsPage,
-    hasNextPage: hasNextEventsPage,
-    isFetchingNextPage: isFetchingNextEventsPage,
-  } = useStockCausalityNewsFeed(stockId, 100, !!stockId, {
-    tab: 'events',
-    startDate,
-    endDate,
-    includeTotal: false,
-  });
-
-  const newsItems = useMemo<NewsSectionItem[]>(() => {
+  const items = useMemo(() => {
     const seen = new Set<string>();
-    return causalityNews
+    return feedItems
       .filter((item) => {
-        const url =
-          typeof item.canonical_url === 'string' ? item.canonical_url.trim() : '';
-        const key = url || `news_item_id:${String(item.news_item_id)}`;
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
         return true;
       })
-      .map(mapNewsRow)
-      .filter((item) => isWithinDateRange(item.date, startDate, endDate))
-      .filter((item) => matchesNewsSearch(item, filters.newsSearch))
-      .sort((a, b) => sortTimeFromRawTimestamp(b.date) - sortTimeFromRawTimestamp(a.date));
-  }, [causalityNews, endDate, filters.newsSearch, startDate]);
+      .sort((a, b) => sortTimeFromNewsFeedItem(b) - sortTimeFromNewsFeedItem(a))
+      .map(mapNewsFeedItemToListItem)
+      .filter((item) => matchesNewsFeedSearch(item, filters.newsSearch));
+  }, [feedItems, filters.newsSearch]);
 
-  const eventItems = useMemo<NewsSectionItem[]>(() => {
-    const seen = new Set<string>();
-    return causalityEvents
-      .filter((item) => {
-        const url =
-          typeof item.canonical_url === 'string' ? item.canonical_url.trim() : '';
-        const key = url || `news_item_id:${String(item.news_item_id)}`;
-        if (!key || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .map(mapEventRow)
-      .filter((item) => isWithinDateRange(item.date, startDate, endDate))
-      .filter((item) => matchesNewsSearch(item, filters.newsSearch))
-      .sort((a, b) => sortTimeFromRawTimestamp(b.date) - sortTimeFromRawTimestamp(a.date));
-  }, [causalityEvents, endDate, filters.newsSearch, startDate]);
-
-  const allItems = useMemo<NewsSectionItem[]>(() => {
-    const seen = new Set<string>();
-    return [...newsItems, ...eventItems]
-      .filter((item) => {
-        const key = getItemDedupeKey(item);
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .sort(
-        (a, b) => sortTimeFromRawTimestamp(b.date) - sortTimeFromRawTimestamp(a.date)
-      );
-  }, [eventItems, newsItems]);
-
-  const items =
-    activeTab === 'all' ? allItems : activeTab === 'news' ? newsItems : eventItems;
-  const isLoading =
-    activeTab === 'all'
-      ? isNewsLoading || isEventsLoading
-      : activeTab === 'news'
-        ? isNewsLoading
-        : isEventsLoading;
-  const activeCount =
-    activeTab === 'all'
-      ? newsTotal + eventsTotal
-      : activeTab === 'news'
-        ? newsTotal
-        : eventsTotal;
   const activeCountLabel =
     activeTab === 'all' ? 'All' : activeTab === 'news' ? 'News' : 'Events';
-  const activeHasNextPage =
-    activeTab === 'all'
-      ? hasNextNewsPage || hasNextEventsPage
-      : activeTab === 'news'
-        ? hasNextNewsPage
-        : hasNextEventsPage;
-  const activeIsFetchingNextPage =
-    activeTab === 'all'
-      ? isFetchingNextNewsPage || isFetchingNextEventsPage
-      : activeTab === 'news'
-        ? isFetchingNextNewsPage
-        : isFetchingNextEventsPage;
-  const activeCountSuffix = activeHasNextPage ? '+' : '';
+  const activeCountSuffix = hasNextPage ? '+' : '';
 
   const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.currentTarget;
     const distanceFromBottom =
       target.scrollHeight - target.scrollTop - target.clientHeight;
-    if (
-      distanceFromBottom < 160 &&
-      activeHasNextPage &&
-      !activeIsFetchingNextPage
-    ) {
-      if (activeTab === 'all') {
-        if (hasNextNewsPage && !isFetchingNextNewsPage) fetchNextNewsPage();
-        if (hasNextEventsPage && !isFetchingNextEventsPage) fetchNextEventsPage();
-      } else if (activeTab === 'news') {
-        fetchNextNewsPage();
-      } else {
-        fetchNextEventsPage();
-      }
+    if (distanceFromBottom < 160 && hasNextPage && !isFetchingNextPage) {
+      fetchNextPage();
     }
   };
 
@@ -307,7 +137,7 @@ const NewsSection = ({ filters, selectedStock }: NewsSectionProps) => {
             {selectedStock && (
               <Box sx={styles.countGroup}>
                 <Typography variant="body2" sx={styles.countPill}>
-                  {activeCount}
+                  {total}
                   {activeCountSuffix} {activeCountLabel}
                 </Typography>
               </Box>
@@ -375,10 +205,25 @@ const NewsSection = ({ filters, selectedStock }: NewsSectionProps) => {
               >
                 <Box sx={styles.itemContent}>
                   <Typography variant="body2" sx={styles.source}>
-                    {item.source}
+                    {item.sourceIsLinkable && item.url ? (
+                      <Box
+                        component="a"
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(event) => event.stopPropagation()}
+                        sx={styles.descriptionLink}
+                      >
+                        {item.source}
+                      </Box>
+                    ) : (
+                      item.source
+                    )}
                   </Typography>
                   <Typography variant="body1" sx={styles.headline}>
-                    {item.headline}
+                    {textContainsUrl(item.headline)
+                      ? renderTextWithLinks(item.headline, styles.descriptionLink)
+                      : item.headline}
                   </Typography>
                   {item.description && (
                     <Typography variant="body2" sx={styles.description}>
@@ -392,7 +237,7 @@ const NewsSection = ({ filters, selectedStock }: NewsSectionProps) => {
               </Box>
             );
           })}
-        {activeIsFetchingNextPage && (
+        {isFetchingNextPage && (
           <Typography sx={{ color: alpha(themeColors.white, 0.65), py: 2 }}>
             Loading more...
           </Typography>

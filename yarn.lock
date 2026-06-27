@@ -3082,6 +3082,7 @@ __metadata:
     react-dom: "npm:19.2.0"
     react-intersection-observer: "npm:^10.0.0"
     react-router: "npm:^7.14.1"
+    react-virtuoso: "npm:^4.18.7"
     reflect-metadata: "npm:^0.1.13"
     rxjs: "npm:^7.8.0"
     socket.io: "npm:^4.8.3"
@@ -21332,6 +21333,16 @@ __metadata:
     react: ">=16.6.0"
     react-dom: ">=16.6.0"
   checksum: 10c0/2ba754ba748faefa15f87c96dfa700d5525054a0141de8c75763aae6734af0740e77e11261a1e8f4ffc08fd9ab78510122e05c21c2d79066c38bb6861a886c82
+  languageName: node
+  linkType: hard
+
+"react-virtuoso@npm:^4.18.7":
+  version: 4.18.7
+  resolution: "react-virtuoso@npm:4.18.7"
+  peerDependencies:
+    react: ">=16 || >=17 || >= 18 || >= 19"
+    react-dom: ">=16 || >=17 || >= 18 || >=19"
+  checksum: 10c0/ab0c7c75cc35e1e4ec8f6cf871f3085459574606ffd94507d90f9fccbc9dde504859a80c48eebf97a9f5997ad70afae030e34b6a3ad29a9d0f48a8ae9276e050
   languageName: node
   linkType: hard
 
