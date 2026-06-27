@@ -4,9 +4,10 @@ import {
   getTechnicalIndicatorPalette,
   TechnicalIndicatorColorMode,
 } from '../../utils/colorMode';
-import { AlphaScoreItem } from './mockData';
 
-const TONE_COLOR: Record<AlphaScoreItem['tone'], string> = {
+type ScoreTone = 'green' | 'blue' | 'red';
+
+const TONE_COLOR: Record<ScoreTone, string> = {
   green: '#00F08A',
   blue: '#4EA3FF',
   red: '#FF5E66',
@@ -146,7 +147,7 @@ export const useAlphaIntelligenceBreakdownStyles = (
       backgroundColor: colorMode === 'light' ? '#D7E0EA' : '#123E36',
       overflow: 'hidden' as const,
     },
-    fill: (score: number, tone: AlphaScoreItem['tone']) => ({
+    fill: (score: number, tone: ScoreTone) => ({
       width: `${Math.max(0, Math.min(score, 100))}%`,
       height: '100%',
       borderRadius: theme.spacing(1),
@@ -173,6 +174,21 @@ export const useAlphaIntelligenceBreakdownStyles = (
       fontSize: '0.75rem',
       fontWeight: 600,
       lineHeight: 1.25,
+    },
+    stateContent: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flex: 1,
+      minHeight: theme.spacing(24),
+    },
+    stateText: {
+      color: colors.textMuted,
+      fontFamily: pageFontFamily,
+      fontSize: '0.82rem',
+      fontWeight: 500,
+      lineHeight: 1.3,
+      textAlign: 'center' as const,
     },
   };
 };

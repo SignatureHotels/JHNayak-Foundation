@@ -158,3 +158,122 @@ export const TechnicalAiEventSchema = {
 } as const;
 
 export type TechnicalAiEvent = FromSchema<typeof TechnicalAiEventSchema>;
+
+/**
+ * Aligned with semantic_db.vw_technical_alpha_score
+ */
+export const TechnicalAlphaScoreSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: ['integer', 'null'] },
+    stock_id: { type: ['integer', 'null'] },
+    ticker: { type: ['string', 'null'] },
+    score_date: { type: ['string', 'null'] },
+    alpha_score: { type: ['number', 'null'] },
+    confidence_score: { type: ['number', 'null'] },
+    confidence_level: { type: ['string', 'null'] },
+    recommendation: { type: ['string', 'null'] },
+    score_status: { type: ['string', 'null'] },
+    technical_score: { type: ['number', 'null'] },
+    sentiment_score: { type: ['number', 'null'] },
+    news_score: { type: ['number', 'null'] },
+    event_score: { type: ['number', 'null'] },
+    fundamental_score: { type: ['number', 'null'] },
+    technical_direction: { type: ['string', 'null'] },
+    final_sentiment_label: { type: ['string', 'null'] },
+    final_news_label: { type: ['string', 'null'] },
+    final_event_label: { type: ['string', 'null'] },
+    calculation_version: { type: ['string', 'null'] },
+    created_at: { type: ['string', 'null'] },
+    updated_at: { type: ['string', 'null'] },
+  },
+} as const;
+
+export type TechnicalAlphaScore = FromSchema<typeof TechnicalAlphaScoreSchema>;
+
+/**
+ * Aligned with semantic_db.vw_technical_sentiment_score
+ */
+export const TechnicalSentimentScoreSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: ['integer', 'null'] },
+    stock_id: { type: ['integer', 'null'] },
+    ticker: { type: ['string', 'null'] },
+    score_date: { type: ['string', 'null'] },
+    daily_sentiment: { type: ['number', 'null'] },
+    current_sentiment_score: { type: ['number', 'null'] },
+    yesterday_sentiment: { type: ['number', 'null'] },
+    avg_7d_sentiment: { type: ['number', 'null'] },
+    avg_30d_sentiment: { type: ['number', 'null'] },
+    final_sentiment_score: { type: ['number', 'null'] },
+    final_sentiment_label: { type: ['string', 'null'] },
+    total_messages: { type: ['integer', 'null'] },
+    positive_count: { type: ['integer', 'null'] },
+    neutral_count: { type: ['integer', 'null'] },
+    negative_count: { type: ['integer', 'null'] },
+    sentiment_reasons: {},
+    calculation_version: { type: ['string', 'null'] },
+    created_at: { type: ['string', 'null'] },
+    updated_at: { type: ['string', 'null'] },
+  },
+} as const;
+
+export type TechnicalSentimentScore = FromSchema<
+  typeof TechnicalSentimentScoreSchema
+>;
+
+/**
+ * Aligned with semantic_db.vw_technical_news_score
+ */
+export const TechnicalNewsScoreSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: ['integer', 'null'] },
+    stock_id: { type: ['integer', 'null'] },
+    ticker: { type: ['string', 'null'] },
+    score_date: { type: ['string', 'null'] },
+    news_window_start: { type: ['string', 'null'] },
+    news_window_end: { type: ['string', 'null'] },
+    news_count: { type: ['integer', 'null'] },
+    final_news_score: { type: ['number', 'null'] },
+    final_news_label: { type: ['string', 'null'] },
+    key_drivers: {},
+    calculation_version: { type: ['string', 'null'] },
+    created_at: { type: ['string', 'null'] },
+    updated_at: { type: ['string', 'null'] },
+  },
+} as const;
+
+export type TechnicalNewsScore = FromSchema<typeof TechnicalNewsScoreSchema>;
+
+/**
+ * Aligned with semantic_db.vw_technical_events_score
+ */
+export const TechnicalEventsScoreSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    stock_id: { type: ['integer', 'null'] },
+    ticker: { type: ['string', 'null'] },
+    score_date: { type: ['string', 'null'] },
+    event_date: { type: ['string', 'null'] },
+    earning: { type: ['boolean', 'null'] },
+    event_score: { type: ['number', 'null'] },
+    final_event_label: { type: ['string', 'null'] },
+    event_type: { type: ['string', 'null'] },
+    event_direction: { type: ['string', 'null'] },
+    inspect: { type: ['string', 'null'] },
+    news_item_id: { type: ['integer', 'null'] },
+    source_published_at: { type: ['string', 'null'] },
+    headline: { type: ['string', 'null'] },
+    calculation_version: { type: ['string', 'null'] },
+    created_at: { type: ['string', 'null'] },
+    updated_at: { type: ['string', 'null'] },
+  },
+} as const;
+
+export type TechnicalEventsScore = FromSchema<typeof TechnicalEventsScoreSchema>;

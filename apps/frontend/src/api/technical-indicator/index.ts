@@ -2,10 +2,14 @@ import { AxiosInstance } from 'axios';
 import {
   getAiNewsSummary,
   getAiTechnicalOutlook,
+  getAlphaScore,
   getEnhancedCompositeSignals,
   getTechnicalEvents,
   getTechnicalIndicatorAnalysis,
   getTechnicalSentimentDaily,
+  getTechnicalSentimentScore,
+  getTechnicalNewsScore,
+  getTechnicalEventsScore,
 } from './technical-indicator';
 import { TECHNICAL_INDICATOR_QUERY_KEYS } from './query-constants';
 
@@ -50,5 +54,24 @@ export const technicalIndicatorQueries = {
     queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.EVENTS(stockId, limit),
     queryFn: (apiClient: AxiosInstance) =>
       getTechnicalEvents(apiClient, stockId, limit),
+  }),
+  alphaScore: (stockId: number) => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.ALPHA_SCORE(stockId),
+    queryFn: (apiClient: AxiosInstance) => getAlphaScore(apiClient, stockId),
+  }),
+  sentimentScore: (stockId: number, days = 30) => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.SENTIMENT_SCORE(stockId, days),
+    queryFn: (apiClient: AxiosInstance) =>
+      getTechnicalSentimentScore(apiClient, stockId, days),
+  }),
+  newsScore: (stockId: number, days = 30) => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.NEWS_SCORE(stockId, days),
+    queryFn: (apiClient: AxiosInstance) =>
+      getTechnicalNewsScore(apiClient, stockId, days),
+  }),
+  eventsScore: (stockId: number, days = 30) => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.EVENTS_SCORE(stockId, days),
+    queryFn: (apiClient: AxiosInstance) =>
+      getTechnicalEventsScore(apiClient, stockId, days),
   }),
 };

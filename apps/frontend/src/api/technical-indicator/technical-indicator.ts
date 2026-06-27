@@ -4,8 +4,12 @@ import {
   TechnicalAiNewsSummary,
   TechnicalAiOutlook,
   TechnicalAiEvent,
+  TechnicalAlphaScore,
   TechnicalIndicatorAnalysis,
   TechnicalSentimentDaily,
+  TechnicalSentimentScore,
+  TechnicalNewsScore,
+  TechnicalEventsScore,
 } from '@ef-workspace/shared-utility';
 
 export const getTechnicalSentimentDaily = async (
@@ -75,6 +79,53 @@ export const getTechnicalEvents = async (
   const response = await apiClient.get<TechnicalAiEvent[]>(
     '/technical-indicator/events',
     { params: { stockId, limit } }
+  );
+  return response.data;
+};
+
+export const getAlphaScore = async (
+  apiClient: AxiosInstance,
+  stockId: number
+): Promise<TechnicalAlphaScore | null> => {
+  const response = await apiClient.get<TechnicalAlphaScore | null>(
+    '/technical-indicator/alpha-score',
+    { params: { stockId } }
+  );
+  return response.data;
+};
+
+export const getTechnicalSentimentScore = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  days = 30
+): Promise<TechnicalSentimentScore[]> => {
+  const response = await apiClient.get<TechnicalSentimentScore[]>(
+    '/technical-indicator/sentiment-score',
+    { params: { stockId, days } }
+  );
+  return response.data;
+};
+
+export const getTechnicalNewsScore = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  days = 30
+): Promise<TechnicalNewsScore[]> => {
+  const response = await apiClient.get<TechnicalNewsScore[]>(
+    '/technical-indicator/news-score',
+    { params: { stockId, days } }
+  );
+  return response.data;
+};
+
+export const getTechnicalEventsScore = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  days = 30
+): Promise<TechnicalEventsScore[]> => {
+  const response = await apiClient.get<TechnicalEventsScore[]>(
+    '/technical-indicator/events-score',
+    { params: { stockId, days } }
   );
   return response.data;
 };

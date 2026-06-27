@@ -98,5 +98,9 @@ export const VIEW_NAMES = {
     VW_TECHNICAL_AI_OUTLOOK: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_ai_outlook`,
     VW_TECHNICAL_AI_NEWS_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_ai_news_summary`,
     VW_TECHNICAL_AI_EVENTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_ai_events`,
+    VW_TECHNICAL_ALPHA_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_alpha_score`,
+    VW_TECHNICAL_SENTIMENT_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_sentiment_score`,
+    VW_TECHNICAL_NEWS_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_news_score`,
+    VW_TECHNICAL_EVENTS_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_events_score`,
   },
 };

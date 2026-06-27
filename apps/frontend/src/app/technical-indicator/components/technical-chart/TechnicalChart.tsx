@@ -98,6 +98,21 @@ const getRowsForSymbol = (
   return fallbackEntry?.[1];
 };
 
+const getLatestDateKeyFromRows = (rows: unknown): string | undefined => {
+  if (!Array.isArray(rows) || rows.length === 0) return undefined;
+
+  return rows
+    .map((record) =>
+      String((record as { date?: string }).date || '').slice(0, 10)
+    )
+    .filter(Boolean)
+    .sort()
+    .pop();
+};
+
+const filterCandlesToDateKey = (candles: ChartCandle[], dateKey: string) =>
+  candles.filter((candle) => candle.date.trim().slice(0, 10) === dateKey);
+
 const TechnicalChart = ({
   selectedPeriod,
   onPeriodChange,
@@ -229,13 +244,6 @@ const TechnicalChart = ({
     }
   }, [eodCandles]);
 
-  const rawCandles = isIntradayPeriod
-    ? realtimeCandles.length > 0
-      ? realtimeCandles
-      : lastIntradayCandles
-    : eodCandles.length > 0
-      ? eodCandles
-      : lastEodCandles;
   const intradaySession = useMemo(
     () =>
       getMarketSessionForInsights(
@@ -248,14 +256,63 @@ const TechnicalChart = ({
       stockSymbol,
     ]
   );
-  const allCandles = useMemo(
+  const latestIntradayDateKey = useMemo(
     () =>
-      isIntradayPeriod
-        ? filterIntradayCandlesToLatestSession(rawCandles, intradaySession)
-        : rawCandles,
-    [intradaySession, isIntradayPeriod, rawCandles]
+      getLatestDateKeyFromRows(
+        getRowsForSymbol(realtimeBySymbol, symbolCandidates)
+      ),
+    [realtimeBySymbol, symbolCandidates]
+  );
+  const eodSource = useMemo(
+    () => (eodCandles.length > 0 ? eodCandles : lastEodCandles),
+    [eodCandles, lastEodCandles]
   );
   const visibleCandleLimit = MAX_VISIBLE_CANDLES_BY_PERIOD[selectedPeriod];
+  const { allCandles, chartUsesIntradayTimestamps } = useMemo(() => {
+    if (!isIntradayPeriod) {
+      return {
+        allCandles: eodSource,
+        chartUsesIntradayTimestamps: false,
+      };
+    }
+
+    const intradaySource =
+      realtimeCandles.length > 0 ? realtimeCandles : lastIntradayCandles;
+    let sessionCandles = intradaySource;
+
+    if (latestIntradayDateKey) {
+      sessionCandles = filterCandlesToDateKey(
+        intradaySource,
+        latestIntradayDateKey
+      );
+    }
+
+    sessionCandles = filterIntradayCandlesToLatestSession(
+      sessionCandles,
+      intradaySession
+    );
+
+    if (sessionCandles.length > 0) {
+      return {
+        allCandles: sessionCandles,
+        chartUsesIntradayTimestamps: true,
+      };
+    }
+
+    // Market closed or stale realtime — show recent EOD from historical endpoint
+    return {
+      allCandles: eodSource.slice(-visibleCandleLimit),
+      chartUsesIntradayTimestamps: false,
+    };
+  }, [
+    eodSource,
+    intradaySession,
+    isIntradayPeriod,
+    lastIntradayCandles,
+    latestIntradayDateKey,
+    realtimeCandles,
+    visibleCandleLimit,
+  ]);
   const candles = useMemo(
     () => allCandles.slice(-visibleCandleLimit),
     [allCandles, visibleCandleLimit]
@@ -340,11 +397,11 @@ const TechnicalChart = ({
   // Volume: for 1D show total session volume (sum all candles), for other
   // periods latestCandle.volume is already the full day bar volume
   const displayVolume = useMemo(() => {
-    if (isIntradayPeriod && allCandles.length > 0) {
+    if (chartUsesIntradayTimestamps && allCandles.length > 0) {
       return allCandles.reduce((sum, c) => sum + (c.volume ?? 0), 0);
     }
     return latestCandle?.volume ?? null;
-  }, [allCandles, isIntradayPeriod, latestCandle?.volume]);
+  }, [allCandles, chartUsesIntradayTimestamps, latestCandle?.volume]);
 
   const ma20 = useMemo(() => getAverageClose(allCandles, 20), [allCandles]);
   const ma50 = useMemo(() => getAverageClose(allCandles, 50), [allCandles]);
@@ -360,29 +417,29 @@ const TechnicalChart = ({
   const highchartsOhlcData = useMemo(
     () =>
       candles.map((candle) => [
-        getCandleTimestamp(candle.date, isIntradayPeriod),
+        getCandleTimestamp(candle.date, chartUsesIntradayTimestamps),
         candle.open,
         candle.high,
         candle.low,
         candle.close,
       ]),
-    [candles, isIntradayPeriod]
+    [candles, chartUsesIntradayTimestamps]
   );
   const highchartsVolumeData = useMemo(
     () =>
       candles.map((candle) => [
-        getCandleTimestamp(candle.date, isIntradayPeriod),
+        getCandleTimestamp(candle.date, chartUsesIntradayTimestamps),
         candle.volume,
       ]),
-    [candles, isIntradayPeriod]
+    [candles, chartUsesIntradayTimestamps]
   );
   const highchartsLineData = useMemo(
     () =>
       candles.map((candle) => [
-        getCandleTimestamp(candle.date, isIntradayPeriod),
+        getCandleTimestamp(candle.date, chartUsesIntradayTimestamps),
         candle.close,
       ]),
-    [candles, isIntradayPeriod]
+    [candles, chartUsesIntradayTimestamps]
   );
   const chartXRange = useMemo(() => {
     const timestamps = highchartsLineData.map(([timestamp]) => timestamp);
@@ -577,7 +634,7 @@ const TechnicalChart = ({
         highchartsOhlcData,
         highchartsVolumeData,
         autoPriceLevels,
-        isIntradayPeriod,
+        isIntradayPeriod: chartUsesIntradayTimestamps,
         latestCandle,
         pendingDrawingPoint,
         priceSeriesName,
@@ -598,7 +655,7 @@ const TechnicalChart = ({
       highchartsOhlcData,
       highchartsVolumeData,
       autoPriceLevels,
-      isIntradayPeriod,
+      chartUsesIntradayTimestamps,
       latestCandle,
       pendingDrawingPoint,
       priceSeriesName,
@@ -617,7 +674,10 @@ const TechnicalChart = ({
       chartThemeMode={chartThemeMode}
       isLoading={
         isIntradayPeriod
-          ? realtimeLoading || realtimeFetching
+          ? realtimeLoading ||
+            realtimeFetching ||
+            eodLoading ||
+            eodFetching
           : eodLoading || eodFetching
       }
       isModal={isModal}

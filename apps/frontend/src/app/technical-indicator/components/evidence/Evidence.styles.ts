@@ -116,6 +116,23 @@ export const useEvidenceStyles = (colorMode: TechnicalIndicatorColorMode) => {
       overflow: 'hidden',
       textOverflow: 'ellipsis',
     },
+    rowLink: {
+      color: colors.accent,
+      fontFamily: pageFontFamily,
+      fontSize: '0.82rem',
+      fontWeight: 600,
+      lineHeight: 1.25,
+      textAlign: 'right' as const,
+      whiteSpace: 'nowrap' as const,
+      minWidth: 0,
+      flex: '1 1 45%',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      textDecoration: 'none',
+      '&:hover': {
+        textDecoration: 'underline',
+      },
+    },
     rowTooltip: {
       backgroundColor: '#000000',
       color: '#FFFFFF',

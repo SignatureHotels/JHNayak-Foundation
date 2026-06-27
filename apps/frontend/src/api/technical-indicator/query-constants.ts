@@ -38,4 +38,27 @@ export const TECHNICAL_INDICATOR_QUERY_KEYS = {
     stockId,
     limit ?? 1,
   ],
+  ALPHA_SCORE: (stockId: number) => [
+    'technical-indicator',
+    'alpha-score',
+    stockId,
+  ],
+  SENTIMENT_SCORE: (stockId: number, days?: number) => [
+    'technical-indicator',
+    'sentiment-score',
+    stockId,
+    days ?? 30,
+  ],
+  NEWS_SCORE: (stockId: number, days?: number) => [
+    'technical-indicator',
+    'news-score',
+    stockId,
+    days ?? 30,
+  ],
+  EVENTS_SCORE: (stockId: number, days?: number) => [
+    'technical-indicator',
+    'events-score',
+    stockId,
+    days ?? 30,
+  ],
 };

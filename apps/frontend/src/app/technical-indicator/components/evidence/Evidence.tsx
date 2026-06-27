@@ -9,15 +9,22 @@ import {
 } from '@mdi/js';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useTechnicalSentimentDaily } from '../../../../api-hooks/technical-indicator/useTechnicalSentimentDaily';
-import { useAiNewsSummary } from '../../../../api-hooks/technical-indicator/useAiNewsSummary';
-import { useTechnicalEvents } from '../../../../api-hooks/technical-indicator/useTechnicalEvents';
+import { useTechnicalSentimentScore } from '../../../../api-hooks/technical-indicator/useTechnicalSentimentScore';
+import { useTechnicalNewsScore } from '../../../../api-hooks/technical-indicator/useTechnicalNewsScore';
+import { useTechnicalEventsScore } from '../../../../api-hooks/technical-indicator/useTechnicalEventsScore';
 import { getTechnicalIndicatorPalette, TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useEvidenceStyles } from './Evidence.styles';
+
+type EvidenceRow = {
+  label: string;
+  value: string;
+  href?: string;
+};
 
 type EvidenceCardData = {
   title: string;
   icon: string;
-  rows?: { label: string; value: string }[];
+  rows?: EvidenceRow[];
   isEmpty?: boolean;
 };
 
@@ -29,43 +36,82 @@ type EvidenceProps = {
 
 const MAX_LABEL_WORDS = 2;
 
-const formatSignedScore = (
-  value: number | null | undefined,
-  decimals = 2
-): string => {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return '-';
-  }
-  const num = Number(value);
-  const formatted = num.toFixed(decimals);
-  if (num > 0) return `+${formatted}`;
-  return formatted;
-};
-
-const formatImportanceScore = (value: number | null | undefined): string => {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+const formatNumericScore = (score: number | null | undefined): string => {
+  if (score === null || score === undefined || Number.isNaN(Number(score))) {
     return EMPTY_PLACEHOLDER;
   }
-  return Number(value).toFixed(2);
+
+  const numericScore = Number(score);
+  return Number.isInteger(numericScore)
+    ? String(numericScore)
+    : numericScore.toFixed(2);
 };
 
-const formatAiEventHeadline = (
-  headline: string | null | undefined,
-  summaryShort: string | null | undefined
-): string => {
-  const text = headline?.trim() || summaryShort?.trim();
-  return text || EMPTY_PLACEHOLDER;
+const formatKeyDriverCategory = (keyDrivers: unknown): string => {
+  if (!keyDrivers) return EMPTY_PLACEHOLDER;
+
+  let parsed: unknown = keyDrivers;
+  if (typeof keyDrivers === 'string') {
+    try {
+      parsed = JSON.parse(keyDrivers);
+    } catch {
+      return EMPTY_PLACEHOLDER;
+    }
+  }
+
+  if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+    const record = parsed as Record<string, unknown>;
+    const category = record.category;
+
+    if (category != null && String(category).trim()) {
+      return formatCategoryLabel(String(category));
+    }
+  }
+
+  if (Array.isArray(parsed)) {
+    const categories = parsed
+      .map((item) => {
+        if (typeof item === 'object' && item !== null) {
+          const category = (item as Record<string, unknown>).category;
+          return category != null ? String(category).trim() : '';
+        }
+        return '';
+      })
+      .filter(Boolean);
+
+    if (categories.length > 0) {
+      return categories.map((category) => formatCategoryLabel(category)).join(', ');
+    }
+  }
+
+  return EMPTY_PLACEHOLDER;
 };
 
 const formatEventDate = (value: string | null | undefined): string => {
   if (!value) return EMPTY_PLACEHOLDER;
-  const date = new Date(value);
+  const date = new Date(value.includes('T') ? value : `${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: '2-digit',
   });
+};
+
+const getInspectHref = (inspect: string | null | undefined): string | null => {
+  const trimmed = inspect?.trim();
+  if (!trimmed) return null;
+
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol === 'http:' || url.protocol === 'https:') {
+      return url.toString();
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
 };
 
 const formatCategoryLabel = (value: string | null | undefined): string => {
@@ -77,52 +123,54 @@ const formatCategoryLabel = (value: string | null | undefined): string => {
     .join(' ');
 };
 
-const formatBullishTone = (sentimentSplit: string | null | undefined): string => {
-  if (!sentimentSplit) return '-';
+const formatSentimentReasons = (reasons: unknown): string => {
+  if (!reasons) return EMPTY_PLACEHOLDER;
 
-  const trimmed = sentimentSplit.trim();
-  if (!trimmed) return '-';
-
-  try {
-    const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-    const bullish =
-      parsed.bullish ??
-      parsed.Bullish ??
-      parsed.positive ??
-      parsed.Positive;
-
-    if (bullish != null && !Number.isNaN(Number(bullish))) {
-      return `${Number(bullish).toFixed(0)}%`;
+  let parsed: unknown = reasons;
+  if (typeof reasons === 'string') {
+    try {
+      parsed = JSON.parse(reasons);
+    } catch {
+      return reasons.trim() || EMPTY_PLACEHOLDER;
     }
-  } catch {
-    // fall through
   }
 
-  const positiveMatch = trimmed.match(
-    /(\d+(?:\.\d+)?)\s*(?:positive|pos|bullish|bull)/i
-  );
-  const negativeMatch = trimmed.match(
-    /(\d+(?:\.\d+)?)\s*(?:negative|neg|bearish|bear)/i
-  );
+  if (Array.isArray(parsed)) {
+    const keywords = parsed
+      .map((item) => {
+        if (typeof item === 'string') return item.trim();
+        if (typeof item === 'object' && item !== null) {
+          const record = item as Record<string, unknown>;
+          const text =
+            record.keyword ??
+            record.text ??
+            record.reason ??
+            record.label ??
+            record.value;
+          return text != null ? String(text).trim() : '';
+        }
+        return '';
+      })
+      .filter(Boolean);
 
-  if (positiveMatch || negativeMatch) {
-    const positive = Number(positiveMatch?.[1] ?? 0);
-    const negative = Number(negativeMatch?.[1] ?? 0);
-    const total = positive + negative;
+    return keywords.length > 0 ? keywords.join(', ') : EMPTY_PLACEHOLDER;
+  }
 
-    if (total > 0) {
-      return `${Math.round((positive / total) * 100)}%`;
+  if (typeof parsed === 'object' && parsed !== null) {
+    const record = parsed as Record<string, unknown>;
+    const nested = record.keywords ?? record.reasons ?? record.items;
+    if (nested) {
+      return formatSentimentReasons(nested);
     }
 
-    return `${positive.toFixed(0)}%`;
+    const values = Object.values(record)
+      .map((value) => (typeof value === 'string' ? value.trim() : ''))
+      .filter(Boolean);
+
+    return values.length > 0 ? values.join(', ') : EMPTY_PLACEHOLDER;
   }
 
-  const percentMatch = trimmed.match(/(\d+(?:\.\d+)?)\s*%/);
-  if (percentMatch) {
-    return `${Number(percentMatch[1]).toFixed(0)}%`;
-  }
-
-  return trimmed;
+  return EMPTY_PLACEHOLDER;
 };
 
 const truncateToWords = (
@@ -217,59 +265,69 @@ const RowText = ({
 const Evidence = ({ colorMode }: EvidenceProps) => {
   const styles = useEvidenceStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
-  const { stockId, ticker, dataTicker, isLoading: isStockLoading } = useStockFromTicker();
+  const { stockId, dataTicker, isLoading: isStockLoading } = useStockFromTicker();
   const canFetchStockData = Boolean(stockId) && Boolean(dataTicker) && !isStockLoading;
 
-  const { data = [], isLoading: isSentimentLoading } = useTechnicalSentimentDaily(stockId, 1, {
+  const { data = [], isLoading: isTechnicalLoading } = useTechnicalSentimentDaily(stockId, 1, {
     enabled: canFetchStockData,
   });
-  const { data: newsSummary, isLoading: isNewsLoading } = useAiNewsSummary(stockId, {
-    enabled: canFetchStockData,
-  });
-  const { data: events = [], isLoading: isEventsLoading } = useTechnicalEvents(stockId, 1, {
-    enabled: canFetchStockData,
-  });
+  const { data: sentimentScoreData = [], isLoading: isSentimentScoreLoading } =
+    useTechnicalSentimentScore(stockId, 1, {
+      enabled: canFetchStockData,
+    });
+  const { data: newsScoreData = [], isLoading: isNewsScoreLoading } =
+    useTechnicalNewsScore(stockId, 1, {
+      enabled: canFetchStockData,
+    });
+  const { data: eventsScoreData = [], isLoading: isEventsScoreLoading } =
+    useTechnicalEventsScore(stockId, 1, {
+      enabled: canFetchStockData,
+    });
 
   const record = data?.[0];
-  const latestEvent = events?.[0];
+  const sentimentScoreRecord = sentimentScoreData?.[0];
+  const newsScoreRecord = newsScoreData?.[0];
+  const eventsScoreRecord = eventsScoreData?.[0];
   const isLoading =
     isStockLoading ||
-    (canFetchStockData && (isSentimentLoading || isNewsLoading || isEventsLoading));
+    (canFetchStockData &&
+      (isTechnicalLoading ||
+        isSentimentScoreLoading ||
+        isNewsScoreLoading ||
+        isEventsScoreLoading));
 
-  const hasNewsData = Boolean(
-    newsSummary &&
-      Number(newsSummary.stock_id) === Number(stockId) &&
-      (newsSummary.news_score != null ||
-        newsSummary.news_count != null ||
-        newsSummary.news_tone?.trim() ||
-        newsSummary.sentiment_split?.trim() ||
-        newsSummary.sentiment?.trim())
+  const hasSentimentScoreData = Boolean(
+    sentimentScoreRecord &&
+      Number(sentimentScoreRecord.stock_id) === Number(stockId) &&
+      (sentimentScoreRecord.final_sentiment_score != null ||
+        sentimentScoreRecord.final_sentiment_label?.trim() ||
+        sentimentScoreRecord.positive_count != null ||
+        sentimentScoreRecord.negative_count != null ||
+        sentimentScoreRecord.sentiment_reasons)
   );
-  const hasEventData = Boolean(
-    latestEvent &&
-      Number(latestEvent.stock_id) === Number(stockId) &&
-      (latestEvent.importance_score != null ||
-        latestEvent.headline?.trim() ||
-        latestEvent.summary_short?.trim() ||
-        latestEvent.published_at)
+
+  const hasNewsScoreData = Boolean(
+    newsScoreRecord &&
+      Number(newsScoreRecord.stock_id) === Number(stockId) &&
+      (newsScoreRecord.final_news_score != null ||
+        newsScoreRecord.final_news_label?.trim() ||
+        newsScoreRecord.news_count != null ||
+        newsScoreRecord.key_drivers)
+  );
+  const hasEventsScoreData = Boolean(
+    eventsScoreRecord &&
+      Number(eventsScoreRecord.stock_id) === Number(stockId) &&
+      (eventsScoreRecord.event_score != null ||
+        eventsScoreRecord.final_event_label?.trim() ||
+        eventsScoreRecord.event_type?.trim() ||
+        eventsScoreRecord.inspect?.trim() ||
+        eventsScoreRecord.event_date)
   );
 
   // Helper to format themes safely
-  const formatThemesValue = (themesField: unknown): string => {
-    if (!themesField) return '0';
-    let themes: string[] = [];
-    if (Array.isArray(themesField)) {
-      themes = themesField;
-    } else if (typeof themesField === 'string') {
-      try {
-        themes = JSON.parse(themesField) as string[];
-      } catch {
-        return '0';
-      }
-    }
-    if (!Array.isArray(themes) || themes.length === 0) return '0';
-
-    return `${themes.length} (${themes.join(', ')})`;
+  const capitalize = (val: string | null | undefined): string => {
+    if (!val) return '';
+    return val.charAt(0).toUpperCase() + val.slice(1).toLowerCase();
   };
 
   const getSignalPrefix = (signal: string | null | undefined): string => {
@@ -277,11 +335,6 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
     if (s.includes('bull')) return '▲ ';
     if (s.includes('bear')) return '▼ ';
     return '';
-  };
-
-  const capitalize = (val: string | null | undefined): string => {
-    if (!val) return '';
-    return val.charAt(0).toUpperCase() + val.slice(1).toLowerCase();
   };
 
   if (isLoading) {
@@ -328,77 +381,87 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
     },
   ];
 
-  const sentimentRows = [
-    {
-      label: 'Score',
-      value: record?.sent_score != null ? `${Number(record.sent_score).toFixed(2)} (${capitalize(record.sent_label) || 'Neutral'})` : '- (Neutral)',
-    },
-    {
-      label: 'Mentions',
-      value: record?.sent_mentions != null ? String(record.sent_mentions) : '0',
-    },
-    {
-      label: 'Trending',
-      value: record?.sent_trending != null ? `${Number(record.sent_trending).toFixed(1)}x` : '0.0x',
-    },
-    {
-      label: 'Themes',
-      value: record ? formatThemesValue(record.sent_themes) : '0',
-    },
-  ];
-
-  const newsRows = hasNewsData
+  const sentimentRows = hasSentimentScoreData
     ? [
       {
         label: 'Score',
-        value:
-          newsSummary?.news_score != null
-            ? formatSignedScore(newsSummary.news_score, 2)
-            : EMPTY_PLACEHOLDER,
+        value: formatNumericScore(sentimentScoreRecord?.final_sentiment_score),
       },
       {
-        label: 'Article',
-        value:
-          newsSummary?.news_count != null
-            ? String(newsSummary.news_count)
-            : EMPTY_PLACEHOLDER,
+        label: 'Label',
+        value: sentimentScoreRecord?.final_sentiment_label?.trim()
+          ? capitalize(sentimentScoreRecord.final_sentiment_label)
+          : 'Neutral',
       },
       {
-        label: 'News',
-        value: newsSummary?.news_tone
-          ? capitalize(newsSummary.news_tone)
-          : EMPTY_PLACEHOLDER,
+        label: 'Positive',
+        value:
+          sentimentScoreRecord?.positive_count != null
+            ? String(sentimentScoreRecord.positive_count)
+            : '0',
       },
       {
-        label: 'Bullish Tone',
+        label: 'Negative',
         value:
-          newsSummary?.sentiment_split || newsSummary?.sentiment
-            ? formatBullishTone(newsSummary.sentiment_split || newsSummary.sentiment)
-            : EMPTY_PLACEHOLDER,
+          sentimentScoreRecord?.negative_count != null
+            ? String(sentimentScoreRecord.negative_count)
+            : '0',
+      },
+      {
+        label: 'Keywords',
+        value: formatSentimentReasons(sentimentScoreRecord?.sentiment_reasons),
       },
     ]
     : [];
 
-  const eventRows = hasEventData
+  const newsRows = hasNewsScoreData
     ? [
       {
         label: 'Score',
-        value: formatImportanceScore(latestEvent?.importance_score),
+        value: formatNumericScore(newsScoreRecord?.final_news_score),
       },
       {
-        label: 'Event',
-        value: formatAiEventHeadline(
-          latestEvent?.headline,
-          latestEvent?.summary_short
-        ),
+        label: 'Label',
+        value: newsScoreRecord?.final_news_label?.trim() || EMPTY_PLACEHOLDER,
       },
       {
-        label: 'Date',
-        value: formatEventDate(latestEvent?.published_at),
+        label: 'News Count',
+        value:
+          newsScoreRecord?.news_count != null
+            ? String(newsScoreRecord.news_count)
+            : '0',
       },
       {
         label: 'Category',
-        value: formatCategoryLabel(latestEvent?.news_category),
+        value: formatKeyDriverCategory(newsScoreRecord?.key_drivers),
+      },
+    ]
+    : [];
+
+  const inspectHref = getInspectHref(eventsScoreRecord?.inspect);
+
+  const eventRows: EvidenceRow[] = hasEventsScoreData
+    ? [
+      {
+        label: 'Event Score',
+        value: formatNumericScore(eventsScoreRecord?.event_score),
+      },
+      {
+        label: 'Label',
+        value: eventsScoreRecord?.final_event_label?.trim() || EMPTY_PLACEHOLDER,
+      },
+      {
+        label: 'Event Type',
+        value: formatCategoryLabel(eventsScoreRecord?.event_type),
+      },
+      {
+        label: 'Inspect',
+        value: inspectHref ? 'Inspect' : EMPTY_PLACEHOLDER,
+        href: inspectHref ?? undefined,
+      },
+      {
+        label: 'Event Date',
+        value: formatEventDate(eventsScoreRecord?.event_date),
       },
     ]
     : [];
@@ -413,6 +476,7 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
       title: 'SENTIMENT EVIDENCE',
       icon: mdiMessageOutline,
       rows: sentimentRows,
+      isEmpty: !hasSentimentScoreData,
     },
     {
       title: 'FUNDAMENTAL EVIDENCE',
@@ -428,13 +492,13 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
       title: 'NEWS EVIDENCE',
       icon: mdiNewspaperVariantOutline,
       rows: newsRows,
-      isEmpty: !hasNewsData,
+      isEmpty: !hasNewsScoreData,
     },
     {
       title: 'EVENT EVIDENCE',
       icon: mdiNewspaperVariantMultipleOutline,
       rows: eventRows,
-      isEmpty: !hasEventData,
+      isEmpty: !hasEventsScoreData,
     },
   ];
 
@@ -470,12 +534,25 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
                         tooltipArrowSx={styles.rowTooltipArrow}
                         truncateWords
                       />
-                      <RowText
-                        text={String(row.value)}
-                        sx={styles.rowValue}
-                        tooltipSx={styles.rowTooltip}
-                        tooltipArrowSx={styles.rowTooltipArrow}
-                      />
+                      {row.href ? (
+                        <Typography
+                          component="a"
+                          href={row.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          noWrap
+                          sx={styles.rowLink}
+                        >
+                          {row.value}
+                        </Typography>
+                      ) : (
+                        <RowText
+                          text={String(row.value)}
+                          sx={styles.rowValue}
+                          tooltipSx={styles.rowTooltip}
+                          tooltipArrowSx={styles.rowTooltipArrow}
+                        />
+                      )}
                     </Box>
                   );
                 })

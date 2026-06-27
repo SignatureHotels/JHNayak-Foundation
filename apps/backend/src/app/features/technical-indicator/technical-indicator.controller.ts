@@ -6,6 +6,10 @@ import {
   TechnicalAiOutlook,
   TechnicalAiNewsSummary,
   TechnicalAiEvent,
+  TechnicalAlphaScore,
+  TechnicalSentimentScore,
+  TechnicalNewsScore,
+  TechnicalEventsScore,
 } from '@ef-workspace/shared-utility';
 import {
   TechnicalIndicatorPriceHigh,
@@ -90,6 +94,46 @@ export class TechnicalIndicatorController {
     return this.technicalIndicatorService.getTechnicalEvents(
       Number(stockId),
       Number(limit)
+    );
+  }
+
+  @Get('alpha-score')
+  async getAlphaScore(
+    @Query('stockId') stockId = ''
+  ): Promise<TechnicalAlphaScore | null> {
+    return this.technicalIndicatorService.getAlphaScore(Number(stockId));
+  }
+
+  @Get('sentiment-score')
+  async getSentimentScore(
+    @Query('stockId') stockId = '',
+    @Query('days') days = '30'
+  ): Promise<TechnicalSentimentScore[]> {
+    return this.technicalIndicatorService.getSentimentScore(
+      Number(stockId),
+      Number(days)
+    );
+  }
+
+  @Get('news-score')
+  async getNewsScore(
+    @Query('stockId') stockId = '',
+    @Query('days') days = '30'
+  ): Promise<TechnicalNewsScore[]> {
+    return this.technicalIndicatorService.getNewsScore(
+      Number(stockId),
+      Number(days)
+    );
+  }
+
+  @Get('events-score')
+  async getEventsScore(
+    @Query('stockId') stockId = '',
+    @Query('days') days = '30'
+  ): Promise<TechnicalEventsScore[]> {
+    return this.technicalIndicatorService.getEventsScore(
+      Number(stockId),
+      Number(days)
     );
   }
 }

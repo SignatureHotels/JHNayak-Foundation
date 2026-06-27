@@ -14,6 +14,10 @@ import {
   TechnicalAiOutlook,
   TechnicalAiNewsSummary,
   TechnicalAiEvent,
+  TechnicalAlphaScore,
+  TechnicalSentimentScore,
+  TechnicalNewsScore,
+  TechnicalEventsScore,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -281,6 +285,106 @@ export class TechnicalIndicatorService {
     `;
 
     return result.rows[0] ?? null;
+  }
+
+  async getAlphaScore(stockId: number): Promise<TechnicalAlphaScore | null> {
+    const normalizedStockId = Number(stockId);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_ALPHA_SCORE;
+
+    const result = await this.queryEngine.executeSql<TechnicalAlphaScore>`
+      SELECT *
+      FROM ${sql.raw(viewName)}
+      WHERE stock_id = ${normalizedStockId}
+        AND score_date = (
+          SELECT MAX(score_date)
+          FROM ${sql.raw(viewName)}
+          WHERE stock_id = ${normalizedStockId}
+        )
+      LIMIT 1
+    `;
+
+    return result.rows[0] ?? null;
+  }
+
+  async getSentimentScore(
+    stockId: number,
+    days = 30
+  ): Promise<TechnicalSentimentScore[]> {
+    const normalizedStockId = Number(stockId);
+    const normalizedDays = Math.min(Math.max(Number(days) || 30, 1), 365);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_SENTIMENT_SCORE;
+
+    const result = await this.queryEngine.executeSql<TechnicalSentimentScore>`
+      SELECT *
+      FROM ${sql.raw(viewName)}
+      WHERE stock_id = ${normalizedStockId}
+      ORDER BY score_date DESC
+      LIMIT ${normalizedDays}
+    `;
+
+    return result.rows;
+  }
+
+  async getNewsScore(
+    stockId: number,
+    days = 30
+  ): Promise<TechnicalNewsScore[]> {
+    const normalizedStockId = Number(stockId);
+    const normalizedDays = Math.min(Math.max(Number(days) || 30, 1), 365);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_NEWS_SCORE;
+
+    const result = await this.queryEngine.executeSql<TechnicalNewsScore>`
+      SELECT *
+      FROM ${sql.raw(viewName)}
+      WHERE stock_id = ${normalizedStockId}
+      ORDER BY score_date DESC
+      LIMIT ${normalizedDays}
+    `;
+
+    return result.rows;
+  }
+
+  async getEventsScore(
+    stockId: number,
+    days = 30
+  ): Promise<TechnicalEventsScore[]> {
+    const normalizedStockId = Number(stockId);
+    const normalizedDays = Math.min(Math.max(Number(days) || 30, 1), 365);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_EVENTS_SCORE;
+
+    const result = await this.queryEngine.executeSql<TechnicalEventsScore>`
+      SELECT *
+      FROM ${sql.raw(viewName)}
+      WHERE stock_id = ${normalizedStockId}
+      ORDER BY score_date DESC, event_date DESC NULLS LAST
+      LIMIT ${normalizedDays}
+    `;
+
+    return result.rows;
   }
 
   async getTechnicalEvents(
