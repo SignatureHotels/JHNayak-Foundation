@@ -7,22 +7,14 @@ import 'highcharts/indicators/rsi';
 import 'highcharts/indicators/vwap';
 import 'highcharts/modules/exporting';
 import { setHighcharts } from '@highcharts/react/Stock';
-import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
-import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
-import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import {
   calculateIntradayChange,
   hasFreshIntradayPrice,
   resolveStockPriceDisplay,
 } from '../../../../utils';
-import {
-  getMarketSessionForInsights,
-  INTRADAY_LIVE_REFETCH_MS,
-  INTRADAY_LIVE_STALE_TIME_MS,
-  shouldPollIntradayForInsights,
-} from '../../../portfolio/utils/equityMarketSession';
+import { getMarketSessionForInsights } from '../../../portfolio/utils/equityMarketSession';
+import { useTechnicalPriceFeed } from '../../hooks/useTechnicalPriceFeed';
 import {
   DEFAULT_ACTIVE_INDICATORS,
   EOD_DAYS_BY_PERIOD,
@@ -77,39 +69,6 @@ const mapRowsToCandles = (rows: unknown, isIntradayPeriod: boolean) => {
   );
 };
 
-const getRowsForSymbol = (
-  dataBySymbol: Record<string, unknown> | undefined,
-  symbolCandidates: string[]
-) => {
-  if (!dataBySymbol) return undefined;
-
-  for (const symbol of symbolCandidates) {
-    const rows = dataBySymbol[symbol];
-    if (Array.isArray(rows)) return rows;
-  }
-
-  const normalizedCandidates = new Set(
-    symbolCandidates.map((symbol) => symbol.toLowerCase())
-  );
-  const fallbackEntry = Object.entries(dataBySymbol).find(([symbol]) =>
-    normalizedCandidates.has(symbol.toLowerCase())
-  );
-
-  return fallbackEntry?.[1];
-};
-
-const getLatestDateKeyFromRows = (rows: unknown): string | undefined => {
-  if (!Array.isArray(rows) || rows.length === 0) return undefined;
-
-  return rows
-    .map((record) =>
-      String((record as { date?: string }).date || '').slice(0, 10)
-    )
-    .filter(Boolean)
-    .sort()
-    .pop();
-};
-
 const filterCandlesToDateKey = (candles: ChartCandle[], dateKey: string) =>
   candles.filter((candle) => candle.date.trim().slice(0, 10) === dateKey);
 
@@ -135,36 +94,36 @@ const TechnicalChart = ({
     useState<PendingTextAnnotation | null>(null);
   const [selectedDrawing, setSelectedDrawing] =
     useState<DrawingSelection | null>(null);
-  const [sessionClock, setSessionClock] = useState(0);
   const [lastIntradayCandles, setLastIntradayCandles] = useState<ChartCandle[]>(
     []
   );
   const [lastEodCandles, setLastEodCandles] = useState<ChartCandle[]>([]);
 
-  const { stockId, stockData, ticker } = useStockFromTicker();
-  const intradaySymbol = stockData?.ticker?.trim() || '';
-  const canFetch = Boolean(stockId) && Boolean(ticker);
-  const canFetchIntraday = Boolean(stockId) && Boolean(intradaySymbol);
-  const { data: chartMeta } = useStockChartMetadata(ticker, canFetch);
-  const symbolCandidates = useMemo(
-    () =>
-      [intradaySymbol, chartMeta?.stock_ticker].filter(
-        (symbol): symbol is string => Boolean(symbol)
-      ),
-    [chartMeta?.stock_ticker, intradaySymbol]
-  );
   const isIntradayPeriod = selectedPeriod === '1d';
   const eodDays = isIntradayPeriod
-    ? 7
+    ? 14
     : EOD_DAYS_BY_PERIOD[selectedPeriod];
 
-  useEffect(() => {
-    const id = window.setInterval(
-      () => setSessionClock((value) => value + 1),
-      60_000
-    );
-    return () => window.clearInterval(id);
-  }, []);
+  const {
+    stockId,
+    stockData,
+    chartMeta,
+    canFetchPrices,
+    pollIntraday,
+    rawRealtimeRows,
+    rawEodRows,
+    latestIntradayDateKey,
+    displaySymbol,
+    sessionVolume,
+    latestEodVolume,
+    realtimeFetching,
+    realtimeLoading,
+    eodFetching,
+    eodLoading,
+  } = useTechnicalPriceFeed({
+    eodDays,
+    fetchRealtime: isIntradayPeriod,
+  });
 
   useEffect(() => {
     setDrawingLines([]);
@@ -175,57 +134,13 @@ const TechnicalChart = ({
     setActiveInteractionMode(null);
   }, [selectedPeriod]);
 
-  const pollIntraday = useMemo(() => {
-    void sessionClock;
-    return shouldPollIntradayForInsights(
-      stockData?.country_name_display || stockData?.country_name
-    );
-  }, [
-    sessionClock,
-    stockData?.country_name_display,
-    stockData?.country_name,
-  ]);
-
-  const {
-    data: realtimeBySymbol,
-    isFetching: realtimeFetching,
-    isLoading: realtimeLoading,
-  } =
-    useRealtimePrices(
-      canFetchIntraday ? [intradaySymbol] : [],
-      canFetchIntraday && isIntradayPeriod,
-      {
-        refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
-        refetchIntervalInBackground: false,
-        staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
-      }
-    );
-  const {
-    data: eodBySymbol = {},
-    isFetching: eodFetching,
-    isLoading: eodLoading,
-  } =
-    useHistoricalPriceEod(
-      canFetchIntraday ? [intradaySymbol] : [],
-      eodDays,
-      canFetchIntraday
-    );
-
   const realtimeCandles = useMemo(
-    () =>
-      mapRowsToCandles(
-        getRowsForSymbol(realtimeBySymbol, symbolCandidates),
-        true
-      ),
-    [realtimeBySymbol, symbolCandidates]
-  );
-  const eodRowsForSymbol = useMemo(
-    () => getRowsForSymbol(eodBySymbol, symbolCandidates),
-    [eodBySymbol, symbolCandidates]
+    () => mapRowsToCandles(rawRealtimeRows, true),
+    [rawRealtimeRows]
   );
   const eodCandles = useMemo(
-    () => mapRowsToCandles(eodRowsForSymbol, false),
-    [eodRowsForSymbol]
+    () => mapRowsToCandles(rawEodRows, false),
+    [rawEodRows]
   );
 
   useEffect(() => {
@@ -244,20 +159,13 @@ const TechnicalChart = ({
     () =>
       getMarketSessionForInsights(
         stockData?.country_name_display || stockData?.country_name,
-        intradaySymbol
+        displaySymbol
       ),
     [
       stockData?.country_name_display,
       stockData?.country_name,
-      intradaySymbol,
+      displaySymbol,
     ]
-  );
-  const latestIntradayDateKey = useMemo(
-    () =>
-      getLatestDateKeyFromRows(
-        getRowsForSymbol(realtimeBySymbol, symbolCandidates)
-      ),
-    [realtimeBySymbol, symbolCandidates]
   );
   const eodSource = useMemo(
     () => (eodCandles.length > 0 ? eodCandles : lastEodCandles),
@@ -295,10 +203,10 @@ const TechnicalChart = ({
       };
     }
 
-    // Market closed or stale realtime — show recent EOD from historical endpoint
+    // 1D uses 1-min session data only (same as Insights) — no daily EOD fallback
     return {
-      allCandles: eodSource.slice(-visibleCandleLimit),
-      chartUsesIntradayTimestamps: false,
+      allCandles: [],
+      chartUsesIntradayTimestamps: true,
     };
   }, [
     eodSource,
@@ -307,7 +215,6 @@ const TechnicalChart = ({
     lastIntradayCandles,
     latestIntradayDateKey,
     realtimeCandles,
-    visibleCandleLimit,
   ]);
   const candles = useMemo(
     () => allCandles.slice(-visibleCandleLimit),
@@ -316,24 +223,13 @@ const TechnicalChart = ({
   const latestCandle = allCandles[allCandles.length - 1];
 
   // After-market data — same as StockValues for consistent price display
-  const { data: afterMarketData } = useAfterMarketData(stockId, canFetch);
+  const { data: afterMarketData } = useAfterMarketData(stockId, canFetchPrices);
   const mostRecentAfterMarket = useMemo(() => {
     if (!afterMarketData || afterMarketData.length === 0) return undefined;
     return [...afterMarketData]
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .pop();
   }, [afterMarketData]);
-
-  // Raw realtime rows — use symbolCandidates fallback (same as candle pipeline)
-  // to avoid key-mismatch when API returns a different symbol variant
-  const rawRealtimeRows = useMemo(
-    () => {
-      const rows = getRowsForSymbol(realtimeBySymbol, symbolCandidates);
-      return Array.isArray(rows) ? rows : undefined;
-    },
-    [realtimeBySymbol, symbolCandidates]
-  ) as any[] | undefined;
-  const rawEodRows = Array.isArray(eodRowsForSymbol) ? eodRowsForSymbol : undefined;
 
   // Use identical logic to StockValues: resolve price through live → after-market → fallback
   const {
@@ -343,8 +239,7 @@ const TechnicalChart = ({
     status: calcStatus,
   } = useMemo(
     () => calculateIntradayChange(rawRealtimeRows, rawEodRows),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [realtimeBySymbol, eodBySymbol, intradaySymbol]
+    [rawEodRows, rawRealtimeRows]
   );
 
   const hasLiveIntraday =
@@ -390,14 +285,18 @@ const TechnicalChart = ({
     };
   }, [allCandles, isIntradayPeriod, resolvedPriceDisplay]);
 
-  // Volume: for 1D show total session volume (sum all candles), for other
-  // periods latestCandle.volume is already the full day bar volume
+  // Volume: shared with StockValues via useTechnicalPriceFeed
   const displayVolume = useMemo(() => {
-    if (chartUsesIntradayTimestamps && allCandles.length > 0) {
-      return allCandles.reduce((sum, c) => sum + (c.volume ?? 0), 0);
+    if (isIntradayPeriod) {
+      return sessionVolume ?? latestEodVolume;
     }
-    return latestCandle?.volume ?? null;
-  }, [allCandles, chartUsesIntradayTimestamps, latestCandle?.volume]);
+    return latestCandle?.volume ?? latestEodVolume ?? null;
+  }, [
+    isIntradayPeriod,
+    latestCandle?.volume,
+    latestEodVolume,
+    sessionVolume,
+  ]);
 
   const ma20 = useMemo(() => getAverageClose(allCandles, 20), [allCandles]);
   const ma50 = useMemo(() => getAverageClose(allCandles, 50), [allCandles]);
@@ -406,8 +305,8 @@ const TechnicalChart = ({
     () => getAutoSupportResistanceLevels(candles),
     [candles]
   );
-  const chartTitle = `${intradaySymbol || ticker || 'Stock'} Technical Chart`;
-  const priceSeriesName = intradaySymbol || ticker || 'Price';
+  const chartTitle = `${displaySymbol} Technical Chart`;
+  const priceSeriesName = displaySymbol;
   const showChart = candles.length > 0;
 
   const highchartsOhlcData = useMemo(

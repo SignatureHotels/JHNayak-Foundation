@@ -2,7 +2,6 @@ import { Box, Typography } from '@mui/material';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useAlphaScore } from '../../../../api-hooks/technical-indicator/useAlphaScore';
 import {
-  indicatorRecommendationCard,
   indicatorScoreCards,
   IndicatorCardTone,
 } from '../../mock-data';
@@ -96,10 +95,6 @@ const IndicatorCards = ({ colorMode }: IndicatorCardsProps) => {
     enabled: canFetchStockData,
   });
 
-  const recommendationAction =
-    alphaScore?.recommendation?.trim().toUpperCase() || '-';
-  const recommendationConfidence = toRoundedScore(alphaScore?.confidence_score);
-
   const getCardDisplay = (title: string): CardDisplay => {
     if (!alphaScore) return EMPTY_CARD;
 
@@ -174,21 +169,6 @@ const IndicatorCards = ({ colorMode }: IndicatorCardsProps) => {
             </Box>
           );
         })}
-
-        <Box sx={styles.recommendationCard}>
-          <Typography sx={styles.recommendationTitle}>
-            {indicatorRecommendationCard.title}
-          </Typography>
-          <Box sx={styles.buyButton}>{recommendationAction}</Box>
-          <Box sx={styles.confidenceWrapper}>
-            <Typography sx={styles.confidenceValue}>
-              {recommendationConfidence !== null
-                ? `${recommendationConfidence}%`
-                : '-'}
-            </Typography>
-            <Typography sx={styles.confidenceLabel}>Confidence</Typography>
-          </Box>
-        </Box>
       </Box>
     </Box>
   );

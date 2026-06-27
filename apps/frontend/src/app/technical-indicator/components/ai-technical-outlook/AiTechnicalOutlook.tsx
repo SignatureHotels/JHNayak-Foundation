@@ -1,7 +1,6 @@
 import { Box, CircularProgress, Typography } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiMinus, mdiTrendingDown, mdiTrendingUp } from '@mdi/js';
-import { TechnicalAiOutlook } from '@ef-workspace/shared-utility';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useAiTechnicalOutlook } from '../../../../api-hooks/technical-indicator/useAiTechnicalOutlook';
 import { TechnicalIndicatorColorMode } from '../../utils/colorMode';
@@ -94,30 +93,6 @@ const getBiasDirection = (
   return 'neutral';
 };
 
-const formatPrice = (value: number | null | undefined): string | null => {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return null;
-  }
-  return `$${Number(value).toFixed(2)}`;
-};
-
-const buildRecommendedActionDescription = (
-  outlook: TechnicalAiOutlook
-): string => {
-  const parts: string[] = [];
-  const stopLoss = formatPrice(outlook.stop_loss);
-  const targetPrice = formatPrice(outlook.target_price);
-
-  if (stopLoss) {
-    parts.push(`with stop-loss at ${stopLoss}`);
-  }
-  if (targetPrice) {
-    parts.push(`Target: ${targetPrice}`);
-  }
-
-  return parts.join('. ');
-};
-
 const getBiasIcon = (
   direction: BiasDirection
 ): { path: string; color: string } => {
@@ -183,8 +158,6 @@ const AiTechnicalOutlook = ({ colorMode }: AiTechnicalOutlookProps) => {
   const biasIcon = getBiasIcon(biasDirection);
   const keyDrivers = parseJsonList(data.key_drivers);
   const riskVectors = parseJsonList(data.risk_vectors);
-  const action = (data.recommended_action || 'HOLD').toUpperCase();
-  const actionDescription = buildRecommendedActionDescription(data);
 
   return (
     <Box sx={styles.card}>
@@ -250,16 +223,6 @@ const AiTechnicalOutlook = ({ colorMode }: AiTechnicalOutlookProps) => {
             )}
           </Box>
         </Box>
-      </Box>
-
-      <Box sx={styles.actionBox}>
-        <Typography sx={styles.actionTitle}>Recommended Action</Typography>
-        <Typography sx={styles.actionText}>
-          <Box component="span" sx={styles.actionWord}>
-            {action}
-          </Box>
-          {actionDescription ? ` ${actionDescription}` : ''}
-        </Typography>
       </Box>
     </Box>
   );

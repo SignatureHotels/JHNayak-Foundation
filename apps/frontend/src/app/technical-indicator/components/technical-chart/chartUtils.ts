@@ -302,3 +302,47 @@ export const filterIntradayCandlesToLatestSession = (
 
   return sessionCandles.length > 0 ? sessionCandles : sameTradingDateCandles;
 };
+
+/** Sum 1-min bar volume for the latest intraday session (matches TechnicalChart 1D header). */
+export const computeSessionVolume = (
+  rows: unknown,
+  dateKey: string | undefined,
+  session: SessionDef | null
+): number | null => {
+  if (!dateKey || !Array.isArray(rows) || rows.length === 0) {
+    return null;
+  }
+
+  const candles = rows
+    .filter((row) =>
+      String((row as { date?: string }).date || '').startsWith(dateKey)
+    )
+    .map((row) => normalizeCandle(row as Record<string, unknown>))
+    .filter((row): row is ChartCandle => row !== null);
+
+  if (!candles.length) return null;
+
+  const sessionCandles = filterIntradayCandlesToLatestSession(candles, session);
+  if (!sessionCandles.length) return null;
+
+  const total = sessionCandles.reduce(
+    (sum, candle) => sum + (candle.volume ?? 0),
+    0
+  );
+
+  return total > 0 ? total : null;
+};
+
+export const getLatestEodVolume = (
+  rows: Array<{ date?: string; volume?: unknown }> | undefined
+): number | null => {
+  if (!rows?.length) return null;
+
+  const latest = [...rows]
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
+    .pop();
+
+  if (!latest) return null;
+
+  return toFiniteNumber(latest.volume as number | string | null | undefined);
+};

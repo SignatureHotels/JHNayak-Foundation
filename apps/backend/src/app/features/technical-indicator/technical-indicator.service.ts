@@ -351,6 +351,22 @@ export class TechnicalIndicatorService {
     const viewName =
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_NEWS_SCORE;
 
+    if (normalizedDays === 1) {
+      const result = await this.queryEngine.executeSql<TechnicalNewsScore>`
+        SELECT *
+        FROM ${sql.raw(viewName)}
+        WHERE stock_id = ${normalizedStockId}
+          AND score_date = (
+            SELECT MAX(score_date)
+            FROM ${sql.raw(viewName)}
+            WHERE stock_id = ${normalizedStockId}
+          )
+        LIMIT 1
+      `;
+
+      return result.rows;
+    }
+
     const result = await this.queryEngine.executeSql<TechnicalNewsScore>`
       SELECT *
       FROM ${sql.raw(viewName)}

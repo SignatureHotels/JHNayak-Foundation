@@ -16,33 +16,25 @@ export const useIndicatorCardsStyles = (
   return {
     container: {
       width: '100%',
-      overflowX: 'auto' as const,
-      overflowY: 'hidden' as const,
-      paddingBottom: theme.spacing(0.5),
-      '&::-webkit-scrollbar': {
-        height: '6px',
-      },
-      '&::-webkit-scrollbar-track': {
-        backgroundColor: 'transparent',
-      },
-      '&::-webkit-scrollbar-thumb': {
-        borderRadius: theme.spacing(0.5),
-        backgroundColor: colors.border,
-      },
     },
     cardsRow: {
       display: 'grid',
-      gridTemplateColumns:
-        'repeat(6, minmax(132px, 1fr)) minmax(132px, 0.9fr)',
+      gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
       gap: theme.spacing(1.5),
-      minWidth: theme.spacing(124),
       width: '100%',
       [theme.breakpoints.up('xl')]: {
         gap: theme.spacing(2),
       },
+      [theme.breakpoints.down('md')]: {
+        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+      },
+      [theme.breakpoints.down('sm')]: {
+        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      },
     },
     card: {
       ...commonStyles.flexColumnGap(0),
+      minWidth: 0,
       minHeight: theme.spacing(22),
       padding: theme.spacing(1.75),
       ...commonStyles.backgroundColor(colors.surface),

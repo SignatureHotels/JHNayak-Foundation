@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
 import {
   calculateIntradayChange,
@@ -6,16 +6,8 @@ import {
   formatCurrencyCompact,
   resolveStockPriceDisplay,
 } from '../../../../utils';
-import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
-import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
-import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
-import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
-import {
-  INTRADAY_LIVE_REFETCH_MS,
-  INTRADAY_LIVE_STALE_TIME_MS,
-  shouldPollIntradayForInsights,
-} from '../../../portfolio/utils/equityMarketSession';
+import { useTechnicalPriceFeed } from '../../hooks/useTechnicalPriceFeed';
 import { TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useStockValuesStyles } from './StockValues.styles';
 import {
@@ -40,53 +32,24 @@ type StockValuesProps = {
 
 const StockValues = ({ colorMode }: StockValuesProps) => {
   const styles = useStockValuesStyles(colorMode);
-  const { ticker, stockId, stockData } = useStockFromTicker();
-  const intradaySymbol = stockData?.ticker?.trim() || '';
-  const canFetch = Boolean(stockId) && Boolean(ticker);
-  const canFetchIntraday = Boolean(stockId) && Boolean(intradaySymbol);
-  const { data: chartMeta } = useStockChartMetadata(ticker, canFetch);
-  const { data: profileData } = useTechnicalIndicatorProfile(ticker, canFetch);
+  const {
+    stockId,
+    stockData,
+    ticker,
+    chartMeta,
+    canFetchPrices,
+    pollIntraday,
+    rawRealtimeRows,
+    rawEodRows,
+    sessionVolume,
+    latestEodVolume,
+  } = useTechnicalPriceFeed({ eodDays: 14, fetchRealtime: true });
+  const { data: profileData } = useTechnicalIndicatorProfile(ticker, canFetchPrices);
   const { data: priceHigh24hData } = useTechnicalIndicatorPriceHigh24h(
     stockId,
-    canFetch
+    canFetchPrices
   );
-  const { data: afterMarketData } = useAfterMarketData(stockId, canFetch);
-  const [sessionClock, setSessionClock] = useState(0);
-
-  useEffect(() => {
-    const id = window.setInterval(
-      () => setSessionClock((value) => value + 1),
-      60_000
-    );
-    return () => window.clearInterval(id);
-  }, []);
-
-  const pollIntraday = useMemo(() => {
-    void sessionClock;
-    return shouldPollIntradayForInsights(
-      stockData?.country_name_display || stockData?.country_name
-    );
-  }, [
-    sessionClock,
-    stockData?.country_name_display,
-    stockData?.country_name,
-  ]);
-
-  const { data: realtimeBySymbol } = useRealtimePrices(
-    canFetchIntraday ? [intradaySymbol] : [],
-    canFetchIntraday,
-    {
-      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
-      refetchIntervalInBackground: false,
-      staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
-    }
-  );
-
-  const { data: eodBySymbol = {} } = useHistoricalPriceEod(
-    canFetchIntraday ? [intradaySymbol] : [],
-    7,
-    canFetchIntraday
-  );
+  const { data: afterMarketData } = useAfterMarketData(stockId, canFetchPrices);
 
   const mostRecentAfterMarket = useMemo(() => {
     if (!afterMarketData || afterMarketData.length === 0) return undefined;
@@ -102,22 +65,17 @@ const StockValues = ({ colorMode }: StockValuesProps) => {
     percentChange: calculatedChangePct,
     status: calcStatus,
   } = useMemo(
-    () =>
-      calculateIntradayChange(
-        realtimeBySymbol?.[intradaySymbol],
-        eodBySymbol[intradaySymbol]
-      ),
-    [realtimeBySymbol, eodBySymbol, intradaySymbol]
+    () => calculateIntradayChange(rawRealtimeRows, rawEodRows),
+    [rawEodRows, rawRealtimeRows]
   );
 
   const hasLiveIntraday = pollIntraday && calcStatus === 'ok';
   const liveHigh24h = useMemo(() => {
-    const liveRows = realtimeBySymbol?.[intradaySymbol];
-    if (!Array.isArray(liveRows) || liveRows.length === 0) {
+    if (!Array.isArray(rawRealtimeRows) || rawRealtimeRows.length === 0) {
       return null;
     }
 
-    const highValues = liveRows
+    const highValues = rawRealtimeRows
       .map((row) => Number(row.high))
       .filter((value) => Number.isFinite(value));
 
@@ -126,7 +84,7 @@ const StockValues = ({ colorMode }: StockValuesProps) => {
     }
 
     return Math.max(...highValues);
-  }, [intradaySymbol, realtimeBySymbol]);
+  }, [rawRealtimeRows]);
 
   const stockPriceDisplay = useMemo(
     () =>
@@ -203,7 +161,9 @@ const StockValues = ({ colorMode }: StockValuesProps) => {
     },
     {
       label: 'Volume',
-      value: formatCompactNumber(profileData?.volume ?? stockData?.volume),
+      value: formatCompactNumber(
+        sessionVolume ?? latestEodVolume ?? profileData?.volume ?? stockData?.volume
+      ),
     },
     {
       label: 'Market Cap',

@@ -1,5 +1,5 @@
 import Icon from '@mdi/react';
-import { Box, CircularProgress, Fade, Tooltip, Typography } from '@mui/material';
+import { Box, CircularProgress, Typography } from '@mui/material';
 import {
   mdiChartLineVariant,
   mdiEyeOutline,
@@ -19,6 +19,8 @@ type EvidenceRow = {
   label: string;
   value: string;
   href?: string;
+  backgroundLink?: boolean;
+  stacked?: boolean;
 };
 
 type EvidenceCardData = {
@@ -34,17 +36,12 @@ type EvidenceProps = {
   colorMode: TechnicalIndicatorColorMode;
 };
 
-const MAX_LABEL_WORDS = 2;
-
 const formatNumericScore = (score: number | null | undefined): string => {
   if (score === null || score === undefined || Number.isNaN(Number(score))) {
     return EMPTY_PLACEHOLDER;
   }
 
-  const numericScore = Number(score);
-  return Number.isInteger(numericScore)
-    ? String(numericScore)
-    : numericScore.toFixed(2);
+  return String(Math.round(Number(score)));
 };
 
 const formatKeyDriverCategory = (keyDrivers: unknown): string => {
@@ -59,32 +56,55 @@ const formatKeyDriverCategory = (keyDrivers: unknown): string => {
     }
   }
 
+  const rawCategories: string[] = [];
+
   if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
     const record = parsed as Record<string, unknown>;
     const category = record.category;
 
     if (category != null && String(category).trim()) {
-      return formatCategoryLabel(String(category));
+      rawCategories.push(String(category).trim());
     }
-  }
-
-  if (Array.isArray(parsed)) {
-    const categories = parsed
-      .map((item) => {
-        if (typeof item === 'object' && item !== null) {
-          const category = (item as Record<string, unknown>).category;
-          return category != null ? String(category).trim() : '';
+  } else if (Array.isArray(parsed)) {
+    parsed.forEach((item) => {
+      if (typeof item === 'object' && item !== null) {
+        const category = (item as Record<string, unknown>).category;
+        if (category != null && String(category).trim()) {
+          rawCategories.push(String(category).trim());
         }
-        return '';
-      })
-      .filter(Boolean);
-
-    if (categories.length > 0) {
-      return categories.map((category) => formatCategoryLabel(category)).join(', ');
-    }
+      }
+    });
   }
 
-  return EMPTY_PLACEHOLDER;
+  if (rawCategories.length === 0) return EMPTY_PLACEHOLDER;
+
+  const seen = new Set<string>();
+  const uniqueCategories = rawCategories.filter((category) => {
+    const key = category.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  return uniqueCategories.map((category) => formatCategoryLabel(category)).join(', ');
+};
+
+const pickLatestByScoreDate = <
+  T extends { score_date?: string | null; stock_id?: number | null },
+>(
+  rows: T[],
+  stockId: number
+): T | undefined => {
+  const matchingRows = rows.filter(
+    (row) => Number(row.stock_id) === Number(stockId) && row.score_date
+  );
+
+  if (matchingRows.length === 0) return undefined;
+
+  return matchingRows.reduce((latest, row) => {
+    if (!latest?.score_date || !row.score_date) return latest ?? row;
+    return row.score_date > latest.score_date ? row : latest;
+  });
 };
 
 const formatEventDate = (value: string | null | undefined): string => {
@@ -173,94 +193,14 @@ const formatSentimentReasons = (reasons: unknown): string => {
   return EMPTY_PLACEHOLDER;
 };
 
-const truncateToWords = (
-  text: string,
-  maxWords = MAX_LABEL_WORDS
-): { display: string; isTruncated: boolean } => {
-  const trimmed = text.trim();
-  if (!trimmed) return { display: text, isTruncated: false };
-
-  const words = trimmed.split(/\s+/);
-  if (words.length <= maxWords) {
-    return { display: trimmed, isTruncated: false };
-  }
-
-  return {
-    display: `${words.slice(0, maxWords).join(' ')}...`,
-    isTruncated: true,
-  };
-};
-
 type RowTextProps = {
   text: string;
   sx: object;
-  tooltipSx: object;
-  tooltipArrowSx: object;
-  truncateWords?: boolean;
 };
 
-const RowText = ({
-  text,
-  sx,
-  tooltipSx,
-  tooltipArrowSx,
-  truncateWords = false,
-}: RowTextProps) => {
-  const normalizedText = String(text);
-  const { display, isTruncated } = truncateWords
-    ? truncateToWords(normalizedText)
-    : { display: normalizedText, isTruncated: false };
-
-  const content = (
-    <Typography
-      noWrap
-      sx={[sx, isTruncated ? { cursor: 'help' } : false]}
-    >
-      {display}
-    </Typography>
-  );
-
-  if (!isTruncated && !truncateWords) {
-    return (
-      <Tooltip
-        title={normalizedText}
-        arrow
-        placement="top"
-        enterDelay={400}
-        leaveDelay={120}
-        disableHoverListener={normalizedText === EMPTY_PLACEHOLDER}
-        TransitionComponent={Fade}
-        TransitionProps={{ timeout: { enter: 220, exit: 180 } }}
-        slotProps={{
-          tooltip: { sx: tooltipSx },
-          arrow: { sx: tooltipArrowSx },
-        }}
-      >
-        {content}
-      </Tooltip>
-    );
-  }
-
-  if (!isTruncated) return content;
-
-  return (
-    <Tooltip
-      title={normalizedText}
-      arrow
-      placement="top"
-      enterDelay={250}
-      leaveDelay={120}
-      TransitionComponent={Fade}
-      TransitionProps={{ timeout: { enter: 220, exit: 180 } }}
-      slotProps={{
-        tooltip: { sx: tooltipSx },
-        arrow: { sx: tooltipArrowSx },
-      }}
-    >
-      {content}
-    </Tooltip>
-  );
-};
+const RowText = ({ text, sx }: RowTextProps) => (
+  <Typography sx={sx}>{String(text)}</Typography>
+);
 
 const Evidence = ({ colorMode }: EvidenceProps) => {
   const styles = useEvidenceStyles(colorMode);
@@ -285,9 +225,9 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
     });
 
   const record = data?.[0];
-  const sentimentScoreRecord = sentimentScoreData?.[0];
-  const newsScoreRecord = newsScoreData?.[0];
-  const eventsScoreRecord = eventsScoreData?.[0];
+  const sentimentScoreRecord = pickLatestByScoreDate(sentimentScoreData, stockId);
+  const newsScoreRecord = pickLatestByScoreDate(newsScoreData, stockId);
+  const eventsScoreRecord = pickLatestByScoreDate(eventsScoreData, stockId);
   const isLoading =
     isStockLoading ||
     (canFetchStockData &&
@@ -373,11 +313,11 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
     },
     {
       label: 'RSI',
-      value: record?.tech_rsi != null ? Number(record.tech_rsi).toFixed(1) : '-',
+      value: record?.tech_rsi != null ? String(Math.round(Number(record.tech_rsi))) : '-',
     },
     {
       label: 'Volume',
-      value: record?.tech_volume != null ? `${Number(record.tech_volume).toFixed(2)}x avg` : '-',
+      value: record?.tech_volume != null ? `${Math.round(Number(record.tech_volume))}x avg` : '-',
     },
   ];
 
@@ -434,6 +374,7 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
       {
         label: 'Category',
         value: formatKeyDriverCategory(newsScoreRecord?.key_drivers),
+        stacked: true,
       },
     ]
     : [];
@@ -453,11 +394,8 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
       {
         label: 'Event Type',
         value: formatCategoryLabel(eventsScoreRecord?.event_type),
-      },
-      {
-        label: 'Inspect',
-        value: inspectHref ? 'Inspect' : EMPTY_PLACEHOLDER,
         href: inspectHref ?? undefined,
+        backgroundLink: Boolean(inspectHref),
       },
       {
         label: 'Event Date',
@@ -484,7 +422,7 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
       rows: [
         { label: 'Similar Event', value: 'High' },
         { label: 'Success Rate', value: '67%' },
-        { label: 'Avg. Return', value: '13.4%' },
+        { label: 'Avg. Return', value: '13%' },
         { label: 'Daily Avg: 25 7x Top', value: '14 Days' },
       ],
     },
@@ -525,14 +463,12 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
                       key={`row-${row.label}-${index}`}
                       sx={[
                         styles.row(isLast),
+                        ...(row.stacked ? [styles.rowStacked] : []),
                       ]}
                     >
                       <RowText
                         text={row.label}
-                        sx={styles.rowLabel}
-                        tooltipSx={styles.rowTooltip}
-                        tooltipArrowSx={styles.rowTooltipArrow}
-                        truncateWords
+                        sx={row.stacked ? styles.rowLabelStacked : styles.rowLabel}
                       />
                       {row.href ? (
                         <Typography
@@ -540,17 +476,18 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
                           href={row.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          noWrap
-                          sx={styles.rowLink}
+                          sx={
+                            row.backgroundLink
+                              ? styles.rowBackgroundLink
+                              : styles.rowLink
+                          }
                         >
                           {row.value}
                         </Typography>
                       ) : (
                         <RowText
                           text={String(row.value)}
-                          sx={styles.rowValue}
-                          tooltipSx={styles.rowTooltip}
-                          tooltipArrowSx={styles.rowTooltipArrow}
+                          sx={row.stacked ? styles.rowValueStacked : styles.rowValue}
                         />
                       )}
                     </Box>
