@@ -41,10 +41,9 @@ export const useStockFromTicker = (defaultStockId = 1) => {
 
       // Fallback: search in already loaded portfolio stocks (watchlist)
       if (portfolioStocks) {
-        const match = portfolioStocks.find(
-          (s) =>
-            s.canonical_ticker?.toLowerCase() === ticker.toLowerCase() ||
-            s.ticker?.toLowerCase() === ticker.toLowerCase()
+        const match = portfolioStocks.find(s =>
+          s.canonical_ticker?.toLowerCase() === ticker.toLowerCase() ||
+          s.ticker?.toLowerCase() === ticker.toLowerCase()
         );
         if (match) {
           return { stockId: match.stock_id ?? defaultStockId, stockData: match };
@@ -97,9 +96,7 @@ export const useStockFromTicker = (defaultStockId = 1) => {
 
   return {
     ticker,
-    /** Ticker used for API/data fetches — never canonical_ticker. */
-    dataTicker: ticker || stockData?.ticker || '',
-    providerTicker: ticker || stockData?.ticker || '',
+    providerTicker: stockData?.ticker || ticker,
     stockId,
     stockData,
     isLoading: ticker ? isLoadingDetails : isLoadingPortfolio,

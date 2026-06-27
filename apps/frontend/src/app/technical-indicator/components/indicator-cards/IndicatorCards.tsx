@@ -89,8 +89,8 @@ const EMPTY_CARD: CardDisplay = {
 
 const IndicatorCards = ({ colorMode }: IndicatorCardsProps) => {
   const styles = useIndicatorCardsStyles(colorMode);
-  const { stockId, dataTicker, isLoading: isStockLoading } = useStockFromTicker();
-  const canFetchStockData = Boolean(stockId) && Boolean(dataTicker) && !isStockLoading;
+  const { stockId, isLoading: isStockLoading } = useStockFromTicker();
+  const canFetchStockData = Boolean(stockId) && !isStockLoading;
 
   const { data: alphaScore } = useAlphaScore(stockId, {
     enabled: canFetchStockData,

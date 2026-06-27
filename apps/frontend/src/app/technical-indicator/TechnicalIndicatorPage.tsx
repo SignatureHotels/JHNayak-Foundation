@@ -25,7 +25,7 @@ const TechnicalIndicatorPage = () => {
     useState<TechnicalIndicatorColorMode>('dark');
   const styles = useTechnicalIndicatorPageStyles(colorMode);
   const { stockId: resolvedStockId } = useStockFromTicker();
-  const stockId = resolvedStockId || 1;
+  const stockId = resolvedStockId;
   const [selectedPeriod, setSelectedPeriod] = useState<TimePeriodValue>(
     TIME_PERIOD_OPTIONS[0].value
   );

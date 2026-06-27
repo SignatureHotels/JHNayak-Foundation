@@ -1,6 +1,5 @@
 import { alpha, Box, CircularProgress, Typography } from '@mui/material';
 import { useMemo } from 'react';
-import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useTechnicalIndicatorAnalysis } from '../../../../api-hooks/technical-indicator/useTechnicalIndicatorAnalysis';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { formatAmount, formatCurrency } from '../../../../utils';
@@ -82,17 +81,13 @@ const TechnicalIndicatorAnalysis = ({
 }: TechnicalIndicatorAnalysisProps) => {
   const styles = useTechnicalIndicatorAnalysisStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
-  const { stockId, stockData, dataTicker } = useStockFromTicker();
-  const { data: chartMeta } = useStockChartMetadata(
-    dataTicker,
-    !!dataTicker
-  );
-  const displayCurrency = useMemo(
-    () => stockData?.local_currency || chartMeta?.local_currency,
-    [chartMeta?.local_currency, stockData?.local_currency]
-  );
+  const { stockId, stockData } = useStockFromTicker();
+  const displayCurrency = stockData?.local_currency;
+  const canFetch = Boolean(stockId);
 
-  const { data: rows = [], isLoading, error } = useTechnicalIndicatorAnalysis(stockId);
+  const { data: rows = [], isLoading, error } = useTechnicalIndicatorAnalysis(stockId, {
+    enabled: canFetch,
+  });
 
   const sortedRows = useMemo(
     () =>

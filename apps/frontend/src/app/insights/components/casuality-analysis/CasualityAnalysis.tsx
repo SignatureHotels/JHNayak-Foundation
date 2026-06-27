@@ -8,14 +8,21 @@ import { useStocksDriverAnalysis } from '../../../../api-hooks/insights/useStock
 import { UpcomingEventsCard, DriverAnalysisCard, CasualityChart } from './';
 import { useCasualityAnalysisStyles } from './CasualityAnalysis.styles';
 import { Timeframe } from '../../utils/historical-price-transform';
+import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 
 interface CasualityAnalysisProps {
   stockId: number;
   ticker?: string;
+  stockData?: PortfolioStocksDetails | StocksDetails | null;
   globalTimeframe: Timeframe;
 }
 
-const CasualityAnalysis = ({ stockId, ticker, globalTimeframe }: CasualityAnalysisProps) => {
+const CasualityAnalysis = ({
+  stockId,
+  ticker,
+  stockData,
+  globalTimeframe,
+}: CasualityAnalysisProps) => {
   const styles = useCasualityAnalysisStyles();
 
   const { data: upcomingEvents = [] } = useStocksUpcomingEvents(stockId, !!stockId);
@@ -45,7 +52,12 @@ const CasualityAnalysis = ({ stockId, ticker, globalTimeframe }: CasualityAnalys
       <Box sx={styles.contentWrapper}>
         {/* Left Section - Large wide box */}
         <CardLayout variant="black" sx={styles.leftSection}>
-          <CasualityChart stockId={stockId} ticker={ticker} globalTimeframe={globalTimeframe} />
+          <CasualityChart
+            stockId={stockId}
+            ticker={ticker}
+            stockData={stockData}
+            globalTimeframe={globalTimeframe}
+          />
         </CardLayout>
 
         {/* Right Section - Two stacked boxes */}

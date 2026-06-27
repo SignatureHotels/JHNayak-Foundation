@@ -138,8 +138,8 @@ const AlphaIntelligenceBreakdown = ({
 }: AlphaIntelligenceBreakdownProps) => {
   const styles = useAlphaIntelligenceBreakdownStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
-  const { stockId, dataTicker, isLoading: isStockLoading } = useStockFromTicker();
-  const canFetchStockData = Boolean(stockId) && Boolean(dataTicker) && !isStockLoading;
+  const { stockId, isLoading: isStockLoading } = useStockFromTicker();
+  const canFetchStockData = Boolean(stockId) && !isStockLoading;
 
   const { data: alphaScore, isLoading, error } = useAlphaScore(stockId, {
     enabled: canFetchStockData,

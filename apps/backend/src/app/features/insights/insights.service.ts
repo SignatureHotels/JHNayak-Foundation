@@ -416,11 +416,11 @@ export class InsightsService {
   private async fetchIntradayOneMinForSymbol(
     symbol: string,
     baseUrl1Min: string,
-    twoDaysAgo: Date,
+    fromDate: Date,
     now: Date
   ): Promise<{ clientKey: string; data: unknown[] }> {
     const to = now.toISOString().split('T')[0];
-    const from = twoDaysAgo.toISOString().split('T')[0];
+    const from = fromDate.toISOString().split('T')[0];
     const cacheKey = `INTRADAY_${symbol}_${from}_${to}`;
     try {
       const cached = await this.redis.get(cacheKey);
@@ -445,12 +445,11 @@ export class InsightsService {
 
     try {
       const response = await axios.get(url, { params });
-      const cutoffTime = twoDaysAgo.getTime();
       const data = Array.isArray(response.data) ? response.data : [];
       const filteredData = data.filter((item: { date?: string }) => {
         if (!item.date) return false;
-        const itemTime = new Date(item.date).getTime();
-        return itemTime >= cutoffTime;
+        const dateKey = String(item.date).slice(0, 10);
+        return dateKey >= from && dateKey <= to;
       });
       await this.redis.set(cacheKey, JSON.stringify(filteredData), 'EX', this.redisCacheTtl).catch(() => undefined);
       return { clientKey: symbol, data: filteredData };
@@ -479,7 +478,11 @@ export class InsightsService {
       .filter(Boolean);
 
     const now = new Date();
-    const twoDaysAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    // Keep several calendar days so the previous session is still available on
+    // weekends/holidays until the next session's 1-min bars arrive.
+    const fromDate = new Date(now);
+    fromDate.setDate(fromDate.getDate() - 5);
+    fromDate.setHours(0, 0, 0, 0);
 
     const results = await this.mapInBatches(
       symbols,
@@ -488,7 +491,7 @@ export class InsightsService {
         this.fetchIntradayOneMinForSymbol(
           symbol,
           baseUrl1Min,
-          twoDaysAgo,
+          fromDate,
           now
         )
     );

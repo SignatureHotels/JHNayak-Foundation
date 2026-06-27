@@ -141,21 +141,17 @@ const TechnicalChart = ({
   );
   const [lastEodCandles, setLastEodCandles] = useState<ChartCandle[]>([]);
 
-  const { stockId, stockData, dataTicker } = useStockFromTicker();
-  const { data: chartMeta } = useStockChartMetadata(
-    dataTicker,
-    !!dataTicker
-  );
-  const stockSymbol = chartMeta?.stock_ticker || dataTicker;
+  const { stockId, stockData, ticker } = useStockFromTicker();
+  const intradaySymbol = stockData?.ticker?.trim() || '';
+  const canFetch = Boolean(stockId) && Boolean(ticker);
+  const canFetchIntraday = Boolean(stockId) && Boolean(intradaySymbol);
+  const { data: chartMeta } = useStockChartMetadata(ticker, canFetch);
   const symbolCandidates = useMemo(
     () =>
-      [
-        stockSymbol,
-        dataTicker,
-        chartMeta?.stock_ticker,
-        stockData?.ticker,
-      ].filter((symbol): symbol is string => Boolean(symbol)),
-    [chartMeta?.stock_ticker, dataTicker, stockData?.ticker, stockSymbol]
+      [intradaySymbol, chartMeta?.stock_ticker].filter(
+        (symbol): symbol is string => Boolean(symbol)
+      ),
+    [chartMeta?.stock_ticker, intradaySymbol]
   );
   const isIntradayPeriod = selectedPeriod === '1d';
   const eodDays = isIntradayPeriod
@@ -196,8 +192,8 @@ const TechnicalChart = ({
     isLoading: realtimeLoading,
   } =
     useRealtimePrices(
-      stockSymbol ? [stockSymbol] : [],
-      !!stockSymbol && isIntradayPeriod,
+      canFetchIntraday ? [intradaySymbol] : [],
+      canFetchIntraday && isIntradayPeriod,
       {
         refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
         refetchIntervalInBackground: false,
@@ -210,9 +206,9 @@ const TechnicalChart = ({
     isLoading: eodLoading,
   } =
     useHistoricalPriceEod(
-      stockSymbol ? [stockSymbol] : [],
+      canFetchIntraday ? [intradaySymbol] : [],
       eodDays,
-      !!stockSymbol
+      canFetchIntraday
     );
 
   const realtimeCandles = useMemo(
@@ -248,12 +244,12 @@ const TechnicalChart = ({
     () =>
       getMarketSessionForInsights(
         stockData?.country_name_display || stockData?.country_name,
-        stockSymbol
+        intradaySymbol
       ),
     [
       stockData?.country_name_display,
       stockData?.country_name,
-      stockSymbol,
+      intradaySymbol,
     ]
   );
   const latestIntradayDateKey = useMemo(
@@ -320,7 +316,7 @@ const TechnicalChart = ({
   const latestCandle = allCandles[allCandles.length - 1];
 
   // After-market data — same as StockValues for consistent price display
-  const { data: afterMarketData } = useAfterMarketData(stockId, !!stockId);
+  const { data: afterMarketData } = useAfterMarketData(stockId, canFetch);
   const mostRecentAfterMarket = useMemo(() => {
     if (!afterMarketData || afterMarketData.length === 0) return undefined;
     return [...afterMarketData]
@@ -348,7 +344,7 @@ const TechnicalChart = ({
   } = useMemo(
     () => calculateIntradayChange(rawRealtimeRows, rawEodRows),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [realtimeBySymbol, eodBySymbol, stockSymbol]
+    [realtimeBySymbol, eodBySymbol, intradaySymbol]
   );
 
   const hasLiveIntraday =
@@ -410,8 +406,8 @@ const TechnicalChart = ({
     () => getAutoSupportResistanceLevels(candles),
     [candles]
   );
-  const chartTitle = `${stockSymbol || dataTicker || 'Stock'} Technical Chart`;
-  const priceSeriesName = stockSymbol || dataTicker || 'Price';
+  const chartTitle = `${intradaySymbol || ticker || 'Stock'} Technical Chart`;
+  const priceSeriesName = intradaySymbol || ticker || 'Price';
   const showChart = candles.length > 0;
 
   const highchartsOhlcData = useMemo(
