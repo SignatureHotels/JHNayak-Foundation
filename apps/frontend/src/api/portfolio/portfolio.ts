@@ -1,7 +1,6 @@
 import { AxiosInstance } from 'axios';
 import {
   PortfolioSectorWiseStocksAllocation,
-  PortfolioStocksMarketNewsPaginated,
   PortfolioStocksMarketAlertsPaginated,
   PortfolioStocksUpcomingEarnings,
   PortfolioBenchmarkDrawdownValueTrend,
@@ -92,30 +91,6 @@ export const getActiveMarkets = async (
 ): Promise<string[]> => {
   const response = await apiClient.get<string[]>(
     `/portfolio/active-markets/${userId}`
-  );
-  return response.data;
-};
-
-export const getPortfolioNews = async (
-  apiClient: AxiosInstance,
-  portfolioId: number,
-  limit?: number,
-  offset?: number,
-  sectors?: string[],
-  sentiments?: string[],
-  sourceTypes?: string[]
-): Promise<PortfolioStocksMarketNewsPaginated> => {
-  const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
-    `/portfolio/news/${portfolioId}`,
-    {
-      params: {
-        limit,
-        offset,
-        sector_filters: sectors?.join(','),
-        sentiment_filters: sentiments?.join(','),
-        source_type_filters: sourceTypes?.join(','),
-      },
-    }
   );
   return response.data;
 };
@@ -239,16 +214,6 @@ export const getPortfolioHoldingsIdentifiers = async (
   const response = await apiClient.get<
     { ticker: string; canonical_ticker: string | null }[]
   >(`/portfolio/holdings-identifiers/${portfolioId}`);
-  return response.data;
-};
-
-export const getPortfolioSoftDeletedHoldingsIdentifiers = async (
-  apiClient: AxiosInstance,
-  portfolioId: number
-): Promise<{ ticker: string; canonical_ticker: string | null }[]> => {
-  const response = await apiClient.get<
-    { ticker: string; canonical_ticker: string | null }[]
-  >(`/portfolio/deleted-holdings-identifiers/${portfolioId}`);
   return response.data;
 };
 
@@ -378,31 +343,6 @@ export const getUserDefaultPortfolioStocksDetails = async (
         sector_filters: sectors?.join(','),
         sentiment_filters: sentiments?.join(','),
         ...(includeSentimentReasons ? { include_sentiment_reasons: true } : {}),
-      },
-    }
-  );
-  return response.data;
-};
-
-export const getUserNews = async (
-  apiClient: AxiosInstance,
-  country?: string,
-  limit?: number,
-  offset?: number,
-  sectors?: string[],
-  sentiments?: string[],
-  sourceTypes?: string[]
-): Promise<PortfolioStocksMarketNewsPaginated> => {
-  const response = await apiClient.get<PortfolioStocksMarketNewsPaginated>(
-    '/portfolio/user-news',
-    {
-      params: {
-        country,
-        limit,
-        offset,
-        sector_filters: sectors?.join(','),
-        sentiment_filters: sentiments?.join(','),
-        source_type_filters: sourceTypes?.join(','),
       },
     }
   );

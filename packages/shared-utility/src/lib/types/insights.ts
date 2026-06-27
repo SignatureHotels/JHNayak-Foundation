@@ -463,6 +463,24 @@ export const StocksEventsSchema = {
 
 export type StocksEvents = FromSchema<typeof StocksEventsSchema>;
 
+/** SQL projection for `vw_stocks_events` — all view columns (matches schema). */
+export const STOCKS_EVENTS_COLUMNS = [
+  'event_id',
+  'stock_id',
+  'ticker',
+  'event_time',
+  'event_type',
+  'event_description',
+  'event_source',
+  'created_at',
+] as const satisfies ReadonlyArray<keyof typeof StocksEventsSchema.properties>;
+
+export type StocksEventsColumn = (typeof STOCKS_EVENTS_COLUMNS)[number];
+
+/** Row shape for explicit `STOCKS_EVENTS_COLUMNS` SELECT (not `SELECT *`). */
+export type StocksEventsRow = Partial<Pick<StocksEvents, StocksEventsColumn>> &
+  Record<string, unknown>;
+
 /**
  * One row from `semantic_db.vw_stock_causality_news_feed` (41 columns).
  * Timestamps are ISO strings from PostgreSQL `timestamptz`; `ai_evidence` is JSON.
@@ -561,6 +579,73 @@ export const StockCausalityNewsFeedSchema = {
 export type StockCausalityNewsFeed = FromSchema<
   typeof StockCausalityNewsFeedSchema
 >;
+
+/**
+ * SQL projection for stock news feed API (subset of `StockCausalityNewsFeedSchema`).
+ * Excludes heavy JSON (`ai_evidence`) and mapping-only metadata.
+ */
+export const CAUSALITY_NEWS_FEED_API_COLUMNS = [
+  'news_item_id',
+  'stock_id',
+  'ticker',
+  'canonical_ticker',
+  'company_name',
+  'headline',
+  'summary_short',
+  'source_name',
+  'source_domain',
+  'source_type',
+  'published_at',
+  'fetched_at',
+  'canonical_url',
+  'sentiment_score',
+  'sentiment_label',
+  'news_category',
+  'causality_type',
+] as const satisfies ReadonlyArray<
+  keyof typeof StockCausalityNewsFeedSchema.properties
+>;
+
+export type CausalityNewsFeedApiColumn =
+  (typeof CAUSALITY_NEWS_FEED_API_COLUMNS)[number];
+
+/** Row shape for explicit `CAUSALITY_NEWS_FEED_API_COLUMNS` SELECT. */
+export type CausalityNewsFeedRow = Partial<
+  Pick<StockCausalityNewsFeed, CausalityNewsFeedApiColumn>
+> &
+  Record<string, unknown>;
+
+/** SQL projection for portfolio LATERAL news (display fields; kind from `source_type`). */
+export const CAUSALITY_NEWS_PORTFOLIO_COLUMNS = [
+  'news_item_id',
+  'stock_id',
+  'ticker',
+  'canonical_ticker',
+  'company_name',
+  'headline',
+  'summary_short',
+  'source_name',
+  'source_domain',
+  'source_type',
+  'published_at',
+  'fetched_at',
+  'canonical_url',
+  'sentiment_score',
+  'sentiment_label',
+] as const satisfies ReadonlyArray<
+  keyof typeof StockCausalityNewsFeedSchema.properties
+>;
+
+export type CausalityNewsPortfolioColumn =
+  (typeof CAUSALITY_NEWS_PORTFOLIO_COLUMNS)[number];
+
+export type CausalityNewsPortfolioRow = Partial<
+  Pick<StockCausalityNewsFeed, CausalityNewsPortfolioColumn>
+> & { sort_ts?: string | null } & Record<string, unknown>;
+
+/** Union row from merged stock feed query (`src` discriminates branch). */
+export type MergedStockFeedRow = CausalityNewsFeedRow &
+  StocksEventsRow & { src: string; sort_ts: string | null };
 
 /**
  * Aligned with semantic `vw_stocks_market_alerts`.

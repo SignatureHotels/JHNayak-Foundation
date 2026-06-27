@@ -10,7 +10,6 @@ import { SupportMailService } from './supportmail.service';
 import { PortfolioHelperService } from './sub-services/portfolio-helper.service';
 import { PortfolioStocksService } from './sub-services/portfolio-stocks.service';
 import { MarketStocksService } from './sub-services/market-stocks.service';
-import { PortfolioNewsService } from './sub-services/portfolio-news.service';
 import { PortfolioSummaryService } from './sub-services/portfolio-summary.service';
 import { PortfolioMutationsService } from './sub-services/portfolio-mutations.service';
 
@@ -18,7 +17,6 @@ const subServices = [
   PortfolioHelperService,
   PortfolioStocksService,
   MarketStocksService,
-  PortfolioNewsService,
   PortfolioSummaryService,
   PortfolioMutationsService,
 ];

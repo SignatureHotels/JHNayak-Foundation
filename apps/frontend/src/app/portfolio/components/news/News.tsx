@@ -20,7 +20,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useUserNews } from '../../../../api-hooks/portfolio/useUserPortfolioData';
 import { FilterOptions } from '../../utils/types';
 
-/** News from `/portfolio/news` or `/portfolio/user-news`: causality rows are restricted server-side to `entity_type=stock` + `relation_type=primary_stock` (see `PortfolioService.causalityPrimaryStockNewsRowFilters`). */
+/** News from unified `/news/portfolio` or `/news/market` causality feed. */
 
 const NEWS_SOURCE_TYPE_OPTIONS = [
   { label: 'Market news', value: 'market_news' },

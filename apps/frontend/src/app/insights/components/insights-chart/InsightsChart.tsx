@@ -39,6 +39,10 @@ import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
 } from '../../utils/price-formatting';
+import {
+  insightsTimeframeLookbackDays,
+  shouldFetchDbPriceHistory,
+} from '../../../../utils/priceHistoryRetention';
 
 interface InsightsChartProps {
   stockId: number;
@@ -251,12 +255,16 @@ const InsightsChart = ({
   const historicalLoading = mainHistoricalLoading;
   const historicalError = mainHistoricalError;
 
-  // Use StocksPriceDataHistory for the MAIN stock to ensure consistency with other charts
+  const fetchDbPriceHistory = shouldFetchDbPriceHistory(
+    insightsTimeframeLookbackDays(timeframe)
+  );
+
+  // DB history only retained ~90 days; longer ranges use FMP EOD only.
   const { data: priceHistory = [], isLoading: priceHistoryLoading } =
     useStocksPriceDataHistory(
       stockId,
       { startDate: startDateIso },
-      !!stockId
+      !!stockId && fetchDbPriceHistory
     );
 
   // Fetch RSI Data

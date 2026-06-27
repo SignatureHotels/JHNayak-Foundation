@@ -17,8 +17,13 @@ function smtpFromConfig(config: ConfigService) {
   return { host, user, pass, port };
 }
 
+/**
+ * SMTP mail delivery.
+ * Stock add/delete alerts use `ADDING_NEW_STOCKS_ALERTS` (single email or comma/semicolon list).
+ */
 @Module({
   imports: [
+    ConfigModule,
     MailerModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

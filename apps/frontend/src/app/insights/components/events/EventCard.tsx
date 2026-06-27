@@ -2,6 +2,7 @@ import React, { Fragment } from 'react';
 import { Box, Typography } from '@mui/material';
 import { EventData } from '../../utils/types';
 import { formatShortDate } from '../../../../utils';
+import { textContainsUrl } from '../../../../utils/news-feed';
 import { useEventCardStyles } from './Events.styles';
 
 interface EventCardProps {
@@ -64,10 +65,25 @@ const EventCard: React.FC<EventCardProps> = ({ event }) => {
       }}
     >
       <Typography variant="body2" sx={styles.source}>
-        {event.source}
+        {event.sourceIsLinkable && event.url ? (
+          <Box
+            component="a"
+            href={event.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(eventClick) => eventClick.stopPropagation()}
+            sx={styles.descriptionLink}
+          >
+            {event.source}
+          </Box>
+        ) : (
+          event.source
+        )}
       </Typography>
       <Typography variant="body2" sx={styles.headline}>
-        {event.headline}
+        {textContainsUrl(event.headline)
+          ? renderTextWithLinks(event.headline, styles.descriptionLink)
+          : event.headline}
       </Typography>
       {event.description && (
         <Typography variant="body2" sx={styles.description}>

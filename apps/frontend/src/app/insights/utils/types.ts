@@ -16,6 +16,7 @@ export interface EventData {
   date: string;
   time: string;
   url?: string | null;
+  sourceIsLinkable?: boolean;
 }
 
 export interface EventItem {

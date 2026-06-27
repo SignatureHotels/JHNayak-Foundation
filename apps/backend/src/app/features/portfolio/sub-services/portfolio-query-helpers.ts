@@ -7,6 +7,7 @@ import { Logger } from '@nestjs/common';
 import { sql, type SQL } from 'drizzle-orm';
 import {
   SCHEMA_NAMES,
+  TABLE_NAMES,
   VIEW_NAMES,
 } from '../../../common/database/constants';
 
@@ -114,15 +115,13 @@ export async function withPortfolioTiming<T>(
     const result = await work();
     logPortfolioDebug(
       logger,
-      `[portfolio-debug] ${operation}.${phase}.success durationMs=${
-        Date.now() - startedAt
+      `[portfolio-debug] ${operation}.${phase}.success durationMs=${Date.now() - startedAt
       } ${formattedContext}`
     );
     return result;
   } catch (error) {
     logger.error(
-      `[portfolio-debug] ${operation}.${phase}.error durationMs=${
-        Date.now() - startedAt
+      `[portfolio-debug] ${operation}.${phase}.error durationMs=${Date.now() - startedAt
       } ${formattedContext}`,
       (error as { stack?: string })?.stack
     );
@@ -161,11 +160,7 @@ export function getDbErrorDetails(error: unknown): string {
  * Causality row filters for `portfolio / user market news`.
  * Matches Insights `tab=direct`: valid mapping, entity_type = stock, relation_type = primary_stock.
  */
-export function causalityPrimaryStockNewsRowFilters(): SQL {
-  return sql`LOWER(TRIM(COALESCE(cf.mapping_status, ''))) = 'valid'
-    AND LOWER(TRIM(COALESCE(cf.entity_type, ''))) = 'stock'
-    AND LOWER(TRIM(COALESCE(cf.relation_type, ''))) = 'primary_stock'`;
-}
+export { causalityPrimaryStockNewsRowFilters } from '../../news/news-query-helpers';
 
 /** SQL: OR-match on country_name_display using resolved display labels. */
 export function buildAssignedMarketDisplayClause(
@@ -184,6 +179,157 @@ export function buildAssignedMarketDisplayClause(
  * Market grid: country_name_display tab + optional assignment scope.
  * displayLabels === null → unrestricted. [] → no rows.
  */
+/** Grid columns from vw_stocks_details — explicit list avoids SELECT * in LATERAL. */
+const STOCKS_GRID_DETAILS_COLUMNS = [
+  'stock_id',
+  'ticker',
+  'company_name',
+  'sector',
+  'country_name',
+  'country_name_display',
+  'canonical_ticker',
+  'local_currency',
+  'last_price_local_curr',
+  'last_price_usd',
+  'day_price_change_local_curr',
+  'day_price_change_pct',
+  'volume_30d',
+  'sentiment_score',
+  'sentiment_label',
+  'sentiment_reasons',
+  'flag_type',
+  'price_date',
+  'yfinance_closing_price',
+  'yfinance_close_price_change_pct',
+  'yfinance_close_price_change',
+] as const;
+
+function stocksGridColumnRef(alias: string, column: string): string {
+  return alias ? `${alias}.${column}` : column;
+}
+
+function buildStocksDetailsLateralColumnList(): string {
+  return STOCKS_GRID_DETAILS_COLUMNS.map((c) => `sd_inner.${c}`).join(', ');
+}
+
+/**
+ * Latest stock row per holding — pick vw_stocks_details row with max price_date.
+ * Only projects grid columns (not SELECT *). Alias: `sd`.
+ */
+export function buildStocksGridEnrichmentJoinsSql(): SQL {
+  const stocksDetails =
+    VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS;
+
+  return sql`
+    JOIN LATERAL (
+      SELECT ${sql.raw(buildStocksDetailsLateralColumnList())}
+      FROM ${sql.raw(stocksDetails)} sd_inner
+      WHERE sd_inner.stock_id = ps.stock_id
+      ORDER BY sd_inner.price_date DESC NULLS LAST
+      LIMIT 1
+    ) sd ON true
+  `;
+}
+
+/**
+ * Single-stock lookup: latest `vw_stocks_details` row by `stock_id` (full row).
+ * Use after resolving `stock_id` on `ingest_db.stocks`. Lateral alias: `sd`.
+ */
+export function buildLatestStocksDetailsLateralJoinSql(
+  stockIdColumn: string
+): SQL {
+  const stocksDetails =
+    VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS;
+
+  return sql`
+    JOIN LATERAL (
+      SELECT sd_inner.*
+      FROM ${sql.raw(stocksDetails)} sd_inner
+      WHERE sd_inner.stock_id = ${sql.raw(stockIdColumn)}
+      ORDER BY sd_inner.price_date DESC NULLS LAST
+      LIMIT 1
+    ) sd ON true
+  `;
+}
+
+/**
+ * Portfolio mode: indexed base table + portfolio owner (user_id).
+ * Aliases: `ps` (holdings), `pf` (portfolio).
+ */
+export function buildPortfolioGridHoldingsFromSql(): SQL {
+  const portfolioStocks = TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS;
+  const portfolio = TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO;
+  return sql`
+    FROM ${sql.raw(portfolioStocks)} ps
+    JOIN ${sql.raw(portfolio)} pf ON pf.portfolio_id = ps.portfolio_id
+  `;
+}
+
+/**
+ * Market mode: one row per stock_id before LATERAL (avoids duplicate enrichments).
+ * Aliases in outer query: `ps` (holdings), `pf` unused — user_id on `ps`.
+ */
+export function buildMarketUserHoldingsCteSql(userId: number): SQL {
+  const portfolioStocks = TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS;
+  const portfolio = VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO;
+  return sql`holdings AS (
+    SELECT DISTINCT ON (ps.stock_id)
+      p.portfolio_id,
+      p.user_id,
+      ps.stock_id,
+      ps.quantity,
+      ps.action,
+      ps.priority,
+      ps.last_updated
+    FROM ${sql.raw(portfolio)} p
+    JOIN ${sql.raw(portfolioStocks)} ps ON ps.portfolio_id = p.portfolio_id
+    WHERE (p.user_id = ${userId} OR ps.portfolio_id = ${SHARED_PORTFOLIO_ID})
+      AND LOWER(ps.action) IS DISTINCT FROM 'delete'
+    ORDER BY ps.stock_id, ps.last_updated DESC NULLS LAST
+  )`;
+}
+
+/** Grid row projections — must match `PortfolioStocksDetails` fields used by the UI. */
+export function buildStocksGridSelectSql(options: {
+  portfolioIdColumn: string;
+  userIdSelect: SQL;
+  catalogIdSelect: SQL;
+}): SQL {
+  const pid = options.portfolioIdColumn;
+  return sql`
+    ${sql.raw(pid)} AS portfolio_id,
+    sd.stock_id,
+    sd.ticker,
+    sd.company_name,
+    sd.sector,
+    sd.country_name,
+    sd.country_name_display,
+    sd.canonical_ticker,
+    sd.local_currency,
+    sd.last_price_local_curr,
+    sd.last_price_usd,
+    sd.day_price_change_local_curr,
+    sd.day_price_change_pct,
+    sd.volume_30d,
+    sd.sentiment_score,
+    sd.sentiment_label,
+    sd.sentiment_reasons,
+    sd.flag_type,
+    sd.price_date,
+    sd.yfinance_closing_price,
+    sd.yfinance_close_price_change_pct,
+    sd.yfinance_close_price_change,
+    ps.quantity,
+    ps.action,
+    ps.priority,
+    ps.last_updated,
+    (ps.quantity * sd.last_price_local_curr) AS value_local_curr,
+    (ps.quantity * sd.last_price_usd) AS value_usd,
+    ${options.userIdSelect},
+    ${options.catalogIdSelect}
+  `;
+}
+
 export function buildVwStocksDetailsMarketFilter(
   country: string | undefined,
   displayLabels: string[] | null
@@ -212,33 +358,36 @@ export function buildVwStocksDetailsMarketFilter(
 
 export function buildStocksGridOrderBySql(
   sortBy?: string,
-  sortOrder?: string
+  sortOrder?: string,
+  alias = ''
 ): SQL {
   const direction =
     (sortOrder || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+  const c = (column: string) => stocksGridColumnRef(alias, column);
   const sortMap: Record<string, string> = {
-    canonical_ticker: 'COALESCE(t.canonical_ticker, t.ticker)',
-    country_name_display: 't.country_name_display',
-    company_name: 't.company_name',
-    quantity: 't.quantity',
-    last_price_usd: 't.last_price_usd',
-    value_usd: 't.value_usd',
-    position_value_local: 'COALESCE(t.value_local_curr, t.value_usd)',
-    day_price_change_pct:
-      'CASE WHEN t.yfinance_close_price_change_pct IS NOT NULL THEN t.yfinance_close_price_change_pct ELSE t.day_price_change_pct END',
-    volume_30d: 't.volume_30d',
-    sentiment_score: 't.sentiment_score',
-    flag_type: 't.flag_type',
-    priority: 'COALESCE(t.priority, 0)',
+    canonical_ticker: `COALESCE(${c('canonical_ticker')}, ${c('ticker')})`,
+    country_name_display: c('country_name_display'),
+    company_name: c('company_name'),
+    quantity: c('quantity'),
+    last_price_usd: c('last_price_usd'),
+    value_usd: c('value_usd'),
+    position_value_local: `COALESCE(${c('value_local_curr')}, ${c('value_usd')})`,
+    day_price_change_pct: `CASE WHEN ${c('yfinance_close_price_change_pct')} IS NOT NULL THEN ${c('yfinance_close_price_change_pct')} ELSE ${c('day_price_change_pct')} END`,
+    volume_30d: c('volume_30d'),
+    sentiment_score: c('sentiment_score'),
+    flag_type: c('flag_type'),
+    priority: `COALESCE(${c('priority')}, 0)`,
   };
   const sortExpr = sortBy ? sortMap[sortBy] : undefined;
 
   if (!sortExpr) {
-    return sql`COALESCE(t.priority, 0) DESC, t.last_updated DESC NULLS LAST, t.stock_id DESC`;
+    return sql`${sql.raw(
+      `COALESCE(${c('priority')}, 0) DESC, ${c('last_updated')} DESC NULLS LAST, ${c('stock_id')} DESC`
+    )}`;
   }
-  return sql`${sql.raw(sortExpr)} ${sql.raw(
-    direction
-  )} NULLS LAST, t.last_updated DESC NULLS LAST, t.stock_id DESC`;
+  return sql`${sql.raw(
+    `${sortExpr} ${direction} NULLS LAST, ${c('last_updated')} DESC NULLS LAST, ${c('stock_id')} DESC`
+  )}`;
 }
 
 export function buildStocksGridSectorFilterSql(
@@ -296,6 +445,67 @@ export function buildNewsSourceTypeFilterSql(
   )})`;
 }
 
+export function buildPortfolioStocksScopedCte(portfolioId: number): SQL {
+  return sql`portfolio_stocks_scoped AS (
+    SELECT DISTINCT ps.stock_id
+    FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS)} ps
+    WHERE ps.portfolio_id = ${portfolioId}
+      AND LOWER(ps.action) IS DISTINCT FROM 'delete'
+  )`;
+}
+
+/**
+ * Holdings CTE only supplies stock_id for the join; symbol fields come from the alert view.
+ */
+export function buildPortfolioAlertsSelectSql(options: {
+  portfolioIdExpr: SQL;
+  userIdExpr: SQL;
+  marketNameExpr: SQL;
+}): SQL {
+  return sql`
+    ${options.portfolioIdExpr} AS portfolio_id,
+    v.alert_id,
+    v.stock_id,
+    COALESCE(v.stock_symbol, '')::text AS stock_symbol,
+    COALESCE(v.alert_type, '')::text AS alert_type,
+    COALESCE(v.description, '')::text AS description,
+    COALESCE(v.source, '')::text AS source,
+    COALESCE(v.alert_date, v.created_at)::text AS alert_date,
+    COALESCE(v.severity, '')::text AS severity,
+    COALESCE(v.url, '')::text AS url,
+    COALESCE(v.status, '')::text AS status,
+    COALESCE(v.created_at, v.alert_date)::text AS created_at,
+    ${options.userIdExpr} AS user_id,
+    ${options.marketNameExpr} AS market_name,
+    NULL::text AS canonical_ticker
+  `;
+}
+
+export function buildPortfolioAlertsJoinSql(
+  holdingsCteName: string,
+  holdingsAlias: string
+): SQL {
+  return sql`
+    FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS)} v
+    JOIN ${sql.raw(holdingsCteName)} ${sql.raw(holdingsAlias)}
+      ON ${sql.raw(holdingsAlias)}.stock_id = v.stock_id
+  `;
+}
+
+export function buildPortfolioAlertsTypeFilterSql(): SQL {
+  return sql`UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')`;
+}
+
+export function buildPortfolioAlertsOrderLimitSql(
+  fetchLimit: number,
+  offset: number
+): SQL {
+  return sql`
+    ORDER BY COALESCE(v.alert_date, v.created_at) DESC, v.alert_id DESC
+    LIMIT ${fetchLimit} OFFSET ${offset}
+  `;
+}
+
 /**
  * CTE: eligible stocks from the current user's portfolios + the shared default portfolio.
  * Used by market-page news, alerts, and earnings queries.
@@ -311,29 +521,39 @@ export function buildUserPortfolioEligibleStocksCte(
   const isGlobal = !c || c.toLowerCase() === 'global';
   const unrestricted = displayLabels === null;
 
-  // vw_portfolio_stocks_details exposes user_id, portfolio_id, action, country_name_display,
-  // sector, sentiment_label, sentiment_score — no join to portfolio or portfolio_stocks needed.
   const assignmentClause =
     unrestricted
       ? sql``
       : (displayLabels || []).length === 0
-      ? sql`AND FALSE`
-      : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels || [])}`;
+        ? sql`AND FALSE`
+        : sql`AND ${buildAssignedMarketDisplayClause('s', displayLabels || [])}`;
 
   const countryClause = !isGlobal
-    ? sql`AND v.country_name_display = ${c}`
+    ? sql`AND s.country_name_display = ${c}`
+    : sql``;
+
+  const sectorClause = buildStocksGridSectorFilterSql(sectors, 's');
+
+  const sentimentJoin = sentiments && sentiments.length > 0
+    ? sql`JOIN semantic_db.vw_stocks_sentiment_latest sent ON sent.stock_id = ps.stock_id`
+    : sql``;
+  const sentimentClause = sentiments && sentiments.length > 0
+    ? buildStocksGridSentimentFilterSql(sentiments, 'sent')
     : sql``;
 
   return sql`eligible_stocks AS (
-    SELECT DISTINCT ON (v.stock_id) v.stock_id, v.canonical_ticker
-    FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-    WHERE (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
-      AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
+    SELECT DISTINCT ON (ps.stock_id) ps.stock_id
+    FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO)} p
+    JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps ON ps.portfolio_id = p.portfolio_id
+    JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON s.stock_id = ps.stock_id
+    ${sentimentJoin}
+    WHERE (p.user_id = ${userId} OR p.portfolio_id = ${SHARED_PORTFOLIO_ID})
+      AND LOWER(ps.action) IS DISTINCT FROM 'delete'
       ${assignmentClause}
       ${countryClause}
-      ${buildStocksGridSectorFilterSql(sectors, 'v')}
-      ${buildStocksGridSentimentFilterSql(sentiments, 'v')}
-    ORDER BY v.stock_id
+      ${sectorClause}
+      ${sentimentClause}
+    ORDER BY ps.stock_id
   )`;
 }
 

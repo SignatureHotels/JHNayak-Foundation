@@ -30,7 +30,14 @@ import { applyYfinancePriceDataConfigToRows } from '../../../common/yfinance-pri
 import { PortfolioHelperService } from './portfolio-helper.service';
 import {
   buildAssignedMarketDisplayClause,
+  buildMarketUserHoldingsCteSql,
+  buildPortfolioAlertsJoinSql,
+  buildPortfolioAlertsOrderLimitSql,
+  buildPortfolioAlertsSelectSql,
+  buildPortfolioAlertsTypeFilterSql,
+  buildStocksGridEnrichmentJoinsSql,
   buildStocksGridOrderBySql,
+  buildStocksGridSelectSql,
   buildStocksGridSectorFilterSql,
   buildStocksGridSentimentFilterSql,
   buildUserPortfolioEligibleStocksCte,
@@ -135,7 +142,7 @@ export class MarketStocksService {
           0::int AS portfolio_id,
           v.*
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
-        WHERE (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
+        WHERE LOWER(v.action) IS DISTINCT FROM 'delete'
           ${marketFilter}
           ${watchlistFilter}
         ORDER BY v.stock_id, v.price_date DESC NULLS LAST
@@ -202,6 +209,8 @@ export class MarketStocksService {
   /**
    * Global search overlay universe: stocks held by the current user's portfolios
    * plus the shared default portfolio, still constrained by assigned markets.
+   * Uses vw_portfolio + vw_portfolio_stocks + vw_stocks_details instead of the
+   * heavier vw_portfolio_stocks_details (avoids complex per-user join layer).
    */
   async getUserDefaultPortfolioStocksDetails(
     userId: number,
@@ -209,29 +218,37 @@ export class MarketStocksService {
     limit = 500,
     offset = 0,
     actionFilter?: string,
-    includeSentimentReasons = false,
+    _includeSentimentReasons = false,
     sortBy?: string,
     sortOrder?: string,
     sectors?: string[],
     sentiments?: string[]
   ): Promise<any> {
     const displayLabels = await this.helper.resolveAssignmentDisplayLabels(userId);
+
     const c = (country || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
+
+    // country_name_display lives on sd (vw_stocks_details)
     const assignmentFilter =
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
           ? sql`AND FALSE`
-          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+          : sql`AND ${buildAssignedMarketDisplayClause('sd', displayLabels)}`;
+
     const countryFilter = !isGlobal
-      ? sql`AND v.country_name_display = ${c}`
+      ? sql`AND sd.country_name_display = ${c}`
       : sql``;
+
+    // action lives on ps (vw_portfolio_stocks)
     const watchlistFilter = actionFilter
-      ? sql`AND LOWER(COALESCE(v.action, '')) = ${actionFilter.toLowerCase()}`
+      ? sql`AND LOWER(COALESCE(ps.action, '')) = ${actionFilter.toLowerCase()}`
       : sql``;
-    const sectorFilter = buildStocksGridSectorFilterSql(sectors);
-    const sentimentFilter = buildStocksGridSentimentFilterSql(sentiments);
+
+    // sector / sentiment live on sd (vw_stocks_details)
+    const sectorFilter = buildStocksGridSectorFilterSql(sectors, 'sd');
+    const sentimentFilter = buildStocksGridSentimentFilterSql(sentiments, 'sd');
 
     const numLimit = Number(limit);
     const numOffset = Number(offset);
@@ -240,18 +257,18 @@ export class MarketStocksService {
 
     const result = await this.queryEngine
       .executeSql<PortfolioStocksDetails>`
-      SELECT * FROM (
-        SELECT DISTINCT ON (v.stock_id)
-          v.*
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-        WHERE (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
-          AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
-          ${assignmentFilter}
-          ${countryFilter}
-          ${watchlistFilter}
-        ORDER BY v.stock_id, v.last_updated DESC NULLS LAST
-      ) t
+      WITH ${buildMarketUserHoldingsCteSql(userId)}
+      SELECT ${buildStocksGridSelectSql({
+        portfolioIdColumn: 'ps.portfolio_id',
+        userIdSelect: sql`ps.user_id`,
+        catalogIdSelect: sql`NULL::text AS catalog_id`,
+      })}
+      FROM holdings ps
+      ${buildStocksGridEnrichmentJoinsSql()}
       WHERE 1=1
+        ${assignmentFilter}
+        ${countryFilter}
+        ${watchlistFilter}
         ${sectorFilter}
         ${sentimentFilter}
       ORDER BY ${buildStocksGridOrderBySql(sortBy, sortOrder)}
@@ -260,10 +277,7 @@ export class MarketStocksService {
 
     const hasNextPage = result.rows.length > requestedLimit;
     const pageRows = hasNextPage ? result.rows.slice(0, requestedLimit) : result.rows;
-    const enrichedRows = includeSentimentReasons
-      ? await this.helper.attachLatestSentimentReasons(pageRows)
-      : pageRows;
-    const configuredRows = applyYfinancePriceDataConfigToRows(enrichedRows);
+    const configuredRows = applyYfinancePriceDataConfigToRows(pageRows);
     const total = hasNextPage
       ? numOffset + configuredRows.length + 1
       : numOffset + configuredRows.length;
@@ -403,23 +417,28 @@ export class MarketStocksService {
     const displayLabels = await this.helper.resolveAssignmentDisplayLabels(userId);
     const c = (countryName || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
+    // country_name_display lives on s (ingest_db.stocks)
     const assignmentFilter =
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
           ? sql`AND FALSE`
-          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+          : sql`AND ${buildAssignedMarketDisplayClause('s', displayLabels)}`;
     const countryFilter = !isGlobal
-      ? sql`AND v.country_name_display = ${c}`
+      ? sql`AND s.country_name_display = ${c}`
       : sql``;
 
     const results = await this.queryEngine
       .executeSql<PortfolioSectorWiseStocksAllocation>`
       WITH user_portfolios AS (
-        SELECT DISTINCT v.portfolio_id
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-        WHERE (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
-          AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
+        SELECT DISTINCT ps.portfolio_id
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO)} p
+        JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS)} ps
+          ON ps.portfolio_id = p.portfolio_id
+        JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
+          ON s.stock_id = ps.stock_id
+        WHERE (p.user_id = ${userId} OR ps.portfolio_id = ${SHARED_PORTFOLIO_ID})
+          AND LOWER(ps.action) IS DISTINCT FROM 'delete'
           ${assignmentFilter}
           ${countryFilter}
       ),
@@ -490,79 +509,48 @@ export class MarketStocksService {
   // Market-scoped benchmark trend
   // ---------------------------------------------------------------------------
 
+  /**
+   * Market tab chart — same data as portfolio mode: filter the semantic view by
+   * portfolio_id (+ user_id when not shared). Resolves the user's primary portfolio,
+   * falling back to the shared default (id=4). Country is ignored (view is portfolio-scoped).
+   */
   async getUserPortfolioBenchmarkDrawdownValueTrend(
     userId: number,
-    countryName?: string,
+    _countryName?: string,
     days = 90
   ): Promise<PortfolioBenchmarkDrawdownValueTrend[]> {
-    const debugContext = { userId, country: countryName || 'Global', days };
-    const displayLabels = await withPortfolioTiming(
-      this.logger,
-      'getUserPortfolioBenchmarkDrawdownValueTrend',
-      'resolveAssignments',
-      debugContext,
-      () => this.helper.resolveAssignmentDisplayLabels(userId)
-    );
-    const c = (countryName || '').trim();
-    const isGlobal = !c || c.toLowerCase() === 'global';
-    const assignmentFilter =
-      displayLabels === null
-        ? sql``
-        : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
-    const countryFilter = !isGlobal
-      ? sql`AND v.country_name_display = ${c}`
+    const portfolioResult = await this.queryEngine.executeSql<{
+      portfolio_id: number;
+    }>`
+      SELECT p.portfolio_id
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO)} p
+      WHERE p.user_id = ${userId}
+      ORDER BY p.portfolio_id ASC
+      LIMIT 1
+    `;
+    const portfolioId =
+      portfolioResult.rows[0]?.portfolio_id ?? SHARED_PORTFOLIO_ID;
+    const isSharedPortfolio = Number(portfolioId) === SHARED_PORTFOLIO_ID;
+    const userScopeClause = !isSharedPortfolio
+      ? sql`AND v.user_id = ${userId}`
       : sql``;
+
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
     const cutoffDateStr = cutoffDate.toISOString().split('T')[0];
 
-    const results = await withPortfolioTiming(
-      this.logger,
-      'getUserPortfolioBenchmarkDrawdownValueTrend',
-      'dbQuery',
-      debugContext,
-      () => this.queryEngine.executeSql<PortfolioBenchmarkDrawdownValueTrend>`
-      WITH user_portfolios AS (
-        SELECT DISTINCT v.portfolio_id
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-        WHERE (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
-          AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
-          ${assignmentFilter}
-          ${countryFilter}
-      ),
-      daily_totals AS (
-        SELECT 
-          v.valuation_date,
-          SUM(v.portfolio_value_local_curr) AS total_portfolio_value_local_curr,
-          SUM(v.drawdown_value_local_curr) AS total_drawdown_value_local_curr
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND)} v
-        JOIN user_portfolios up ON v.portfolio_id = up.portfolio_id
-        WHERE v.valuation_date >= ${cutoffDateStr}
-        GROUP BY v.valuation_date
-      )
-      SELECT
-        v.valuation_date,
-        dt.total_portfolio_value_local_curr AS portfolio_value_usd,
-        dt.total_portfolio_value_local_curr AS portfolio_value_local_curr,
-        v.benchmark_name,
-        AVG(v.benchmark_value_local_curr) AS benchmark_value_usd,
-        AVG(v.benchmark_value_local_curr) AS benchmark_value_local_curr,
-        dt.total_drawdown_value_local_curr AS drawdown_value_usd,
-        dt.total_drawdown_value_local_curr AS drawdown_value_local_curr
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND)} v
-      JOIN user_portfolios up ON v.portfolio_id = up.portfolio_id
-      JOIN daily_totals dt ON v.valuation_date = dt.valuation_date
-      WHERE v.valuation_date >= ${cutoffDateStr}
-      GROUP BY 
-        v.valuation_date, 
-        dt.total_portfolio_value_local_curr, 
-        dt.total_drawdown_value_local_curr, 
-        v.benchmark_name
-      ORDER BY v.valuation_date ASC
-    `
-    );
+    const results =
+      await this.queryEngine.executeSql<PortfolioBenchmarkDrawdownValueTrend>`
+        SELECT *
+        FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+            .VW_PORTFOLIO_BENCHMARK_DRAWDOWN_VALUE_TREND
+        )} v
+        WHERE v.portfolio_id = ${portfolioId}
+          ${userScopeClause}
+          AND v.valuation_date >= ${cutoffDateStr}
+        ORDER BY v.valuation_date ASC
+      `;
     return results.rows;
   }
 
@@ -578,39 +566,30 @@ export class MarketStocksService {
     sectors?: string[],
     sentiments?: string[]
   ): Promise<PaginatedResponse<PortfolioStocksMarketAlerts>> {
-    const debugContext = { userId, country: countryName || 'Global', limit, offset, sectors, sentiments };
-    const displayLabels = await withPortfolioTiming(
-      this.logger,
-      'getUserPortfolioAlerts',
-      'resolveAssignments',
-      debugContext,
-      () => this.helper.resolveAssignmentDisplayLabels(userId)
-    );
-
     const eligibleStocksCte = buildUserPortfolioEligibleStocksCte(
-      userId, countryName, displayLabels, sectors, sentiments
+      userId,
+      countryName,
+      await this.helper.resolveAssignmentDisplayLabels(userId),
+      sectors,
+      sentiments
     );
 
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
+    const marketLabel = (countryName || 'Global').trim() || 'Global';
 
-    const rows = await withPortfolioTiming(
-      this.logger,
-      'getUserPortfolioAlerts',
-      'dbQuery',
-      debugContext,
-      () => this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
+    const rows = await this.queryEngine
+      .executeSql<PortfolioStocksMarketAlerts>`
         WITH ${eligibleStocksCte}
-        SELECT DISTINCT ON (v.alert_date, v.stock_id, v.alert_type)
-          v.*,
-          es.canonical_ticker
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS)} v
-        JOIN eligible_stocks es ON es.stock_id = v.stock_id
-        WHERE UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
-        ORDER BY v.alert_date DESC, v.stock_id, v.alert_type, v.created_at DESC
-        LIMIT ${fetchLimit} OFFSET ${offset}
-      `
-    );
+        SELECT ${buildPortfolioAlertsSelectSql({
+          portfolioIdExpr: sql`${SHARED_PORTFOLIO_ID}::int`,
+          userIdExpr: sql`${userId}::int`,
+          marketNameExpr: sql`${marketLabel}::text`,
+        })}
+        ${buildPortfolioAlertsJoinSql('eligible_stocks', 'es')}
+        WHERE ${buildPortfolioAlertsTypeFilterSql()}
+        ${buildPortfolioAlertsOrderLimitSql(fetchLimit, offset)}
+      `;
 
     const hasNextPage = rows.rows.length > requestedLimit;
     const pageRows = hasNextPage ? rows.rows.slice(0, requestedLimit) : rows.rows;
@@ -660,24 +639,25 @@ export class MarketStocksService {
     const globalWatchlist = await this.queryEngine
       .executeSql<PortfolioStocksDetails>`
       WITH portfolio_holdings AS (
-        -- vw_portfolio_stocks_details already has is_peer=false baked in
+        -- Use vw_portfolio_stocks (thin view of portfolio_stocks table) instead of
+        -- vw_portfolio_stocks_details — we only aggregate quantity/priority/action here.
         SELECT
-          v.stock_id,
-          MAX(v.quantity) as quantity,
-          MAX(v.priority) as priority,
-          MAX(v.portfolio_id) as portfolio_id,
+          ps.stock_id,
+          MAX(ps.quantity) as quantity,
+          MAX(ps.priority) as priority,
+          MAX(ps.portfolio_id) as portfolio_id,
           CASE
-            WHEN BOOL_OR(LOWER(COALESCE(v.action, '')) = 'active') THEN 'Active'
-            WHEN BOOL_OR(LOWER(COALESCE(v.action, '')) = 'inactive') THEN 'Inactive'
-            ELSE MAX(v.action)
+            WHEN BOOL_OR(LOWER(COALESCE(ps.action, '')) = 'active') THEN 'Active'
+            WHEN BOOL_OR(LOWER(COALESCE(ps.action, '')) = 'inactive') THEN 'Inactive'
+            ELSE MAX(ps.action)
           END as action
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-        WHERE v.portfolio_id IN (${sql.join(
+        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS)} ps
+        WHERE ps.portfolio_id IN (${sql.join(
         portfolioIds.map((id) => sql`${id}`),
         sql`, `
       )})
-          AND (v.action IS NULL OR LOWER(v.action) != 'delete')
-        GROUP BY v.stock_id
+          AND LOWER(ps.action) IS DISTINCT FROM 'delete'
+        GROUP BY ps.stock_id
       )
       SELECT * FROM (
         SELECT DISTINCT ON (v.stock_id)
@@ -693,7 +673,7 @@ export class MarketStocksService {
           v.price_date, ph.priority
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
         JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
-        WHERE (ph.action IS NULL OR LOWER(ph.action) != 'delete')
+        WHERE LOWER(ph.action) IS DISTINCT FROM 'delete'
           ${marketFilter}
           ${whereClause}
         ORDER BY v.stock_id, v.price_date DESC

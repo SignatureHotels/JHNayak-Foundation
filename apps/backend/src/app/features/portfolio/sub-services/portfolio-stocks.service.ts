@@ -15,6 +15,7 @@ import { sql } from 'drizzle-orm';
 import { QueryEngine } from '../../../common/query-engine';
 import {
   SCHEMA_NAMES,
+  TABLE_NAMES,
   VIEW_NAMES,
 } from '../../../common/database/constants';
 import {
@@ -34,7 +35,14 @@ import { PortfolioHelperService } from './portfolio-helper.service';
 import {
   SHARED_PORTFOLIO_ID,
   buildAssignedMarketDisplayClause,
+  buildPortfolioAlertsJoinSql,
+  buildPortfolioAlertsOrderLimitSql,
+  buildPortfolioAlertsSelectSql,
+  buildPortfolioAlertsTypeFilterSql,
+  buildPortfolioGridHoldingsFromSql,
+  buildStocksGridEnrichmentJoinsSql,
   buildStocksGridOrderBySql,
+  buildStocksGridSelectSql,
   buildStocksGridSectorFilterSql,
   buildStocksGridSentimentFilterSql,
 } from './portfolio-query-helpers';
@@ -67,33 +75,11 @@ export class PortfolioStocksService {
       ticker: string;
       canonical_ticker: string | null;
     }>`
-      SELECT DISTINCT v.ticker, v.canonical_ticker
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-      WHERE v.portfolio_id = ${portfolioId}
-        AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
-    `;
-    return result.rows;
-  }
-
-  async getPortfolioSoftDeletedHoldingsIdentifiers(
-    portfolioId: number,
-    requestingUserId: number
-  ): Promise<{ ticker: string; canonical_ticker: string | null }[]> {
-    if (!portfolioId) throw new BadRequestException('Portfolio ID is required');
-
-    const ownerId = await this.helper.getPortfolioOwnerId(portfolioId);
-    if (portfolioId !== SHARED_PORTFOLIO_ID && ownerId !== requestingUserId) {
-      throw new ForbiddenException('You are not authorized to view this portfolio');
-    }
-
-    const result = await this.queryEngine.executeSql<{
-      ticker: string;
-      canonical_ticker: string | null;
-    }>`
-      SELECT DISTINCT v.ticker, v.canonical_ticker
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-      WHERE v.portfolio_id = ${portfolioId}
-        AND LOWER(COALESCE(v.action, '')) = 'delete'
+      SELECT DISTINCT s.ticker, s.canonical_ticker
+      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS)} ps
+      JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON s.stock_id = ps.stock_id
+      WHERE ps.portfolio_id = ${portfolioId}
+        AND LOWER(ps.action) IS DISTINCT FROM 'delete'
     `;
     return result.rows;
   }
@@ -101,6 +87,7 @@ export class PortfolioStocksService {
   // ---------------------------------------------------------------------------
   // Portfolio stocks grid (main)
   // ---------------------------------------------------------------------------
+
 
   async getPortfolioStocksDetails(
     portfolioId: number,
@@ -116,68 +103,91 @@ export class PortfolioStocksService {
   ): Promise<any> {
     if (!portfolioId) throw new BadRequestException('Portfolio ID is required');
 
-    // Portfolio 4 (Default shared) → filter stocks by the user's assigned market access.
-    // User's own portfolios (id ≠ 4) → show ALL holdings, no market filter.
     const isSharedPortfolio = Number(portfolioId) === SHARED_PORTFOLIO_ID;
+
     let assignedMarketFilter = sql``;
+
     if (isSharedPortfolio) {
       const uid =
         _userId != null && Number.isFinite(Number(_userId))
           ? Number(_userId)
           : NaN;
+
       if (Number.isFinite(uid)) {
-        const displayLabels = await this.helper.resolveAssignmentDisplayLabels(uid);
+        const displayLabels =
+          await this.helper.resolveAssignmentDisplayLabels(uid);
+
+        // country_name_display lives on sd (vw_stocks_details)
         assignedMarketFilter =
           displayLabels === null
             ? sql``
             : displayLabels.length === 0
               ? sql`AND FALSE`
-              : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+              : sql`AND ${buildAssignedMarketDisplayClause('sd', displayLabels)}`;
       }
     }
 
+    // action lives on ps (vw_portfolio_stocks)
     const watchlistFilter = actionFilter
-      ? sql`AND LOWER(COALESCE(v.action, '')) = ${actionFilter.toLowerCase()}`
+      ? sql`AND LOWER(COALESCE(ps.action, '')) = ${actionFilter.toLowerCase()}`
       : sql``;
 
-    const sectorFilter = buildStocksGridSectorFilterSql(sectors, 'v');
-    const sentimentFilter = buildStocksGridSentimentFilterSql(sentiments, 'v');
+    // sector / sentiment live on sd (vw_stocks_details)
+    const sectorFilter = buildStocksGridSectorFilterSql(sectors, 'sd');
+    const sentimentFilter = buildStocksGridSentimentFilterSql(sentiments, 'sd');
 
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
     const numLimit = Number(limit);
     const numOffset = Number(offset);
 
+    const tStart = Date.now();
+
+    // Holdings (base table) + vw_stocks_details latest row per stock_id.
     const portfolioStocksDetails =
       await this.queryEngine.executeSql<PortfolioStocksDetails>`
-      SELECT * FROM (
-        SELECT v.*
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-        WHERE v.portfolio_id = ${portfolioId}
-          AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
+        SELECT ${buildStocksGridSelectSql({
+        portfolioIdColumn: 'ps.portfolio_id',
+        userIdSelect: sql`pf.user_id`,
+        catalogIdSelect: sql`NULL::text AS catalog_id`,
+      })}
+        ${buildPortfolioGridHoldingsFromSql()}
+        ${buildStocksGridEnrichmentJoinsSql()}
+        WHERE ps.portfolio_id = ${portfolioId}
+          AND LOWER(ps.action) IS DISTINCT FROM 'delete'
           ${watchlistFilter}
           ${assignedMarketFilter}
           ${sectorFilter}
           ${sentimentFilter}
-      ) t
-      ORDER BY ${buildStocksGridOrderBySql(sortBy, sortOrder)}
-      LIMIT ${fetchLimit} OFFSET ${numOffset}
-    `;
+        ORDER BY ${buildStocksGridOrderBySql(sortBy, sortOrder)}
+        LIMIT ${fetchLimit} OFFSET ${numOffset}
+      `;
+
+    this.logger.log(
+      `[LATENCY] getPortfolioStocksDetails query took ${Date.now() - tStart}ms`
+    );
 
     const hasNextPage = portfolioStocksDetails.rows.length > requestedLimit;
+
     const pageRows = hasNextPage
       ? portfolioStocksDetails.rows.slice(0, requestedLimit)
       : portfolioStocksDetails.rows;
 
-    const enrichedRows = pageRows;
-    const configuredRows = applyYfinancePriceDataConfigToRows(enrichedRows);
+    const configuredRows = applyYfinancePriceDataConfigToRows(pageRows);
 
     const page = Math.floor(numOffset / numLimit) + 1;
+
     const total = hasNextPage
       ? numOffset + configuredRows.length + 1
       : numOffset + configuredRows.length;
 
-    return { data: configuredRows, total, page, limit: numLimit, hasNextPage };
+    return {
+      data: configuredRows,
+      total,
+      page,
+      limit: numLimit,
+      hasNextPage,
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -242,44 +252,46 @@ export class PortfolioStocksService {
           ? sql``
           : displayLabels.length === 0
             ? sql`AND FALSE`
-            : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+            : sql`AND ${buildAssignedMarketDisplayClause('s', displayLabels)}`;
     }
 
     const requestedLimit = Math.max(1, Number(limit) || 1);
     const fetchLimit = requestedLimit + 1;
 
-    // Use vw_portfolio_stocks_details to get active stock_ids — no ingest_db join needed.
+    const sectorFilter = buildStocksGridSectorFilterSql(sectors, 's');
+    const sentimentJoin =
+      sentiments && sentiments.length > 0
+        ? sql`JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_SENTIMENT_LATEST)} sent ON sent.stock_id = ps.stock_id`
+        : sql``;
+    const sentimentFilter =
+      sentiments && sentiments.length > 0
+        ? buildStocksGridSentimentFilterSql(sentiments, 'sent')
+        : sql``;
+
+    const tStart = Date.now();
     const rows = await this.queryEngine
       .executeSql<PortfolioStocksMarketAlerts>`
         WITH active_stocks AS (
-          SELECT DISTINCT v.stock_id, v.canonical_ticker, v.ticker
-          FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_DETAILS)} v
-          WHERE v.portfolio_id = ${portfolioId}
-            AND (v.action IS NULL OR LOWER(COALESCE(v.action, '')) != 'delete')
+          SELECT DISTINCT ps.stock_id
+          FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].PORTFOLIO_STOCKS)} ps
+          JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s ON s.stock_id = ps.stock_id
+          ${sentimentJoin}
+          WHERE ps.portfolio_id = ${portfolioId}
+            AND LOWER(ps.action) IS DISTINCT FROM 'delete'
             ${assignmentSql}
+            ${sectorFilter}
+            ${sentimentFilter}
         )
-        SELECT
-          ${portfolioId}::int AS portfolio_id,
-          v.alert_id,
-          v.stock_id,
-          COALESCE(v.stock_symbol, a.ticker)::text AS stock_symbol,
-          COALESCE(v.alert_type, '')::text AS alert_type,
-          COALESCE(v.description, '')::text AS description,
-          COALESCE(v.source, '')::text AS source,
-          COALESCE(v.alert_date, v.created_at)::text AS alert_date,
-          COALESCE(v.severity, '')::text AS severity,
-          COALESCE(v.url, '')::text AS url,
-          COALESCE(v.status, '')::text AS status,
-          COALESCE(v.created_at, v.alert_date)::text AS created_at,
-          0::int AS user_id,
-          ''::text AS market_name,
-          a.canonical_ticker
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_MARKET_ALERTS)} v
-        JOIN active_stocks a ON a.stock_id = v.stock_id
-        WHERE UPPER(TRIM(COALESCE(v.alert_type, ''))) NOT IN ('NEWS', 'COMPANY_ANNOUNCEMENT')
-        ORDER BY COALESCE(v.alert_date, v.created_at) DESC, v.alert_id DESC
-        LIMIT ${fetchLimit} OFFSET ${offset}
+        SELECT ${buildPortfolioAlertsSelectSql({
+          portfolioIdExpr: sql`${portfolioId}::int`,
+          userIdExpr: sql`0::int`,
+          marketNameExpr: sql`''::text`,
+        })}
+        ${buildPortfolioAlertsJoinSql('active_stocks', 'a')}
+        WHERE ${buildPortfolioAlertsTypeFilterSql()}
+        ${buildPortfolioAlertsOrderLimitSql(fetchLimit, offset)}
       `;
+    this.logger.log(`[LATENCY] getPortfolioAlerts query took ${Date.now() - tStart}ms`);
 
     const hasNextPage = rows.rows.length > requestedLimit;
     const pageRows = hasNextPage ? rows.rows.slice(0, requestedLimit) : rows.rows;
@@ -344,6 +356,7 @@ export class PortfolioStocksService {
     cutoffDate.setDate(cutoffDate.getDate() - days);
     const cutoffDateStr = cutoffDate.toISOString().split('T')[0];
 
+    const tStart = Date.now();
     try {
       const results = await this.queryEngine
         .executeSql<PortfolioBenchmarkDrawdownValueTrend>`
@@ -356,6 +369,9 @@ export class PortfolioStocksService {
           AND valuation_date >= ${cutoffDateStr}
         ORDER BY valuation_date ASC
       `;
+      this.logger.log(
+        `[LATENCY] getPortfolioBenchmarkDrawdownValueTrend portfolioId=${portfolioId} rows=${results.rows.length} took ${Date.now() - tStart}ms`
+      );
       return results.rows;
     } catch (error: unknown) {
       const errObj = error as { code?: string; message?: string };
