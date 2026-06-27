@@ -16,14 +16,22 @@ import { useStockChartMetadata } from '../../../../../api-hooks/insights/useStoc
 import { useAfterMarketData } from '../../../../../api-hooks/insights/useAfterMarketData';
 import { useResolvedStockPriceDisplay } from '../../../../../api-hooks/insights/useResolvedStockPriceDisplay';
 import { normalizeTickerForInsights } from '../../../../../utils/normalizeTickerForInsights';
-import { transformHistoricalEodToChart } from '../../../../insights/utils/price-chart-transforms';
+import {
+    transformHistoricalEodToChart,
+    transformRealtimeToChart,
+    type PriceChartPoint,
+} from '../../../../insights/utils/price-chart-transforms';
 import { getPriceAxisScale } from '../../../../insights/utils/price-formatting';
 import {
     buildAfterMarketDataMap,
     buildNextMinutePricePointTime,
+    buildTodayBaselinePoint,
     getLatestRealtimeDateKey,
+    getLatestRealtimeRecord,
     hasRealtimeRowsForDate,
+    mergeLatestRealtimePoint,
 } from '../../../../insights/utils/chart-price-helpers';
+import { shouldFetchDbPriceHistory } from '../../../../../utils/priceHistoryRetention';
 
 export type SessionSentimentOverlay = string[];
 
@@ -169,11 +177,23 @@ export const useSentimentChartData = ({
     const { data: globalSentimentData = [], isLoading: isLoadingGlobalSentiment } =
         useStocksSentimentAnalysis(stockId, sentimentFilters);
 
+    const lookbackDays = useMemo(() => {
+        if (!startDate || !endDate) return 14;
+        return (
+            Math.ceil(
+                (new Date(endDate).getTime() - new Date(startDate).getTime()) /
+                86400000
+            ) + 1
+        );
+    }, [startDate, endDate]);
+
+    const fetchDbPriceHistory = shouldFetchDbPriceHistory(lookbackDays);
+
     const { data: dbPriceHistory = [], isLoading: isDbPriceLoading } =
         useStocksPriceDataHistory(
             stockId,
             { startDate, endDate },
-            !!stockId
+            !!stockId && fetchDbPriceHistory
         );
 
     // After-Market data for price line
@@ -233,252 +253,257 @@ export const useSentimentChartData = ({
         );
     }, [activeFilters]);
 
-    // Price series: Insights parity — EOD spine, DB overrides by calendar day, realtime tail when range includes today.
-    const priceDataToUse = useMemo(() => {
-        const parseRtDate = (d: string) => new Date(d.replace(' ', 'T'));
+    // Price series: match InsightsChart — FMP EOD/realtime spine; DB only when lookback ≤ 90 days.
+    const priceDataToUse = useMemo((): PriceRow[] => {
+        if (!effectiveMeta) return [];
 
         const stockTicker =
-            effectiveMeta?.stock_ticker || fallbackStockTicker || '';
+            effectiveMeta.stock_ticker || fallbackStockTicker || '';
 
-        const dbMapped: PriceRow[] = Array.isArray(dbPriceHistory)
-            ? dbPriceHistory
-                .map((row: any) => {
-                    const timestamp = row.price_date || row.captured_at;
-                    const rawPrice =
-                        row.price_local_curr ?? row.closing_price_local_curr;
-                    if (!timestamp || rawPrice === null || rawPrice === undefined)
-                        return null;
-                    const parsedPrice =
-                        typeof rawPrice === 'number'
-                            ? rawPrice
-                            : parseFloat(String(rawPrice));
-                    if (!Number.isFinite(parsedPrice)) return null;
-                    return {
-                        stock_id: stockId,
-                        price_usd: parsedPrice,
-                        captured_at: timestamp,
-                    } as PriceRow;
-                })
-                .filter((p): p is PriceRow => !!p)
-            : [];
+        const mapPointsToRows = (points: PriceChartPoint[]): PriceRow[] =>
+            points
+                .filter((p) => typeof p.stock === 'number')
+                .map((p) => ({
+                    stock_id: stockId,
+                    price_usd: p.stock as number,
+                    captured_at: p.time.toISOString(),
+                }));
 
-        if (isToday && stockTicker) {
-            const rt: RealTimePriceRecord[] =
-                realtimeBySymbol?.[stockTicker] || [];
-            const latestRealtimeDateKey = getLatestRealtimeDateKey(
+        const startDateObj = startOfDay(new Date(startDate));
+
+        const mergeRealtimeTail = (points: PriceChartPoint[]) => {
+            if (!hasResolvedLiveIntraday || !stockTicker) return points;
+
+            const latestRecord = getLatestRealtimeRecord(
                 realtimeBySymbol,
                 stockTicker
             );
 
+            return latestRecord
+                ? mergeLatestRealtimePoint(points, latestRecord, 'stock')
+                : points;
+        };
+
+        const overrideWithDbHistory = (
+            points: PriceChartPoint[]
+        ): PriceChartPoint[] => {
+            if (!fetchDbPriceHistory || !dbPriceHistory.length) return points;
+
+            return points.map((point) => {
+                const pDateStr = point.time.toISOString().split('T')[0];
+                const match = dbPriceHistory.find((ph: any) => {
+                    const phDate = ph.price_date || ph.captured_at;
+                    return phDate && String(phDate).startsWith(pDateStr);
+                });
+
+                if (!match || match.price_local_curr == null) return point;
+
+                const val =
+                    typeof match.price_local_curr === 'number'
+                        ? match.price_local_curr
+                        : parseFloat(String(match.price_local_curr));
+
+                if (!Number.isFinite(val)) return point;
+
+                return { ...point, stock: val };
+            });
+        };
+
+        const bootstrapFromDbHistory = (): PriceChartPoint[] => {
+            if (!fetchDbPriceHistory || !dbPriceHistory.length) return [];
+
+            return dbPriceHistory
+                .map((ph: any) => {
+                    const dateRaw = ph.price_date || ph.captured_at;
+                    const valRaw = ph.price_local_curr;
+                    if (!dateRaw || valRaw == null) return null;
+                    const dt = new Date(dateRaw);
+                    const val =
+                        typeof valRaw === 'number'
+                            ? valRaw
+                            : parseFloat(String(valRaw));
+                    if (Number.isNaN(dt.getTime()) || Number.isNaN(val)) return null;
+                    if (dt < startDateObj) return null;
+                    return {
+                        time: dt,
+                        stock: val,
+                    } as PriceChartPoint;
+                })
+                .filter((p): p is PriceChartPoint => p !== null)
+                .sort((a, b) => a.time.getTime() - b.time.getTime());
+        };
+
+        let allPoints: PriceChartPoint[] = [];
+
+        if (isToday) {
             if (!latestRealtimeDateKey) return [];
 
-            const todayStart = startOfDay(new Date(`${latestRealtimeDateKey}T00:00:00`));
-            const todayEod = Array.isArray(eodBySymbol[stockTicker])
-                ? (eodBySymbol[stockTicker] as any[]).find(
-                    (row) => row.date === latestRealtimeDateKey && row.close != null
-                )
-                : undefined;
-            const todayClosePrice = todayEod
-                ? typeof todayEod.close === 'number'
-                    ? todayEod.close
-                    : parseFloat(String(todayEod.close))
-                : undefined;
+            const filteredRawData: Record<string, RealTimePriceRecord[]> = {};
+            Object.entries(realtimeBySymbol || {}).forEach(([sym, records]) => {
+                if (Array.isArray(records)) {
+                    filteredRawData[sym] = records.filter((record) =>
+                        String(record.date || '').startsWith(latestRealtimeDateKey)
+                    );
+                }
+            });
 
-            if (Array.isArray(rt) && rt.length > 0) {
-                const sortedRt = [...rt]
+            const realtimePoints = transformRealtimeToChart(
+                filteredRawData,
+                effectiveMeta,
+                0
+            );
+
+            const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
+            const marketOpen = new Date(sessionStart);
+            marketOpen.setHours(8, 30, 0, 0);
+
+            let todayBaselinePoint: PriceChartPoint | undefined;
+
+            if (fetchDbPriceHistory && dbPriceHistory.length > 0) {
+                const latestDbClose = dbPriceHistory
+                    .map((row: any) => {
+                        const rawDate = row.price_date || row.captured_at;
+                        const rawPrice =
+                            row.price_local_curr ?? row.closing_price_local_curr;
+                        if (!rawDate || rawPrice == null) return null;
+                        const date = new Date(rawDate);
+                        if (Number.isNaN(date.getTime()) || date >= sessionStart)
+                            return null;
+                        const price =
+                            typeof rawPrice === 'number'
+                                ? rawPrice
+                                : parseFloat(String(rawPrice));
+                        if (!Number.isFinite(price)) return null;
+                        return { time: date, price };
+                    })
+                    .filter(
+                        (item): item is { time: Date; price: number } => !!item
+                    )
+                    .sort((a, b) => b.time.getTime() - a.time.getTime())[0]?.price;
+
+                if (latestDbClose !== undefined) {
+                    todayBaselinePoint = buildTodayBaselinePoint(
+                        'stock',
+                        latestDbClose,
+                        { time: marketOpen }
+                    );
+                }
+            }
+
+            if (!todayBaselinePoint) {
+                const eodSeries = stockTicker ? eodBySymbol[stockTicker] ?? [] : [];
+                const latestEodClose = [...eodSeries]
+                    .map((row) => {
+                        if (!row.date || row.close == null) return null;
+                        const date = new Date(`${row.date}T00:00:00Z`);
+                        if (Number.isNaN(date.getTime()) || date >= sessionStart)
+                            return null;
+                        const close =
+                            typeof row.close === 'number'
+                                ? row.close
+                                : typeof row.close === 'string'
+                                    ? parseFloat(row.close)
+                                    : NaN;
+                        if (!Number.isFinite(close)) return null;
+                        return { time: date, price: close };
+                    })
+                    .filter(
+                        (item): item is { time: Date; price: number } => !!item
+                    )
+                    .sort((a, b) => b.time.getTime() - a.time.getTime())[0]?.price;
+
+                if (latestEodClose !== undefined) {
+                    todayBaselinePoint = buildTodayBaselinePoint(
+                        'stock',
+                        latestEodClose,
+                        { time: marketOpen }
+                    );
+                }
+            }
+
+            let basePoints = todayBaselinePoint
+                ? [todayBaselinePoint, ...realtimePoints]
+                : realtimePoints;
+
+            if (!hasResolvedLiveIntraday) {
+                const todayEod = stockTicker
+                    ? (eodBySymbol[stockTicker] ?? []).find(
+                        (row) =>
+                            row.date === latestRealtimeDateKey && row.close != null
+                    )
+                    : undefined;
+
+                if (todayEod) {
+                    const todayClose =
+                        typeof todayEod.close === 'number'
+                            ? todayEod.close
+                            : typeof todayEod.close === 'string'
+                                ? parseFloat(todayEod.close)
+                                : NaN;
+
+                    if (Number.isFinite(todayClose)) {
+                        const latestIntradayTime = realtimePoints
+                            .filter((point) => typeof point.stock === 'number')
+                            .sort((a, b) => a.time.getTime() - b.time.getTime())
+                            .pop()?.time;
+                        const closeTime = buildNextMinutePricePointTime(
+                            latestIntradayTime,
+                            sessionStart
+                        );
+                        const todayClosePoint = buildTodayBaselinePoint(
+                            'stock',
+                            todayClose,
+                            { time: closeTime }
+                        );
+                        const lastPoint = basePoints[basePoints.length - 1];
+                        if (
+                            !lastPoint ||
+                            todayClosePoint.time.getTime() > lastPoint.time.getTime()
+                        ) {
+                            basePoints = [...basePoints, todayClosePoint];
+                        }
+                    }
+                }
+            }
+
+            const latestStockRealtimeTime = stockTicker
+                ? (realtimeBySymbol?.[stockTicker] ?? [])
                     .filter((record) =>
                         String(record.date || '').startsWith(latestRealtimeDateKey)
                     )
-                    .sort(
-                        (a, b) => parseRtDate(a.date).getTime() - parseRtDate(b.date).getTime()
-                    );
-                if (sortedRt.length === 0) return [];
-                const closeTime = buildNextMinutePricePointTime(
-                    sortedRt[sortedRt.length - 1]?.date,
-                    todayStart
-                );
-                const rows = sortedRt.map((r) => ({
-                    stock_id: stockId,
-                    price_usd: r.close,
-                    captured_at: r.date || new Date().toISOString(),
-                }));
+                    .map((record) =>
+                        new Date(String(record.date).replace(' ', 'T'))
+                    )
+                    .filter((date) => !Number.isNaN(date.getTime()))
+                    .sort((a, b) => a.getTime() - b.getTime())
+                    .pop()
+                : undefined;
 
-                if (
-                    !hasResolvedLiveIntraday &&
-                    todayClosePrice !== undefined &&
-                    todayClosePrice !== null &&
-                    rows.length > 0
-                ) {
-                    const lastRtTime = new Date(rows[rows.length - 1].captured_at).getTime();
-                    if (closeTime.getTime() > lastRtTime) {
-                        return [
-                            ...rows,
-                            {
-                                stock_id: stockId,
-                                price_usd: todayClosePrice,
-                                captured_at: closeTime.toISOString(),
-                            },
-                        ];
-                    }
-                }
+            const sessionEnd = new Date(sessionStart);
+            sessionEnd.setDate(sessionEnd.getDate() + 1);
 
-                return rows;
-            }
-
-            if (dbMapped.length > 0) {
-                const rows = [...dbMapped];
-                const lastCapturedAt = rows[rows.length - 1]?.captured_at;
-                const closeTime = buildNextMinutePricePointTime(undefined, todayStart);
-                if (
-                    !hasResolvedLiveIntraday &&
-                    todayClosePrice !== undefined &&
-                    todayClosePrice !== null &&
-                    lastCapturedAt
-                ) {
-                    const lastRowTime = new Date(lastCapturedAt).getTime();
-                    if (closeTime.getTime() > lastRowTime) {
-                        rows.push({
-                            stock_id: stockId,
-                            price_usd: todayClosePrice,
-                            captured_at: closeTime.toISOString(),
-                        });
-                    }
-                }
-                return rows;
-            }
-
-            if (Array.isArray(eodBySymbol[stockTicker]) && eodBySymbol[stockTicker].length > 0) {
-                const closeTime = buildNextMinutePricePointTime(undefined, todayStart);
-                const rows = (eodBySymbol[stockTicker] as any[]).map((row) => ({
-                    stock_id: stockId,
-                    price_usd: row.close,
-                    captured_at:
-                        row.date === latestRealtimeDateKey
-                            ? closeTime.toISOString()
-                            : `${row.date}T00:00:00Z`,
-                }));
-                if (
-                    !hasResolvedLiveIntraday &&
-                    todayClosePrice !== undefined &&
-                    todayClosePrice !== null &&
-                    (rows.length === 0 || rows[rows.length - 1].captured_at !== closeTime.toISOString())
-                ) {
-                    rows.push({
-                        stock_id: stockId,
-                        price_usd: todayClosePrice,
-                        captured_at: closeTime.toISOString(),
-                    });
-                }
-                return rows;
-            }
-            return [];
-        }
-
-        const startDateObj = startOfDay(new Date(startDate));
-
-        const mapEodPointsToRows = (
-            points: ReturnType<typeof transformHistoricalEodToChart>
-        ): PriceRow[] =>
-            points
+            allPoints = basePoints
                 .filter(
                     (p) =>
-                        p.stock != null && !Number.isNaN(Number(p.stock))
+                        p.time >= sessionStart &&
+                        p.time < sessionEnd &&
+                        (!latestStockRealtimeTime ||
+                            p.time <= latestStockRealtimeTime)
                 )
-                .map((p) => ({
-                    stock_id: stockId,
-                    price_usd: Number(p.stock),
-                    captured_at: p.time.toISOString(),
-                }));
-
-        let rows: PriceRow[] = [];
-
-        if (effectiveMeta) {
+                .sort((a, b) => a.time.getTime() - b.time.getTime());
+        } else {
             const basePoints = transformHistoricalEodToChart(
                 eodBySymbol,
                 effectiveMeta,
                 startDateObj
             );
-            const baseRows = mapEodPointsToRows(basePoints);
 
-            if (dbMapped.length === 0) {
-                rows = baseRows;
-            } else if (baseRows.length === 0) {
-                rows = dbMapped;
+            if (!fetchDbPriceHistory || !dbPriceHistory.length) {
+                allPoints = mergeRealtimeTail(basePoints);
+            } else if (basePoints.length === 0) {
+                allPoints = mergeRealtimeTail(bootstrapFromDbHistory());
             } else {
-                rows = baseRows.map((row) => {
-                    const pDateStr = row.captured_at?.split('T')[0];
-                    if (!pDateStr) return row;
-                    const match = dbPriceHistory.find((ph: any) => {
-                        const phDate = ph.price_date || ph.captured_at;
-                        return phDate && String(phDate).startsWith(pDateStr);
-                    });
-                    if (!match) return row;
-                    const raw =
-                        match.price_local_curr ??
-                        match.closing_price_local_curr;
-                    if (raw === null || raw === undefined) return row;
-                    const val =
-                        typeof raw === 'number' ? raw : parseFloat(String(raw));
-                    if (!Number.isFinite(val)) return row;
-                    return { ...row, price_usd: val };
-                });
-            }
-        } else {
-            rows = dbMapped;
-        }
-
-        if (
-            isTodayIncluded &&
-            hasResolvedLiveIntraday &&
-            stockTicker &&
-            realtimeBySymbol?.[stockTicker]
-        ) {
-            const rawRecords = realtimeBySymbol[stockTicker];
-            if (Array.isArray(rawRecords) && rawRecords.length > 0) {
-                const latestRecord = [...rawRecords]
-                    .sort(
-                        (a, b) =>
-                            parseRtDate(a.date).getTime() -
-                            parseRtDate(b.date).getTime()
-                    )
-                    .pop();
-                if (latestRecord) {
-                    const latestRealTime = parseRtDate(latestRecord.date);
-                    const lastRow = rows[rows.length - 1];
-                    if (lastRow?.captured_at) {
-                        const lastHist = new Date(lastRow.captured_at);
-                        const sameDay = isSameDay(lastHist, latestRealTime);
-                        if (sameDay) {
-                            rows = [
-                                ...rows.slice(0, -1),
-                                {
-                                    ...lastRow,
-                                    price_usd: latestRecord.close,
-                                    captured_at: latestRealTime.toISOString(),
-                                },
-                            ];
-                        } else if (
-                            latestRealTime.getTime() > lastHist.getTime()
-                        ) {
-                            rows = [
-                                ...rows,
-                                {
-                                    stock_id: stockId,
-                                    price_usd: latestRecord.close,
-                                    captured_at: latestRealTime.toISOString(),
-                                },
-                            ];
-                        }
-                    } else {
-                        rows = [
-                            {
-                                stock_id: stockId,
-                                price_usd: latestRecord.close,
-                                captured_at: latestRealTime.toISOString(),
-                            },
-                        ];
-                    }
-                }
+                allPoints = mergeRealtimeTail(overrideWithDbHistory(basePoints));
             }
         }
 
@@ -487,24 +512,28 @@ export const useSentimentChartData = ({
                 ? resolvedDisplayPrice
                 : Number(resolvedDisplayPrice);
 
+        const shouldApplyResolvedTail =
+            (isToday && !hasResolvedLiveIntraday) ||
+            (!isToday &&
+                isTodayIncluded &&
+                (hasResolvedLiveIntraday ||
+                    hasRealtimeRowsForDate(realtimeBySymbol, stockTicker)));
+
         if (
-            isTodayIncluded &&
-            !hasResolvedLiveIntraday &&
-            hasRealtimeRowsForDate(realtimeBySymbol, stockTicker) &&
+            shouldApplyResolvedTail &&
             Number.isFinite(resolvedPrice) &&
             resolvedPrice > 0 &&
-            rows.length > 0
+            allPoints.length > 0
         ) {
-            const lastIndex = rows.length - 1;
-            rows = rows.map((row, index) =>
-                index === lastIndex ? { ...row, price_usd: resolvedPrice } : row
+            const lastIndex = allPoints.length - 1;
+            allPoints = allPoints.map((point, index) =>
+                index === lastIndex ? { ...point, stock: resolvedPrice } : point
             );
         }
 
-        return rows;
+        return mapPointsToRows(allPoints);
     }, [
         isToday,
-        ticker,
         effectiveMeta,
         fallbackStockTicker,
         realtimeBySymbol,
@@ -512,9 +541,11 @@ export const useSentimentChartData = ({
         stockId,
         isTodayIncluded,
         dbPriceHistory,
+        fetchDbPriceHistory,
         startDate,
         resolvedDisplayPrice,
         hasResolvedLiveIntraday,
+        latestRealtimeDateKey,
     ]);
 
     // Track After-Market flags in a more persistent way during chartData construction
@@ -1144,7 +1175,12 @@ export const useSentimentChartData = ({
 
     }, [events, startDate, endDate, transformedData, isToday, latestRealtimeDateKey]); // transformedData dependency ensures we have price points
 
-    const isLoading = isFilteredLoading || (isToday ? isRealtimeLoading : isEodLoading) || isDbPriceLoading || (isLoadingGlobalSentiment && !hasActiveFilters && !filteredApiData) || eventsLoading;
+    const isLoading =
+        isFilteredLoading ||
+        (isToday ? isRealtimeLoading : isEodLoading) ||
+        (fetchDbPriceHistory && isDbPriceLoading) ||
+        (isLoadingGlobalSentiment && !hasActiveFilters && !filteredApiData) ||
+        eventsLoading;
 
     const isFetching = isFilteredFetching || isLoadingGlobalSentiment;
 

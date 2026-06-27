@@ -11,16 +11,14 @@ export const useAlertsStyles = () => {
     container: {
       ...commonStyles.flexColumnGap(0),
       width: '100%',
-      // Maintain fixed height relative logic or adjust
-      height: theme.spacing(50.125), // 401px / 8 = 50.125
+      height: theme.spacing(50.125),
       ...commonStyles.backgroundColor(themeColors.black),
       minHeight: 0,
-      padding: 0,
+      ...commonStyles.padding(2),
       ...commonStyles.borderRadius(1.5),
       border: `1px solid ${alpha(themeColors.white, 0.1)}`,
       boxSizing: 'border-box' as const,
       overflow: 'hidden',
-      // Fix for FadeWrapper's inner Box blocking flex layout
       '& > div': {
         height: '100%',
         display: 'flex',
@@ -34,6 +32,31 @@ export const useAlertsStyles = () => {
       },
       [theme.breakpoints.down('md')]: {
         height: theme.spacing(40),
+        ...commonStyles.padding(1.5),
+      },
+    },
+    contentWrapper: {
+      display: 'flex',
+      flexDirection: 'column',
+      height: '100%',
+      minHeight: 0,
+      overflow: 'hidden',
+    },
+    divider: {
+      height: theme.spacing(0.125),
+      backgroundColor: alpha(themeColors.white, 0.1),
+      marginTop: theme.spacing(2),
+      marginBottom: theme.spacing(2),
+      flexShrink: 0,
+    },
+    headerIconButton: {
+      color: alpha(themeColors.white, 0.82),
+      width: theme.spacing(4.5),
+      height: theme.spacing(4.5),
+      border: `1px solid ${alpha(themeColors.white, 0.14)}`,
+      '&:hover': {
+        color: themeColors.white,
+        backgroundColor: alpha(themeColors.white, 0.08),
       },
     },
     alertsContainer: {
@@ -116,17 +139,6 @@ export const useAlertsStyles = () => {
       flexShrink: 0,
       gap: theme.spacing(1.5),
     },
-    modalAlertsTabGroup: {
-      height: theme.spacing(5),
-      backgroundColor: themeColors.grey1,
-      border: `1px solid ${alpha(themeColors.white, 0.16)}`,
-      ...commonStyles.borderRadius(1),
-      overflow: 'hidden',
-      '& .MuiToggleButtonGroup-grouped': {
-        border: 0,
-        margin: 0,
-      },
-    },
     tabGroup: {
       height: theme.spacing(5),
       backgroundColor: themeColors.grey1,
@@ -168,129 +180,6 @@ export const useAlertsStyles = () => {
   };
 };
 
-export const useAlertsHeaderStyles = () => {
-  const theme = useTheme();
-  const commonStyles = useCommonStyles();
-
-  return {
-    header: {
-      ...commonStyles.flexRowGap(0),
-      ...commonStyles.flexJustifyBetween,
-      ...commonStyles.flexAlignCenter,
-      padding: theme.spacing(1.5, 2),
-      borderBottom: `1px solid ${alpha(themeColors.white, 0.1)}`,
-    },
-    headerLeft: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-      flex: 1,
-      minWidth: 0,
-    },
-    alertIconContainer: {
-      ...commonStyles.flexAlignCenter,
-      width: theme.spacing(2.5),
-      height: theme.spacing(2.5),
-    },
-    headerTitleContainer: {
-      ...commonStyles.flexRowGap(0.5),
-      ...commonStyles.flexAlignCenter,
-      cursor: 'pointer',
-    },
-    compactTabGroup: {
-      height: theme.spacing(4),
-      backgroundColor: themeColors.grey1,
-      border: `1px solid ${alpha(themeColors.white, 0.16)}`,
-      ...commonStyles.borderRadius(0.75),
-      overflow: 'hidden',
-      flex: 1,
-      maxWidth: theme.spacing(36),
-      '& .MuiToggleButtonGroup-grouped': {
-        border: 0,
-        margin: 0,
-        '&:not(:first-of-type)': {
-          borderLeft: `1px solid ${alpha(themeColors.white, 0.08)}`,
-        },
-      },
-    },
-    compactTabButton: {
-      flex: 1,
-      minWidth: 0,
-      height: theme.spacing(4),
-      color: themeColors.textSecondary,
-      textTransform: 'none' as const,
-      fontWeight: 700,
-      fontSize: '0.75rem',
-      letterSpacing: 0,
-      ...commonStyles.paddingX(1),
-      whiteSpace: 'nowrap' as const,
-      '&:hover': {
-        backgroundColor: alpha(themeColors.lightBlue, 0.08),
-        color: themeColors.white,
-      },
-      '&.Mui-selected': {
-        backgroundColor: alpha(themeColors.lightBlue, 0.22),
-        color: themeColors.lightBlue,
-        '&:hover': {
-          backgroundColor: alpha(themeColors.lightBlue, 0.24),
-        },
-      },
-    },
-    headerTitle: {
-      color: themeColors.white,
-      fontWeight: 600,
-      lineHeight: 1.5,
-    },
-    dropdownIcon: {
-      display: 'flex',
-      alignItems: 'center',
-    },
-    menuPaper: {
-      backgroundColor: themeColors.black,
-      border: `1px solid ${alpha(themeColors.white, 0.1)}`,
-      marginTop: theme.spacing(0.5),
-      '& .MuiMenuItem-root': {
-        fontSize: '0.875rem',
-        padding: theme.spacing(1, 2),
-        color: COMPONENT_COLORS.TEXT_WHITE_70,
-        '&:hover': {
-          backgroundColor: 'rgba(255, 255, 255, 0.05)',
-          color: themeColors.white,
-        },
-        '&.Mui-selected': {
-          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-          color: themeColors.white,
-          '&:hover': {
-            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-          },
-        },
-      },
-    },
-    headerRight: {
-      ...commonStyles.flexRowGap(1),
-      ...commonStyles.flexAlignCenter,
-    },
-    headerIconButton: {
-      color: alpha(themeColors.white, 0.82),
-      width: theme.spacing(4),
-      height: theme.spacing(4),
-      border: `1px solid ${alpha(themeColors.white, 0.14)}`,
-      '&:hover': {
-        color: themeColors.white,
-        backgroundColor: alpha(themeColors.white, 0.08),
-      },
-    },
-    alertsCount: {
-      color: COMPONENT_COLORS.TEXT_WHITE_70,
-      // fontSize and fontWeight handled by Typography variant="body2"
-    },
-    separator: {
-      width: theme.spacing(0.125), // 1px
-      height: theme.spacing(1.5),
-      backgroundColor: alpha(themeColors.white, 0.1),
-    },
-  };
-};
-
 export const useAlertsCardStyles = () => {
   const theme = useTheme();
   const commonStyles = useCommonStyles();
@@ -299,7 +188,7 @@ export const useAlertsCardStyles = () => {
     alertItem: {
       ...commonStyles.flexRowGap(1),
       ...commonStyles.flexAlignStart,
-      padding: theme.spacing(1.5, 2),
+      padding: theme.spacing(1.5, 1.5),
       borderLeft: '4px solid transparent', // Default transparent border
       transition: 'all 0.2s ease',
     },

@@ -37,12 +37,10 @@ import { transformRevenueBySegmentChartData } from '../../utils/revenue-by-segme
 import { transformDividendChartData } from '../../utils/dividend-transform-chart-data';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useStocksValuationTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksValuationTrendAnalysis';
-import { useStocksPriceTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksPriceTrendAnalysis';
 import { useStocksNetIncomeTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksNetIncomeTrendAnalysis';
 import { useStocksEpsTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksEpsTrendAnalysis';
 import { useStocksRevenueTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksRevenueTrendAnalysis';
 import { useStocksEbitdaTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksEbitdaTrendAnalysis';
-import { useStocksPriceDataLatest } from '../../../../api-hooks/fundamentals/useStocksPriceDataLatest';
 import { useStocksReturnOfCapitalTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksReturnOfCapitalTrendAnalysis';
 import { useStocksSharesOutstandingTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksSharesOutstandingTrendAnalysis';
 import { useStocksCashDebtTrendAnalysis } from '../../../../api-hooks/fundamentals/useStocksCashDebtTrendAnalysis';
@@ -58,6 +56,8 @@ import {
 import { transformHistoricalEodToFundamentalChart } from '../../utils/historical-eod-transform';
 import { transformFundingSourcesChartData } from '../../utils/funding-sources-transform-chart-data';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
+import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
+import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
 import { useStocksFundingSourcesAnalysis } from '../../../../api-hooks/fundamentals/useStocksFundingSourcesAnalysis';
 
 export type ChartType =
@@ -292,14 +292,19 @@ const FundamentalChart = ({
     ref: valuationRef,
   } = useStocksValuationTrendAnalysis(stockId, chartType === 'valuation');
 
-  const { ref: priceRef } = useStocksPriceTrendAnalysis(stockId, false);
+  const isPriceChart = chartType === 'price';
 
-  // Fetch latest price data for header values (current price and percentage change)
-  const {
-    data: priceDataLatest,
-    isLoading: isLoadingPriceLatest,
-    ref: priceLatestRef,
-  } = useStocksPriceDataLatest(stockId, chartType === 'price');
+  const { data: chartMeta } = useStockChartMetadata(
+    ticker || '',
+    isPriceChart && !!ticker
+  );
+
+  const eodSymbol = chartMeta?.stock_ticker || ticker || '';
+
+  const { displayPrice, displayChangePct } = useResolvedStockPriceDisplay(
+    stockId,
+    isPriceChart ? ticker : undefined
+  );
 
   const {
     data: netIncomeApiData,
@@ -398,58 +403,55 @@ const FundamentalChart = ({
     return null;
   }, [chartType, valuationApiData, selectedPeriod]);
 
-  // Fetch Historical EOD data for Price Chart
+  // Price chart line: always from historical EOD endpoint (same source as insights fallback)
   const { data: historicalPriceBySymbol, isLoading: isLoadingHistoricalPrice } =
     useHistoricalPriceEod(
-      ticker ? [ticker] : [],
+      eodSymbol ? [eodSymbol] : [],
       3650, // Fetch ~10 years to support "5 Years" filter
-      chartType === 'price' && !!ticker
+      isPriceChart && !!eodSymbol
     );
 
-  // Transform price API data to chart format
   const priceChartData = useMemo(() => {
-    if (chartType === 'price' && historicalPriceBySymbol && ticker) {
-      const eodData = historicalPriceBySymbol[ticker];
-      const transformedData = transformHistoricalEodToFundamentalChart(
-        eodData,
-        selectedPeriod
-      );
-
-      // Override header values with latest price data if available (optional, but keep for consistency if desired)
-      if (transformedData && priceDataLatest) {
-        return {
-          ...transformedData,
-          currentPrice:
-            priceDataLatest.closing_price_local_curr ||
-            transformedData.currentPrice,
-          priceChange:
-            priceDataLatest.day_price_change_pct || transformedData.priceChange,
-        };
-      }
-
-      return transformedData;
+    if (!isPriceChart || !historicalPriceBySymbol || !eodSymbol) {
+      return null;
     }
 
-    // Fallback to old API logic if new one fails or during transition?
-    // Commented out to enforce switch.
-    /*
-    if (chartType === 'price' && priceApiData) {
-      const transformedData = transformPriceChartData(
-        priceApiData,
-        selectedPeriod
-      );
-      // ...
-      return transformedData;
-    }
-    */
+    const eodData = historicalPriceBySymbol[eodSymbol];
+    const transformedData = transformHistoricalEodToFundamentalChart(
+      eodData,
+      selectedPeriod
+    );
 
-    return null;
+    if (!transformedData) {
+      return null;
+    }
+
+    const resolvedPrice =
+      typeof displayPrice === 'number'
+        ? displayPrice
+        : Number(displayPrice);
+    const resolvedChangePct =
+      typeof displayChangePct === 'number'
+        ? displayChangePct
+        : Number(displayChangePct);
+
+    return {
+      ...transformedData,
+      currentPrice:
+        Number.isFinite(resolvedPrice) && resolvedPrice > 0
+          ? resolvedPrice
+          : transformedData.currentPrice,
+      priceChange: Number.isFinite(resolvedChangePct)
+        ? resolvedChangePct
+        : transformedData.priceChange,
+    };
   }, [
-    chartType,
+    isPriceChart,
     historicalPriceBySymbol,
-    ticker,
+    eodSymbol,
     selectedPeriod,
-    priceDataLatest,
+    displayPrice,
+    displayChangePct,
   ]);
 
   // Transform net income API data to chart format
@@ -599,10 +601,6 @@ const FundamentalChart = ({
     (node: Element | null) => {
       const refs: Array<(el: Element | null) => void> = [];
       if (chartType === 'valuation' && valuationRef) refs.push(valuationRef);
-      if (chartType === 'price') {
-        if (priceRef) refs.push(priceRef);
-        if (priceLatestRef) refs.push(priceLatestRef);
-      }
       if (chartType === 'income' && netIncomeRef) refs.push(netIncomeRef);
       if (chartType === 'eps' && epsRef) refs.push(epsRef);
       if (chartType === 'revenue' && revenueRef) refs.push(revenueRef);
@@ -632,8 +630,6 @@ const FundamentalChart = ({
     [
       chartType,
       valuationRef,
-      priceRef,
-      priceLatestRef,
       netIncomeRef,
       epsRef,
       revenueRef,
@@ -668,7 +664,7 @@ const FundamentalChart = ({
   } else if (chartType === 'price') {
     rawData = priceChartData
       ? (priceChartData as PriceChartData)
-      : isLoadingHistoricalPrice || isLoadingPriceLatest
+      : isLoadingHistoricalPrice
         ? config.defaultData
         : config.defaultData;
   } else if (chartType === 'income') {
