@@ -8,7 +8,7 @@ import {
   mdiNewspaperVariantOutline,
 } from '@mdi/js';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
-import { useTechnicalSentimentDaily } from '../../../../api-hooks/technical-indicator/useTechnicalSentimentDaily';
+import { useTechnicalIndicatorV2 } from '../../../../api-hooks/technical-indicator/useTechnicalIndicatorV2';
 import { useTechnicalSentimentScore } from '../../../../api-hooks/technical-indicator/useTechnicalSentimentScore';
 import { useTechnicalNewsScore } from '../../../../api-hooks/technical-indicator/useTechnicalNewsScore';
 import { useTechnicalEventsScore } from '../../../../api-hooks/technical-indicator/useTechnicalEventsScore';
@@ -208,7 +208,7 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
   const { stockId, isLoading: isStockLoading } = useStockFromTicker();
   const canFetchStockData = Boolean(stockId) && !isStockLoading;
 
-  const { data = [], isLoading: isTechnicalLoading } = useTechnicalSentimentDaily(stockId, 1, {
+  const { data = [], isLoading: isTechnicalLoading } = useTechnicalIndicatorV2(stockId, 1, {
     enabled: canFetchStockData,
   });
   const { data: sentimentScoreData = [], isLoading: isSentimentScoreLoading } =
@@ -419,12 +419,8 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
     {
       title: 'FUNDAMENTAL EVIDENCE',
       icon: mdiEyeOutline,
-      rows: [
-        { label: 'Similar Event', value: 'High' },
-        { label: 'Success Rate', value: '67%' },
-        { label: 'Avg. Return', value: '13%' },
-        { label: 'Daily Avg: 25 7x Top', value: '14 Days' },
-      ],
+      rows: [],
+      isEmpty: true,
     },
     {
       title: 'NEWS EVIDENCE',

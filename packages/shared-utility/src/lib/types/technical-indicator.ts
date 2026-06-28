@@ -1,9 +1,9 @@
 import { FromSchema } from 'json-schema-to-ts';
 
 /**
- * Aligned with semantic_db.vw_technical_sentiment_daily
+ * Aligned with semantic_db.vw_technical_indicator_v2
  */
-export const TechnicalSentimentDailySchema = {
+export const TechnicalIndicatorV2Schema = {
   type: 'object',
   additionalProperties: false,
   properties: {
@@ -12,21 +12,15 @@ export const TechnicalSentimentDailySchema = {
     evidence_date: { type: ['string', 'null'] },
     tech_signal: { type: ['string', 'null'] },
     technical_score: { type: ['number', 'null'] },
-    news_score: { type: ['number', 'null'] },
     tech_trend: { type: ['string', 'null'] },
     tech_macd: { type: ['string', 'null'] },
     tech_rsi: { type: ['number', 'null'] },
     tech_volume: { type: ['number', 'null'] },
-    sent_score: { type: ['number', 'null'] },
-    sent_label: { type: ['string', 'null'] },
-    sent_mentions: { type: ['integer', 'null'] },
-    sent_trending: { type: ['number', 'null'] },
-    sent_themes: {},
   },
 } as const;
 
-export type TechnicalSentimentDaily = FromSchema<
-  typeof TechnicalSentimentDailySchema
+export type TechnicalIndicatorV2 = FromSchema<
+  typeof TechnicalIndicatorV2Schema
 >;
 
 /**

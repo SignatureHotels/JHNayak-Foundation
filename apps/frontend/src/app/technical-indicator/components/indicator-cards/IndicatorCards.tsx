@@ -2,9 +2,9 @@ import { Box, Typography } from '@mui/material';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useAlphaScore } from '../../../../api-hooks/technical-indicator/useAlphaScore';
 import {
-  indicatorScoreCards,
+  INDICATOR_SCORE_CARDS,
   IndicatorCardTone,
-} from '../../mock-data';
+} from '../../utils/constants';
 import { themeColors } from '../../../../theme/palette';
 import { TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useIndicatorCardsStyles } from './IndicatorCards.styles';
@@ -145,7 +145,7 @@ const IndicatorCards = ({ colorMode }: IndicatorCardsProps) => {
   return (
     <Box sx={styles.container}>
       <Box sx={styles.cardsRow}>
-        {indicatorScoreCards.map((card) => {
+        {INDICATOR_SCORE_CARDS.map((card) => {
           const color = TONE_COLORS[card.tone];
           const { displayScore, showSuffix, suffixText, gaugeScore, gaugeLabel } =
             getCardDisplay(card.title);

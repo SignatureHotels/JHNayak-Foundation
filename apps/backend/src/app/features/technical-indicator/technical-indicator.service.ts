@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm';
 import { firstValueFrom } from 'rxjs';
 import {
   TechnicalIndicatorAnalysis,
-  TechnicalSentimentDaily,
+  TechnicalIndicatorV2,
   EnhancedCompositeSignal,
   TechnicalAiOutlook,
   TechnicalAiNewsSummary,
@@ -148,20 +148,20 @@ export class TechnicalIndicatorService {
     return url.toString();
   }
 
-  async getSentimentDaily(
+  async getTechnicalIndicatorV2(
     stockId: number,
     days = 30
-  ): Promise<TechnicalSentimentDaily[]> {
+  ): Promise<TechnicalIndicatorV2[]> {
     const normalizedStockId = Number(stockId);
 
     if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
       throw new BadRequestException('stockId must be a positive number');
     }
 
-    const result = await this.queryEngine.executeSql<TechnicalSentimentDaily>`
+    const result = await this.queryEngine.executeSql<TechnicalIndicatorV2>`
       SELECT *
       FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_SENTIMENT_DAILY
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_V2
     )}
       WHERE stock_id = ${normalizedStockId}
       ORDER BY evidence_date DESC

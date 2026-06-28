@@ -1,7 +1,7 @@
 export const TECHNICAL_INDICATOR_QUERY_KEYS = {
-  SENTIMENT_DAILY: (stockId: number, days?: number) => [
+  INDICATOR_V2: (stockId: number, days?: number) => [
     'technical-indicator',
-    'sentiment-daily',
+    'indicator-v2',
     stockId,
     days ?? 30,
   ],

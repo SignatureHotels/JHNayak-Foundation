@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import {
   TechnicalIndicatorAnalysis,
-  TechnicalSentimentDaily,
+  TechnicalIndicatorV2,
   EnhancedCompositeSignal,
   TechnicalAiOutlook,
   TechnicalAiNewsSummary,
@@ -37,12 +37,12 @@ export class TechnicalIndicatorController {
     return this.technicalIndicatorService.getPriceHigh24h(Number(stockId));
   }
 
-  @Get('sentiment-daily')
-  async getSentimentDaily(
+  @Get('indicator-v2')
+  async getTechnicalIndicatorV2(
     @Query('stockId') stockId = '',
     @Query('days') days = '30'
-  ): Promise<TechnicalSentimentDaily[]> {
-    return this.technicalIndicatorService.getSentimentDaily(
+  ): Promise<TechnicalIndicatorV2[]> {
+    return this.technicalIndicatorService.getTechnicalIndicatorV2(
       Number(stockId),
       Number(days)
     );

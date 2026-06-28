@@ -6,19 +6,19 @@ import {
   TechnicalAiEvent,
   TechnicalAlphaScore,
   TechnicalIndicatorAnalysis,
-  TechnicalSentimentDaily,
+  TechnicalIndicatorV2,
   TechnicalSentimentScore,
   TechnicalNewsScore,
   TechnicalEventsScore,
 } from '@ef-workspace/shared-utility';
 
-export const getTechnicalSentimentDaily = async (
+export const getTechnicalIndicatorV2 = async (
   apiClient: AxiosInstance,
   stockId: number,
   days = 30
-): Promise<TechnicalSentimentDaily[]> => {
-  const response = await apiClient.get<TechnicalSentimentDaily[]>(
-    '/technical-indicator/sentiment-daily',
+): Promise<TechnicalIndicatorV2[]> => {
+  const response = await apiClient.get<TechnicalIndicatorV2[]>(
+    '/technical-indicator/indicator-v2',
     { params: { stockId, days } }
   );
   return response.data;

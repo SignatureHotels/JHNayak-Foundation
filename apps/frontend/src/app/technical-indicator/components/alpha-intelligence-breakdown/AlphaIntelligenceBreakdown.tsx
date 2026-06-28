@@ -147,12 +147,6 @@ const AlphaIntelligenceBreakdown = ({
 
   const alphaScoreValue = toRoundedScore(alphaScore?.alpha_score) ?? 0;
   const breakdownItems = buildBreakdownItems(alphaScore);
-  const summaryTitle = alphaScore?.recommendation?.trim().toUpperCase();
-  const summaryText = [alphaScore?.confidence_level, alphaScore?.score_status]
-    .filter((value) => Boolean(value?.trim()))
-    .map((value) => value?.trim().toUpperCase())
-    .join(' · ');
-  const showSummary = Boolean(summaryTitle || summaryText);
 
   return (
     <Box sx={styles.container}>
@@ -209,17 +203,6 @@ const AlphaIntelligenceBreakdown = ({
                 <Typography sx={styles.stateText}>
                   No score breakdown metrics available
                 </Typography>
-              </Box>
-            )}
-
-            {showSummary && (
-              <Box sx={styles.summaryBox}>
-                {summaryTitle && (
-                  <Typography sx={styles.summaryTitle}>{summaryTitle}</Typography>
-                )}
-                {summaryText && (
-                  <Typography sx={styles.summaryText}>{summaryText}</Typography>
-                )}
               </Box>
             )}
           </>

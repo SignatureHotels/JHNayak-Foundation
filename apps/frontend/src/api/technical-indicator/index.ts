@@ -6,7 +6,7 @@ import {
   getEnhancedCompositeSignals,
   getTechnicalEvents,
   getTechnicalIndicatorAnalysis,
-  getTechnicalSentimentDaily,
+  getTechnicalIndicatorV2,
   getTechnicalSentimentScore,
   getTechnicalNewsScore,
   getTechnicalEventsScore,
@@ -14,10 +14,10 @@ import {
 import { TECHNICAL_INDICATOR_QUERY_KEYS } from './query-constants';
 
 export const technicalIndicatorQueries = {
-  sentimentDaily: (stockId: number, days = 30) => ({
-    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.SENTIMENT_DAILY(stockId, days),
+  indicatorV2: (stockId: number, days = 30) => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.INDICATOR_V2(stockId, days),
     queryFn: (apiClient: AxiosInstance) =>
-      getTechnicalSentimentDaily(apiClient, stockId, days),
+      getTechnicalIndicatorV2(apiClient, stockId, days),
   }),
   indicatorAnalysis: (stockId: number) => ({
     queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.ANALYSIS(stockId),

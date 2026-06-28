@@ -97,13 +97,9 @@ export const useAlphaIntelligenceBreakdownStyles = (
       textTransform: 'uppercase' as const,
     },
     scoreGrid: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(1, minmax(0, 1fr))',
-      columnGap: theme.spacing(2.5),
-      rowGap: theme.spacing(1.45),
-      [theme.breakpoints.up('sm')]: {
-        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-      },
+      display: 'flex',
+      flexDirection: 'column' as const,
+      gap: theme.spacing(1.45),
     },
     scoreItem: {
       ...commonStyles.flexColumnGap(0.7),
@@ -153,28 +149,6 @@ export const useAlphaIntelligenceBreakdownStyles = (
       borderRadius: theme.spacing(1),
       backgroundColor: TONE_COLOR[tone],
     }),
-    summaryBox: {
-      marginTop: 'auto',
-      padding: theme.spacing(1.2),
-      borderRadius: theme.spacing(0.5),
-      border: `1px solid ${alpha(colors.accent, 0.5)}`,
-      backgroundColor: alpha(colors.accent, colorMode === 'light' ? 0.08 : 0.1),
-    },
-    summaryTitle: {
-      color: colors.textMuted,
-      fontFamily: pageFontFamily,
-      fontSize: '0.72rem',
-      fontWeight: 700,
-      lineHeight: 1.2,
-      marginBottom: theme.spacing(0.45),
-    },
-    summaryText: {
-      color: colors.text,
-      fontFamily: pageFontFamily,
-      fontSize: '0.75rem',
-      fontWeight: 600,
-      lineHeight: 1.25,
-    },
     stateContent: {
       display: 'flex',
       alignItems: 'center',

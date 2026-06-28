@@ -21,3 +21,19 @@ export const TIME_PERIOD_OPTIONS = [
 ] as const;
 
 export type TimePeriodValue = (typeof TIME_PERIOD_OPTIONS)[number]['value'];
+
+export type IndicatorCardTone = 'positive' | 'info' | 'danger';
+
+export type IndicatorScoreCardConfig = {
+  title: string;
+  tone: IndicatorCardTone;
+};
+
+export const INDICATOR_SCORE_CARDS: IndicatorScoreCardConfig[] = [
+  { title: 'Alpha Score', tone: 'positive' },
+  { title: 'Technical', tone: 'info' },
+  { title: 'Sentiment', tone: 'positive' },
+  { title: 'Fundamental', tone: 'danger' },
+  { title: 'News', tone: 'positive' },
+  { title: 'Events', tone: 'info' },
+];
