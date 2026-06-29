@@ -12,6 +12,7 @@ export type ChartCandle = {
 export type TechnicalChartProps = {
   selectedPeriod: TimePeriodValue;
   onPeriodChange: (period: TimePeriodValue) => void;
+  shouldFetchWhenInView?: boolean;
 };
 
 export type ChartDisplayMode = 'candlestick' | 'line';

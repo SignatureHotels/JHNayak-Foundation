@@ -34,6 +34,7 @@ const EMPTY_PLACEHOLDER = '-';
 
 type EvidenceProps = {
   colorMode: TechnicalIndicatorColorMode;
+  shouldFetchWhenInView?: boolean;
 };
 
 const formatNumericScore = (score: number | null | undefined): string => {
@@ -202,26 +203,36 @@ const RowText = ({ text, sx }: RowTextProps) => (
   <Typography sx={sx}>{String(text)}</Typography>
 );
 
-const Evidence = ({ colorMode }: EvidenceProps) => {
+const Evidence = ({
+  colorMode,
+  shouldFetchWhenInView = false,
+}: EvidenceProps) => {
   const styles = useEvidenceStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
   const { stockId, isLoading: isStockLoading } = useStockFromTicker();
   const canFetchStockData = Boolean(stockId) && !isStockLoading;
 
-  const { data = [], isLoading: isTechnicalLoading } = useTechnicalIndicatorV2(stockId, 1, {
+  const {
+    data = [],
+    isLoading: isTechnicalLoading,
+    ref,
+    inView,
+  } = useTechnicalIndicatorV2(stockId, 1, shouldFetchWhenInView, {
     enabled: canFetchStockData,
   });
+  const sectionFetchEnabled =
+    canFetchStockData && (!shouldFetchWhenInView || inView);
   const { data: sentimentScoreData = [], isLoading: isSentimentScoreLoading } =
-    useTechnicalSentimentScore(stockId, 1, {
-      enabled: canFetchStockData,
+    useTechnicalSentimentScore(stockId, 1, false, {
+      enabled: sectionFetchEnabled,
     });
   const { data: newsScoreData = [], isLoading: isNewsScoreLoading } =
-    useTechnicalNewsScore(stockId, 1, {
-      enabled: canFetchStockData,
+    useTechnicalNewsScore(stockId, 1, false, {
+      enabled: sectionFetchEnabled,
     });
   const { data: eventsScoreData = [], isLoading: isEventsScoreLoading } =
-    useTechnicalEventsScore(stockId, 1, {
-      enabled: canFetchStockData,
+    useTechnicalEventsScore(stockId, 1, false, {
+      enabled: sectionFetchEnabled,
     });
 
   const record = data?.[0];
@@ -279,7 +290,7 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
 
   if (isLoading) {
     return (
-      <Box sx={styles.container}>
+      <Box ref={ref} sx={styles.container}>
         <Typography sx={styles.title}>Evidence At A Glance</Typography>
         <Box
           sx={{
@@ -437,7 +448,7 @@ const Evidence = ({ colorMode }: EvidenceProps) => {
   ];
 
   return (
-    <Box sx={styles.container}>
+    <Box ref={ref} sx={styles.container}>
       <Typography sx={styles.title}>Evidence At A Glance</Typography>
       <Box sx={styles.cardsGrid}>
         {cards.map((card, cardIdx) => (

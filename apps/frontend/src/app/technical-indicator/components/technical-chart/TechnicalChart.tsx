@@ -75,6 +75,7 @@ const filterCandlesToDateKey = (candles: ChartCandle[], dateKey: string) =>
 const TechnicalChart = ({
   selectedPeriod,
   onPeriodChange,
+  shouldFetchWhenInView = false,
 }: TechnicalChartProps) => {
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const [chartDisplayMode, setChartDisplayMode] =
@@ -120,10 +121,16 @@ const TechnicalChart = ({
     realtimeLoading,
     eodFetching,
     eodLoading,
+    ref: priceFeedRef,
+    inView: priceFeedInView,
   } = useTechnicalPriceFeed({
     eodDays,
     fetchRealtime: isIntradayPeriod,
+    shouldFetchWhenInView,
   });
+
+  const afterMarketFetchEnabled =
+    canFetchPrices && (!shouldFetchWhenInView || priceFeedInView);
 
   useEffect(() => {
     setDrawingLines([]);
@@ -223,7 +230,10 @@ const TechnicalChart = ({
   const latestCandle = allCandles[allCandles.length - 1];
 
   // After-market data — same as StockValues for consistent price display
-  const { data: afterMarketData } = useAfterMarketData(stockId, canFetchPrices);
+  const { data: afterMarketData } = useAfterMarketData(
+    stockId,
+    afterMarketFetchEnabled
+  );
   const mostRecentAfterMarket = useMemo(() => {
     if (!afterMarketData || afterMarketData.length === 0) return undefined;
     return [...afterMarketData]
@@ -567,6 +577,7 @@ const TechnicalChart = ({
       highchartsOptions={highchartsOptions}
       activeInteractionMode={activeInteractionMode}
       chartThemeMode={chartThemeMode}
+      inViewRef={isModal ? undefined : priceFeedRef}
       isLoading={
         isIntradayPeriod
           ? realtimeLoading ||

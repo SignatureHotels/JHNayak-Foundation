@@ -7,6 +7,7 @@ export const useEnhancedCompositeSignals = (
   stockId: number,
   timeframe = '1D',
   limit = 10,
+  shouldFetchWhenInView = false,
   options?: ApiQueryOptions<EnhancedCompositeSignal[], Error>
 ) => {
   const query = technicalIndicatorQueries.enhancedCompositeSignals(
@@ -17,7 +18,7 @@ export const useEnhancedCompositeSignals = (
   return useApiQuery<EnhancedCompositeSignal[], Error>(
     query.queryKey,
     query.queryFn,
-    false,
+    shouldFetchWhenInView,
     {
       ...options,
       enabled:

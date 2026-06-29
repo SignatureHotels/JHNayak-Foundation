@@ -9,6 +9,7 @@ import { useAiTechnicalOutlookStyles } from './AiTechnicalOutlook.styles';
 
 type AiTechnicalOutlookProps = {
   colorMode: TechnicalIndicatorColorMode;
+  shouldFetchWhenInView?: boolean;
 };
 
 type BiasDirection = 'up' | 'down' | 'neutral';
@@ -105,14 +106,24 @@ const getBiasIcon = (
   return { path: mdiMinus, color: themeColors.warning };
 };
 
-const AiTechnicalOutlook = ({ colorMode }: AiTechnicalOutlookProps) => {
+const AiTechnicalOutlook = ({
+  colorMode,
+  shouldFetchWhenInView = false,
+}: AiTechnicalOutlookProps) => {
   const styles = useAiTechnicalOutlookStyles(colorMode);
   const { stockId } = useStockFromTicker();
-  const { data, isLoading, error } = useAiTechnicalOutlook(stockId, '1D');
+  const { data, isLoading, error, ref } = useAiTechnicalOutlook(
+    stockId,
+    '1D',
+    shouldFetchWhenInView,
+    {
+      enabled: !!stockId,
+    }
+  );
 
   if (isLoading) {
     return (
-      <Box sx={[styles.card, styles.stateCard]}>
+      <Box ref={ref} sx={[styles.card, styles.stateCard]}>
         <Box sx={styles.cardHeader}>
           <Typography sx={styles.title}>AI Technical Outlook</Typography>
         </Box>
@@ -125,7 +136,7 @@ const AiTechnicalOutlook = ({ colorMode }: AiTechnicalOutlookProps) => {
 
   if (error) {
     return (
-      <Box sx={[styles.card, styles.stateCard]}>
+      <Box ref={ref} sx={[styles.card, styles.stateCard]}>
         <Box sx={styles.cardHeader}>
           <Typography sx={styles.title}>AI Technical Outlook</Typography>
         </Box>
@@ -140,7 +151,7 @@ const AiTechnicalOutlook = ({ colorMode }: AiTechnicalOutlookProps) => {
 
   if (!data) {
     return (
-      <Box sx={[styles.card, styles.stateCard]}>
+      <Box ref={ref} sx={[styles.card, styles.stateCard]}>
         <Box sx={styles.cardHeader}>
           <Typography sx={styles.title}>AI Technical Outlook</Typography>
         </Box>
@@ -160,7 +171,7 @@ const AiTechnicalOutlook = ({ colorMode }: AiTechnicalOutlookProps) => {
   const riskVectors = parseJsonList(data.risk_vectors);
 
   return (
-    <Box sx={styles.card}>
+    <Box ref={ref} sx={styles.card}>
       <Box sx={styles.cardHeader}>
         <Typography sx={styles.title}>AI Technical Outlook</Typography>
 

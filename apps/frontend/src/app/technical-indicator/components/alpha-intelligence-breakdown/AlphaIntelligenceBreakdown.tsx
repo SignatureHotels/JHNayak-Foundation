@@ -7,6 +7,7 @@ import { useAlphaIntelligenceBreakdownStyles } from './AlphaIntelligenceBreakdow
 
 type AlphaIntelligenceBreakdownProps = {
   colorMode: TechnicalIndicatorColorMode;
+  shouldFetchWhenInView?: boolean;
 };
 
 type ScoreTone = 'green' | 'blue' | 'red';
@@ -135,21 +136,26 @@ const buildBreakdownItems = (
 
 const AlphaIntelligenceBreakdown = ({
   colorMode,
+  shouldFetchWhenInView = false,
 }: AlphaIntelligenceBreakdownProps) => {
   const styles = useAlphaIntelligenceBreakdownStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
   const { stockId, isLoading: isStockLoading } = useStockFromTicker();
   const canFetchStockData = Boolean(stockId) && !isStockLoading;
 
-  const { data: alphaScore, isLoading, error } = useAlphaScore(stockId, {
-    enabled: canFetchStockData,
-  });
+  const { data: alphaScore, isLoading, error, ref } = useAlphaScore(
+    stockId,
+    shouldFetchWhenInView,
+    {
+      enabled: canFetchStockData,
+    }
+  );
 
   const alphaScoreValue = toRoundedScore(alphaScore?.alpha_score) ?? 0;
   const breakdownItems = buildBreakdownItems(alphaScore);
 
   return (
-    <Box sx={styles.container}>
+    <Box ref={ref} sx={styles.container}>
       <Typography sx={styles.title}>
         Alpha Intelligence Score Breakdown
       </Typography>

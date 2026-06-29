@@ -1,16 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
-import apiClient from '../../utils/api-client';
 import { getAfterMarketData } from '../../api/insights/insights';
+import { useApiQuery } from '../../hooks/useApiQuery';
 
 export const useAfterMarketData = (
-    stockId: number,
-    enabled = true
+  stockId: number,
+  enabled = true,
+  shouldFetchWhenInView = false
 ) => {
-
-    return useQuery({
-        queryKey: ['after-market-data', stockId],
-        queryFn: () => getAfterMarketData(apiClient, stockId),
-        enabled: enabled && !!stockId,
-        refetchOnWindowFocus: false,
-    });
+  return useApiQuery(
+    ['after-market-data', stockId],
+    (apiClient) => getAfterMarketData(apiClient, stockId),
+    shouldFetchWhenInView,
+    {
+      enabled: enabled && !!stockId,
+      refetchOnWindowFocus: false,
+    }
+  );
 };

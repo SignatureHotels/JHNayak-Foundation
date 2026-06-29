@@ -17,6 +17,7 @@ const TONE_COLORS: Record<IndicatorCardTone, string> = {
 
 type IndicatorCardsProps = {
   colorMode: TechnicalIndicatorColorMode;
+  shouldFetchWhenInView?: boolean;
 };
 
 type CardDisplay = {
@@ -86,14 +87,21 @@ const EMPTY_CARD: CardDisplay = {
   gaugeLabel: 'No data',
 };
 
-const IndicatorCards = ({ colorMode }: IndicatorCardsProps) => {
+const IndicatorCards = ({
+  colorMode,
+  shouldFetchWhenInView = false,
+}: IndicatorCardsProps) => {
   const styles = useIndicatorCardsStyles(colorMode);
   const { stockId, isLoading: isStockLoading } = useStockFromTicker();
   const canFetchStockData = Boolean(stockId) && !isStockLoading;
 
-  const { data: alphaScore } = useAlphaScore(stockId, {
-    enabled: canFetchStockData,
-  });
+  const { data: alphaScore, ref } = useAlphaScore(
+    stockId,
+    shouldFetchWhenInView,
+    {
+      enabled: canFetchStockData,
+    }
+  );
 
   const getCardDisplay = (title: string): CardDisplay => {
     if (!alphaScore) return EMPTY_CARD;
@@ -143,7 +151,7 @@ const IndicatorCards = ({ colorMode }: IndicatorCardsProps) => {
   };
 
   return (
-    <Box sx={styles.container}>
+    <Box ref={ref} sx={styles.container}>
       <Box sx={styles.cardsRow}>
         {INDICATOR_SCORE_CARDS.map((card) => {
           const color = TONE_COLORS[card.tone];

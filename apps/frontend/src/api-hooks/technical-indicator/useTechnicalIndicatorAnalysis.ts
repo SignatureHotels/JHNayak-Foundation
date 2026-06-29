@@ -5,13 +5,14 @@ import { ApiQueryOptions } from '../../utils/types';
 
 export const useTechnicalIndicatorAnalysis = (
   stockId: number,
+  shouldFetchWhenInView = false,
   options?: ApiQueryOptions<TechnicalIndicatorAnalysis[], Error>
 ) => {
   const query = technicalIndicatorQueries.indicatorAnalysis(stockId);
   return useApiQuery<TechnicalIndicatorAnalysis[], Error>(
     query.queryKey,
     query.queryFn,
-    false,
+    shouldFetchWhenInView,
     {
       ...options,
       enabled:

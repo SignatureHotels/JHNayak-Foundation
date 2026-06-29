@@ -6,13 +6,14 @@ import { ApiQueryOptions } from '../../utils/types';
 export const useTechnicalSentimentScore = (
   stockId: number,
   days = 30,
+  shouldFetchWhenInView = false,
   options?: ApiQueryOptions<TechnicalSentimentScore[], Error>
 ) => {
   const query = technicalIndicatorQueries.sentimentScore(stockId, days);
   return useApiQuery<TechnicalSentimentScore[], Error>(
     query.queryKey,
     query.queryFn,
-    false,
+    shouldFetchWhenInView,
     {
       ...options,
       enabled:

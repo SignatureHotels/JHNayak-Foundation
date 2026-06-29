@@ -28,9 +28,13 @@ const formatCompactNumber = (value: number | null | undefined) => {
 
 type StockValuesProps = {
   colorMode: TechnicalIndicatorColorMode;
+  shouldFetchWhenInView?: boolean;
 };
 
-const StockValues = ({ colorMode }: StockValuesProps) => {
+const StockValues = ({
+  colorMode,
+  shouldFetchWhenInView = false,
+}: StockValuesProps) => {
   const styles = useStockValuesStyles(colorMode);
   const {
     stockId,
@@ -43,13 +47,27 @@ const StockValues = ({ colorMode }: StockValuesProps) => {
     rawEodRows,
     sessionVolume,
     latestEodVolume,
-  } = useTechnicalPriceFeed({ eodDays: 14, fetchRealtime: true });
-  const { data: profileData } = useTechnicalIndicatorProfile(ticker, canFetchPrices);
+    ref: priceFeedRef,
+    inView: priceFeedInView,
+  } = useTechnicalPriceFeed({
+    eodDays: 14,
+    fetchRealtime: true,
+    shouldFetchWhenInView,
+  });
+  const secondaryFetchEnabled =
+    canFetchPrices && (!shouldFetchWhenInView || priceFeedInView);
+  const { data: profileData } = useTechnicalIndicatorProfile(
+    ticker,
+    secondaryFetchEnabled
+  );
   const { data: priceHigh24hData } = useTechnicalIndicatorPriceHigh24h(
     stockId,
-    canFetchPrices
+    secondaryFetchEnabled
   );
-  const { data: afterMarketData } = useAfterMarketData(stockId, canFetchPrices);
+  const { data: afterMarketData } = useAfterMarketData(
+    stockId,
+    secondaryFetchEnabled
+  );
 
   const mostRecentAfterMarket = useMemo(() => {
     if (!afterMarketData || afterMarketData.length === 0) return undefined;
@@ -181,7 +199,7 @@ const StockValues = ({ colorMode }: StockValuesProps) => {
   ];
 
   return (
-    <Box sx={styles.container}>
+    <Box ref={priceFeedRef} sx={styles.container}>
       <Box sx={styles.metricsWrapper}>
         {metrics.map((metric) => (
           <Box key={metric.label} sx={styles.metricItem}>

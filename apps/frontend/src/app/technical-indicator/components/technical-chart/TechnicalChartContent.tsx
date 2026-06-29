@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RefCallback } from 'react';
 import { Box, MenuItem, Select, Typography } from '@mui/material';
 import type { SelectChangeEvent } from '@mui/material';
 import Icon from '@mdi/react';
@@ -39,6 +40,7 @@ type TechnicalChartContentProps = {
   chartThemeMode: ChartThemeMode;
   chartTitle: string;
   highchartsOptions: ChartOptions;
+  inViewRef?: RefCallback<Element | null>;
   isLoading: boolean;
   isModal?: boolean;
   latestCandle?: ChartCandle;
@@ -78,6 +80,7 @@ const TechnicalChartContent = ({
   chartThemeMode,
   chartTitle,
   highchartsOptions,
+  inViewRef,
   isLoading,
   isModal = false,
   latestCandle,
@@ -263,7 +266,7 @@ const TechnicalChartContent = ({
   };
 
   return (
-    <Box sx={isModal ? styles.modalChartCard : styles.card}>
+    <Box ref={inViewRef} sx={isModal ? styles.modalChartCard : styles.card}>
       <Box sx={styles.header}>
         <Box sx={styles.titleRow}>
           <Typography sx={styles.title}>{chartTitle}</Typography>

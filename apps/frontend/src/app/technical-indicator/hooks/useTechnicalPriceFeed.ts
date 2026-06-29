@@ -24,11 +24,13 @@ import {
 type UseTechnicalPriceFeedOptions = {
   eodDays?: number;
   fetchRealtime?: boolean;
+  shouldFetchWhenInView?: boolean;
 };
 
 export const useTechnicalPriceFeed = ({
   eodDays = 7,
   fetchRealtime = true,
+  shouldFetchWhenInView = false,
 }: UseTechnicalPriceFeedOptions = {}) => {
   const { stockId, stockData, ticker, providerTicker } = useStockFromTicker();
   const effectiveTicker = providerTicker || ticker;
@@ -38,7 +40,15 @@ export const useTechnicalPriceFeed = ({
   );
   const canFetch = Boolean(effectiveTicker);
 
-  const { data: chartMeta } = useStockChartMetadata(effectiveTicker || '', canFetch);
+  const {
+    data: chartMeta,
+    ref: chartMetaRef,
+    inView: chartMetaInView,
+  } = useStockChartMetadata(
+    effectiveTicker || '',
+    canFetch,
+    shouldFetchWhenInView
+  );
 
   const mainSymbolList = useMemo(
     () =>
@@ -82,25 +92,34 @@ export const useTechnicalPriceFeed = ({
     stockData?.country_name,
   ]);
 
+  const priceFetchEnabled =
+    canFetchPrices && (!shouldFetchWhenInView || chartMetaInView);
+
   const {
     data: realtimeBySymbol,
     isFetching: realtimeFetching,
     isLoading: realtimeLoading,
   } = useRealtimePrices(
     mainSymbolList,
-    canFetchPrices && fetchRealtime,
+    priceFetchEnabled && fetchRealtime,
     {
       refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
       refetchIntervalInBackground: false,
       staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
-    }
+    },
+    shouldFetchWhenInView
   );
 
   const {
     data: eodBySymbol = {},
     isFetching: eodFetching,
     isLoading: eodLoading,
-  } = useHistoricalPriceEod(mainSymbolList, eodDays, canFetchPrices);
+  } = useHistoricalPriceEod(
+    mainSymbolList,
+    eodDays,
+    priceFetchEnabled,
+    shouldFetchWhenInView
+  );
 
   const rawRealtimeRows = useMemo(
     () => getRealtimeRowsForSymbol(realtimeBySymbol, symbolCandidates),
@@ -178,5 +197,6 @@ export const useTechnicalPriceFeed = ({
     realtimeLoading,
     eodFetching,
     eodLoading,
+    ref: chartMetaRef,
   };
 };

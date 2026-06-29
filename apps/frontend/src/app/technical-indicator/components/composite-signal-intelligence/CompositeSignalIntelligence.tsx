@@ -7,6 +7,7 @@ import { useCompositeSignalIntelligenceStyles } from './CompositeSignalIntellige
 
 type CompositeSignalIntelligenceProps = {
   colorMode: TechnicalIndicatorColorMode;
+  shouldFetchWhenInView?: boolean;
 };
 
 const capitalize = (value: string | null | undefined): string => {
@@ -116,21 +117,26 @@ const mapSignalToCard = (signal: EnhancedCompositeSignal) => ({
 
 const CompositeSignalIntelligence = ({
   colorMode,
+  shouldFetchWhenInView = false,
 }: CompositeSignalIntelligenceProps) => {
   const styles = useCompositeSignalIntelligenceStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
   const { stockId } = useStockFromTicker();
-  const { data = [], isLoading, error } = useEnhancedCompositeSignals(
+  const { data = [], isLoading, error, ref } = useEnhancedCompositeSignals(
     stockId,
     '1D',
-    10
+    10,
+    shouldFetchWhenInView,
+    {
+      enabled: !!stockId,
+    }
   );
 
   const cards = data.map(mapSignalToCard);
 
   if (isLoading) {
     return (
-      <Box sx={styles.container}>
+      <Box ref={ref} sx={styles.container}>
         <Typography sx={styles.title}>Composite Signal Intelligence</Typography>
         <Box
           sx={{
@@ -151,7 +157,7 @@ const CompositeSignalIntelligence = ({
 
   if (error) {
     return (
-      <Box sx={styles.container}>
+      <Box ref={ref} sx={styles.container}>
         <Typography sx={styles.title}>Composite Signal Intelligence</Typography>
         <Box
           sx={{
@@ -174,7 +180,7 @@ const CompositeSignalIntelligence = ({
 
   if (cards.length === 0) {
     return (
-      <Box sx={styles.container}>
+      <Box ref={ref} sx={styles.container}>
         <Typography sx={styles.title}>Composite Signal Intelligence</Typography>
         <Box
           sx={{
@@ -196,7 +202,7 @@ const CompositeSignalIntelligence = ({
   }
 
   return (
-    <Box sx={styles.container}>
+    <Box ref={ref} sx={styles.container}>
       <Typography sx={styles.title}>Composite Signal Intelligence</Typography>
       <Box sx={styles.cardsRow}>
         {cards.map((card, index) => (

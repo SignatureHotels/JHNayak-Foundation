@@ -8,6 +8,7 @@ import { useTechnicalIndicatorAnalysisStyles } from './TechnicalIndicatorAnalysi
 
 type TechnicalIndicatorAnalysisProps = {
   colorMode: TechnicalIndicatorColorMode;
+  shouldFetchWhenInView?: boolean;
 };
 
 const isCurrencyMetric = (metric: string): boolean => {
@@ -78,6 +79,7 @@ const formatValue = (
 
 const TechnicalIndicatorAnalysis = ({
   colorMode,
+  shouldFetchWhenInView = false,
 }: TechnicalIndicatorAnalysisProps) => {
   const styles = useTechnicalIndicatorAnalysisStyles(colorMode);
   const colors = getTechnicalIndicatorPalette(colorMode);
@@ -85,9 +87,10 @@ const TechnicalIndicatorAnalysis = ({
   const displayCurrency = stockData?.local_currency;
   const canFetch = Boolean(stockId);
 
-  const { data: rows = [], isLoading, error } = useTechnicalIndicatorAnalysis(stockId, {
-    enabled: canFetch,
-  });
+  const { data: rows = [], isLoading, error, ref } =
+    useTechnicalIndicatorAnalysis(stockId, shouldFetchWhenInView, {
+      enabled: canFetch,
+    });
 
   const sortedRows = useMemo(
     () =>
@@ -128,7 +131,7 @@ const TechnicalIndicatorAnalysis = ({
   };
 
   return (
-    <Box sx={styles.container}>
+    <Box ref={ref} sx={styles.container}>
       <Typography sx={styles.title}>Technical Indicator Analysis</Typography>
       <Box sx={styles.card}>
         {isLoading ? (

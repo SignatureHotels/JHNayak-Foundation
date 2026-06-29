@@ -6,13 +6,14 @@ import { ApiQueryOptions } from '../../utils/types';
 export const useAiTechnicalOutlook = (
   stockId: number,
   timeframe = '1D',
+  shouldFetchWhenInView = false,
   options?: ApiQueryOptions<TechnicalAiOutlook | null, Error>
 ) => {
   const query = technicalIndicatorQueries.aiTechnicalOutlook(stockId, timeframe);
   return useApiQuery<TechnicalAiOutlook | null, Error>(
     query.queryKey,
     query.queryFn,
-    false,
+    shouldFetchWhenInView,
     {
       ...options,
       enabled:

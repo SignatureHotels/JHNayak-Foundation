@@ -30,30 +30,43 @@ const TechnicalIndicatorPage = () => {
               <TechnicalIndicatorHeader />
             </Box>
             <Box sx={styles.stockValuesWrapper}>
-              <StockValues colorMode={colorMode} />
+              <StockValues colorMode={colorMode} shouldFetchWhenInView />
             </Box>
             <Box sx={styles.indicatorCardsWrapper}>
-              <IndicatorCards colorMode={colorMode} />
+              <IndicatorCards colorMode={colorMode} shouldFetchWhenInView />
             </Box>
             <Box sx={styles.chartOutlookWrapper}>
               <TechnicalChart
                 selectedPeriod={selectedPeriod}
                 onPeriodChange={setSelectedPeriod}
+                shouldFetchWhenInView
               />
               <Box sx={styles.outlookWrapper}>
-                <AiTechnicalOutlook colorMode={colorMode} />
+                <AiTechnicalOutlook
+                  colorMode={colorMode}
+                  shouldFetchWhenInView
+                />
               </Box>
             </Box>
             <Box sx={styles.evidenceWrapper}>
-              <Evidence colorMode={colorMode} />
+              <Evidence colorMode={colorMode} shouldFetchWhenInView />
             </Box>
 
             <Box sx={styles.analysisBreakdownWrapper}>
-              <TechnicalIndicatorAnalysis colorMode={colorMode} />
-              <AlphaIntelligenceBreakdown colorMode={colorMode} />
+              <TechnicalIndicatorAnalysis
+                colorMode={colorMode}
+                shouldFetchWhenInView
+              />
+              <AlphaIntelligenceBreakdown
+                colorMode={colorMode}
+                shouldFetchWhenInView
+              />
             </Box>
             <Box sx={styles.compositeSignalWrapper}>
-              <CompositeSignalIntelligence colorMode={colorMode} />
+              <CompositeSignalIntelligence
+                colorMode={colorMode}
+                shouldFetchWhenInView
+              />
             </Box>
 
           </Box>

@@ -44,12 +44,13 @@ const getTechnicalIndicatorPriceHigh24h = async (
 
 export const useTechnicalIndicatorProfile = (
   symbol: string,
-  enabled = true
+  enabled = true,
+  shouldFetchWhenInView = false
 ) =>
   useApiQuery<TechnicalIndicatorProfile | null>(
     ['technical-indicator', 'profile', symbol],
     (apiClient) => getTechnicalIndicatorProfile(apiClient, symbol),
-    false,
+    shouldFetchWhenInView,
     {
       enabled: !!symbol && enabled,
     }
@@ -57,12 +58,13 @@ export const useTechnicalIndicatorProfile = (
 
 export const useTechnicalIndicatorPriceHigh24h = (
   stockId: number,
-  enabled = true
+  enabled = true,
+  shouldFetchWhenInView = false
 ) =>
   useApiQuery<TechnicalIndicatorPriceHigh>(
     ['technical-indicator', 'price-high-24h', stockId],
     (apiClient) => getTechnicalIndicatorPriceHigh24h(apiClient, stockId),
-    false,
+    shouldFetchWhenInView,
     {
       enabled: !!stockId && enabled,
     }

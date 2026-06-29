@@ -6,13 +6,14 @@ import { ApiQueryOptions } from '../../utils/types';
 export const useTechnicalNewsScore = (
   stockId: number,
   days = 30,
+  shouldFetchWhenInView = false,
   options?: ApiQueryOptions<TechnicalNewsScore[], Error>
 ) => {
   const query = technicalIndicatorQueries.newsScore(stockId, days);
   return useApiQuery<TechnicalNewsScore[], Error>(
     query.queryKey,
     query.queryFn,
-    false,
+    shouldFetchWhenInView,
     {
       ...options,
       enabled:

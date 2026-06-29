@@ -5,13 +5,14 @@ import { ApiQueryOptions } from '../../utils/types';
 
 export const useAlphaScore = (
   stockId: number,
+  shouldFetchWhenInView = false,
   options?: ApiQueryOptions<TechnicalAlphaScore | null, Error>
 ) => {
   const query = technicalIndicatorQueries.alphaScore(stockId);
   return useApiQuery<TechnicalAlphaScore | null, Error>(
     query.queryKey,
     query.queryFn,
-    false,
+    shouldFetchWhenInView,
     {
       ...options,
       enabled:
