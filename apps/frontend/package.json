@@ -10,10 +10,12 @@
   },
   "dependencies": {
     "@ef-workspace/shared-utility": "workspace:*",
+    "@highcharts/react": "^5.0.1",
     "@mui/x-date-pickers": "^8.18.0",
     "date-fns": "^4.1.0",
     "echarts": "^6.0.0",
     "echarts-for-react": "^3.0.5",
+    "highcharts": "^12.6.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1"
   }

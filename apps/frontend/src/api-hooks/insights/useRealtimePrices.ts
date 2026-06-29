@@ -11,13 +11,14 @@ export type RealtimePricesPollOptions = {
 export const useRealtimePrices = (
   symbols: string[],
   enabled = true,
-  pollOptions?: RealtimePricesPollOptions
+  pollOptions?: RealtimePricesPollOptions,
+  shouldFetchWhenInView = false
 ) => {
   const query = insightsQueries.realtimePrices(symbols);
   return useApiQuery<Record<string, RealTimePriceRecord[]>>(
     query.queryKey,
     query.queryFn,
-    false,
+    shouldFetchWhenInView,
     {
       enabled: symbols.length > 0 && enabled,
       refetchInterval: pollOptions?.refetchInterval ?? 60_000,

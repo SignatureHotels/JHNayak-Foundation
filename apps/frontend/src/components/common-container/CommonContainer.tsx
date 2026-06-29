@@ -7,6 +7,7 @@ interface CommonContainerProps {
   paddingTop?: number;
   paddingBottom?: number;
   hFull?: boolean;
+  overflowVisible?: boolean;
 }
 
 const CommonContainer: React.FC<CommonContainerProps> = ({
@@ -14,10 +15,14 @@ const CommonContainer: React.FC<CommonContainerProps> = ({
   paddingTop = 0,
   paddingBottom = 0,
   hFull = false,
+  overflowVisible = false,
 }) => {
   const styles = useCommonContainerStyles();
   return (
-    <Box component={'div'} sx={styles.root(paddingTop, paddingBottom, hFull)}>
+    <Box
+      component={'div'}
+      sx={styles.root(paddingTop, paddingBottom, hFull, overflowVisible)}
+    >
       {children}
     </Box>
   );

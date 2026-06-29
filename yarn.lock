@@ -2968,11 +2968,13 @@ __metadata:
   resolution: "@ef-workspace/frontend@workspace:apps/frontend"
   dependencies:
     "@ef-workspace/shared-utility": "workspace:*"
+    "@highcharts/react": "npm:^5.0.1"
     "@mui/x-date-pickers": "npm:^8.18.0"
     "@vitejs/plugin-react": "npm:^4.7.0"
     date-fns: "npm:^4.1.0"
     echarts: "npm:^6.0.0"
     echarts-for-react: "npm:^3.0.5"
+    highcharts: "npm:^12.6.0"
     html2canvas: "npm:^1.4.1"
     jspdf: "npm:^4.2.1"
     vite: "npm:^7.3.2"
@@ -2995,6 +2997,7 @@ __metadata:
     "@emotion/react": "npm:^11.14.0"
     "@emotion/styled": "npm:^11.14.1"
     "@eslint/js": "npm:^9.8.0"
+    "@highcharts/react": "npm:^5.0.1"
     "@mdi/js": "npm:^7.4.47"
     "@mdi/react": "npm:^1.6.1"
     "@mui/material": "npm:^7.3.5"
@@ -3062,6 +3065,7 @@ __metadata:
     eslint-plugin-react-hooks: "npm:5.0.0"
     file-saver: "npm:^2.0.5"
     helmet: "npm:^8.1.0"
+    highcharts: "npm:^12.6.0"
     ioredis: "npm:^5.10.1"
     jiti: "npm:2.4.2"
     jsdom: "npm:~22.1.0"
@@ -3919,6 +3923,21 @@ __metadata:
     "@eslint/core": "npm:^0.17.0"
     levn: "npm:^0.4.1"
   checksum: 10c0/51600f78b798f172a9915dffb295e2ffb44840d583427bc732baf12ecb963eb841b253300e657da91d890f4b323d10a1bd12934bf293e3018d8bb66fdce5217b
+  languageName: node
+  linkType: hard
+
+"@highcharts/react@npm:^5.0.1":
+  version: 5.0.1
+  resolution: "@highcharts/react@npm:5.0.1"
+  peerDependencies:
+    "@types/react": ">=18"
+    highcharts: ">=12.0.0"
+    react: ">=18"
+    react-dom: ">=18"
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/9ad91f2d29f4efb896234e659de281fcdbe0a9d5f6e0be24fdef7871e8fe8fa9f9bf913dfb7f4fbecccdc09acab67c9d4a12741206c7881262e01391b36aa85e
   languageName: node
   linkType: hard
 
@@ -15192,6 +15211,21 @@ __metadata:
   version: 5.0.0
   resolution: "help-me@npm:5.0.0"
   checksum: 10c0/054c0e2e9ae2231c85ab5e04f75109b9d068ffcc54e58fb22079822a5ace8ff3d02c66fd45379c902ad5ab825e5d2e1451fcc2f7eab1eb49e7d488133ba4cacb
+  languageName: node
+  linkType: hard
+
+"highcharts@npm:^12.6.0":
+  version: 12.6.0
+  resolution: "highcharts@npm:12.6.0"
+  peerDependencies:
+    jspdf: ^4.1.0
+    svg2pdf.js: ^2.7.0
+  peerDependenciesMeta:
+    jspdf:
+      optional: true
+    svg2pdf.js:
+      optional: true
+  checksum: 10c0/563862b15e935dbe93fba9a89f9c03e8f0ee2344151361d5fd97564f72b4bbb5f483cfb7e5c38fd49be7c95850b2ba72e278b9b39292aef4b4f1dbe2f5602b82
   languageName: node
   linkType: hard
 

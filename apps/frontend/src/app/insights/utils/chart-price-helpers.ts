@@ -8,29 +8,137 @@ export type AfterMarketDataRecord = {
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
+export const uniqueSymbolCandidates = (candidates: (string | undefined)[]) =>
+  Array.from(
+    new Set(
+      candidates
+        .filter((symbol): symbol is string => Boolean(symbol?.trim()))
+        .map((symbol) => symbol.trim())
+    )
+  );
+
+export const getRealtimeRowsForSymbol = (
+  realtimeBySymbol: Record<string, RealTimePriceRecord[]> | undefined,
+  symbolCandidates: string[]
+): RealTimePriceRecord[] | undefined => {
+  if (!realtimeBySymbol) return undefined;
+
+  for (const symbol of symbolCandidates) {
+    const rows = realtimeBySymbol[symbol];
+    if (Array.isArray(rows) && rows.length > 0) return rows;
+  }
+
+  const normalizedCandidates = new Set(
+    symbolCandidates.map((symbol) => symbol.toLowerCase())
+  );
+  const fallbackEntry = Object.entries(realtimeBySymbol).find(([symbol]) =>
+    normalizedCandidates.has(symbol.toLowerCase())
+  );
+
+  return fallbackEntry?.[1];
+};
+
+export const getEodRowsForSymbol = (
+  eodBySymbol: Record<string, unknown> | undefined,
+  symbolCandidates: string[]
+): Array<{ date?: string; close?: unknown }> | undefined => {
+  if (!eodBySymbol) return undefined;
+
+  for (const symbol of symbolCandidates) {
+    const rows = eodBySymbol[symbol];
+    if (Array.isArray(rows) && rows.length > 0) {
+      return rows as Array<{ date?: string; close?: unknown }>;
+    }
+  }
+
+  const normalizedCandidates = new Set(
+    symbolCandidates.map((symbol) => symbol.toLowerCase())
+  );
+  const fallbackEntry = Object.entries(eodBySymbol).find(([symbol]) =>
+    normalizedCandidates.has(symbol.toLowerCase())
+  );
+
+  const rows = fallbackEntry?.[1];
+  return Array.isArray(rows)
+    ? (rows as Array<{ date?: string; close?: unknown }>)
+    : undefined;
+};
+
+export const getLatestEodDateKey = (
+  eodBySymbol: Record<string, unknown> | undefined,
+  symbolCandidates: string[]
+) => {
+  const rows = getEodRowsForSymbol(eodBySymbol, symbolCandidates);
+  if (!rows?.length) return undefined;
+
+  return rows
+    .map((row) => String(row.date || '').slice(0, 10))
+    .filter(Boolean)
+    .sort()
+    .pop();
+};
+
+export const getSessionDateKey = (
+  realtimeBySymbol: Record<string, RealTimePriceRecord[]> | undefined,
+  eodBySymbol: Record<string, unknown> | undefined,
+  symbolCandidates: string[],
+  primarySymbol?: string
+) =>
+  getLatestRealtimeDateKey(realtimeBySymbol, primarySymbol, symbolCandidates) ||
+  getLatestEodDateKey(eodBySymbol, symbolCandidates);
+
+/** Remap realtime rows onto `meta.stock_ticker` so chart transforms resolve the stock series. */
+export const remapRealtimeForChartMeta = (
+  bySymbol: Record<string, RealTimePriceRecord[]>,
+  stockTicker: string | undefined,
+  symbolCandidates: string[] = []
+): Record<string, RealTimePriceRecord[]> => {
+  if (!stockTicker) return bySymbol;
+
+  const stockRows = getRealtimeRowsForSymbol(bySymbol, [
+    stockTicker,
+    ...symbolCandidates,
+  ]);
+  if (!stockRows?.length) return bySymbol;
+
+  return {
+    ...bySymbol,
+    [stockTicker]: stockRows,
+  };
+};
+
 export const getLocalDateKey = (date: Date = new Date()) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 export const hasRealtimeRowsForDate = (
   realtimeBySymbol: Record<string, RealTimePriceRecord[]> | undefined,
   symbol: string | undefined,
-  dateKey = getLocalDateKey()
+  dateKey = getLocalDateKey(),
+  extraCandidates: string[] = []
 ) => {
-  if (!symbol) return false;
-  const records = realtimeBySymbol?.[symbol];
+  const candidates = uniqueSymbolCandidates([symbol, ...extraCandidates]);
+  const records = getRealtimeRowsForSymbol(realtimeBySymbol, candidates);
   if (!Array.isArray(records) || records.length === 0) return false;
   return records.some((record) => String(record.date || '').startsWith(dateKey));
 };
 
 export const getLatestRealtimeDateKey = (
   realtimeBySymbol: Record<string, RealTimePriceRecord[]> | undefined,
-  symbol: string | undefined
+  symbol: string | undefined,
+  extraCandidates: string[] = []
 ) => {
-  if (!symbol) return undefined;
-  const records = realtimeBySymbol?.[symbol];
-  if (!Array.isArray(records) || records.length === 0) return undefined;
+  const candidates = uniqueSymbolCandidates([symbol, ...extraCandidates]);
+  const records = getRealtimeRowsForSymbol(realtimeBySymbol, candidates);
+  const rows =
+    Array.isArray(records) && records.length > 0
+      ? records
+      : Object.values(realtimeBySymbol ?? {}).flatMap((candidateRows) =>
+          Array.isArray(candidateRows) ? candidateRows : []
+        );
 
-  return records
+  if (!rows.length) return undefined;
+
+  return rows
     .map((record) => String(record.date || '').slice(0, 10))
     .filter(Boolean)
     .sort()
@@ -197,9 +305,11 @@ export const mergeLatestRealtimePoint = <T extends { time: Date }>(
 
 export const getLatestRealtimeRecord = (
   realtimeBySymbol: Record<string, RealTimePriceRecord[]> | undefined,
-  symbol: string
+  symbol: string,
+  extraCandidates: string[] = []
 ): RealTimePriceRecord | undefined => {
-  const rawRecords = realtimeBySymbol?.[symbol];
+  const candidates = uniqueSymbolCandidates([symbol, ...extraCandidates]);
+  const rawRecords = getRealtimeRowsForSymbol(realtimeBySymbol, candidates);
   if (!Array.isArray(rawRecords) || rawRecords.length === 0) return undefined;
   return [...rawRecords]
     .sort(

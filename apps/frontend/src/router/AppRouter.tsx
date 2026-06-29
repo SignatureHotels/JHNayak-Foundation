@@ -18,6 +18,9 @@ const ChartRoomListening = lazy(() => import('../app/chartroom-listening'));
 const ValuationPage = lazy(() => import('../app/valuation/ValuationPage'));
 const ReportsPage = lazy(() => import('../app/reports'));
 const FundamentalsPage = lazy(() => import('../app/fundamentals'));
+const TechnicalIndicatorPage = lazy(
+  () => import('../app/technical-indicator')
+);
 const NotFoundPage = lazy(() => import('../app/not-found/NotFoundPage'));
 const Login = lazy(() => import('../components/login/Login'));
 const ProfileSettings = lazy(
@@ -91,6 +94,14 @@ export const AppRouter = () => {
             element={
               <Suspense fallback={<LoadingFallbackPage />}>
                 <FundamentalsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis/technical-indicator"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <TechnicalIndicatorPage />
               </Suspense>
             }
           />

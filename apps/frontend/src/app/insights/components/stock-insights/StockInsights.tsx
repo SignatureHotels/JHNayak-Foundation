@@ -38,6 +38,7 @@ const StockInsights = ({
       <InsightsChart
         stockId={stockId}
         ticker={ticker}
+        stockData={stockData}
         timeframe={globalTimeframe}
         onTimeframeChange={onTimeframeChange}
       />
@@ -48,6 +49,7 @@ const StockInsights = ({
             <VolatilityOverviewChart
               stockId={stockId}
               ticker={ticker}
+              stockData={stockData}
               globalTimeframe={globalTimeframe}
             />
 

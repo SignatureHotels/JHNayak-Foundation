@@ -10,6 +10,11 @@ const tabs = [
     path: '/stock-analysis/fundamentals',
   },
   {
+    id: 'technical-indicator',
+    label: 'Technical Indicator',
+    path: '/stock-analysis/technical-indicator',
+  },
+  {
     id: 'chatroom-listening',
     label: 'Chatroom Listening',
     path: '/stock-analysis/chatroom-listening',

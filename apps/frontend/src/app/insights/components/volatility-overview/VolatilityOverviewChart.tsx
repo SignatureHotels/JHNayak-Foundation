@@ -20,10 +20,13 @@ import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistori
 import {
   buildNextMinutePricePointTime,
   buildTodayBaselinePoint,
+  getEodRowsForSymbol,
   getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
   hasRealtimeRowsForDate,
   mergeLatestRealtimePoint,
+  remapRealtimeForChartMeta,
+  uniqueSymbolCandidates,
 } from '../../utils/chart-price-helpers';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { Timeframe } from '../../utils/historical-price-transform';
@@ -33,6 +36,7 @@ import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTech
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
 import type { StockChartMetadata } from '../../../../api/insights/insights';
+import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
@@ -48,6 +52,7 @@ import {
 interface VolatilityOverviewChartProps {
   stockId: number;
   ticker?: string;
+  stockData?: PortfolioStocksDetails | StocksDetails | null;
   globalTimeframe: Timeframe;
 }
 
@@ -61,6 +66,7 @@ type RealtimePricePoint = {
 const VolatilityOverviewChart = ({
   stockId,
   ticker,
+  stockData,
   globalTimeframe,
 }: VolatilityOverviewChartProps) => {
   const styles = useVolatilityOverviewChartStyles();
@@ -128,12 +134,24 @@ const VolatilityOverviewChart = ({
   );
 
   // Realtime Prices (fetch always to append latest point to historical)
-  const mainSymbolList = useMemo(() => {
-    return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
-  }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
+  const mainSymbolList = useMemo(
+    () =>
+      uniqueSymbolCandidates([
+        effectiveMeta?.stock_ticker,
+        stockData?.ticker,
+        fallbackStockTicker,
+        ticker,
+      ]),
+    [effectiveMeta?.stock_ticker, stockData?.ticker, fallbackStockTicker, ticker]
+  );
+
+  const symbolCandidates = mainSymbolList;
 
   const { data: realtimeBySymbol, isLoading: realtimeLoading } =
-    useRealtimePrices(mainSymbolList, !!ticker && mainSymbolList.length > 0);
+    useRealtimePrices(
+      mainSymbolList,
+      !!ticker && mainSymbolList.length > 0
+    );
 
   const {
     displayPrice: resolvedDisplayPrice,
@@ -311,14 +329,14 @@ const VolatilityOverviewChart = ({
     };
 
     if (isToday) {
-      if (!realtimeBySymbol || !effectiveMeta?.stock_ticker) return [];
+      if (!realtimeBySymbol || !effectiveMeta) return [];
       const latestRealtimeDateKey = getLatestRealtimeDateKey(
         realtimeBySymbol,
-        effectiveMeta.stock_ticker
+        effectiveMeta.stock_ticker,
+        symbolCandidates
       );
       if (!latestRealtimeDateKey) return [];
 
-      // Transform realtime
       const filteredRealtimeBySymbol = Object.fromEntries(
         Object.entries(realtimeBySymbol).map(([symbol, records]) => [
           symbol,
@@ -330,8 +348,14 @@ const VolatilityOverviewChart = ({
         ])
       ) as typeof realtimeBySymbol;
 
-      const realPoints = transformRealtimeToChart(
+      const normalizedRealtimeBySymbol = remapRealtimeForChartMeta(
         filteredRealtimeBySymbol,
+        effectiveMeta.stock_ticker,
+        symbolCandidates
+      );
+
+      const realPoints = transformRealtimeToChart(
+        normalizedRealtimeBySymbol,
         effectiveMeta,
         0
       );
@@ -380,17 +404,16 @@ const VolatilityOverviewChart = ({
           sessionStart
         );
 
-        const todayEod = effectiveMeta.stock_ticker
-          ? (historicalEod[effectiveMeta.stock_ticker] ?? []).find(
-            (row) => row.date === latestRealtimeDateKey && row.close != null
-          )
-          : undefined;
+        const eodRows = getEodRowsForSymbol(historicalEod, symbolCandidates) ?? [];
+        const sessionEod = eodRows.find(
+          (row) => row.date === latestRealtimeDateKey && row.close != null
+        );
 
-        if (!todayEod || todayEod.close == null) return undefined;
+        if (!sessionEod || sessionEod.close == null) return undefined;
         const todayClose =
-          typeof todayEod.close === 'number'
-            ? todayEod.close
-            : parseFloat(String(todayEod.close));
+          typeof sessionEod.close === 'number'
+            ? sessionEod.close
+            : parseFloat(String(sessionEod.close));
         if (!Number.isFinite(todayClose)) return undefined;
         return buildTodayBaselinePoint<RealtimePricePoint>('stock', todayClose, {
           time: closeTime,
@@ -469,7 +492,8 @@ const VolatilityOverviewChart = ({
     if (hasResolvedLiveIntraday && realtimeBySymbol && effectiveMeta?.stock_ticker) {
       const latestRecord = getLatestRealtimeRecord(
         realtimeBySymbol,
-        effectiveMeta.stock_ticker
+        effectiveMeta.stock_ticker,
+        symbolCandidates
       );
 
       if (latestRecord) {
@@ -493,7 +517,12 @@ const VolatilityOverviewChart = ({
 
     const shouldApplyResolvedHistoricalTail =
       hasResolvedLiveIntraday ||
-      hasRealtimeRowsForDate(realtimeBySymbol, effectiveMeta?.stock_ticker);
+      hasRealtimeRowsForDate(
+        realtimeBySymbol,
+        effectiveMeta?.stock_ticker,
+        undefined,
+        symbolCandidates
+      );
 
     return shouldApplyResolvedHistoricalTail
       ? applyResolvedTailPrice(historicalPoints)
@@ -510,6 +539,8 @@ const VolatilityOverviewChart = ({
     activeVolKey,
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
+    historicalEod,
+    symbolCandidates,
   ]);
 
   // Compute axis ranges

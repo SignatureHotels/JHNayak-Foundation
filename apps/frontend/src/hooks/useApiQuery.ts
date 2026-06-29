@@ -14,7 +14,10 @@ export function useApiQuery<TData = unknown, TError = Error>(
   inView: boolean;
 } {
   const apiClient = useApiClient();
-  const { ref, inView } = useInView();
+  const { ref, inView } = useInView({
+    triggerOnce: true,
+    rootMargin: '400px 0px',
+  });
   const enabledFromOptions = options.enabled;
   const query = useQuery<TData, TError>({
     queryKey,

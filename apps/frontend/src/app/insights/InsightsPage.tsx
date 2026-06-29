@@ -78,6 +78,7 @@ const InsightsPage = () => {
                   key={`casuality-${effectiveTicker || stockId}`}
                   stockId={stockId}
                   ticker={effectiveTicker}
+                  stockData={stockData}
                   globalTimeframe={globalTimeframe}
                 />
               </Suspense>

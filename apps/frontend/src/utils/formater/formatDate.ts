@@ -100,12 +100,14 @@ export const formatTimeAgo = (date: Date | string | null | undefined): string =>
 };
 
 /**
- * Extract a calendar date from Postgres / JDBC style timestamp text, e.g.
+ * Extract the literal calendar date carried by timestamp text, e.g.
  * `2026-04-21 12:30:00.000 +0530`, `2026-04-21T09:17:31+00`.
- * `new Date(...)` is unreliable for space + numeric-offset forms; for short date display we use the date segment only.
+ * For DB-offset timestamp text we use the date segment as supplied.
+ * UTC ISO strings (`...Z`) are parsed normally so they display in the user's local timezone.
  */
 export const parseCalendarDateFromTimestampText = (s: string): Date | null => {
   const trimmed = s.trim();
+  if (/^\d{4}-\d{2}-\d{2}T.*Z$/i.test(trimmed)) return null;
   const m = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?=\s|T|$|\.|[+-])/);
   if (!m) return null;
   const y = Number(m[1]);
@@ -152,4 +154,3 @@ export const formatShortDate = (date: Date | string | null | undefined): string 
 export const formatLongDate = (date: Date | string | null | undefined): string => {
   return formatDate(date, 'MMMM d, yyyy');
 };
-

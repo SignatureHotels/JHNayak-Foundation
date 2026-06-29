@@ -17,12 +17,16 @@ import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 import {
   buildNextMinutePricePointTime,
   buildTodayBaselinePoint,
+  getEodRowsForSymbol,
   getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
   hasRealtimeRowsForDate,
   mergeLatestRealtimePoint,
+  remapRealtimeForChartMeta,
+  uniqueSymbolCandidates,
 } from '../../utils/chart-price-helpers';
 import type { StockChartMetadata } from '../../../../api/insights/insights';
+import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
@@ -38,6 +42,7 @@ import {
 interface CasualityChartProps {
   stockId: number;
   ticker?: string;
+  stockData?: PortfolioStocksDetails | StocksDetails | null;
   globalTimeframe: Timeframe;
 }
 
@@ -49,6 +54,7 @@ type PricePoint = {
 const CasualityChart = ({
   stockId,
   ticker,
+  stockData,
   globalTimeframe,
 }: CasualityChartProps) => {
   const styles = useCasualityChartStyles();
@@ -89,15 +95,27 @@ const CasualityChart = ({
   }, [metadata, fallbackStockTicker]);
 
   // Realtime: use FMP listing symbol from metadata (.L for UK), not URL canonical (.GB)
-  const mainSymbolList = useMemo(() => {
-    return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
-  }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
+  const mainSymbolList = useMemo(
+    () =>
+      uniqueSymbolCandidates([
+        effectiveMeta?.stock_ticker,
+        stockData?.ticker,
+        fallbackStockTicker,
+        ticker,
+      ]),
+    [effectiveMeta?.stock_ticker, stockData?.ticker, fallbackStockTicker, ticker]
+  );
+
+  const symbolCandidates = mainSymbolList;
 
   const {
     data: realtimeBySymbol,
     isLoading: realtimeLoading,
     isError: realtimeError,
-  } = useRealtimePrices(mainSymbolList, !!ticker && mainSymbolList.length > 0);
+  } = useRealtimePrices(
+    mainSymbolList,
+    !!ticker && mainSymbolList.length > 0
+  );
 
   const eodDaysToFetch = useMemo((): number | undefined => {
     if (isToday) return 14;
@@ -168,12 +186,11 @@ const CasualityChart = ({
       if (!effectiveMeta || !realtimeBySymbol) return [];
       const latestRealtimeDateKey = getLatestRealtimeDateKey(
         realtimeBySymbol,
-        effectiveMeta.stock_ticker
+        effectiveMeta.stock_ticker,
+        symbolCandidates
       );
       if (!latestRealtimeDateKey) return [];
 
-      // transformRealtimeToChart returns PriceChartPoint[]
-      // We map it to { time, price } to match existing local structure
       const filteredRealtimeBySymbol = Object.fromEntries(
         Object.entries(realtimeBySymbol).map(([symbol, records]) => [
           symbol,
@@ -185,11 +202,17 @@ const CasualityChart = ({
         ])
       ) as typeof realtimeBySymbol;
 
-      const realPoints = transformRealtimeToChart(
+      const normalizedRealtimeBySymbol = remapRealtimeForChartMeta(
         filteredRealtimeBySymbol,
+        effectiveMeta.stock_ticker,
+        symbolCandidates
+      );
+
+      const realPoints = transformRealtimeToChart(
+        normalizedRealtimeBySymbol,
         effectiveMeta,
         0
-      ); // 0 = no limit
+      );
 
       const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
       const marketOpen = new Date(sessionStart);
@@ -237,17 +260,16 @@ const CasualityChart = ({
           sessionStart
         );
 
-        const todayEod = effectiveMeta.stock_ticker
-          ? (historicalEod[effectiveMeta.stock_ticker] ?? []).find(
-            (row) => row && row.date === latestRealtimeDateKey && row.close != null
-          )
-          : undefined;
+        const eodRows = getEodRowsForSymbol(historicalEod, symbolCandidates) ?? [];
+        const sessionEod = eodRows.find(
+          (row) => row.date === latestRealtimeDateKey && row.close != null
+        );
 
-        if (!todayEod || todayEod.close == null) return undefined;
+        if (!sessionEod || sessionEod.close == null) return undefined;
         const todayClose =
-          typeof todayEod.close === 'number'
-            ? todayEod.close
-            : parseFloat(String(todayEod.close));
+          typeof sessionEod.close === 'number'
+            ? sessionEod.close
+            : parseFloat(String(sessionEod.close));
         if (!Number.isFinite(todayClose)) return undefined;
         return {
           time: closeTime,
@@ -323,7 +345,8 @@ const CasualityChart = ({
     if (hasResolvedLiveIntraday && effectiveMeta && realtimeBySymbol) {
       const latestRecord = getLatestRealtimeRecord(
         realtimeBySymbol,
-        effectiveMeta.stock_ticker
+        effectiveMeta.stock_ticker,
+        symbolCandidates
       );
 
       if (latestRecord) {
@@ -340,7 +363,12 @@ const CasualityChart = ({
 
     const shouldApplyResolvedHistoricalTail =
       hasResolvedLiveIntraday ||
-      hasRealtimeRowsForDate(realtimeBySymbol, effectiveMeta?.stock_ticker);
+      hasRealtimeRowsForDate(
+        realtimeBySymbol,
+        effectiveMeta?.stock_ticker,
+        undefined,
+        symbolCandidates
+      );
 
     return shouldApplyResolvedHistoricalTail
       ? applyResolvedTailPrice(historicalPoints)
@@ -354,6 +382,7 @@ const CasualityChart = ({
     realtimeBySymbol,
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
+    symbolCandidates,
   ]);
 
   const eventMarkers = useMemo(() => {
