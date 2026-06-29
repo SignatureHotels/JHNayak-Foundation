@@ -1,4 +1,5 @@
 import type { ChartOptions } from '@highcharts/react/Stock';
+import Highcharts from 'highcharts/highstock';
 import { themeColors } from '../../../../theme/palette';
 import type {
   AutoPriceLevel,
@@ -94,6 +95,9 @@ export const buildTechnicalChartOptions = ({
   const candlePointRange = isIntradayPeriod
     ? 60 * 1000
     : 24 * 60 * 60 * 1000;
+  const chartDateFormat = '%b %d, %Y';
+  const priceDecimals =
+    latestCandle?.close !== undefined && latestCandle.close < 1 ? 5 : 2;
   const volumeSeriesData = highchartsVolumeData.map(
     ([timestamp, volume], index) => {
       const candle = highchartsOhlcData[index];
@@ -290,6 +294,7 @@ export const buildTechnicalChartOptions = ({
       },
       xAxis: {
         labels: {
+          ...(isIntradayPeriod ? { format: '{value:%H:%M}' } : {}),
           style: {
             color: chartPalette.secondaryText,
           },
@@ -319,6 +324,14 @@ export const buildTechnicalChartOptions = ({
         dashStyle: 'Dash',
         snap: false,
         zIndex: 5,
+        label: {
+          enabled: true,
+          format: `{value:${chartDateFormat}}`,
+          style: {
+            color: chartPalette.text,
+            fontSize: '11px',
+          },
+        },
       },
       labels: {
         format: isIntradayPeriod ? '{value:%H:%M}' : '{value:%e %b}',
@@ -333,12 +346,13 @@ export const buildTechnicalChartOptions = ({
       split: true,
       shared: true,
       crosshairs: true,
+      headerFormat: '',
       backgroundColor: chartPalette.surface,
       borderColor: chartPalette.tooltipBorder,
       style: {
         color: chartPalette.text,
       },
-      xDateFormat: isIntradayPeriod ? '%H:%M' : '%b %d, %Y',
+      xDateFormat: chartDateFormat,
     },
     plotOptions: {
       series: {
@@ -385,8 +399,31 @@ export const buildTechnicalChartOptions = ({
         color: chartDisplayMode === 'line' ? accentBlue : undefined,
         lineWidth: chartDisplayMode === 'line' ? 1.8 : undefined,
         tooltip: {
-          valueDecimals:
-            latestCandle?.close !== undefined && latestCandle.close < 1 ? 5 : 2,
+          pointFormatter() {
+            const date = Highcharts.dateFormat(chartDateFormat, this.x as number);
+
+            if (chartDisplayMode === 'candlestick') {
+              const ohlcPoint = this as Highcharts.Point & {
+                open: number;
+                high: number;
+                low: number;
+                close: number;
+              };
+
+              return (
+                `<span style="font-weight:600">${this.series.name} ${date}</span><br/>` +
+                `Open: <b>${ohlcPoint.open.toFixed(priceDecimals)}</b><br/>` +
+                `High: <b>${ohlcPoint.high.toFixed(priceDecimals)}</b><br/>` +
+                `Low: <b>${ohlcPoint.low.toFixed(priceDecimals)}</b><br/>` +
+                `Close: <b>${ohlcPoint.close.toFixed(priceDecimals)}</b>`
+              );
+            }
+
+            return (
+              `<span style="font-weight:600">${this.series.name} ${date}</span><br/>` +
+              `Price: <b>${(this.y as number).toFixed(priceDecimals)}</b>`
+            );
+          },
         },
       },
       ...(activeIndicators.has('Volume') || activeIndicators.has('VWAP')

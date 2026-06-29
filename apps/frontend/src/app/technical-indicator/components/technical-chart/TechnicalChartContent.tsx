@@ -25,6 +25,7 @@ import {
   PendingTextAnnotation,
 } from './types';
 import {
+  formatChartDateLabel,
   formatPrice,
   formatSignedNumber,
   formatSignedPercent,
@@ -355,6 +356,10 @@ const TechnicalChartContent = ({
       </Box>
 
       <Box sx={styles.summaryRow}>
+        <Typography sx={styles.summaryLabel}>Date</Typography>
+        <Typography sx={styles.summaryValue}>
+          {formatChartDateLabel(latestCandle?.date)}
+        </Typography>
         <Typography sx={styles.summaryLabel}>Open</Typography>
         <Typography sx={styles.summaryValue}>
           {formatPrice(latestCandle?.open)}

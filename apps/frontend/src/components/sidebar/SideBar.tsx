@@ -4,6 +4,7 @@ import Icon from '@mdi/react';
 import {
   mdiChartPieOutline,
   mdiChartLine,
+  mdiChartTimelineVariant,
   mdiChatOutline,
   mdiBookOpenPageVariant,
   mdiCurrencyUsd,
@@ -23,15 +24,15 @@ const menuItems = [
     icon: mdiChartPieOutline,
   },
   {
-    id: 'fundamentals',
-    label: 'Fundamentals',
-    path: '/stock-analysis/fundamentals',
-    icon: mdiChartLine,
-  },
-  {
     id: 'technical-indicator',
     label: 'Technical Indicator',
     path: '/stock-analysis/technical-indicator',
+    icon: mdiChartTimelineVariant,
+  },
+  {
+    id: 'fundamentals',
+    label: 'Fundamentals',
+    path: '/stock-analysis/fundamentals',
     icon: mdiChartLine,
   },
   {

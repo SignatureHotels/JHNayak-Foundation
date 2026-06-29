@@ -21,6 +21,32 @@ export const formatSignedPercent = (value: number) => {
   return `${sign}${value.toFixed(2)}`;
 };
 
+export const formatChartDateLabel = (date: string | undefined) => {
+  if (!date) return '--';
+
+  const dateTimeMatch = date
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+
+  if (!dateTimeMatch) {
+    return date;
+  }
+
+  const parsed = new Date(
+    Number(dateTimeMatch[1]),
+    Number(dateTimeMatch[2]) - 1,
+    Number(dateTimeMatch[3]),
+    Number(dateTimeMatch[4] ?? 0),
+    Number(dateTimeMatch[5] ?? 0)
+  );
+
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
 export const formatVolume = (value: number | null | undefined) => {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '--';
