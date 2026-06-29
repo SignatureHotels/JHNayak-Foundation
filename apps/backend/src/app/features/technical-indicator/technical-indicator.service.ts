@@ -55,11 +55,13 @@ export class TechnicalIndicatorService {
     private readonly configService: ConfigService
   ) {
     this.profileUrl =
-      this.configService.get<string>('EARNINGS_PROFILE_URL') ||
-      'https://financialmodelingprep.com/stable/profile';
+      this.configService.get<string>('EARNINGS_PROFILE_URL')?.trim() ||
+      this.configService.get<string>('FMP_PROFILE_URL')?.trim() ||
+      '';
     this.apiKey =
-      this.configService.get<string>('EARNINGS_CALENDAR_API_KEY') ||
-      this.configService.get<string>('FMP_API_KEY') ||
+      this.configService.get<string>('EARNINGS_CALENDAR_API_KEY')?.trim() ||
+      this.configService.get<string>('FMP_API_KEY')?.trim() ||
+      this.configService.get<string>('INTRADAY_1MIN_API')?.trim() ||
       '';
   }
 
@@ -68,6 +70,12 @@ export class TechnicalIndicatorService {
 
     if (!normalizedSymbol) {
       throw new BadRequestException('symbol is required');
+    }
+
+    if (!this.profileUrl) {
+      throw new InternalServerErrorException(
+        'Technical indicator profile URL is not configured'
+      );
     }
 
     const url = this.buildCompanyProfileUrl(normalizedSymbol);
@@ -81,7 +89,11 @@ export class TechnicalIndicatorService {
       );
 
       data = Array.isArray(response.data) ? response.data : [];
-    } catch {
+    } catch (error) {
+      if (error instanceof InternalServerErrorException) {
+        throw error;
+      }
+
       return null;
     }
 
@@ -153,19 +165,37 @@ export class TechnicalIndicatorService {
     days = 30
   ): Promise<TechnicalIndicatorV2[]> {
     const normalizedStockId = Number(stockId);
+    const normalizedDays = Math.min(Math.max(Number(days) || 30, 1), 365);
 
     if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
       throw new BadRequestException('stockId must be a positive number');
     }
 
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_V2;
+
+    if (normalizedDays === 1) {
+      const result = await this.queryEngine.executeSql<TechnicalIndicatorV2>`
+        SELECT *
+        FROM ${sql.raw(viewName)}
+        WHERE stock_id = ${normalizedStockId}
+          AND evidence_date = (
+            SELECT MAX(evidence_date)
+            FROM ${sql.raw(viewName)}
+            WHERE stock_id = ${normalizedStockId}
+          )
+        LIMIT 1
+      `;
+
+      return result.rows;
+    }
+
     const result = await this.queryEngine.executeSql<TechnicalIndicatorV2>`
       SELECT *
-      FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_V2
-    )}
+      FROM ${sql.raw(viewName)}
       WHERE stock_id = ${normalizedStockId}
       ORDER BY evidence_date DESC
-      LIMIT ${days}
+      LIMIT ${normalizedDays}
     `;
 
     return result.rows;
@@ -326,6 +356,22 @@ export class TechnicalIndicatorService {
     const viewName =
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_SENTIMENT_SCORE;
 
+    if (normalizedDays === 1) {
+      const result = await this.queryEngine.executeSql<TechnicalSentimentScore>`
+        SELECT *
+        FROM ${sql.raw(viewName)}
+        WHERE stock_id = ${normalizedStockId}
+          AND score_date = (
+            SELECT MAX(score_date)
+            FROM ${sql.raw(viewName)}
+            WHERE stock_id = ${normalizedStockId}
+          )
+        LIMIT 1
+      `;
+
+      return result.rows;
+    }
+
     const result = await this.queryEngine.executeSql<TechnicalSentimentScore>`
       SELECT *
       FROM ${sql.raw(viewName)}
@@ -391,6 +437,23 @@ export class TechnicalIndicatorService {
 
     const viewName =
       VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_EVENTS_SCORE;
+
+    if (normalizedDays === 1) {
+      const result = await this.queryEngine.executeSql<TechnicalEventsScore>`
+        SELECT *
+        FROM ${sql.raw(viewName)}
+        WHERE stock_id = ${normalizedStockId}
+          AND score_date = (
+            SELECT MAX(score_date)
+            FROM ${sql.raw(viewName)}
+            WHERE stock_id = ${normalizedStockId}
+          )
+        ORDER BY event_date DESC NULLS LAST
+        LIMIT 1
+      `;
+
+      return result.rows;
+    }
 
     const result = await this.queryEngine.executeSql<TechnicalEventsScore>`
       SELECT *
