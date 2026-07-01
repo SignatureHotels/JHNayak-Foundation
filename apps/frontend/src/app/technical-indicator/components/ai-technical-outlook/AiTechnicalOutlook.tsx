@@ -164,17 +164,18 @@ const AiTechnicalOutlook = ({
     );
   }
 
-  const confidence = data.confidence_level ?? 0;
   const biasDirection = getBiasDirection(data.recommended_action);
   const biasIcon = getBiasIcon(biasDirection);
   const keyDrivers = parseJsonList(data.key_drivers);
   const riskVectors = parseJsonList(data.risk_vectors);
+  // const confidence = data.confidence_level ?? 0;
 
   return (
     <Box ref={ref} sx={styles.card}>
       <Box sx={styles.cardHeader}>
         <Typography sx={styles.title}>AI Technical Outlook</Typography>
 
+        {/* Confidence Level — hidden for now
         <Box sx={styles.confidenceHeader}>
           <Typography sx={styles.label}>Confidence Level</Typography>
           <Typography sx={styles.confidenceValue}>{confidence}%</Typography>
@@ -182,6 +183,7 @@ const AiTechnicalOutlook = ({
         <Box sx={styles.progressTrack}>
           <Box sx={styles.progressFill(confidence)} />
         </Box>
+        */}
       </Box>
 
       <Box sx={styles.scrollBody}>

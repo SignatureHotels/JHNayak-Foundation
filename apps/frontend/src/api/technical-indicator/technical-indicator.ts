@@ -10,6 +10,7 @@ import {
   TechnicalSentimentScore,
   TechnicalNewsScore,
   TechnicalEventsScore,
+  TechnicalFundamentalGrade,
 } from '@ef-workspace/shared-utility';
 
 export const getTechnicalIndicatorV2 = async (
@@ -125,6 +126,18 @@ export const getTechnicalEventsScore = async (
 ): Promise<TechnicalEventsScore[]> => {
   const response = await apiClient.get<TechnicalEventsScore[]>(
     '/technical-indicator/events-score',
+    { params: { stockId, days } }
+  );
+  return response.data;
+};
+
+export const getTechnicalFundamentalGrades = async (
+  apiClient: AxiosInstance,
+  stockId: number,
+  days = 30
+): Promise<TechnicalFundamentalGrade[]> => {
+  const response = await apiClient.get<TechnicalFundamentalGrade[]>(
+    '/technical-indicator/fundamental-grades',
     { params: { stockId, days } }
   );
   return response.data;

@@ -271,3 +271,26 @@ export const TechnicalEventsScoreSchema = {
 } as const;
 
 export type TechnicalEventsScore = FromSchema<typeof TechnicalEventsScoreSchema>;
+
+/**
+ * Aligned with semantic_db.vw_stocks_fundamental_grades
+ */
+export const TechnicalFundamentalGradeSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    stock_id: { type: ['integer', 'null'] },
+    ticker: { type: ['string', 'null'] },
+    grading_date: { type: ['string', 'null'] },
+    sector: { type: ['string', 'null'] },
+    final_score: { type: ['number', 'null'] },
+    grade: { type: ['string', 'null'] },
+    sub_sector: { type: ['string', 'null'] },
+    positive_drivers: {},
+    negative_drivers: {},
+  },
+} as const;
+
+export type TechnicalFundamentalGrade = FromSchema<
+  typeof TechnicalFundamentalGradeSchema
+>;

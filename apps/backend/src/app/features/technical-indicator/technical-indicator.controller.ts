@@ -10,6 +10,7 @@ import {
   TechnicalSentimentScore,
   TechnicalNewsScore,
   TechnicalEventsScore,
+  TechnicalFundamentalGrade,
 } from '@ef-workspace/shared-utility';
 import {
   TechnicalIndicatorPriceHigh,
@@ -132,6 +133,17 @@ export class TechnicalIndicatorController {
     @Query('days') days = '30'
   ): Promise<TechnicalEventsScore[]> {
     return this.technicalIndicatorService.getEventsScore(
+      Number(stockId),
+      Number(days)
+    );
+  }
+
+  @Get('fundamental-grades')
+  async getFundamentalGrades(
+    @Query('stockId') stockId = '',
+    @Query('days') days = '30'
+  ): Promise<TechnicalFundamentalGrade[]> {
+    return this.technicalIndicatorService.getFundamentalGrades(
       Number(stockId),
       Number(days)
     );

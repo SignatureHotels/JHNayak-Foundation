@@ -61,4 +61,10 @@ export const TECHNICAL_INDICATOR_QUERY_KEYS = {
     stockId,
     days ?? 30,
   ],
+  FUNDAMENTAL_GRADES: (stockId: number, days?: number) => [
+    'technical-indicator',
+    'fundamental-grades',
+    stockId,
+    days ?? 30,
+  ],
 };
