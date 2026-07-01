@@ -104,5 +104,6 @@ export const VIEW_NAMES = {
     VW_TECHNICAL_SENTIMENT_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_sentiment_score`,
     VW_TECHNICAL_NEWS_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_news_score`,
     VW_TECHNICAL_EVENTS_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_events_score`,
+    VW_STOCKS_FUNDAMENTAL_GRADES: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_fundamental_grades`,
   },
 };

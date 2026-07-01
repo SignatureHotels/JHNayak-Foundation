@@ -10,6 +10,7 @@ import {
   getTechnicalSentimentScore,
   getTechnicalNewsScore,
   getTechnicalEventsScore,
+  getTechnicalFundamentalGrades,
 } from './technical-indicator';
 import { TECHNICAL_INDICATOR_QUERY_KEYS } from './query-constants';
 
@@ -73,5 +74,10 @@ export const technicalIndicatorQueries = {
     queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.EVENTS_SCORE(stockId, days),
     queryFn: (apiClient: AxiosInstance) =>
       getTechnicalEventsScore(apiClient, stockId, days),
+  }),
+  fundamentalGrades: (stockId: number, days = 30) => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.FUNDAMENTAL_GRADES(stockId, days),
+    queryFn: (apiClient: AxiosInstance) =>
+      getTechnicalFundamentalGrades(apiClient, stockId, days),
   }),
 };

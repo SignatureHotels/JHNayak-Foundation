@@ -43,6 +43,21 @@ export const useIndicatorCardsStyles = (
       boxSizing: 'border-box' as const,
       transition: 'background-color 180ms ease, border-color 180ms ease',
     },
+    cardHeader: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      gap: theme.spacing(0.75),
+      minHeight: theme.spacing(3.75),
+    },
+    fundamentalTopRightGrade: {
+      color: colors.accent,
+      fontFamily: pageFontFamily,
+      fontSize: '0.95rem',
+      fontWeight: 700,
+      lineHeight: 1,
+      flexShrink: 0,
+    },
     recommendationCard: {
       ...commonStyles.flexColumnGap(0),
       minHeight: theme.spacing(22),
@@ -61,7 +76,6 @@ export const useIndicatorCardsStyles = (
       fontWeight: 600,
       lineHeight: 1.25,
       textTransform: 'uppercase' as const,
-      minHeight: theme.spacing(3.75),
       letterSpacing: 0,
     },
     scoreRow: {
@@ -111,16 +125,27 @@ export const useIndicatorCardsStyles = (
         backgroundColor: colors.surface,
       },
     }),
-    gaugeText: (color: string) => ({
+    gaugeText: (
+      color: string,
+      size: 'short' | 'medium' | 'long' = 'short'
+    ) => ({
       position: 'relative' as const,
       zIndex: 1,
       color,
       fontFamily: pageFontFamily,
-      fontSize: '0.7rem',
+      fontSize:
+        size === 'long' ? '0.58rem' : size === 'medium' ? '0.62rem' : '0.7rem',
       fontWeight: 600,
-      lineHeight: 1.2,
+      lineHeight: 1.15,
       textAlign: 'center' as const,
-      maxWidth: theme.spacing(7),
+      maxWidth: theme.spacing(6.6),
+      padding: theme.spacing(0, 0.35),
+      display: '-webkit-box',
+      WebkitLineClamp: 3,
+      WebkitBoxOrient: 'vertical' as const,
+      overflow: 'hidden',
+      wordBreak: 'break-word' as const,
+      hyphens: 'auto' as const,
     }),
     recommendationTitle: {
       color: colors.text,

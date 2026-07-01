@@ -1,5 +1,5 @@
 import Icon from '@mdi/react';
-import { Box, CircularProgress, Typography } from '@mui/material';
+import { Box, CircularProgress, Tooltip, Typography } from '@mui/material';
 import {
   mdiChartLineVariant,
   mdiEyeOutline,
@@ -12,6 +12,7 @@ import { useTechnicalIndicatorV2 } from '../../../../api-hooks/technical-indicat
 import { useTechnicalSentimentScore } from '../../../../api-hooks/technical-indicator/useTechnicalSentimentScore';
 import { useTechnicalNewsScore } from '../../../../api-hooks/technical-indicator/useTechnicalNewsScore';
 import { useTechnicalEventsScore } from '../../../../api-hooks/technical-indicator/useTechnicalEventsScore';
+import { useTechnicalFundamentalGrades } from '../../../../api-hooks/technical-indicator/useTechnicalFundamentalGrades';
 import { getTechnicalIndicatorPalette, TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useEvidenceStyles } from './Evidence.styles';
 
@@ -21,6 +22,8 @@ type EvidenceRow = {
   href?: string;
   backgroundLink?: boolean;
   stacked?: boolean;
+  compact?: boolean;
+  tooltip?: string;
 };
 
 type EvidenceCardData = {
@@ -45,15 +48,24 @@ const formatNumericScore = (score: number | null | undefined): string => {
   return String(Math.round(Number(score)));
 };
 
-const formatKeyDriverCategory = (keyDrivers: unknown): string => {
-  if (!keyDrivers) return EMPTY_PLACEHOLDER;
+const formatCategoryLabel = (value: string | null | undefined): string => {
+  if (!value?.trim()) return EMPTY_PLACEHOLDER;
+  return value
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ');
+};
+
+const parseKeyDriverCategories = (keyDrivers: unknown): string[] => {
+  if (!keyDrivers) return [];
 
   let parsed: unknown = keyDrivers;
   if (typeof keyDrivers === 'string') {
     try {
       parsed = JSON.parse(keyDrivers);
     } catch {
-      return EMPTY_PLACEHOLDER;
+      return [];
     }
   }
 
@@ -77,17 +89,16 @@ const formatKeyDriverCategory = (keyDrivers: unknown): string => {
     });
   }
 
-  if (rawCategories.length === 0) return EMPTY_PLACEHOLDER;
-
   const seen = new Set<string>();
-  const uniqueCategories = rawCategories.filter((category) => {
-    const key = category.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 
-  return uniqueCategories.map((category) => formatCategoryLabel(category)).join(', ');
+  return rawCategories
+    .filter((category) => {
+      const key = category.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((category) => formatCategoryLabel(category));
 };
 
 const pickLatestByScoreDate = <
@@ -135,29 +146,23 @@ const getInspectHref = (inspect: string | null | undefined): string | null => {
   return null;
 };
 
-const formatCategoryLabel = (value: string | null | undefined): string => {
-  if (!value?.trim()) return EMPTY_PLACEHOLDER;
-  return value
-    .split('_')
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
-    .join(' ');
-};
-
-const formatSentimentReasons = (reasons: unknown): string => {
-  if (!reasons) return EMPTY_PLACEHOLDER;
+const parseSentimentReasonsList = (reasons: unknown): string[] => {
+  if (!reasons) return [];
 
   let parsed: unknown = reasons;
   if (typeof reasons === 'string') {
     try {
       parsed = JSON.parse(reasons);
     } catch {
-      return reasons.trim() || EMPTY_PLACEHOLDER;
+      return reasons
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
     }
   }
 
   if (Array.isArray(parsed)) {
-    const keywords = parsed
+    return parsed
       .map((item) => {
         if (typeof item === 'string') return item.trim();
         if (typeof item === 'object' && item !== null) {
@@ -173,25 +178,167 @@ const formatSentimentReasons = (reasons: unknown): string => {
         return '';
       })
       .filter(Boolean);
-
-    return keywords.length > 0 ? keywords.join(', ') : EMPTY_PLACEHOLDER;
   }
 
   if (typeof parsed === 'object' && parsed !== null) {
     const record = parsed as Record<string, unknown>;
     const nested = record.keywords ?? record.reasons ?? record.items;
     if (nested) {
-      return formatSentimentReasons(nested);
+      return parseSentimentReasonsList(nested);
     }
 
-    const values = Object.values(record)
+    return Object.values(record)
       .map((value) => (typeof value === 'string' ? value.trim() : ''))
       .filter(Boolean);
-
-    return values.length > 0 ? values.join(', ') : EMPTY_PLACEHOLDER;
   }
 
-  return EMPTY_PLACEHOLDER;
+  return [];
+};
+
+const truncateText = (text: string, maxLength = 72): string => {
+  if (text.length <= maxLength) {
+    return text;
+  }
+
+  return `${text.slice(0, maxLength).trimEnd()}...`;
+};
+
+const parseTextList = (value: unknown): string[] => {
+  if (!value) return [];
+
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => (typeof item === 'string' ? item.trim() : ''))
+      .filter(Boolean);
+  }
+
+  if (typeof value === 'string') {
+    try {
+      return parseTextList(JSON.parse(value));
+    } catch {
+      return value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
+  }
+
+  return [];
+};
+
+const formatCompactTextItems = (
+  items: string[]
+): { display: string; tooltip?: string } => {
+  if (items.length === 0) {
+    return { display: EMPTY_PLACEHOLDER };
+  }
+
+  const fullText = items.join(', ');
+
+  if (items.length === 1) {
+    const single = items[0];
+    if (single.length > 72) {
+      return {
+        display: truncateText(single, 72),
+        tooltip: fullText,
+      };
+    }
+
+    return { display: single };
+  }
+
+  const preview = truncateText(items[0], 56);
+
+  return {
+    display: `${preview} +${items.length - 1} more`,
+    tooltip: fullText,
+  };
+};
+
+const formatCompactDriverList = (
+  value: unknown
+): { display: string; tooltip?: string } =>
+  formatCompactTextItems(parseTextList(value));
+
+const formatCompactSentimentReasons = (
+  reasons: unknown
+): { display: string; tooltip?: string } =>
+  formatCompactTextItems(parseSentimentReasonsList(reasons));
+
+const formatCompactKeyDriverCategory = (
+  keyDrivers: unknown
+): { display: string; tooltip?: string } =>
+  formatCompactTextItems(parseKeyDriverCategories(keyDrivers));
+
+const formatCompactLongText = (
+  value: string | null | undefined
+): { display: string; tooltip?: string; compact: boolean } => {
+  const text = value?.trim();
+  if (!text) {
+    return { display: EMPTY_PLACEHOLDER, compact: false };
+  }
+
+  const commaSeparatedItems = text
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (commaSeparatedItems.length > 1) {
+    const compact = formatCompactTextItems(commaSeparatedItems);
+    return { ...compact, compact: true };
+  }
+
+  if (text.length > 72) {
+    return {
+      display: truncateText(text, 72),
+      tooltip: text,
+      compact: true,
+    };
+  }
+
+  return { display: text, compact: false };
+};
+
+const toCompactEvidenceRow = (
+  label: string,
+  value: string,
+  options?: { stacked?: boolean }
+): EvidenceRow => {
+  const compactValue = formatCompactLongText(value);
+
+  if (!compactValue.compact) {
+    return {
+      label,
+      value: compactValue.display,
+      ...options,
+    };
+  }
+
+  return {
+    label,
+    value: compactValue.display,
+    stacked: options?.stacked ?? true,
+    compact: true,
+    tooltip: compactValue.tooltip,
+  };
+};
+
+const formatScoreGrade = (
+  score: number | null | undefined,
+  grade: string | null | undefined
+): string => {
+  const scoreText = formatNumericScore(score);
+  const gradeText = grade?.trim();
+
+  if (scoreText === EMPTY_PLACEHOLDER && !gradeText) {
+    return EMPTY_PLACEHOLDER;
+  }
+
+  if (scoreText !== EMPTY_PLACEHOLDER && gradeText) {
+    return `${scoreText} / ${gradeText}`;
+  }
+
+  return gradeText || scoreText;
 };
 
 type RowTextProps = {
@@ -234,18 +381,26 @@ const Evidence = ({
     useTechnicalEventsScore(stockId, 1, false, {
       enabled: sectionFetchEnabled,
     });
+  const {
+    data: fundamentalGradesData = [],
+    isLoading: isFundamentalGradesLoading,
+  } = useTechnicalFundamentalGrades(stockId, 1, false, {
+    enabled: sectionFetchEnabled,
+  });
 
   const record = data?.[0];
   const sentimentScoreRecord = pickLatestByScoreDate(sentimentScoreData, stockId);
   const newsScoreRecord = pickLatestByScoreDate(newsScoreData, stockId);
   const eventsScoreRecord = pickLatestByScoreDate(eventsScoreData, stockId);
+  const fundamentalGradeRecord = fundamentalGradesData[0];
   const isLoading =
     isStockLoading ||
     (canFetchStockData &&
       (isTechnicalLoading ||
         isSentimentScoreLoading ||
         isNewsScoreLoading ||
-        isEventsScoreLoading));
+        isEventsScoreLoading ||
+        isFundamentalGradesLoading));
 
   const hasSentimentScoreData = Boolean(
     sentimentScoreRecord &&
@@ -273,6 +428,16 @@ const Evidence = ({
         eventsScoreRecord.event_type?.trim() ||
         eventsScoreRecord.inspect?.trim() ||
         eventsScoreRecord.event_date)
+  );
+  const hasFundamentalData = Boolean(
+    fundamentalGradeRecord &&
+      Number(fundamentalGradeRecord.stock_id) === Number(stockId) &&
+      (fundamentalGradeRecord.final_score != null ||
+        fundamentalGradeRecord.grade?.trim() ||
+        fundamentalGradeRecord.sector?.trim() ||
+        fundamentalGradeRecord.sub_sector?.trim() ||
+        fundamentalGradeRecord.positive_drivers ||
+        fundamentalGradeRecord.negative_drivers)
   );
 
   // Helper to format themes safely
@@ -309,11 +474,13 @@ const Evidence = ({
     );
   }
 
-  const technicalRows = [
-    {
-      label: 'Signal',
-      value: record ? `${getSignalPrefix(record.tech_signal)}${capitalize(record.tech_signal)} (${Math.round(Number(record.technical_score ?? 0) * 100)}/100)` : '-',
-    },
+  const technicalRows: EvidenceRow[] = [
+    toCompactEvidenceRow(
+      'Signal',
+      record
+        ? `${getSignalPrefix(record.tech_signal)}${capitalize(record.tech_signal)} (${Math.round(Number(record.technical_score ?? 0) * 100)}/100)`
+        : '-'
+    ),
     {
       label: 'Trend',
       value: record ? capitalize(record.tech_trend) : '-',
@@ -332,7 +499,11 @@ const Evidence = ({
     },
   ];
 
-  const sentimentRows = hasSentimentScoreData
+  const sentimentKeywords = formatCompactSentimentReasons(
+    sentimentScoreRecord?.sentiment_reasons
+  );
+
+  const sentimentRows: EvidenceRow[] = hasSentimentScoreData
     ? [
       {
         label: 'Score',
@@ -360,12 +531,19 @@ const Evidence = ({
       },
       {
         label: 'Keywords',
-        value: formatSentimentReasons(sentimentScoreRecord?.sentiment_reasons),
+        value: sentimentKeywords.display,
+        stacked: true,
+        compact: sentimentKeywords.display !== EMPTY_PLACEHOLDER,
+        tooltip: sentimentKeywords.tooltip,
       },
     ]
     : [];
 
-  const newsRows = hasNewsScoreData
+  const newsCategory = formatCompactKeyDriverCategory(
+    newsScoreRecord?.key_drivers
+  );
+
+  const newsRows: EvidenceRow[] = hasNewsScoreData
     ? [
       {
         label: 'Score',
@@ -384,10 +562,51 @@ const Evidence = ({
       },
       {
         label: 'Category',
-        value: formatKeyDriverCategory(newsScoreRecord?.key_drivers),
+        value: newsCategory.display,
         stacked: true,
+        compact: newsCategory.display !== EMPTY_PLACEHOLDER,
+        tooltip: newsCategory.tooltip,
       },
     ]
+    : [];
+
+  const fundamentalRows: EvidenceRow[] = hasFundamentalData
+    ? (() => {
+      const positiveDrivers = formatCompactDriverList(
+        fundamentalGradeRecord?.positive_drivers
+      );
+      const negativeDrivers = formatCompactDriverList(
+        fundamentalGradeRecord?.negative_drivers
+      );
+
+      return [
+        {
+          label: 'Score/Grade',
+          value: formatScoreGrade(
+            fundamentalGradeRecord?.final_score,
+            fundamentalGradeRecord?.grade
+          ),
+        },
+        {
+          label: 'Sector',
+          value: fundamentalGradeRecord?.sector?.trim() || EMPTY_PLACEHOLDER,
+        },
+        {
+          label: 'Positive Drivers',
+          value: positiveDrivers.display,
+          stacked: true,
+          compact: true,
+          tooltip: positiveDrivers.tooltip,
+        },
+        {
+          label: 'Negative Drivers',
+          value: negativeDrivers.display,
+          stacked: true,
+          compact: true,
+          tooltip: negativeDrivers.tooltip,
+        },
+      ];
+    })()
     : [];
 
   const inspectHref = getInspectHref(eventsScoreRecord?.inspect);
@@ -430,8 +649,8 @@ const Evidence = ({
     {
       title: 'FUNDAMENTAL EVIDENCE',
       icon: mdiEyeOutline,
-      rows: [],
-      isEmpty: true,
+      rows: fundamentalRows,
+      isEmpty: !hasFundamentalData,
     },
     {
       title: 'NEWS EVIDENCE',
@@ -492,10 +711,33 @@ const Evidence = ({
                           {row.value}
                         </Typography>
                       ) : (
-                        <RowText
-                          text={String(row.value)}
-                          sx={row.stacked ? styles.rowValueStacked : styles.rowValue}
-                        />
+                        (() => {
+                          const valueSx = row.compact
+                            ? styles.rowValueCompact
+                            : row.stacked
+                              ? styles.rowValueStacked
+                              : styles.rowValue;
+                          const valueNode = (
+                            <RowText text={String(row.value)} sx={valueSx} />
+                          );
+
+                          if (!row.tooltip) {
+                            return valueNode;
+                          }
+
+                          return (
+                            <Tooltip
+                              title={row.tooltip}
+                              arrow
+                              placement="top"
+                              enterTouchDelay={0}
+                            >
+                              <Box component="span" sx={styles.tooltipWrap}>
+                                {valueNode}
+                              </Box>
+                            </Tooltip>
+                          );
+                        })()
                       )}
                     </Box>
                   );

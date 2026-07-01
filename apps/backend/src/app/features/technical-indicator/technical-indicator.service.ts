@@ -18,6 +18,7 @@ import {
   TechnicalSentimentScore,
   TechnicalNewsScore,
   TechnicalEventsScore,
+  TechnicalFundamentalGrade,
 } from '@ef-workspace/shared-utility';
 import { SCHEMA_NAMES, VIEW_NAMES } from '../../common/database/constants';
 import { QueryEngine } from '../../common/query-engine';
@@ -460,6 +461,47 @@ export class TechnicalIndicatorService {
       FROM ${sql.raw(viewName)}
       WHERE stock_id = ${normalizedStockId}
       ORDER BY score_date DESC, event_date DESC NULLS LAST
+      LIMIT ${normalizedDays}
+    `;
+
+    return result.rows;
+  }
+
+  async getFundamentalGrades(
+    stockId: number,
+    days = 30
+  ): Promise<TechnicalFundamentalGrade[]> {
+    const normalizedStockId = Number(stockId);
+    const normalizedDays = Math.min(Math.max(Number(days) || 30, 1), 365);
+
+    if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
+      throw new BadRequestException('stockId must be a positive number');
+    }
+
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_FUNDAMENTAL_GRADES;
+
+    if (normalizedDays === 1) {
+      const result = await this.queryEngine.executeSql<TechnicalFundamentalGrade>`
+        SELECT *
+        FROM ${sql.raw(viewName)}
+        WHERE stock_id = ${normalizedStockId}
+          AND grading_date = (
+            SELECT MAX(grading_date)
+            FROM ${sql.raw(viewName)}
+            WHERE stock_id = ${normalizedStockId}
+          )
+        LIMIT 1
+      `;
+
+      return result.rows;
+    }
+
+    const result = await this.queryEngine.executeSql<TechnicalFundamentalGrade>`
+      SELECT *
+      FROM ${sql.raw(viewName)}
+      WHERE stock_id = ${normalizedStockId}
+      ORDER BY grading_date DESC
       LIMIT ${normalizedDays}
     `;
 
