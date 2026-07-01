@@ -25,6 +25,21 @@ type ParsedIntradayTimestamp = {
   epochMs: number;
 };
 
+const getEodDateKey = (value: string | undefined): string | undefined => {
+  if (!value) return undefined;
+  const match = String(value).trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  return match?.[1];
+};
+
+const isIntradayBarStale = (
+  barDate: string | undefined,
+  maxAgeMs = DEFAULT_LIVE_INTRADAY_MAX_AGE_MS
+): boolean => {
+  const parsed = parseIntradayTimestamp(barDate);
+  if (!parsed) return true;
+  return parsed.epochMs < Date.now() - maxAgeMs;
+};
+
 const parseIntradayTimestamp = (
   value: unknown
 ): ParsedIntradayTimestamp | null => {
@@ -289,21 +304,46 @@ export const calculateIntradayChange = (
 
   // Select currentPrice by comparing timestamps
   let currentPrice: number | undefined;
-  
+  let priceSourceDate: string | undefined;
+
   const latestEod = sortedEod[0];
-  const sortedIntraday = intradayData && intradayData.length > 0
-    ? [...intradayData].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    : null;
+  const sortedIntraday =
+    intradayData && intradayData.length > 0
+      ? [...intradayData].sort(
+          (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+        )
+      : null;
   const latestIntraday = sortedIntraday?.[0];
 
   const eodTime = latestEod ? new Date(latestEod.date).getTime() : 0;
   const intradayTime = latestIntraday ? new Date(latestIntraday.date).getTime() : 0;
 
-  // 1. Select currentPrice: Priority to the most recent timestamp
+  // 1. Select currentPrice: prefer live 1m bars, but fall back to same-day EOD when
+  // cached intraday is stale (e.g. backend Redis serving bars that stop at 11:32).
   if (latestIntraday && intradayTime >= eodTime) {
-    currentPrice = toPriceCalculationNumber(latestIntraday.close);
+    const intradayClose = toPriceCalculationNumber(latestIntraday.close);
+    const eodClose = toPriceCalculationNumber(latestEod?.close);
+    const eodDateKey = getEodDateKey(latestEod?.date);
+    const intradayDateKey = parseIntradayTimestamp(latestIntraday.date)?.dateKey;
+    const sameDayEod =
+      eodDateKey !== undefined &&
+      intradayDateKey !== undefined &&
+      eodDateKey === intradayDateKey;
+
+    if (
+      sameDayEod &&
+      eodClose !== undefined &&
+      isIntradayBarStale(latestIntraday.date)
+    ) {
+      currentPrice = eodClose;
+      priceSourceDate = latestEod.date;
+    } else {
+      currentPrice = intradayClose;
+      priceSourceDate = latestIntraday.date;
+    }
   } else if (latestEod) {
     currentPrice = toPriceCalculationNumber(latestEod.close);
+    priceSourceDate = latestEod.date;
   }
 
   // 2. Select previousClose: Find the first EOD record STRICTLY older than currentPrice date
@@ -311,7 +351,9 @@ export const calculateIntradayChange = (
   let previousClose: number | undefined;
 
   if (currentPrice !== undefined && sortedEod.length > 0) {
-    const currentPriceDate = new Date(latestIntraday?.date || latestEod?.date || '').toISOString().split('T')[0];
+    const currentPriceDate =
+      getEodDateKey(priceSourceDate) ||
+      new Date(priceSourceDate || '').toISOString().split('T')[0];
 
     // Find first record where eod.date < currentPriceDate
     const truePreviousEod = sortedEod.find(eod => eod.date < currentPriceDate);
