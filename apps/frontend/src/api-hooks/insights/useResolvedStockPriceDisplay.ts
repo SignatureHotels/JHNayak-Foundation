@@ -1,7 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   calculateIntradayChange,
-  hasFreshIntradayPrice,
   resolveStockPriceDisplay,
 } from '../../utils';
 import { useAfterMarketData } from './useAfterMarketData';
@@ -12,6 +11,7 @@ import { useStocksDetails } from './useStocksDetails';
 import {
   INTRADAY_LIVE_REFETCH_MS,
   INTRADAY_LIVE_STALE_TIME_MS,
+  shouldPollIntradayForInsights,
 } from '../../app/portfolio/utils/equityMarketSession';
 
 export const useResolvedStockPriceDisplay = (
@@ -22,6 +22,23 @@ export const useResolvedStockPriceDisplay = (
   const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
   const stockSymbol = chartMeta?.stock_ticker;
 
+  const [sessionClock, setSessionClock] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setSessionClock((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const pollIntraday = useMemo(() => {
+    void sessionClock;
+    return shouldPollIntradayForInsights(
+      stocksDetails?.country_name_display || stocksDetails?.country_name
+    );
+  }, [
+    sessionClock,
+    stocksDetails?.country_name_display,
+    stocksDetails?.country_name,
+  ]);
+
   const symbols = useMemo(
     () => (stockSymbol ? [stockSymbol] : []),
     [stockSymbol]
@@ -31,9 +48,9 @@ export const useResolvedStockPriceDisplay = (
     symbols,
     !!stockSymbol,
     {
-      refetchInterval: INTRADAY_LIVE_REFETCH_MS,
+      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
       refetchIntervalInBackground: false,
-      staleTime: INTRADAY_LIVE_STALE_TIME_MS,
+      staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
     }
   );
 
@@ -66,12 +83,7 @@ export const useResolvedStockPriceDisplay = (
     [realtimeBySymbol, historicalData, stockSymbol]
   );
 
-  const hasLiveIntraday =
-    calcStatus === 'ok' &&
-    hasFreshIntradayPrice(
-      realtimeBySymbol?.[stockSymbol || ''],
-      historicalData[stockSymbol || '']
-    );
+  const hasLiveIntraday = calcStatus === 'ok';
 
   return {
     ...resolveStockPriceDisplay({
