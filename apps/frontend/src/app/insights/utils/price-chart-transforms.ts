@@ -18,6 +18,7 @@ export interface PriceChartPoint {
   forexChange?: number;
   marketIndexChange?: number;
   isAfterMarket?: boolean; // Flag to indicate after-market data
+  isEodClose?: boolean; // Official same-day EOD close appended after 1m bars
 }
 
 type HistoricalSeries = Array<{

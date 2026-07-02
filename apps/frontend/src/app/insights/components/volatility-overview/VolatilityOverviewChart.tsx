@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
@@ -22,20 +22,30 @@ import {
   buildTodayBaselinePoint,
   getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
+  getTodayEodCloseForDateKey,
   hasRealtimeRowsForDate,
+  intradayCloseDiffersFromEod,
   mergeLatestRealtimePoint,
+  mergeTodayEodClosePoint,
 } from '../../utils/chart-price-helpers';
+import {
+  INTRADAY_LIVE_REFETCH_MS,
+  INTRADAY_LIVE_STALE_TIME_MS,
+  getSessionCloseForCountry,
+  shouldPollIntradayForInsights,
+} from '../../../portfolio/utils/equityMarketSession';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { Timeframe } from '../../utils/historical-price-transform';
 
 import { useStocksPriceVolatility } from '../../../../api-hooks/insights/useStocksPriceVolatility';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
-import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
+import { transformRealtimeToChart, type PriceChartPoint } from '../../utils/price-chart-transforms';
 import type { StockChartMetadata } from '../../../../api/insights/insights';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
+import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
@@ -132,8 +142,27 @@ const VolatilityOverviewChart = ({
     return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
   }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
 
+  const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
+  const stockCountry =
+    stocksDetails?.country_name_display || stocksDetails?.country_name;
+
+  const [sessionClock, setSessionClock] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setSessionClock((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const pollIntraday = useMemo(() => {
+    void sessionClock;
+    return shouldPollIntradayForInsights(stockCountry);
+  }, [sessionClock, stockCountry]);
+
   const { data: realtimeBySymbol, isLoading: realtimeLoading } =
-    useRealtimePrices(mainSymbolList, !!ticker && mainSymbolList.length > 0);
+    useRealtimePrices(mainSymbolList, !!ticker && mainSymbolList.length > 0, {
+      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
+      refetchIntervalInBackground: false,
+      staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
+    });
 
   const {
     displayPrice: resolvedDisplayPrice,
@@ -370,7 +399,35 @@ const VolatilityOverviewChart = ({
           : undefined;
       })();
 
-      const todayClosePoint = hasResolvedLiveIntraday ? undefined : (() => {
+      let pointsWithBaseline: RealtimePricePoint[] = todayBaselinePoint
+        ? [todayBaselinePoint, ...filteredRealPoints]
+        : filteredRealPoints;
+
+      const todayEodClose = getTodayEodCloseForDateKey(
+        effectiveMeta.stock_ticker
+          ? historicalEod[effectiveMeta.stock_ticker]
+          : undefined,
+        latestRealtimeDateKey
+      );
+      const latestIntradayRecord = getLatestRealtimeRecord(
+        realtimeBySymbol,
+        effectiveMeta.stock_ticker
+      );
+
+      if (
+        todayEodClose !== undefined &&
+        intradayCloseDiffersFromEod(
+          latestIntradayRecord?.close,
+          todayEodClose
+        )
+      ) {
+        pointsWithBaseline = mergeTodayEodClosePoint(
+          pointsWithBaseline as PriceChartPoint[],
+          todayEodClose,
+          latestRealtimeDateKey,
+          getSessionCloseForCountry(stockCountry)
+        ) as RealtimePricePoint[];
+      } else if (!hasResolvedLiveIntraday && todayEodClose !== undefined) {
         const latestIntradayTime = filteredRealPoints
           .filter((point) => typeof point.stock === 'number')
           .sort((a, b) => a.time.getTime() - b.time.getTime())
@@ -379,37 +436,21 @@ const VolatilityOverviewChart = ({
           latestIntradayTime,
           sessionStart
         );
+        const todayClosePoint = buildTodayBaselinePoint<RealtimePricePoint>(
+          'stock',
+          todayEodClose,
+          { time: closeTime }
+        );
+        const lastPoint = pointsWithBaseline[pointsWithBaseline.length - 1];
+        if (
+          !lastPoint ||
+          todayClosePoint.time.getTime() > lastPoint.time.getTime()
+        ) {
+          pointsWithBaseline = [...pointsWithBaseline, todayClosePoint];
+        }
+      }
 
-        const todayEod = effectiveMeta.stock_ticker
-          ? (historicalEod[effectiveMeta.stock_ticker] ?? []).find(
-            (row) => row.date === latestRealtimeDateKey && row.close != null
-          )
-          : undefined;
-
-        if (!todayEod || todayEod.close == null) return undefined;
-        const todayClose =
-          typeof todayEod.close === 'number'
-            ? todayEod.close
-            : parseFloat(String(todayEod.close));
-        if (!Number.isFinite(todayClose)) return undefined;
-        return buildTodayBaselinePoint<RealtimePricePoint>('stock', todayClose, {
-          time: closeTime,
-        });
-      })();
-
-      const pointsWithBaseline = todayBaselinePoint
-        ? [todayBaselinePoint, ...filteredRealPoints]
-        : filteredRealPoints;
-
-      const pointsWithEodClose = todayClosePoint
-        ? (() => {
-          const lastPoint = pointsWithBaseline[pointsWithBaseline.length - 1];
-          if (!lastPoint || todayClosePoint.time.getTime() > lastPoint.time.getTime()) {
-            return [...pointsWithBaseline, todayClosePoint];
-          }
-          return pointsWithBaseline;
-        })()
-        : pointsWithBaseline;
+      const pointsWithEodClose = pointsWithBaseline;
 
       // Find latest volatility value to project
       let latestVol: number | null = null;
@@ -430,8 +471,27 @@ const VolatilityOverviewChart = ({
         }
       }
 
+      const latestStockRealtimeTime = effectiveMeta.stock_ticker
+        ? (realtimeBySymbol?.[effectiveMeta.stock_ticker] ?? [])
+            .filter((record) =>
+              String(record.date || '').startsWith(latestRealtimeDateKey)
+            )
+            .map((record) =>
+              new Date(String(record.date).replace(' ', 'T'))
+            )
+            .filter((date) => !Number.isNaN(date.getTime()))
+            .sort((a, b) => a.getTime() - b.getTime())
+            .pop()
+        : undefined;
+
       const todayPoints = pointsWithEodClose
-        .filter((p) => typeof p.stock === 'number')
+        .filter(
+          (p) =>
+            typeof p.stock === 'number' &&
+            (!latestStockRealtimeTime ||
+              (p as PriceChartPoint).isEodClose ||
+              p.time <= latestStockRealtimeTime)
+        )
         .map((p) => {
           // Return shape matching buildVolatilityChartPoints result
           const point: any = {
@@ -446,9 +506,7 @@ const VolatilityOverviewChart = ({
         })
         .sort((a, b) => a.time.getTime() - b.time.getTime());
 
-      return hasResolvedLiveIntraday
-        ? todayPoints
-        : applyResolvedTailPrice(todayPoints);
+      return applyResolvedTailPrice(todayPoints);
     }
 
     const periods = activePeriod ? [activePeriod] : [];
@@ -510,6 +568,8 @@ const VolatilityOverviewChart = ({
     activeVolKey,
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
+    historicalEod,
+    stockCountry,
   ]);
 
   // Compute axis ranges

@@ -184,3 +184,36 @@ export function shouldPollIntradayForInsights(
     'market'
   );
 }
+
+/** Exchange-local regular-session close (hour, minute) for chart EOD tail points. */
+export function getSessionCloseForCountry(
+  countryNameDisplay: string | undefined | null
+): [number, number] {
+  const c = (countryNameDisplay || '').trim().toLowerCase();
+
+  if (c.includes('hong kong') || c === 'hk') return [16, 0];
+  if (c.includes('australia')) return [16, 0];
+  if (c.includes('japan')) return [15, 0];
+  if (c.includes('korea') || c.includes('south korea')) return [15, 30];
+  if (
+    c.includes('united kingdom') ||
+    c.includes('uk') ||
+    c.includes('britain') ||
+    c.includes('ireland')
+  ) {
+    return [16, 30];
+  }
+  if (c.includes('united states') || c.includes('usa') || c.includes('canada')) {
+    return [16, 0];
+  }
+  if (
+    c.includes('germany') ||
+    c.includes('france') ||
+    c.includes('euro') ||
+    c.includes('europe')
+  ) {
+    return [17, 30];
+  }
+
+  return [16, 0];
+}
