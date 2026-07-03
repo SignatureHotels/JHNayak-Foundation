@@ -13,6 +13,7 @@ import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistori
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
+import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import {
   PriceChartPoint,
   transformRealtimeToChart,
@@ -23,9 +24,13 @@ import {
   buildTodayBaselinePoint,
   getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
+  getTodayEodCloseForDateKey,
   hasRealtimeRowsForDate,
+  intradayCloseDiffersFromEod,
   mergeLatestRealtimePoint,
+  mergeTodayEodClosePoint,
 } from '../../utils/chart-price-helpers';
+import { getSessionCloseForCountry } from '../../../portfolio/utils/equityMarketSession';
 import { StockChartMetadata } from '../../../../api/insights/insights';
 import { subDays, startOfDay, format } from 'date-fns';
 import {
@@ -286,6 +291,10 @@ const InsightsChart = ({
   } =
     useResolvedStockPriceDisplay(stockId, ticker);
 
+  const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
+  const stockCountry =
+    stocksDetails?.country_name_display || stocksDetails?.country_name;
+
   const todayBaselinePoint = useMemo<PriceChartPoint | undefined>(() => {
     if (!effectiveMeta) return undefined;
     const startOfToday = startOfDay(new Date());
@@ -418,6 +427,35 @@ const InsightsChart = ({
               ? [todayBaselinePoint, ...realtimePoints]
               : realtimePoints;
 
+            const eodSeries = effectiveMeta.stock_ticker
+              ? historicalData[effectiveMeta.stock_ticker] ?? []
+              : [];
+            const todayEodClose = getTodayEodCloseForDateKey(
+              eodSeries,
+              latestRealtimeDateKey
+            );
+            const latestIntradayRecord = effectiveMeta.stock_ticker
+              ? getLatestRealtimeRecord(
+                  realtimeBySymbol,
+                  effectiveMeta.stock_ticker
+                )
+              : undefined;
+
+            if (
+              todayEodClose !== undefined &&
+              intradayCloseDiffersFromEod(
+                latestIntradayRecord?.close,
+                todayEodClose
+              )
+            ) {
+              return mergeTodayEodClosePoint(
+                basePoints,
+                todayEodClose,
+                latestRealtimeDateKey,
+                getSessionCloseForCountry(stockCountry)
+              );
+            }
+
             const todayClosePoint = hasResolvedLiveIntraday
               ? undefined
               : getTodayClosePoint(realtimePoints);
@@ -523,8 +561,11 @@ const InsightsChart = ({
         ? resolvedDisplayPrice
         : Number(resolvedDisplayPrice);
     const shouldApplyResolvedTail =
-      (timeframe === 'today' && !hasResolvedLiveIntraday) ||
-      (timeframe !== 'today' && (hasResolvedLiveIntraday || hasTodayRealtimeRows));
+      (timeframe === 'today' &&
+        Number.isFinite(resolvedPrice) &&
+        resolvedPrice > 0) ||
+      (timeframe !== 'today' &&
+        (hasResolvedLiveIntraday || hasTodayRealtimeRows));
 
     if (
       shouldApplyResolvedTail &&
@@ -550,7 +591,9 @@ const InsightsChart = ({
         (p) =>
           p.time >= sessionStart &&
           p.time < sessionEnd &&
-          (!latestStockRealtimeTime || p.time <= latestStockRealtimeTime)
+          (p.isEodClose ||
+            !latestStockRealtimeTime ||
+            p.time <= latestStockRealtimeTime)
       );
       // Sort
       return todayPoints.sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -577,6 +620,7 @@ const InsightsChart = ({
     priceHistory,
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
+    stockCountry,
   ]);
 
   useEffect(() => {

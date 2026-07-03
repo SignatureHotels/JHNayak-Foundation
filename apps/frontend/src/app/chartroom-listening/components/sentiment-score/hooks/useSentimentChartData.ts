@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { format, isSameDay, startOfDay } from 'date-fns';
 import { StocksSentimentAnalysis } from '@ef-workspace/shared-utility';
 import { getTimeRange } from '../../../utils/dateFilters';
@@ -15,6 +15,7 @@ import {
 import { useStockChartMetadata } from '../../../../../api-hooks/insights/useStockChartMetadata';
 import { useAfterMarketData } from '../../../../../api-hooks/insights/useAfterMarketData';
 import { useResolvedStockPriceDisplay } from '../../../../../api-hooks/insights/useResolvedStockPriceDisplay';
+import { useStocksDetails } from '../../../../../api-hooks/insights/useStocksDetails';
 import { normalizeTickerForInsights } from '../../../../../utils/normalizeTickerForInsights';
 import {
     transformHistoricalEodToChart,
@@ -28,9 +29,18 @@ import {
     buildTodayBaselinePoint,
     getLatestRealtimeDateKey,
     getLatestRealtimeRecord,
+    getTodayEodCloseForDateKey,
     hasRealtimeRowsForDate,
+    intradayCloseDiffersFromEod,
     mergeLatestRealtimePoint,
+    mergeTodayEodClosePoint,
 } from '../../../../insights/utils/chart-price-helpers';
+import {
+    INTRADAY_LIVE_REFETCH_MS,
+    INTRADAY_LIVE_STALE_TIME_MS,
+    getSessionCloseForCountry,
+    shouldPollIntradayForInsights,
+} from '../../../../portfolio/utils/equityMarketSession';
 import { shouldFetchDbPriceHistory } from '../../../../../utils/priceHistoryRetention';
 
 export type SessionSentimentOverlay = string[];
@@ -130,6 +140,21 @@ export const useSentimentChartData = ({
         return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
     }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
 
+    const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
+    const stockCountry =
+        stocksDetails?.country_name_display || stocksDetails?.country_name;
+
+    const [sessionClock, setSessionClock] = useState(0);
+    useEffect(() => {
+        const id = window.setInterval(() => setSessionClock((n) => n + 1), 60_000);
+        return () => window.clearInterval(id);
+    }, []);
+
+    const pollIntraday = useMemo(() => {
+        void sessionClock;
+        return shouldPollIntradayForInsights(stockCountry);
+    }, [sessionClock, stockCountry]);
+
     const currencyCode =
         metadata?.local_currency ?? effectiveMeta?.local_currency;
 
@@ -146,7 +171,11 @@ export const useSentimentChartData = ({
     }, [startDate, endDate]);
 
     const { data: realtimeBySymbol, isLoading: isRealtimeLoading } =
-        useRealtimePrices(mainSymbolList, Boolean(ticker) && mainSymbolList.length > 0);
+        useRealtimePrices(mainSymbolList, Boolean(ticker) && mainSymbolList.length > 0, {
+            refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
+            refetchIntervalInBackground: false,
+            staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
+        });
 
     const latestRealtimeDateKey = useMemo(
         () =>
@@ -425,44 +454,47 @@ export const useSentimentChartData = ({
                 ? [todayBaselinePoint, ...realtimePoints]
                 : realtimePoints;
 
-            if (!hasResolvedLiveIntraday) {
-                const todayEod = stockTicker
-                    ? (eodBySymbol[stockTicker] ?? []).find(
-                        (row) =>
-                            row.date === latestRealtimeDateKey && row.close != null
-                    )
-                    : undefined;
+            const todayEodClose = getTodayEodCloseForDateKey(
+                stockTicker ? eodBySymbol[stockTicker] : undefined,
+                latestRealtimeDateKey
+            );
+            const latestIntradayRecord = stockTicker
+                ? getLatestRealtimeRecord(realtimeBySymbol, stockTicker)
+                : undefined;
 
-                if (todayEod) {
-                    const todayClose =
-                        typeof todayEod.close === 'number'
-                            ? todayEod.close
-                            : typeof todayEod.close === 'string'
-                                ? parseFloat(todayEod.close)
-                                : NaN;
-
-                    if (Number.isFinite(todayClose)) {
-                        const latestIntradayTime = realtimePoints
-                            .filter((point) => typeof point.stock === 'number')
-                            .sort((a, b) => a.time.getTime() - b.time.getTime())
-                            .pop()?.time;
-                        const closeTime = buildNextMinutePricePointTime(
-                            latestIntradayTime,
-                            sessionStart
-                        );
-                        const todayClosePoint = buildTodayBaselinePoint(
-                            'stock',
-                            todayClose,
-                            { time: closeTime }
-                        );
-                        const lastPoint = basePoints[basePoints.length - 1];
-                        if (
-                            !lastPoint ||
-                            todayClosePoint.time.getTime() > lastPoint.time.getTime()
-                        ) {
-                            basePoints = [...basePoints, todayClosePoint];
-                        }
-                    }
+            if (
+                todayEodClose !== undefined &&
+                intradayCloseDiffersFromEod(
+                    latestIntradayRecord?.close,
+                    todayEodClose
+                )
+            ) {
+                basePoints = mergeTodayEodClosePoint(
+                    basePoints,
+                    todayEodClose,
+                    latestRealtimeDateKey,
+                    getSessionCloseForCountry(stockCountry)
+                );
+            } else if (!hasResolvedLiveIntraday && todayEodClose !== undefined) {
+                const latestIntradayTime = realtimePoints
+                    .filter((point) => typeof point.stock === 'number')
+                    .sort((a, b) => a.time.getTime() - b.time.getTime())
+                    .pop()?.time;
+                const closeTime = buildNextMinutePricePointTime(
+                    latestIntradayTime,
+                    sessionStart
+                );
+                const todayClosePoint = buildTodayBaselinePoint(
+                    'stock',
+                    todayEodClose,
+                    { time: closeTime }
+                );
+                const lastPoint = basePoints[basePoints.length - 1];
+                if (
+                    !lastPoint ||
+                    todayClosePoint.time.getTime() > lastPoint.time.getTime()
+                ) {
+                    basePoints = [...basePoints, todayClosePoint];
                 }
             }
 
@@ -487,7 +519,8 @@ export const useSentimentChartData = ({
                     (p) =>
                         p.time >= sessionStart &&
                         p.time < sessionEnd &&
-                        (!latestStockRealtimeTime ||
+                        (p.isEodClose ||
+                            !latestStockRealtimeTime ||
                             p.time <= latestStockRealtimeTime)
                 )
                 .sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -513,7 +546,9 @@ export const useSentimentChartData = ({
                 : Number(resolvedDisplayPrice);
 
         const shouldApplyResolvedTail =
-            (isToday && !hasResolvedLiveIntraday) ||
+            (isToday &&
+                Number.isFinite(resolvedPrice) &&
+                resolvedPrice > 0) ||
             (!isToday &&
                 isTodayIncluded &&
                 (hasResolvedLiveIntraday ||
@@ -546,6 +581,7 @@ export const useSentimentChartData = ({
         resolvedDisplayPrice,
         hasResolvedLiveIntraday,
         latestRealtimeDateKey,
+        stockCountry,
     ]);
 
     // Track After-Market flags in a more persistent way during chartData construction

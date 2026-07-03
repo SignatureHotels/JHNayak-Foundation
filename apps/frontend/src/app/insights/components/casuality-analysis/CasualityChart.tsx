@@ -16,16 +16,21 @@ import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
 import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 import {
   buildNextMinutePricePointTime,
+  buildSessionCloseTime,
   buildTodayBaselinePoint,
   getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
+  getTodayEodCloseForDateKey,
   hasRealtimeRowsForDate,
+  intradayCloseDiffersFromEod,
   mergeLatestRealtimePoint,
 } from '../../utils/chart-price-helpers';
 import type { StockChartMetadata } from '../../../../api/insights/insights';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
+import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
+import { getSessionCloseForCountry } from '../../../portfolio/utils/equityMarketSession';
 import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
@@ -148,6 +153,10 @@ const CasualityChart = ({
   } =
     useResolvedStockPriceDisplay(stockId, ticker);
 
+  const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
+  const stockCountry =
+    stocksDetails?.country_name_display || stocksDetails?.country_name;
+
   const pricePoints = useMemo(() => {
     const applyResolvedTailPrice = (points: PricePoint[]) => {
       const resolvedPrice =
@@ -231,43 +240,67 @@ const CasualityChart = ({
         }))
         .sort((a, b) => a.time.getTime() - b.time.getTime());
 
-      const todayClosePoint = hasResolvedLiveIntraday ? undefined : (() => {
-        const closeTime = buildNextMinutePricePointTime(
-          livePoints[livePoints.length - 1]?.time,
-          sessionStart
+      const todayEodClose = getTodayEodCloseForDateKey(
+        effectiveMeta.stock_ticker
+          ? historicalEod[effectiveMeta.stock_ticker]
+          : undefined,
+        latestRealtimeDateKey
+      );
+      const latestIntradayRecord = getLatestRealtimeRecord(
+        realtimeBySymbol,
+        effectiveMeta.stock_ticker
+      );
+
+      let pointsWithEodClose = [...baselinePoints, ...livePoints];
+
+      if (
+        todayEodClose !== undefined &&
+        intradayCloseDiffersFromEod(
+          latestIntradayRecord?.close,
+          todayEodClose
+        )
+      ) {
+        const closeTime = buildSessionCloseTime(
+          latestRealtimeDateKey,
+          ...getSessionCloseForCountry(stockCountry)
         );
+        const lastLivePoint = livePoints[livePoints.length - 1];
+        if (
+          !lastLivePoint ||
+          closeTime.getTime() > lastLivePoint.time.getTime()
+        ) {
+          pointsWithEodClose = [
+            ...baselinePoints,
+            ...livePoints,
+            { time: closeTime, price: todayEodClose },
+          ];
+        }
+      } else if (!hasResolvedLiveIntraday) {
+        const todayClosePoint = (() => {
+          const closeTime = buildNextMinutePricePointTime(
+            livePoints[livePoints.length - 1]?.time,
+            sessionStart
+          );
+          if (todayEodClose === undefined) return undefined;
+          return { time: closeTime, price: todayEodClose };
+        })();
 
-        const todayEod = effectiveMeta.stock_ticker
-          ? (historicalEod[effectiveMeta.stock_ticker] ?? []).find(
-            (row) => row && row.date === latestRealtimeDateKey && row.close != null
-          )
-          : undefined;
-
-        if (!todayEod || todayEod.close == null) return undefined;
-        const todayClose =
-          typeof todayEod.close === 'number'
-            ? todayEod.close
-            : parseFloat(String(todayEod.close));
-        if (!Number.isFinite(todayClose)) return undefined;
-        return {
-          time: closeTime,
-          price: todayClose,
-        };
-      })();
-
-      const pointsWithEodClose = todayClosePoint
-        ? (() => {
+        if (todayClosePoint) {
           const lastPoint = livePoints[livePoints.length - 1];
-          if (!lastPoint || todayClosePoint.time.getTime() > lastPoint.time.getTime()) {
-            return [...baselinePoints, ...livePoints, todayClosePoint];
+          if (
+            !lastPoint ||
+            todayClosePoint.time.getTime() > lastPoint.time.getTime()
+          ) {
+            pointsWithEodClose = [
+              ...baselinePoints,
+              ...livePoints,
+              todayClosePoint,
+            ];
           }
-          return [...baselinePoints, ...livePoints];
-        })()
-        : [...baselinePoints, ...livePoints];
+        }
+      }
 
-      return hasResolvedLiveIntraday
-        ? pointsWithEodClose
-        : applyResolvedTailPrice(pointsWithEodClose);
+      return applyResolvedTailPrice(pointsWithEodClose);
     }
 
     const startObj = new Date(startDateIso);
@@ -354,6 +387,7 @@ const CasualityChart = ({
     realtimeBySymbol,
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
+    stockCountry,
   ]);
 
   const eventMarkers = useMemo(() => {

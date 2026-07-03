@@ -59,6 +59,7 @@ import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistori
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
 import { useStocksFundingSourcesAnalysis } from '../../../../api-hooks/fundamentals/useStocksFundingSourcesAnalysis';
+import { getPriceDecimalsForRange } from '../../../insights/utils/price-formatting';
 
 export type ChartType =
   | 'price'
@@ -301,10 +302,12 @@ const FundamentalChart = ({
 
   const eodSymbol = chartMeta?.stock_ticker || ticker || '';
 
-  const { displayPrice, displayChangePct } = useResolvedStockPriceDisplay(
-    stockId,
-    isPriceChart ? ticker : undefined
-  );
+  const {
+    displayPrice,
+    displayChangePct,
+    priceDecimals,
+    percentDecimals,
+  } = useResolvedStockPriceDisplay(stockId, isPriceChart ? ticker : undefined);
 
   const {
     data: netIncomeApiData,
@@ -435,12 +438,23 @@ const FundamentalChart = ({
         ? displayChangePct
         : Number(displayChangePct);
 
+    const hasResolvedPrice =
+      Number.isFinite(resolvedPrice) && resolvedPrice > 0;
+    let chartData = transformedData.chartData;
+
+    if (hasResolvedPrice && chartData.length > 0) {
+      const lastIndex = chartData.length - 1;
+      chartData = chartData.map((point, index) =>
+        index === lastIndex ? { ...point, price: resolvedPrice } : point
+      );
+    }
+
     return {
       ...transformedData,
-      currentPrice:
-        Number.isFinite(resolvedPrice) && resolvedPrice > 0
-          ? resolvedPrice
-          : transformedData.currentPrice,
+      chartData,
+      currentPrice: hasResolvedPrice
+        ? resolvedPrice
+        : transformedData.currentPrice,
       priceChange: Number.isFinite(resolvedChangePct)
         ? resolvedChangePct
         : transformedData.priceChange,
@@ -453,6 +467,29 @@ const FundamentalChart = ({
     displayPrice,
     displayChangePct,
   ]);
+
+  const priceYAxisDecimals = useMemo(() => {
+    if (!isPriceChart || !priceChartData?.chartData?.length) {
+      return 2;
+    }
+
+    const prices = priceChartData.chartData
+      .map((point) =>
+        typeof point.price === 'number'
+          ? point.price
+          : parseFloat(String(point.price))
+      )
+      .filter((price) => Number.isFinite(price));
+
+    if (!prices.length) {
+      return 2;
+    }
+
+    return Math.min(
+      2,
+      getPriceDecimalsForRange(Math.min(...prices), Math.max(...prices))
+    );
+  }, [isPriceChart, priceChartData]);
 
   // Transform net income API data to chart format
   const netIncomeChartData = useMemo(() => {
@@ -807,13 +844,20 @@ const FundamentalChart = ({
                 : currencyCode
             }
             yAxisDecimals={
-              chartType === 'eps'
-                ? 1
-                : chartType === 'priceToEarning' ||
-                  chartType === 'dividend' ||
-                  chartType === 'valuation'
-                  ? 2
-                  : 0
+              chartType === 'price'
+                ? priceYAxisDecimals
+                : chartType === 'eps'
+                  ? 1
+                  : chartType === 'priceToEarning' ||
+                      chartType === 'dividend' ||
+                      chartType === 'valuation'
+                    ? 2
+                    : 0
+            }
+            usePriceAxisScale={chartType === 'price'}
+            headerPriceDecimals={chartType === 'price' ? priceDecimals : undefined}
+            headerPercentDecimals={
+              chartType === 'price' ? percentDecimals : undefined
             }
             showHeaderValues={chartType === 'price'}
             forceAllXAxisTicks={[
