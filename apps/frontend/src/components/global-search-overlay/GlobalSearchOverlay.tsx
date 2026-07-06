@@ -296,16 +296,16 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
         <Box sx={styles.recommendationsGrid}>
           {isLoading
             ? // Loading Skeletons
-              Array.from(new Array(3)).map((_, index) => (
-                <Skeleton
-                  key={index}
-                  variant="rectangular"
-                  height={100}
-                  sx={{ borderRadius: 2, bgcolor: 'grey.800' }}
-                />
-              ))
+            Array.from(new Array(3)).map((_, index) => (
+              <Skeleton
+                key={index}
+                variant="rectangular"
+                height={100}
+                sx={{ borderRadius: 2, bgcolor: 'grey.800' }}
+              />
+            ))
             : uniqueStocks.length > 0
-            ? uniqueStocks.map((stock) => {
+              ? uniqueStocks.map((stock) => {
                 const { changePct, priceValue } = getIntradayDisplay(stock);
                 const priceDecimals = getPriceDisplayDecimals(priceValue);
                 const percentDecimals = getPercentDisplayDecimals(priceValue);
@@ -327,20 +327,20 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
                   />
                 );
               })
-            : (
-              <Box sx={styles.emptyState}>
-                <Typography sx={styles.emptyTitle}>
-                  {searchQuery.trim()
-                    ? 'No stocks found'
-                    : 'No recommendations available'}
-                </Typography>
-                <Typography sx={styles.emptyDescription}>
-                  {searchQuery.trim()
-                    ? 'No matching stocks found in your portfolios or the default portfolio.'
-                    : 'No stocks are available from your portfolios or the default portfolio for your assigned markets.'}
-                </Typography>
-              </Box>
-            )}
+              : (
+                <Box sx={styles.emptyState}>
+                  <Typography sx={styles.emptyTitle}>
+                    {searchQuery.trim()
+                      ? 'No stocks found'
+                      : 'No recommendations available'}
+                  </Typography>
+                  <Typography sx={styles.emptyDescription}>
+                    {searchQuery.trim()
+                      ? 'No matching stocks found in your portfolios or the default portfolio.'
+                      : 'No stocks are available from your portfolios or the default portfolio for your assigned markets.'}
+                  </Typography>
+                </Box>
+              )}
         </Box>
       </Box>
     </Box>

@@ -33,16 +33,16 @@ export const useResolvedStockPriceDisplay = (
     () =>
       stocksDetails
         ? buildStockSessionInput({
-            ticker: stocksDetails.ticker,
-            exchange: stocksDetails.exchange,
-            country_name_display: stocksDetails.country_name_display,
-            country_name: stocksDetails.country_name,
-          })
+          ticker: stocksDetails.ticker,
+          exchange: stocksDetails.exchange,
+          country_name_display: stocksDetails.country_name_display,
+          country_name: stocksDetails.country_name,
+        })
         : {
-            ticker: listingTicker || ticker?.trim() || '',
-            countryNameDisplay: undefined,
-            countryName: undefined,
-          },
+          ticker: listingTicker || ticker?.trim() || '',
+          countryNameDisplay: undefined,
+          countryName: undefined,
+        },
     [stocksDetails, listingTicker, ticker]
   );
 

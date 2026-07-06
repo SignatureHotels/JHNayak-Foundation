@@ -18,6 +18,9 @@ export function mapSymbolForFmpRequest(symbol: string): string {
     if (/^[03]/.test(base)) return `${base}.SZ`;
     return `${base}.SS`;
   }
+  if (/\.US$/i.test(s)) {
+    return s.replace(/\.US$/i, '');
+  }
 
   return s;
 }

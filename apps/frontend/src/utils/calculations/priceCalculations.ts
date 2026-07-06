@@ -387,6 +387,15 @@ export const resolveFmpSessionPrice = (
       const live = calculateLive1MinSessionChange(intradayData, eodData);
       if (live.status === 'ok') return live;
     }
+    // FMP bars are exchange-local strings; fresh check can fail across timezones
+    // (e.g. US session viewed from IST). Still use 1-min when bars exist.
+    if (intradayData?.length) {
+      const live = calculateLive1MinSessionChange(intradayData, eodData);
+      if (live.status === 'ok') return live;
+    }
+    const eodWhileOpen = calculateEodSessionChange(eodData);
+    if (eodWhileOpen.status === 'ok') return eodWhileOpen;
+
     return {
       priceChange: 0,
       percentChange: 0,
@@ -524,8 +533,8 @@ export const calculateIntradayChange = (
   const sortedIntraday =
     intradayData && intradayData.length > 0
       ? [...intradayData].sort(
-          (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-        )
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      )
       : null;
   const latestIntraday = sortedIntraday?.[0];
 
