@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { format, isSameDay, startOfDay } from 'date-fns';
 import { StocksSentimentAnalysis } from '@ef-workspace/shared-utility';
 import { getTimeRange } from '../../../utils/dateFilters';
@@ -15,7 +15,6 @@ import {
 import { useStockChartMetadata } from '../../../../../api-hooks/insights/useStockChartMetadata';
 import { useAfterMarketData } from '../../../../../api-hooks/insights/useAfterMarketData';
 import { useResolvedStockPriceDisplay } from '../../../../../api-hooks/insights/useResolvedStockPriceDisplay';
-import { useStocksDetails } from '../../../../../api-hooks/insights/useStocksDetails';
 import { normalizeTickerForInsights } from '../../../../../utils/normalizeTickerForInsights';
 import {
     transformHistoricalEodToChart,
@@ -37,9 +36,7 @@ import {
 } from '../../../../insights/utils/chart-price-helpers';
 import {
     INTRADAY_LIVE_REFETCH_MS,
-    INTRADAY_LIVE_STALE_TIME_MS,
-    getSessionCloseForCountry,
-    shouldPollIntradayForInsights,
+    buildSessionOpenDate,
 } from '../../../../portfolio/utils/equityMarketSession';
 import { shouldFetchDbPriceHistory } from '../../../../../utils/priceHistoryRetention';
 
@@ -140,42 +137,31 @@ export const useSentimentChartData = ({
         return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
     }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
 
-    const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
-    const stockCountry =
-        stocksDetails?.country_name_display || stocksDetails?.country_name;
-
-    const [sessionClock, setSessionClock] = useState(0);
-    useEffect(() => {
-        const id = window.setInterval(() => setSessionClock((n) => n + 1), 60_000);
-        return () => window.clearInterval(id);
-    }, []);
-
-    const pollIntraday = useMemo(() => {
-        void sessionClock;
-        return shouldPollIntradayForInsights(stockCountry);
-    }, [sessionClock, stockCountry]);
-
-    const currencyCode =
-        metadata?.local_currency ?? effectiveMeta?.local_currency;
-
-    // Check if the current range includes "Today"
-    const isTodayIncluded = useMemo(() => {
-        if (!startDate || !endDate) return false;
-        const now = new Date();
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-
-        // Simple string compare or date object compare
-        // "end" is usually today or future for 'last-x' filters
-        return now >= start && now <= new Date(end.getTime() + 86400000); // Add buffer for exact time match
-    }, [startDate, endDate]);
+    const {
+        displayPrice: resolvedDisplayPrice,
+        hasLiveIntraday: hasResolvedLiveIntraday,
+        pollIntraday,
+        sessionClose,
+        sessionOpen,
+        intradayLoading,
+    } = useResolvedStockPriceDisplay(stockId, ticker);
 
     const { data: realtimeBySymbol, isLoading: isRealtimeLoading } =
         useRealtimePrices(mainSymbolList, Boolean(ticker) && mainSymbolList.length > 0, {
             refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
             refetchIntervalInBackground: false,
-            staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
         });
+
+    const currencyCode =
+        metadata?.local_currency ?? effectiveMeta?.local_currency;
+
+    const isTodayIncluded = useMemo(() => {
+        if (!startDate || !endDate) return false;
+        const now = new Date();
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        return now >= start && now <= new Date(end.getTime() + 86400000);
+    }, [startDate, endDate]);
 
     const latestRealtimeDateKey = useMemo(
         () =>
@@ -227,11 +213,6 @@ export const useSentimentChartData = ({
 
     // After-Market data for price line
     const { data: afterMarketData } = useAfterMarketData(stockId, isToday);
-    const {
-        displayPrice: resolvedDisplayPrice,
-        hasLiveIntraday: hasResolvedLiveIntraday,
-    } =
-        useResolvedStockPriceDisplay(stockId, ticker);
 
     // Generate dates for filtered API
     const dates = useMemo(() => {
@@ -383,8 +364,7 @@ export const useSentimentChartData = ({
             );
 
             const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
-            const marketOpen = new Date(sessionStart);
-            marketOpen.setHours(8, 30, 0, 0);
+            const marketOpen = buildSessionOpenDate(latestRealtimeDateKey, sessionOpen);
 
             let todayBaselinePoint: PriceChartPoint | undefined;
 
@@ -473,7 +453,7 @@ export const useSentimentChartData = ({
                     basePoints,
                     todayEodClose,
                     latestRealtimeDateKey,
-                    getSessionCloseForCountry(stockCountry)
+                    sessionClose
                 );
             } else if (!hasResolvedLiveIntraday && todayEodClose !== undefined) {
                 const latestIntradayTime = realtimePoints
@@ -581,7 +561,8 @@ export const useSentimentChartData = ({
         resolvedDisplayPrice,
         hasResolvedLiveIntraday,
         latestRealtimeDateKey,
-        stockCountry,
+        sessionClose,
+        sessionOpen,
     ]);
 
     // Track After-Market flags in a more persistent way during chartData construction

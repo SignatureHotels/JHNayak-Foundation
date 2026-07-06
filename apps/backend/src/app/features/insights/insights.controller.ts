@@ -121,6 +121,11 @@ export class InsightsController {
     return this.insightsService.getHistoricalPriceEod(symbols, daysNumber);
   }
 
+  @Get('exchange-market-hours')
+  async getExchangeMarketHours() {
+    return this.insightsService.getExchangeMarketHours();
+  }
+
   @Get('stocks-price-volatility/:stockId')
   async getStocksPriceVolatility(
     @Param('stockId', ParseIntPipe) stockId: number,

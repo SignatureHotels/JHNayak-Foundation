@@ -29,8 +29,10 @@ import type { StockChartMetadata } from '../../../../api/insights/insights';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
-import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
-import { getSessionCloseForCountry } from '../../../portfolio/utils/equityMarketSession';
+import {
+  INTRADAY_LIVE_REFETCH_MS,
+  buildSessionOpenDate,
+} from '../../../portfolio/utils/equityMarketSession';
 import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
@@ -99,10 +101,26 @@ const CasualityChart = ({
   }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
 
   const {
+    displayPrice: resolvedDisplayPrice,
+    hasLiveIntraday: hasResolvedLiveIntraday,
+    pollIntraday,
+    sessionClose,
+    sessionOpen,
+    intradayLoading,
+  } = useResolvedStockPriceDisplay(stockId, ticker);
+
+  const {
     data: realtimeBySymbol,
     isLoading: realtimeLoading,
     isError: realtimeError,
-  } = useRealtimePrices(mainSymbolList, !!ticker && mainSymbolList.length > 0);
+  } = useRealtimePrices(
+    mainSymbolList,
+    !!ticker && mainSymbolList.length > 0,
+    {
+      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
+      refetchIntervalInBackground: false,
+    }
+  );
 
   const eodDaysToFetch = useMemo((): number | undefined => {
     if (isToday) return 14;
@@ -146,16 +164,6 @@ const CasualityChart = ({
     isLoading: eventsLoading,
     isError: eventsError,
   } = useStocksEvents(stockId, !!stockId);
-
-  const {
-    displayPrice: resolvedDisplayPrice,
-    hasLiveIntraday: hasResolvedLiveIntraday,
-  } =
-    useResolvedStockPriceDisplay(stockId, ticker);
-
-  const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
-  const stockCountry =
-    stocksDetails?.country_name_display || stocksDetails?.country_name;
 
   const pricePoints = useMemo(() => {
     const applyResolvedTailPrice = (points: PricePoint[]) => {
@@ -201,8 +209,7 @@ const CasualityChart = ({
       ); // 0 = no limit
 
       const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
-      const marketOpen = new Date(sessionStart);
-      marketOpen.setHours(8, 30, 0, 0);
+      const marketOpen = buildSessionOpenDate(latestRealtimeDateKey, sessionOpen);
       const filteredRealPoints = realPoints.filter(
         (p) => format(p.time, 'yyyy-MM-dd') === latestRealtimeDateKey
       );
@@ -262,7 +269,7 @@ const CasualityChart = ({
       ) {
         const closeTime = buildSessionCloseTime(
           latestRealtimeDateKey,
-          ...getSessionCloseForCountry(stockCountry)
+          ...sessionClose
         );
         const lastLivePoint = livePoints[livePoints.length - 1];
         if (
@@ -387,7 +394,8 @@ const CasualityChart = ({
     realtimeBySymbol,
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
-    stockCountry,
+    sessionClose,
+    sessionOpen,
   ]);
 
   const eventMarkers = useMemo(() => {
@@ -473,9 +481,8 @@ const CasualityChart = ({
       if (!isToday) return startTime;
       const firstPointTime = pricePoints[0]?.time;
       if (!firstPointTime) return startTime;
-      const sessionStart = startOfDay(firstPointTime);
-      sessionStart.setHours(8, 30, 0, 0);
-      return sessionStart.getTime();
+      const dateKey = format(firstPointTime, 'yyyy-MM-dd');
+      return buildSessionOpenDate(dateKey, sessionOpen).getTime();
     })();
 
     return {
@@ -685,12 +692,13 @@ const CasualityChart = ({
     startDateIso,
     isToday,
     effectiveMeta?.local_currency,
+    sessionOpen,
   ]);
 
   return (
     <Box sx={styles.chartContainer}>
       <Box sx={styles.chartWrapper}>
-        {(isToday ? realtimeLoading : (eodLoading || dbPriceLoading)) || eventsLoading ? (
+        {(isToday ? intradayLoading || realtimeLoading : (eodLoading || dbPriceLoading)) || eventsLoading ? (
           <Box
             sx={{ color: 'text.secondary', textAlign: 'center', width: '100%' }}
           >
