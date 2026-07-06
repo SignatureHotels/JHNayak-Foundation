@@ -40,6 +40,9 @@ export { formatNumber, formatNumberSafe } from './formater/formatNumber';
 // Calculations
 export {
   calculateIntradayChange,
+  calculateEodSessionChange,
+  calculateLive1MinSessionChange,
+  resolveFmpSessionPrice,
   resolveDayChangePctWithYfinanceFallback,
   resolveDayChangeValueWithYfinanceFallback,
   hasFreshIntradayPrice,

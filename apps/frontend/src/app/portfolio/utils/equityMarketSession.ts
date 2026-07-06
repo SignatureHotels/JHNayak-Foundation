@@ -1,25 +1,29 @@
 /**
- * Rough regular-session windows (local exchange time, Mon–Fri) used only to
- * decide whether the portfolio grid should poll FMP 1‑minute data.
- * Outside these windows we rely on EOD history only for the Day % column.
+ * Market session helpers — exchange-local hours for polling, live prices, and charts.
  */
 
-type SessionDef = {
-  timeZone: string;
-  open: [number, number];
-  close: [number, number];
-};
+import {
+  EXCHANGE_SESSIONS,
+  ExchangeSessionDef,
+  StockSessionInput,
+  resolveExchangeSession,
+  resolveExchangeId,
+} from './exchangeSession.config';
+import {
+  isAnyFmpMarketOpen,
+  lookupFmpMarketHours,
+  resolveExchangeSessionFromFmp,
+} from './fmpMarketHours';
 
-const MAJOR_SESSIONS: SessionDef[] = [
-  // US extended trading hours (pre + regular + after-hours)
-  { timeZone: 'America/New_York', open: [4, 0], close: [20, 0] },
-  { timeZone: 'Europe/London', open: [8, 0], close: [16, 30] },
-  { timeZone: 'Europe/Berlin', open: [9, 0], close: [17, 30] },
-  { timeZone: 'Asia/Hong_Kong', open: [9, 30], close: [16, 0] },
-  { timeZone: 'Asia/Tokyo', open: [9, 0], close: [15, 0] },
-  { timeZone: 'Asia/Seoul', open: [9, 0], close: [15, 30] },
-  { timeZone: 'Australia/Sydney', open: [10, 0], close: [16, 0] },
-];
+export type { ExchangeSessionDef, StockSessionInput } from './exchangeSession.config';
+export {
+  resolveExchangeSession,
+  resolveExchangeId,
+  resolveExchangeIdFromTicker,
+  resolveFmpListingTicker,
+  buildStockSessionInput,
+} from './exchangeSession.config';
+export { exchangeExistsInFmp } from './fmpMarketHours';
 
 const WEEKDAY_MAP: Record<string, number> = {
   Sun: 0,
@@ -30,6 +34,8 @@ const WEEKDAY_MAP: Record<string, number> = {
   Fri: 5,
   Sat: 6,
 };
+
+const pad = (value: number) => String(value).padStart(2, '0');
 
 function zonedWeekdayAndMinutes(
   date: Date,
@@ -60,160 +66,159 @@ function zonedWeekdayAndMinutes(
   }
 }
 
-function isWeekday(weekday0: number): boolean {
-  return weekday0 >= 1 && weekday0 <= 5;
+function isWeekday(weekday0: number, session: ExchangeSessionDef): boolean {
+  const allowed = session.weekdays ?? [1, 2, 3, 4, 5];
+  return allowed.includes(weekday0);
 }
 
-function isWithinSession(date: Date, def: SessionDef): boolean {
-  const z = zonedWeekdayAndMinutes(date, def.timeZone);
-  if (!z || !isWeekday(z.weekday0)) return false;
-  const openM = def.open[0] * 60 + def.open[1];
-  const closeM = def.close[0] * 60 + def.close[1];
-  const cur = z.minutesFromMidnight;
-  return cur >= openM && cur <= closeM;
-}
-
-function anyMajorSessionOpen(date: Date): boolean {
-  return MAJOR_SESSIONS.some((s) => isWithinSession(date, s));
-}
-
-/**
- * When true, the portfolio stocks grid may poll `/insights/realtime-price`.
- * When false, use EOD-only day change (no 1‑minute polling).
- */
-export function shouldPollIntradayForPortfolioGrid(
-  selectedCountry: string | undefined,
-  viewMode: 'market' | 'portfolio'
+export function isSessionOpen(
+  session: ExchangeSessionDef | undefined,
+  at: Date = new Date()
 ): boolean {
-  const now = new Date();
-  const c = (selectedCountry || '').trim().toLowerCase();
+  if (!session) return false;
 
-  if (viewMode === 'portfolio') {
-    return anyMajorSessionOpen(now);
-  }
+  const z = zonedWeekdayAndMinutes(at, session.timeZone);
+  if (!z || !isWeekday(z.weekday0, session)) return false;
 
-  if (!c || c.includes('global')) {
-    return anyMajorSessionOpen(now);
-  }
-
-  if (c.includes('hong kong') || c === 'hk' || c.includes('hong kong')) {
-    return isWithinSession(now, {
-      timeZone: 'Asia/Hong_Kong',
-      open: [9, 30],
-      close: [16, 0],
-    });
-  }
-  if (c.includes('australia')) {
-    return isWithinSession(now, {
-      timeZone: 'Australia/Sydney',
-      open: [10, 0],
-      close: [16, 0],
-    });
-  }
-  if (c.includes('japan')) {
-    return isWithinSession(now, {
-      timeZone: 'Asia/Tokyo',
-      open: [9, 0],
-      close: [15, 0],
-    });
-  }
-  if (c.includes('korea') || c.includes('south korea')) {
-    return isWithinSession(now, {
-      timeZone: 'Asia/Seoul',
-      open: [9, 0],
-      close: [15, 30],
-    });
-  }
-  if (
-    c.includes('united kingdom') ||
-    c.includes('uk') ||
-    c.includes('britain') ||
-    c.includes('ireland')
-  ) {
-    return isWithinSession(now, {
-      timeZone: 'Europe/London',
-      open: [8, 0],
-      close: [16, 30],
-    });
-  }
-  if (
-    c.includes('united states') ||
-    c.includes('usa') ||
-    c.includes('canada')
-  ) {
-    return isWithinSession(now, {
-      timeZone: 'America/New_York',
-      // Keep US market polling on during extended hours.
-      open: [4, 0],
-      close: [20, 0],
-    });
-  }
-  if (
-    c.includes('germany') ||
-    c.includes('france') ||
-    c.includes('euro') ||
-    c.includes('europe')
-  ) {
-    return isWithinSession(now, {
-      timeZone: 'Europe/Berlin',
-      open: [9, 0],
-      close: [17, 30],
-    });
-  }
-
-  return anyMajorSessionOpen(now);
+  const openM = session.open[0] * 60 + session.open[1];
+  const closeM = session.close[0] * 60 + session.close[1];
+  return z.minutesFromMidnight >= openM && z.minutesFromMidnight <= closeM;
 }
 
-/** Poll interval (ms) when a relevant cash session is open — aligns with 1m FMP bars without hammering the API. */
-export const INTRADAY_LIVE_REFETCH_MS = 30_000;
-/** Keep cache short while polling so the Day % column updates visibly between intervals. */
-export const INTRADAY_LIVE_STALE_TIME_MS = 12_000;
-/** Slightly looser for large viewport batches (many parallel FMP calls per tick). */
-export const INTRADAY_GRID_REFETCH_MS = 60_000;
-export const INTRADAY_GRID_STALE_TIME_MS = 20_000;
+/** FMP dynamic hours when loaded; otherwise static registry. */
+export function resolveActiveExchangeSession(
+  input: StockSessionInput
+): ExchangeSessionDef | undefined {
+  return resolveExchangeSessionFromFmp(input) ?? resolveExchangeSession(input);
+}
 
-/**
- * Stock Analysis header / single-symbol views: use market-tab session rules for the
- * stock’s display country, or any major session when unknown (e.g. still loading).
- */
-export function shouldPollIntradayForInsights(
-  countryNameDisplay: string | undefined | null
+export function isStockMarketOpen(
+  input: StockSessionInput,
+  at: Date = new Date()
 ): boolean {
-  return shouldPollIntradayForPortfolioGrid(
-    countryNameDisplay?.trim() || 'Global',
-    'market'
+  const exchangeId = resolveExchangeId(input);
+  if (!exchangeId) return false;
+
+  const fmpRow = lookupFmpMarketHours(exchangeId);
+  if (fmpRow) {
+    return fmpRow.isMarketOpen;
+  }
+  return isSessionOpen(resolveExchangeSession(input), at);
+}
+
+export function getTradingDateKey(
+  session: ExchangeSessionDef | undefined,
+  at: Date = new Date()
+): string | undefined {
+  if (!session) return undefined;
+
+  try {
+    const dtf = new Intl.DateTimeFormat('en-CA', {
+      timeZone: session.timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    return dtf.format(at);
+  } catch {
+    return undefined;
+  }
+}
+
+export function getSessionCloseTime(
+  session: ExchangeSessionDef | undefined
+): [number, number] {
+  return session?.close ?? [16, 0];
+}
+
+export function shouldPollIntradayForStock(
+  input: StockSessionInput,
+  at: Date = new Date()
+): boolean {
+  return isStockMarketOpen(input, at);
+}
+
+function anyConfiguredSessionOpen(at: Date): boolean {
+  if (isAnyFmpMarketOpen()) {
+    return true;
+  }
+  return Object.values(EXCHANGE_SESSIONS).some((session) =>
+    isSessionOpen(session, at)
   );
 }
 
-/** Exchange-local regular-session close (hour, minute) for chart EOD tail points. */
-export function getSessionCloseForCountry(
-  countryNameDisplay: string | undefined | null
+/**
+ * Portfolio grid: when a country tab is selected, use that market's default exchange.
+ * Global / portfolio modes may poll when any configured exchange is open.
+ */
+export function shouldPollIntradayForPortfolioGrid(
+  selectedCountry: string | undefined,
+  viewMode: 'market' | 'portfolio',
+  at: Date = new Date()
+): boolean {
+  const c = (selectedCountry || '').trim();
+
+  if (viewMode === 'portfolio') {
+    return anyConfiguredSessionOpen(at);
+  }
+
+  if (!c || c.toLowerCase() === 'global') {
+    return anyConfiguredSessionOpen(at);
+  }
+
+  return shouldPollIntradayForStock(
+    { countryNameDisplay: c, countryName: c },
+    at
+  );
+}
+
+/** Poll interval (ms) when a relevant cash session is open. Match 1-min bar cadence. */
+export const INTRADAY_LIVE_REFETCH_MS = 60_000;
+export const INTRADAY_GRID_REFETCH_MS = 60_000;
+
+/** FMP 1-min / EOD — always fetch fresh; do not serve React Query cache. */
+export const PRICE_DATA_STALE_TIME_MS = 0;
+export const PRICE_DATA_GC_TIME_MS = 0;
+
+/** Stock Analysis views: resolve session from stock metadata. */
+export function shouldPollIntradayForInsights(
+  input: StockSessionInput | string | null | undefined,
+  at: Date = new Date()
+): boolean {
+  if (typeof input === 'string' || input == null) {
+    return shouldPollIntradayForStock(
+      { countryNameDisplay: input?.trim() || 'Global' },
+      at
+    );
+  }
+  return shouldPollIntradayForStock(input, at);
+}
+
+export function getSessionCloseForStock(
+  input: StockSessionInput
 ): [number, number] {
-  const c = (countryNameDisplay || '').trim().toLowerCase();
+  return getSessionCloseTime(resolveActiveExchangeSession(input));
+}
 
-  if (c.includes('hong kong') || c === 'hk') return [16, 0];
-  if (c.includes('australia')) return [16, 0];
-  if (c.includes('japan')) return [15, 0];
-  if (c.includes('korea') || c.includes('south korea')) return [15, 30];
-  if (
-    c.includes('united kingdom') ||
-    c.includes('uk') ||
-    c.includes('britain') ||
-    c.includes('ireland')
-  ) {
-    return [16, 30];
-  }
-  if (c.includes('united states') || c.includes('usa') || c.includes('canada')) {
-    return [16, 0];
-  }
-  if (
-    c.includes('germany') ||
-    c.includes('france') ||
-    c.includes('euro') ||
-    c.includes('europe')
-  ) {
-    return [17, 30];
-  }
+export function getSessionOpenForStock(
+  input: StockSessionInput
+): [number, number] {
+  return resolveActiveExchangeSession(input)?.open ?? [9, 30];
+}
 
-  return [16, 0];
+export function buildSessionCloseDate(
+  dateKey: string,
+  session: ExchangeSessionDef | undefined
+): Date {
+  const [closeHour, closeMinute] = getSessionCloseTime(session);
+  return new Date(`${dateKey} ${pad(closeHour)}:${pad(closeMinute)}:00`);
+}
+
+export function buildSessionOpenDate(
+  dateKey: string,
+  sessionOpen: [number, number]
+): Date {
+  const marketOpen = new Date(`${dateKey}T00:00:00`);
+  marketOpen.setHours(sessionOpen[0], sessionOpen[1], 0, 0);
+  return marketOpen;
 }

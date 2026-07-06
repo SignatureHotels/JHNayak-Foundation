@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import { mapSymbolForFmpRequest } from '@ef-workspace/shared-utility';
 import {
   StocksIndicators,
   InstrumentPrices,
@@ -48,14 +49,16 @@ export class InsightsService {
   private static readonly INTRADAY_SYMBOL_CONCURRENCY = 4;
   private static readonly HISTORICAL_SYMBOL_CONCURRENCY = 4;
 
-  private readonly redisCacheTtl: number;
+  private readonly marketHoursCacheTtl: number;
 
   constructor(
     private readonly queryEngine: QueryEngine,
     @Inject(REDIS_CLIENT) private readonly redis: Redis
   ) {
-    const ttlStr = process.env.REDIS_CACHE_TTL_SECONDS;
-    this.redisCacheTtl = ttlStr ? parseInt(ttlStr, 10) : 60;
+    const marketHoursTtlStr = process.env.MARKET_HOURS_CACHE_TTL_SECONDS;
+    this.marketHoursCacheTtl = marketHoursTtlStr
+      ? parseInt(marketHoursTtlStr, 10)
+      : 300;
   }
 
   private async mapInBatches<TInput, TOutput>(
@@ -90,15 +93,7 @@ export class InsightsService {
    * `getHistoricalPriceEod`) so grids and overlays can look up by `canonical_ticker`.
    */
   private mapSymbolForFmpRequest(symbol: string): string {
-    const s = symbol.trim();
-    if (/\.GB$/i.test(s)) {
-      return s.replace(/\.GB$/i, '.L');
-    }
-    // Canonical/catalog may use .AU; FMP list symbols for ASX use .AX
-    if (/\.AU$/i.test(s)) {
-      return s.replace(/\.AU$/i, '.AX');
-    }
-    return s;
+    return mapSymbolForFmpRequest(symbol);
   }
 
   private checkStockId(stockId: number) {
@@ -242,21 +237,11 @@ export class InsightsService {
     }
 
     const trimmed = ticker.trim();
-    const cacheKey = `STOCKS_DETAILS_${trimmed.toUpperCase()}`;
-
-    try {
-      const cached = await this.redis.get(cacheKey);
-      if (cached) {
-        return applyYfinancePriceDataConfig(JSON.parse(cached) as StocksDetails);
-      }
-    } catch (_e) {
-      // Ignore Redis errors, fallback to DB
-    }
 
     // Resolve on ingest_db.stocks (indexed), then latest price row via LATERAL —
     // avoids scanning vw_stocks_details with an unordered LIMIT 1.
     const stocksDetailsData = await this.queryEngine.executeSql<StocksDetails>`
-      SELECT sd.*
+      SELECT sd.*, s.exchange
       FROM ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
       ${buildLatestStocksDetailsLateralJoinSql('s.stock_id')}
       WHERE UPPER(TRIM(COALESCE(s.canonical_ticker, ''))) = UPPER(TRIM(${trimmed}))
@@ -269,15 +254,7 @@ export class InsightsService {
       return null;
     }
 
-    const configured = applyYfinancePriceDataConfig(row);
-
-    try {
-      await this.redis.set(cacheKey, JSON.stringify(configured), 'EX', 300);
-    } catch (_e) {
-      // Ignore Redis errors
-    }
-
-    return configured;
+    return applyYfinancePriceDataConfig(row);
   }
 
   /** Fast stock_id lookup for price fallbacks (avoids vw_stocks_details). */
@@ -380,31 +357,12 @@ export class InsightsService {
   private async resolveFmpListSymbolAndKey(requested: string): Promise<{
     fmpSymbol: string;
   }> {
-    const key = requested.trim().toUpperCase();
-    const redisKey = `SYMBOL_RESOLVE_${key}`;
-
-    try {
-      const cached = await this.redis.get(redisKey);
-      if (cached) {
-        return { fmpSymbol: cached };
-      }
-    } catch (_e) {
-      // Ignore Redis errors, fallback to DB
-    }
-
     const details = await this.getStocksDetails(requested);
     let fmpSymbol: string;
     if (details?.ticker?.trim()) {
       fmpSymbol = this.mapSymbolForFmpRequest(details.ticker.trim());
     } else {
       fmpSymbol = this.mapSymbolForFmpRequest(requested);
-    }
-
-    try {
-      // Cache for 5 minutes (300 seconds)
-      await this.redis.set(redisKey, fmpSymbol, 'EX', 300);
-    } catch (_e) {
-      // Ignore Redis errors
     }
 
     return { fmpSymbol };
@@ -421,15 +379,6 @@ export class InsightsService {
   ): Promise<{ clientKey: string; data: unknown[] }> {
     const to = now.toISOString().split('T')[0];
     const from = twoDaysAgo.toISOString().split('T')[0];
-    const cacheKey = `INTRADAY_${symbol}_${from}_${to}`;
-    try {
-      const cached = await this.redis.get(cacheKey);
-      if (cached) {
-        return { clientKey: symbol, data: JSON.parse(cached) };
-      }
-    } catch (_e) {
-      // Redis error, fallback to fetching
-    }
 
     const apiKey = this.requireEnv('INTRADAY_1MIN_API');
     const url = baseUrl1Min;
@@ -452,7 +401,6 @@ export class InsightsService {
         const itemTime = new Date(item.date).getTime();
         return itemTime >= cutoffTime;
       });
-      await this.redis.set(cacheKey, JSON.stringify(filteredData), 'EX', this.redisCacheTtl).catch(() => undefined);
       return { clientKey: symbol, data: filteredData };
     } catch {
       return { clientKey: symbol, data: [] };
@@ -532,16 +480,6 @@ export class InsightsService {
       const url = baseUrlHistorical;
       const { fmpSymbol } = await this.resolveFmpListSymbolAndKey(symbol);
 
-      const cacheKey = `HISTORICAL_${fmpSymbol}_${days || 'ALL'}`;
-      try {
-        const cached = await this.redis.get(cacheKey);
-        if (cached) {
-          return { clientKey: symbol, data: JSON.parse(cached) };
-        }
-      } catch (_e) {
-        // Ignore redis errors
-      }
-
       try {
         const response = await axios.get(url, {
           params: {
@@ -560,12 +498,6 @@ export class InsightsService {
 
         if (filtered.length === 0) {
           throw new Error('Empty FMP data, triggering fallback');
-        }
-
-        try {
-          await this.redis.set(cacheKey, JSON.stringify(filtered), 'EX', this.redisCacheTtl);
-        } catch (_e) {
-          // Ignore redis set errors
         }
 
         return {
@@ -599,17 +531,6 @@ export class InsightsService {
             );
 
             if (fallbackData.length > 0) {
-              try {
-                await this.redis.set(
-                  cacheKey,
-                  JSON.stringify(fallbackData),
-                  'EX',
-                  this.redisCacheTtl
-                );
-              } catch {
-                void 0;
-              }
-
               return { clientKey: symbol, data: fallbackData };
             }
           }
@@ -812,23 +733,12 @@ export class InsightsService {
       throw new BadRequestException('symbol query param is required');
     }
 
-    const cacheKey = `RSI_${symbol}_${timeframe}_${period}`;
-    try {
-      const cached = await this.redis.get(cacheKey);
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch (_e) {
-      // Redis error, fallback to fetching
-    }
-
     const details = await this.getStocksDetails(symbol);
     const fmpSymbol = this.mapSymbolForFmpRequest(
       details?.ticker?.trim() || symbol
     );
 
     const apiKey = this.requireEnv('INTRADAY_1MIN_API');
-    // Base URL for technical indicators
     const url = process.env.TECHNICAL_INDICATOR_RSI_URL || `https://financialmodelingprep.com/stable/technical-indicators/rsi`;
 
     try {
@@ -841,12 +751,127 @@ export class InsightsService {
         },
       });
 
-      await this.redis.set(cacheKey, JSON.stringify(response.data), 'EX', this.redisCacheTtl).catch(() => undefined);
       return response.data;
     } catch (_error) {
       return [];
     }
   }
+  private static readonly MARKET_HOURS_REDIS_KEY = 'FMP_ALL_EXCHANGE_MARKET_HOURS';
+  private static readonly MARKET_HOURS_FALLBACK_URL =
+    'https://financialmodelingprep.com/stable/all-exchange-market-hours';
+
+  /**
+   * FMP all-exchange-market-hours — cached map keyed by exchange code (e.g. TSX, TSXV).
+   * Used by the frontend for dynamic isMarketOpen instead of hardcoded session hours.
+   */
+  async getExchangeMarketHours(): Promise<
+    Record<
+      string,
+      {
+        exchange: string;
+        name: string;
+        openingHour: string;
+        closingHour: string;
+        timezone: string;
+        isMarketOpen: boolean;
+      }
+    >
+  > {
+    try {
+      const cached = await this.redis.get(
+        InsightsService.MARKET_HOURS_REDIS_KEY
+      );
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } catch (_e) {
+      // ignore redis read errors
+    }
+
+    const apiKey = this.requireEnv('INTRADAY_1MIN_API');
+    const configuredUrl =
+      process.env.MARKET_HOURS_CONFIGURATION?.trim() ||
+      InsightsService.MARKET_HOURS_FALLBACK_URL;
+
+    let rows = await this.fetchFmpExchangeMarketHours(configuredUrl, apiKey);
+    if (
+      rows.length === 0 &&
+      !configuredUrl.includes('all-exchange-market-hours')
+    ) {
+      this.logger.warn(
+        `MARKET_HOURS_CONFIGURATION returned no rows (${configuredUrl}); falling back to all-exchange-market-hours`
+      );
+      rows = await this.fetchFmpExchangeMarketHours(
+        InsightsService.MARKET_HOURS_FALLBACK_URL,
+        apiKey
+      );
+    }
+
+    const byExchange: Record<
+      string,
+      {
+        exchange: string;
+        name: string;
+        openingHour: string;
+        closingHour: string;
+        timezone: string;
+        isMarketOpen: boolean;
+      }
+    > = {};
+
+    for (const row of rows) {
+      const code = (row?.exchange || '').trim().toUpperCase();
+      if (!code) continue;
+      byExchange[code] = {
+        exchange: code,
+        name: String(row?.name ?? ''),
+        openingHour: String(row?.openingHour ?? ''),
+        closingHour: String(row?.closingHour ?? ''),
+        timezone: String(row?.timezone ?? ''),
+        isMarketOpen: Boolean(row?.isMarketOpen),
+      };
+    }
+
+    try {
+      await this.redis.set(
+        InsightsService.MARKET_HOURS_REDIS_KEY,
+        JSON.stringify(byExchange),
+        'EX',
+        this.marketHoursCacheTtl
+      );
+    } catch (_e) {
+      // ignore redis write errors
+    }
+
+    return byExchange;
+  }
+
+  private async fetchFmpExchangeMarketHours(
+    baseUrl: string,
+    apiKey: string
+  ): Promise<
+    Array<{
+      exchange?: string;
+      name?: string;
+      openingHour?: string;
+      closingHour?: string;
+      timezone?: string;
+      isMarketOpen?: boolean;
+    }>
+  > {
+    try {
+      const response = await axios.get(baseUrl, {
+        params: { apikey: apiKey },
+      });
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (error) {
+      this.logger.warn(
+        `Failed to fetch FMP exchange market hours from ${baseUrl}: ${error}`
+      );
+      return [];
+    }
+  }
+
   async getAfterMarketData(stockId: number) {
     this.checkStockId(stockId);
 

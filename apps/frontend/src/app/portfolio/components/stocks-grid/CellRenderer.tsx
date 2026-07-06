@@ -17,6 +17,7 @@ import {
   getPercentDisplayDecimals,
   resolveDayChangePctWithYfinanceFallback,
 } from '../../../../utils';
+import { resolveFmpListingTicker } from '../../utils/equityMarketSession';
 import {
   useCellRendererStyles,
   getTooltipPopperStyles,
@@ -144,9 +145,7 @@ const CellRenderer = ({
       : 0;
   // Match ingest listing ticker for FMP response keys (see StocksGrid viewport symbols)
   const tickerKeyForLive =
-    cellType === 'price'
-      ? (data?.ticker || data?.canonical_ticker || '').trim()
-      : '';
+    cellType === 'price' ? resolveFmpListingTicker(data ?? {}) : '';
   const gridCtx = context as
     | {
       gridLiveDayPctByTicker?: Record<string, number>;
@@ -168,7 +167,6 @@ const CellRenderer = ({
     cellType !== 'price'
       ? 0
       : shouldUseLiveDay &&
-        gridCtx?.pollIntraday &&
         liveDayPctFromFmp !== undefined &&
         Number.isFinite(liveDayPctFromFmp)
         ? liveDayPctFromFmp

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
@@ -30,9 +30,7 @@ import {
 } from '../../utils/chart-price-helpers';
 import {
   INTRADAY_LIVE_REFETCH_MS,
-  INTRADAY_LIVE_STALE_TIME_MS,
-  getSessionCloseForCountry,
-  shouldPollIntradayForInsights,
+  buildSessionOpenDate,
 } from '../../../portfolio/utils/equityMarketSession';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
 import { Timeframe } from '../../utils/historical-price-transform';
@@ -45,7 +43,6 @@ import type { StockChartMetadata } from '../../../../api/insights/insights';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
-import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
@@ -142,33 +139,20 @@ const VolatilityOverviewChart = ({
     return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
   }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
 
-  const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
-  const stockCountry =
-    stocksDetails?.country_name_display || stocksDetails?.country_name;
-
-  const [sessionClock, setSessionClock] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => setSessionClock((n) => n + 1), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const pollIntraday = useMemo(() => {
-    void sessionClock;
-    return shouldPollIntradayForInsights(stockCountry);
-  }, [sessionClock, stockCountry]);
+  const {
+    displayPrice: resolvedDisplayPrice,
+    hasLiveIntraday: hasResolvedLiveIntraday,
+    pollIntraday,
+    sessionClose,
+    sessionOpen,
+    intradayLoading,
+  } = useResolvedStockPriceDisplay(stockId, ticker);
 
   const { data: realtimeBySymbol, isLoading: realtimeLoading } =
     useRealtimePrices(mainSymbolList, !!ticker && mainSymbolList.length > 0, {
       refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
       refetchIntervalInBackground: false,
-      staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
     });
-
-  const {
-    displayPrice: resolvedDisplayPrice,
-    hasLiveIntraday: hasResolvedLiveIntraday,
-  } =
-    useResolvedStockPriceDisplay(stockId, ticker);
 
   const latestRSI = useMemo(() => {
     if (!rsiData || rsiData.length === 0) return undefined;
@@ -366,8 +350,7 @@ const VolatilityOverviewChart = ({
       );
 
       const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
-      const marketOpen = new Date(sessionStart);
-      marketOpen.setHours(8, 30, 0, 0);
+      const marketOpen = buildSessionOpenDate(latestRealtimeDateKey, sessionOpen);
       const filteredRealPoints = realPoints.filter(
         (p) => format(p.time, 'yyyy-MM-dd') === latestRealtimeDateKey
       );
@@ -425,7 +408,7 @@ const VolatilityOverviewChart = ({
           pointsWithBaseline as PriceChartPoint[],
           todayEodClose,
           latestRealtimeDateKey,
-          getSessionCloseForCountry(stockCountry)
+          sessionClose
         ) as RealtimePricePoint[];
       } else if (!hasResolvedLiveIntraday && todayEodClose !== undefined) {
         const latestIntradayTime = filteredRealPoints
@@ -569,7 +552,8 @@ const VolatilityOverviewChart = ({
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
     historicalEod,
-    stockCountry,
+    sessionClose,
+    sessionOpen,
   ]);
 
   // Compute axis ranges
@@ -603,7 +587,7 @@ const VolatilityOverviewChart = ({
     isLoadingInstVol ||
     isLoadingEod ||
     isLoadingDbPrice ||
-    (isToday ? realtimeLoading : false);
+    (isToday ? intradayLoading || realtimeLoading : false);
   const hasError = isErrorInstVol || isErrorEod;
   const hasData = chartData.length > 0;
 
@@ -615,9 +599,8 @@ const VolatilityOverviewChart = ({
       if (!isToday) return historyStartDate.getTime();
       const firstPointTime = chartData[0]?.time;
       if (!firstPointTime) return historyStartDate.getTime();
-      const sessionStart = startOfDay(firstPointTime);
-      sessionStart.setHours(8, 30, 0, 0);
-      return sessionStart.getTime();
+      const dateKey = format(firstPointTime, 'yyyy-MM-dd');
+      return buildSessionOpenDate(dateKey, sessionOpen).getTime();
     })();
 
     // Determine color based on active period name
@@ -830,6 +813,7 @@ const VolatilityOverviewChart = ({
     localCurrency,
     historyStartDate,
     isToday,
+    sessionOpen,
   ]);
 
   return (
