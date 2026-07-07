@@ -18,12 +18,12 @@ import {
   buildNextMinutePricePointTime,
   buildSessionCloseTime,
   buildTodayBaselinePoint,
-  getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
   getTodayEodCloseForDateKey,
   hasRealtimeRowsForDate,
   intradayCloseDiffersFromEod,
   mergeLatestRealtimePoint,
+  resolveChartSessionDateKey,
 } from '../../utils/chart-price-helpers';
 import type { StockChartMetadata } from '../../../../api/insights/insights';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
@@ -106,6 +106,7 @@ const CasualityChart = ({
     pollIntraday,
     sessionClose,
     sessionOpen,
+    tradingDateKey,
     intradayLoading,
   } = useResolvedStockPriceDisplay(stockId, ticker);
 
@@ -165,6 +166,22 @@ const CasualityChart = ({
     isError: eventsError,
   } = useStocksEvents(stockId, !!stockId);
 
+  const chartSessionDateKey = useMemo(
+    () =>
+      resolveChartSessionDateKey({
+        realtimeBySymbol,
+        eodBySymbol: historicalEod,
+        symbol: effectiveMeta?.stock_ticker,
+        tradingDateKey,
+      }),
+    [
+      realtimeBySymbol,
+      historicalEod,
+      effectiveMeta?.stock_ticker,
+      tradingDateKey,
+    ]
+  );
+
   const pricePoints = useMemo(() => {
     const applyResolvedTailPrice = (points: PricePoint[]) => {
       const resolvedPrice =
@@ -183,11 +200,7 @@ const CasualityChart = ({
 
     if (isToday) {
       if (!effectiveMeta || !realtimeBySymbol) return [];
-      const latestRealtimeDateKey = getLatestRealtimeDateKey(
-        realtimeBySymbol,
-        effectiveMeta.stock_ticker
-      );
-      if (!latestRealtimeDateKey) return [];
+      if (!chartSessionDateKey) return [];
 
       // transformRealtimeToChart returns PriceChartPoint[]
       // We map it to { time, price } to match existing local structure
@@ -196,7 +209,7 @@ const CasualityChart = ({
           symbol,
           Array.isArray(records)
             ? records.filter((record) =>
-              String(record.date || '').startsWith(latestRealtimeDateKey)
+              String(record.date || '').startsWith(chartSessionDateKey)
             )
             : records,
         ])
@@ -208,10 +221,10 @@ const CasualityChart = ({
         0
       ); // 0 = no limit
 
-      const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
-      const marketOpen = buildSessionOpenDate(latestRealtimeDateKey, sessionOpen);
+      const sessionStart = new Date(`${chartSessionDateKey}T00:00:00`);
+      const marketOpen = buildSessionOpenDate(chartSessionDateKey, sessionOpen);
       const filteredRealPoints = realPoints.filter(
-        (p) => format(p.time, 'yyyy-MM-dd') === latestRealtimeDateKey
+        (p) => format(p.time, 'yyyy-MM-dd') === chartSessionDateKey
       );
 
       const baselinePrice = dbPriceHistory
@@ -251,7 +264,7 @@ const CasualityChart = ({
         effectiveMeta.stock_ticker
           ? historicalEod[effectiveMeta.stock_ticker]
           : undefined,
-        latestRealtimeDateKey
+        chartSessionDateKey
       );
       const latestIntradayRecord = getLatestRealtimeRecord(
         realtimeBySymbol,
@@ -261,6 +274,7 @@ const CasualityChart = ({
       let pointsWithEodClose = [...baselinePoints, ...livePoints];
 
       if (
+        !pollIntraday &&
         todayEodClose !== undefined &&
         intradayCloseDiffersFromEod(
           latestIntradayRecord?.close,
@@ -268,7 +282,7 @@ const CasualityChart = ({
         )
       ) {
         const closeTime = buildSessionCloseTime(
-          latestRealtimeDateKey,
+          chartSessionDateKey,
           ...sessionClose
         );
         const lastLivePoint = livePoints[livePoints.length - 1];
@@ -396,6 +410,9 @@ const CasualityChart = ({
     hasResolvedLiveIntraday,
     sessionClose,
     sessionOpen,
+    chartSessionDateKey,
+    tradingDateKey,
+    pollIntraday,
   ]);
 
   const eventMarkers = useMemo(() => {
