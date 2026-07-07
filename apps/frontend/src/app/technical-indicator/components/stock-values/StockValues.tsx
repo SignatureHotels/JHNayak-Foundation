@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
 import {
-  calculateIntradayChange,
   formatCurrency,
   formatCurrencyCompact,
   resolveStockPriceDisplay,
@@ -42,9 +41,11 @@ const StockValues = ({
     ticker,
     chartMeta,
     canFetchPrices,
-    pollIntraday,
+    hasLiveIntraday,
+    livePrice,
+    liveChangePct,
+    liveChangeValue,
     rawRealtimeRows,
-    rawEodRows,
     sessionVolume,
     latestEodVolume,
     ref: priceFeedRef,
@@ -77,17 +78,31 @@ const StockValues = ({
       .pop();
   }, [afterMarketData]);
 
-  const {
-    currentPrice: calculatedPrice,
-    priceChange: calculatedChangeValue,
-    percentChange: calculatedChangePct,
-    status: calcStatus,
-  } = useMemo(
-    () => calculateIntradayChange(rawRealtimeRows, rawEodRows),
-    [rawEodRows, rawRealtimeRows]
+  const stockPriceDisplay = useMemo(
+    () =>
+      resolveStockPriceDisplay({
+        price: stockData?.last_price_local_curr,
+        yfinanceClosingPrice: stockData?.yfinance_closing_price,
+        dayPriceChangePct: stockData?.day_price_change_pct,
+        yfinanceChangePct: stockData?.yfinance_close_price_change_pct,
+        dayPriceChange: stockData?.day_price_change_local_curr,
+        yfinancePriceChange: stockData?.yfinance_close_price_change,
+        livePrice,
+        liveChangePct,
+        liveChangeValue,
+        afterMarketPrice: mostRecentAfterMarket?.off_market_price,
+        hasLiveIntraday,
+      }),
+    [
+      liveChangePct,
+      liveChangeValue,
+      livePrice,
+      hasLiveIntraday,
+      mostRecentAfterMarket?.off_market_price,
+      stockData,
+    ]
   );
 
-  const hasLiveIntraday = pollIntraday && calcStatus === 'ok';
   const liveHigh24h = useMemo(() => {
     if (!Array.isArray(rawRealtimeRows) || rawRealtimeRows.length === 0) {
       return null;
@@ -103,31 +118,6 @@ const StockValues = ({
 
     return Math.max(...highValues);
   }, [rawRealtimeRows]);
-
-  const stockPriceDisplay = useMemo(
-    () =>
-      resolveStockPriceDisplay({
-        price: stockData?.last_price_local_curr,
-        yfinanceClosingPrice: stockData?.yfinance_closing_price,
-        dayPriceChangePct: stockData?.day_price_change_pct,
-        yfinanceChangePct: stockData?.yfinance_close_price_change_pct,
-        dayPriceChange: stockData?.day_price_change_local_curr,
-        yfinancePriceChange: stockData?.yfinance_close_price_change,
-        livePrice: calculatedPrice,
-        liveChangePct: calculatedChangePct,
-        liveChangeValue: calculatedChangeValue,
-        afterMarketPrice: mostRecentAfterMarket?.off_market_price,
-        hasLiveIntraday,
-      }),
-    [
-      calculatedChangePct,
-      calculatedChangeValue,
-      calculatedPrice,
-      hasLiveIntraday,
-      mostRecentAfterMarket?.off_market_price,
-      stockData,
-    ]
-  );
 
   const displayCurrency = stockData?.local_currency || chartMeta?.local_currency;
   const profileCurrency = profileData?.currency || displayCurrency;
