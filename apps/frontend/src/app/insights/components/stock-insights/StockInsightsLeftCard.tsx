@@ -5,27 +5,16 @@ import {
   formatPercentageChange,
   formatNumber,
   formatShortDate,
-  calculateIntradayChange,
-  hasFreshIntradayPrice,
-  resolveStockPriceDisplay,
 } from '../../../../utils';
 import { useStockInsightsLeftCardStyles } from './StockInsights.styles';
-import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
 import { useStockAlerts } from '../../../../api-hooks/insights/useStockAlerts';
 import { useMemo } from 'react';
 import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
-import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
-import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-
-import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
+import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
 import {
   PortfolioStocksDetails,
   StocksDetails,
 } from '@ef-workspace/shared-utility';
-import {
-  INTRADAY_LIVE_REFETCH_MS,
-  INTRADAY_LIVE_STALE_TIME_MS,
-} from '../../../portfolio/utils/equityMarketSession';
 
 interface StockInsightsLeftCardProps {
   stockId: number;
@@ -39,41 +28,21 @@ const StockInsightsLeftCard = ({
 }: StockInsightsLeftCardProps) => {
   const styles = useStockInsightsLeftCardStyles();
 
-  // Fetch stock details using ticker
-  const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
+  const {
+    displayPrice,
+    displayChangePct,
+    displayChangeValue,
+    priceDecimals: displayPriceDecimals,
+    percentDecimals: displayPercentDecimals,
+    changeDecimals: displayChangeDecimals,
+    stocksDetails,
+  } = useResolvedStockPriceDisplay(stockId, ticker);
 
-  // Fetch alerts to get the most recent alert_type
   const { data: alerts = [] } = useStockAlerts(stockId, 100, !!stockId);
-
-  // Chart metadata (symbols, currency)
   const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
-  const stockSymbol = chartMeta?.stock_ticker;
 
-  // Realtime (1m) prices for the active stock analysis page.
-  const { data: realtimeBySymbol } = useRealtimePrices(
-    stockSymbol ? [stockSymbol] : [],
-    !!stockSymbol,
-    {
-      refetchInterval: INTRADAY_LIVE_REFETCH_MS,
-      refetchIntervalInBackground: false,
-      staleTime: INTRADAY_LIVE_STALE_TIME_MS,
-    }
-  );
-
-  // After-market prices
-  const { data: afterMarketData } = useAfterMarketData(stockId, !!stockId);
-
-  // Latest EOD (fallback) for price/change%
-  const { data: eodBySymbol = {} } = useHistoricalPriceEod(
-    stockSymbol ? [stockSymbol] : [],
-    7, // fetch recent days for fallback
-    !!stockSymbol
-  );
-
-  // Get the most recent alert (already sorted by date in useStockAlerts)
   const mostRecentAlert = useMemo(() => {
     if (!alerts || alerts.length === 0) return null;
-    // Sort by date (newest first) - same logic as Alerts component
     const sorted = [...alerts].sort((a, b) => {
       const dateA = a.alert_date || a.created_at || '';
       const dateB = b.alert_date || b.created_at || '';
@@ -82,70 +51,16 @@ const StockInsightsLeftCard = ({
     return sorted[0];
   }, [alerts]);
 
-  // Use API data or fallback to defaults
   const companyName = stocksDetails?.company_name || '...';
-
-  const mostRecentAfterMarket = useMemo(() => {
-    if (!afterMarketData || afterMarketData.length === 0) return undefined;
-    // Sort by date to ensure we get the true latest
-    return [...afterMarketData]
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-      .pop();
-  }, [afterMarketData]);
-
-  const afterMarketPrice = mostRecentAfterMarket?.off_market_price;
-
-  // New calculation logic
-  const {
-    currentPrice: calculatedPrice,
-    priceChange: calculatedChangeValue,
-    percentChange: calculatedChangePct,
-    status: calcStatus,
-  } = useMemo(() => {
-    return calculateIntradayChange(
-      realtimeBySymbol?.[stockSymbol || ''],
-      eodBySymbol[stockSymbol || '']
-    );
-  }, [realtimeBySymbol, eodBySymbol, stockSymbol]);
-
-  const hasLiveIntraday =
-    calcStatus === 'ok' &&
-    hasFreshIntradayPrice(
-      realtimeBySymbol?.[stockSymbol || ''],
-      eodBySymbol[stockSymbol || '']
-    );
-  const {
-    displayPrice,
-    displayChangePct,
-    displayChangeValue,
-    priceDecimals: displayPriceDecimals,
-    percentDecimals: displayPercentDecimals,
-    changeDecimals: displayChangeDecimals,
-  } = resolveStockPriceDisplay({
-    price: stocksDetails?.last_price_local_curr,
-    yfinanceClosingPrice: stocksDetails?.yfinance_closing_price,
-    dayPriceChangePct: stocksDetails?.day_price_change_pct,
-    yfinanceChangePct: stocksDetails?.yfinance_close_price_change_pct,
-    dayPriceChange: stocksDetails?.day_price_change_local_curr,
-    yfinancePriceChange: stocksDetails?.yfinance_close_price_change,
-    livePrice: calculatedPrice,
-    liveChangePct: calculatedChangePct,
-    liveChangeValue: calculatedChangeValue,
-    afterMarketPrice,
-    hasLiveIntraday,
-  });
-
-  // Color logic for price change: Green for positive, Red for negative, White for neutral
-  const getChangeColor = (value: number) => {
-    if (value > 0) return '#4CAF50'; // Green
-    if (value < 0) return '#FF5252'; // Red
-    return '#FFFFFF'; // Neutral (White)
-  };
-
   const localCurrency =
     stocksDetails?.local_currency || chartMeta?.local_currency || 'HKD';
 
-  // Get alert type and date from most recent alert
+  const getChangeColor = (value: number) => {
+    if (value > 0) return '#4CAF50';
+    if (value < 0) return '#FF5252';
+    return '#FFFFFF';
+  };
+
   const alertType =
     mostRecentAlert?.alert_type || COMPONENT_LABELS.VOLATILITY_SPIKE;
   const alertDate =

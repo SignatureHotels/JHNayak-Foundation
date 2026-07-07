@@ -1,26 +1,12 @@
 import { Box, Typography } from '@mui/material';
 import { COMPONENT_LABELS } from '../../utils/constants';
-import {
-  calculateIntradayChange,
-  formatCurrency,
-  hasFreshIntradayPrice,
-  resolveStockPriceDisplay,
-} from '../../../../utils';
+import { formatCurrency } from '../../../../utils';
 import { useStockInsightsRightCardStyles } from './StockInsights.styles';
 import {
   PortfolioStocksDetails,
   StocksDetails,
 } from '@ef-workspace/shared-utility';
-import { useMemo } from 'react';
-import { useStocksDetails } from '../../../../api-hooks/insights/useStocksDetails';
-import { useStockChartMetadata } from '../../../../api-hooks/insights/useStockChartMetadata';
-import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
-import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
-import {
-  INTRADAY_LIVE_REFETCH_MS,
-  INTRADAY_LIVE_STALE_TIME_MS,
-} from '../../../portfolio/utils/equityMarketSession';
+import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
 
 interface StockInsightsRightCardProps {
   stockId: number;
@@ -31,89 +17,11 @@ interface StockInsightsRightCardProps {
 const StockInsightsRightCard = ({
   stockId,
   ticker,
-  stockData: _stockData,
 }: StockInsightsRightCardProps) => {
   const styles = useStockInsightsRightCardStyles();
 
-  // Fetch stock details using ticker
-  const { data: stocksDetails } = useStocksDetails(ticker || '', !!ticker);
-
-  // Chart metadata (symbols, currency)
-  const { data: chartMeta } = useStockChartMetadata(ticker || '', !!ticker);
-  const stockSymbol = chartMeta?.stock_ticker;
-
-  // After-market prices
-  const { data: afterMarketData } = useAfterMarketData(stockId, !!stockId);
-
-  const symbols = useMemo(
-    () => (stockSymbol ? [stockSymbol] : []),
-    [stockSymbol]
-  );
-
-  const { data: historicalData = {} } = useHistoricalPriceEod(
-    symbols,
-    7,
-    !!stockSymbol
-  );
-
-  const { data: realtimeBySymbol } = useRealtimePrices(
-    symbols,
-    !!stockSymbol,
-    {
-      refetchInterval: INTRADAY_LIVE_REFETCH_MS,
-      refetchIntervalInBackground: false,
-      staleTime: INTRADAY_LIVE_STALE_TIME_MS,
-    }
-  );
-
-  const mostRecentAfterMarket = useMemo(() => {
-    if (!afterMarketData || afterMarketData.length === 0) return undefined;
-    return [...afterMarketData]
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-      .pop();
-  }, [afterMarketData]);
-
-  const mostRecentAfterMarketPrice = mostRecentAfterMarket?.off_market_price;
-
-  const {
-    currentPrice: calculatedPrice,
-    priceChange: calculatedChangeValue,
-    percentChange: calculatedChangePct,
-    status: calcStatus,
-  } = useMemo(
-    () =>
-      calculateIntradayChange(
-        realtimeBySymbol?.[stockSymbol || ''],
-        historicalData[stockSymbol || '']
-      ),
-    [realtimeBySymbol, historicalData, stockSymbol]
-  );
-
-  const hasLiveIntraday =
-    calcStatus === 'ok' &&
-    hasFreshIntradayPrice(
-      realtimeBySymbol?.[stockSymbol || ''],
-      historicalData[stockSymbol || '']
-    );
-
-  const {
-    displayPrice,
-    displayChangePct,
-    displayChangeValue,
-    priceDecimals,
-  } = resolveStockPriceDisplay({
-    price: stocksDetails?.last_price_local_curr,
-    yfinanceClosingPrice: stocksDetails?.yfinance_closing_price,
-    dayPriceChangePct: stocksDetails?.day_price_change_pct,
-    yfinanceChangePct: stocksDetails?.yfinance_close_price_change_pct,
-    dayPriceChange: stocksDetails?.day_price_change_local_curr,
-    yfinancePriceChange: stocksDetails?.yfinance_close_price_change,
-    livePrice: calculatedPrice,
-    liveChangePct: calculatedChangePct,
-    liveChangeValue: calculatedChangeValue,
-    afterMarketPrice: mostRecentAfterMarketPrice,
-    hasLiveIntraday,
-  });
+  const { displayPrice, priceDecimals, stocksDetails } =
+    useResolvedStockPriceDisplay(stockId, ticker);
 
   const lastPriceUsd = stocksDetails?.last_price_usd || 0;
   const localCurrency = stocksDetails?.local_currency || 'HKD';

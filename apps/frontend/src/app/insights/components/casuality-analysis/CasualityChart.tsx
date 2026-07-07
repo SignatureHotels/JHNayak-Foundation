@@ -16,20 +16,23 @@ import { transformRealtimeToChart } from '../../utils/price-chart-transforms';
 import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 import {
   buildNextMinutePricePointTime,
+  buildSessionCloseTime,
   buildTodayBaselinePoint,
-  getEodRowsForSymbol,
   getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
+  getTodayEodCloseForDateKey,
   hasRealtimeRowsForDate,
+  intradayCloseDiffersFromEod,
   mergeLatestRealtimePoint,
-  remapRealtimeForChartMeta,
-  uniqueSymbolCandidates,
 } from '../../utils/chart-price-helpers';
 import type { StockChartMetadata } from '../../../../api/insights/insights';
-import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
 import { useResolvedStockPriceDisplay } from '../../../../api-hooks/insights/useResolvedStockPriceDisplay';
+import {
+  INTRADAY_LIVE_REFETCH_MS,
+  buildSessionOpenDate,
+} from '../../../portfolio/utils/equityMarketSession';
 import {
   getPriceAxisScale,
   getPriceDecimalsForRange,
@@ -42,7 +45,6 @@ import {
 interface CasualityChartProps {
   stockId: number;
   ticker?: string;
-  stockData?: PortfolioStocksDetails | StocksDetails | null;
   globalTimeframe: Timeframe;
 }
 
@@ -54,7 +56,6 @@ type PricePoint = {
 const CasualityChart = ({
   stockId,
   ticker,
-  stockData,
   globalTimeframe,
 }: CasualityChartProps) => {
   const styles = useCasualityChartStyles();
@@ -95,18 +96,18 @@ const CasualityChart = ({
   }, [metadata, fallbackStockTicker]);
 
   // Realtime: use FMP listing symbol from metadata (.L for UK), not URL canonical (.GB)
-  const mainSymbolList = useMemo(
-    () =>
-      uniqueSymbolCandidates([
-        effectiveMeta?.stock_ticker,
-        stockData?.ticker,
-        fallbackStockTicker,
-        ticker,
-      ]),
-    [effectiveMeta?.stock_ticker, stockData?.ticker, fallbackStockTicker, ticker]
-  );
+  const mainSymbolList = useMemo(() => {
+    return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
+  }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
 
-  const symbolCandidates = mainSymbolList;
+  const {
+    displayPrice: resolvedDisplayPrice,
+    hasLiveIntraday: hasResolvedLiveIntraday,
+    pollIntraday,
+    sessionClose,
+    sessionOpen,
+    intradayLoading,
+  } = useResolvedStockPriceDisplay(stockId, ticker);
 
   const {
     data: realtimeBySymbol,
@@ -114,7 +115,11 @@ const CasualityChart = ({
     isError: realtimeError,
   } = useRealtimePrices(
     mainSymbolList,
-    !!ticker && mainSymbolList.length > 0
+    !!ticker && mainSymbolList.length > 0,
+    {
+      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
+      refetchIntervalInBackground: false,
+    }
   );
 
   const eodDaysToFetch = useMemo((): number | undefined => {
@@ -160,12 +165,6 @@ const CasualityChart = ({
     isError: eventsError,
   } = useStocksEvents(stockId, !!stockId);
 
-  const {
-    displayPrice: resolvedDisplayPrice,
-    hasLiveIntraday: hasResolvedLiveIntraday,
-  } =
-    useResolvedStockPriceDisplay(stockId, ticker);
-
   const pricePoints = useMemo(() => {
     const applyResolvedTailPrice = (points: PricePoint[]) => {
       const resolvedPrice =
@@ -186,11 +185,12 @@ const CasualityChart = ({
       if (!effectiveMeta || !realtimeBySymbol) return [];
       const latestRealtimeDateKey = getLatestRealtimeDateKey(
         realtimeBySymbol,
-        effectiveMeta.stock_ticker,
-        symbolCandidates
+        effectiveMeta.stock_ticker
       );
       if (!latestRealtimeDateKey) return [];
 
+      // transformRealtimeToChart returns PriceChartPoint[]
+      // We map it to { time, price } to match existing local structure
       const filteredRealtimeBySymbol = Object.fromEntries(
         Object.entries(realtimeBySymbol).map(([symbol, records]) => [
           symbol,
@@ -202,21 +202,14 @@ const CasualityChart = ({
         ])
       ) as typeof realtimeBySymbol;
 
-      const normalizedRealtimeBySymbol = remapRealtimeForChartMeta(
-        filteredRealtimeBySymbol,
-        effectiveMeta.stock_ticker,
-        symbolCandidates
-      );
-
       const realPoints = transformRealtimeToChart(
-        normalizedRealtimeBySymbol,
+        filteredRealtimeBySymbol,
         effectiveMeta,
         0
-      );
+      ); // 0 = no limit
 
       const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
-      const marketOpen = new Date(sessionStart);
-      marketOpen.setHours(8, 30, 0, 0);
+      const marketOpen = buildSessionOpenDate(latestRealtimeDateKey, sessionOpen);
       const filteredRealPoints = realPoints.filter(
         (p) => format(p.time, 'yyyy-MM-dd') === latestRealtimeDateKey
       );
@@ -254,42 +247,67 @@ const CasualityChart = ({
         }))
         .sort((a, b) => a.time.getTime() - b.time.getTime());
 
-      const todayClosePoint = hasResolvedLiveIntraday ? undefined : (() => {
-        const closeTime = buildNextMinutePricePointTime(
-          livePoints[livePoints.length - 1]?.time,
-          sessionStart
+      const todayEodClose = getTodayEodCloseForDateKey(
+        effectiveMeta.stock_ticker
+          ? historicalEod[effectiveMeta.stock_ticker]
+          : undefined,
+        latestRealtimeDateKey
+      );
+      const latestIntradayRecord = getLatestRealtimeRecord(
+        realtimeBySymbol,
+        effectiveMeta.stock_ticker
+      );
+
+      let pointsWithEodClose = [...baselinePoints, ...livePoints];
+
+      if (
+        todayEodClose !== undefined &&
+        intradayCloseDiffersFromEod(
+          latestIntradayRecord?.close,
+          todayEodClose
+        )
+      ) {
+        const closeTime = buildSessionCloseTime(
+          latestRealtimeDateKey,
+          ...sessionClose
         );
+        const lastLivePoint = livePoints[livePoints.length - 1];
+        if (
+          !lastLivePoint ||
+          closeTime.getTime() > lastLivePoint.time.getTime()
+        ) {
+          pointsWithEodClose = [
+            ...baselinePoints,
+            ...livePoints,
+            { time: closeTime, price: todayEodClose },
+          ];
+        }
+      } else if (!hasResolvedLiveIntraday) {
+        const todayClosePoint = (() => {
+          const closeTime = buildNextMinutePricePointTime(
+            livePoints[livePoints.length - 1]?.time,
+            sessionStart
+          );
+          if (todayEodClose === undefined) return undefined;
+          return { time: closeTime, price: todayEodClose };
+        })();
 
-        const eodRows = getEodRowsForSymbol(historicalEod, symbolCandidates) ?? [];
-        const sessionEod = eodRows.find(
-          (row) => row.date === latestRealtimeDateKey && row.close != null
-        );
-
-        if (!sessionEod || sessionEod.close == null) return undefined;
-        const todayClose =
-          typeof sessionEod.close === 'number'
-            ? sessionEod.close
-            : parseFloat(String(sessionEod.close));
-        if (!Number.isFinite(todayClose)) return undefined;
-        return {
-          time: closeTime,
-          price: todayClose,
-        };
-      })();
-
-      const pointsWithEodClose = todayClosePoint
-        ? (() => {
+        if (todayClosePoint) {
           const lastPoint = livePoints[livePoints.length - 1];
-          if (!lastPoint || todayClosePoint.time.getTime() > lastPoint.time.getTime()) {
-            return [...baselinePoints, ...livePoints, todayClosePoint];
+          if (
+            !lastPoint ||
+            todayClosePoint.time.getTime() > lastPoint.time.getTime()
+          ) {
+            pointsWithEodClose = [
+              ...baselinePoints,
+              ...livePoints,
+              todayClosePoint,
+            ];
           }
-          return [...baselinePoints, ...livePoints];
-        })()
-        : [...baselinePoints, ...livePoints];
+        }
+      }
 
-      return hasResolvedLiveIntraday
-        ? pointsWithEodClose
-        : applyResolvedTailPrice(pointsWithEodClose);
+      return applyResolvedTailPrice(pointsWithEodClose);
     }
 
     const startObj = new Date(startDateIso);
@@ -345,8 +363,7 @@ const CasualityChart = ({
     if (hasResolvedLiveIntraday && effectiveMeta && realtimeBySymbol) {
       const latestRecord = getLatestRealtimeRecord(
         realtimeBySymbol,
-        effectiveMeta.stock_ticker,
-        symbolCandidates
+        effectiveMeta.stock_ticker
       );
 
       if (latestRecord) {
@@ -363,12 +380,7 @@ const CasualityChart = ({
 
     const shouldApplyResolvedHistoricalTail =
       hasResolvedLiveIntraday ||
-      hasRealtimeRowsForDate(
-        realtimeBySymbol,
-        effectiveMeta?.stock_ticker,
-        undefined,
-        symbolCandidates
-      );
+      hasRealtimeRowsForDate(realtimeBySymbol, effectiveMeta?.stock_ticker);
 
     return shouldApplyResolvedHistoricalTail
       ? applyResolvedTailPrice(historicalPoints)
@@ -382,7 +394,8 @@ const CasualityChart = ({
     realtimeBySymbol,
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
-    symbolCandidates,
+    sessionClose,
+    sessionOpen,
   ]);
 
   const eventMarkers = useMemo(() => {
@@ -468,9 +481,8 @@ const CasualityChart = ({
       if (!isToday) return startTime;
       const firstPointTime = pricePoints[0]?.time;
       if (!firstPointTime) return startTime;
-      const sessionStart = startOfDay(firstPointTime);
-      sessionStart.setHours(8, 30, 0, 0);
-      return sessionStart.getTime();
+      const dateKey = format(firstPointTime, 'yyyy-MM-dd');
+      return buildSessionOpenDate(dateKey, sessionOpen).getTime();
     })();
 
     return {
@@ -680,12 +692,13 @@ const CasualityChart = ({
     startDateIso,
     isToday,
     effectiveMeta?.local_currency,
+    sessionOpen,
   ]);
 
   return (
     <Box sx={styles.chartContainer}>
       <Box sx={styles.chartWrapper}>
-        {(isToday ? realtimeLoading : (eodLoading || dbPriceLoading)) || eventsLoading ? (
+        {(isToday ? intradayLoading || realtimeLoading : (eodLoading || dbPriceLoading)) || eventsLoading ? (
           <Box
             sx={{ color: 'text.secondary', textAlign: 'center', width: '100%' }}
           >

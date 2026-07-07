@@ -49,6 +49,7 @@ export class InsightsService {
   private static readonly HISTORICAL_SYMBOL_CONCURRENCY = 4;
 
   private readonly redisCacheTtl: number;
+  private readonly marketHoursCacheTtl: number;
 
   constructor(
     private readonly queryEngine: QueryEngine,
@@ -56,6 +57,11 @@ export class InsightsService {
   ) {
     const ttlStr = process.env.REDIS_CACHE_TTL_SECONDS;
     this.redisCacheTtl = ttlStr ? parseInt(ttlStr, 10) : 60;
+
+    const marketHoursTtlStr = process.env.MARKET_HOURS_CACHE_TTL_SECONDS;
+    this.marketHoursCacheTtl = marketHoursTtlStr
+      ? parseInt(marketHoursTtlStr, 10)
+      : 60;
   }
 
   private async mapInBatches<TInput, TOutput>(
@@ -850,6 +856,122 @@ export class InsightsService {
       return [];
     }
   }
+  private static readonly MARKET_HOURS_REDIS_KEY = 'FMP_ALL_EXCHANGE_MARKET_HOURS';
+  private static readonly MARKET_HOURS_FALLBACK_URL =
+    'https://financialmodelingprep.com/stable/all-exchange-market-hours';
+
+  /**
+   * FMP all-exchange-market-hours — cached map keyed by exchange code (e.g. TSX, TSXV).
+   * Used by the frontend for dynamic isMarketOpen instead of hardcoded session hours.
+   */
+  async getExchangeMarketHours(): Promise<
+    Record<
+      string,
+      {
+        exchange: string;
+        name: string;
+        openingHour: string;
+        closingHour: string;
+        timezone: string;
+        isMarketOpen: boolean;
+      }
+    >
+  > {
+    try {
+      const cached = await this.redis.get(
+        InsightsService.MARKET_HOURS_REDIS_KEY
+      );
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } catch (_e) {
+      // ignore redis read errors
+    }
+
+    const apiKey = this.requireEnv('INTRADAY_1MIN_API');
+    const configuredUrl =
+      process.env.MARKET_HOURS_CONFIGURATION?.trim() ||
+      InsightsService.MARKET_HOURS_FALLBACK_URL;
+
+    let rows = await this.fetchFmpExchangeMarketHours(configuredUrl, apiKey);
+    if (
+      rows.length === 0 &&
+      !configuredUrl.includes('all-exchange-market-hours')
+    ) {
+      this.logger.warn(
+        `MARKET_HOURS_CONFIGURATION returned no rows (${configuredUrl}); falling back to all-exchange-market-hours`
+      );
+      rows = await this.fetchFmpExchangeMarketHours(
+        InsightsService.MARKET_HOURS_FALLBACK_URL,
+        apiKey
+      );
+    }
+
+    const byExchange: Record<
+      string,
+      {
+        exchange: string;
+        name: string;
+        openingHour: string;
+        closingHour: string;
+        timezone: string;
+        isMarketOpen: boolean;
+      }
+    > = {};
+
+    for (const row of rows) {
+      const code = (row?.exchange || '').trim().toUpperCase();
+      if (!code) continue;
+      byExchange[code] = {
+        exchange: code,
+        name: String(row?.name ?? ''),
+        openingHour: String(row?.openingHour ?? ''),
+        closingHour: String(row?.closingHour ?? ''),
+        timezone: String(row?.timezone ?? ''),
+        isMarketOpen: Boolean(row?.isMarketOpen),
+      };
+    }
+
+    try {
+      await this.redis.set(
+        InsightsService.MARKET_HOURS_REDIS_KEY,
+        JSON.stringify(byExchange),
+        'EX',
+        this.marketHoursCacheTtl
+      );
+    } catch (_e) {
+      // ignore redis write errors
+    }
+
+    return byExchange;
+  }
+
+  private async fetchFmpExchangeMarketHours(
+    baseUrl: string,
+    apiKey: string
+  ): Promise<
+    Array<{
+      exchange?: string;
+      name?: string;
+      openingHour?: string;
+      closingHour?: string;
+      timezone?: string;
+      isMarketOpen?: boolean;
+    }>
+  > {
+    try {
+      const response = await axios.get(baseUrl, {
+        params: { apikey: apiKey },
+      });
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (error) {
+      this.logger.warn(
+        `Failed to fetch FMP exchange market hours from ${baseUrl}: ${error}`
+      );
+      return [];
+    }
+  }
+
   async getAfterMarketData(stockId: number) {
     this.checkStockId(stockId);
 

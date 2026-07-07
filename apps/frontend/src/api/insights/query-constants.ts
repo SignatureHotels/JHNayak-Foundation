@@ -92,6 +92,7 @@ export const INSIGHTS_QUERY_KEYS = {
     ...symbols,
     days || 'all',
   ],
+  EXCHANGE_MARKET_HOURS: () => ['insights', 'exchange-market-hours'],
   STOCKS_PRICE_VOLATILITY: (stockId: number, period?: string) => [
     'insights',
     'stocks-price-volatility',
