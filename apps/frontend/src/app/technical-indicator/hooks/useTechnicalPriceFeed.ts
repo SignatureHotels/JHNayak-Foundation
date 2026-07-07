@@ -198,5 +198,6 @@ export const useTechnicalPriceFeed = ({
     eodFetching,
     eodLoading,
     ref: chartMetaRef,
+    inView: chartMetaInView,
   };
 };

@@ -581,9 +581,9 @@ const TechnicalChart = ({
       isLoading={
         isIntradayPeriod
           ? realtimeLoading ||
-            realtimeFetching ||
-            eodLoading ||
-            eodFetching
+          realtimeFetching ||
+          eodLoading ||
+          eodFetching
           : eodLoading || eodFetching
       }
       isModal={isModal}
