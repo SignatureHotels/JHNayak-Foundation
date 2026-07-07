@@ -3,7 +3,7 @@ import { getExchangeMarketHours } from '../../api/insights/insights';
 import { useApiClient } from '../../providers/ApiClientProvider';
 import { INSIGHTS_QUERY_KEYS } from '../../api/insights/query-constants';
 
-const MARKET_HOURS_STALE_MS = 5 * 60 * 1000;
+const MARKET_HOURS_STALE_MS = 60 * 1000;
 
 export const useExchangeMarketHours = () => {
   const apiClient = useApiClient();
