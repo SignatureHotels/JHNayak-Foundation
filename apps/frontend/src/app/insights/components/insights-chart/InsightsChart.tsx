@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Box, Typography, alpha } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
@@ -21,18 +21,14 @@ import {
 import {
   buildNextMinutePricePointTime,
   buildTodayBaselinePoint,
-  getEodRowsForSymbol,
-  getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
-  getLocalDateKey,
-  getRealtimeRowsForSymbol,
-  hasRealtimeRowsForDate,
+  getTodayEodCloseForDateKey,
+  intradayCloseDiffersFromEod,
   mergeLatestRealtimePoint,
-  remapRealtimeForChartMeta,
-  uniqueSymbolCandidates,
+  mergeTodayEodClosePoint,
+  resolveChartSessionDateKey,
 } from '../../utils/chart-price-helpers';
 import { StockChartMetadata } from '../../../../api/insights/insights';
-import { PortfolioStocksDetails, StocksDetails } from '@ef-workspace/shared-utility';
 import { subDays, startOfDay, format } from 'date-fns';
 import {
   downsamplePoints,
@@ -49,11 +45,14 @@ import {
   insightsTimeframeLookbackDays,
   shouldFetchDbPriceHistory,
 } from '../../../../utils/priceHistoryRetention';
+import {
+  INTRADAY_LIVE_REFETCH_MS,
+  buildSessionOpenDate,
+} from '../../../portfolio/utils/equityMarketSession';
 
 interface InsightsChartProps {
   stockId: number;
   ticker?: string;
-  stockData?: PortfolioStocksDetails | StocksDetails | null;
   timeframe: Timeframe;
   onTimeframeChange: (timeframe: Timeframe) => void;
 }
@@ -64,7 +63,6 @@ const CHART_OPTS = { renderer: 'svg' as const, locale: 'en' };
 const InsightsChart = ({
   stockId,
   ticker,
-  stockData,
   timeframe,
   onTimeframeChange,
 }: InsightsChartProps) => {
@@ -117,18 +115,9 @@ const InsightsChart = ({
   const isToday = timeframe === 'today';
   const isHistorical = timeframe !== 'today';
 
-  const mainSymbolList = useMemo(
-    () =>
-      uniqueSymbolCandidates([
-        effectiveMeta?.stock_ticker,
-        stockData?.ticker,
-        fallbackStockTicker,
-        ticker,
-      ]),
-    [effectiveMeta?.stock_ticker, stockData?.ticker, fallbackStockTicker, ticker]
-  );
-
-  const symbolCandidates = mainSymbolList;
+  const mainSymbolList = useMemo(() => {
+    return [effectiveMeta?.stock_ticker || fallbackStockTicker].filter(Boolean);
+  }, [effectiveMeta?.stock_ticker, fallbackStockTicker]);
 
   const overlaySymbols = useMemo(() => {
     if (!metadata) return [];
@@ -141,12 +130,25 @@ const InsightsChart = ({
 
   /* ===================== REALTIME ===================== */
   const {
+    displayPrice: resolvedDisplayPrice,
+    hasLiveIntraday: hasResolvedLiveIntraday,
+    pollIntraday,
+    sessionClose,
+    sessionOpen,
+    tradingDateKey,
+  } = useResolvedStockPriceDisplay(stockId, ticker);
+
+  // Fetch 1-min bars for 1D chart even when closed; poll only while session is open.
+  const {
     data: mainRealtimeBySymbol = {},
     isLoading: mainRealtimeLoading,
-    isError: mainRealtimeError,
   } = useRealtimePrices(
     mainSymbolList,
-    !!ticker && mainSymbolList.length > 0
+    mainSymbolList.length > 0 && !!ticker,
+    {
+      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
+      refetchIntervalInBackground: false,
+    }
   );
 
   const {
@@ -155,7 +157,11 @@ const InsightsChart = ({
     isError: overlayRealtimeError,
   } = useRealtimePrices(
     overlaySymbols,
-    overlaySymbols.length > 0
+    overlaySymbols.length > 0 && (isToday ? !!ticker : pollIntraday),
+    {
+      refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
+      refetchIntervalInBackground: false,
+    }
   );
 
   const realtimeBySymbol = useMemo(() => {
@@ -165,48 +171,12 @@ const InsightsChart = ({
     };
   }, [mainRealtimeBySymbol, overlayRealtimeBySymbol]);
 
-  const realtimeLoading = mainRealtimeLoading;
-  const realtimeError = mainRealtimeError;
-
-  const hasTodayRealtimeRows = useMemo(
-    () =>
-      hasRealtimeRowsForDate(
-        realtimeBySymbol,
-        effectiveMeta?.stock_ticker,
-        getLocalDateKey(),
-        symbolCandidates
-      ),
-    [effectiveMeta?.stock_ticker, realtimeBySymbol, symbolCandidates]
-  );
-  const latestRealtimeDateKey = useMemo(
-    () =>
-      getLatestRealtimeDateKey(
-        realtimeBySymbol,
-        effectiveMeta?.stock_ticker,
-        symbolCandidates
-      ),
-    [effectiveMeta?.stock_ticker, realtimeBySymbol, symbolCandidates]
-  );
-
-  const latestStockRealtimeTime = useMemo(() => {
-    const stockRecords = getRealtimeRowsForSymbol(
-      realtimeBySymbol,
-      symbolCandidates
-    );
-
-    if (!Array.isArray(stockRecords) || !latestRealtimeDateKey) {
-      return undefined;
-    }
-
-    return stockRecords
-      .filter((record) =>
-        String(record.date || '').startsWith(latestRealtimeDateKey)
-      )
-      .map((record) => new Date(String(record.date).replace(' ', 'T')))
-      .filter((date) => !Number.isNaN(date.getTime()))
-      .sort((a, b) => a.getTime() - b.getTime())
-      .pop();
-  }, [latestRealtimeDateKey, realtimeBySymbol, symbolCandidates]);
+  const realtimeLoading =
+    mainRealtimeLoading ||
+    (overlaySymbols.length > 0 &&
+      (isToday || pollIntraday) &&
+      overlayRealtimeLoading);
+  const realtimeError = overlayRealtimeError;
 
   const { data: afterMarketData } = useAfterMarketData(stockId, isToday);
 
@@ -273,6 +243,41 @@ const InsightsChart = ({
     };
   }, [mainHistoricalData, overlayHistoricalData]);
 
+  const chartSessionDateKey = useMemo(
+    () =>
+      resolveChartSessionDateKey({
+        realtimeBySymbol,
+        eodBySymbol: mainHistoricalData,
+        symbol: effectiveMeta?.stock_ticker,
+        tradingDateKey,
+      }),
+    [
+      realtimeBySymbol,
+      mainHistoricalData,
+      effectiveMeta?.stock_ticker,
+      tradingDateKey,
+    ]
+  );
+
+  const latestStockRealtimeTime = useMemo(() => {
+    const stockRecords = effectiveMeta?.stock_ticker
+      ? realtimeBySymbol?.[effectiveMeta.stock_ticker]
+      : undefined;
+
+    if (!Array.isArray(stockRecords) || !chartSessionDateKey) {
+      return undefined;
+    }
+
+    return stockRecords
+      .filter((record) =>
+        String(record.date || '').startsWith(chartSessionDateKey)
+      )
+      .map((record) => new Date(String(record.date).replace(' ', 'T')))
+      .filter((date) => !Number.isNaN(date.getTime()))
+      .sort((a, b) => a.getTime() - b.getTime())
+      .pop();
+  }, [realtimeBySymbol, effectiveMeta?.stock_ticker, chartSessionDateKey]);
+
   const historicalLoading = mainHistoricalLoading;
   const historicalError = mainHistoricalError;
 
@@ -301,17 +306,14 @@ const InsightsChart = ({
     return rsiData[0].rsi;
   }, [rsiData]);
 
-  const {
-    displayPrice: resolvedDisplayPrice,
-    hasLiveIntraday: hasResolvedLiveIntraday,
-  } =
-    useResolvedStockPriceDisplay(stockId, ticker);
-
   const todayBaselinePoint = useMemo<PriceChartPoint | undefined>(() => {
     if (!effectiveMeta) return undefined;
     const startOfToday = startOfDay(new Date());
-    const marketOpen = new Date(startOfToday);
-    marketOpen.setHours(8, 30, 0, 0);
+    const dateKey =
+      chartSessionDateKey ||
+      tradingDateKey ||
+      format(startOfToday, 'yyyy-MM-dd');
+    const marketOpen = buildSessionOpenDate(dateKey, sessionOpen);
 
     const normalizedDbRows = (priceHistory ?? [])
       .map((row) => {
@@ -337,7 +339,9 @@ const InsightsChart = ({
       });
     }
 
-    const eodSeries = getEodRowsForSymbol(historicalData, symbolCandidates) ?? [];
+    const eodSeries = effectiveMeta.stock_ticker
+      ? historicalData[effectiveMeta.stock_ticker] ?? []
+      : [];
     const latestEodClose = [...eodSeries]
       .map((row) => {
         if (!row.date || row.close == null) return null;
@@ -362,7 +366,14 @@ const InsightsChart = ({
     }
 
     return undefined;
-  }, [effectiveMeta, historicalData, priceHistory, symbolCandidates]);
+  }, [
+    effectiveMeta,
+    priceHistory,
+    historicalData,
+    chartSessionDateKey,
+    tradingDateKey,
+    sessionOpen,
+  ]);
 
   const getTodayClosePoint = (
     realtimePoints: PriceChartPoint[]
@@ -371,20 +382,21 @@ const InsightsChart = ({
     const startOfToday = startOfDay(new Date());
     const todayKey = format(startOfToday, 'yyyy-MM-dd');
 
-    const eodSeries = getEodRowsForSymbol(historicalData, symbolCandidates) ?? [];
+    const eodSeries = effectiveMeta.stock_ticker
+      ? historicalData[effectiveMeta.stock_ticker] ?? []
+      : [];
 
-    const closeDateKey = latestRealtimeDateKey || todayKey;
-    const sessionEod = eodSeries.find(
-      (row) => row.date === closeDateKey && row.close != null
+    const todayEod = eodSeries.find(
+      (row) => row.date === todayKey && row.close != null
     );
 
-    if (!sessionEod) return undefined;
+    if (!todayEod) return undefined;
 
     const todayClose =
-      typeof sessionEod.close === 'number'
-        ? sessionEod.close
-        : typeof sessionEod.close === 'string'
-          ? parseFloat(sessionEod.close)
+      typeof todayEod.close === 'number'
+        ? todayEod.close
+        : typeof todayEod.close === 'string'
+          ? parseFloat(todayEod.close)
           : NaN;
 
     if (!Number.isFinite(todayClose)) return undefined;
@@ -393,12 +405,9 @@ const InsightsChart = ({
       .filter((point) => typeof point.stock === 'number')
       .sort((a, b) => a.time.getTime() - b.time.getTime())
       .pop()?.time;
-    const sessionStart = latestRealtimeDateKey
-      ? new Date(`${latestRealtimeDateKey}T00:00:00`)
-      : startOfToday;
     const closeTime = buildNextMinutePricePointTime(
       latestIntradayTime,
-      sessionStart
+      startOfToday
     );
 
     return buildTodayBaselinePoint('stock', todayClose, {
@@ -414,28 +423,22 @@ const InsightsChart = ({
       timeframe === 'today'
         ? realtimeBySymbol
           ? (() => {
-            if (!latestRealtimeDateKey) {
+            if (!chartSessionDateKey) {
               return [];
             }
 
             const filteredRawData: typeof realtimeBySymbol = {};
 
-            Object.entries(realtimeBySymbol).forEach(([symbolKey, records]) => {
+            Object.entries(realtimeBySymbol).forEach(([ticker, records]) => {
               if (Array.isArray(records)) {
-                filteredRawData[symbolKey] = records.filter((r) =>
-                  String(r.date || '').startsWith(latestRealtimeDateKey)
+                filteredRawData[ticker] = records.filter((r) =>
+                  String(r.date || '').startsWith(chartSessionDateKey)
                 );
               }
             });
 
-            const normalizedRawData = remapRealtimeForChartMeta(
-              filteredRawData,
-              effectiveMeta.stock_ticker,
-              symbolCandidates
-            );
-
             const realtimePoints = transformRealtimeToChart(
-              normalizedRawData,
+              filteredRawData,
               effectiveMeta,
               0
             );
@@ -443,6 +446,36 @@ const InsightsChart = ({
             const basePoints = todayBaselinePoint
               ? [todayBaselinePoint, ...realtimePoints]
               : realtimePoints;
+
+            const eodSeries = effectiveMeta.stock_ticker
+              ? historicalData[effectiveMeta.stock_ticker] ?? []
+              : [];
+            const todayEodClose = getTodayEodCloseForDateKey(
+              eodSeries,
+              chartSessionDateKey
+            );
+            const latestIntradayRecord = effectiveMeta.stock_ticker
+              ? getLatestRealtimeRecord(
+                realtimeBySymbol,
+                effectiveMeta.stock_ticker
+              )
+              : undefined;
+
+            if (
+              !pollIntraday &&
+              todayEodClose !== undefined &&
+              intradayCloseDiffersFromEod(
+                latestIntradayRecord?.close,
+                todayEodClose
+              )
+            ) {
+              return mergeTodayEodClosePoint(
+                basePoints,
+                todayEodClose,
+                chartSessionDateKey,
+                sessionClose
+              );
+            }
 
             const todayClosePoint = hasResolvedLiveIntraday
               ? undefined
@@ -480,11 +513,7 @@ const InsightsChart = ({
             if (!hasResolvedLiveIntraday) return points;
 
             const latestRecord = effectiveMeta.stock_ticker
-              ? getLatestRealtimeRecord(
-                  realtimeBySymbol,
-                  effectiveMeta.stock_ticker,
-                  symbolCandidates
-                )
+              ? getLatestRealtimeRecord(realtimeBySymbol, effectiveMeta.stock_ticker)
               : undefined;
 
             return latestRecord
@@ -553,8 +582,10 @@ const InsightsChart = ({
         ? resolvedDisplayPrice
         : Number(resolvedDisplayPrice);
     const shouldApplyResolvedTail =
-      (timeframe === 'today' && !hasResolvedLiveIntraday) ||
-      (timeframe !== 'today' && (hasResolvedLiveIntraday || hasTodayRealtimeRows));
+      hasResolvedLiveIntraday &&
+      Number.isFinite(resolvedPrice) &&
+      resolvedPrice > 0 &&
+      allPoints.length > 0;
 
     if (
       shouldApplyResolvedTail &&
@@ -572,16 +603,16 @@ const InsightsChart = ({
 
     // Filter "today" data to only show today's data (remove stale previous day data)
     if (timeframe === 'today') {
-      if (!latestRealtimeDateKey) return [];
-      const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
+      if (!chartSessionDateKey) return [];
+      const sessionStart = new Date(`${chartSessionDateKey}T00:00:00`);
       const sessionEnd = new Date(sessionStart);
       sessionEnd.setDate(sessionEnd.getDate() + 1);
-      const todayPoints = allPoints.filter(
-        (p) =>
-          p.time >= sessionStart &&
-          p.time < sessionEnd &&
-          (!latestStockRealtimeTime || p.time <= latestStockRealtimeTime)
-      );
+      const todayPoints = allPoints.filter((p) => {
+        if (p.time < sessionStart || p.time >= sessionEnd) return false;
+        if (p.isEodClose) return !pollIntraday;
+        if (!latestStockRealtimeTime) return true;
+        return p.time <= latestStockRealtimeTime;
+      });
       // Sort
       return todayPoints.sort((a, b) => a.time.getTime() - b.time.getTime());
     }
@@ -595,8 +626,7 @@ const InsightsChart = ({
     timeframe,
     effectiveMeta,
     realtimeBySymbol,
-    hasTodayRealtimeRows,
-    latestRealtimeDateKey,
+    chartSessionDateKey,
     latestStockRealtimeTime,
     historicalData,
     startDate,
@@ -607,9 +637,18 @@ const InsightsChart = ({
     priceHistory,
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
-    symbolCandidates,
+    pollIntraday,
+    sessionClose,
     todayBaselinePoint,
   ]);
+
+  useEffect(() => {
+    // If not declared, default to empty
+    // realtimeLoading replaces priceLoading from prev code
+    if (timeframe === 'today' && !realtimeLoading && chartPoints.length === 0) {
+      onTimeframeChange('1w');
+    }
+  }, [timeframe, realtimeLoading, chartPoints.length, onTimeframeChange]);
 
   /* ===================== AXES ===================== */
   const timeRange = useMemo(() => {
@@ -623,9 +662,8 @@ const InsightsChart = ({
     let min = Math.min(...times);
     const max = Math.max(...times);
 
-    if (timeframe === 'today' && latestRealtimeDateKey) {
-      const marketOpen = new Date(`${latestRealtimeDateKey}T00:00:00`);
-      marketOpen.setHours(8, 30, 0, 0);
+    if (timeframe === 'today' && chartSessionDateKey) {
+      const marketOpen = buildSessionOpenDate(chartSessionDateKey, sessionOpen);
       min = marketOpen.getTime();
     }
 
@@ -633,7 +671,7 @@ const InsightsChart = ({
       min,
       max,
     };
-  }, [chartPoints, timeframe, latestRealtimeDateKey]);
+  }, [chartPoints, timeframe, chartSessionDateKey, sessionOpen]);
 
   const stockPriceValues = chartPoints
     .map((point) => point.stock)
@@ -951,8 +989,8 @@ const InsightsChart = ({
             const dataPoint = chartPoints[index];
             const isAM = dataPoint?.isAfterMarket;
             let html = `<strong>${dateLabel}${isAM
-                ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
-                : ''
+              ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
+              : ''
               }</strong><br/>`;
             params.forEach((p) => {
               const val = p.value[1];
@@ -1011,8 +1049,8 @@ const InsightsChart = ({
             );
             const isAM = dataPoint?.isAfterMarket;
             let html = `<strong>${dateLabel}${isAM
-                ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
-                : ''
+              ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
+              : ''
               }</strong><br/>`;
             params.forEach((p) => {
               const val = p.value[1];
@@ -1108,10 +1146,9 @@ const InsightsChart = ({
         timeframe={timeframe}
         onTimeframeChange={onTimeframeChange}
         isTodayAvailable={
-          metaLoading ||
           realtimeLoading ||
-          Boolean(latestRealtimeDateKey) ||
-          Boolean(ticker)
+          Boolean(chartSessionDateKey) ||
+          Boolean(tradingDateKey)
         }
         rsiValue={latestRSI}
       />

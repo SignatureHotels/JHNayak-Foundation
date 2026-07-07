@@ -19,10 +19,9 @@ import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
 import {
   formatCurrency,
-  calculateIntradayChange,
   getPriceDisplayDecimals,
-  hasFreshIntradayPrice,
   resolveDayChangePctWithYfinanceFallback,
+  resolveFmpSessionPrice,
   resolvePriceWithYfinanceFallback,
 } from '../../../../utils';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
@@ -64,8 +63,15 @@ import {
 } from '../../../../api/portfolio/portfolio';
 import {
   shouldPollIntradayForPortfolioGrid,
+  shouldPollIntradayForStock,
+  isStockMarketOpen,
   INTRADAY_GRID_REFETCH_MS,
+  resolveFmpListingTicker,
 } from '../../utils/equityMarketSession';
+import {
+  buildStockSessionInput,
+  type StockSessionInput,
+} from '../../utils/exchangeSession.config';
 
 interface StocksGridProps {
   viewMode: 'market' | 'portfolio';
@@ -121,6 +127,11 @@ type GridLastPriceContext = {
   gridLiveLastPriceByTicker?: Record<string, number>;
 };
 
+const resolveGridSessionInput = (
+  sym: string,
+  sessionByTicker: Map<string, StockSessionInput>
+): StockSessionInput => sessionByTicker.get(sym) ?? { ticker: sym };
+
 /**
  * Same unit price as the **Last** column: intraday live when present, else `last_price_local_curr` / `last_price_usd`.
  */
@@ -128,7 +139,7 @@ const getGridRowLastUnitPrice = (
   row: PortfolioStocksDetails,
   context?: GridLastPriceContext | null
 ): number | null => {
-  const tickerKey = (row.ticker || row.canonical_ticker || '').trim();
+  const tickerKey = resolveFmpListingTicker(row);
   const live =
     tickerKey && context?.gridLiveLastPriceByTicker
       ? context.gridLiveLastPriceByTicker[tickerKey]
@@ -473,6 +484,10 @@ const StocksGrid = ({
   const [priceSubscriptionSymbols, setPriceSubscriptionSymbols] = useState<
     string[]
   >([]);
+  /** Infinite row model: session metadata from loaded/viewport rows (`stocksData` is empty). */
+  const [gridSessionByTicker, setGridSessionByTicker] = useState<
+    Record<string, StockSessionInput>
+  >({});
 
   /** Server / AG Grid block size for infinite scroll; roughly one visible page plus buffer. */
   const INFINITE_BLOCK_SIZE = 50;
@@ -672,11 +687,35 @@ const StocksGrid = ({
   const gridRef = useRef<AgGridReact<PortfolioStocksDetails>>(null);
   const viewportSymbolRefreshTimerRef = useRef<number | null>(null);
 
+  const mergeGridSessionFromRows = useCallback(
+    (rows: PortfolioStocksDetails[]) => {
+      if (rows.length === 0) return;
+      setGridSessionByTicker((prev) => {
+        const next = { ...prev };
+        let changed = false;
+        for (const row of rows) {
+          const key = resolveFmpListingTicker(row);
+          if (!key) continue;
+          const input = buildStockSessionInput(row);
+          const prevJson = JSON.stringify(prev[key]);
+          const nextJson = JSON.stringify(input);
+          if (prevJson !== nextJson) {
+            next[key] = input;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    },
+    []
+  );
+
   const updatePriceSymbolsFromRows = useCallback(
     (rows: PortfolioStocksDetails[]) => {
-      const tickers = rows
-        .slice(0, GRID_VIEWPORT_MAX_REALTIME_SYMBOLS)
-        .map((r) => (r.ticker || r.canonical_ticker || '').trim())
+      const viewportRows = rows.slice(0, GRID_VIEWPORT_MAX_REALTIME_SYMBOLS);
+      mergeGridSessionFromRows(viewportRows);
+      const tickers = viewportRows
+        .map((r) => resolveFmpListingTicker(r))
         .filter(Boolean);
       setPriceSubscriptionSymbols((prev) => {
         const nextKey = [...tickers].sort().join('|');
@@ -684,7 +723,7 @@ const StocksGrid = ({
         return nextKey === prevKey ? prev : tickers;
       });
     },
-    []
+    [mergeGridSessionFromRows]
   );
 
   const refreshPriceSubscriptionSymbols = useCallback(() => {
@@ -695,6 +734,7 @@ const StocksGrid = ({
     const api = gridRef.current?.api;
     if (!api) return;
     const tickers: string[] = [];
+    const viewportRows: PortfolioStocksDetails[] = [];
     const firstDisplayed = Math.max(0, api.getFirstDisplayedRowIndex?.() ?? 0);
     const lastDisplayedRaw = api.getLastDisplayedRowIndex?.() ?? firstDisplayed;
     const lastDisplayed = Math.max(firstDisplayed, lastDisplayedRaw);
@@ -706,15 +746,17 @@ const StocksGrid = ({
     for (let i = firstDisplayed; i <= endIndex; i++) {
       const node = api.getDisplayedRowAtIndex(i);
       const row = node?.data as PortfolioStocksDetails | undefined;
-      const t = (row?.ticker || row?.canonical_ticker || '').trim();
+      if (row) viewportRows.push(row);
+      const t = resolveFmpListingTicker(row ?? {});
       if (t) tickers.push(t);
     }
+    mergeGridSessionFromRows(viewportRows);
     setPriceSubscriptionSymbols((prev) => {
       const nextKey = [...tickers].sort().join('|');
       const prevKey = [...prev].sort().join('|');
       return nextKey === prevKey ? prev : tickers;
     });
-  }, [propData, stocksData, updatePriceSymbolsFromRows]);
+  }, [propData, stocksData, updatePriceSymbolsFromRows, mergeGridSessionFromRows]);
 
   const scheduleViewportSymbolRefresh = useCallback(() => {
     if (propData) return;
@@ -760,11 +802,6 @@ const StocksGrid = ({
     return () => window.clearInterval(id);
   }, []);
 
-  const pollIntraday = useMemo(() => {
-    void sessionClock;
-    return shouldPollIntradayForPortfolioGrid(selectedCountry, viewMode);
-  }, [selectedCountry, viewMode, sessionClock]);
-
   /** Client-side mode: keep subscription tickers aligned with rendered rows. */
   useEffect(() => {
     if (!propData) return;
@@ -776,7 +813,7 @@ const StocksGrid = ({
     if (propData) {
       const allowed = new Set(
         stocksData
-          .map((r) => (r.ticker || r.canonical_ticker || '').trim())
+          .map((r) => resolveFmpListingTicker(r))
           .filter(Boolean)
       );
       return priceSubscriptionSymbols.filter((t) => allowed.has(t));
@@ -784,9 +821,46 @@ const StocksGrid = ({
     return priceSubscriptionSymbols;
   }, [propData, stocksData, priceSubscriptionSymbols]);
 
+  const stockSessionByTicker = useMemo(() => {
+    const map = new Map<string, StockSessionInput>();
+    for (const row of stocksData) {
+      const key = resolveFmpListingTicker(row);
+      if (!key) continue;
+      map.set(key, buildStockSessionInput(row));
+    }
+    for (const [key, input] of Object.entries(gridSessionByTicker)) {
+      if (!map.has(key)) {
+        map.set(key, input);
+      }
+    }
+    return map;
+  }, [stocksData, gridSessionByTicker]);
+
+  const pollIntraday = useMemo(() => {
+    void sessionClock;
+    const country = (selectedCountry || '').trim().toLowerCase();
+    if (country && country !== 'global') {
+      return shouldPollIntradayForPortfolioGrid(selectedCountry, viewMode);
+    }
+    if (fmpSymbols.length === 0) {
+      return shouldPollIntradayForPortfolioGrid(selectedCountry, viewMode);
+    }
+    return fmpSymbols.some((sym) =>
+      shouldPollIntradayForStock(
+        resolveGridSessionInput(sym, stockSessionByTicker)
+      )
+    );
+  }, [
+    selectedCountry,
+    viewMode,
+    sessionClock,
+    fmpSymbols,
+    stockSessionByTicker,
+  ]);
+
   const { data: realtimeBySymbol = {} } = useRealtimePrices(
     fmpSymbols,
-    fmpSymbols.length > 0,
+    fmpSymbols.length > 0 && pollIntraday,
     {
       refetchInterval: pollIntraday ? INTRADAY_GRID_REFETCH_MS : false,
       refetchIntervalInBackground: false,
@@ -803,59 +877,47 @@ const StocksGrid = ({
     const out: Record<string, number> = {};
     if (fmpSymbols.length === 0) return out;
     for (const sym of fmpSymbols) {
-      const intraday = realtimeBySymbol[sym];
-      const { percentChange, status } = calculateIntradayChange(
-        intraday,
-        eodBySymbol[sym]
+      const isMarketOpen = isStockMarketOpen(
+        resolveGridSessionInput(sym, stockSessionByTicker)
       );
-      const hasLiveIntraday =
-        pollIntraday &&
-        status === 'ok' &&
-        hasFreshIntradayPrice(intraday, eodBySymbol[sym]);
-
-      if (hasLiveIntraday) {
-        out[sym] = percentChange;
+      const intraday = isMarketOpen ? realtimeBySymbol[sym] : undefined;
+      const fmpSession = resolveFmpSessionPrice(
+        intraday,
+        eodBySymbol[sym],
+        isMarketOpen
+      );
+      if (fmpSession.status === 'ok' && fmpSession.source !== 'none') {
+        out[sym] = fmpSession.percentChange;
       }
     }
     return out;
-  }, [fmpSymbols, realtimeBySymbol, eodBySymbol, pollIntraday]);
+  }, [fmpSymbols, realtimeBySymbol, eodBySymbol, stockSessionByTicker]);
 
   const gridLiveLastPriceByTicker = useMemo(() => {
     const out: Record<string, number> = {};
     if (fmpSymbols.length === 0) return out;
 
     for (const sym of fmpSymbols) {
-      const intraday = realtimeBySymbol[sym] as
-        | Array<{ date?: string; close?: number | string }>
-        | undefined;
-      if (!intraday || intraday.length === 0) continue;
-      if (!pollIntraday || !hasFreshIntradayPrice(intraday, eodBySymbol[sym])) {
-        continue;
-      }
-
-      let bestTime = -Infinity;
-      let bestClose: number | undefined;
-      for (const bar of intraday) {
-        const t = bar?.date
-          ? new Date(bar.date.replace(' ', 'T')).getTime()
-          : NaN;
-        const closeRaw = bar?.close;
-        const close =
-          typeof closeRaw === 'string' ? Number(closeRaw) : closeRaw;
-        if (!Number.isFinite(t) || !Number.isFinite(close)) continue;
-        if (t >= bestTime) {
-          bestTime = t;
-          bestClose = close;
-        }
-      }
-
-      if (bestClose !== undefined) {
-        out[sym] = bestClose;
+      const isMarketOpen = isStockMarketOpen(
+        resolveGridSessionInput(sym, stockSessionByTicker)
+      );
+      const intraday = isMarketOpen ? realtimeBySymbol[sym] : undefined;
+      const fmpSession = resolveFmpSessionPrice(
+        intraday,
+        eodBySymbol[sym],
+        isMarketOpen
+      );
+      if (
+        fmpSession.status === 'ok' &&
+        fmpSession.source !== 'none' &&
+        fmpSession.currentPrice !== undefined
+      ) {
+        out[sym] = fmpSession.currentPrice;
       }
     }
 
     return out;
-  }, [fmpSymbols, realtimeBySymbol, eodBySymbol, pollIntraday]);
+  }, [fmpSymbols, realtimeBySymbol, eodBySymbol, stockSessionByTicker]);
 
   const availableSectors = useMemo(() => {
     if (propData) return extractSectorsFromRows(baseStocksData);
@@ -873,7 +935,7 @@ const StocksGrid = ({
     } catch {
       /* grid not ready */
     }
-  }, [gridLiveDayPctByTicker]);
+  }, [gridLiveDayPctByTicker, gridLiveLastPriceByTicker]);
 
   const handleCompare = () => {
     setCompareModalOpen(true);
@@ -1133,6 +1195,7 @@ const StocksGrid = ({
   /** Full reload of infinite rows (new sort order from API). New datasource identity + AG Grid purge. */
   const refreshGridData = useCallback(() => {
     setPriceSubscriptionSymbols([]);
+    setGridSessionByTicker({});
     if (propData) {
       scrollGridToTop();
       return;

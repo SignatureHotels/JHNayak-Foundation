@@ -10,13 +10,7 @@ import { AssumptionsData, ProjectionScenario } from './utils/types';
 import { COMPONENT_LABELS } from './utils/constants';
 import { defaultProjectionTableRequest, defaultEarningsAssumptions as initialEarningsData, defaultCashFlowAssumptions as initialCashFlowData } from './utils/default-table-params';
 import { ProjectionTableRequest } from '@ef-workspace/shared-utility';
-import {
-  formatCurrency,
-  calculateIntradayChange,
-  resolveStockPriceDisplay,
-} from '../../utils';
-import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
-import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
+import { useResolvedStockPriceDisplay } from '../../api-hooks/insights/useResolvedStockPriceDisplay';
 import { themeColors } from '../../theme/palette';
 
 // Lazy load components
@@ -61,31 +55,8 @@ const ValuationPage = () => {
 
   const { data: tableResult, isLoading: isTableLoading } = useProjectionTable(tableParams);
 
-  // Live Price Calculation for the whole page (use providerTicker for APIs)
-  const { data: realtimeBySymbol } = useRealtimePrices(providerTicker ? [providerTicker] : [], !!providerTicker);
-  const { data: eodBySymbol } = useHistoricalPriceEod(providerTicker ? [providerTicker] : [], 5, !!providerTicker);
-
-  const livePriceResult = useMemo(() => {
-    if (!providerTicker) return { currentPrice: 0, percentChange: 0, status: 'error' };
-    const intradayData = realtimeBySymbol?.[providerTicker];
-    const eodData = eodBySymbol?.[providerTicker];
-    return calculateIntradayChange(intradayData, eodData);
-  }, [realtimeBySymbol, eodBySymbol, providerTicker]);
-
-  const { currentPrice, percentChange, status } = livePriceResult;
-  const isLiveOk = status === 'ok';
-
-  // Shared display price for components
   const { displayPrice, displayChangePct: displayPercent } =
-    resolveStockPriceDisplay({
-      price: stockData?.last_price_local_curr,
-      yfinanceClosingPrice: stockData?.yfinance_closing_price,
-      dayPriceChangePct: stockData?.day_price_change_pct,
-      yfinanceChangePct: stockData?.yfinance_close_price_change_pct,
-      livePrice: currentPrice,
-      liveChangePct: percentChange,
-      hasLiveIntraday: isLiveOk,
-    });
+    useResolvedStockPriceDisplay(stockId, ticker);
 
   // Update table params when stock changes
   useEffect(() => {

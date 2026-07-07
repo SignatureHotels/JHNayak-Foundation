@@ -229,10 +229,10 @@ export const getAutoSupportResistanceLevels = (
 
     return bestCluster
       ? {
-          type,
-          price: bestCluster.price,
-          touches: bestCluster.touches,
-        }
+        type,
+        price: bestCluster.price,
+        touches: bestCluster.touches,
+      }
       : null;
   };
 
@@ -262,19 +262,19 @@ export const getCandleTimestamp = (
   const timestamp =
     isIntradayPeriod && dateTimeMatch
       ? new Date(
-          Number(dateTimeMatch[1]),
-          Number(dateTimeMatch[2]) - 1,
-          Number(dateTimeMatch[3]),
-          Number(dateTimeMatch[4]),
-          Number(dateTimeMatch[5]),
-          Number(dateTimeMatch[6] ?? 0)
-        ).getTime()
+        Number(dateTimeMatch[1]),
+        Number(dateTimeMatch[2]) - 1,
+        Number(dateTimeMatch[3]),
+        Number(dateTimeMatch[4]),
+        Number(dateTimeMatch[5]),
+        Number(dateTimeMatch[6] ?? 0)
+      ).getTime()
       : dateOnlyMatch
         ? new Date(
-            Number(dateOnlyMatch[1]),
-            Number(dateOnlyMatch[2]) - 1,
-            Number(dateOnlyMatch[3])
-          ).getTime()
+          Number(dateOnlyMatch[1]),
+          Number(dateOnlyMatch[2]) - 1,
+          Number(dateOnlyMatch[3])
+        ).getTime()
         : new Date(normalizedDate.replace(' ', 'T')).getTime();
 
   return Number.isFinite(timestamp) ? timestamp : 0;

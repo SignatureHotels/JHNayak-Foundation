@@ -13,15 +13,16 @@ import { useApiClient } from '../../providers/ApiClientProvider';
 import { useHistoricalPriceEod } from '../../api-hooks/insights/useHistoricalPriceEod';
 import { useRealtimePrices } from '../../api-hooks/insights/useRealtimePrices';
 import {
-  calculateIntradayChange,
   getPercentDisplayDecimals,
   getPriceDisplayDecimals,
+  resolveFmpSessionPrice,
   resolveStockPriceDisplay,
 } from '../../utils';
 import {
-  shouldPollIntradayForInsights,
+  shouldPollIntradayForStock,
+  isStockMarketOpen,
   INTRADAY_GRID_REFETCH_MS,
-  INTRADAY_GRID_STALE_TIME_MS,
+  resolveFmpListingTicker,
 } from '../../app/portfolio/utils/equityMarketSession';
 
 const INITIAL_PRICE_BATCH_SIZE = 40;
@@ -139,10 +140,10 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     [priceBatchCount, uniqueStocks]
   );
 
-  /** Listing symbols for FMP (same as StocksGrid viewport) — not shown in the card title. */
+  /** Listing symbols for FMP (ingest `ticker` only — not `canonical_ticker`). */
   const priceTickers = useMemo(() => {
     return priceEligibleStocks
-      .map((s) => (s.ticker || s.canonical_ticker || '').trim())
+      .map((s) => resolveFmpListingTicker(s))
       .filter(Boolean);
   }, [priceEligibleStocks]);
 
@@ -156,8 +157,17 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
 
   const pollIntraday = useMemo(() => {
     void sessionClock;
-    return shouldPollIntradayForInsights('Global');
-  }, [sessionClock]);
+    if (priceTickers.length === 0) return false;
+    return priceEligibleStocks.some((stock) => {
+      const sym = resolveFmpListingTicker(stock);
+      if (!sym || !priceTickerSet.has(sym)) return false;
+      return shouldPollIntradayForStock({
+        ticker: sym,
+        countryNameDisplay: stock.country_name_display,
+        countryName: stock.country_name,
+      });
+    });
+  }, [sessionClock, priceEligibleStocks, priceTickers, priceTickerSet]);
 
   // Fetch EOD data for consistency
   const { data: eodDataMap = {} } = useHistoricalPriceEod(
@@ -166,14 +176,13 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     priceTickers.length > 0
   );
 
-  // Realtime: hydrate the first visible/search batch only, then use row DB/yfinance values for the rest.
+  // Realtime: hydrate visible batch only when at least one major session is open.
   const { data: realtimeDataMap = {} } = useRealtimePrices(
     priceTickers,
-    priceTickers.length > 0,
+    priceTickers.length > 0 && pollIntraday,
     {
       refetchInterval: pollIntraday ? INTRADAY_GRID_REFETCH_MS : false,
       refetchIntervalInBackground: false,
-      staleTime: pollIntraday ? INTRADAY_GRID_STALE_TIME_MS : 60_000,
     }
   );
 
@@ -217,15 +226,10 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
     }
   };
 
-  /** Day % + live price: use `ticker` (ingest listing) for realtime/EOD map keys, like the grid. */
+  /** Day % + live price: ingest listing `ticker` for FMP map keys (not canonical). */
   const getIntradayDisplay = (stock: OverlayStock) => {
-    const feedSymbol = (stock.ticker || stock.canonical_ticker || '').trim();
+    const feedSymbol = resolveFmpListingTicker(stock);
     const canUseHydratedPrices = priceTickerSet.has(feedSymbol);
-    const shouldUseLiveForStock =
-      canUseHydratedPrices &&
-      shouldPollIntradayForInsights(
-        stock.country_name_display || stock.country_name || 'Global'
-      );
     const getDisplay = ({
       livePrice,
       liveChangePct,
@@ -251,26 +255,32 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
       };
     };
 
-    if (!feedSymbol || !shouldUseLiveForStock) {
+    if (!feedSymbol || !canUseHydratedPrices) {
       return getDisplay();
     }
 
     const eodRecords = eodDataMap[feedSymbol];
-    const intradayRecords = realtimeDataMap[feedSymbol];
+    const isMarketOpen = isStockMarketOpen({
+      ticker: feedSymbol,
+      countryNameDisplay: stock.country_name_display,
+      countryName: stock.country_name,
+    });
+    const intradayRecords = isMarketOpen
+      ? realtimeDataMap[feedSymbol]
+      : undefined;
+    const fmpSession = resolveFmpSessionPrice(
+      intradayRecords,
+      eodRecords,
+      isMarketOpen
+    );
 
-    const {
-      percentChange: calculatedChangePct,
-      status: calcStatus,
-      currentPrice,
-    } = calculateIntradayChange(intradayRecords, eodRecords);
-
-    if (calcStatus !== 'ok') {
+    if (fmpSession.status !== 'ok' || fmpSession.source === 'none') {
       return getDisplay();
     }
 
     return getDisplay({
-      livePrice: currentPrice,
-      liveChangePct: calculatedChangePct,
+      livePrice: fmpSession.currentPrice,
+      liveChangePct: fmpSession.percentChange,
       hasLiveIntraday: true,
     });
   };
@@ -286,16 +296,16 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
         <Box sx={styles.recommendationsGrid}>
           {isLoading
             ? // Loading Skeletons
-              Array.from(new Array(3)).map((_, index) => (
-                <Skeleton
-                  key={index}
-                  variant="rectangular"
-                  height={100}
-                  sx={{ borderRadius: 2, bgcolor: 'grey.800' }}
-                />
-              ))
+            Array.from(new Array(3)).map((_, index) => (
+              <Skeleton
+                key={index}
+                variant="rectangular"
+                height={100}
+                sx={{ borderRadius: 2, bgcolor: 'grey.800' }}
+              />
+            ))
             : uniqueStocks.length > 0
-            ? uniqueStocks.map((stock) => {
+              ? uniqueStocks.map((stock) => {
                 const { changePct, priceValue } = getIntradayDisplay(stock);
                 const priceDecimals = getPriceDisplayDecimals(priceValue);
                 const percentDecimals = getPercentDisplayDecimals(priceValue);
@@ -317,20 +327,20 @@ const GlobalSearchOverlay: React.FC<GlobalSearchOverlayProps> = ({
                   />
                 );
               })
-            : (
-              <Box sx={styles.emptyState}>
-                <Typography sx={styles.emptyTitle}>
-                  {searchQuery.trim()
-                    ? 'No stocks found'
-                    : 'No recommendations available'}
-                </Typography>
-                <Typography sx={styles.emptyDescription}>
-                  {searchQuery.trim()
-                    ? 'No matching stocks found in your portfolios or the default portfolio.'
-                    : 'No stocks are available from your portfolios or the default portfolio for your assigned markets.'}
-                </Typography>
-              </Box>
-            )}
+              : (
+                <Box sx={styles.emptyState}>
+                  <Typography sx={styles.emptyTitle}>
+                    {searchQuery.trim()
+                      ? 'No stocks found'
+                      : 'No recommendations available'}
+                  </Typography>
+                  <Typography sx={styles.emptyDescription}>
+                    {searchQuery.trim()
+                      ? 'No matching stocks found in your portfolios or the default portfolio.'
+                      : 'No stocks are available from your portfolios or the default portfolio for your assigned markets.'}
+                  </Typography>
+                </Box>
+              )}
         </Box>
       </Box>
     </Box>

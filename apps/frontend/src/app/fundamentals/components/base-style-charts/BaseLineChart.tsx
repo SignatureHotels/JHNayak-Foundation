@@ -6,9 +6,13 @@ import { PriceChartData } from '../../utils/types';
 import {
   formatPercentageChange,
   formatCurrencyCompact,
+  formatAmount,
   getCurrencySymbol,
 } from '../../../../utils';
 import { useBaseChartStyles } from './BaseLineChart.styles';
+import {
+  getPriceAxisScale,
+} from '../../../insights/utils/price-formatting';
 
 export interface BaseChartProps {
   title: string;
@@ -16,6 +20,9 @@ export interface BaseChartProps {
   color?: string;
   currencyCode?: string;
   yAxisDecimals?: number; // Number of decimal places for Y-axis labels (default: 0)
+  headerPriceDecimals?: number;
+  headerPercentDecimals?: number;
+  usePriceAxisScale?: boolean;
   showHeaderValues?: boolean; // Show price and percentage change in header (default: false)
   chartType?: 'area' | 'line';
   forceAllXAxisTicks?: boolean;
@@ -29,6 +36,9 @@ const BaseChart = ({
   color = themeColors.green,
   currencyCode,
   yAxisDecimals = 0,
+  headerPriceDecimals,
+  headerPercentDecimals,
+  usePriceAxisScale = false,
   showHeaderValues = false,
   xAxisLabelRotation = 0,
   chartType = 'area',
@@ -38,6 +48,37 @@ const BaseChart = ({
   const theme = useTheme();
   const styles = useBaseChartStyles();
   const { currentPrice, priceChange, chartData } = data;
+
+  const formatHeaderPrice = () => {
+    if (headerPriceDecimals !== undefined) {
+      const amount = formatAmount(currentPrice, headerPriceDecimals);
+      return currencyCode ? `${currencyCode} ${amount}` : amount;
+    }
+
+    return formatCurrencyCompact(currentPrice, 1, true, true, currencyCode);
+  };
+
+  const formatHeaderPercent = () => {
+    const decimals = headerPercentDecimals ?? 1;
+    return formatPercentageChange(priceChange, decimals);
+  };
+
+  const headerPriceNode = (
+    <Box sx={styles.priceInfo}>
+      <Typography variant="h5" sx={styles.priceValue}>
+        {formatHeaderPrice()}
+      </Typography>
+      <Typography
+        variant="body2"
+        sx={
+          priceChange >= 0 ? styles.priceChange : styles.priceChangeNegative
+        }
+      >
+        {formatHeaderPercent()}
+        {priceChange >= 0 ? '↑' : '↓'}
+      </Typography>
+    </Box>
+  );
 
   // Parse fontSize from theme (ag-Charts expects number, not string)
   const chartFontSize = parseInt(
@@ -53,30 +94,7 @@ const BaseChart = ({
           <Typography variant="h5" sx={styles.title}>
             {title}
           </Typography>
-          {showHeaderValues && (
-            <Box sx={styles.priceInfo}>
-              <Typography variant="h5" sx={styles.priceValue}>
-                {formatCurrencyCompact(
-                  currentPrice,
-                  1,
-                  true,
-                  true,
-                  currencyCode
-                )}
-              </Typography>
-              <Typography
-                variant="body2"
-                sx={
-                  priceChange >= 0
-                    ? styles.priceChange
-                    : styles.priceChangeNegative
-                }
-              >
-                {formatPercentageChange(priceChange, 1)}
-                {priceChange >= 0 ? '↑' : '↓'}
-              </Typography>
-            </Box>
-          )}
+          {showHeaderValues && headerPriceNode}
         </Box>
         <Box sx={styles.chartContainer}>
           <Typography
@@ -99,6 +117,10 @@ const BaseChart = ({
   const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
   const maxPrice = prices.length > 0 ? Math.max(...prices) : 1000;
 
+  const priceAxisScale = usePriceAxisScale
+    ? getPriceAxisScale(minPrice, maxPrice)
+    : null;
+
   // Add 10% padding above and below the data range
   const range = maxPrice - minPrice;
   const padding =
@@ -107,12 +129,12 @@ const BaseChart = ({
       : Math.max(Math.abs(minPrice), Math.abs(maxPrice)) * 0.1;
 
   // Calculate Y-axis min and max, handling negative values properly
-  let yAxisMin = minPrice - padding;
-  let yAxisMax = maxPrice + padding;
+  let yAxisMin = priceAxisScale?.min ?? minPrice - padding;
+  let yAxisMax = priceAxisScale?.max ?? maxPrice + padding;
 
   // If all values are positive, ensure min is at least 0
   // Otherwise, allow negative values (for losses, negative metrics, etc.)
-  if (minPrice >= 0 && maxPrice >= 0) {
+  if (!usePriceAxisScale && minPrice >= 0 && maxPrice >= 0) {
     yAxisMin = Math.max(0, minPrice - padding);
   }
 
@@ -253,7 +275,7 @@ const BaseChart = ({
         },
         min: yAxisMin,
         max: yAxisMax,
-        nice: true, // Auto-adjust to nice round numbers
+        nice: !usePriceAxisScale,
         gridLine: {
           style: [
             {
@@ -282,24 +304,7 @@ const BaseChart = ({
         <Typography variant="h5" sx={styles.title}>
           {title}
         </Typography>
-        {showHeaderValues && (
-          <Box sx={styles.priceInfo}>
-            <Typography variant="h5" sx={styles.priceValue}>
-              {formatCurrencyCompact(currentPrice, 1, true, true, currencyCode)}
-            </Typography>
-            <Typography
-              variant="body2"
-              sx={
-                priceChange >= 0
-                  ? styles.priceChange
-                  : styles.priceChangeNegative
-              }
-            >
-              {formatPercentageChange(priceChange, 1)}
-              {priceChange >= 0 ? '↑' : '↓'}
-            </Typography>
-          </Box>
-        )}
+        {showHeaderValues && headerPriceNode}
       </Box>
       <Box sx={styles.chartContainer}>
         <AgCharts options={chartOptions} />

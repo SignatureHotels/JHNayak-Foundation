@@ -1,4 +1,5 @@
 import { RealTimePriceRecord } from '../../../api/insights/insights';
+import { PriceChartPoint } from './price-chart-transforms';
 
 export type AfterMarketDataRecord = {
   date: string;
@@ -143,6 +144,33 @@ export const getLatestRealtimeDateKey = (
     .filter(Boolean)
     .sort()
     .pop();
+};
+
+/** 1D chart session: today when 1-min bars exist; otherwise last session with bars. */
+export const resolveChartSessionDateKey = ({
+  realtimeBySymbol,
+  eodBySymbol,
+  symbol,
+  tradingDateKey,
+}: {
+  realtimeBySymbol?: Record<string, RealTimePriceRecord[]>;
+  eodBySymbol?: Record<string, unknown>;
+  symbol?: string;
+  tradingDateKey?: string;
+}): string | undefined => {
+  if (
+    tradingDateKey &&
+    symbol &&
+    hasRealtimeRowsForDate(realtimeBySymbol, symbol, tradingDateKey)
+  ) {
+    return tradingDateKey;
+  }
+  const latestRealtime = getLatestRealtimeDateKey(realtimeBySymbol, symbol);
+  if (latestRealtime) return latestRealtime;
+  return getLatestEodDateKey(
+    eodBySymbol,
+    uniqueSymbolCandidates([symbol])
+  );
 };
 
 const buildDateKey = (value: Date | string) => {
@@ -377,6 +405,86 @@ export const enforceLatestAfterMarketFinalPoint = <T extends { time: Date }>(
   }
 
   return updatedPoints;
+};
+
+export const getTodayEodCloseForDateKey = (
+  eodSeries:
+    | Array<{ date?: string; close?: number | string | null }>
+    | undefined,
+  dateKey: string
+): number | undefined => {
+  if (!eodSeries?.length || !dateKey) return undefined;
+
+  const row = eodSeries.find(
+    (entry) =>
+      entry.date === dateKey || String(entry.date ?? '').startsWith(dateKey)
+  );
+  if (!row || row.close == null) return undefined;
+
+  const close =
+    typeof row.close === 'number' ? row.close : parseFloat(String(row.close));
+  return Number.isFinite(close) ? close : undefined;
+};
+
+export const intradayCloseDiffersFromEod = (
+  lastIntradayClose: number | undefined,
+  eodClose: number | undefined,
+  epsilon = 0.000001
+): boolean => {
+  if (eodClose === undefined) return false;
+  if (lastIntradayClose === undefined) return true;
+  return Math.abs(lastIntradayClose - eodClose) > epsilon;
+};
+
+export const buildSessionCloseTime = (
+  dateKey: string,
+  closeHour: number,
+  closeMinute: number
+): Date => new Date(`${dateKey} ${pad(closeHour)}:${pad(closeMinute)}:00`);
+
+/**
+ * When FMP 1m bars lag behind same-day EOD (e.g. last 1m close 0.150 vs EOD 0.165),
+ * append the official EOD close at exchange session end so the 1-day chart matches the card.
+ */
+export const mergeTodayEodClosePoint = (
+  points: PriceChartPoint[],
+  eodClose: number,
+  dateKey: string,
+  sessionClose: [number, number] = [16, 0]
+): PriceChartPoint[] => {
+  const closeTime = buildSessionCloseTime(
+    dateKey,
+    sessionClose[0],
+    sessionClose[1]
+  );
+  const updated = [...points];
+  const lastIndex = updated.length - 1;
+  const last = updated[lastIndex];
+
+  if (!last) {
+    return [{ time: closeTime, stock: eodClose, isEodClose: true }];
+  }
+
+  const prevStock = typeof last.stock === 'number' ? last.stock : undefined;
+
+  if (closeTime.getTime() > last.time.getTime()) {
+    updated.push({
+      time: closeTime,
+      stock: eodClose,
+      stockChange: prevStock !== undefined ? eodClose - prevStock : undefined,
+      isEodClose: true,
+    });
+    return updated;
+  }
+
+  updated[lastIndex] = {
+    ...last,
+    time: closeTime,
+    stock: eodClose,
+    stockChange: prevStock !== undefined ? eodClose - prevStock : last.stockChange,
+    isEodClose: true,
+  };
+  return updated;
 };
 
 export const buildTodayBaselinePoint = <T extends { time: Date }>(

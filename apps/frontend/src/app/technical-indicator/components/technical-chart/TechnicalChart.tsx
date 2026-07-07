@@ -8,12 +8,7 @@ import 'highcharts/indicators/vwap';
 import 'highcharts/modules/exporting';
 import { setHighcharts } from '@highcharts/react/Stock';
 import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarketData';
-import {
-  calculateIntradayChange,
-  hasFreshIntradayPrice,
-  resolveStockPriceDisplay,
-} from '../../../../utils';
-import { getMarketSessionForInsights } from '../../../portfolio/utils/equityMarketSession';
+import { resolveStockPriceDisplay } from '../../../../utils';
 import { useTechnicalPriceFeed } from '../../hooks/useTechnicalPriceFeed';
 import {
   DEFAULT_ACTIVE_INDICATORS,
@@ -108,13 +103,16 @@ const TechnicalChart = ({
   const {
     stockId,
     stockData,
-    chartMeta,
     canFetchPrices,
-    pollIntraday,
+    hasLiveIntraday,
+    livePrice,
+    liveChangePct,
+    liveChangeValue,
     rawRealtimeRows,
     rawEodRows,
-    latestIntradayDateKey,
+    chartSessionDateKey,
     displaySymbol,
+    intradaySession,
     sessionVolume,
     latestEodVolume,
     realtimeFetching,
@@ -162,18 +160,6 @@ const TechnicalChart = ({
     }
   }, [eodCandles]);
 
-  const intradaySession = useMemo(
-    () =>
-      getMarketSessionForInsights(
-        stockData?.country_name_display || stockData?.country_name,
-        displaySymbol
-      ),
-    [
-      stockData?.country_name_display,
-      stockData?.country_name,
-      displaySymbol,
-    ]
-  );
   const eodSource = useMemo(
     () => (eodCandles.length > 0 ? eodCandles : lastEodCandles),
     [eodCandles, lastEodCandles]
@@ -191,10 +177,10 @@ const TechnicalChart = ({
       realtimeCandles.length > 0 ? realtimeCandles : lastIntradayCandles;
     let sessionCandles = intradaySource;
 
-    if (latestIntradayDateKey) {
+    if (chartSessionDateKey) {
       sessionCandles = filterCandlesToDateKey(
         intradaySource,
-        latestIntradayDateKey
+        chartSessionDateKey
       );
     }
 
@@ -220,7 +206,7 @@ const TechnicalChart = ({
     intradaySession,
     isIntradayPeriod,
     lastIntradayCandles,
-    latestIntradayDateKey,
+    chartSessionDateKey,
     realtimeCandles,
   ]);
   const candles = useMemo(
@@ -241,22 +227,6 @@ const TechnicalChart = ({
       .pop();
   }, [afterMarketData]);
 
-  // Use identical logic to StockValues: resolve price through live → after-market → fallback
-  const {
-    currentPrice: calculatedPrice,
-    priceChange: calculatedChangeValue,
-    percentChange: calculatedChangePct,
-    status: calcStatus,
-  } = useMemo(
-    () => calculateIntradayChange(rawRealtimeRows, rawEodRows),
-    [rawEodRows, rawRealtimeRows]
-  );
-
-  const hasLiveIntraday =
-    pollIntraday &&
-    calcStatus === 'ok' &&
-    hasFreshIntradayPrice(rawRealtimeRows, rawEodRows);
-
   const resolvedPriceDisplay = useMemo(
     () =>
       resolveStockPriceDisplay({
@@ -266,16 +236,16 @@ const TechnicalChart = ({
         yfinanceChangePct: stockData?.yfinance_close_price_change_pct,
         dayPriceChange: stockData?.day_price_change_local_curr,
         yfinancePriceChange: stockData?.yfinance_close_price_change,
-        livePrice: calculatedPrice,
-        liveChangePct: calculatedChangePct,
-        liveChangeValue: calculatedChangeValue,
+        livePrice,
+        liveChangePct,
+        liveChangeValue,
         afterMarketPrice: mostRecentAfterMarket?.off_market_price,
         hasLiveIntraday,
       }),
     [
-      calculatedChangePct,
-      calculatedChangeValue,
-      calculatedPrice,
+      liveChangePct,
+      liveChangeValue,
+      livePrice,
       hasLiveIntraday,
       mostRecentAfterMarket?.off_market_price,
       stockData,
@@ -581,9 +551,9 @@ const TechnicalChart = ({
       isLoading={
         isIntradayPeriod
           ? realtimeLoading ||
-            realtimeFetching ||
-            eodLoading ||
-            eodFetching
+          realtimeFetching ||
+          eodLoading ||
+          eodFetching
           : eodLoading || eodFetching
       }
       isModal={isModal}

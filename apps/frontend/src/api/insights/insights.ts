@@ -321,6 +321,24 @@ export type AfterMarketDataRecord = {
   off_market_volume: number;
 };
 
+export type ExchangeMarketHoursRow = {
+  exchange: string;
+  name: string;
+  openingHour: string;
+  closingHour: string;
+  timezone: string;
+  isMarketOpen: boolean;
+};
+
+export const getExchangeMarketHours = async (
+  apiClient: AxiosInstance
+): Promise<Record<string, ExchangeMarketHoursRow>> => {
+  const response = await apiClient.get<Record<string, ExchangeMarketHoursRow>>(
+    `/insights/exchange-market-hours`
+  );
+  return response.data;
+};
+
 export const getAfterMarketData = async (
   apiClient: AxiosInstance,
   stockId: number

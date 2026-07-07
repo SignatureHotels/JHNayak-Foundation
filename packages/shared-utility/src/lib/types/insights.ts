@@ -422,6 +422,9 @@ export const StocksDetailsSchema = {
     canonical_ticker: {
       type: ['string', 'null'],
     },
+    exchange: {
+      type: ['string', 'null'],
+    },
     sentiment_reasons: {
       type: ['object', 'string', 'null'],
     },
