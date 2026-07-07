@@ -20,13 +20,13 @@ import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistori
 import {
   buildNextMinutePricePointTime,
   buildTodayBaselinePoint,
-  getLatestRealtimeDateKey,
   getLatestRealtimeRecord,
   getTodayEodCloseForDateKey,
   hasRealtimeRowsForDate,
   intradayCloseDiffersFromEod,
   mergeLatestRealtimePoint,
   mergeTodayEodClosePoint,
+  resolveChartSessionDateKey,
 } from '../../utils/chart-price-helpers';
 import {
   INTRADAY_LIVE_REFETCH_MS,
@@ -145,6 +145,7 @@ const VolatilityOverviewChart = ({
     pollIntraday,
     sessionClose,
     sessionOpen,
+    tradingDateKey,
     intradayLoading,
   } = useResolvedStockPriceDisplay(stockId, ticker);
 
@@ -303,6 +304,22 @@ const VolatilityOverviewChart = ({
       });
   }, [filteredStocksVol, historyStartDate]);
 
+  const chartSessionDateKey = useMemo(
+    () =>
+      resolveChartSessionDateKey({
+        realtimeBySymbol,
+        eodBySymbol: historicalEod,
+        symbol: effectiveMeta?.stock_ticker,
+        tradingDateKey,
+      }),
+    [
+      realtimeBySymbol,
+      historicalEod,
+      effectiveMeta?.stock_ticker,
+      tradingDateKey,
+    ]
+  );
+
   // Build chart points combining price history and selected instrument vol period
   // Build chart points combining price history and selected instrument vol period
   const chartData = useMemo(() => {
@@ -325,11 +342,7 @@ const VolatilityOverviewChart = ({
 
     if (isToday) {
       if (!realtimeBySymbol || !effectiveMeta?.stock_ticker) return [];
-      const latestRealtimeDateKey = getLatestRealtimeDateKey(
-        realtimeBySymbol,
-        effectiveMeta.stock_ticker
-      );
-      if (!latestRealtimeDateKey) return [];
+      if (!chartSessionDateKey) return [];
 
       // Transform realtime
       const filteredRealtimeBySymbol = Object.fromEntries(
@@ -337,7 +350,7 @@ const VolatilityOverviewChart = ({
           symbol,
           Array.isArray(records)
             ? records.filter((record) =>
-              String(record.date || '').startsWith(latestRealtimeDateKey)
+              String(record.date || '').startsWith(chartSessionDateKey)
             )
             : records,
         ])
@@ -349,10 +362,10 @@ const VolatilityOverviewChart = ({
         0
       );
 
-      const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
-      const marketOpen = buildSessionOpenDate(latestRealtimeDateKey, sessionOpen);
+      const sessionStart = new Date(`${chartSessionDateKey}T00:00:00`);
+      const marketOpen = buildSessionOpenDate(chartSessionDateKey, sessionOpen);
       const filteredRealPoints = realPoints.filter(
-        (p) => format(p.time, 'yyyy-MM-dd') === latestRealtimeDateKey
+        (p) => format(p.time, 'yyyy-MM-dd') === chartSessionDateKey
       );
 
       const todayBaselinePoint = (() => {
@@ -390,7 +403,7 @@ const VolatilityOverviewChart = ({
         effectiveMeta.stock_ticker
           ? historicalEod[effectiveMeta.stock_ticker]
           : undefined,
-        latestRealtimeDateKey
+        chartSessionDateKey
       );
       const latestIntradayRecord = getLatestRealtimeRecord(
         realtimeBySymbol,
@@ -398,6 +411,7 @@ const VolatilityOverviewChart = ({
       );
 
       if (
+        !pollIntraday &&
         todayEodClose !== undefined &&
         intradayCloseDiffersFromEod(
           latestIntradayRecord?.close,
@@ -407,7 +421,7 @@ const VolatilityOverviewChart = ({
         pointsWithBaseline = mergeTodayEodClosePoint(
           pointsWithBaseline as PriceChartPoint[],
           todayEodClose,
-          latestRealtimeDateKey,
+          chartSessionDateKey,
           sessionClose
         ) as RealtimePricePoint[];
       } else if (!hasResolvedLiveIntraday && todayEodClose !== undefined) {
@@ -457,7 +471,7 @@ const VolatilityOverviewChart = ({
       const latestStockRealtimeTime = effectiveMeta.stock_ticker
         ? (realtimeBySymbol?.[effectiveMeta.stock_ticker] ?? [])
             .filter((record) =>
-              String(record.date || '').startsWith(latestRealtimeDateKey)
+              String(record.date || '').startsWith(chartSessionDateKey)
             )
             .map((record) =>
               new Date(String(record.date).replace(' ', 'T'))
@@ -468,13 +482,13 @@ const VolatilityOverviewChart = ({
         : undefined;
 
       const todayPoints = pointsWithEodClose
-        .filter(
-          (p) =>
-            typeof p.stock === 'number' &&
-            (!latestStockRealtimeTime ||
-              (p as PriceChartPoint).isEodClose ||
-              p.time <= latestStockRealtimeTime)
-        )
+        .filter((p) => {
+          if (typeof p.stock !== 'number') return false;
+          const chartPoint = p as PriceChartPoint;
+          if (chartPoint.isEodClose) return !pollIntraday;
+          if (!latestStockRealtimeTime) return true;
+          return p.time <= latestStockRealtimeTime;
+        })
         .map((p) => {
           // Return shape matching buildVolatilityChartPoints result
           const point: any = {
@@ -551,9 +565,12 @@ const VolatilityOverviewChart = ({
     activeVolKey,
     resolvedDisplayPrice,
     hasResolvedLiveIntraday,
+    pollIntraday,
     historicalEod,
     sessionClose,
     sessionOpen,
+    chartSessionDateKey,
+    tradingDateKey,
   ]);
 
   // Compute axis ranges
