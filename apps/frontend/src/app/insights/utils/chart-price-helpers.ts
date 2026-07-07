@@ -38,6 +38,45 @@ export const getLatestRealtimeDateKey = (
     .pop();
 };
 
+export const getLatestEodDateKey = (
+  eodBySymbol: Record<string, unknown> | undefined,
+  symbol: string | undefined
+): string | undefined => {
+  if (!symbol || !eodBySymbol) return undefined;
+  const rows = eodBySymbol[symbol];
+  if (!Array.isArray(rows) || rows.length === 0) return undefined;
+
+  return rows
+    .map((row: { date?: string }) => String(row.date || '').slice(0, 10))
+    .filter(Boolean)
+    .sort()
+    .pop();
+};
+
+/** 1D chart session: today when 1-min bars exist; otherwise last session with bars. */
+export const resolveChartSessionDateKey = ({
+  realtimeBySymbol,
+  eodBySymbol,
+  symbol,
+  tradingDateKey,
+}: {
+  realtimeBySymbol?: Record<string, RealTimePriceRecord[]>;
+  eodBySymbol?: Record<string, unknown>;
+  symbol?: string;
+  tradingDateKey?: string;
+}): string | undefined => {
+  if (
+    tradingDateKey &&
+    symbol &&
+    hasRealtimeRowsForDate(realtimeBySymbol, symbol, tradingDateKey)
+  ) {
+    return tradingDateKey;
+  }
+  const latestRealtime = getLatestRealtimeDateKey(realtimeBySymbol, symbol);
+  if (latestRealtime) return latestRealtime;
+  return getLatestEodDateKey(eodBySymbol, symbol);
+};
+
 const buildDateKey = (value: Date | string) => {
   const date = typeof value === 'string' ? new Date(value.replace(' ', 'T')) : value;
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(

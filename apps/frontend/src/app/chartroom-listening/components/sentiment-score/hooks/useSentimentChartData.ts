@@ -26,13 +26,13 @@ import {
     buildAfterMarketDataMap,
     buildNextMinutePricePointTime,
     buildTodayBaselinePoint,
-    getLatestRealtimeDateKey,
     getLatestRealtimeRecord,
     getTodayEodCloseForDateKey,
     hasRealtimeRowsForDate,
     intradayCloseDiffersFromEod,
     mergeLatestRealtimePoint,
     mergeTodayEodClosePoint,
+    resolveChartSessionDateKey,
 } from '../../../../insights/utils/chart-price-helpers';
 import {
     INTRADAY_LIVE_REFETCH_MS,
@@ -143,6 +143,7 @@ export const useSentimentChartData = ({
         pollIntraday,
         sessionClose,
         sessionOpen,
+        tradingDateKey,
         intradayLoading,
     } = useResolvedStockPriceDisplay(stockId, ticker);
 
@@ -163,21 +164,28 @@ export const useSentimentChartData = ({
         return now >= start && now <= new Date(end.getTime() + 86400000);
     }, [startDate, endDate]);
 
-    const latestRealtimeDateKey = useMemo(
-        () =>
-            getLatestRealtimeDateKey(
-                realtimeBySymbol,
-                effectiveMeta?.stock_ticker
-            ),
-        [realtimeBySymbol, effectiveMeta?.stock_ticker]
-    );
-
     const { data: eodBySymbol = {}, isLoading: isEodLoading } =
         useHistoricalPriceEod(
             mainSymbolList,
             eodFetchDays,
             Boolean(ticker) && mainSymbolList.length > 0
         );
+
+    const chartSessionDateKey = useMemo(
+        () =>
+            resolveChartSessionDateKey({
+                realtimeBySymbol,
+                eodBySymbol,
+                symbol: effectiveMeta?.stock_ticker,
+                tradingDateKey,
+            }),
+        [
+            realtimeBySymbol,
+            eodBySymbol,
+            effectiveMeta?.stock_ticker,
+            tradingDateKey,
+        ]
+    );
 
     // Prepare filters for global API calls (fallback)
     const sentimentFilters = useMemo(
@@ -346,13 +354,13 @@ export const useSentimentChartData = ({
         let allPoints: PriceChartPoint[] = [];
 
         if (isToday) {
-            if (!latestRealtimeDateKey) return [];
+            if (!chartSessionDateKey) return [];
 
             const filteredRawData: Record<string, RealTimePriceRecord[]> = {};
             Object.entries(realtimeBySymbol || {}).forEach(([sym, records]) => {
                 if (Array.isArray(records)) {
                     filteredRawData[sym] = records.filter((record) =>
-                        String(record.date || '').startsWith(latestRealtimeDateKey)
+                        String(record.date || '').startsWith(chartSessionDateKey)
                     );
                 }
             });
@@ -363,8 +371,8 @@ export const useSentimentChartData = ({
                 0
             );
 
-            const sessionStart = new Date(`${latestRealtimeDateKey}T00:00:00`);
-            const marketOpen = buildSessionOpenDate(latestRealtimeDateKey, sessionOpen);
+            const sessionStart = new Date(`${chartSessionDateKey}T00:00:00`);
+            const marketOpen = buildSessionOpenDate(chartSessionDateKey, sessionOpen);
 
             let todayBaselinePoint: PriceChartPoint | undefined;
 
@@ -436,13 +444,14 @@ export const useSentimentChartData = ({
 
             const todayEodClose = getTodayEodCloseForDateKey(
                 stockTicker ? eodBySymbol[stockTicker] : undefined,
-                latestRealtimeDateKey
+                chartSessionDateKey
             );
             const latestIntradayRecord = stockTicker
                 ? getLatestRealtimeRecord(realtimeBySymbol, stockTicker)
                 : undefined;
 
             if (
+                !pollIntraday &&
                 todayEodClose !== undefined &&
                 intradayCloseDiffersFromEod(
                     latestIntradayRecord?.close,
@@ -452,7 +461,7 @@ export const useSentimentChartData = ({
                 basePoints = mergeTodayEodClosePoint(
                     basePoints,
                     todayEodClose,
-                    latestRealtimeDateKey,
+                    chartSessionDateKey,
                     sessionClose
                 );
             } else if (!hasResolvedLiveIntraday && todayEodClose !== undefined) {
@@ -481,7 +490,7 @@ export const useSentimentChartData = ({
             const latestStockRealtimeTime = stockTicker
                 ? (realtimeBySymbol?.[stockTicker] ?? [])
                     .filter((record) =>
-                        String(record.date || '').startsWith(latestRealtimeDateKey)
+                        String(record.date || '').startsWith(chartSessionDateKey)
                     )
                     .map((record) =>
                         new Date(String(record.date).replace(' ', 'T'))
@@ -495,14 +504,12 @@ export const useSentimentChartData = ({
             sessionEnd.setDate(sessionEnd.getDate() + 1);
 
             allPoints = basePoints
-                .filter(
-                    (p) =>
-                        p.time >= sessionStart &&
-                        p.time < sessionEnd &&
-                        (p.isEodClose ||
-                            !latestStockRealtimeTime ||
-                            p.time <= latestStockRealtimeTime)
-                )
+                .filter((p) => {
+                    if (p.time < sessionStart || p.time >= sessionEnd) return false;
+                    if (p.isEodClose) return !pollIntraday;
+                    if (!latestStockRealtimeTime) return true;
+                    return p.time <= latestStockRealtimeTime;
+                })
                 .sort((a, b) => a.time.getTime() - b.time.getTime());
         } else {
             const basePoints = transformHistoricalEodToChart(
@@ -560,9 +567,10 @@ export const useSentimentChartData = ({
         startDate,
         resolvedDisplayPrice,
         hasResolvedLiveIntraday,
-        latestRealtimeDateKey,
+        chartSessionDateKey,
         sessionClose,
         sessionOpen,
+        pollIntraday,
     ]);
 
     // Track After-Market flags in a more persistent way during chartData construction
@@ -585,11 +593,11 @@ export const useSentimentChartData = ({
             return [];
         }
 
-        const startDateObj = isToday && latestRealtimeDateKey
-            ? new Date(`${latestRealtimeDateKey}T00:00:00`)
+        const startDateObj = isToday && chartSessionDateKey
+            ? new Date(`${chartSessionDateKey}T00:00:00`)
             : new Date(startDate);
-        const endDateObj = isToday && latestRealtimeDateKey
-            ? new Date(`${latestRealtimeDateKey}T23:59:59.999`)
+        const endDateObj = isToday && chartSessionDateKey
+            ? new Date(`${chartSessionDateKey}T23:59:59.999`)
             : new Date(endDate);
 
         let sourceData: any[] = [];
@@ -936,7 +944,7 @@ export const useSentimentChartData = ({
         isEodLoading,
         isRealtimeLoading,
         isToday,
-        latestRealtimeDateKey,
+        chartSessionDateKey,
         timeFilter,
         activeFilters,
         hasActiveFilters,
@@ -1094,13 +1102,13 @@ export const useSentimentChartData = ({
     const echartsEventData = useMemo(() => {
         if (!events || events.length === 0 || !startDate) return [];
 
-        const startTs = isToday && latestRealtimeDateKey
-            ? new Date(`${latestRealtimeDateKey}T00:00:00`).getTime()
+        const startTs = isToday && chartSessionDateKey
+            ? new Date(`${chartSessionDateKey}T00:00:00`).getTime()
             : isToday
                 ? startOfDay(new Date()).getTime()
                 : new Date(startDate).getTime();
-        const endTs = isToday && latestRealtimeDateKey
-            ? new Date(`${latestRealtimeDateKey}T23:59:59.999`).getTime()
+        const endTs = isToday && chartSessionDateKey
+            ? new Date(`${chartSessionDateKey}T23:59:59.999`).getTime()
             : new Date(endDate).getTime();
 
         // 1. Filter and sort raw events
@@ -1190,7 +1198,7 @@ export const useSentimentChartData = ({
             };
         }).filter((item): item is NonNullable<typeof item> => item !== null);
 
-    }, [events, startDate, endDate, transformedData, isToday, latestRealtimeDateKey]); // transformedData dependency ensures we have price points
+    }, [events, startDate, endDate, transformedData, isToday, chartSessionDateKey]); // transformedData dependency ensures we have price points
 
     const isLoading =
         isFilteredLoading ||
