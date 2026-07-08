@@ -292,9 +292,22 @@ export const useCompositeSignalIntelligenceStyles = (
       lineHeight: 1.45,
       padding: theme.spacing(1.1, 1.35),
       maxWidth: theme.spacing(36),
+      maxHeight: theme.spacing(32),
+      overflowY: 'auto' as const,
+      overflowX: 'hidden' as const,
       whiteSpace: 'normal' as const,
       wordBreak: 'break-word' as const,
       boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+      '&::-webkit-scrollbar': {
+        width: '4px',
+      },
+      '&::-webkit-scrollbar-track': {
+        backgroundColor: 'transparent',
+      },
+      '&::-webkit-scrollbar-thumb': {
+        borderRadius: theme.spacing(0.5),
+        backgroundColor: 'rgba(255, 255, 255, 0.28)',
+      },
     },
     interpretationTooltipArrow: {
       color: '#000000',
