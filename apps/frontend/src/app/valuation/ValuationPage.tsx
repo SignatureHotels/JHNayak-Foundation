@@ -12,6 +12,7 @@ import { defaultProjectionTableRequest, defaultEarningsAssumptions as initialEar
 import { ProjectionTableRequest } from '@ef-workspace/shared-utility';
 import { useResolvedStockPriceDisplay } from '../../api-hooks/insights/useResolvedStockPriceDisplay';
 import { themeColors } from '../../theme/palette';
+import { formatCurrency } from '../../utils/formater/formatCurrency';
 
 // Lazy load components
 const MicroportSection = lazy(
