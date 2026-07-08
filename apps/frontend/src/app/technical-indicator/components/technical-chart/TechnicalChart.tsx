@@ -387,26 +387,13 @@ const TechnicalChart = ({
     setActiveIndicators((currentIndicators) => {
       const nextIndicators = new Set(currentIndicators);
 
-      if (indicator === 'Volume') {
-        if (nextIndicators.has('Volume')) {
-          nextIndicators.delete('Volume');
-        } else {
-          nextIndicators.add('Volume');
-        }
-
-        return nextIndicators;
+      if (nextIndicators.has(indicator)) {
+        nextIndicators.delete(indicator);
+      } else {
+        nextIndicators.add(indicator);
       }
 
-      const keepVolume = nextIndicators.has('Volume');
-      const nextSelectedIndicators = new Set<IndicatorName>();
-
-      if (keepVolume) {
-        nextSelectedIndicators.add('Volume');
-      }
-
-      nextSelectedIndicators.add(indicator);
-
-      return nextSelectedIndicators;
+      return nextIndicators;
     });
   }, []);
 
