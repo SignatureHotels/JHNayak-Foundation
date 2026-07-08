@@ -49,18 +49,19 @@ export type PendingTextAnnotation = {
 
 export type DrawingSelection =
   | {
-      type: 'line';
-      index: number;
-      position: DrawingClickPosition;
-    }
+    type: 'line';
+    index: number;
+    position: DrawingClickPosition;
+  }
   | {
-      type: 'text';
-      id: string;
-      position: DrawingClickPosition;
-    };
+    type: 'text';
+    id: string;
+    position: DrawingClickPosition;
+  };
 
 export type AutoPriceLevel = {
   type: 'support' | 'resistance';
   price: number;
   touches: number;
+  source?: 'computed' | 'ai';
 };

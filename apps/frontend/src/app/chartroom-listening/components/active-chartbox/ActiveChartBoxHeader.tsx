@@ -42,14 +42,15 @@ const ActiveChartBoxHeader = ({
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
 
+  // 'Reshares' intentionally omitted: neither the news-chat nor the
+  // filtered-sentiment endpoint returns a share/repost count today, so the
+  // filter can never match. Re-add once the backend exposes count_shares.
   const options = [
     'Date',
     'Sentiment Negative',
     'Sentiment Positive',
     'Likes',
     'Dislikes',
-    'Reshares',
-
   ];
 
   const handleOpen = (event: MouseEvent<HTMLButtonElement>) => {

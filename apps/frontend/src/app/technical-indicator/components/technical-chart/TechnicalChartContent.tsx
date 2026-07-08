@@ -37,6 +37,7 @@ type TechnicalChartContentProps = {
   activeIndicators: Set<IndicatorName>;
   activeInteractionMode: ChartInteractionMode | null;
   chartDisplayMode: ChartDisplayMode;
+  chartSeriesKey: string;
   chartThemeMode: ChartThemeMode;
   chartTitle: string;
   highchartsOptions: ChartOptions;
@@ -77,6 +78,7 @@ const TechnicalChartContent = ({
   activeIndicators,
   activeInteractionMode,
   chartDisplayMode,
+  chartSeriesKey,
   chartThemeMode,
   chartTitle,
   highchartsOptions,
@@ -478,6 +480,7 @@ const TechnicalChartContent = ({
       <Box sx={styles.chartWrap}>
         {showChart && (
           <StockChart
+            key={chartSeriesKey}
             ref={chartRef}
             options={highchartsOptions}
             containerProps={{

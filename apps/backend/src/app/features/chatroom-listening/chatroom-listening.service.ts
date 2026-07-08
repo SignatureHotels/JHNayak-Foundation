@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
+import Redis from 'ioredis';
+import { REDIS_CLIENT } from '../../common/redis/redis.constants';
 import {
   StocksChatroomFilters,
   StocksSentimentAnalysis,
@@ -25,7 +27,8 @@ export class ChatroomListeningService {
 
   constructor(
     private readonly queryEngine: QueryEngine,
-    private readonly httpService: HttpService
+    private readonly httpService: HttpService,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis
   ) { }
 
   async getStocksChatroomFilters(): Promise<StocksChatroomFilters[]> {
@@ -290,51 +293,89 @@ export class ChatroomListeningService {
   async getChatroomStocksNewsChat(
     stockId: number,
     limit = 250,
-    offset = 0
+    offset = 0,
+    startDate?: string,
+    endDate?: string
   ): Promise<PaginatedResponse<ChatroomStocksNewsChat>> {
     if (!stockId) {
       throw new BadRequestException('Stock ID is required');
     }
 
-    const [rows, countResult] = await Promise.all([
-      this.queryEngine.executeSql<ChatroomStocksNewsChat>`
-        SELECT 
-          message_id, 
-          stock_id, 
-          username, 
-          message_text, 
-          message_time, 
-          source, 
-          likes_count, 
-          dislikes_count 
-        FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_CHAT
-      )} 
-        WHERE stock_id = ${stockId} 
-        ORDER BY message_time DESC
-        LIMIT ${limit} OFFSET ${offset}
-      `,
-      this.queryEngine.executeSql<{ count: string }>`
-        SELECT COUNT(*) as count FROM ${sql.raw(
-        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_CHATROOM_STOCKS_NEWS_CHAT
-      )} 
-        WHERE stock_id = ${stockId}
-      `,
-    ]);
+    // Comments are sourced exclusively from the external chatroom API
+    // (filtered-sentiment) — the only endpoint that exposes the message list.
+    // Default to a 60-day window when no explicit range is supplied.
+    const end = endDate ? new Date(endDate) : new Date();
+    const start = startDate
+      ? new Date(startDate)
+      : new Date(new Date(end).setDate(end.getDate() - 60));
+    const dates = this.buildDateArray(start, end);
 
-    const total = parseInt(countResult.rows[0]?.count || '0', 10);
+    const filtered = await this.getFilteredSentiment(
+      stockId,
+      dates,
+      undefined, // no filters => full feed
+      true, // include_messages
+      false // include_keyword_samples not needed for the comment list
+    );
+
+    const allMessages: ChatroomStocksNewsChat[] = [];
+    const dateResults: any[] = filtered?.date_results ?? [];
+    for (const result of dateResults) {
+      const messages: any[] = result?.messages ?? [];
+      for (const msg of messages) {
+        allMessages.push({
+          message_id: msg.message_id,
+          stock_id: stockId,
+          username: msg.message_author ?? null,
+          message_text:
+            typeof msg.message_text === 'string'
+              ? msg.message_text
+              : JSON.stringify(msg.message_text ?? ''),
+          message_time: msg.analyzed_at,
+          source: msg.source_name ?? null,
+          likes_count: msg.count_likes ?? 0,
+          dislikes_count: msg.count_dislikes ?? 0,
+        } as ChatroomStocksNewsChat);
+      }
+    }
+
+    // Newest first
+    allMessages.sort(
+      (a, b) =>
+        new Date(b.message_time ?? 0).getTime() -
+        new Date(a.message_time ?? 0).getTime()
+    );
+
+    const total = allMessages.length;
     const numLimit = Number(limit);
     const numOffset = Number(offset);
+    const paged = allMessages.slice(numOffset, numOffset + numLimit);
     const page = Math.floor(numOffset / numLimit) + 1;
     const hasNextPage = numOffset + numLimit < total;
 
     return {
-      data: rows.rows,
+      data: paged,
       total,
       page,
       limit: numLimit,
       hasNextPage,
     };
+  }
+
+  /** Build an inclusive array of yyyy-MM-dd date strings between two dates. */
+  private buildDateArray(start: Date, end: Date): string[] {
+    const dates: string[] = [];
+    const cursor = new Date(
+      Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate())
+    );
+    const last = new Date(
+      Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate())
+    );
+    while (cursor <= last) {
+      dates.push(cursor.toISOString().slice(0, 10));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return dates;
   }
 
   async getChatroomStocksChatSentiments(
@@ -400,39 +441,152 @@ export class ChatroomListeningService {
     }
 
     const url = `${baseUrl}/sentiment/filtered-sentiment`;
-    this.logger.debug(
-      `ExternalAPI request: filtered-sentiment (stockId=${stockId}, datesCount=${dates.length})`
-    );
 
-    const startTime = Date.now();
-    try {
-      const response = await this.httpService.axiosRef.post(
-        url,
-        {
-          stock_id: String(stockId),
-          dates: dates,
-          filters: filters,
-          include_messages: includeMessages,
-          include_keyword_samples: includeKeywordSamples,
-        },
-        { timeout: 300000 } // 5 minutes timeout
+    // Per-day Redis cache. Historical days are immutable, so once computed they
+    // are served instantly to every subsequent viewer/reload; only "today"
+    // (and yesterday) is recomputed. We only cache the UNFILTERED variant (what
+    // the UI now uses) to keep the key space small; any filtered/legacy call
+    // bypasses the cache and hits the external API directly.
+    const hasFilters =
+      filters &&
+      typeof filters === 'object' &&
+      Object.values(filters).some((v) =>
+        Array.isArray(v) ? v.length > 0 : Boolean(v)
       );
+    const cacheable =
+      !hasFilters && Array.isArray(dates) && dates.length > 0;
 
-      const duration = Date.now() - startTime;
-      this.logger.debug(
-        `ExternalAPI success: filtered-sentiment (durationMs=${duration})`
-      );
+    const m = includeMessages ? 1 : 0;
+    const k = includeKeywordSamples ? 1 : 0;
+    const keyFor = (d: string) => `fs:${stockId}:${d}:m${m}:k${k}`;
 
-      return response.data;
+    const dayResults = new Map<string, any>();
+    let missing: string[] = Array.isArray(dates) ? [...dates] : [];
 
-    } catch (error: any) {
-      const duration = Date.now() - startTime;
-      this.logger.error(
-        `ExternalAPI error: filtered-sentiment (status=${error?.response?.status ?? 'n/a'}, durationMs=${duration})`,
-        error?.stack
-      );
-      throw error;
+    if (cacheable) {
+      try {
+        const cached = await this.redis.mget(...dates.map(keyFor));
+        missing = [];
+        dates.forEach((d, i) => {
+          const raw = cached[i];
+          if (raw) {
+            try {
+              dayResults.set(d, JSON.parse(raw));
+            } catch {
+              missing.push(d);
+            }
+          } else {
+            missing.push(d);
+          }
+        });
+      } catch {
+        // Redis unavailable -> treat everything as missing (graceful fallback).
+        missing = [...dates];
+      }
     }
+
+    if (missing.length > 0) {
+      const startTime = Date.now();
+      this.logger.debug(
+        `ExternalAPI request: filtered-sentiment (stockId=${stockId}, requested=${dates.length}, fetch=${missing.length}, cacheHit=${dates.length - missing.length})`
+      );
+      try {
+        const response = await this.httpService.axiosRef.post(
+          url,
+          {
+            stock_id: String(stockId),
+            dates: missing,
+            filters: filters,
+            include_messages: includeMessages,
+            include_keyword_samples: includeKeywordSamples,
+          },
+          { timeout: 300000 } // 5 minutes timeout
+        );
+
+        this.logger.debug(
+          `ExternalAPI success: filtered-sentiment (durationMs=${Date.now() - startTime})`
+        );
+
+        // Non-cacheable (filtered/legacy) requests are returned untouched.
+        if (!cacheable) {
+          return response.data;
+        }
+
+        const fresh: any[] = Array.isArray(response.data?.date_results)
+          ? response.data.date_results
+          : [];
+        const freshByDate = new Map<string, any>(
+          fresh.map((r: any) => [r.date, r])
+        );
+
+        const yesterdayStr = new Date(Date.now() - 86400000)
+          .toISOString()
+          .slice(0, 10);
+
+        const pipe = this.redis.pipeline();
+        missing.forEach((d) => {
+          // Fill gaps for empty days so we don't re-query them next time.
+          const dayResult = freshByDate.get(d) ?? {
+            date: d,
+            total_messages: 0,
+            avg_sentiment_score: null,
+            sentiment_label: 'neutral',
+            strong_positive_count: 0,
+            positive_count: 0,
+            neutral_count: 0,
+            negative_count: 0,
+            strong_negative_count: 0,
+            total_likes: 0,
+            total_dislikes: 0,
+            messages: [],
+          };
+          dayResults.set(d, dayResult);
+          // Recent days may still receive new messages -> short TTL; older days
+          // are immutable -> long TTL.
+          const ttl = d >= yesterdayStr ? 300 : 86400;
+          pipe.set(keyFor(d), JSON.stringify(dayResult), 'EX', ttl);
+        });
+        pipe.exec().catch(() => undefined);
+      } catch (error: any) {
+        this.logger.error(
+          `ExternalAPI error: filtered-sentiment (status=${error?.response?.status ?? 'n/a'}, durationMs=${Date.now() - startTime})`,
+          error?.stack
+        );
+        throw error;
+      }
+    }
+
+    // Compose the response in the requested date order from cached + fresh days.
+    const mergedDateResults = dates
+      .map((d) => dayResults.get(d))
+      .filter(Boolean);
+    const totalMessages = mergedDateResults.reduce(
+      (sum, r) => sum + (r.total_messages || 0),
+      0
+    );
+    const overallAvg =
+      totalMessages > 0
+        ? mergedDateResults.reduce(
+            (sum, r) => sum + (r.avg_sentiment_score || 0) * (r.total_messages || 0),
+            0
+          ) / totalMessages
+        : 0;
+
+    return {
+      success: true,
+      stock_id: String(stockId),
+      ticker: '',
+      company_name: '',
+      filters_applied: filters || {},
+      date_results: mergedDateResults,
+      total_dates: mergedDateResults.length,
+      total_messages: totalMessages,
+      overall_avg_sentiment: overallAvg,
+      overall_sentiment_label: '',
+      overall_weighted_sentiment: 0,
+      overall_weighted_label: '',
+      wordcloud: [],
+    };
   }
 
   async getStockMetadata(stockId: number): Promise<any> {

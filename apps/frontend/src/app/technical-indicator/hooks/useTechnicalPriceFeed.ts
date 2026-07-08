@@ -5,7 +5,6 @@ import { useStockChartMetadata } from '../../../api-hooks/insights/useStockChart
 import { useStockFromTicker } from '../../../hooks/useStockFromTicker';
 import { resolveFmpSessionPrice } from '../../../utils';
 import { normalizeTickerForInsights } from '../../../utils/normalizeTickerForInsights';
-import { StocksDetails } from '@ef-workspace/shared-utility';
 import {
   getEodRowsForSymbol,
   getLatestEodDateKey,
@@ -15,16 +14,15 @@ import {
   uniqueSymbolCandidates,
 } from '../../insights/utils/chart-price-helpers';
 import { buildStockSessionInput } from '../../portfolio/utils/exchangeSession.config';
-import type { StockSessionInput } from '../../portfolio/utils/exchangeSession.config';
 import {
   INTRADAY_LIVE_REFETCH_MS,
+  INTRADAY_LIVE_STALE_TIME_MS,
   getMarketSessionForInsights,
   getTradingDateKey,
   isStockMarketOpen,
   resolveActiveExchangeSession,
   shouldPollIntradayForInsights,
 } from '../../portfolio/utils/equityMarketSession';
-import type { SessionDef } from '../../portfolio/utils/equityMarketSession';
 import {
   computeSessionVolume,
   getLatestEodVolume,
@@ -48,6 +46,8 @@ export const useTechnicalPriceFeed = ({
     [effectiveTicker]
   );
   const canFetch = Boolean(effectiveTicker);
+  const listingTicker = stockData?.ticker?.trim() || '';
+  const canonicalTicker = stockData?.canonical_ticker?.trim() || '';
 
   const {
     data: chartMeta,
@@ -63,41 +63,26 @@ export const useTechnicalPriceFeed = ({
     () =>
       uniqueSymbolCandidates([
         chartMeta?.stock_ticker,
+        listingTicker,
         stockData?.ticker,
         fallbackStockTicker,
         effectiveTicker,
         ticker,
+        canonicalTicker,
       ]),
     [
       chartMeta?.stock_ticker,
+      listingTicker,
       stockData?.ticker,
       fallbackStockTicker,
       effectiveTicker,
       ticker,
+      canonicalTicker,
     ]
   );
 
   const symbolCandidates = mainSymbolList;
   const canFetchPrices = canFetch && mainSymbolList.length > 0;
-
-  const sessionInput = useMemo<StockSessionInput>(() => {
-    if (stockData) {
-      return buildStockSessionInput({
-        ticker: stockData.ticker,
-        exchange:
-          'exchange' in stockData
-            ? (stockData as StocksDetails).exchange
-            : undefined,
-        country_name_display: stockData.country_name_display,
-        country_name: stockData.country_name,
-      });
-    }
-    return {
-      ticker: effectiveTicker || ticker || '',
-      countryNameDisplay: undefined,
-      countryName: undefined,
-    };
-  }, [stockData, effectiveTicker, ticker]);
 
   const [sessionClock, setSessionClock] = useState(0);
 
@@ -111,19 +96,17 @@ export const useTechnicalPriceFeed = ({
 
   const pollIntraday = useMemo(() => {
     void sessionClock;
-    return shouldPollIntradayForInsights(sessionInput);
-  }, [sessionClock, sessionInput]);
-
-  const isMarketOpen = useMemo(() => {
-    void sessionClock;
-    return isStockMarketOpen(sessionInput);
-  }, [sessionClock, sessionInput]);
+    return shouldPollIntradayForInsights(
+      stockData?.country_name_display || stockData?.country_name
+    );
+  }, [
+    sessionClock,
+    stockData?.country_name_display,
+    stockData?.country_name,
+  ]);
 
   const priceFetchEnabled =
     canFetchPrices && (!shouldFetchWhenInView || chartMetaInView);
-
-  // Fetch 1-min bars for 1D chart history even when closed; poll only while session open.
-  const realtimeQueryEnabled = priceFetchEnabled && fetchRealtime;
 
   const {
     data: realtimeBySymbol,
@@ -131,12 +114,13 @@ export const useTechnicalPriceFeed = ({
     isLoading: realtimeLoading,
   } = useRealtimePrices(
     mainSymbolList,
-    realtimeQueryEnabled,
+    priceFetchEnabled && fetchRealtime,
     {
       refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
       refetchIntervalInBackground: false,
+      staleTime: pollIntraday ? INTRADAY_LIVE_STALE_TIME_MS : 60_000,
     },
-    false
+    shouldFetchWhenInView
   );
 
   const {
@@ -147,7 +131,7 @@ export const useTechnicalPriceFeed = ({
     mainSymbolList,
     eodDays,
     priceFetchEnabled,
-    false
+    shouldFetchWhenInView
   );
 
   const rawRealtimeRows = useMemo(
@@ -160,17 +144,6 @@ export const useTechnicalPriceFeed = ({
     [eodBySymbol, symbolCandidates]
   );
 
-  const sessionRealtimeRows = isMarketOpen ? rawRealtimeRows : undefined;
-
-  const fmpSession = useMemo(
-    () =>
-      resolveFmpSessionPrice(sessionRealtimeRows, rawEodRows, isMarketOpen),
-    [sessionRealtimeRows, rawEodRows, isMarketOpen]
-  );
-
-  const hasLiveIntraday =
-    fmpSession.status === 'ok' && fmpSession.source !== 'none';
-
   const latestIntradayDateKey = useMemo(
     () =>
       getLatestRealtimeDateKey(
@@ -180,6 +153,39 @@ export const useTechnicalPriceFeed = ({
       ),
     [chartMeta?.stock_ticker, realtimeBySymbol, symbolCandidates]
   );
+
+  const displaySymbol =
+    chartMeta?.stock_ticker ||
+    canonicalTicker ||
+    listingTicker ||
+    fallbackStockTicker ||
+    effectiveTicker ||
+    'Stock';
+
+  const fmpSymbol = listingTicker || chartMeta?.stock_ticker || fallbackStockTicker;
+
+  const sessionInput = useMemo(
+    () =>
+      stockData
+        ? buildStockSessionInput({
+          ticker: stockData.ticker,
+          exchange:
+            'exchange' in stockData ? stockData.exchange : undefined,
+          country_name_display: stockData.country_name_display,
+          country_name: stockData.country_name,
+        })
+        : {
+          ticker: listingTicker || effectiveTicker || '',
+          countryNameDisplay: undefined,
+          countryName: undefined,
+        },
+    [effectiveTicker, listingTicker, stockData]
+  );
+
+  const isMarketOpen = useMemo(() => {
+    void sessionClock;
+    return isStockMarketOpen(sessionInput);
+  }, [sessionClock, sessionInput]);
 
   const exchangeSession = useMemo(
     () => resolveActiveExchangeSession(sessionInput),
@@ -191,7 +197,21 @@ export const useTechnicalPriceFeed = ({
     return getTradingDateKey(exchangeSession);
   }, [exchangeSession, sessionClock]);
 
-  /** 1D chart session: today when 1-min bars exist; otherwise last session with bars. */
+  const fmpSession = useMemo(
+    () =>
+      resolveFmpSessionPrice(
+        isMarketOpen ? realtimeBySymbol?.[fmpSymbol] : undefined,
+        eodBySymbol[fmpSymbol],
+        isMarketOpen
+      ),
+    [eodBySymbol, fmpSymbol, isMarketOpen, realtimeBySymbol]
+  );
+
+  const hasLiveIntraday =
+    fmpSession.status === 'ok' && fmpSession.source !== 'none';
+  const livePrice = fmpSession.currentPrice;
+  const liveChangePct = fmpSession.percentChange;
+  const liveChangeValue = fmpSession.priceChange;
   const chartSessionDateKey = useMemo(() => {
     if (
       tradingDateKey &&
@@ -204,39 +224,22 @@ export const useTechnicalPriceFeed = ({
     ) {
       return tradingDateKey;
     }
-    return (
-      latestIntradayDateKey ||
-      getLatestEodDateKey(eodBySymbol, symbolCandidates)
-    );
-  }, [
-    tradingDateKey,
-    realtimeBySymbol,
-    chartMeta?.stock_ticker,
-    symbolCandidates,
-    latestIntradayDateKey,
-    eodBySymbol,
-  ]);
 
-  const displaySymbol =
-    chartMeta?.stock_ticker ||
-    stockData?.ticker?.trim() ||
-    fallbackStockTicker ||
-    effectiveTicker ||
-    'Stock';
+    return latestIntradayDateKey || getLatestEodDateKey(eodBySymbol, symbolCandidates);
+  }, [chartMeta?.stock_ticker, eodBySymbol, latestIntradayDateKey, realtimeBySymbol, symbolCandidates, tradingDateKey]);
 
-  const intradaySession = useMemo((): SessionDef | null => {
-    if (exchangeSession) {
-      return {
-        timeZone: exchangeSession.timeZone,
-        open: exchangeSession.open,
-        close: exchangeSession.close,
-      };
-    }
-    return getMarketSessionForInsights(
-      sessionInput.countryNameDisplay || sessionInput.countryName,
-      sessionInput.ticker
-    );
-  }, [exchangeSession, sessionInput]);
+  const intradaySession = useMemo(
+    () =>
+      getMarketSessionForInsights(
+        stockData?.country_name_display || stockData?.country_name,
+        displaySymbol
+      ),
+    [
+      stockData?.country_name_display,
+      stockData?.country_name,
+      displaySymbol,
+    ]
+  );
 
   const sessionVolume = useMemo(
     () =>
@@ -261,23 +264,19 @@ export const useTechnicalPriceFeed = ({
     mainSymbolList,
     symbolCandidates,
     canFetchPrices,
-    sessionInput,
     pollIntraday,
-    isMarketOpen,
-    hasLiveIntraday,
-    fmpSession,
-    livePrice: fmpSession.currentPrice,
-    liveChangePct: fmpSession.percentChange,
-    liveChangeValue: fmpSession.priceChange,
     realtimeBySymbol,
     eodBySymbol,
     rawRealtimeRows,
     rawEodRows,
     latestIntradayDateKey,
     chartSessionDateKey,
-    tradingDateKey,
     displaySymbol,
     intradaySession,
+    hasLiveIntraday,
+    livePrice,
+    liveChangePct,
+    liveChangeValue,
     sessionVolume,
     latestEodVolume,
     realtimeFetching,

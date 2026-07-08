@@ -1,4 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Box, Modal, IconButton, Typography, alpha, CircularProgress, InputBase } from '@mui/material';
 import Icon from '@mdi/react';
 import { mdiClose, mdiMagnify } from '@mdi/js';
@@ -103,6 +104,26 @@ const ChatboxModal = ({
 
   const styles = useChatboxModalStyles();
 
+  // Virtualize the list so opening the modal with thousands of comments is
+  // instant (previously every card was rendered up-front).
+  const parentRef = useRef<HTMLDivElement>(null);
+  const rowVirtualizer = useVirtualizer({
+    count: filteredMessages.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 150,
+    overscan: 5,
+  });
+
+  // The modal mounts its content on open; the scroll element can report 0
+  // height on the first measure (no rows render and no resize event follows).
+  // Re-measure after layout so the list appears.
+  useEffect(() => {
+    if (!isOpen) return;
+    const raf = requestAnimationFrame(() => rowVirtualizer.measure());
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, filteredMessages.length]);
+
   const handleClearFilters = () => {
     setSearchQuery('');
     setDebouncedSearchQuery('');
@@ -160,22 +181,40 @@ const ChatboxModal = ({
         </Box>
 
         {/* Content */}
-        <Box sx={styles.contentWrapper}>
+        <Box ref={parentRef} sx={styles.contentWrapper}>
           {isLoading ? (
             <Box sx={styles.loadingContainer}>
               <CircularProgress size={40} sx={{ color: themeColors.white }} />
             </Box>
           ) : filteredMessages.length > 0 ? (
-            <Box>
-              {filteredMessages.map((message, index) => (
-                <ActiveChartBoxCard
-                  key={`${message.message_id}-${index}`}
-                  message={message}
-                  isLast={index === filteredMessages.length - 1}
-                  isModal={isModal}
-                />
+            <div
+              style={{
+                height: `${rowVirtualizer.getTotalSize()}px`,
+                width: '100%',
+                position: 'relative',
+              }}
+            >
+              {rowVirtualizer.getVirtualItems().map((virtualRow) => (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
+                >
+                  <ActiveChartBoxCard
+                    message={filteredMessages[virtualRow.index]}
+                    isLast={virtualRow.index === filteredMessages.length - 1}
+                    isModal={isModal}
+                  />
+                </div>
               ))}
-            </Box>
+            </div>
           ) : (
             <Box sx={styles.emptyContainer}>
               <Typography variant="body2">No comments matches your search</Typography>

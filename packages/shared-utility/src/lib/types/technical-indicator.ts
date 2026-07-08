@@ -99,6 +99,8 @@ export const TechnicalAiOutlookSchema = {
     recommended_action: { type: ['string', 'null'] },
     stop_loss: { type: ['number', 'null'] },
     target_price: { type: ['number', 'null'] },
+    support: { type: ['number', 'null'] },
+    resistance: { type: ['number', 'null'] },
     created_at: { type: ['string', 'null'] },
     updated_at: { type: ['string', 'null'] },
   },

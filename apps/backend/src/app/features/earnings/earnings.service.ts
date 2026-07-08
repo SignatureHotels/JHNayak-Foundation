@@ -387,52 +387,6 @@ export class EarningsService {
     }
   }
 
-  private async getCompanyProfile(
-    symbol: string
-  ): Promise<FmpCompanyProfileItem | null> {
-    try {
-      const url = this.buildCompanyProfileUrl(symbol);
-      const { data } = await firstValueFrom(
-        this.httpService.get<FmpCompanyProfileItem[]>(url, {
-          timeout: this.profileRequestTimeoutMs,
-        })
-      );
-
-      if (!Array.isArray(data)) {
-        return null;
-      }
-
-      return (
-        data.find(
-          (item) =>
-            item.symbol?.trim().toUpperCase() === symbol.trim().toUpperCase()
-        ) ||
-        data[0] ||
-        null
-      );
-    } catch {
-      return null;
-    }
-  }
-
-  private buildCompanyProfileUrl(symbol: string): string {
-    const url = new URL(this.profileUrl);
-
-    url.searchParams.set('symbol', symbol.trim().toUpperCase());
-
-    if (!url.searchParams.has('apikey')) {
-      if (!this.apiKey) {
-        throw new InternalServerErrorException(
-          'Earnings calendar API key is not configured'
-        );
-      }
-
-      url.searchParams.set('apikey', this.apiKey);
-    }
-
-    return url.toString();
-  }
-
   private async getPortfolioStockDetailsByTicker(
     userId?: number,
     role?: string

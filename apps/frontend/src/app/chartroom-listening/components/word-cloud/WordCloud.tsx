@@ -7,6 +7,7 @@ import { useFilteredSentiment } from '../../../../api-hooks/chatroom-listening/u
 import { WordCloudWord } from '../../mock-data/word-cloud';
 import { getTimeRange } from '../../utils/dateFilters';
 import { generateDateArray } from '../../utils/dateUtils';
+import { formatDate } from '../../../../utils/formater/formatDate';
 
 interface WordCloudProps {
   stockId: number;
@@ -16,6 +17,8 @@ interface WordCloudProps {
     platforms: string[];
     influencers: string[];
     chatRooms: string[];
+    searchQuery?: string;
+    searchTags?: string[];
   };
   reactionFilter?: string;
   barFilterDate?: Date | null;
@@ -23,6 +26,30 @@ interface WordCloudProps {
   customDateRange?: { start: Date | null; end: Date | null };
   onWordClick?: (word: WordCloudWord) => void;
 }
+
+// Minimal English + finance-noise stopword list for client-side keyword extraction.
+const STOPWORDS = new Set([
+  'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'any', 'can', 'her',
+  'was', 'one', 'our', 'out', 'day', 'get', 'has', 'him', 'his', 'how', 'now',
+  'its', 'who', 'did', 'yes', 'she', 'too', 'use', 'that', 'this', 'with',
+  'have', 'from', 'they', 'will', 'your', 'what', 'when', 'been', 'more', 'over',
+  'such', 'than', 'them', 'then', 'were', 'into', 'only', 'some', 'also', 'just',
+  'like', 'also', 'here', 'there', 'about', 'would', 'could', 'should', 'their',
+  'which', 'these', 'those', 'after', 'before', 'while', 'being', 'because',
+  'https', 'http', 'www', 'com', 'amp', 'via', 'per', 'inc', 'ltd', 'plc',
+]);
+
+const getMessageText = (msg: any): string => {
+  const txt = msg?.message_text;
+  if (typeof txt === 'string') return txt;
+  if (txt && typeof txt === 'object') return txt.text_en || txt.content || '';
+  return '';
+};
+
+const displayKeyword = (token: string): string =>
+  token.startsWith('$')
+    ? token.toUpperCase()
+    : token.charAt(0).toUpperCase() + token.slice(1);
 
 const WordCloud = ({
   stockId,
@@ -32,16 +59,14 @@ const WordCloud = ({
   barFilterDate,
   barFilterType,
   customDateRange,
-  onWordClick
+  onWordClick,
 }: WordCloudProps) => {
   const styles = useWordCloudStyles();
 
-  // Calculate dates based on timeFilter, barFilterDate, or customDateRange
+  // Same window as the chart & chatbox (full range, NOT a single day for bar
+  // clicks) so this fetch shares ONE React Query cache entry with them. The
+  // bar-date is applied client-side below, exactly like the chatbox.
   const dates = useMemo(() => {
-    if (barFilterDate) {
-      return [barFilterDate.toISOString().split('T')[0]];
-    }
-
     let start: Date | null = null;
     let end: Date | null = null;
 
@@ -57,18 +82,10 @@ const WordCloud = ({
     }
 
     return generateDateArray(start, end);
-  }, [timeFilter, barFilterDate, customDateRange]);
+  }, [timeFilter, customDateRange]);
 
-  const apiFilters = useMemo(() => activeFilters ? {
-    source_names: (activeFilters.chatRooms && activeFilters.chatRooms.length > 0) ? activeFilters.chatRooms : undefined,
-    platforms: activeFilters.platforms,
-    influencers: activeFilters.influencers,
-    countries: activeFilters.countries,
-    sentiment: reactionFilter !== 'all' ? reactionFilter : undefined,
-    engagement: (barFilterType === 'likes' || barFilterType === 'dislikes') ? barFilterType : undefined,
-  } : undefined, [activeFilters, reactionFilter, barFilterType]);
-
-  // Fetch filtered sentiment (aligned with ActiveChartBox for caching)
+  // Identical params to the chart/chatbox -> one shared fetch, no server-side
+  // filters. All filtering happens client-side against the same messages.
   const {
     data: filteredApiData,
     isLoading,
@@ -76,106 +93,158 @@ const WordCloud = ({
   } = useFilteredSentiment(
     stockId,
     dates,
-    apiFilters,
-    false, // includeMessages: false keeps initial word cloud payload light
-    true  // includeKeywordSamples: true
+    undefined,
+    true, // includeMessages -> keywords derived from real messages
+    false
   );
 
-  const wordCloudData = filteredApiData?.wordcloud || [];
+  // Flatten every message in the window (same source the chatbox uses).
+  const baseMessages = useMemo<any[]>(() => {
+    if (!filteredApiData?.date_results) return [];
+    const items: any[] = [];
+    filteredApiData.date_results.forEach((result: any) => {
+      if (Array.isArray(result.messages)) {
+        result.messages.forEach((m: any) => items.push(m));
+      }
+    });
+    return items;
+  }, [filteredApiData]);
 
-  // Transform API data to WordCloudWord format
+  // Client-side predicate — the SAME filters the bars & chatbox apply.
+  const filteredMessages = useMemo<any[]>(() => {
+    const search = (activeFilters?.searchQuery || '').toLowerCase();
+    const barDateStr = barFilterDate
+      ? formatDate(barFilterDate, 'yyyy-MM-dd')
+      : null;
+
+    return baseMessages.filter((m) => {
+      if (activeFilters) {
+        if (
+          activeFilters.countries.length > 0 &&
+          !activeFilters.countries.includes(m.country || '')
+        )
+          return false;
+        if (
+          activeFilters.platforms.length > 0 &&
+          !activeFilters.platforms.includes(m.platform || '')
+        )
+          return false;
+        if (
+          activeFilters.influencers.length > 0 &&
+          !activeFilters.influencers.includes(m.message_author || '')
+        )
+          return false;
+        if (
+          activeFilters.chatRooms.length > 0 &&
+          !activeFilters.chatRooms.includes(m.source_name || '')
+        )
+          return false;
+      }
+      if (reactionFilter && reactionFilter !== 'all') {
+        if (
+          !(m.llm_sentiment_label || '')
+            .toLowerCase()
+            .includes(reactionFilter.toLowerCase())
+        )
+          return false;
+      }
+      if (barDateStr) {
+        if (!m.analyzed_at || !m.analyzed_at.startsWith(barDateStr)) return false;
+        if (barFilterType === 'likes' && !((m.count_likes || 0) > 0)) return false;
+        if (barFilterType === 'dislikes' && !((m.count_dislikes || 0) > 0))
+          return false;
+      }
+      if (search) {
+        const content = getMessageText(m).toLowerCase();
+        if (
+          !content.includes(search) &&
+          !(m.message_author || '').toLowerCase().includes(search)
+        )
+          return false;
+      }
+      return true;
+    });
+  }, [baseMessages, activeFilters, reactionFilter, barFilterDate, barFilterType]);
+
+  // Extract keywords (document frequency) from the filtered messages, keeping
+  // the matching messages so a word click drills into the same subset.
+  const keywords = useMemo(() => {
+    const freq = new Map<string, { count: number; msgs: any[] }>();
+
+    filteredMessages.forEach((m) => {
+      const tokens = getMessageText(m).toLowerCase().match(/[a-z0-9$&]+/g) || [];
+      const seen = new Set<string>();
+      tokens.forEach((tok) => {
+        if (tok.length < 3) return;
+        if (STOPWORDS.has(tok)) return;
+        if (/^\d+$/.test(tok)) return;
+        if (seen.has(tok)) return; // count once per message (document frequency)
+        seen.add(tok);
+        const entry = freq.get(tok) || { count: 0, msgs: [] };
+        entry.count += 1;
+        if (entry.msgs.length < 50) entry.msgs.push(m);
+        freq.set(tok, entry);
+      });
+    });
+
+    return Array.from(freq.entries())
+      .sort((a, b) => b[1].count - a[1].count)
+      .slice(0, 40)
+      .map(([token, entry]) => ({
+        text: displayKeyword(token),
+        weight: entry.count,
+        sample_messages: entry.msgs,
+      }));
+  }, [filteredMessages]);
+
+  // Map to display words (size/color/shuffle) — unchanged presentation logic.
   const wordCloudWords: WordCloudWord[] = useMemo(() => {
-    if (!wordCloudData || wordCloudData.length === 0) {
-      return [];
-    }
+    if (keywords.length === 0) return [];
 
-    // Available colors from theme palette
     const availableColors: Array<
       'white' | 'green' | 'red' | 'lightBlue' | 'warning' | 'textSecondary'
     > = ['white', 'green', 'red', 'lightBlue', 'warning', 'textSecondary'];
 
-
-    const uniqueKeys = new Set<string>();
-    const uniqueData: any[] = [];
-
-    wordCloudData.forEach((item: any) => {
-      const text = typeof item === 'string' ? item : (item.text || item.keyword || item.word || 'Unknown');
-      if (text && text !== 'Unknown' && !uniqueKeys.has(text)) {
-        uniqueKeys.add(text);
-        uniqueData.push(item);
-      }
-    });
-
-    // 1. Map to objects with correct weight
-    const mappedWords = uniqueData.map((item: any, index: number) => {
-      let text = 'Unknown';
-      let weight = 0;
-      let sample_messages: any[] = [];
-
-      if (typeof item === 'string') {
-        text = item;
-        weight = 1; // Default
-      } else {
-        text = item.text || item.keyword || item.word || 'Unknown';
-        sample_messages = item.sample_messages || [];
-        // Use sample_messages length as the weight
-        weight = sample_messages.length > 0 ? sample_messages.length : (item.count || item.weight || 1);
-      }
-
-      return {
-        id: String(index),
-        text: text,
-        weight: weight,
-        originalText: text,
-        sample_messages
-      };
-    });
-
-    // 2. Determine min and max weights for scaling
-    const weights = mappedWords.map(w => w.weight);
+    const weights = keywords.map((w) => w.weight);
     const maxWeight = Math.max(...weights);
     const minWeight = Math.min(...weights);
 
-    // 3. Assign sizes based on weight relative to min/max
-    return mappedWords.map((word, index) => {
-      const minFontSize = 14;
-      const maxFontSize = 32;
+    return keywords
+      .map((word, index) => {
+        const minFontSize = 14;
+        const maxFontSize = 32;
 
-      let normalizedWeight = 0;
-      if (maxWeight > minWeight) {
-        normalizedWeight = (word.weight - minWeight) / (maxWeight - minWeight);
-      } else {
-        // If all weights are equal, show effectively as medium/large
-        normalizedWeight = 0.5;
-      }
+        let normalizedWeight = 0.5;
+        if (maxWeight > minWeight) {
+          normalizedWeight = (word.weight - minWeight) / (maxWeight - minWeight);
+        }
 
-      // Linear scale for font size
-      const fontSize = Math.round(
-        minFontSize + (maxFontSize - minFontSize) * normalizedWeight
-      );
+        const fontSize = Math.round(
+          minFontSize + (maxFontSize - minFontSize) * normalizedWeight
+        );
 
-      let size: 'large' | 'medium' | 'small' = 'small';
-      if (fontSize >= 26) size = 'large';
-      else if (fontSize >= 20) size = 'medium';
+        let size: 'large' | 'medium' | 'small' = 'small';
+        if (fontSize >= 26) size = 'large';
+        else if (fontSize >= 20) size = 'medium';
 
-      const colorIndex = index % availableColors.length;
-
-      return {
-        ...word,
-        size,
-        fontSize,
-        color: availableColors[colorIndex]
-      };
-    })
-      // FINAL STEP: SHUFFLE for "Zig Zag" random placement
-      .map(value => ({ value, sort: Math.random() }))
+        return {
+          id: String(index),
+          text: word.text,
+          weight: word.weight,
+          sample_messages: word.sample_messages,
+          size,
+          fontSize,
+          color: availableColors[index % availableColors.length],
+        };
+      })
+      .map((value) => ({ value, sort: Math.random() }))
       .sort((a, b) => a.sort - b.sort)
       .map(({ value }) => value);
-  }, [wordCloudData]);
+  }, [keywords]);
 
   const handleCopy = () => {
     if (wordCloudWords.length > 0) {
-      const textToCopy = wordCloudWords.map(w => w.text).join(', ');
+      const textToCopy = wordCloudWords.map((w) => w.text).join(', ');
       navigator.clipboard.writeText(textToCopy);
     }
   };
@@ -184,7 +253,9 @@ const WordCloud = ({
     <Box>
       <Box sx={styles.container}>
         <WordCloudHeader onCopy={handleCopy} />
-        {isFetching && !isLoading && <LinearProgress sx={{ width: '100%', mb: 1 }} />}
+        {isFetching && !isLoading && (
+          <LinearProgress sx={{ width: '100%', mb: 1 }} />
+        )}
         {isLoading ? (
           <Box sx={styles.loadingContainer}>Loading word cloud...</Box>
         ) : wordCloudWords.length === 0 ? (

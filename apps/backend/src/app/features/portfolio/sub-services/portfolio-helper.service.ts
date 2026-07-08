@@ -30,7 +30,10 @@ export class PortfolioHelperService {
   constructor(
     @Inject('DATABASE_CONNECTION') private readonly database: NodePgDatabase,
     private readonly queryEngine: QueryEngine
-  ) {}
+  ) {
+    // Injected for DI-graph parity; queryEngine is used for all reads here.
+    void this.database;
+  }
 
   // ---------------------------------------------------------------------------
   // Market assignment resolution

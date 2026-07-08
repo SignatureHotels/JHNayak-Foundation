@@ -7,7 +7,7 @@ export type AfterMarketDataRecord = {
   off_market_volume: number;
 };
 
-const pad = (value: number) => String(value).padStart(2, '0');
+const pad = (value: number): string => String(value).padStart(2, '0');
 
 export const uniqueSymbolCandidates = (candidates: (string | undefined)[]) =>
   Array.from(
@@ -134,8 +134,8 @@ export const getLatestRealtimeDateKey = (
     Array.isArray(records) && records.length > 0
       ? records
       : Object.values(realtimeBySymbol ?? {}).flatMap((candidateRows) =>
-          Array.isArray(candidateRows) ? candidateRows : []
-        );
+        Array.isArray(candidateRows) ? candidateRows : []
+      );
 
   if (!rows.length) return undefined;
 

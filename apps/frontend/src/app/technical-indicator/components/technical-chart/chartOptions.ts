@@ -91,6 +91,8 @@ export const buildTechnicalChartOptions = ({
   const purpleLine = isLightTheme ? '#6D28D9' : '#B45CFF';
   const supportColor = isLightTheme ? '#047857' : '#00D9B2';
   const resistanceColor = isLightTheme ? '#B91C1C' : '#FF3D73';
+  const aiSupportColor = isLightTheme ? '#0f766e' : '#5eead4';
+  const aiResistanceColor = isLightTheme ? '#7f1d1d' : '#ff7b9c';
   const selectedDrawingColor = isLightTheme ? '#7C2D12' : '#FFCF33';
   const candlePointRange = isIntradayPeriod
     ? 60 * 1000
@@ -148,10 +150,15 @@ export const buildTechnicalChartOptions = ({
         text: undefined,
       },
       plotLines: autoPriceLevels.map((level) => {
-        const color =
-          level.type === 'resistance' ? resistanceColor : supportColor;
-        const label =
-          level.type === 'resistance' ? 'Resistance' : 'Support';
+        const isAiLevel = level.source === 'ai';
+        const color = isAiLevel
+          ? level.type === 'resistance'
+            ? aiResistanceColor
+            : aiSupportColor
+          : level.type === 'resistance'
+            ? resistanceColor
+            : supportColor;
+        const label = level.type === 'resistance' ? 'Resistance' : 'Support';
 
         return {
           value: level.price,
@@ -176,47 +183,47 @@ export const buildTechnicalChartOptions = ({
     },
     ...(showVolumePane
       ? [
-          {
-            top: showOscillatorPane ? '64%' : '81%',
-            height: showOscillatorPane ? '12%' : '17%',
-            offset: 0,
-            gridLineWidth: 0,
-            labels: {
-              enabled: false,
-            },
-            title: {
-              text: undefined,
-            },
+        {
+          top: showOscillatorPane ? '64%' : '81%',
+          height: showOscillatorPane ? '12%' : '17%',
+          offset: 0,
+          gridLineWidth: 0,
+          labels: {
+            enabled: false,
           },
-        ]
+          title: {
+            text: undefined,
+          },
+        },
+      ]
       : []),
     ...(showOscillatorPane
       ? [
-          {
-            top: showVolumePane ? '79%' : '81%',
-            height: showVolumePane ? '19%' : '17%',
-            offset: 0,
-            gridLineColor: chartPalette.grid,
-            crosshair: {
-              width: 1,
-              color: chartPalette.crosshair,
-              dashStyle: 'Dash',
-              snap: false,
-              zIndex: 5,
-            },
-            labels: {
-              align: 'right',
-              x: -4,
-              style: {
-                color: chartPalette.secondaryText,
-                fontSize: '12px',
-              },
-            },
-            title: {
-              text: undefined,
+        {
+          top: showVolumePane ? '79%' : '81%',
+          height: showVolumePane ? '19%' : '17%',
+          offset: 0,
+          gridLineColor: chartPalette.grid,
+          crosshair: {
+            width: 1,
+            color: chartPalette.crosshair,
+            dashStyle: 'Dash',
+            snap: false,
+            zIndex: 5,
+          },
+          labels: {
+            align: 'right',
+            x: -4,
+            style: {
+              color: chartPalette.secondaryText,
+              fontSize: '12px',
             },
           },
-        ]
+          title: {
+            text: undefined,
+          },
+        },
+      ]
       : []),
   ];
 
@@ -229,7 +236,7 @@ export const buildTechnicalChartOptions = ({
         fontFamily: 'Golos Text, sans-serif',
       },
       events: {
-        click(event) {
+        click(event: Highcharts.PointerEventObject) {
           if (
             activeInteractionMode !== 'line' &&
             activeInteractionMode !== 'trendLine' &&
@@ -238,8 +245,13 @@ export const buildTechnicalChartOptions = ({
             return;
           }
 
-          const xAxisValue = event.xAxis?.[0]?.value;
-          const yAxisValue = event.yAxis?.[0]?.value;
+          const pointerEvent = event as Highcharts.PointerEventObject & {
+            xAxis?: Array<{ value?: number }>;
+            yAxis?: Array<{ value?: number }>;
+          };
+
+          const xAxisValue = pointerEvent.xAxis?.[0]?.value;
+          const yAxisValue = pointerEvent.yAxis?.[0]?.value;
 
           if (
             typeof xAxisValue !== 'number' ||
@@ -249,8 +261,8 @@ export const buildTechnicalChartOptions = ({
           }
 
           onDrawingPoint([xAxisValue, yAxisValue], {
-            chartX: event.chartX,
-            chartY: event.chartY,
+            chartX: pointerEvent.chartX,
+            chartY: pointerEvent.chartY,
           });
         },
       },
@@ -428,167 +440,167 @@ export const buildTechnicalChartOptions = ({
       },
       ...(activeIndicators.has('Volume') || activeIndicators.has('VWAP')
         ? [
-            {
-              type: 'column',
-              id: 'volume',
-              name: 'Volume',
-              data: volumeSeriesData,
-              yAxis: volumeAxisIndex,
-              visible: activeIndicators.has('Volume'),
-            },
-          ]
+          {
+            type: 'column',
+            id: 'volume',
+            name: 'Volume',
+            data: volumeSeriesData,
+            yAxis: volumeAxisIndex,
+            visible: activeIndicators.has('Volume'),
+          },
+        ]
         : []),
       ...(activeIndicators.has('SMA20')
         ? [
-            {
-              type: 'sma',
-              linkedTo: 'price',
-              name: 'SMA20',
-              params: { period: 20 },
-              color: accentBlue,
-              lineWidth: 1.5,
-              yAxis: 0,
-              marker: {
-                enabled: true,
-                radius: 2,
-                symbol: 'circle',
-              },
+          {
+            type: 'sma',
+            linkedTo: 'price',
+            name: 'SMA20',
+            params: { period: 20 },
+            color: accentBlue,
+            lineWidth: 1.5,
+            yAxis: 0,
+            marker: {
+              enabled: true,
+              radius: 2,
+              symbol: 'circle',
             },
-          ]
+          },
+        ]
         : []),
       ...(activeIndicators.has('SMA50')
         ? [
-            {
-              type: 'sma',
-              linkedTo: 'price',
-              name: 'SMA50',
-              params: { period: 50 },
-              color: cyanLine,
-              lineWidth: 1.4,
-              yAxis: 0,
-              marker: {
-                enabled: true,
-                radius: 2,
-                symbol: 'circle',
-              },
+          {
+            type: 'sma',
+            linkedTo: 'price',
+            name: 'SMA50',
+            params: { period: 50 },
+            color: cyanLine,
+            lineWidth: 1.4,
+            yAxis: 0,
+            marker: {
+              enabled: true,
+              radius: 2,
+              symbol: 'circle',
             },
-          ]
+          },
+        ]
         : []),
       ...(activeIndicators.has('SMA200')
         ? [
-            {
-              type: 'sma',
-              linkedTo: 'price',
-              name: 'SMA200',
-              params: { period: 200 },
-              color: yellowLine,
-              lineWidth: 1.4,
-              yAxis: 0,
-              marker: {
-                enabled: true,
-                radius: 2,
-                symbol: 'circle',
-              },
+          {
+            type: 'sma',
+            linkedTo: 'price',
+            name: 'SMA200',
+            params: { period: 200 },
+            color: yellowLine,
+            lineWidth: 1.4,
+            yAxis: 0,
+            marker: {
+              enabled: true,
+              radius: 2,
+              symbol: 'circle',
             },
-          ]
+          },
+        ]
         : []),
       ...(activeIndicators.has('Bollinger')
         ? [
-            {
-              type: 'bb',
-              linkedTo: 'price',
-              name: 'Bollinger',
-              params: { period: 20 },
-              color: bullishColor,
-              lineWidth: 1,
-              marker: {
-                enabled: false,
-                states: {
-                  hover: {
-                    enabled: true,
-                    radius: 3,
-                  },
+          {
+            type: 'bb',
+            linkedTo: 'price',
+            name: 'Bollinger',
+            params: { period: 20 },
+            color: bullishColor,
+            lineWidth: 1,
+            marker: {
+              enabled: false,
+              states: {
+                hover: {
+                  enabled: true,
+                  radius: 3,
                 },
               },
-              topLine: {
-                styles: {
-                  lineColor: bullishColor,
-                  lineWidth: 1,
-                },
-              },
-              bottomLine: {
-                styles: {
-                  lineColor: bullishColor,
-                  lineWidth: 1,
-                },
-              },
-              yAxis: 0,
             },
-          ]
+            topLine: {
+              styles: {
+                lineColor: bullishColor,
+                lineWidth: 1,
+              },
+            },
+            bottomLine: {
+              styles: {
+                lineColor: bullishColor,
+                lineWidth: 1,
+              },
+            },
+            yAxis: 0,
+          },
+        ]
         : []),
       ...(activeIndicators.has('VWAP')
         ? [
-            {
-              type: 'vwap',
-              linkedTo: 'price',
-              volumeSeriesID: 'volume',
-              name: 'VWAP',
-              color: yellowLine,
-              lineWidth: 1.4,
-              yAxis: 0,
-              marker: {
-                enabled: true,
-                radius: 2,
-                symbol: 'circle',
-              },
+          {
+            type: 'vwap',
+            linkedTo: 'price',
+            volumeSeriesID: 'volume',
+            name: 'VWAP',
+            color: yellowLine,
+            lineWidth: 1.4,
+            yAxis: 0,
+            marker: {
+              enabled: true,
+              radius: 2,
+              symbol: 'circle',
             },
-          ]
+          },
+        ]
         : []),
       ...(activeIndicators.has('RSI')
         ? [
-            {
-              type: 'rsi',
-                  linkedTo: 'price',
-                  name: 'RSI',
-                  yAxis: oscillatorAxisIndex,
-                  color: cyanLine,
-                  lineWidth: 1.2,
-                  marker: {
-                    enabled: true,
-                    radius: 2,
-                    symbol: 'circle',
-                  },
+          {
+            type: 'rsi',
+            linkedTo: 'price',
+            name: 'RSI',
+            yAxis: oscillatorAxisIndex,
+            color: cyanLine,
+            lineWidth: 1.2,
+            marker: {
+              enabled: true,
+              radius: 2,
+              symbol: 'circle',
             },
-          ]
+          },
+        ]
         : []),
       ...(activeIndicators.has('MACD')
         ? [
-            {
-              type: 'macd',
-              linkedTo: 'price',
-              name: 'MACD',
-              yAxis: oscillatorAxisIndex,
-              color: purpleLine,
-              lineWidth: 1.2,
-              marker: {
-                enabled: true,
-                radius: 2,
-                symbol: 'circle',
-              },
-              signalLine: {
-                styles: {
-                  lineColor: isLightTheme ? '#2563EB' : '#8CB6FF',
-                  lineWidth: 1.2,
-                },
-              },
-              macdLine: {
-                styles: {
-                  lineColor: purpleLine,
-                  lineWidth: 1.2,
-                },
+          {
+            type: 'macd',
+            linkedTo: 'price',
+            name: 'MACD',
+            yAxis: oscillatorAxisIndex,
+            color: purpleLine,
+            lineWidth: 1.2,
+            marker: {
+              enabled: true,
+              radius: 2,
+              symbol: 'circle',
+            },
+            signalLine: {
+              styles: {
+                lineColor: isLightTheme ? '#2563EB' : '#8CB6FF',
+                lineWidth: 1.2,
               },
             },
-          ]
+            macdLine: {
+              styles: {
+                lineColor: purpleLine,
+                lineWidth: 1.2,
+              },
+            },
+          },
+        ]
         : []),
       ...drawingLines.map((line, index) => ({
         type: 'line',
@@ -606,7 +618,7 @@ export const buildTechnicalChartOptions = ({
         cursor: activeInteractionMode === 'edit' ? 'pointer' : undefined,
         enableMouseTracking: activeInteractionMode === 'edit',
         events: {
-          click(event) {
+          click(event: Highcharts.PointerEventObject) {
             if (activeInteractionMode === 'edit') {
               onSelectDrawing({
                 type: 'line',
@@ -640,7 +652,7 @@ export const buildTechnicalChartOptions = ({
           enabled: true,
           radius:
             selectedDrawing?.type === 'text' &&
-            selectedDrawing.id === annotation.id
+              selectedDrawing.id === annotation.id
               ? 5
               : 3,
           symbol: 'circle',
@@ -668,7 +680,7 @@ export const buildTechnicalChartOptions = ({
           style: {
             color:
               selectedDrawing?.type === 'text' &&
-              selectedDrawing.id === annotation.id
+                selectedDrawing.id === annotation.id
                 ? selectedDrawingColor
                 : chartPalette.text,
             fontSize: '11px',
@@ -678,7 +690,7 @@ export const buildTechnicalChartOptions = ({
         },
         point: {
           events: {
-            click(event) {
+            click(event: Highcharts.PointerEventObject) {
               if (activeInteractionMode === 'edit') {
                 onSelectDrawing({
                   type: 'text',
@@ -695,20 +707,20 @@ export const buildTechnicalChartOptions = ({
       })),
       ...(pendingDrawingPoint
         ? [
-            {
-              type: 'scatter',
-              name: 'Drawing start',
-              data: [pendingDrawingPoint],
-              yAxis: 0,
-              color: accentBlue,
-              enableMouseTracking: false,
-              marker: {
-                enabled: true,
-                radius: 4,
-                symbol: 'circle',
-              },
+          {
+            type: 'scatter',
+            name: 'Drawing start',
+            data: [pendingDrawingPoint],
+            yAxis: 0,
+            color: accentBlue,
+            enableMouseTracking: false,
+            marker: {
+              enabled: true,
+              radius: 4,
+              symbol: 'circle',
             },
-          ]
+          },
+        ]
         : []),
     ],
   } as ChartOptions;
