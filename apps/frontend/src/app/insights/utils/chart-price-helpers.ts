@@ -7,7 +7,7 @@ export type AfterMarketDataRecord = {
   off_market_volume: number;
 };
 
-const pad = (value: number) => String(value).padStart(2, '0');
+const pad = (value: number): string => String(value).padStart(2, '0');
 
 export const uniqueSymbolCandidates = (candidates: (string | undefined)[]) =>
   Array.from(

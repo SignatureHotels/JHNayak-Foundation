@@ -236,7 +236,7 @@ export const buildTechnicalChartOptions = ({
         fontFamily: 'Golos Text, sans-serif',
       },
       events: {
-        click(event) {
+        click(event: Highcharts.PointerEventObject) {
           if (
             activeInteractionMode !== 'line' &&
             activeInteractionMode !== 'trendLine' &&
@@ -245,8 +245,13 @@ export const buildTechnicalChartOptions = ({
             return;
           }
 
-          const xAxisValue = event.xAxis?.[0]?.value;
-          const yAxisValue = event.yAxis?.[0]?.value;
+          const pointerEvent = event as Highcharts.PointerEventObject & {
+            xAxis?: Array<{ value?: number }>;
+            yAxis?: Array<{ value?: number }>;
+          };
+
+          const xAxisValue = pointerEvent.xAxis?.[0]?.value;
+          const yAxisValue = pointerEvent.yAxis?.[0]?.value;
 
           if (
             typeof xAxisValue !== 'number' ||
@@ -256,8 +261,8 @@ export const buildTechnicalChartOptions = ({
           }
 
           onDrawingPoint([xAxisValue, yAxisValue], {
-            chartX: event.chartX,
-            chartY: event.chartY,
+            chartX: pointerEvent.chartX,
+            chartY: pointerEvent.chartY,
           });
         },
       },
@@ -613,7 +618,7 @@ export const buildTechnicalChartOptions = ({
         cursor: activeInteractionMode === 'edit' ? 'pointer' : undefined,
         enableMouseTracking: activeInteractionMode === 'edit',
         events: {
-          click(event) {
+          click(event: Highcharts.PointerEventObject) {
             if (activeInteractionMode === 'edit') {
               onSelectDrawing({
                 type: 'line',
@@ -685,7 +690,7 @@ export const buildTechnicalChartOptions = ({
         },
         point: {
           events: {
-            click(event) {
+            click(event: Highcharts.PointerEventObject) {
               if (activeInteractionMode === 'edit') {
                 onSelectDrawing({
                   type: 'text',

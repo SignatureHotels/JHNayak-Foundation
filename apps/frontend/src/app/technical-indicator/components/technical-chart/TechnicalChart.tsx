@@ -24,6 +24,7 @@ import {
   getCandleTimestamp,
   filterIntradayCandlesToLatestSession,
   getHistoricalChange,
+  getLatestAvailableIntradayCandles,
   normalizeCandle,
 } from './chartUtils';
 import { useAiTechnicalOutlook } from '../../../../api-hooks/technical-indicator/useAiTechnicalOutlook';
@@ -199,16 +200,17 @@ const TechnicalChart = ({
     let sessionCandles = intradaySource;
 
     if (chartSessionDateKey) {
-      sessionCandles = filterCandlesToDateKey(
+      sessionCandles = getLatestAvailableIntradayCandles(
         intradaySource,
-        chartSessionDateKey
+        chartSessionDateKey,
+        intradaySession
+      );
+    } else {
+      sessionCandles = filterIntradayCandlesToLatestSession(
+        sessionCandles,
+        intradaySession
       );
     }
-
-    sessionCandles = filterIntradayCandlesToLatestSession(
-      sessionCandles,
-      intradaySession
-    );
 
     if (sessionCandles.length > 0) {
       return {
@@ -217,7 +219,13 @@ const TechnicalChart = ({
       };
     }
 
-    // 1D uses 1-min session data only (same as Insights) — no daily EOD fallback
+    if (eodSource.length > 0) {
+      return {
+        allCandles: [eodSource[eodSource.length - 1]],
+        chartUsesIntradayTimestamps: false,
+      };
+    }
+
     return {
       allCandles: [],
       chartUsesIntradayTimestamps: true,
@@ -289,7 +297,7 @@ const TechnicalChart = ({
   // Volume: shared with StockValues via useTechnicalPriceFeed
   const displayVolume = useMemo(() => {
     if (isIntradayPeriod) {
-      return sessionVolume ?? latestEodVolume;
+      return sessionVolume ?? latestCandle?.volume ?? latestEodVolume;
     }
     return latestCandle?.volume ?? latestEodVolume ?? null;
   }, [
