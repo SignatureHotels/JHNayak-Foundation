@@ -4,16 +4,22 @@ import { chatroomListeningQueries } from '../../api/chatroom-listening';
 import { useApiClient } from '../../providers/ApiClientProvider';
 import { useMemo } from 'react';
 
-export const useChatroomStocksNewsChat = (stockId: number, limit = 100, enabled = true) => {
+export const useChatroomStocksNewsChat = (
+  stockId: number,
+  limit = 100,
+  enabled = true,
+  startDate?: string,
+  endDate?: string
+) => {
   const apiClient = useApiClient();
 
   const query = useInfiniteQuery<PaginatedResponse<ChatroomStocksNewsChat>>({
-    queryKey: ['chatroom-listening', 'news-chat', 'infinite', stockId, limit],
+    queryKey: ['chatroom-listening', 'news-chat', 'infinite', stockId, limit, startDate, endDate],
     queryFn: ({ pageParam = 0 }) => {
       if (!apiClient) {
         throw new Error('API client cannot be empty');
       }
-      return chatroomListeningQueries.stocksNewsChat(stockId, limit, pageParam as number).queryFn(apiClient);
+      return chatroomListeningQueries.stocksNewsChat(stockId, limit, pageParam as number, startDate, endDate).queryFn(apiClient);
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage) => {

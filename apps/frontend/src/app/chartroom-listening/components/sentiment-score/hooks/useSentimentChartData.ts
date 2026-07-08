@@ -237,20 +237,18 @@ export const useSentimentChartData = ({
         return dateArray;
     }, [startDate, endDate]);
 
-    const apiFilters = useMemo(() => activeFilters ? {
-        source_names: (activeFilters.chatRooms && activeFilters.chatRooms.length > 0) ? activeFilters.chatRooms : undefined,
-        platforms: activeFilters.platforms,
-        influencers: activeFilters.influencers,
-        countries: activeFilters.countries,
-        sentiment: reactionFilter !== 'all' ? reactionFilter : undefined,
-    } : undefined, [activeFilters, reactionFilter]);
-
-    // Fetch filtered sentiment
+    // Single shared source of truth: fetch the FULL window once from the
+    // external filtered-sentiment API with NO server-side filters and WITH
+    // messages. Using the exact same params as the Active Chatbox means React
+    // Query serves both from ONE cache entry (a single network call), and the
+    // bar counts below are computed from the very same messages the chatbox
+    // shows — so the chart bars and the chatbox count always agree.
     const { data: filteredApiData, isLoading: isFilteredLoading, isFetching: isFilteredFetching } = useFilteredSentiment(
         stockId,
         dates,
-        apiFilters,
-        false // Do NOT fetch messages for chart (performance optimization)
+        undefined, // no server-side filters -> shared cache with the chatbox
+        true, // includeMessages -> bar counts derived from real messages
+        false // keyword samples not needed here
     );
 
     // Filter chat messages - Not needed for chart anymore, but if required by other logic, it will be empty
@@ -604,29 +602,96 @@ export const useSentimentChartData = ({
         // let useSource = 'none';
 
         if (filteredApiData && filteredApiData.date_results) {
-            // Use daily average directly if available
-            sourceData = filteredApiData.date_results.map((result: any) => ({
-                stock_id: stockId,
-                analyzed_at: `${result.date}T00:00:00Z`, // Use date start
-                sentiment_score: result.avg_sentiment_score, // Use pre-calculated average
-                sentiment_label: result.sentiment_label,
-                analysis_description: 'Daily Average',
-                analyzed_by: 'LLM_AGGREGATED',
-                total_messages: result.total_messages, // Add aggregate count
-                premarket_sentiment: result.premarket_sentiment ?? null,
-                postmarket_sentiment: result.postmarket_sentiment ?? null,
-                // Mock message fields
-                country: null,
-                platform: null,
-                source_url: null,
-                source_name: null
-            }));
-            // If active filters are present, we assume the API has already filtered the result or we might be unable to post-filter aggregated data correctly.
-            // But since the user specifically asked to use avg_sentiment_score from the response which seems to be top-level per day, we use that.
-            // Note: If the user wants to filter THIS average by platform, we can't unless the API returns breakdowns or we fall back to messages.
-            // Given the prompt "now we need to take avg_sentiment_score", we prioritize this field.
+            // Per-day bar count = number of comments the Active Chatbox would
+            // show for that day. We apply the SAME client-side predicate the
+            // chatbox uses (sidebar filters + reaction filter + search) to the
+            // SAME messages, so the bars and the chatbox count are identical.
+            const search =
+                ((activeFilters as any)?.searchQuery || '').toLowerCase();
+
+            const messagePassesFilters = (msg: any): boolean => {
+                if (!msg) return false;
+                if (activeFilters) {
+                    if (
+                        activeFilters.countries.length > 0 &&
+                        !activeFilters.countries.includes(msg.country || '')
+                    )
+                        return false;
+                    if (
+                        activeFilters.platforms.length > 0 &&
+                        !activeFilters.platforms.includes(msg.platform || '')
+                    )
+                        return false;
+                    if (
+                        activeFilters.influencers.length > 0 &&
+                        !activeFilters.influencers.includes(msg.message_author || '')
+                    )
+                        return false;
+                    if (
+                        activeFilters.chatRooms.length > 0 &&
+                        !activeFilters.chatRooms.includes(msg.source_name || '')
+                    )
+                        return false;
+                }
+                if (reactionFilter && reactionFilter !== 'all') {
+                    if (
+                        !(msg.llm_sentiment_label || '')
+                            .toLowerCase()
+                            .includes(reactionFilter.toLowerCase())
+                    )
+                        return false;
+                }
+                if (search) {
+                    const txt: any = msg.message_text;
+                    const content =
+                        typeof txt === 'string'
+                            ? txt
+                            : txt?.text_en || txt?.content || '';
+                    if (
+                        !content.toLowerCase().includes(search) &&
+                        !(msg.message_author || '').toLowerCase().includes(search)
+                    )
+                        return false;
+                }
+                return true;
+            };
+
+            sourceData = filteredApiData.date_results.map((result: any) => {
+                const msgs = Array.isArray(result.messages) ? result.messages : [];
+                // When messages are present, count the filtered subset so bars
+                // track the chatbox exactly. Only fall back to the API aggregate
+                // when messages are unavailable for a day.
+                const count =
+                    msgs.length > 0
+                        ? msgs.filter(messagePassesFilters).length
+                        : reactionFilter === 'all'
+                          ? result.total_messages || 0
+                          : 0;
+                return {
+                    stock_id: stockId,
+                    analyzed_at: `${result.date}T00:00:00Z`, // Use date start
+                    sentiment_score: result.avg_sentiment_score, // pre-calculated daily average
+                    sentiment_label: result.sentiment_label,
+                    analysis_description: 'Daily Average',
+                    analyzed_by: 'LLM_AGGREGATED',
+                    total_messages: count, // Bar count == chatbox count for the day
+                    premarket_sentiment: result.premarket_sentiment ?? null,
+                    postmarket_sentiment: result.postmarket_sentiment ?? null,
+                    // Mock message fields
+                    country: null,
+                    platform: null,
+                    source_url: null,
+                    source_name: null,
+                };
+            });
         } else {
-            sourceData = globalSentimentData;
+            // filteredApiData not available yet. Use the DB sentiment only for the
+            // trend LINE. While the shared message fetch is still loading, suppress
+            // its per-day volume so we never render a truncated bar fallback (the DB
+            // aggregate's message counts lag the external API by several days).
+            sourceData = isFilteredLoading
+                ? globalSentimentData.map((d: any) => ({ ...d, total_messages: 0 }))
+                : globalSentimentData;
         }
 
         let finalSentimentData: StocksSentimentAnalysis[] = [];
@@ -675,7 +740,8 @@ export const useSentimentChartData = ({
                     sentiment_label: msg.sentiment_label || 'neutral',
                     analysis_description: msg.analysis_description || '',
                     analyzed_by: 'LLM',
-                    total_messages: (msg as any).total_messages // Preserve total_messages if present
+                    // Suppress truncated DB volume while the shared fetch loads.
+                    total_messages: isFilteredLoading ? 0 : (msg as any).total_messages
                 }));
         } else {
             // If filteredApiData is used, we assume it's already the correct dataset
@@ -949,6 +1015,7 @@ export const useSentimentChartData = ({
         activeFilters,
         hasActiveFilters,
         filteredApiData,
+        isFilteredLoading,
         globalSentimentData,
         isLoadingGlobalSentiment,
         reactionFilter

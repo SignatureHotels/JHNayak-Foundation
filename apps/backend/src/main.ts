@@ -1,6 +1,7 @@
 
 import { Logger } from '@nestjs/common';
 import helmet from 'helmet';
+import compression from 'compression';
 import { NestFactory } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app/app.module';
@@ -28,6 +29,10 @@ async function bootstrap() {
   const corsAllowedOrigins = parseCorsAllowedOrigins();
   const isProduction = process.env.NODE_ENV === 'production';
   const hstsEnabled = isProduction || process.env.ENABLE_HSTS === 'true';
+
+  // gzip large JSON responses (e.g. the filtered-sentiment message payload for
+  // high-volume tickers like NVDA) to cut transfer time substantially.
+  app.use(compression());
 
   // F7 / input validation: reject malformed bodies with 400 before controllers run.
   app.useGlobalPipes(createAppValidationPipe());

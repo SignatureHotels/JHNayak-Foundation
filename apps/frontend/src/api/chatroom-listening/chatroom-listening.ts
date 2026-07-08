@@ -262,12 +262,14 @@ export const getChatroomStocksNewsChat = async (
   apiClient: AxiosInstance,
   stockId: number,
   limit?: number,
-  offset?: number
+  offset?: number,
+  startDate?: string,
+  endDate?: string
 ): Promise<PaginatedResponse<ChatroomStocksNewsChat>> => {
   const response = await apiClient.get<PaginatedResponse<ChatroomStocksNewsChat>>(
     `/chatroom-listening/stocks-news-chat/${stockId}`,
     {
-      params: { limit, offset },
+      params: { limit, offset, startDate, endDate },
     }
   );
   return response.data;
