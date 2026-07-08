@@ -329,6 +329,39 @@ export const filterIntradayCandlesToLatestSession = (
   return sessionCandles.length > 0 ? sessionCandles : sameTradingDateCandles;
 };
 
+export const getLatestAvailableIntradayCandles = (
+  candles: ChartCandle[],
+  dateKey: string | undefined,
+  session: SessionDef | null
+) => {
+  if (!dateKey) {
+    return filterIntradayCandlesToLatestSession(candles, session);
+  }
+
+  const targetDateCandles = candles.filter(
+    (candle) => candle.date.trim().slice(0, 10) === dateKey
+  );
+
+  if (targetDateCandles.length > 0) {
+    return filterIntradayCandlesToLatestSession(targetDateCandles, session);
+  }
+
+  const availableDateKeys = Array.from(
+    new Set(candles.map((candle) => candle.date.trim().slice(0, 10)).filter(Boolean))
+  ).sort();
+
+  if (availableDateKeys.length === 0) {
+    return [];
+  }
+
+  const fallbackDateKey = availableDateKeys[availableDateKeys.length - 1];
+  const fallbackCandles = candles.filter(
+    (candle) => candle.date.trim().slice(0, 10) === fallbackDateKey
+  );
+
+  return filterIntradayCandlesToLatestSession(fallbackCandles, session);
+};
+
 /** Sum 1-min bar volume for the latest intraday session (matches TechnicalChart 1D header). */
 export const computeSessionVolume = (
   rows: unknown,
