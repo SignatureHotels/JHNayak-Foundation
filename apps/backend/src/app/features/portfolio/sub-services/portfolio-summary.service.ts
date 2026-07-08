@@ -6,7 +6,6 @@
 import {
   BadRequestException,
   Injectable,
-  Logger,
 } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { QueryEngine } from '../../../common/query-engine';
@@ -22,8 +21,6 @@ import { SHARED_PORTFOLIO_ID } from './portfolio-query-helpers';
 
 @Injectable()
 export class PortfolioSummaryService {
-  private readonly logger = new Logger(PortfolioSummaryService.name);
-
   constructor(private readonly queryEngine: QueryEngine) {}
 
   async getPortfolioSummary(

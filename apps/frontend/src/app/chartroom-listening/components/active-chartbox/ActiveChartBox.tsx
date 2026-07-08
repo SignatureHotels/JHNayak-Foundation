@@ -24,7 +24,6 @@ import { useActiveChartBoxStyles } from './ActiveChartBox.styles';
 import { themeColors } from '../../../../theme/palette';
 import { ChatroomStocksChatSentiments } from '@ef-workspace/shared-utility';
 import { useFilteredSentiment } from '../../../../api-hooks/chatroom-listening/useFilteredSentiment';
-import { useChatroomStocksNewsChat } from '../../../../api-hooks/chatroom-listening/useChatroomStocksNewsChat';
 
 interface ActiveChartBoxProps {
   barFilterDate?: Date | null;
@@ -57,7 +56,6 @@ const ActiveChartBox = ({
   activeFilters,
   stockId,
   startDate,
-  onLoadMore,
   reactionFilter,
   dateRange,
   onDateRangeChange,
@@ -85,21 +83,17 @@ const ActiveChartBox = ({
   const [isDateModalOpen, setDateModalOpen] = useState(false);
   const [isFullscreenModalOpen, setFullscreenModalOpen] = useState(false);
 
-  // Pagination hook for main News Chat feed
-  const {
-    data: newsChatData = [],
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isInitialLoading
-  } = useChatroomStocksNewsChat(stockId);
-
   // Sync localDateRange when global dateRange change
   useEffect(() => {
     setLocalDateRange(dateRange);
   }, [dateRange]);
 
-  // NEW: Filtered Sentiment Hook for optimized fetching when specific range/filters are active
+  // Fetch the SAME window the Sentiment Chart uses (full time-filter range or
+  // the explicit custom range). Because the chart calls filtered-sentiment with
+  // identical params, React Query serves both panels from ONE cached fetch.
+  // A bar click no longer triggers its own fetch — the day's messages are
+  // already in this window, so the bar filter is applied purely client-side
+  // (see `displayedMessages`), which keeps bars and the chatbox in sync.
   const dates = useMemo(() => {
     if (!stockId) return [];
 
@@ -107,9 +101,11 @@ const ActiveChartBox = ({
     let end: Date | null = null;
 
     if (dateRange.start && dateRange.end) {
+      // Explicit range from the user -> honor it fully.
       start = dateRange.start;
       end = dateRange.end;
     } else if (startDate) {
+      // Time-filter / lookback window (matches the chart's start).
       start = new Date(startDate);
       end = new Date();
     }
@@ -119,35 +115,18 @@ const ActiveChartBox = ({
     return generateDateArray(start, end);
   }, [stockId, dateRange.start, dateRange.end, startDate]);
 
-  const hasServerSideFilters = useMemo(() => {
-    if (!activeFilters) return false;
-    return (
-      activeFilters.countries.length > 0 ||
-      activeFilters.platforms.length > 0 ||
-      activeFilters.influencers.length > 0 ||
-      activeFilters.chatRooms.length > 0 ||
-      !!barFilterDate ||
-      reactionFilter !== 'all' ||
-      !!(dateRange.start && dateRange.end)
-    );
-  }, [activeFilters, barFilterDate, reactionFilter, dateRange.start, dateRange.end]);
-
-  const apiFilters = useMemo(() => activeFilters ? {
-    source_names: (activeFilters.chatRooms && activeFilters.chatRooms.length > 0) ? activeFilters.chatRooms : undefined,
-    platforms: activeFilters.platforms,
-    influencers: activeFilters.influencers,
-    countries: activeFilters.countries,
-    sentiment: reactionFilter !== 'all' ? reactionFilter : undefined,
-    engagement: (barFilterType === 'likes' || barFilterType === 'dislikes') ? barFilterType : undefined,
-  } : undefined, [activeFilters, reactionFilter, barFilterType]);
-
+  // Single source of truth: fetch the FULL window once from the external
+  // filtered-sentiment API with NO server-side filters. All filtering
+  // (sidebar, sentiment, reaction, likes/dislikes, bar-date, search) is then
+  // applied client-side against this cached dataset, so switching filters is
+  // instant and never triggers another slow external call.
   const { data: filteredApiData, isLoading: isFilteredLoading, isFetching } = useFilteredSentiment(
     stockId,
     dates,
-    apiFilters,
-    true, // includeMessages = true
-    true, // includeKeywordSamples = true (Matches WordCloud)
-    hasServerSideFilters
+    undefined, // no server-side filters -> one cached fetch per stock+window
+    true, // includeMessages
+    false, // includeKeywordSamples not needed for the comment list
+    !!stockId && dates.length > 0
   );
 
   const handleFilterSelect = useCallback(
@@ -194,7 +173,7 @@ const ActiveChartBox = ({
       }));
     }
 
-    // If we have filtered API data (from date range or sidebar filters), use it
+    // The rich window fetched from the external filtered-sentiment API.
     if (filteredApiData && filteredApiData.date_results) {
       const items: ChatroomStocksChatSentiments[] = [];
       filteredApiData.date_results.forEach((result) => {
@@ -208,34 +187,17 @@ const ActiveChartBox = ({
               // Ensure we have properties needed for filtering
               count_likes: msg.count_likes,
               count_dislikes: msg.count_dislikes,
-              count_shares: 0, // Assuming 0 as it wasn't in FilteredSentimentMessage interface explicitly, check if needed
+              count_shares: 0, // external API has no share count today
               analyzed_at: msg.analyzed_at
             } as unknown as ChatroomStocksChatSentiments);
           });
         }
       });
-      if (items.length > 0) {
-        return items;
-      }
-    }
-
-    // Fallback to default paginated newsChatData.
-    if (newsChatData) {
-      return newsChatData.map(msg => ({
-        message_id: msg.message_id,
-        stock_id: stockId,
-        message_author: msg.username || 'Anonymous',
-        message_text: msg.message_text,
-        analyzed_at: msg.message_time,
-        source_name: msg.source,
-        count_likes: msg.likes_count,
-        count_dislikes: msg.dislikes_count,
-        count_shares: 0
-      } as ChatroomStocksChatSentiments));
+      return items;
     }
 
     return [];
-  }, [filteredApiData, newsChatData, stockId, overrideMessages]);
+  }, [filteredApiData, stockId, overrideMessages]);
 
   const displayedMessages = useMemo<ChatroomStocksChatSentiments[]>(() => {
     let items = [...baseMessages];
@@ -319,6 +281,17 @@ const ActiveChartBox = ({
     if (filter === 'sentiment-positive') {
       items = items.filter((m) => (m.llm_sentiment_label || '').toLowerCase().includes('positive'));
     }
+
+    // Reaction dropdown (All / Positive / Negative / Neutral) from the chart header.
+    // Applied client-side against llm_sentiment_label so it filters the visible
+    // comments regardless of whether the external API honours the sentiment param.
+    // `includes` intentionally matches "strong_positive"/"strong_negative" too.
+    if (reactionFilter && reactionFilter !== 'all') {
+      const target = reactionFilter.toLowerCase();
+      items = items.filter((m) =>
+        (m.llm_sentiment_label || '').toLowerCase().includes(target)
+      );
+    }
     if (filter === 'likes') {
       items = items.filter((m) => (m.count_likes || 0) > 0).sort((a, b) => (b.count_likes || 0) - (a.count_likes || 0));
     }
@@ -335,7 +308,7 @@ const ActiveChartBox = ({
     }
 
     return items;
-  }, [baseMessages, activeFilters, barFilterDate, barFilterType, filter, dateRange]);
+  }, [baseMessages, activeFilters, barFilterDate, barFilterType, filter, reactionFilter, dateRange]);
 
   const handleDateApply = () => {
     if (!localDateRange.start || !localDateRange.end) return;
@@ -403,44 +376,51 @@ const ActiveChartBox = ({
     (activeFilters?.searchTags && activeFilters.searchTags.length > 0)
   );
 
+  // Header shows the full filtered total; the list reveals it page by page.
   const calculatedTotal = useMemo(() => displayedMessages.length, [displayedMessages.length]);
 
-  const isLoadingFinal =
-    (hasServerSideFilters && isFilteredLoading && displayedMessages.length === 0) ||
-    (!hasServerSideFilters && isInitialLoading);
+  const isLoadingFinal = isFilteredLoading && displayedMessages.length === 0;
+
+  // --- Client-side reveal-on-scroll pagination ---
+  // The external API returns the whole window at once, so we page through the
+  // already-filtered result set locally: render PAGE_SIZE rows and reveal more
+  // as the user scrolls. Paging always runs over the *filtered* list.
+  const PAGE_SIZE = 50;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  const pagedMessages = useMemo(
+    () => displayedMessages.slice(0, visibleCount),
+    [displayedMessages, visibleCount]
+  );
+
+  const hasMoreToReveal = visibleCount < displayedMessages.length;
 
   // --- Virtualization Setup ---
   const parentRef = useRef<HTMLDivElement>(null);
 
   const rowVirtualizer = useVirtualizer({
-    count: displayedMessages.length,
+    count: pagedMessages.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 150, // Estimate row height
     overscan: 5,
   });
 
   const virtualItems = rowVirtualizer.getVirtualItems();
-  const lastFetchIndexRef = useRef<number | null>(null);
 
-  // Infinite scroll trigger
+  // Reset to the first page and scroll to top whenever the filtered set changes.
   useEffect(() => {
-    if (hasServerSideFilters) return;
-    const container = parentRef.current;
-    if (!container || container.scrollTop <= 0) return;
+    setVisibleCount(PAGE_SIZE);
+    parentRef.current?.scrollTo({ top: 0 });
+  }, [displayedMessages]);
 
+  // Reveal the next page when the user scrolls near the bottom.
+  useEffect(() => {
     const lastItem = virtualItems[virtualItems.length - 1];
     if (!lastItem) return;
-    if (lastFetchIndexRef.current === lastItem.index) return;
-
-    if (
-      lastItem.index >= displayedMessages.length - 1 &&
-      hasNextPage &&
-      !isFetchingNextPage
-    ) {
-      lastFetchIndexRef.current = lastItem.index;
-      fetchNextPage();
+    if (lastItem.index >= pagedMessages.length - 1 && hasMoreToReveal) {
+      setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, displayedMessages.length));
     }
-  }, [virtualItems, displayedMessages.length, hasNextPage, isFetchingNextPage, fetchNextPage, hasServerSideFilters]);
+  }, [virtualItems, pagedMessages.length, hasMoreToReveal, displayedMessages.length]);
 
   return (
     <CardLayout variant="black" sx={styles.container}>
@@ -500,23 +480,23 @@ const ActiveChartBox = ({
                 }}
               >
                 <ActiveChartBoxCard
-                  message={displayedMessages[virtualRow.index]}
-                  isLast={virtualRow.index === displayedMessages.length - 1}
+                  message={pagedMessages[virtualRow.index]}
+                  isLast={virtualRow.index === pagedMessages.length - 1}
                 />
               </div>
             ))}
-            {isFetchingNextPage && (
+            {hasMoreToReveal && (
               <div
                 style={{
                   position: 'absolute',
                   top: `${rowVirtualizer.getTotalSize()}px`,
                   width: '100%',
                   padding: '16px',
-                  textAlign: 'center'
+                  textAlign: 'center',
                 }}
               >
                 <Typography variant="body2" color="textSecondary">
-                  Loading more...
+                  Loading more… ({pagedMessages.length} of {displayedMessages.length})
                 </Typography>
               </div>
             )}

@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm';
 import { QueryEngine } from '../../../common/query-engine';
 import {
   SCHEMA_NAMES,
+  TABLE_NAMES,
   VIEW_NAMES,
 } from '../../../common/database/constants';
 import {

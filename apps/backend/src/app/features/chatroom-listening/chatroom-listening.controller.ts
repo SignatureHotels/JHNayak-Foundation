@@ -128,9 +128,11 @@ export class ChatroomListeningController {
   async getChatroomStocksNewsChat(
     @Param('stockId') stockId: number,
     @Query('limit') limit?: number,
-    @Query('offset') offset?: number
+    @Query('offset') offset?: number,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string
   ): Promise<PaginatedResponse<ChatroomStocksNewsChat>> {
-    return this.chatroomListeningService.getChatroomStocksNewsChat(stockId, limit, offset);
+    return this.chatroomListeningService.getChatroomStocksNewsChat(stockId, limit, offset, startDate, endDate);
   }
 
   @Get('chat-sentiments/:stockId')

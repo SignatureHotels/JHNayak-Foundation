@@ -73,14 +73,18 @@ export const chatroomListeningQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getChatroomAiChatInteractions(apiClient, stockId, limit, offset, sessionId, username, chatbot_mode),
   }),
-  stocksNewsChat: (stockId: number, limit?: number, offset?: number) => ({
-    queryKey: CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_NEWS_CHAT(
-      stockId,
-      limit,
-      offset
-    ),
+  stocksNewsChat: (stockId: number, limit?: number, offset?: number, startDate?: string, endDate?: string) => ({
+    queryKey: [
+      ...CHATROOM_LISTENING_QUERY_KEYS.CHATROOM_STOCKS_NEWS_CHAT(
+        stockId,
+        limit,
+        offset
+      ),
+      startDate,
+      endDate,
+    ],
     queryFn: (apiClient: AxiosInstance) =>
-      getChatroomStocksNewsChat(apiClient, stockId, limit, offset),
+      getChatroomStocksNewsChat(apiClient, stockId, limit, offset, startDate, endDate),
   }),
   stocksChatSentiments: (
     stockId: number,

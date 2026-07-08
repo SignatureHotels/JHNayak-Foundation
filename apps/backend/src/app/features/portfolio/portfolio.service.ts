@@ -75,6 +75,10 @@ export class PortfolioService extends BaseService {
     private readonly mutationsService: PortfolioMutationsService
   ) {
     super(database);
+    // Injected for DI-graph parity with legacy callers; not used directly here.
+    void this.queryEngine;
+    void this.configService;
+    void this.supportMailService;
   }
 
   // ---------------------------------------------------------------------------
