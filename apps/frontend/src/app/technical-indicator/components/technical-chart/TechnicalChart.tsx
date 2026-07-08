@@ -26,7 +26,9 @@ import {
   getHistoricalChange,
   normalizeCandle,
 } from './chartUtils';
+import { useAiTechnicalOutlook } from '../../../../api-hooks/technical-indicator/useAiTechnicalOutlook';
 import {
+  AutoPriceLevel,
   ChartCandle,
   ChartDisplayMode,
   DrawingClickPosition,
@@ -90,10 +92,12 @@ const TechnicalChart = ({
     useState<PendingTextAnnotation | null>(null);
   const [selectedDrawing, setSelectedDrawing] =
     useState<DrawingSelection | null>(null);
-  const [lastIntradayCandles, setLastIntradayCandles] = useState<ChartCandle[]>(
-    []
-  );
-  const [lastEodCandles, setLastEodCandles] = useState<ChartCandle[]>([]);
+  const [intradayCandlesByStock, setIntradayCandlesByStock] = useState<
+    Record<string, ChartCandle[]>
+  >({});
+  const [eodCandlesByStock, setEodCandlesByStock] = useState<
+    Record<string, ChartCandle[]>
+  >({});
 
   const isIntradayPeriod = selectedPeriod === '1d';
   const eodDays = isIntradayPeriod
@@ -130,6 +134,14 @@ const TechnicalChart = ({
   const afterMarketFetchEnabled =
     canFetchPrices && (!shouldFetchWhenInView || priceFeedInView);
 
+  const stockScopeKey = useMemo(
+    () =>
+      stockId
+        ? `${stockId}:${displaySymbol}`
+        : displaySymbol || 'unknown',
+    [displaySymbol, stockId]
+  );
+
   useEffect(() => {
     setDrawingLines([]);
     setTextAnnotations([]);
@@ -137,7 +149,7 @@ const TechnicalChart = ({
     setPendingDrawingPoint(null);
     setPendingTextAnnotation(null);
     setActiveInteractionMode(null);
-  }, [selectedPeriod]);
+  }, [selectedPeriod, stockScopeKey]);
 
   const realtimeCandles = useMemo(
     () => mapRowsToCandles(rawRealtimeRows, true),
@@ -149,20 +161,29 @@ const TechnicalChart = ({
   );
 
   useEffect(() => {
-    if (realtimeCandles.length > 0) {
-      setLastIntradayCandles(realtimeCandles);
-    }
-  }, [realtimeCandles]);
+    if (realtimeCandles.length === 0) return;
+
+    setIntradayCandlesByStock((current) => ({
+      ...current,
+      [stockScopeKey]: realtimeCandles,
+    }));
+  }, [realtimeCandles, stockScopeKey]);
 
   useEffect(() => {
-    if (eodCandles.length > 0) {
-      setLastEodCandles(eodCandles);
-    }
-  }, [eodCandles]);
+    if (eodCandles.length === 0) return;
+
+    setEodCandlesByStock((current) => ({
+      ...current,
+      [stockScopeKey]: eodCandles,
+    }));
+  }, [eodCandles, stockScopeKey]);
+
+  const cachedIntradayCandles = intradayCandlesByStock[stockScopeKey] ?? [];
+  const cachedEodCandles = eodCandlesByStock[stockScopeKey] ?? [];
 
   const eodSource = useMemo(
-    () => (eodCandles.length > 0 ? eodCandles : lastEodCandles),
-    [eodCandles, lastEodCandles]
+    () => (eodCandles.length > 0 ? eodCandles : cachedEodCandles),
+    [cachedEodCandles, eodCandles]
   );
   const visibleCandleLimit = MAX_VISIBLE_CANDLES_BY_PERIOD[selectedPeriod];
   const { allCandles, chartUsesIntradayTimestamps } = useMemo(() => {
@@ -174,7 +195,7 @@ const TechnicalChart = ({
     }
 
     const intradaySource =
-      realtimeCandles.length > 0 ? realtimeCandles : lastIntradayCandles;
+      realtimeCandles.length > 0 ? realtimeCandles : cachedIntradayCandles;
     let sessionCandles = intradaySource;
 
     if (chartSessionDateKey) {
@@ -202,10 +223,10 @@ const TechnicalChart = ({
       chartUsesIntradayTimestamps: true,
     };
   }, [
+    cachedIntradayCandles,
     eodSource,
     intradaySession,
     isIntradayPeriod,
-    lastIntradayCandles,
     chartSessionDateKey,
     realtimeCandles,
   ]);
@@ -281,10 +302,80 @@ const TechnicalChart = ({
   const ma20 = useMemo(() => getAverageClose(allCandles, 20), [allCandles]);
   const ma50 = useMemo(() => getAverageClose(allCandles, 50), [allCandles]);
   const ma200 = useMemo(() => getAverageClose(allCandles, 200), [allCandles]);
-  const autoPriceLevels = useMemo(
+  const computedPriceLevels = useMemo(
     () => getAutoSupportResistanceLevels(candles),
     [candles]
   );
+
+  const { data: aiTechnicalOutlook } = useAiTechnicalOutlook(
+    stockId ?? 0,
+    '1D',
+    shouldFetchWhenInView,
+    {
+      enabled: !!stockId,
+    }
+  );
+
+  const parseSupportResistanceValue = (value: unknown) => {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+
+    if (typeof value === 'string') {
+      const numeric = value
+        .replace(/[^0-9.\-]/g, '')
+        .trim();
+      if (numeric === '') return null;
+      const parsed = Number(numeric);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+
+    return null;
+  };
+
+  const aiPriceLevels = useMemo(() => {
+    if (!aiTechnicalOutlook) return [];
+
+    const levels: AutoPriceLevel[] = [];
+    const resistancePrice = parseSupportResistanceValue(
+      aiTechnicalOutlook.resistance
+    );
+    const supportPrice = parseSupportResistanceValue(aiTechnicalOutlook.support);
+
+    if (resistancePrice !== null) {
+      levels.push({
+        type: 'resistance',
+        price: resistancePrice,
+        touches: 1,
+        source: 'ai',
+      });
+    }
+
+    if (supportPrice !== null) {
+      levels.push({
+        type: 'support',
+        price: supportPrice,
+        touches: 1,
+        source: 'ai',
+      });
+    }
+
+    return levels;
+  }, [aiTechnicalOutlook]);
+
+  const autoPriceLevels = useMemo(() => {
+    if (aiPriceLevels.length === 0) {
+      return computedPriceLevels;
+    }
+
+    return [
+      ...computedPriceLevels.filter(
+        (level) => !aiPriceLevels.some((aiLevel) => aiLevel.type === level.type)
+      ),
+      ...aiPriceLevels,
+    ];
+  }, [aiPriceLevels, computedPriceLevels]);
+
   const chartTitle = `${displaySymbol} Technical Chart`;
   const priceSeriesName = displaySymbol;
   const showChart = candles.length > 0;
@@ -530,6 +621,7 @@ const TechnicalChart = ({
     <TechnicalChartContent
       activeIndicators={activeIndicators}
       chartDisplayMode={chartDisplayMode}
+      chartSeriesKey={stockScopeKey}
       chartTitle={chartTitle}
       highchartsOptions={highchartsOptions}
       activeInteractionMode={activeInteractionMode}

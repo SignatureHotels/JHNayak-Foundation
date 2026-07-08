@@ -134,8 +134,8 @@ export const getLatestRealtimeDateKey = (
     Array.isArray(records) && records.length > 0
       ? records
       : Object.values(realtimeBySymbol ?? {}).flatMap((candidateRows) =>
-          Array.isArray(candidateRows) ? candidateRows : []
-        );
+        Array.isArray(candidateRows) ? candidateRows : []
+      );
 
   if (!rows.length) return undefined;
 

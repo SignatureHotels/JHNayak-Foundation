@@ -3,6 +3,7 @@ import { useHistoricalPriceEod } from '../../../api-hooks/insights/useHistorical
 import { useRealtimePrices } from '../../../api-hooks/insights/useRealtimePrices';
 import { useStockChartMetadata } from '../../../api-hooks/insights/useStockChartMetadata';
 import { useStockFromTicker } from '../../../hooks/useStockFromTicker';
+import { resolveFmpSessionPrice } from '../../../utils';
 import { normalizeTickerForInsights } from '../../../utils/normalizeTickerForInsights';
 import {
   getEodRowsForSymbol,
@@ -10,10 +11,12 @@ import {
   getRealtimeRowsForSymbol,
   uniqueSymbolCandidates,
 } from '../../insights/utils/chart-price-helpers';
+import { buildStockSessionInput } from '../../portfolio/utils/exchangeSession.config';
 import {
   INTRADAY_LIVE_REFETCH_MS,
   INTRADAY_LIVE_STALE_TIME_MS,
   getMarketSessionForInsights,
+  isStockMarketOpen,
   shouldPollIntradayForInsights,
 } from '../../portfolio/utils/equityMarketSession';
 import {
@@ -39,6 +42,8 @@ export const useTechnicalPriceFeed = ({
     [effectiveTicker]
   );
   const canFetch = Boolean(effectiveTicker);
+  const listingTicker = stockData?.ticker?.trim() || '';
+  const canonicalTicker = stockData?.canonical_ticker?.trim() || '';
 
   const {
     data: chartMeta,
@@ -54,6 +59,8 @@ export const useTechnicalPriceFeed = ({
     () =>
       uniqueSymbolCandidates([
         chartMeta?.stock_ticker,
+        canonicalTicker,
+        listingTicker,
         stockData?.ticker,
         fallbackStockTicker,
         effectiveTicker,
@@ -61,6 +68,8 @@ export const useTechnicalPriceFeed = ({
       ]),
     [
       chartMeta?.stock_ticker,
+      canonicalTicker,
+      listingTicker,
       stockData?.ticker,
       fallbackStockTicker,
       effectiveTicker,
@@ -143,10 +152,53 @@ export const useTechnicalPriceFeed = ({
 
   const displaySymbol =
     chartMeta?.stock_ticker ||
-    stockData?.ticker?.trim() ||
+    canonicalTicker ||
+    listingTicker ||
     fallbackStockTicker ||
     effectiveTicker ||
     'Stock';
+
+  const fmpSymbol = listingTicker || chartMeta?.stock_ticker || fallbackStockTicker;
+
+  const sessionInput = useMemo(
+    () =>
+      stockData
+        ? buildStockSessionInput({
+            ticker: stockData.ticker,
+            exchange:
+              'exchange' in stockData ? stockData.exchange : undefined,
+            country_name_display: stockData.country_name_display,
+            country_name: stockData.country_name,
+          })
+        : {
+            ticker: listingTicker || effectiveTicker || '',
+            countryNameDisplay: undefined,
+            countryName: undefined,
+          },
+    [effectiveTicker, listingTicker, stockData]
+  );
+
+  const isMarketOpen = useMemo(() => {
+    void sessionClock;
+    return isStockMarketOpen(sessionInput);
+  }, [sessionClock, sessionInput]);
+
+  const fmpSession = useMemo(
+    () =>
+      resolveFmpSessionPrice(
+        isMarketOpen ? realtimeBySymbol?.[fmpSymbol] : undefined,
+        eodBySymbol[fmpSymbol],
+        isMarketOpen
+      ),
+    [eodBySymbol, fmpSymbol, isMarketOpen, realtimeBySymbol]
+  );
+
+  const hasLiveIntraday =
+    fmpSession.status === 'ok' && fmpSession.source !== 'none';
+  const livePrice = fmpSession.currentPrice;
+  const liveChangePct = fmpSession.percentChange;
+  const liveChangeValue = fmpSession.priceChange;
+  const chartSessionDateKey = latestIntradayDateKey;
 
   const intradaySession = useMemo(
     () =>
@@ -190,7 +242,13 @@ export const useTechnicalPriceFeed = ({
     rawRealtimeRows,
     rawEodRows,
     latestIntradayDateKey,
+    chartSessionDateKey,
     displaySymbol,
+    intradaySession,
+    hasLiveIntraday,
+    livePrice,
+    liveChangePct,
+    liveChangeValue,
     sessionVolume,
     latestEodVolume,
     realtimeFetching,
@@ -198,5 +256,6 @@ export const useTechnicalPriceFeed = ({
     eodFetching,
     eodLoading,
     ref: chartMetaRef,
+    inView: chartMetaInView,
   };
 };
