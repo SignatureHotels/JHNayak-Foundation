@@ -48,18 +48,12 @@ export class InsightsService {
    */
   private static readonly INTRADAY_SYMBOL_CONCURRENCY = 4;
   private static readonly HISTORICAL_SYMBOL_CONCURRENCY = 4;
-
-  private readonly marketHoursCacheTtl: number;
+  private static readonly MARKET_HOURS_CACHE_TTL_SECONDS = 60;
 
   constructor(
     private readonly queryEngine: QueryEngine,
     @Inject(REDIS_CLIENT) private readonly redis: Redis
-  ) {
-    const marketHoursTtlStr = process.env.MARKET_HOURS_CACHE_TTL_SECONDS;
-    this.marketHoursCacheTtl = marketHoursTtlStr
-      ? parseInt(marketHoursTtlStr, 10)
-      : 300;
-  }
+  ) {}
 
   private async mapInBatches<TInput, TOutput>(
     items: TInput[],
@@ -837,7 +831,7 @@ export class InsightsService {
         InsightsService.MARKET_HOURS_REDIS_KEY,
         JSON.stringify(byExchange),
         'EX',
-        this.marketHoursCacheTtl
+        InsightsService.MARKET_HOURS_CACHE_TTL_SECONDS
       );
     } catch (_e) {
       // ignore redis write errors

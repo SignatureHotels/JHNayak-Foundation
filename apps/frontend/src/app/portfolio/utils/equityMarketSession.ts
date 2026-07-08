@@ -222,3 +222,31 @@ export function buildSessionOpenDate(
   marketOpen.setHours(sessionOpen[0], sessionOpen[1], 0, 0);
   return marketOpen;
 }
+
+/** Legacy shape used by technical-indicator charts. */
+export type SessionDef = {
+  timeZone: string;
+  open: [number, number];
+  close: [number, number];
+};
+
+export function getMarketSessionForInsights(
+  countryNameDisplay: string | undefined | null,
+  symbol?: string | null
+): SessionDef | null {
+  const session = resolveActiveExchangeSession({
+    ticker: symbol,
+    countryNameDisplay,
+    countryName: countryNameDisplay,
+  });
+  if (!session) return null;
+  return {
+    timeZone: session.timeZone,
+    open: session.open,
+    close: session.close,
+  };
+}
+
+/** Technical-indicator views: shorter stale window while polling intraday. */
+export const INTRADAY_LIVE_STALE_TIME_MS = 12_000;
+export const INTRADAY_GRID_STALE_TIME_MS = 20_000;

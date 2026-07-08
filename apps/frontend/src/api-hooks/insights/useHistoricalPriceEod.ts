@@ -9,13 +9,14 @@ import { HistoricalEodRecord } from '../../api/insights/insights';
 export const useHistoricalPriceEod = (
   symbols: string[],
   days?: number,
-  enabled = true
+  enabled = true,
+  shouldFetchWhenInView = false
 ) => {
   const query = insightsQueries.historicalPriceEod(symbols, days);
   return useApiQuery<Record<string, HistoricalEodRecord[]>>(
     query.queryKey,
     query.queryFn,
-    false,
+    shouldFetchWhenInView,
     {
       enabled: symbols.length > 0 && enabled,
       staleTime: PRICE_DATA_STALE_TIME_MS,

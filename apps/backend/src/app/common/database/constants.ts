@@ -94,5 +94,16 @@ export const VIEW_NAMES = {
     VW_MARKET_AI_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_market_ai_analysis`,
     /** Ingestion jobs list API — `vw_stock_ingestion_request_progress` (not `vw_stock_ingestion_job_progress`). */
     VW_STOCK_INGESTION_JOB_PROGRESS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stock_ingestion_request_progress`,
+    VW_TECHNICAL_INDICATOR_V2: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_indicator_v2`,
+    VW_TECHNICAL_INDICATOR_ANALYSIS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_indicator_analysis`,
+    VW_ENHANCED_COMPOSITE_SIGNALS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_enhanced_composite_signals`,
+    VW_TECHNICAL_AI_OUTLOOK: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_ai_outlook`,
+    VW_TECHNICAL_AI_NEWS_SUMMARY: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_ai_news_summary`,
+    VW_TECHNICAL_AI_EVENTS: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_ai_events`,
+    VW_TECHNICAL_ALPHA_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_alpha_score`,
+    VW_TECHNICAL_SENTIMENT_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_sentiment_score`,
+    VW_TECHNICAL_NEWS_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_news_score`,
+    VW_TECHNICAL_EVENTS_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_events_score`,
+    VW_STOCKS_FUNDAMENTAL_GRADES: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_fundamental_grades`,
   },
 };
