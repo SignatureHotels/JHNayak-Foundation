@@ -766,6 +766,8 @@ export class InsightsService {
         name: string;
         openingHour: string;
         closingHour: string;
+        openingAdditional?: string;
+        closingAdditional?: string;
         timezone: string;
         isMarketOpen: boolean;
       }
@@ -808,6 +810,8 @@ export class InsightsService {
         name: string;
         openingHour: string;
         closingHour: string;
+        openingAdditional?: string;
+        closingAdditional?: string;
         timezone: string;
         isMarketOpen: boolean;
       }
@@ -821,6 +825,13 @@ export class InsightsService {
         name: String(row?.name ?? ''),
         openingHour: String(row?.openingHour ?? ''),
         closingHour: String(row?.closingHour ?? ''),
+        // Second (afternoon) session for lunch-break markets (e.g. Tokyo/JPX).
+        ...(row?.openingAdditional
+          ? { openingAdditional: String(row.openingAdditional) }
+          : {}),
+        ...(row?.closingAdditional
+          ? { closingAdditional: String(row.closingAdditional) }
+          : {}),
         timezone: String(row?.timezone ?? ''),
         isMarketOpen: Boolean(row?.isMarketOpen),
       };
@@ -849,6 +860,8 @@ export class InsightsService {
       name?: string;
       openingHour?: string;
       closingHour?: string;
+      openingAdditional?: string;
+      closingAdditional?: string;
       timezone?: string;
       isMarketOpen?: boolean;
     }>

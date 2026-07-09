@@ -10,6 +10,10 @@ export type FmpExchangeMarketHoursRow = {
   name: string;
   openingHour: string;
   closingHour: string;
+  /** Second (afternoon) session for lunch-break markets, e.g. Tokyo/JPX 12:30 PM. */
+  openingAdditional?: string;
+  /** Second (afternoon) session close; the true daily close for lunch-break markets. */
+  closingAdditional?: string;
   timezone: string;
   isMarketOpen: boolean;
 };
@@ -200,7 +204,11 @@ export function resolveExchangeSessionFromFmp(
   if (!fmpRow?.timezone) return undefined;
 
   const open = parseFmpHourString(fmpRow.openingHour);
-  const close = parseFmpHourString(fmpRow.closingHour);
+  // Lunch-break markets report the real daily close in `closingAdditional`
+  // (e.g. Tokyo/JPX 03:30 PM); fall back to `closingHour` for single-session ones.
+  const close =
+    parseFmpHourString(fmpRow.closingAdditional) ??
+    parseFmpHourString(fmpRow.closingHour);
   if (!open || !close) return undefined;
 
   return {

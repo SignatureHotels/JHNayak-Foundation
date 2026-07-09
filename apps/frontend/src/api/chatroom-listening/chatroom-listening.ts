@@ -61,6 +61,19 @@ export interface FilteredSentimentDateResult {
   messages: FilteredSentimentMessage[];
 }
 
+/**
+ * One keyword/theme from the external `filtered-sentiment` response when
+ * `include_keyword_samples` is on. `message_count` is the true (uncapped)
+ * weight; `sample_messages` is a capped sample (top `max_sample_per_keyword`)
+ * used for the word-click drill-down.
+ */
+export interface FilteredSentimentWordCloudItem {
+  keyword: string;
+  message_count: number;
+  message_ids?: number[];
+  sample_messages?: FilteredSentimentMessage[];
+}
+
 export interface FilteredSentimentResponse {
   success: boolean;
   stock_id: string;
@@ -80,7 +93,8 @@ export interface FilteredSentimentResponse {
   overall_sentiment_label: string;
   overall_weighted_sentiment: number;
   overall_weighted_label: string;
-  wordcloud: unknown[];
+  wordcloud?: FilteredSentimentWordCloudItem[];
+  csv_download_url?: string | null;
   error?: string;
 }
 
