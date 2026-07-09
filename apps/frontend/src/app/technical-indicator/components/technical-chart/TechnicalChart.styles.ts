@@ -1,6 +1,4 @@
 import { alpha, useTheme } from '@mui/material';
-import type { Theme } from '@mui/material';
-import type { SystemStyleObject } from '@mui/system';
 import { useCommonStyles } from '../../../../assets/styles/commonStyles';
 import { themeColors } from '../../../../theme/palette';
 import type { ChartThemeMode } from './types';
@@ -237,6 +235,28 @@ export const useTechnicalChartStyles = (chartThemeMode: ChartThemeMode = 'dark')
       marginLeft: theme.spacing(0.4),
       textShadow: 'none',
     },
+    movingAverageMa20: {
+      color: '#4EA3FF',
+    },
+    movingAverageMa50: {
+      color: '#00DDF2',
+    },
+    movingAverageMa200: {
+      color: '#FFCF33',
+    },
+    candlestickIcon: {
+      width: 19,
+      height: 19,
+      display: 'block',
+    },
+    chartContainer: {
+      width: '100%',
+      height: '100%',
+    },
+    overlayPosition: (left: number, top: number) => ({
+      left,
+      top,
+    }),
     chartPeriodSelectWrapper: {
       flexShrink: 0,
       minWidth: theme.spacing(10.5),
@@ -414,7 +434,7 @@ export const useTechnicalChartStyles = (chartThemeMode: ChartThemeMode = 'dark')
       fontWeight: 500,
       pointerEvents: 'none' as const,
     },
-  } satisfies Record<string, SystemStyleObject<Theme>>;
+  };
 
   return styles;
 };

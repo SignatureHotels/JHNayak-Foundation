@@ -6,7 +6,7 @@ import { useTechnicalSentimentScore } from '../../../../api-hooks/technical-indi
 import { useTechnicalFundamentalGrades } from '../../../../api-hooks/technical-indicator/useTechnicalFundamentalGrades';
 import { useTechnicalNewsScore } from '../../../../api-hooks/technical-indicator/useTechnicalNewsScore';
 import { useTechnicalEventsScore } from '../../../../api-hooks/technical-indicator/useTechnicalEventsScore';
-import { getTechnicalIndicatorPalette, TechnicalIndicatorColorMode } from '../../utils/colorMode';
+import { TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useAlphaIntelligenceBreakdownStyles } from './AlphaIntelligenceBreakdown.styles';
 
 type AlphaIntelligenceBreakdownProps = {
@@ -172,7 +172,6 @@ const AlphaIntelligenceBreakdown = ({
   shouldFetchWhenInView = false,
 }: AlphaIntelligenceBreakdownProps) => {
   const styles = useAlphaIntelligenceBreakdownStyles(colorMode);
-  const colors = getTechnicalIndicatorPalette(colorMode);
   const { stockId, isLoading: isStockLoading } = useStockFromTicker();
   const canFetchStockData = Boolean(stockId) && !isStockLoading;
 
@@ -245,7 +244,7 @@ const AlphaIntelligenceBreakdown = ({
       <Box sx={styles.card}>
         {isLoading ? (
           <Box sx={styles.stateContent}>
-            <CircularProgress size={32} sx={{ color: colors.accent }} />
+            <CircularProgress size={32} sx={styles.loadingSpinner} />
           </Box>
         ) : error ? (
           <Box sx={styles.stateContent}>

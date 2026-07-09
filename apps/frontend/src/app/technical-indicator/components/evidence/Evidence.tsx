@@ -13,7 +13,7 @@ import { useTechnicalSentimentScore } from '../../../../api-hooks/technical-indi
 import { useTechnicalNewsScore } from '../../../../api-hooks/technical-indicator/useTechnicalNewsScore';
 import { useTechnicalEventsScore } from '../../../../api-hooks/technical-indicator/useTechnicalEventsScore';
 import { useTechnicalFundamentalGrades } from '../../../../api-hooks/technical-indicator/useTechnicalFundamentalGrades';
-import { getTechnicalIndicatorPalette, TechnicalIndicatorColorMode } from '../../utils/colorMode';
+import { TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useEvidenceStyles } from './Evidence.styles';
 
 type EvidenceRow = {
@@ -355,7 +355,6 @@ const Evidence = ({
   shouldFetchWhenInView = false,
 }: EvidenceProps) => {
   const styles = useEvidenceStyles(colorMode);
-  const colors = getTechnicalIndicatorPalette(colorMode);
   const { stockId, isLoading: isStockLoading } = useStockFromTicker();
   const canFetchStockData = Boolean(stockId) && !isStockLoading;
 
@@ -457,18 +456,8 @@ const Evidence = ({
     return (
       <Box ref={ref} sx={styles.container}>
         <Typography sx={styles.title}>Evidence At A Glance</Typography>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: 180,
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 1,
-          }}
-        >
-          <CircularProgress size={32} sx={{ color: colors.accent }} />
+        <Box sx={styles.loadingCard}>
+          <CircularProgress size={32} sx={styles.loadingSpinner} />
         </Box>
       </Box>
     );

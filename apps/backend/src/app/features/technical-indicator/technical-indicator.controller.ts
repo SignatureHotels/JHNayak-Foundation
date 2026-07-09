@@ -51,9 +51,18 @@ export class TechnicalIndicatorController {
 
   @Get('analysis')
   async getIndicatorAnalysis(
-    @Query('stockId') stockId = ''
+    @Query('stockId') stockId = '',
+    @Query('days') days?: string,
+    @Query('metric') metric?: string
   ): Promise<TechnicalIndicatorAnalysis[]> {
-    return this.technicalIndicatorService.getIndicatorAnalysis(Number(stockId));
+    const daysNumber =
+      days !== undefined && days !== '' ? Number(days) : undefined;
+
+    return this.technicalIndicatorService.getIndicatorAnalysis(
+      Number(stockId),
+      daysNumber,
+      metric
+    );
   }
 
   @Get('enhanced-composite-signals')

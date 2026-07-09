@@ -21,32 +21,6 @@ export const formatSignedPercent = (value: number) => {
   return `${sign}${value.toFixed(2)}`;
 };
 
-export const formatChartDateLabel = (date: string | undefined) => {
-  if (!date) return '--';
-
-  const dateTimeMatch = date
-    .trim()
-    .match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
-
-  if (!dateTimeMatch) {
-    return date;
-  }
-
-  const parsed = new Date(
-    Number(dateTimeMatch[1]),
-    Number(dateTimeMatch[2]) - 1,
-    Number(dateTimeMatch[3]),
-    Number(dateTimeMatch[4] ?? 0),
-    Number(dateTimeMatch[5] ?? 0)
-  );
-
-  return parsed.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-};
-
 export const formatVolume = (value: number | null | undefined) => {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return '--';
@@ -71,10 +45,41 @@ export const getAverageClose = (candles: ChartCandle[], length: number) => {
   return total / slice.length;
 };
 
+/** Rolling SMA of close prices as [x, y] points (for chart line series). */
+export const buildSmaSeries = (
+  closeSeries: number[][],
+  period: number
+): number[][] => {
+  if (closeSeries.length < period || period <= 0) return [];
+
+  const points: number[][] = [];
+  let rollingSum = 0;
+
+  for (let index = 0; index < closeSeries.length; index += 1) {
+    const close = Number(closeSeries[index][1]);
+    if (!Number.isFinite(close)) continue;
+
+    rollingSum += close;
+
+    if (index >= period) {
+      const drop = Number(closeSeries[index - period][1]);
+      if (Number.isFinite(drop)) {
+        rollingSum -= drop;
+      }
+    }
+
+    if (index >= period - 1) {
+      points.push([closeSeries[index][0], rollingSum / period]);
+    }
+  }
+
+  return points;
+};
+
 export const normalizeCandle = (
   row: Record<string, unknown>
 ): ChartCandle | null => {
-  const date =
+  const rawDate =
     typeof row.date === 'string'
       ? row.date
       : typeof row.label === 'string'
@@ -90,9 +95,26 @@ export const normalizeCandle = (
   const volume =
     toFiniteNumber(row.volume as number | string | null | undefined) ?? 0;
 
-  if (!date || open === null || high === null || low === null || close === null) {
+  if (
+    !rawDate ||
+    open === null ||
+    high === null ||
+    low === null ||
+    close === null
+  ) {
     return null;
   }
+
+  // Prefer an explicit YYYY-MM-DD prefix for EOD rows so candle dates stay
+  // calendar-stable regardless of timezone serialization.
+  const datePrefix = String(rawDate).trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  const hasIntradayTime = /[T ]\d{2}:\d{2}/.test(String(rawDate).trim());
+  const date =
+    hasIntradayTime && !/T00:00:00/.test(String(rawDate).trim())
+      ? String(rawDate).trim()
+      : datePrefix
+        ? datePrefix[1]
+        : String(rawDate).trim();
 
   return { date, open, high, low, close, volume };
 };
@@ -250,6 +272,111 @@ export const getAutoSupportResistanceLevels = (
   );
 };
 
+const pad2 = (value: number) => String(value).padStart(2, '0');
+
+const formatYmd = (year: number, month: number, day: number) =>
+  `${year}-${pad2(month)}-${pad2(day)}`;
+
+/**
+ * Normalize any date-like value to a calendar YYYY-MM-DD key.
+ *
+ * - Plain `YYYY-MM-DD` → use as-is (backend to_char path).
+ * - ISO/timestamptz → use **local** calendar day so Postgres dates that
+ *   serialize as previous-day UTC (e.g. `2026-06-30T18:30:00.000Z` for
+ *   2026-07-01 IST midnight) map to the correct trading date.
+ */
+export const toAnalysisDateKey = (
+  value: string | Date | null | undefined
+): string | null => {
+  if (value == null) return null;
+
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    return formatYmd(
+      value.getFullYear(),
+      value.getMonth() + 1,
+      value.getDate()
+    );
+  }
+
+  const raw = String(value).trim();
+  if (!raw) return null;
+
+  const dateOnly = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) {
+    return dateOnly[0];
+  }
+
+  const parsed = new Date(raw.includes(' ') ? raw.replace(' ', 'T') : raw);
+  if (Number.isNaN(parsed.getTime())) {
+    const fallback = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+    return fallback ? fallback[1] : null;
+  }
+
+  return formatYmd(
+    parsed.getFullYear(),
+    parsed.getMonth() + 1,
+    parsed.getDate()
+  );
+};
+
+export const formatChartDateLabel = (date: string | undefined) => {
+  if (!date) return '--';
+
+  const dateKey = toAnalysisDateKey(date);
+  if (!dateKey) return date;
+
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const parsed = new Date(year, month - 1, day);
+
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
+/** Format a chart x timestamp to the same calendar label as the axis (local). */
+export const formatChartTimestampLabel = (timestamp: number) => {
+  if (!Number.isFinite(timestamp)) return '--';
+
+  return new Date(timestamp).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
+/** Align DB indicator rows onto candle timestamps by calendar date key. */
+export const alignIndicatorSeriesToCandles = (
+  candles: ChartCandle[],
+  rows: Array<{ analysis_date?: string | Date | null; value?: number | null }>,
+  isIntradayPeriod: boolean
+): [number, number][] => {
+  const valueByDate = new Map<string, number>();
+
+  rows.forEach((row) => {
+    const dateKey = toAnalysisDateKey(row.analysis_date);
+    const value = Number(row.value);
+    if (!dateKey || !Number.isFinite(value)) return;
+    valueByDate.set(dateKey, value);
+  });
+
+  const points: [number, number][] = [];
+
+  candles.forEach((candle) => {
+    const dateKey = toAnalysisDateKey(candle.date);
+    if (!dateKey) return;
+
+    const value = valueByDate.get(dateKey);
+    if (value === undefined) return;
+
+    points.push([getCandleTimestamp(candle.date, isIntradayPeriod), value]);
+  });
+
+  return points;
+};
+
 export const getCandleTimestamp = (
   date: string,
   isIntradayPeriod: boolean
@@ -259,24 +386,40 @@ export const getCandleTimestamp = (
     /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/
   );
   const dateOnlyMatch = normalizedDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const timestamp =
-    isIntradayPeriod && dateTimeMatch
-      ? new Date(
-        Number(dateTimeMatch[1]),
-        Number(dateTimeMatch[2]) - 1,
-        Number(dateTimeMatch[3]),
-        Number(dateTimeMatch[4]),
-        Number(dateTimeMatch[5]),
-        Number(dateTimeMatch[6] ?? 0)
-      ).getTime()
-      : dateOnlyMatch
-        ? new Date(
-          Number(dateOnlyMatch[1]),
-          Number(dateOnlyMatch[2]) - 1,
-          Number(dateOnlyMatch[3])
-        ).getTime()
-        : new Date(normalizedDate.replace(' ', 'T')).getTime();
 
+  // EOD / date-only: use UTC noon so axis (local) and Highcharts.dateFormat
+  // (UTC by default) always render the same calendar day.
+  if (dateOnlyMatch) {
+    return Date.UTC(
+      Number(dateOnlyMatch[1]),
+      Number(dateOnlyMatch[2]) - 1,
+      Number(dateOnlyMatch[3]),
+      12,
+      0,
+      0
+    );
+  }
+
+  if (isIntradayPeriod && dateTimeMatch) {
+    return new Date(
+      Number(dateTimeMatch[1]),
+      Number(dateTimeMatch[2]) - 1,
+      Number(dateTimeMatch[3]),
+      Number(dateTimeMatch[4]),
+      Number(dateTimeMatch[5]),
+      Number(dateTimeMatch[6] ?? 0)
+    ).getTime();
+  }
+
+  // Date-prefixed ISO (e.g. 2026-07-01T00:00:00.000Z): keep the calendar
+  // day from the YYYY-MM-DD prefix at UTC noon.
+  const dateKey = toAnalysisDateKey(normalizedDate);
+  if (dateKey && !isIntradayPeriod) {
+    const [year, month, day] = dateKey.split('-').map(Number);
+    return Date.UTC(year, month - 1, day, 12, 0, 0);
+  }
+
+  const timestamp = new Date(normalizedDate.replace(' ', 'T')).getTime();
   return Number.isFinite(timestamp) ? timestamp : 0;
 };
 

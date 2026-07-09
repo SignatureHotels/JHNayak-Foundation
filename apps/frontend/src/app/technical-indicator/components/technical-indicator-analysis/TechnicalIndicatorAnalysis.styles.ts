@@ -125,5 +125,38 @@ export const useTechnicalIndicatorAnalysisStyles = (
       fontWeight: 700,
       lineHeight: 1.1,
     },
+    stateContent: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: '100%',
+      minHeight: 200,
+    },
+    loadingSpinner: {
+      color: colors.accent,
+    },
+    errorText: {
+      color: colors.bearish,
+      fontSize: '0.88rem',
+    },
+    emptyText: {
+      color: colors.textMuted,
+      fontSize: '0.88rem',
+    },
+    statusPillBullish: {
+      border: `1px solid ${alpha(colors.bullish, 0.9)}`,
+      backgroundColor: alpha(colors.bullish, colorMode === 'light' ? 0.1 : 0.22),
+      color: colors.bullish,
+    },
+    statusPillBearish: {
+      border: `1px solid ${alpha(colors.bearish, 0.9)}`,
+      backgroundColor: alpha(colors.bearish, colorMode === 'light' ? 0.1 : 0.22),
+      color: colors.bearish,
+    },
+    statusPillNeutral: {
+      border: `1px solid ${alpha(colors.textMuted, 0.9)}`,
+      backgroundColor: alpha(colors.textMuted, colorMode === 'light' ? 0.1 : 0.22),
+      color: colors.textMuted,
+    },
   };
 };

@@ -202,24 +202,77 @@ export class TechnicalIndicatorService {
     return result.rows;
   }
 
-  async getIndicatorAnalysis(stockId: number): Promise<TechnicalIndicatorAnalysis[]> {
+  async getIndicatorAnalysis(
+    stockId: number,
+    days?: number,
+    metric?: string
+  ): Promise<TechnicalIndicatorAnalysis[]> {
     const normalizedStockId = Number(stockId);
 
     if (!Number.isFinite(normalizedStockId) || normalizedStockId <= 0) {
       throw new BadRequestException('stockId must be a positive number');
     }
 
+    const viewName =
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_ANALYSIS;
+    const normalizedMetric = metric?.trim() || '';
+    const hasDays =
+      days !== undefined && days !== null && !Number.isNaN(Number(days));
+    const normalizedDays = hasDays
+      ? Math.min(Math.max(Number(days) || 1, 1), 400)
+      : undefined;
+
+    if (normalizedDays !== undefined) {
+      const conditions = [
+        sql`stock_id = ${normalizedStockId}`,
+        sql`analysis_date >= (CURRENT_DATE - ${normalizedDays} * INTERVAL '1 day')`,
+      ];
+
+      if (normalizedMetric) {
+        conditions.push(sql`metric = ${normalizedMetric}`);
+      }
+
+      const whereClause = sql.join(conditions, sql` AND `);
+
+      const result = await this.queryEngine.executeSql<TechnicalIndicatorAnalysis>`
+        SELECT
+          stock_id,
+          ticker,
+          to_char(analysis_date::date, 'YYYY-MM-DD') AS analysis_date,
+          sort_order,
+          metric,
+          value,
+          status,
+          interpretation
+        FROM ${sql.raw(viewName)}
+        WHERE ${whereClause}
+        ORDER BY analysis_date ASC, sort_order ASC
+      `;
+
+      return result.rows;
+    }
+
+    const latestConditions = [sql`stock_id = ${normalizedStockId}`];
+    if (normalizedMetric) {
+      latestConditions.push(sql`metric = ${normalizedMetric}`);
+    }
+    const latestWhere = sql.join(latestConditions, sql` AND `);
+
     const result = await this.queryEngine.executeSql<TechnicalIndicatorAnalysis>`
-      SELECT *
-      FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_ANALYSIS
-    )}
-      WHERE stock_id = ${normalizedStockId}
+      SELECT
+        stock_id,
+        ticker,
+        to_char(analysis_date::date, 'YYYY-MM-DD') AS analysis_date,
+        sort_order,
+        metric,
+        value,
+        status,
+        interpretation
+      FROM ${sql.raw(viewName)}
+      WHERE ${latestWhere}
         AND analysis_date = (
           SELECT MAX(analysis_date)
-          FROM ${sql.raw(
-      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_TECHNICAL_INDICATOR_ANALYSIS
-    )}
+          FROM ${sql.raw(viewName)}
           WHERE stock_id = ${normalizedStockId}
         )
       ORDER BY sort_order ASC

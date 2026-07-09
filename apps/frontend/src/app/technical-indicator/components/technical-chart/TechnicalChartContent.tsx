@@ -417,17 +417,17 @@ const TechnicalChartContent = ({
           );
         })}
         {activeIndicators.has('SMA20') && (
-          <Typography sx={[styles.movingAverage, { color: '#4EA3FF' }]}>
+          <Typography sx={[styles.movingAverage, styles.movingAverageMa20]}>
             MA20:{formatPrice(ma20)}
           </Typography>
         )}
         {activeIndicators.has('SMA50') && (
-          <Typography sx={[styles.movingAverage, { color: '#00DDF2' }]}>
+          <Typography sx={[styles.movingAverage, styles.movingAverageMa50]}>
             MA50:{formatPrice(ma50)}
           </Typography>
         )}
         {activeIndicators.has('SMA200') && (
-          <Typography sx={[styles.movingAverage, { color: '#FFCF33' }]}>
+          <Typography sx={[styles.movingAverage, styles.movingAverageMa200]}>
             MA200:{formatPrice(ma200)}
           </Typography>
         )}
@@ -484,10 +484,7 @@ const TechnicalChartContent = ({
             ref={chartRef}
             options={highchartsOptions}
             containerProps={{
-              style: {
-                width: '100%',
-                height: '100%',
-              },
+              style: styles.chartContainer,
             }}
           />
         )}
@@ -495,10 +492,10 @@ const TechnicalChartContent = ({
           <Box
             sx={[
               styles.textAnnotationEditor,
-              {
-                left: pendingTextAnnotation.position.chartX,
-                top: pendingTextAnnotation.position.chartY,
-              },
+              styles.overlayPosition(
+                pendingTextAnnotation.position.chartX,
+                pendingTextAnnotation.position.chartY
+              ),
             ]}
             onClick={(event) => event.stopPropagation()}
           >
@@ -528,10 +525,10 @@ const TechnicalChartContent = ({
           <Box
             sx={[
               styles.drawingEditPopover,
-              {
-                left: selectedDrawing.position.chartX,
-                top: selectedDrawing.position.chartY,
-              },
+              styles.overlayPosition(
+                selectedDrawing.position.chartX,
+                selectedDrawing.position.chartY
+              ),
             ]}
             onClick={(event) => event.stopPropagation()}
           >
