@@ -6,9 +6,15 @@ import { ApiQueryOptions } from '../../utils/types';
 export const useTechnicalIndicatorAnalysis = (
   stockId: number,
   shouldFetchWhenInView = false,
-  options?: ApiQueryOptions<TechnicalIndicatorAnalysis[], Error>
+  options?: ApiQueryOptions<TechnicalIndicatorAnalysis[], Error>,
+  days?: number,
+  metric?: string
 ) => {
-  const query = technicalIndicatorQueries.indicatorAnalysis(stockId);
+  const query = technicalIndicatorQueries.indicatorAnalysis(
+    stockId,
+    days,
+    metric
+  );
   return useApiQuery<TechnicalIndicatorAnalysis[], Error>(
     query.queryKey,
     query.queryFn,

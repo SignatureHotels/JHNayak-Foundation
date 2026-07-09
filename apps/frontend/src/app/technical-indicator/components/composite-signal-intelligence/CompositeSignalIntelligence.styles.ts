@@ -315,5 +315,25 @@ export const useCompositeSignalIntelligenceStyles = (
         border: '1px solid rgba(255, 255, 255, 0.14)',
       },
     },
+    stateCard: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 200,
+      backgroundColor: colors.surface,
+      border: `1px solid ${colors.border}`,
+      borderRadius: 1,
+    },
+    loadingSpinner: {
+      color: colors.accent,
+    },
+    errorText: {
+      color: colors.bearish,
+      fontSize: '0.88rem',
+    },
+    emptyText: {
+      color: colors.textMuted,
+      fontSize: '0.88rem',
+    },
   };
 };

@@ -20,10 +20,10 @@ export const technicalIndicatorQueries = {
     queryFn: (apiClient: AxiosInstance) =>
       getTechnicalIndicatorV2(apiClient, stockId, days),
   }),
-  indicatorAnalysis: (stockId: number) => ({
-    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.ANALYSIS(stockId),
+  indicatorAnalysis: (stockId: number, days?: number, metric?: string) => ({
+    queryKey: TECHNICAL_INDICATOR_QUERY_KEYS.ANALYSIS(stockId, days, metric),
     queryFn: (apiClient: AxiosInstance) =>
-      getTechnicalIndicatorAnalysis(apiClient, stockId),
+      getTechnicalIndicatorAnalysis(apiClient, stockId, days, metric),
   }),
   enhancedCompositeSignals: (
     stockId: number,

@@ -229,5 +229,17 @@ export const useEvidenceStyles = (colorMode: TechnicalIndicatorColorMode) => {
       lineHeight: 1.35,
       textAlign: 'center' as const,
     },
+    loadingCard: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 180,
+      backgroundColor: colors.surface,
+      border: `1px solid ${colors.border}`,
+      borderRadius: 1,
+    },
+    loadingSpinner: {
+      color: colors.accent,
+    },
   };
 };

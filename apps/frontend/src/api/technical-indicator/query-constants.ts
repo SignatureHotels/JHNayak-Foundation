@@ -5,10 +5,12 @@ export const TECHNICAL_INDICATOR_QUERY_KEYS = {
     stockId,
     days ?? 30,
   ],
-  ANALYSIS: (stockId: number) => [
+  ANALYSIS: (stockId: number, days?: number, metric?: string) => [
     'technical-indicator',
     'analysis',
     stockId,
+    days ?? 'latest',
+    metric ?? 'all',
   ],
   ENHANCED_COMPOSITE_SIGNALS: (
     stockId: number,

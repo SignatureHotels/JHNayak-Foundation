@@ -44,12 +44,7 @@ const TechnicalIndicatorHeader = ({ }: TechnicalIndicatorHeaderProps) => {
             <Box sx={styles.rightSection}>
               <Box
                 onClick={() => setIsSearchOverlayOpen(true)}
-                sx={{
-                  cursor: 'pointer',
-                  width: '100%',
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                }}
+                sx={styles.searchTrigger}
               >
                 <Box sx={styles.searchFieldWrapper}>
                   <SearchField

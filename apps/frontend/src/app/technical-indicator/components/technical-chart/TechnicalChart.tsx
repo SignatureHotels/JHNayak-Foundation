@@ -11,8 +11,9 @@ import { useAfterMarketData } from '../../../../api-hooks/insights/useAfterMarke
 import { resolveStockPriceDisplay } from '../../../../utils';
 import { useTechnicalPriceFeed } from '../../hooks/useTechnicalPriceFeed';
 import {
+  DB_CHART_METRICS,
   DEFAULT_ACTIVE_INDICATORS,
-  EOD_DAYS_BY_PERIOD,
+  EOD_FETCH_DAYS_BY_PERIOD,
   MAX_VISIBLE_CANDLES_BY_PERIOD,
 } from './constants';
 import TechnicalChartContent from './TechnicalChartContent';
@@ -26,8 +27,10 @@ import {
   getHistoricalChange,
   getLatestAvailableIntradayCandles,
   normalizeCandle,
+  alignIndicatorSeriesToCandles,
 } from './chartUtils';
 import { useAiTechnicalOutlook } from '../../../../api-hooks/technical-indicator/useAiTechnicalOutlook';
+import { useTechnicalIndicatorAnalysis } from '../../../../api-hooks/technical-indicator/useTechnicalIndicatorAnalysis';
 import {
   AutoPriceLevel,
   ChartCandle,
@@ -67,9 +70,6 @@ const mapRowsToCandles = (rows: unknown, isIntradayPeriod: boolean) => {
   );
 };
 
-const filterCandlesToDateKey = (candles: ChartCandle[], dateKey: string) =>
-  candles.filter((candle) => candle.date.trim().slice(0, 10) === dateKey);
-
 const TechnicalChart = ({
   selectedPeriod,
   onPeriodChange,
@@ -103,7 +103,7 @@ const TechnicalChart = ({
   const isIntradayPeriod = selectedPeriod === '1d';
   const eodDays = isIntradayPeriod
     ? 14
-    : EOD_DAYS_BY_PERIOD[selectedPeriod];
+    : EOD_FETCH_DAYS_BY_PERIOD[selectedPeriod];
 
   const {
     stockId,
@@ -244,6 +244,81 @@ const TechnicalChart = ({
   );
   const latestCandle = allCandles[allCandles.length - 1];
 
+  const analysisDays = isIntradayPeriod
+    ? undefined
+    : MAX_VISIBLE_CANDLES_BY_PERIOD[selectedPeriod];
+  const shouldFetchDbIndicators =
+    !isIntradayPeriod && Boolean(stockId);
+
+  // One period fetch for all DB-backed chart metrics (no metric filter).
+  const { data: analysisRows = [] } = useTechnicalIndicatorAnalysis(
+    stockId ?? 0,
+    shouldFetchWhenInView,
+    {
+      enabled: shouldFetchDbIndicators,
+    },
+    analysisDays
+  );
+
+  const dbIndicatorSeries = useMemo(() => {
+    const empty = {
+      sma20: null as number[][] | null,
+      sma50: null as number[][] | null,
+      sma200: null as number[][] | null,
+      rsi: null as number[][] | null,
+      macdLine: null as number[][] | null,
+      macdSignal: null as number[][] | null,
+      macdHistogram: null as number[][] | null,
+      vwap: null as number[][] | null,
+      bollingerUpper: null as number[][] | null,
+      bollingerMiddle: null as number[][] | null,
+      bollingerLower: null as number[][] | null,
+    };
+
+    if (isIntradayPeriod || analysisRows.length === 0 || candles.length === 0) {
+      return empty;
+    }
+
+    const rowsByMetric = new Map<string, typeof analysisRows>();
+    analysisRows.forEach((row) => {
+      const metric = row.metric?.trim();
+      if (!metric) return;
+      const bucket = rowsByMetric.get(metric) ?? [];
+      bucket.push(row);
+      rowsByMetric.set(metric, bucket);
+    });
+
+    const alignMetric = (metricName: string) => {
+      const rows = rowsByMetric.get(metricName) ?? [];
+      if (rows.length === 0) return null;
+      const points = alignIndicatorSeriesToCandles(
+        candles,
+        rows,
+        chartUsesIntradayTimestamps
+      );
+      return points.length > 0 ? points : null;
+    };
+
+    return {
+      sma20: alignMetric(DB_CHART_METRICS.SMA20[0]),
+      sma50: alignMetric(DB_CHART_METRICS.SMA50[0]),
+      sma200: alignMetric(DB_CHART_METRICS.SMA200[0]),
+      rsi: alignMetric(DB_CHART_METRICS.RSI[0]),
+      macdLine: alignMetric(DB_CHART_METRICS.MACD[0]),
+      macdSignal: alignMetric(DB_CHART_METRICS.MACD[1]),
+      macdHistogram: alignMetric(DB_CHART_METRICS.MACD[2]),
+      vwap: alignMetric(DB_CHART_METRICS.VWAP[0]),
+      bollingerUpper: alignMetric(DB_CHART_METRICS.Bollinger[0]),
+      bollingerMiddle: alignMetric(DB_CHART_METRICS.Bollinger[1]),
+      bollingerLower: alignMetric(DB_CHART_METRICS.Bollinger[2]),
+    };
+  }, [
+    analysisRows,
+    candles,
+    chartUsesIntradayTimestamps,
+    isIntradayPeriod,
+  ]);
+
   // After-market data — same as StockValues for consistent price display
   const { data: afterMarketData } = useAfterMarketData(
     stockId,
@@ -285,14 +360,14 @@ const TechnicalChart = ({
   // otherwise fall back to candle-based calculation (non-1D periods)
   const { priceChange, percentChange } = useMemo(() => {
     if (!isIntradayPeriod) {
-      return getHistoricalChange(allCandles);
+      return getHistoricalChange(candles);
     }
     // For 1D: use the same resolved values as StockValues
     return {
       priceChange: resolvedPriceDisplay.displayChangeValue ?? 0,
       percentChange: resolvedPriceDisplay.displayChangePct ?? 0,
     };
-  }, [allCandles, isIntradayPeriod, resolvedPriceDisplay]);
+  }, [candles, isIntradayPeriod, resolvedPriceDisplay]);
 
   // Volume: shared with StockValues via useTechnicalPriceFeed
   const displayVolume = useMemo(() => {
@@ -307,9 +382,27 @@ const TechnicalChart = ({
     sessionVolume,
   ]);
 
-  const ma20 = useMemo(() => getAverageClose(allCandles, 20), [allCandles]);
-  const ma50 = useMemo(() => getAverageClose(allCandles, 50), [allCandles]);
-  const ma200 = useMemo(() => getAverageClose(allCandles, 200), [allCandles]);
+  const ma20 = useMemo(() => {
+    if (dbIndicatorSeries.sma20 && dbIndicatorSeries.sma20.length > 0) {
+      return dbIndicatorSeries.sma20[dbIndicatorSeries.sma20.length - 1][1];
+    }
+
+    return getAverageClose(allCandles, 20);
+  }, [allCandles, dbIndicatorSeries.sma20]);
+  const ma50 = useMemo(() => {
+    if (dbIndicatorSeries.sma50 && dbIndicatorSeries.sma50.length > 0) {
+      return dbIndicatorSeries.sma50[dbIndicatorSeries.sma50.length - 1][1];
+    }
+
+    return getAverageClose(allCandles, 50);
+  }, [allCandles, dbIndicatorSeries.sma50]);
+  const ma200 = useMemo(() => {
+    if (dbIndicatorSeries.sma200 && dbIndicatorSeries.sma200.length > 0) {
+      return dbIndicatorSeries.sma200[dbIndicatorSeries.sma200.length - 1][1];
+    }
+
+    return getAverageClose(allCandles, 200);
+  }, [allCandles, dbIndicatorSeries.sma200]);
   const computedPriceLevels = useMemo(
     () => getAutoSupportResistanceLevels(candles),
     [candles]
@@ -601,6 +694,7 @@ const TechnicalChart = ({
         priceSeriesName,
         selectedDrawing,
         textAnnotations,
+        dbIndicatorSeries,
         onDrawingPoint: handleDrawingPoint,
         onSelectDrawing: handleSelectDrawing,
       }),
@@ -617,6 +711,7 @@ const TechnicalChart = ({
       highchartsVolumeData,
       autoPriceLevels,
       chartUsesIntradayTimestamps,
+      dbIndicatorSeries,
       latestCandle,
       pendingDrawingPoint,
       priceSeriesName,
@@ -629,7 +724,7 @@ const TechnicalChart = ({
     <TechnicalChartContent
       activeIndicators={activeIndicators}
       chartDisplayMode={chartDisplayMode}
-      chartSeriesKey={stockScopeKey}
+      chartSeriesKey={`${stockScopeKey}:${selectedPeriod}:${[...activeIndicators].sort().join(',')}`}
       chartTitle={chartTitle}
       highchartsOptions={highchartsOptions}
       activeInteractionMode={activeInteractionMode}

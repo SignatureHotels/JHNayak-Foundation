@@ -12,7 +12,7 @@ import {
 import { TimePeriodValue } from '../../utils/constants';
 import { ChartDisplayMode, IndicatorName } from './types';
 
-export const EOD_DAYS_BY_PERIOD: Record<
+export const EOD_FETCH_DAYS_BY_PERIOD: Record<
   Exclude<TimePeriodValue, '1d'>,
   number
 > = {
@@ -31,6 +31,32 @@ export const MAX_VISIBLE_CANDLES_BY_PERIOD: Record<TimePeriodValue, number> = {
   '6m': 240,
   '1y': 430,
 };
+
+/**
+ * Chart toggle → vw_technical_indicator_analysis.metric name(s).
+ * Only metrics that exist in the view are plotted; missing ones fall back to Highcharts.
+ */
+export const DB_CHART_METRICS = {
+  SMA20: ['SMA 20'],
+  SMA50: ['SMA 50'],
+  SMA200: ['SMA 200'],
+  RSI: ['RSI (14)'],
+  MACD: ['MACD Line', 'MACD Signal', 'MACD Histogram'],
+  VWAP: ['VWAP'],
+  Bollinger: ['Bollinger Upper', 'Bollinger Middle', 'Bollinger Lower'],
+} as const;
+
+export type DbChartIndicatorName = keyof typeof DB_CHART_METRICS;
+
+export const DB_BACKED_INDICATORS: DbChartIndicatorName[] = [
+  'SMA20',
+  'SMA50',
+  'SMA200',
+  'RSI',
+  'MACD',
+  'VWAP',
+  'Bollinger',
+];
 
 export const INDICATORS: IndicatorName[] = [
   'SMA20',

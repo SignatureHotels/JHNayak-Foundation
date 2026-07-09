@@ -128,7 +128,7 @@ const AiTechnicalOutlook = ({
           <Typography sx={styles.title}>AI Technical Outlook</Typography>
         </Box>
         <Box sx={styles.stateContent}>
-          <CircularProgress size={28} sx={{ color: themeColors.lightBlue }} />
+          <CircularProgress size={28} sx={styles.loadingSpinner} />
         </Box>
       </Box>
     );
