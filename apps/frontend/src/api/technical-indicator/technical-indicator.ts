@@ -27,11 +27,19 @@ export const getTechnicalIndicatorV2 = async (
 
 export const getTechnicalIndicatorAnalysis = async (
   apiClient: AxiosInstance,
-  stockId: number
+  stockId: number,
+  days?: number,
+  metric?: string
 ): Promise<TechnicalIndicatorAnalysis[]> => {
   const response = await apiClient.get<TechnicalIndicatorAnalysis[]>(
     '/technical-indicator/analysis',
-    { params: { stockId } }
+    {
+      params: {
+        stockId,
+        ...(days !== undefined ? { days } : {}),
+        ...(metric ? { metric } : {}),
+      },
+    }
   );
   return response.data;
 };

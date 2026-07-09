@@ -90,6 +90,12 @@ export const useTechnicalIndicatorHeaderStyles = (
         maxWidth: '100%',
       },
     },
+    searchTrigger: {
+      cursor: 'pointer',
+      width: '100%',
+      display: 'flex',
+      justifyContent: 'flex-end',
+    },
     modeToggle: {
       appearance: 'none',
       width: theme.spacing(4.5),

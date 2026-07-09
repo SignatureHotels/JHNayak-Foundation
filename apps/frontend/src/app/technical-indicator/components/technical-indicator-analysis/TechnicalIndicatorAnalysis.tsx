@@ -1,9 +1,9 @@
-import { alpha, Box, CircularProgress, Typography } from '@mui/material';
+import { Box, CircularProgress, Typography } from '@mui/material';
 import { useMemo } from 'react';
 import { useTechnicalIndicatorAnalysis } from '../../../../api-hooks/technical-indicator/useTechnicalIndicatorAnalysis';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { formatAmount, formatCurrency } from '../../../../utils';
-import { getTechnicalIndicatorPalette, TechnicalIndicatorColorMode } from '../../utils/colorMode';
+import { TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useTechnicalIndicatorAnalysisStyles } from './TechnicalIndicatorAnalysis.styles';
 
 type TechnicalIndicatorAnalysisProps = {
@@ -82,7 +82,6 @@ const TechnicalIndicatorAnalysis = ({
   shouldFetchWhenInView = false,
 }: TechnicalIndicatorAnalysisProps) => {
   const styles = useTechnicalIndicatorAnalysisStyles(colorMode);
-  const colors = getTechnicalIndicatorPalette(colorMode);
   const { stockId, stockData } = useStockFromTicker();
   const displayCurrency = stockData?.local_currency;
   const canFetch = Boolean(stockId);
@@ -109,25 +108,9 @@ const TechnicalIndicatorAnalysis = ({
 
   const getStatusStyle = (status: string | null | undefined) => {
     const s = (status || '').toLowerCase();
-    if (s.includes('bull')) {
-      return {
-        border: `1px solid ${alpha(colors.bullish, 0.9)}`,
-        backgroundColor: alpha(colors.bullish, colorMode === 'light' ? 0.1 : 0.22),
-        color: colors.bullish,
-      };
-    }
-    if (s.includes('bear')) {
-      return {
-        border: `1px solid ${alpha(colors.bearish, 0.9)}`,
-        backgroundColor: alpha(colors.bearish, colorMode === 'light' ? 0.1 : 0.22),
-        color: colors.bearish,
-      };
-    }
-    return {
-      border: `1px solid ${alpha(colors.textMuted, 0.9)}`,
-      backgroundColor: alpha(colors.textMuted, colorMode === 'light' ? 0.1 : 0.22),
-      color: colors.textMuted,
-    };
+    if (s.includes('bull')) return styles.statusPillBullish;
+    if (s.includes('bear')) return styles.statusPillBearish;
+    return styles.statusPillNeutral;
   };
 
   return (
@@ -135,42 +118,18 @@ const TechnicalIndicatorAnalysis = ({
       <Typography sx={styles.title}>Technical Indicator Analysis</Typography>
       <Box sx={styles.card}>
         {isLoading ? (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height: '100%',
-              minHeight: 200,
-            }}
-          >
-            <CircularProgress size={32} sx={{ color: colors.accent }} />
+          <Box sx={styles.stateContent}>
+            <CircularProgress size={32} sx={styles.loadingSpinner} />
           </Box>
         ) : error ? (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height: '100%',
-              minHeight: 200,
-            }}
-          >
-            <Typography sx={{ color: colors.bearish, fontSize: '0.88rem' }}>
+          <Box sx={styles.stateContent}>
+            <Typography sx={styles.errorText}>
               Failed to load analysis data
             </Typography>
           </Box>
         ) : rows.length === 0 ? (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height: '100%',
-              minHeight: 200,
-            }}
-          >
-            <Typography sx={{ color: colors.textMuted, fontSize: '0.88rem' }}>
+          <Box sx={styles.stateContent}>
+            <Typography sx={styles.emptyText}>
               No indicator analysis available
             </Typography>
           </Box>

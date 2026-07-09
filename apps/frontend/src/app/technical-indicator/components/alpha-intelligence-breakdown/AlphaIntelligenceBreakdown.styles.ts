@@ -164,5 +164,8 @@ export const useAlphaIntelligenceBreakdownStyles = (
       lineHeight: 1.3,
       textAlign: 'center' as const,
     },
+    loadingSpinner: {
+      color: colors.accent,
+    },
   };
 };

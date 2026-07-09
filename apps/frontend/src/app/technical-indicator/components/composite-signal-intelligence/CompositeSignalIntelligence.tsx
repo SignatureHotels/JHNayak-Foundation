@@ -2,7 +2,7 @@ import { Box, CircularProgress, Fade, Tooltip, Typography } from '@mui/material'
 import { EnhancedCompositeSignal } from '@ef-workspace/shared-utility';
 import { useStockFromTicker } from '../../../../hooks/useStockFromTicker';
 import { useEnhancedCompositeSignals } from '../../../../api-hooks/technical-indicator/useEnhancedCompositeSignals';
-import { getTechnicalIndicatorPalette, TechnicalIndicatorColorMode } from '../../utils/colorMode';
+import { TechnicalIndicatorColorMode } from '../../utils/colorMode';
 import { useCompositeSignalIntelligenceStyles } from './CompositeSignalIntelligence.styles';
 
 type CompositeSignalIntelligenceProps = {
@@ -120,7 +120,6 @@ const CompositeSignalIntelligence = ({
   shouldFetchWhenInView = false,
 }: CompositeSignalIntelligenceProps) => {
   const styles = useCompositeSignalIntelligenceStyles(colorMode);
-  const colors = getTechnicalIndicatorPalette(colorMode);
   const { stockId } = useStockFromTicker();
   const { data = [], isLoading, error, ref } = useEnhancedCompositeSignals(
     stockId,
@@ -138,18 +137,8 @@ const CompositeSignalIntelligence = ({
     return (
       <Box ref={ref} sx={styles.container}>
         <Typography sx={styles.title}>Composite Signal Intelligence</Typography>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: 200,
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 1,
-          }}
-        >
-          <CircularProgress size={32} sx={{ color: colors.accent }} />
+        <Box sx={styles.stateCard}>
+          <CircularProgress size={32} sx={styles.loadingSpinner} />
         </Box>
       </Box>
     );
@@ -159,18 +148,8 @@ const CompositeSignalIntelligence = ({
     return (
       <Box ref={ref} sx={styles.container}>
         <Typography sx={styles.title}>Composite Signal Intelligence</Typography>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: 200,
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 1,
-          }}
-        >
-          <Typography sx={{ color: colors.bearish, fontSize: '0.88rem' }}>
+        <Box sx={styles.stateCard}>
+          <Typography sx={styles.errorText}>
             Failed to load composite signals
           </Typography>
         </Box>
@@ -182,18 +161,8 @@ const CompositeSignalIntelligence = ({
     return (
       <Box ref={ref} sx={styles.container}>
         <Typography sx={styles.title}>Composite Signal Intelligence</Typography>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            minHeight: 200,
-            backgroundColor: colors.surface,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 1,
-          }}
-        >
-          <Typography sx={{ color: colors.textMuted, fontSize: '0.88rem' }}>
+        <Box sx={styles.stateCard}>
+          <Typography sx={styles.emptyText}>
             No composite signals available
           </Typography>
         </Box>

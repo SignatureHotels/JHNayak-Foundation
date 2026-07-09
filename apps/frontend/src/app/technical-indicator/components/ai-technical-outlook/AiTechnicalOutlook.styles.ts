@@ -194,5 +194,8 @@ export const useAiTechnicalOutlookStyles = (
       lineHeight: 1.3,
       textAlign: 'center' as const,
     },
+    loadingSpinner: {
+      color: themeColors.lightBlue,
+    },
   };
 };

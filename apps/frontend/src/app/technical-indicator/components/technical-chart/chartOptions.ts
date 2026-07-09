@@ -1,6 +1,7 @@
 import type { ChartOptions } from '@highcharts/react/Stock';
 import Highcharts from 'highcharts/highstock';
 import { themeColors } from '../../../../theme/palette';
+import { buildSmaSeries, formatChartTimestampLabel } from './chartUtils';
 import type {
   AutoPriceLevel,
   ChartCandle,
@@ -14,6 +15,20 @@ import type {
   IndicatorName,
   TextAnnotation,
 } from './types';
+
+export type DbIndicatorSeries = {
+  sma20?: number[][] | null;
+  sma50?: number[][] | null;
+  sma200?: number[][] | null;
+  rsi?: number[][] | null;
+  macdLine?: number[][] | null;
+  macdSignal?: number[][] | null;
+  macdHistogram?: number[][] | null;
+  vwap?: number[][] | null;
+  bollingerUpper?: number[][] | null;
+  bollingerMiddle?: number[][] | null;
+  bollingerLower?: number[][] | null;
+};
 
 type BuildTechnicalChartOptionsArgs = {
   activeIndicators: Set<IndicatorName>;
@@ -31,6 +46,8 @@ type BuildTechnicalChartOptionsArgs = {
   priceSeriesName: string;
   selectedDrawing: DrawingSelection | null;
   textAnnotations: TextAnnotation[];
+  /** Precomputed indicator series from DB (1M+). Missing series fall back to Highcharts. */
+  dbIndicatorSeries?: DbIndicatorSeries | null;
   onDrawingPoint: (
     point: DrawingPoint,
     position?: DrawingClickPosition
@@ -54,9 +71,44 @@ export const buildTechnicalChartOptions = ({
   priceSeriesName,
   selectedDrawing,
   textAnnotations,
+  dbIndicatorSeries = null,
   onDrawingPoint,
   onSelectDrawing,
 }: BuildTechnicalChartOptionsArgs) => {
+  const hasDbSeries = (data?: number[][] | null) =>
+    Array.isArray(data) && data.length > 0;
+  const useDbSma20 =
+    activeIndicators.has('SMA20') && hasDbSeries(dbIndicatorSeries?.sma20);
+  const useDbSma50 =
+    activeIndicators.has('SMA50') && hasDbSeries(dbIndicatorSeries?.sma50);
+  const useDbSma200 =
+    activeIndicators.has('SMA200') && hasDbSeries(dbIndicatorSeries?.sma200);
+  const useDbRsi =
+    activeIndicators.has('RSI') && hasDbSeries(dbIndicatorSeries?.rsi);
+  const useDbMacd =
+    activeIndicators.has('MACD') &&
+    hasDbSeries(dbIndicatorSeries?.macdLine);
+  const useDbVwap =
+    activeIndicators.has('VWAP') && hasDbSeries(dbIndicatorSeries?.vwap);
+  const useDbBollinger =
+    activeIndicators.has('Bollinger') &&
+    hasDbSeries(dbIndicatorSeries?.bollingerMiddle) &&
+    hasDbSeries(dbIndicatorSeries?.bollingerUpper) &&
+    hasDbSeries(dbIndicatorSeries?.bollingerLower);
+  // Prefer explicit line series over Highcharts `type: 'sma'` so tooltip names
+  // stay correct when series are inserted/removed (HC updates by index).
+  const hcSma20Data =
+    !useDbSma20 && activeIndicators.has('SMA20')
+      ? buildSmaSeries(highchartsLineData, 20)
+      : [];
+  const hcSma50Data =
+    !useDbSma50 && activeIndicators.has('SMA50')
+      ? buildSmaSeries(highchartsLineData, 50)
+      : [];
+  const hcSma200Data =
+    !useDbSma200 && activeIndicators.has('SMA200')
+      ? buildSmaSeries(highchartsLineData, 200)
+      : [];
   const isLightTheme = chartThemeMode === 'light';
   const chartPalette = {
     background: isLightTheme ? '#F8FAFC' : themeColors.black,
@@ -139,8 +191,10 @@ export const buildTechnicalChartOptions = ({
         zIndex: 5,
       },
       labels: {
-        align: 'right',
-        x: -4,
+        // Sit just outside the plot (marginRight reserves the lane).
+        align: 'left',
+        x: 4,
+        reserveSpace: false,
         style: {
           color: chartPalette.secondaryText,
           fontSize: '12px',
@@ -212,8 +266,9 @@ export const buildTechnicalChartOptions = ({
             zIndex: 5,
           },
           labels: {
-            align: 'right',
-            x: -4,
+            align: 'left',
+            x: 4,
+            reserveSpace: false,
             style: {
               color: chartPalette.secondaryText,
               fontSize: '12px',
@@ -232,6 +287,8 @@ export const buildTechnicalChartOptions = ({
       animation: false,
       backgroundColor: chartPalette.background,
       spacing: [8, 8, 6, 8],
+      // Narrow lane for y-axis labels outside the plot (no extra dead space).
+      marginRight: 36,
       style: {
         fontFamily: 'Golos Text, sans-serif',
       },
@@ -334,15 +391,10 @@ export const buildTechnicalChartOptions = ({
         width: 1,
         color: chartPalette.crosshair,
         dashStyle: 'Dash',
-        snap: false,
+        snap: true,
         zIndex: 5,
         label: {
-          enabled: true,
-          format: `{value:${chartDateFormat}}`,
-          style: {
-            color: chartPalette.text,
-            fontSize: '11px',
-          },
+          enabled: false,
         },
       },
       labels: {
@@ -412,7 +464,9 @@ export const buildTechnicalChartOptions = ({
         lineWidth: chartDisplayMode === 'line' ? 1.8 : undefined,
         tooltip: {
           pointFormatter() {
-            const date = Highcharts.dateFormat(chartDateFormat, this.x as number);
+            // Use local calendar formatting so tooltip matches axis labels
+            // (chart.time.useUTC = false). Highcharts.dateFormat defaults to UTC.
+            const date = formatChartTimestampLabel(this.x as number);
 
             if (chartDisplayMode === 'candlestick') {
               const ohlcPoint = this as Highcharts.Point & {
@@ -450,158 +504,465 @@ export const buildTechnicalChartOptions = ({
           },
         ]
         : []),
-      ...(activeIndicators.has('SMA20')
+      ...(useDbSma20
         ? [
           {
-            type: 'sma',
-            linkedTo: 'price',
+            type: 'line',
+            id: 'sma20-db',
             name: 'SMA20',
-            params: { period: 20 },
+            data: dbIndicatorSeries?.sma20,
             color: accentBlue,
             lineWidth: 1.5,
             yAxis: 0,
+            findNearestPointBy: 'x',
             marker: {
               enabled: true,
               radius: 2,
               symbol: 'circle',
             },
-          },
-        ]
-        : []),
-      ...(activeIndicators.has('SMA50')
-        ? [
-          {
-            type: 'sma',
-            linkedTo: 'price',
-            name: 'SMA50',
-            params: { period: 50 },
-            color: cyanLine,
-            lineWidth: 1.4,
-            yAxis: 0,
-            marker: {
-              enabled: true,
-              radius: 2,
-              symbol: 'circle',
+            tooltip: {
+              pointFormatter(this: Highcharts.Point) {
+                return `SMA20: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+              },
             },
           },
         ]
-        : []),
-      ...(activeIndicators.has('SMA200')
-        ? [
-          {
-            type: 'sma',
-            linkedTo: 'price',
-            name: 'SMA200',
-            params: { period: 200 },
-            color: yellowLine,
-            lineWidth: 1.4,
-            yAxis: 0,
-            marker: {
-              enabled: true,
-              radius: 2,
-              symbol: 'circle',
-            },
-          },
-        ]
-        : []),
-      ...(activeIndicators.has('Bollinger')
-        ? [
-          {
-            type: 'bb',
-            linkedTo: 'price',
-            name: 'Bollinger',
-            params: { period: 20 },
-            color: bullishColor,
-            lineWidth: 1,
-            marker: {
-              enabled: false,
-              states: {
-                hover: {
-                  enabled: true,
-                  radius: 3,
+        : hcSma20Data.length > 0
+          ? [
+            {
+              type: 'line',
+              id: 'sma20-hc',
+              name: 'SMA20',
+              data: hcSma20Data,
+              color: accentBlue,
+              lineWidth: 1.5,
+              yAxis: 0,
+              findNearestPointBy: 'x',
+              marker: {
+                enabled: true,
+                radius: 2,
+                symbol: 'circle',
+              },
+              tooltip: {
+                pointFormatter(this: Highcharts.Point) {
+                  return `SMA20: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
                 },
               },
             },
-            topLine: {
-              styles: {
-                lineColor: bullishColor,
-                lineWidth: 1,
-              },
-            },
-            bottomLine: {
-              styles: {
-                lineColor: bullishColor,
-                lineWidth: 1,
-              },
-            },
-            yAxis: 0,
-          },
-        ]
-        : []),
-      ...(activeIndicators.has('VWAP')
+          ]
+          : []),
+      ...(useDbSma50
         ? [
           {
-            type: 'vwap',
-            linkedTo: 'price',
-            volumeSeriesID: 'volume',
-            name: 'VWAP',
+            type: 'line',
+            id: 'sma50-db',
+            name: 'SMA50',
+            data: dbIndicatorSeries?.sma50,
+            color: cyanLine,
+            lineWidth: 1.4,
+            yAxis: 0,
+            findNearestPointBy: 'x',
+            marker: {
+              enabled: true,
+              radius: 2,
+              symbol: 'circle',
+            },
+            tooltip: {
+              pointFormatter(this: Highcharts.Point) {
+                return `SMA50: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+              },
+            },
+          },
+        ]
+        : hcSma50Data.length > 0
+          ? [
+            {
+              type: 'line',
+              id: 'sma50-hc',
+              name: 'SMA50',
+              data: hcSma50Data,
+              color: cyanLine,
+              lineWidth: 1.4,
+              yAxis: 0,
+              findNearestPointBy: 'x',
+              marker: {
+                enabled: true,
+                radius: 2,
+                symbol: 'circle',
+              },
+              tooltip: {
+                pointFormatter(this: Highcharts.Point) {
+                  return `SMA50: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+                },
+              },
+            },
+          ]
+          : []),
+      ...(useDbSma200
+        ? [
+          {
+            type: 'line',
+            id: 'sma200-db',
+            name: 'SMA200',
+            data: dbIndicatorSeries?.sma200,
             color: yellowLine,
             lineWidth: 1.4,
             yAxis: 0,
+            findNearestPointBy: 'x',
             marker: {
               enabled: true,
               radius: 2,
               symbol: 'circle',
             },
+            tooltip: {
+              pointFormatter(this: Highcharts.Point) {
+                return `SMA200: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+              },
+            },
           },
         ]
-        : []),
-      ...(activeIndicators.has('RSI')
+        : hcSma200Data.length > 0
+          ? [
+            {
+              type: 'line',
+              id: 'sma200-hc',
+              name: 'SMA200',
+              data: hcSma200Data,
+              color: yellowLine,
+              lineWidth: 1.4,
+              yAxis: 0,
+              findNearestPointBy: 'x',
+              marker: {
+                enabled: true,
+                radius: 2,
+                symbol: 'circle',
+              },
+              tooltip: {
+                pointFormatter(this: Highcharts.Point) {
+                  return `SMA200: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+                },
+              },
+            },
+          ]
+          : []),
+      ...(useDbBollinger
         ? [
           {
-            type: 'rsi',
-            linkedTo: 'price',
+            type: 'line',
+            id: 'bb-upper-db',
+            name: 'BB Upper',
+            data: dbIndicatorSeries?.bollingerUpper,
+            color: bullishColor,
+            lineWidth: 1,
+            yAxis: 0,
+            findNearestPointBy: 'x',
+            marker: { enabled: false },
+            tooltip: {
+              pointFormatter(this: Highcharts.Point) {
+                return `BB Upper: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+              },
+            },
+          },
+          {
+            type: 'line',
+            id: 'bb-middle-db',
+            name: 'BB Middle',
+            data: dbIndicatorSeries?.bollingerMiddle,
+            color: bullishColor,
+            lineWidth: 1,
+            dashStyle: 'ShortDash',
+            yAxis: 0,
+            findNearestPointBy: 'x',
+            marker: { enabled: false },
+            tooltip: {
+              pointFormatter(this: Highcharts.Point) {
+                return `BB Middle: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+              },
+            },
+          },
+          {
+            type: 'line',
+            id: 'bb-lower-db',
+            name: 'BB Lower',
+            data: dbIndicatorSeries?.bollingerLower,
+            color: bullishColor,
+            lineWidth: 1,
+            yAxis: 0,
+            findNearestPointBy: 'x',
+            marker: { enabled: false },
+            tooltip: {
+              pointFormatter(this: Highcharts.Point) {
+                return `BB Lower: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+              },
+            },
+          },
+        ]
+        : activeIndicators.has('Bollinger')
+          ? [
+            {
+              type: 'bb',
+              id: 'bollinger-hc',
+              linkedTo: 'price',
+              name: 'Bollinger',
+              params: { period: 20 },
+              color: bullishColor,
+              lineWidth: 1,
+              marker: {
+                enabled: false,
+                states: {
+                  hover: {
+                    enabled: true,
+                    radius: 3,
+                  },
+                },
+              },
+              topLine: {
+                styles: {
+                  lineColor: bullishColor,
+                  lineWidth: 1,
+                },
+              },
+              bottomLine: {
+                styles: {
+                  lineColor: bullishColor,
+                  lineWidth: 1,
+                },
+              },
+              yAxis: 0,
+              tooltip: {
+                pointFormatter(this: Highcharts.Point) {
+                  const point = this as Highcharts.Point & {
+                    top?: number;
+                    middle?: number;
+                    bottom?: number;
+                    // Highcharts BB may expose bands via different props
+                    [key: string]: unknown;
+                  };
+                  const top = Number(point.top ?? point.high);
+                  const middle = Number(point.middle ?? point.y);
+                  const bottom = Number(point.bottom ?? point.low);
+                  const parts = ['Bollinger'];
+                  if (Number.isFinite(top)) {
+                    parts.push(`Top: <b>${top.toFixed(priceDecimals)}</b>`);
+                  }
+                  if (Number.isFinite(middle)) {
+                    parts.push(`Middle: <b>${middle.toFixed(priceDecimals)}</b>`);
+                  }
+                  if (Number.isFinite(bottom)) {
+                    parts.push(`Bottom: <b>${bottom.toFixed(priceDecimals)}</b>`);
+                  }
+                  return parts.join('<br/>');
+                },
+              },
+            },
+          ]
+          : []),
+      ...(useDbVwap
+        ? [
+          {
+            type: 'line',
+            id: 'vwap-db',
+            name: 'VWAP',
+            data: dbIndicatorSeries?.vwap,
+            color: yellowLine,
+            lineWidth: 1.4,
+            yAxis: 0,
+            findNearestPointBy: 'x',
+            marker: {
+              enabled: true,
+              radius: 2,
+              symbol: 'circle',
+            },
+            tooltip: {
+              pointFormatter(this: Highcharts.Point) {
+                return `VWAP: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+              },
+            },
+          },
+        ]
+        : activeIndicators.has('VWAP')
+          ? [
+            {
+              type: 'vwap',
+              id: 'vwap-hc',
+              linkedTo: 'price',
+              volumeSeriesID: 'volume',
+              name: 'VWAP',
+              color: yellowLine,
+              lineWidth: 1.4,
+              yAxis: 0,
+              marker: {
+                enabled: true,
+                radius: 2,
+                symbol: 'circle',
+              },
+              tooltip: {
+                pointFormatter(this: Highcharts.Point) {
+                  return `VWAP: <b>${(this.y as number).toFixed(priceDecimals)}</b>`;
+                },
+              },
+            },
+          ]
+          : []),
+      ...(useDbRsi
+        ? [
+          {
+            type: 'line',
+            id: 'rsi-db',
             name: 'RSI',
+            data: dbIndicatorSeries?.rsi,
             yAxis: oscillatorAxisIndex,
             color: cyanLine,
             lineWidth: 1.2,
+            findNearestPointBy: 'x',
             marker: {
               enabled: true,
               radius: 2,
               symbol: 'circle',
             },
+            tooltip: {
+              pointFormatter(this: Highcharts.Point) {
+                return `RSI: <b>${(this.y as number).toFixed(2)}</b>`;
+              },
+            },
           },
         ]
-        : []),
-      ...(activeIndicators.has('MACD')
+        : activeIndicators.has('RSI')
+          ? [
+            {
+              type: 'rsi',
+              id: 'rsi-hc',
+              linkedTo: 'price',
+              name: 'RSI',
+              yAxis: oscillatorAxisIndex,
+              color: cyanLine,
+              lineWidth: 1.2,
+              marker: {
+                enabled: true,
+                radius: 2,
+                symbol: 'circle',
+              },
+              tooltip: {
+                pointFormatter(this: Highcharts.Point) {
+                  return `RSI: <b>${(this.y as number).toFixed(2)}</b>`;
+                },
+              },
+            },
+          ]
+          : []),
+      ...(useDbMacd
         ? [
           {
-            type: 'macd',
-            linkedTo: 'price',
+            type: 'line',
+            id: 'macd-line-db',
             name: 'MACD',
+            data: dbIndicatorSeries?.macdLine,
             yAxis: oscillatorAxisIndex,
             color: purpleLine,
             lineWidth: 1.2,
+            findNearestPointBy: 'x',
             marker: {
               enabled: true,
               radius: 2,
               symbol: 'circle',
             },
-            signalLine: {
-              styles: {
-                lineColor: isLightTheme ? '#2563EB' : '#8CB6FF',
-                lineWidth: 1.2,
-              },
-            },
-            macdLine: {
-              styles: {
-                lineColor: purpleLine,
-                lineWidth: 1.2,
+            tooltip: {
+              pointFormatter(this: Highcharts.Point) {
+                return `MACD: <b>${(this.y as number).toFixed(4)}</b>`;
               },
             },
           },
+          ...(hasDbSeries(dbIndicatorSeries?.macdSignal)
+            ? [
+              {
+                type: 'line',
+                id: 'macd-signal-db',
+                name: 'MACD Signal',
+                data: dbIndicatorSeries?.macdSignal,
+                yAxis: oscillatorAxisIndex,
+                color: isLightTheme ? '#2563EB' : '#8CB6FF',
+                lineWidth: 1.2,
+                findNearestPointBy: 'x',
+                marker: { enabled: false },
+                tooltip: {
+                  pointFormatter(this: Highcharts.Point) {
+                    return `Signal: <b>${(this.y as number).toFixed(4)}</b>`;
+                  },
+                },
+              },
+            ]
+            : []),
+          ...(hasDbSeries(dbIndicatorSeries?.macdHistogram)
+            ? [
+              {
+                type: 'column',
+                id: 'macd-hist-db',
+                name: 'MACD Hist',
+                data: dbIndicatorSeries?.macdHistogram,
+                yAxis: oscillatorAxisIndex,
+                color: purpleLine,
+                findNearestPointBy: 'x',
+                tooltip: {
+                  pointFormatter(this: Highcharts.Point) {
+                    return `Hist: <b>${(this.y as number).toFixed(4)}</b>`;
+                  },
+                },
+              },
+            ]
+            : []),
         ]
-        : []),
+        : activeIndicators.has('MACD')
+          ? [
+            {
+              type: 'macd',
+              id: 'macd-hc',
+              linkedTo: 'price',
+              name: 'MACD',
+              yAxis: oscillatorAxisIndex,
+              color: purpleLine,
+              lineWidth: 1.2,
+              marker: {
+                enabled: true,
+                radius: 2,
+                symbol: 'circle',
+              },
+              signalLine: {
+                styles: {
+                  lineColor: isLightTheme ? '#2563EB' : '#8CB6FF',
+                  lineWidth: 1.2,
+                },
+              },
+              macdLine: {
+                styles: {
+                  lineColor: purpleLine,
+                  lineWidth: 1.2,
+                },
+              },
+              tooltip: {
+                pointFormatter(this: Highcharts.Point) {
+                  const point = this as Highcharts.Point & {
+                    MACD?: number;
+                    signal?: number;
+                    yBottom?: number;
+                  };
+                  const macd = Number(point.MACD ?? point.y);
+                  const signal = Number(point.signal);
+                  const hist = Number(point.yBottom);
+                  const parts = [
+                    `MACD: <b>${Number.isFinite(macd) ? macd.toFixed(4) : '--'}</b>`,
+                  ];
+                  if (Number.isFinite(signal)) {
+                    parts.push(`Signal: <b>${signal.toFixed(4)}</b>`);
+                  }
+                  if (Number.isFinite(hist)) {
+                    parts.push(`Hist: <b>${hist.toFixed(4)}</b>`);
+                  }
+                  return parts.join('<br/>');
+                },
+              },
+            },
+          ]
+          : []),
       ...drawingLines.map((line, index) => ({
         type: 'line',
         name: `Drawing ${index + 1}`,
