@@ -9,9 +9,11 @@ import {
   resolveExchangeSession,
   resolveExchangeId,
 } from './exchangeSession.config';
+import type { FmpExchangeMarketHoursRow } from './fmpMarketHours';
 import {
   isAnyFmpMarketOpen,
   lookupFmpMarketHours,
+  parseFmpHourString,
   resolveExchangeSessionFromFmp,
 } from './fmpMarketHours';
 
@@ -85,6 +87,41 @@ export function isSessionOpen(
   return z.minutesFromMidnight >= openM && z.minutesFromMidnight <= closeM;
 }
 
+const toMinutes = (hm: [number, number]): number => hm[0] * 60 + hm[1];
+
+/**
+ * Compute open state directly from an FMP row, honoring the second (afternoon)
+ * session for lunch-break markets.
+ *
+ * FMP's `isMarketOpen` boolean only reflects the *morning* window for markets
+ * like Tokyo/JPX (09:00–11:30 + 12:30–15:30), so it reads false during lunch
+ * and all afternoon. We span from the first open to the last close (spanning the
+ * lunch break) so intraday data keeps showing through the whole trading day, and
+ * apply a Mon–Fri weekday guard so weekends stay closed.
+ *
+ * Returns `null` when the row lacks a second session or has unparseable hours —
+ * callers should then trust `isMarketOpen` (single-session / holiday cases).
+ */
+function isWithinFmpDaySession(
+  fmpRow: FmpExchangeMarketHoursRow,
+  at: Date
+): boolean | null {
+  const secondClose = parseFmpHourString(fmpRow.closingAdditional);
+  if (!secondClose) return null;
+
+  const firstOpen = parseFmpHourString(fmpRow.openingHour);
+  if (!firstOpen) return null;
+
+  const z = zonedWeekdayAndMinutes(at, fmpRow.timezone);
+  if (!z) return null;
+  if (![1, 2, 3, 4, 5].includes(z.weekday0)) return false;
+
+  return (
+    z.minutesFromMidnight >= toMinutes(firstOpen) &&
+    z.minutesFromMidnight <= toMinutes(secondClose)
+  );
+}
+
 /** FMP dynamic hours when loaded; otherwise static registry. */
 export function resolveActiveExchangeSession(
   input: StockSessionInput
@@ -101,7 +138,12 @@ export function isStockMarketOpen(
 
   const fmpRow = lookupFmpMarketHours(exchangeId);
   if (fmpRow) {
-    return fmpRow.isMarketOpen;
+    if (fmpRow.isMarketOpen) return true;
+    // Lunch-break markets (Tokyo, Shanghai, Singapore, …) report only the
+    // morning session in `isMarketOpen`; derive open state from both sessions.
+    const withinDaySession = isWithinFmpDaySession(fmpRow, at);
+    if (withinDaySession !== null) return withinDaySession;
+    return false;
   }
   return isSessionOpen(resolveExchangeSession(input), at);
 }

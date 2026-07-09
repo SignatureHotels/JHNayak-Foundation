@@ -326,6 +326,8 @@ export type ExchangeMarketHoursRow = {
   name: string;
   openingHour: string;
   closingHour: string;
+  openingAdditional?: string;
+  closingAdditional?: string;
   timezone: string;
   isMarketOpen: boolean;
 };

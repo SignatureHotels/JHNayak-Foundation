@@ -447,6 +447,12 @@ export class ChatroomListeningService {
     // (and yesterday) is recomputed. We only cache the UNFILTERED variant (what
     // the UI now uses) to keep the key space small; any filtered/legacy call
     // bypasses the cache and hits the external API directly.
+    //
+    // The `wordcloud` is a whole-range aggregate that cannot be reconstructed
+    // from the per-day cache (the merged response would return an empty cloud),
+    // so requests that ask for keyword samples MUST bypass the cache and be
+    // returned untouched — otherwise the word cloud is empty for the default
+    // (unfiltered "All") view and only appears once a filter is applied.
     const hasFilters =
       filters &&
       typeof filters === 'object' &&
@@ -454,7 +460,10 @@ export class ChatroomListeningService {
         Array.isArray(v) ? v.length > 0 : Boolean(v)
       );
     const cacheable =
-      !hasFilters && Array.isArray(dates) && dates.length > 0;
+      !hasFilters &&
+      !includeKeywordSamples &&
+      Array.isArray(dates) &&
+      dates.length > 0;
 
     const m = includeMessages ? 1 : 0;
     const k = includeKeywordSamples ? 1 : 0;
