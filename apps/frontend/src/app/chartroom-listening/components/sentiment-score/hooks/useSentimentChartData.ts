@@ -40,6 +40,21 @@ import {
 } from '../../../../portfolio/utils/equityMarketSession';
 import { shouldFetchDbPriceHistory } from '../../../../../utils/priceHistoryRetention';
 
+/**
+ * Sentiment is daily — use the YYYY-MM-DD calendar date only at local midnight.
+ * Avoids UTC `T00:00:00Z` shifting the point to the previous local day.
+ */
+const toCalendarAnalyzedAt = (value: string): string => {
+    const datePart = String(value).slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+        const [y, m, d] = datePart.split('-').map(Number);
+        return new Date(y, m - 1, d).toISOString();
+    }
+    const dt = new Date(value);
+    if (Number.isNaN(dt.getTime())) return value;
+    return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).toISOString();
+};
+
 export type SessionSentimentOverlay = string[];
 
 export interface UseSentimentChartDataProps {
@@ -669,7 +684,7 @@ export const useSentimentChartData = ({
                           : 0;
                 return {
                     stock_id: stockId,
-                    analyzed_at: `${result.date}T00:00:00Z`, // Use date start
+                    analyzed_at: toCalendarAnalyzedAt(result.date),
                     sentiment_score: result.avg_sentiment_score, // pre-calculated daily average
                     sentiment_label: result.sentiment_label,
                     analysis_description: 'Daily Average',
@@ -689,9 +704,14 @@ export const useSentimentChartData = ({
             // trend LINE. While the shared message fetch is still loading, suppress
             // its per-day volume so we never render a truncated bar fallback (the DB
             // aggregate's message counts lag the external API by several days).
-            sourceData = isFilteredLoading
-                ? globalSentimentData.map((d: any) => ({ ...d, total_messages: 0 }))
-                : globalSentimentData;
+            const normalizeDbRow = (d: any) => ({
+                ...d,
+                analyzed_at: d.analyzed_at
+                    ? toCalendarAnalyzedAt(d.analyzed_at)
+                    : d.analyzed_at,
+                total_messages: isFilteredLoading ? 0 : d.total_messages,
+            });
+            sourceData = globalSentimentData.map(normalizeDbRow);
         }
 
         let finalSentimentData: StocksSentimentAnalysis[] = [];
@@ -774,31 +794,49 @@ export const useSentimentChartData = ({
         }
         >();
 
-        // Aggregation Logic (Vertical Lines Fix)
-        const getBucketSize = () => {
-            switch (timeFilter) {
-                case 'today': return 1000 * 60 * 15; // 15 mins
-                case 'last-week': return 1000 * 60 * 60 * 4; // 4 hours
-                case 'last-month': return 1000 * 60 * 60 * 12; // 12 hours
-                default: return 1000 * 60 * 60 * 24; // 1 day
+        // Today: 15-min buckets. All other ranges: local calendar days only
+        // (UTC ms flooring shifts IST/US midnights onto the previous date).
+        const todayBucketMs = 1000 * 60 * 15;
+
+        const toBucketTime = (date: Date): number => {
+            if (isToday) {
+                return Math.floor(date.getTime() / todayBucketMs) * todayBucketMs;
             }
+            return new Date(
+                date.getFullYear(),
+                date.getMonth(),
+                date.getDate()
+            ).getTime();
         };
 
-        // Initialize dataMap with all buckets to ensure continuous timeline (Gap Filling)
-        const bucketSize = getBucketSize();
+        const bucketTimestamp = (bucketTime: number): string =>
+            new Date(bucketTime).toISOString();
 
-        let iterTime = startDateObj.getTime();
-        const endTime = endDateObj.getTime();
-
-        // Align iterTime to the first bucket
-        iterTime = Math.floor(iterTime / bucketSize) * bucketSize;
-
-        while (iterTime <= endTime) {
-            const timestamp = new Date(iterTime).toISOString();
-            if (!dataMap.has(timestamp)) {
-                dataMap.set(timestamp, { timestamp });
+        // Prefill timeline buckets
+        if (isToday) {
+            let iterTime = Math.floor(startDateObj.getTime() / todayBucketMs) * todayBucketMs;
+            const endTime = endDateObj.getTime();
+            while (iterTime <= endTime) {
+                const timestamp = bucketTimestamp(iterTime);
+                if (!dataMap.has(timestamp)) {
+                    dataMap.set(timestamp, { timestamp });
+                }
+                iterTime += todayBucketMs;
             }
-            iterTime += bucketSize;
+        } else {
+            const iter = new Date(
+                startDateObj.getFullYear(),
+                startDateObj.getMonth(),
+                startDateObj.getDate()
+            );
+            const endDay = toBucketTime(endDateObj);
+            while (iter.getTime() <= endDay) {
+                const timestamp = bucketTimestamp(iter.getTime());
+                if (!dataMap.has(timestamp)) {
+                    dataMap.set(timestamp, { timestamp });
+                }
+                iter.setDate(iter.getDate() + 1);
+            }
         }
 
         const aggregatedSentimentMap = new Map<number, { sum: number; count: number; timestamp: string; label: string; totalMessages: number }>();
@@ -834,8 +872,7 @@ export const useSentimentChartData = ({
 
         validForAggregation.forEach((item) => {
             if (!item.analyzed_at) return;
-            const time = new Date(item.analyzed_at).getTime();
-            const bucketTime = Math.floor(time / bucketSize) * bucketSize;
+            const bucketTime = toBucketTime(new Date(item.analyzed_at));
 
             mergeSessionScore(aggregatedPremarketMap, bucketTime, (item as any).premarket_sentiment);
             mergeSessionScore(aggregatedPostmarketMap, bucketTime, (item as any).postmarket_sentiment);
@@ -855,7 +892,7 @@ export const useSentimentChartData = ({
                 aggregatedSentimentMap.set(bucketTime, {
                     sum: (sentimentScore !== null && sentimentScore !== undefined) ? sentimentScore : 0,
                     count: (sentimentScore !== null && sentimentScore !== undefined) ? 1 : 0,
-                    timestamp: new Date(bucketTime).toISOString(),
+                    timestamp: bucketTimestamp(bucketTime),
                     label: item.sentiment_label || 'neutral',
                     totalMessages: itemMessages
                 });
@@ -895,9 +932,9 @@ export const useSentimentChartData = ({
 
             // Logic: If exact timestamp not found, try to find the bucket it belongs to (for RT data mixing with buckets)
             if (!targetEntry) {
-                const bucketTime = Math.floor(new Date(timestamp).getTime() / bucketSize) * bucketSize;
-                const bucketTimestamp = new Date(bucketTime).toISOString();
-                targetEntry = dataMap.get(bucketTimestamp);
+                const bucketTime = toBucketTime(new Date(timestamp));
+                const snapped = bucketTimestamp(bucketTime);
+                targetEntry = dataMap.get(snapped);
             }
 
             if (targetEntry) {
@@ -1021,43 +1058,19 @@ export const useSentimentChartData = ({
         reactionFilter
     ]);
 
-    // Format time/date helper
+    // Format time/date helper — non-today ranges are date-only (no time).
     const formatTimeLabel = (timestamp: string, filter: string): string => {
         const date = new Date(timestamp);
-        switch (filter) {
-            case 'today': {
-                const month = date.toLocaleString('en-US', { month: 'short' });
-                const day = date.getDate();
-                const hours = date.getHours().toString().padStart(2, '0');
-                const minutes = date.getMinutes().toString().padStart(2, '0');
-                return `${month} ${day}, ${hours}:${minutes}`;
-            }
-            case 'last-week': {
-                const month = date.toLocaleString('en-US', { month: 'short' });
-                const day = date.getDate();
-                return `${month} ${day}`;
-            }
-            case 'last-month': {
-                const monthShort = date.toLocaleString('en-US', { month: 'short' });
-                const monthDay = date.getDate();
-                return `${monthShort} ${monthDay}`;
-            }
-            case 'last-2-months': {
-                const month2 = date.toLocaleString('en-US', { month: 'short' });
-                const day2 = date.getDate();
-                return `${month2} ${day2}`;
-            }
-            case 'custom': {
-                const monthD = date.toLocaleString('en-US', { month: 'short' });
-                const dayD = date.getDate();
-                return `${monthD} ${dayD}`;
-            }
-            default: {
-                const monthDef = date.toLocaleString('en-US', { month: 'short' });
-                const dayDef = date.getDate();
-                return `${monthDef} ${dayDef}`;
-            }
+        if (filter === 'today') {
+            const month = date.toLocaleString('en-US', { month: 'short' });
+            const day = date.getDate();
+            const hours = date.getHours().toString().padStart(2, '0');
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+            return `${month} ${day}, ${hours}:${minutes}`;
         }
+        const month = date.toLocaleString('en-US', { month: 'short' });
+        const day = date.getDate();
+        return `${month} ${day}`;
     };
 
     const transformedDataWithChange = useMemo(() => {
