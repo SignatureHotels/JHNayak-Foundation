@@ -235,20 +235,6 @@ export const useSentimentChartOptions = ({
                     if (!Array.isArray(params)) return '';
 
                     let tooltipDate = '';
-                    if (params[0] && params[0].value) {
-                        const ts = params[0].value[0];
-                        const dateObj = new Date(ts);
-                        // Detailed format for tooltip: "Jan 12, 2024" or "Jan 12, 10:30 AM" depending on range
-                        // Always include Month and Day as requested
-                        if (timeFilter === 'today') {
-                            const monthDay = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                            const time = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-                            tooltipDate = `${monthDay}, ${time}`;
-                        } else {
-                            tooltipDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                        }
-                    }
-
                     const sentimentParam = params.find(
                         (p: { seriesName?: string }) => p.seriesName === 'Sentiment Score'
                     ) as { value?: [number, number] } | undefined;
@@ -256,6 +242,26 @@ export const useSentimentChartOptions = ({
                     const priceParam = params.find(
                         (p: { seriesName?: string }) => p.seriesName === 'Stock Price'
                     ) as { value?: [number, number, number | null, 'high' | 'low' | null, boolean] } | undefined;
+
+                    // Prefer sentiment x for the date label so it matches the calendar day on the axis.
+                    const dateTs =
+                        sentimentParam?.value?.[0] ??
+                        priceParam?.value?.[0] ??
+                        params[0]?.value?.[0];
+                    if (dateTs != null) {
+                        const dateObj = new Date(dateTs);
+                        if (timeFilter === 'today') {
+                            const monthDay = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                            const time = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+                            tooltipDate = `${monthDay}, ${time}`;
+                        } else {
+                            tooltipDate = dateObj.toLocaleDateString('en-US', {
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                            });
+                        }
+                    }
 
                     const isAM = priceParam?.value?.[4];
                     let content = `<div style="font-weight:bold;margin-bottom:5px;">${tooltipDate}${isAM ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>' : ''}</div>`;
@@ -336,7 +342,9 @@ export const useSentimentChartOptions = ({
                     name: 'Sentiment Score',
                     type: 'line' as const,
                     yAxisIndex: 0,
-                    smooth: 0.6,
+                    // Keep false so the line matches raw avg_sentiment_score
+                    // (smooth splines overshoot and show fake non-zero values).
+                    smooth: false,
                     step: false,
                     showSymbol: false,
                     data: echartsSentimentData,
@@ -360,7 +368,7 @@ export const useSentimentChartOptions = ({
                             name: 'Premarket Sentiment',
                             type: 'line' as const,
                             yAxisIndex: 0,
-                            smooth: 0.6,
+                            smooth: false,
                             step: false,
                             showSymbol: false,
                             connectNulls: true,
@@ -386,7 +394,7 @@ export const useSentimentChartOptions = ({
                             name: 'Postmarket Sentiment',
                             type: 'line' as const,
                             yAxisIndex: 0,
-                            smooth: 0.6,
+                            smooth: false,
                             step: false,
                             showSymbol: false,
                             connectNulls: true,
