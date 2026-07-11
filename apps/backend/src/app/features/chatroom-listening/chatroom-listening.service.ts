@@ -442,17 +442,14 @@ export class ChatroomListeningService {
 
     const url = `${baseUrl}/sentiment/filtered-sentiment`;
 
-    // Per-day Redis cache. Historical days are immutable, so once computed they
-    // are served instantly to every subsequent viewer/reload; only "today"
-    // (and yesterday) is recomputed. We only cache the UNFILTERED variant (what
-    // the UI now uses) to keep the key space small; any filtered/legacy call
-    // bypasses the cache and hits the external API directly.
+    // Per-day Redis cache for the UNFILTERED chart/chatbox variant. Upstream
+    // sentiment scores can be recalculated for any date, so every day uses a
+    // short TTL (5 min). Key prefix is versioned (`fs:v2:`) so stale `fs:`
+    // entries are ignored after deploy without a manual Redis flush.
     //
-    // The `wordcloud` is a whole-range aggregate that cannot be reconstructed
-    // from the per-day cache (the merged response would return an empty cloud),
-    // so requests that ask for keyword samples MUST bypass the cache and be
-    // returned untouched — otherwise the word cloud is empty for the default
-    // (unfiltered "All") view and only appears once a filter is applied.
+    // Requests with filters or `include_keyword_samples` bypass the cache and
+    // hit the external API directly (word cloud needs a whole-range aggregate
+    // that cannot be rebuilt from per-day cache).
     const hasFilters =
       filters &&
       typeof filters === 'object' &&
@@ -467,7 +464,8 @@ export class ChatroomListeningService {
 
     const m = includeMessages ? 1 : 0;
     const k = includeKeywordSamples ? 1 : 0;
-    const keyFor = (d: string) => `fs:${stockId}:${d}:m${m}:k${k}`;
+    // v2: bust stale prod scores that disagreed with the live external API.
+    const keyFor = (d: string) => `fs:v2:${stockId}:${d}:m${m}:k${k}`;
 
     const dayResults = new Map<string, any>();
     let missing: string[] = Array.isArray(dates) ? [...dates] : [];
@@ -528,10 +526,6 @@ export class ChatroomListeningService {
           fresh.map((r: any) => [r.date, r])
         );
 
-        const yesterdayStr = new Date(Date.now() - 86400000)
-          .toISOString()
-          .slice(0, 10);
-
         const pipe = this.redis.pipeline();
         missing.forEach((d) => {
           // Fill gaps for empty days so we don't re-query them next time.
@@ -550,10 +544,10 @@ export class ChatroomListeningService {
             messages: [],
           };
           dayResults.set(d, dayResult);
-          // Recent days may still receive new messages -> short TTL; older days
-          // are immutable -> long TTL.
-          const ttl = d >= yesterdayStr ? 300 : 86400;
-          pipe.set(keyFor(d), JSON.stringify(dayResult), 'EX', ttl);
+          // Short TTL for every day: upstream sentiment can be recalculated for
+          // any range (last week / month / 2 months / custom), so we never
+          // treat historical days as immutable.
+          pipe.set(keyFor(d), JSON.stringify(dayResult), 'EX', 300);
         });
         pipe.exec().catch(() => undefined);
       } catch (error: any) {
