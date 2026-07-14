@@ -123,10 +123,17 @@ const EvidenceLibrary = ({
     return [...groups.entries()];
   }, [suggestedQuestions]);
 
-  // Sync scroll to bottom on new messages
+  const prevMessagesLength = useRef(0);
+
+  // Sync scroll to bottom on initial load or when waiting for response
   useEffect(() => {
+    const isInitialLoad = prevMessagesLength.current === 0 && safeMessages.length > 0;
+    prevMessagesLength.current = safeMessages.length;
+
     if (chatBottomRef.current) {
-      chatBottomRef.current.scrollIntoView({ behavior: 'smooth' });
+      if (isInitialLoad || askMutation.isPending) {
+        chatBottomRef.current.scrollIntoView({ behavior: 'smooth' });
+      }
     }
   }, [safeMessages, askMutation.isPending]);
 
@@ -207,8 +214,37 @@ const EvidenceLibrary = ({
     setExpandedCategory((current) => (current === category ? null : category));
   };
 
+  // Helper: parse **bold** markdown to bold text
+  const renderBoldText = (text: string, keyPrefix: string): (string | ReactElement)[] => {
+    const boldRegex = /\*\*(.*?)\*\*/g;
+    const parts: (string | ReactElement)[] = [];
+    let lastIndex = 0;
+    let match;
+    let index = 0;
+
+    while ((match = boldRegex.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push(text.substring(lastIndex, match.index));
+      }
+      parts.push(
+        <strong key={`${keyPrefix}-b-${index}`} style={{ fontWeight: 700, color: '#fff' }}>
+          {match[1]}
+        </strong>
+      );
+      lastIndex = boldRegex.lastIndex;
+      index++;
+    }
+
+    if (lastIndex < text.length) {
+      parts.push(text.substring(lastIndex));
+    }
+
+    return parts;
+  };
+
   // Helper: resolve [sN] citation markers to inline <a> links within a text segment
-  const renderInlineCitations = (
+  // Also applies bold formatting via renderBoldText
+  const renderInlineFormatting = (
     text: string,
     sources: CoPilotSource[],
     keyPrefix: string
@@ -220,7 +256,7 @@ const EvidenceLibrary = ({
 
     while ((match = citationRegex.exec(text)) !== null) {
       if (match.index > lastIndex) {
-        parts.push(text.substring(lastIndex, match.index));
+        parts.push(...renderBoldText(text.substring(lastIndex, match.index), `${keyPrefix}-pre-${match.index}`));
       }
       const sourceId = `s${match[1]}`;
       const source = sources.find((s) => s.id === sourceId);
@@ -247,13 +283,13 @@ const EvidenceLibrary = ({
           </a>
         );
       } else {
-        parts.push(match[0]);
+        parts.push(...renderBoldText(match[0], `${keyPrefix}-match-${match.index}`));
       }
       lastIndex = citationRegex.lastIndex;
     }
 
     if (lastIndex < text.length) {
-      parts.push(text.substring(lastIndex));
+      parts.push(...renderBoldText(text.substring(lastIndex), `${keyPrefix}-post-${lastIndex}`));
     }
 
     return parts;
@@ -291,7 +327,7 @@ const EvidenceLibrary = ({
         ? trimmed.slice(2) // strip leading "- "
         : trimmed;
 
-      const inline = renderInlineCitations(displayText, sources, `line-${lineIdx}`);
+      const inline = renderInlineFormatting(displayText, sources, `line-${lineIdx}`);
 
       if (isHeader) {
         return (
@@ -369,11 +405,24 @@ const EvidenceLibrary = ({
           )}
         </Box>
 
-        {source.quote && (
-          <Typography variant="body2" sx={styles.sourceCardQuote}>
-            "{source.quote}"
-          </Typography>
-        )}
+        {(() => {
+          if (!source.quote) return null;
+          let quoteText: string | null = source.quote;
+          if (quoteText.trim().startsWith('{')) {
+            try {
+              const parsed = JSON.parse(quoteText);
+              quoteText = parsed.abstract || parsed.text || parsed.content || null;
+            } catch (e) {
+              quoteText = null;
+            }
+          }
+          if (!quoteText) return null;
+          return (
+            <Typography variant="body2" sx={styles.sourceCardQuote}>
+              "{quoteText}"
+            </Typography>
+          );
+        })()}
 
         {isMetric ? (
           <Typography
@@ -665,7 +714,6 @@ const EvidenceLibrary = ({
                         </Box>
                       )}
 
-                      {/* Limitations intentionally hidden from user-facing chat response */}
 
                       {/* Show References only if not answer_type == unknown */}
                       {!isUser && !isUnknown && renderSourcesSection(sources)}

@@ -168,6 +168,19 @@ const runGraphLayout = (cy: Core, graph: TwinCompanyGraphData) => {
       tilingPaddingHorizontal: 14,
       packComponents: false,
       numIter: 2500,
+      stop: () => {
+        const hub = cy.getElementById(hubId);
+        if (hub.nonempty()) {
+          const currentZoom = cy.zoom();
+          if (currentZoom < 0.65) {
+            cy.zoom({
+              level: 0.65,
+              position: hub.position()
+            });
+            cy.center(hub);
+          }
+        }
+      }
     } as unknown as LayoutOptions).run();
     return;
   }
@@ -284,14 +297,14 @@ const RelationshipGraph = ({
             'border-width': 1,
             label: 'data(label)',
             color: '#ffffff',
-            'font-size': 16,
+            'font-size': 18,
             'font-weight': 700,
             'text-valign': 'top',
             'text-halign': 'center',
-            'text-margin-y': -14,
+            'text-margin-y': -16,
             'text-background-color': 'rgba(10,14,20,0.82)',
             'text-background-opacity': 1,
-            'text-background-padding': '3px',
+            'text-background-padding': '4px',
             'text-background-shape': 'roundrectangle',
             'text-outline-width': 0,
             padding: '32px',
@@ -305,21 +318,21 @@ const RelationshipGraph = ({
               CATEGORY_COLOR_MAP[ele.data('category')] || '#6B7C93',
             label: 'data(label)',
             color: '#ffffff',
-            'font-size': 12,
+            'font-size': 14,
             'font-weight': 600,
             'text-valign': 'bottom',
             'text-halign': 'center',
-            'text-margin-y': 6,
+            'text-margin-y': 8,
             'text-wrap': 'wrap',
-            'text-max-width': '90px',
+            'text-max-width': '110px',
             'line-height': 1.4,
             'text-background-color': 'rgba(10,14,20,0.82)',
             'text-background-opacity': 1,
-            'text-background-padding': '3px',
+            'text-background-padding': '4px',
             'text-background-shape': 'roundrectangle',
             'text-outline-width': 0,
-            width: (ele: NodeSingular) => (ele.data('isHub') ? 52 : 22),
-            height: (ele: NodeSingular) => (ele.data('isHub') ? 52 : 22),
+            width: (ele: NodeSingular) => (ele.data('isHub') ? 64 : 28),
+            height: (ele: NodeSingular) => (ele.data('isHub') ? 64 : 28),
             'border-width': 1,
             'border-color': 'rgba(255,255,255,0.25)',
             'overlay-padding': 4,

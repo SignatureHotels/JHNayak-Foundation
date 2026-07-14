@@ -23,7 +23,7 @@ export const COMPONENT_LABELS = {
   NO_RELATIONSHIPS: 'No relationships visible yet.',
   ENTITIES_RELATIONSHIPS: (entities: number, relationships: number) =>
     `${entities} entities · ${relationships} relationships`,
-  EVIDENCE_LIBRARY: 'Evidence library',
+  EVIDENCE_LIBRARY: 'Evidence library Chatbot',
   EVIDENCE_LIBRARY_DESCRIPTION:
     'Pick a category, choose a question, then review supporting evidence.',
   EVIDENCE_SEARCH: 'Search',
