@@ -11,6 +11,7 @@ import {
   mdiFileChartOutline,
   mdiEqualBox,
   mdiChevronLeft,
+  mdiCubeOutline,
 } from '@mdi/js';
 import { useSidebarStyles } from './SideBar.styles';
 import { useSidebar } from './SidebarContext';
@@ -34,6 +35,12 @@ const menuItems = [
     label: 'Fundamentals',
     path: '/stock-analysis/fundamentals',
     icon: mdiChartLine,
+  },
+  {
+    id: 'digital-twin',
+    label: 'Digital Twin',
+    path: '/stock-analysis/digital-twin',
+    icon: mdiCubeOutline,
   },
   {
     id: 'chatroom-listening',

@@ -1,8 +1,12 @@
 import { Module, Provider } from '@nestjs/common';
 import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
+
+export const DATABASE_CONNECTION = 'DATABASE_CONNECTION';
+export const DIGITAL_TWIN_DATABASE_CONNECTION =
+  'DIGITAL_TWIN_DATABASE_CONNECTION';
 
 const DB_ENV_FILE_PATHS = ['apps/backend/.env', '.env'];
 
@@ -58,42 +62,89 @@ const getDbConfigValue = (key: string): string => {
   return '';
 };
 
+const createPool = (config: {
+  hostKey: string;
+  portKey: string;
+  userKey: string;
+  passwordKey: string;
+  nameKey: string;
+  timeoutKey: string;
+  defaultTimeoutMs: number;
+  sslModeKey?: string;
+  maxConnections?: number;
+}): Pool => {
+  const dbHost = getDbConfigValue(config.hostKey);
+  const dbPort = Number(getDbConfigValue(config.portKey) || 5432);
+  const dbUser = getDbConfigValue(config.userKey);
+  const dbPassword = getDbConfigValue(config.passwordKey);
+  const dbName = getDbConfigValue(config.nameKey);
+  const queryTimeoutMs = Number(
+    getDbConfigValue(config.timeoutKey) || config.defaultTimeoutMs
+  );
+  const sslMode = config.sslModeKey
+    ? getDbConfigValue(config.sslModeKey).toLowerCase()
+    : 'require';
+
+  const poolConfig: PoolConfig = {
+    host: dbHost,
+    port: dbPort,
+    user: dbUser,
+    password: dbPassword,
+    database: dbName,
+    max: config.maxConnections ?? 20,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+    keepAlive: true,
+  };
+
+  if (sslMode && sslMode !== 'disable') {
+    poolConfig.ssl = {
+      rejectUnauthorized: false,
+    };
+  }
+
+  const pool = new Pool(poolConfig);
+
+  pool.on('connect', (client) => {
+    client.query(`SET statement_timeout = ${queryTimeoutMs}`).catch(() => {
+      // Non-fatal: log but don't block the connection
+    });
+  });
+
+  return pool;
+};
+
 const databaseProvider: Provider = {
-  provide: 'DATABASE_CONNECTION',
+  provide: DATABASE_CONNECTION,
   useFactory: async () => {
-    const dbHost = getDbConfigValue('DB_HOST');
-    const dbPort = Number(getDbConfigValue('DB_PORT') || 5432);
-    const dbUser = getDbConfigValue('DB_USERNAME');
-    const dbPassword = getDbConfigValue('DB_PASSWORD');
-    const dbName = getDbConfigValue('DB_NAME');
-
-    // Read timeout from env — default 5 minutes (300,000 ms)
-    const queryTimeoutMs = Number(
-      getDbConfigValue('DB_QUERY_TIMEOUT_MS') || 300000
-    );
-
-    const pool = new Pool({
-      host: dbHost,
-      port: dbPort,
-      user: dbUser,
-      password: dbPassword,
-      database: dbName,
-      ssl: {
-        rejectUnauthorized: false,
-      },
-      max: 20,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 10000,
-      keepAlive: true,
+    const pool = createPool({
+      hostKey: 'DB_HOST',
+      portKey: 'DB_PORT',
+      userKey: 'DB_USERNAME',
+      passwordKey: 'DB_PASSWORD',
+      nameKey: 'DB_NAME',
+      timeoutKey: 'DB_QUERY_TIMEOUT_MS',
+      defaultTimeoutMs: 300000,
+      maxConnections: 20,
     });
 
-    // Set statement_timeout on every new connection automatically.
-    // This ensures ALL queries across the entire backend are cancelled
-    // if they exceed the configured timeout — no changes needed per service.
-    pool.on('connect', (client) => {
-      client.query(`SET statement_timeout = ${queryTimeoutMs}`).catch(() => {
-        // Non-fatal: log but don't block the connection
-      });
+    return drizzle(pool);
+  },
+};
+
+const digitalTwinDatabaseProvider: Provider = {
+  provide: DIGITAL_TWIN_DATABASE_CONNECTION,
+  useFactory: async () => {
+    const pool = createPool({
+      hostKey: 'DIGITAL_TWIN_DB_HOST',
+      portKey: 'DIGITAL_TWIN_DB_PORT',
+      userKey: 'DIGITAL_TWIN_DB_USERNAME',
+      passwordKey: 'DIGITAL_TWIN_DB_PASSWORD',
+      nameKey: 'DIGITAL_TWIN_DB_NAME',
+      timeoutKey: 'DIGITAL_TWIN_DB_QUERY_TIMEOUT_MS',
+      defaultTimeoutMs: 120000,
+      sslModeKey: 'DIGITAL_TWIN_DB_SSL_MODE',
+      maxConnections: 10,
     });
 
     return drizzle(pool);
@@ -101,7 +152,7 @@ const databaseProvider: Provider = {
 };
 
 @Module({
-  providers: [databaseProvider],
-  exports: [databaseProvider],
+  providers: [databaseProvider, digitalTwinDatabaseProvider],
+  exports: [databaseProvider, digitalTwinDatabaseProvider],
 })
-export class DatabaseModule { }
+export class DatabaseModule {}
