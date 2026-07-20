@@ -17,6 +17,8 @@ import { useSentimentScoreStyles } from './SentimentScore.styles';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 import type { SessionSentimentOverlay } from './hooks/useSentimentChartData';
 
+const noop = () => undefined;
+
 interface ChatRoomFilterState {
   countries: string[];
   platforms: string[];
@@ -102,8 +104,8 @@ const SentimentScore = ({
     <Box sx={styles.container}>
       <CardLayout variant="black" sx={styles.cardLayout}>
         <FilterSection
-          onTimeChange={onTimeChange || (() => { })} // Handle optional
-          onReactionChange={onReactionChange || (() => { })}
+          onTimeChange={onTimeChange || noop}
+          onReactionChange={onReactionChange || noop}
           onFullscreenClick={() => setIsModalOpen(true)}
           initialTimeFilter={timeFilter}
           initialReactionFilter={reactionFilter}
@@ -142,8 +144,8 @@ const SentimentScore = ({
         timeFilter={timeFilter}
         reactionFilter={reactionFilter}
         customDateRange={customDateRange}
-        onTimeChange={onTimeChange || (() => { })}
-        onReactionChange={onReactionChange || (() => { })}
+        onTimeChange={onTimeChange || noop}
+        onReactionChange={onReactionChange || noop}
         activeFilters={activeFilters}
         rsiValue={latestRSI}
         sessionSentimentOverlay={sessionSentimentOverlay}

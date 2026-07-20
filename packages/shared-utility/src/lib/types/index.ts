@@ -12,4 +12,4 @@ export * from './transcripts';
 export * from './auth';
 export * from './users';
 export * from './technical-indicator';
-
+export * from './user-preferences';

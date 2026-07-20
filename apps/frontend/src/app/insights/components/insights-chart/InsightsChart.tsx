@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useEffect } from 'react';
 import { Box, Typography, alpha } from '@mui/material';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
@@ -53,24 +53,41 @@ import {
 interface InsightsChartProps {
   stockId: number;
   ticker?: string;
+  stockData?: unknown;
   timeframe: Timeframe;
   onTimeframeChange: (timeframe: Timeframe) => void;
+  activeOverlay: InsightsChartOverlay;
+  onActiveOverlayChange: (overlay: InsightsChartOverlay) => void;
 }
+
+export type InsightsChartOverlay = 'forex' | 'benchmark' | 'peer' | null;
 
 const CHART_STYLE = { height: 450, width: '100%' };
 const CHART_OPTS = { renderer: 'svg' as const, locale: 'en' };
+
+type ChartTooltipParam = {
+  axisValue?: number | string;
+  dataIndex: number;
+  seriesName?: string;
+  value?: unknown;
+};
+
+const getTooltipParamValue = (param: ChartTooltipParam) =>
+  Array.isArray(param.value) ? param.value[1] : param.value;
 
 const InsightsChart = ({
   stockId,
   ticker,
   timeframe,
   onTimeframeChange,
+  activeOverlay,
+  onActiveOverlayChange,
 }: InsightsChartProps) => {
   const styles = useInsightsChartStyles();
 
-  const [showForex, setShowForex] = useState(false);
-  const [showHSI, setShowHSI] = useState(false);
-  const [showPeer, setShowPeer] = useState(false);
+  const showForex = activeOverlay === 'forex';
+  const showHSI = activeOverlay === 'benchmark';
+  const showPeer = activeOverlay === 'peer';
 
   /* ===================== METADATA ===================== */
   const {
@@ -97,20 +114,6 @@ const InsightsChart = ({
       target_currency: 'USD',
     };
   }, [metadata, fallbackStockTicker]);
-
-  const symbols = useMemo(() => {
-    if (!effectiveMeta) return [];
-    return Array.from(
-      new Set(
-        [
-          effectiveMeta.stock_ticker,
-          effectiveMeta.peer_ticker,
-          effectiveMeta.benchmark_ticker,
-          effectiveMeta.forex_pairs?.[0],
-        ].filter((s): s is string => !!s)
-      )
-    );
-  }, [effectiveMeta]);
 
   const isToday = timeframe === 'today';
   const isHistorical = timeframe !== 'today';
@@ -139,17 +142,11 @@ const InsightsChart = ({
   } = useResolvedStockPriceDisplay(stockId, ticker);
 
   // Fetch 1-min bars for 1D chart even when closed; poll only while session is open.
-  const {
-    data: mainRealtimeBySymbol = {},
-    isLoading: mainRealtimeLoading,
-  } = useRealtimePrices(
-    mainSymbolList,
-    mainSymbolList.length > 0 && !!ticker,
-    {
+  const { data: mainRealtimeBySymbol = {}, isLoading: mainRealtimeLoading } =
+    useRealtimePrices(mainSymbolList, mainSymbolList.length > 0 && !!ticker, {
       refetchInterval: pollIntraday ? INTRADAY_LIVE_REFETCH_MS : false,
       refetchIntervalInBackground: false,
-    }
-  );
+    });
 
   const {
     data: overlayRealtimeBySymbol = {},
@@ -278,8 +275,8 @@ const InsightsChart = ({
       .pop();
   }, [realtimeBySymbol, effectiveMeta?.stock_ticker, chartSessionDateKey]);
 
-  const historicalLoading = mainHistoricalLoading;
-  const historicalError = mainHistoricalError;
+  const historicalLoading = mainHistoricalLoading || overlayHistoricalLoading;
+  const historicalError = mainHistoricalError || overlayHistoricalError;
 
   const fetchDbPriceHistory = shouldFetchDbPriceHistory(
     insightsTimeframeLookbackDays(timeframe)
@@ -351,8 +348,8 @@ const InsightsChart = ({
           typeof row.close === 'number'
             ? row.close
             : typeof row.close === 'string'
-              ? parseFloat(row.close)
-              : NaN;
+            ? parseFloat(row.close)
+            : NaN;
         if (!Number.isFinite(close)) return null;
         return { time: date, price: close };
       })
@@ -396,8 +393,8 @@ const InsightsChart = ({
       typeof todayEod.close === 'number'
         ? todayEod.close
         : typeof todayEod.close === 'string'
-          ? parseFloat(todayEod.close)
-          : NaN;
+        ? parseFloat(todayEod.close)
+        : NaN;
 
     if (!Number.isFinite(todayClose)) return undefined;
 
@@ -423,159 +420,168 @@ const InsightsChart = ({
       timeframe === 'today'
         ? realtimeBySymbol
           ? (() => {
-            if (!chartSessionDateKey) {
-              return [];
-            }
+              if (!chartSessionDateKey) {
+                return [];
+              }
 
-            const filteredRawData: typeof realtimeBySymbol = {};
+              const filteredRawData: typeof realtimeBySymbol = {};
 
-            Object.entries(realtimeBySymbol).forEach(([ticker, records]) => {
-              if (Array.isArray(records)) {
-                filteredRawData[ticker] = records.filter((r) =>
-                  String(r.date || '').startsWith(chartSessionDateKey)
+              Object.entries(realtimeBySymbol).forEach(([ticker, records]) => {
+                if (Array.isArray(records)) {
+                  filteredRawData[ticker] = records.filter((r) =>
+                    String(r.date || '').startsWith(chartSessionDateKey)
+                  );
+                }
+              });
+
+              const realtimePoints = transformRealtimeToChart(
+                filteredRawData,
+                effectiveMeta,
+                0
+              );
+
+              const basePoints = todayBaselinePoint
+                ? [todayBaselinePoint, ...realtimePoints]
+                : realtimePoints;
+
+              const eodSeries = effectiveMeta.stock_ticker
+                ? historicalData[effectiveMeta.stock_ticker] ?? []
+                : [];
+              const todayEodClose = getTodayEodCloseForDateKey(
+                eodSeries,
+                chartSessionDateKey
+              );
+              const latestIntradayRecord = effectiveMeta.stock_ticker
+                ? getLatestRealtimeRecord(
+                    realtimeBySymbol,
+                    effectiveMeta.stock_ticker
+                  )
+                : undefined;
+
+              if (
+                !pollIntraday &&
+                todayEodClose !== undefined &&
+                intradayCloseDiffersFromEod(
+                  latestIntradayRecord?.close,
+                  todayEodClose
+                )
+              ) {
+                return mergeTodayEodClosePoint(
+                  basePoints,
+                  todayEodClose,
+                  chartSessionDateKey,
+                  sessionClose
                 );
               }
-            });
 
-            const realtimePoints = transformRealtimeToChart(
-              filteredRawData,
-              effectiveMeta,
-              0
-            );
+              const todayClosePoint = hasResolvedLiveIntraday
+                ? undefined
+                : getTodayClosePoint(realtimePoints);
 
-            const basePoints = todayBaselinePoint
-              ? [todayBaselinePoint, ...realtimePoints]
-              : realtimePoints;
-
-            const eodSeries = effectiveMeta.stock_ticker
-              ? historicalData[effectiveMeta.stock_ticker] ?? []
-              : [];
-            const todayEodClose = getTodayEodCloseForDateKey(
-              eodSeries,
-              chartSessionDateKey
-            );
-            const latestIntradayRecord = effectiveMeta.stock_ticker
-              ? getLatestRealtimeRecord(
-                realtimeBySymbol,
-                effectiveMeta.stock_ticker
-              )
-              : undefined;
-
-            if (
-              !pollIntraday &&
-              todayEodClose !== undefined &&
-              intradayCloseDiffersFromEod(
-                latestIntradayRecord?.close,
-                todayEodClose
-              )
-            ) {
-              return mergeTodayEodClosePoint(
-                basePoints,
-                todayEodClose,
-                chartSessionDateKey,
-                sessionClose
-              );
-            }
-
-            const todayClosePoint = hasResolvedLiveIntraday
-              ? undefined
-              : getTodayClosePoint(realtimePoints);
-
-            if (todayClosePoint) {
-              const lastPoint = basePoints[basePoints.length - 1];
-              if (
-                !lastPoint ||
-                todayClosePoint.time.getTime() > lastPoint.time.getTime()
-              ) {
-                return [...basePoints, todayClosePoint];
+              if (todayClosePoint) {
+                const lastPoint = basePoints[basePoints.length - 1];
+                if (
+                  !lastPoint ||
+                  todayClosePoint.time.getTime() > lastPoint.time.getTime()
+                ) {
+                  return [...basePoints, todayClosePoint];
+                }
               }
-            }
 
-            return basePoints;
-          })()
+              return basePoints;
+            })()
           : []
         : (() => {
-          console.log('[DataFlow] Historical path - Data availability:', {
-            hasHistoricalData:
-              !!historicalData && Object.keys(historicalData).length > 0,
-            hasPriceHistory: !!priceHistory && priceHistory.length > 0,
-            hasAfterMarket: !!afterMarketData && afterMarketData.length > 0,
-            timeframe,
-          });
-          // Merge logic: Use priceHistory for Stock, use historicalData for others
-          const basePoints = transformHistoricalEodToChart(
-            historicalData,
-            effectiveMeta,
-            startDate
-          );
+            console.log('[DataFlow] Historical path - Data availability:', {
+              hasHistoricalData:
+                !!historicalData && Object.keys(historicalData).length > 0,
+              hasPriceHistory: !!priceHistory && priceHistory.length > 0,
+              hasAfterMarket: !!afterMarketData && afterMarketData.length > 0,
+              timeframe,
+            });
+            // Merge logic: Use priceHistory for Stock, use historicalData for others
+            const basePoints = transformHistoricalEodToChart(
+              historicalData,
+              effectiveMeta,
+              startDate
+            );
 
-          const mergeRealtimeTail = (points: PriceChartPoint[]) => {
-            if (!hasResolvedLiveIntraday) return points;
+            const mergeRealtimeTail = (points: PriceChartPoint[]) => {
+              if (!hasResolvedLiveIntraday) return points;
 
-            const latestRecord = effectiveMeta.stock_ticker
-              ? getLatestRealtimeRecord(realtimeBySymbol, effectiveMeta.stock_ticker)
-              : undefined;
+              const latestRecord = effectiveMeta.stock_ticker
+                ? getLatestRealtimeRecord(
+                    realtimeBySymbol,
+                    effectiveMeta.stock_ticker
+                  )
+                : undefined;
 
-            return latestRecord
-              ? mergeLatestRealtimePoint(points, latestRecord, 'stock', 'volume')
-              : points;
-          };
+              return latestRecord
+                ? mergeLatestRealtimePoint(
+                    points,
+                    latestRecord,
+                    'stock',
+                    'volume'
+                  )
+                : points;
+            };
 
-          if (!priceHistory || priceHistory.length === 0) {
-            return mergeRealtimeTail(basePoints);
-          }
+            if (!priceHistory || priceHistory.length === 0) {
+              return mergeRealtimeTail(basePoints);
+            }
 
-          // During SPA ticker transitions, EOD can be momentarily empty while DB history is ready.
-          // Bootstrap stock points directly from DB history to avoid transient "No data available".
-          if (basePoints.length === 0) {
-            const dbPoints = priceHistory
-              .map((ph) => {
-                const dateRaw = ph.price_date || ph.captured_at;
-                const valRaw = ph.price_local_curr;
-                if (!dateRaw || valRaw == null) return null;
-                const dt = new Date(dateRaw);
+            // During SPA ticker transitions, EOD can be momentarily empty while DB history is ready.
+            // Bootstrap stock points directly from DB history to avoid transient "No data available".
+            if (basePoints.length === 0) {
+              const dbPoints = priceHistory
+                .map((ph) => {
+                  const dateRaw = ph.price_date || ph.captured_at;
+                  const valRaw = ph.price_local_curr;
+                  if (!dateRaw || valRaw == null) return null;
+                  const dt = new Date(dateRaw);
+                  const val =
+                    typeof valRaw === 'number'
+                      ? valRaw
+                      : parseFloat(String(valRaw));
+                  if (Number.isNaN(dt.getTime()) || Number.isNaN(val))
+                    return null;
+                  if (startDate && dt < startDate) return null;
+                  return {
+                    time: dt,
+                    stock: val,
+                    volume:
+                      typeof ph.volume === 'number'
+                        ? ph.volume
+                        : Number(ph.volume) || 0,
+                  } as PriceChartPoint;
+                })
+                .filter((p): p is PriceChartPoint => p !== null)
+                .sort((a, b) => a.time.getTime() - b.time.getTime());
+
+              return mergeRealtimeTail(dbPoints);
+            }
+
+            // Override stock values in basePoints
+            const overriddenPoints = basePoints.map((p) => {
+              // optimization: find value with same YYYY-MM-DD
+              const pDateStr = p.time.toISOString().split('T')[0];
+              const match = priceHistory.find((ph) => {
+                const phDate = ph.price_date || ph.captured_at;
+                return phDate && phDate.startsWith(pDateStr);
+              });
+
+              if (match && match.price_local_curr != null) {
                 const val =
-                  typeof valRaw === 'number'
-                    ? valRaw
-                    : parseFloat(String(valRaw));
-                if (Number.isNaN(dt.getTime()) || Number.isNaN(val)) return null;
-                if (startDate && dt < startDate) return null;
-                return {
-                  time: dt,
-                  stock: val,
-                  volume:
-                    typeof ph.volume === 'number'
-                      ? ph.volume
-                      : Number(ph.volume) || 0,
-                } as PriceChartPoint;
-              })
-              .filter((p): p is PriceChartPoint => p !== null)
-              .sort((a, b) => a.time.getTime() - b.time.getTime());
-
-            return mergeRealtimeTail(dbPoints);
-          }
-
-          // Override stock values in basePoints
-          const overriddenPoints = basePoints.map((p) => {
-            // optimization: find value with same YYYY-MM-DD
-            const pDateStr = p.time.toISOString().split('T')[0];
-            const match = priceHistory.find((ph) => {
-              const phDate = ph.price_date || ph.captured_at;
-              return phDate && phDate.startsWith(pDateStr);
+                  typeof match.price_local_curr === 'number'
+                    ? match.price_local_curr
+                    : parseFloat(String(match.price_local_curr));
+                return { ...p, stock: val };
+              }
+              return p;
             });
 
-            if (match && match.price_local_curr != null) {
-              const val =
-                typeof match.price_local_curr === 'number'
-                  ? match.price_local_curr
-                  : parseFloat(String(match.price_local_curr));
-              return { ...p, stock: val };
-            }
-            return p;
-          });
-
-          return mergeRealtimeTail(overriddenPoints);
-        })();
+            return mergeRealtimeTail(overriddenPoints);
+          })();
 
     const resolvedPrice =
       typeof resolvedDisplayPrice === 'number'
@@ -685,14 +691,6 @@ const InsightsChart = ({
     stockPriceValues.length ? Math.max(...stockPriceValues) : undefined
   );
 
-  const activeOverlay = showForex
-    ? 'forex'
-    : showHSI
-      ? 'benchmark'
-      : showPeer
-        ? 'peer'
-        : null;
-
   const rightAxisRange = useMemo(() => {
     if (!activeOverlay) return null;
     const values = chartPoints
@@ -725,12 +723,12 @@ const InsightsChart = ({
       type: 'line',
       data: isHistorical
         ? chartPoints.map((p, i) => [
-          i,
-          typeof p.stock === 'number' ? p.stock : null,
-        ])
+            i,
+            typeof p.stock === 'number' ? p.stock : null,
+          ])
         : chartPoints
-          .filter((p) => typeof p.stock === 'number')
-          .map((p) => [p.time.getTime(), p.stock]),
+            .filter((p) => typeof p.stock === 'number')
+            .map((p) => [p.time.getTime(), p.stock]),
       yAxisIndex: 0,
       symbol: 'none',
       smooth: 0.35,
@@ -739,17 +737,14 @@ const InsightsChart = ({
       animationEasing: 'cubicOut',
       lineStyle: {
         width: 2,
-        color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
+        color: COMPONENT_COLORS.PRICE_WHITE,
       },
       itemStyle: {
-        color: ChartConfig.RSI_CHART.MARKET_INDEX_COLOR,
+        color: COMPONENT_COLORS.PRICE_WHITE,
       },
       connectNulls: true, // Connect lines over gaps if desired
     },
   ];
-
-  (series[0] as any).lineStyle!.color = COMPONENT_COLORS.PRICE_WHITE;
-  (series[0] as any).itemStyle = { color: COMPONENT_COLORS.PRICE_WHITE };
 
   if (showForex) {
     series.push({
@@ -757,12 +752,12 @@ const InsightsChart = ({
       type: 'line',
       data: isHistorical
         ? chartPoints.map((p, i) => [
-          i,
-          typeof p.forex === 'number' ? p.forex : null,
-        ])
+            i,
+            typeof p.forex === 'number' ? p.forex : null,
+          ])
         : chartPoints
-          .filter((p) => typeof p.forex === 'number')
-          .map((p) => [p.time.getTime(), p.forex]),
+            .filter((p) => typeof p.forex === 'number')
+            .map((p) => [p.time.getTime(), p.forex]),
       yAxisIndex: 1,
       symbol: 'none',
       smooth: true,
@@ -784,12 +779,12 @@ const InsightsChart = ({
       type: 'line',
       data: isHistorical
         ? chartPoints.map((p, i) => [
-          i,
-          typeof p.benchmark === 'number' ? p.benchmark : null,
-        ])
+            i,
+            typeof p.benchmark === 'number' ? p.benchmark : null,
+          ])
         : chartPoints
-          .filter((p) => typeof p.benchmark === 'number')
-          .map((p) => [p.time.getTime(), p.benchmark]),
+            .filter((p) => typeof p.benchmark === 'number')
+            .map((p) => [p.time.getTime(), p.benchmark]),
       yAxisIndex: 1,
       symbol: 'none',
       smooth: true,
@@ -811,12 +806,12 @@ const InsightsChart = ({
       type: 'line',
       data: isHistorical
         ? chartPoints.map((p, i) => [
-          i,
-          typeof p.peer === 'number' ? p.peer : null,
-        ])
+            i,
+            typeof p.peer === 'number' ? p.peer : null,
+          ])
         : chartPoints
-          .filter((p) => typeof p.peer === 'number')
-          .map((p) => [p.time.getTime(), p.peer]),
+            .filter((p) => typeof p.peer === 'number')
+            .map((p) => [p.time.getTime(), p.peer]),
       yAxisIndex: 1,
       symbol: 'none',
       smooth: true,
@@ -856,9 +851,9 @@ const InsightsChart = ({
       data: isHistorical
         ? chartPoints.map((p, i) => [i, (p.afterMarketVolume || 0) / 1000000])
         : chartPoints.map((p) => [
-          p.time.getTime(),
-          (p.afterMarketVolume || 0) / 1000000,
-        ]),
+            p.time.getTime(),
+            (p.afterMarketVolume || 0) / 1000000,
+          ]),
       yAxisIndex: 2,
       itemStyle: {
         color: 'rgba(255, 165, 0, 0.6)', // Orange for after-market volume
@@ -882,39 +877,39 @@ const InsightsChart = ({
       grid: { left: '5%', right: '5%', top: '8%', bottom: '5%' },
       xAxis: isHistorical
         ? {
-          type: 'category' as const,
-          data: categories,
-          axisLabel: {
-            color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
-            padding: [10, 0, 0, 0],
-          },
-          axisLine: { show: false },
-          axisTick: { show: false },
-          splitLine: { show: false },
-        }
+            type: 'category' as const,
+            data: categories,
+            axisLabel: {
+              color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
+              padding: [10, 0, 0, 0],
+            },
+            axisLine: { show: false },
+            axisTick: { show: false },
+            splitLine: { show: false },
+          }
         : {
-          type: 'time' as const,
-          boundaryGap: ['0%', '0%'] as [string, string],
-          min: timeRange?.min,
-          max: timeRange?.max,
-          axisLine: { show: false },
-          axisTick: { show: false },
-          axisLabel: {
-            color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
-            formatter: (value: number) => {
-              const date = new Date(value);
-              return format(date, 'HH:mm');
+            type: 'time' as const,
+            boundaryGap: ['0%', '0%'] as [string, string],
+            min: timeRange?.min,
+            max: timeRange?.max,
+            axisLine: { show: false },
+            axisTick: { show: false },
+            axisLabel: {
+              color: ChartConfig.RSI_CHART.AXIS_LABEL_COLOR,
+              formatter: (value: number) => {
+                const date = new Date(value);
+                return format(date, 'HH:mm');
+              },
+              padding: [10, 0, 0, 0],
             },
-            padding: [10, 0, 0, 0],
-          },
-          splitLine: {
-            show: false,
-            lineStyle: {
-              color: ChartConfig.RSI_CHART.GRID_LINE_COLOR,
-              type: 'dashed' as const,
+            splitLine: {
+              show: false,
+              lineStyle: {
+                color: ChartConfig.RSI_CHART.GRID_LINE_COLOR,
+                type: 'dashed' as const,
+              },
             },
           },
-        },
       yAxis: [
         {
           type: 'value' as const,
@@ -982,107 +977,39 @@ const InsightsChart = ({
           },
         },
         formatter: isHistorical
-          ? (params: any) => {
-            if (!Array.isArray(params)) return '';
-            const index = params[0].dataIndex;
-            const dateLabel = categories[index];
-            const dataPoint = chartPoints[index];
-            const isAM = dataPoint?.isAfterMarket;
-            let html = `<strong>${dateLabel}${isAM
-              ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
-              : ''
+          ? (params: unknown) => {
+              if (!Array.isArray(params)) return '';
+              const tooltipParams = params as ChartTooltipParam[];
+              const index = tooltipParams[0].dataIndex;
+              const dateLabel = categories[index];
+              const dataPoint = chartPoints[index];
+              const isAM = dataPoint?.isAfterMarket;
+              let html = `<strong>${dateLabel}${
+                isAM
+                  ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
+                  : ''
               }</strong><br/>`;
-            params.forEach((p) => {
-              const val = p.value[1];
-              if (val == null) return;
-              if (
-                p.seriesName === 'Regular Volume' ||
-                p.seriesName === 'After-Market Volume'
-              ) {
-                // Skip rendering individual volume series - we'll show total below
-                return;
-              } else if (p.seriesName === effectiveMeta?.stock_ticker) {
-                html += `${p.seriesName}: ${formatCurrency(
-                  Number(val),
-                  priceDecimals,
-                  effectiveMeta?.local_currency
-                )}<br/>`;
-              } else {
-                html += `${p.seriesName}: ${Number(val).toFixed(2)}<br/>`;
-              }
-            });
-
-            // Show volume breakdown with total
-            const regularVol = dataPoint.volume || 0;
-            const afterMarketVol = dataPoint.afterMarketVolume || 0;
-            const totalVol = regularVol + afterMarketVol;
-
-            if (totalVol > 0) {
-              // Format volume
-              const formatVol = (vol: number) => {
-                if (vol >= 1000000) return `${(vol / 1000000).toFixed(2)}M`;
-                if (vol >= 1000) return `${(vol / 1000).toFixed(2)}K`;
-                return vol.toFixed(0);
-              };
-
-              if (afterMarketVol > 0) {
-                html += `<strong>Volume:</strong><br/>`;
-                html += `&nbsp;&nbsp;Regular: ${formatVol(regularVol)}<br/>`;
-                html += `&nbsp;&nbsp;<span style="color: #FFA500;">After-Market</span>: ${formatVol(
-                  afterMarketVol
-                )}<br/>`;
-                html += `&nbsp;&nbsp;Total: ${formatVol(totalVol)}<br/>`;
-              } else {
-                html += `Volume: ${formatVol(regularVol)}<br/>`;
-              }
-            }
-            return html;
-          }
-          : (params: any) => {
-            if (!params || !Array.isArray(params) || !params.length)
-              return '';
-            const date = new Date(params[0].axisValue);
-            const dateLabel = format(date, 'MMM dd, HH:mm');
-            // Find the corresponding data point to check if it's after-market
-            const dataPoint = chartPoints.find(
-              (p) => p.time.getTime() === date.getTime()
-            );
-            const isAM = dataPoint?.isAfterMarket;
-            let html = `<strong>${dateLabel}${isAM
-              ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
-              : ''
-              }</strong><br/>`;
-            params.forEach((p) => {
-              const val = p.value[1];
-              if (val == null) return;
-              if (
-                p.seriesName === 'Regular Volume' ||
-                p.seriesName === 'After-Market Volume'
-              ) {
-                // Skip rendering individual volume series - we'll show total below
-                return;
-              } else if (p.seriesName === effectiveMeta?.stock_ticker) {
-                html += `${p.seriesName}: ${formatCurrency(
-                  Number(val),
-                  priceDecimals,
-                  effectiveMeta?.local_currency
-                )}<br/>`;
-              } else {
-                // Smart formatter for tooltip
-                let displayVal = Number(val).toFixed(2);
-                if (Math.abs(val) < 1 && val !== 0) {
-                  displayVal = Number(val).toPrecision(5);
+              tooltipParams.forEach((p) => {
+                const val = getTooltipParamValue(p);
+                if (val == null) return;
+                if (
+                  p.seriesName === 'Regular Volume' ||
+                  p.seriesName === 'After-Market Volume'
+                ) {
+                  // Skip rendering individual volume series - we'll show total below
+                  return;
+                } else if (p.seriesName === effectiveMeta?.stock_ticker) {
+                  html += `${p.seriesName}: ${formatCurrency(
+                    Number(val),
+                    priceDecimals,
+                    effectiveMeta?.local_currency
+                  )}<br/>`;
+                } else {
+                  html += `${p.seriesName}: ${Number(val).toFixed(2)}<br/>`;
                 }
-                html += `${p.seriesName}: ${displayVal}<br/>`;
-              }
-            });
+              });
 
-            // Show volume breakdown with total (for intraday)
-            const dataIndex = params.findIndex(
-              (p) => p.seriesName === effectiveMeta?.stock_ticker
-            );
-            if (dataIndex >= 0 && dataIndex < chartPoints.length) {
-              const dataPoint = chartPoints[dataIndex];
+              // Show volume breakdown with total
               const regularVol = dataPoint.volume || 0;
               const afterMarketVol = dataPoint.afterMarketVolume || 0;
               const totalVol = regularVol + afterMarketVol;
@@ -1097,9 +1024,7 @@ const InsightsChart = ({
 
                 if (afterMarketVol > 0) {
                   html += `<strong>Volume:</strong><br/>`;
-                  html += `&nbsp;&nbsp;Regular: ${formatVol(
-                    regularVol
-                  )}<br/>`;
+                  html += `&nbsp;&nbsp;Regular: ${formatVol(regularVol)}<br/>`;
                   html += `&nbsp;&nbsp;<span style="color: #FFA500;">After-Market</span>: ${formatVol(
                     afterMarketVol
                   )}<br/>`;
@@ -1108,9 +1033,84 @@ const InsightsChart = ({
                   html += `Volume: ${formatVol(regularVol)}<br/>`;
                 }
               }
+              return html;
             }
-            return html;
-          },
+          : (params: unknown) => {
+              if (!params || !Array.isArray(params) || !params.length)
+                return '';
+              const tooltipParams = params as ChartTooltipParam[];
+              const date = new Date(tooltipParams[0].axisValue ?? '');
+              const dateLabel = format(date, 'MMM dd, HH:mm');
+              // Find the corresponding data point to check if it's after-market
+              const dataPoint = chartPoints.find(
+                (p) => p.time.getTime() === date.getTime()
+              );
+              const isAM = dataPoint?.isAfterMarket;
+              let html = `<strong>${dateLabel}${
+                isAM
+                  ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
+                  : ''
+              }</strong><br/>`;
+              tooltipParams.forEach((p) => {
+                const val = getTooltipParamValue(p);
+                if (val == null) return;
+                if (
+                  p.seriesName === 'Regular Volume' ||
+                  p.seriesName === 'After-Market Volume'
+                ) {
+                  // Skip rendering individual volume series - we'll show total below
+                  return;
+                } else if (p.seriesName === effectiveMeta?.stock_ticker) {
+                  html += `${p.seriesName}: ${formatCurrency(
+                    Number(val),
+                    priceDecimals,
+                    effectiveMeta?.local_currency
+                  )}<br/>`;
+                } else {
+                  // Smart formatter for tooltip
+                  const numericValue = Number(val);
+                  let displayVal = numericValue.toFixed(2);
+                  if (Math.abs(numericValue) < 1 && numericValue !== 0) {
+                    displayVal = numericValue.toPrecision(5);
+                  }
+                  html += `${p.seriesName}: ${displayVal}<br/>`;
+                }
+              });
+
+              // Show volume breakdown with total (for intraday)
+              const dataIndex = tooltipParams.findIndex(
+                (p) => p.seriesName === effectiveMeta?.stock_ticker
+              );
+              if (dataIndex >= 0 && dataIndex < chartPoints.length) {
+                const dataPoint = chartPoints[dataIndex];
+                const regularVol = dataPoint.volume || 0;
+                const afterMarketVol = dataPoint.afterMarketVolume || 0;
+                const totalVol = regularVol + afterMarketVol;
+
+                if (totalVol > 0) {
+                  // Format volume
+                  const formatVol = (vol: number) => {
+                    if (vol >= 1000000) return `${(vol / 1000000).toFixed(2)}M`;
+                    if (vol >= 1000) return `${(vol / 1000).toFixed(2)}K`;
+                    return vol.toFixed(0);
+                  };
+
+                  if (afterMarketVol > 0) {
+                    html += `<strong>Volume:</strong><br/>`;
+                    html += `&nbsp;&nbsp;Regular: ${formatVol(
+                      regularVol
+                    )}<br/>`;
+                    html += `&nbsp;&nbsp;<span style="color: #FFA500;">After-Market</span>: ${formatVol(
+                      afterMarketVol
+                    )}<br/>`;
+                    html += `&nbsp;&nbsp;Total: ${formatVol(totalVol)}<br/>`;
+                  } else {
+                    html += `Volume: ${formatVol(regularVol)}<br/>`;
+                  }
+                }
+              }
+              return html;
+            },
       },
       series,
     }),
@@ -1140,9 +1140,36 @@ const InsightsChart = ({
         showForex={showForex}
         showHSI={showHSI}
         showPeer={showPeer}
-        onForexChange={setShowForex}
-        onHSIChange={setShowHSI}
-        onPeerChange={setShowPeer}
+        onForexChange={(checked) => {
+          if (checked) {
+            onActiveOverlayChange('forex');
+            return;
+          }
+
+          if (showForex) {
+            onActiveOverlayChange(null);
+          }
+        }}
+        onHSIChange={(checked) => {
+          if (checked) {
+            onActiveOverlayChange('benchmark');
+            return;
+          }
+
+          if (showHSI) {
+            onActiveOverlayChange(null);
+          }
+        }}
+        onPeerChange={(checked) => {
+          if (checked) {
+            onActiveOverlayChange('peer');
+            return;
+          }
+
+          if (showPeer) {
+            onActiveOverlayChange(null);
+          }
+        }}
         timeframe={timeframe}
         onTimeframeChange={onTimeframeChange}
         isTodayAvailable={
