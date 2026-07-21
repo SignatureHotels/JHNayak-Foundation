@@ -24,6 +24,7 @@ import AuthMiddleware from './middlewares/auth.middleware';
 import { RedisModule } from './common/redis/redis.module';
 
 import { UsersModule } from './features/users/users.module';
+import { UserPreferencesModule } from './features/user-preferences/user-preferences.module';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { UsersModule } from './features/users/users.module';
     DigitalTwinModule,
     CompareStocksModule,
     UsersModule,
+    UserPreferencesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

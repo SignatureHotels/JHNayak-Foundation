@@ -1,4 +1,10 @@
-import { mdiArrowRight, mdiChevronDown, mdiMagnify, mdiFullscreen, mdiClose } from '@mdi/js';
+import {
+  mdiArrowRight,
+  mdiChevronDown,
+  mdiMagnify,
+  mdiFullscreen,
+  mdiClose,
+} from '@mdi/js';
 
 export const COMPONENT_ICONS = {
   ARROW_RIGHT: mdiArrowRight,
@@ -40,8 +46,13 @@ export const COMPONENT_LABELS = {
   EVIDENCE_PICK_CATEGORY: 'Choose a category to explore suggested questions.',
   OPEN_SOURCE: 'Open source',
   NO_TWIN_DATA: (ticker: string) =>
-    `No digital twin data is available for ${ticker || 'this company'} yet.`,
-  NO_TWIN_DATA_HINT: 'Try NVDA or 0861.HK to explore the demo relationship map.',
+    `Digital twin data for ${ticker || 'this company'} is coming soon.`,
+  NO_TWIN_DATA_HINT:
+    'The relationship map and evidence library will appear here once the data is available.',
+  EVIDENCE_TWIN_DATA_COMING_SOON: (ticker: string) =>
+    `Evidence library data for ${ticker || 'this company'} is coming soon.`,
+  EVIDENCE_TWIN_DATA_COMING_SOON_HINT:
+    'Suggested questions, source evidence, and chatbot answers will be available after the digital twin is ready.',
   LOADING_TWIN_DATA: 'Loading digital twin data…',
 } as const;
 

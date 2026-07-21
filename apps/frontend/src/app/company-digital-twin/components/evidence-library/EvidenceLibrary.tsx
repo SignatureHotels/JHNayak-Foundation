@@ -46,19 +46,29 @@ export interface CoPilotSource {
 
 type EvidenceLibraryProps = {
   isModalMode?: boolean;
+  hasTwinData?: boolean;
+  isTwinLoading?: boolean;
+  requestedTicker?: string;
   onOpenModal?: () => void;
   onCloseModal?: () => void;
 };
 
 const EvidenceLibrary = ({
   isModalMode = false,
+  hasTwinData = true,
+  isTwinLoading = false,
+  requestedTicker,
   onOpenModal,
   onCloseModal,
 }: EvidenceLibraryProps) => {
   const styles = useEvidenceLibraryStyles(isModalMode);
   const [searchParams, setSearchParams] = useSearchParams();
   const ticker = searchParams.get('ticker') || '';
+  const displayTicker = requestedTicker || ticker;
   const urlSessionId = searchParams.get('sessionId') || '';
+  const canUseEvidence = !!ticker && hasTwinData;
+  const showTwinLoading = !!ticker && isTwinLoading;
+  const showTwinUnavailable = !!ticker && !isTwinLoading && !hasTwinData;
 
   const [query, setQuery] = useState('');
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
@@ -66,19 +76,17 @@ const EvidenceLibrary = ({
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
 
   // Fetch latest run to confirm ticker is supported (data not directly used in render)
-  useTwinLatestRun(ticker, false, { enabled: !!ticker });
+  useTwinLatestRun(ticker, false, { enabled: canUseEvidence });
 
   const { data: suggestedQuestions = [], isLoading: isLoadingQuestions } =
-    useTwinSuggestedQuestions(
-      ticker,
-      { language: 'en', limit: 100 },
-      false,
-      { enabled: !!ticker }
-    );
+    useTwinSuggestedQuestions(ticker, { language: 'en', limit: 100 }, false, {
+      enabled: canUseEvidence,
+    });
 
-  const { data: sessionsData, refetch: refetchSessions } = useTwinCoPilotSessions(50, 0, {
-    enabled: !!ticker,
-  });
+  const { data: sessionsData, refetch: refetchSessions } =
+    useTwinCoPilotSessions(50, 0, {
+      enabled: canUseEvidence,
+    });
 
   const chatHistory = useMemo(() => {
     const sessions = sessionsData?.sessions || [];
@@ -95,7 +103,7 @@ const EvidenceLibrary = ({
 
   const { data: sessionDetails, isLoading: isLoadingHistory } =
     useTwinCoPilotSessionHistory(activeSessionId || '', {
-      enabled: !!ticker && !!activeSessionId,
+      enabled: canUseEvidence && !!activeSessionId,
     });
 
   // Handle both { session, messages } and flat { messages } response shapes.
@@ -127,7 +135,8 @@ const EvidenceLibrary = ({
 
   // Sync scroll to bottom on initial load or when waiting for response
   useEffect(() => {
-    const isInitialLoad = prevMessagesLength.current === 0 && safeMessages.length > 0;
+    const isInitialLoad =
+      prevMessagesLength.current === 0 && safeMessages.length > 0;
     prevMessagesLength.current = safeMessages.length;
 
     if (chatBottomRef.current) {
@@ -159,7 +168,10 @@ const EvidenceLibrary = ({
     setShowCategoryPicker(false);
   };
 
-  const handleDeleteSession = async (e: React.MouseEvent, sessionId: string) => {
+  const handleDeleteSession = async (
+    e: React.MouseEvent,
+    sessionId: string
+  ) => {
     e.stopPropagation();
     await deleteSessionMutation.mutateAsync(sessionId);
     if (activeSessionId === sessionId) {
@@ -167,8 +179,8 @@ const EvidenceLibrary = ({
     }
   };
 
-  const runEvidenceQuery = async (questionText: string, searchQuery: string) => {
-    if (!ticker) return;
+  const runEvidenceQuery = async (searchQuery: string) => {
+    if (!canUseEvidence) return;
     setQuery('');
     setShowCategoryPicker(false);
 
@@ -195,19 +207,18 @@ const EvidenceLibrary = ({
 
   const handleSearch = () => {
     const trimmed = query.trim();
-    if (!trimmed || !ticker) {
+    if (!trimmed || !canUseEvidence) {
       return;
     }
-    runEvidenceQuery(trimmed, trimmed);
+    runEvidenceQuery(trimmed);
   };
 
   const handleSuggestionClick = (question: TwinCompanySuggestedQuestion) => {
     const searchQuery = resolveSuggestedQuestionQuery(question);
-    const label = resolveSuggestedQuestionLabel(question) || searchQuery;
     if (!searchQuery) {
       return;
     }
-    runEvidenceQuery(label, searchQuery);
+    runEvidenceQuery(searchQuery);
   };
 
   const handleToggleCategory = (category: string) => {
@@ -215,7 +226,10 @@ const EvidenceLibrary = ({
   };
 
   // Helper: parse **bold** markdown to bold text
-  const renderBoldText = (text: string, keyPrefix: string): (string | ReactElement)[] => {
+  const renderBoldText = (
+    text: string,
+    keyPrefix: string
+  ): (string | ReactElement)[] => {
     const boldRegex = /\*\*(.*?)\*\*/g;
     const parts: (string | ReactElement)[] = [];
     let lastIndex = 0;
@@ -227,7 +241,10 @@ const EvidenceLibrary = ({
         parts.push(text.substring(lastIndex, match.index));
       }
       parts.push(
-        <strong key={`${keyPrefix}-b-${index}`} style={{ fontWeight: 700, color: '#fff' }}>
+        <strong
+          key={`${keyPrefix}-b-${index}`}
+          style={{ fontWeight: 700, color: '#fff' }}
+        >
           {match[1]}
         </strong>
       );
@@ -256,7 +273,12 @@ const EvidenceLibrary = ({
 
     while ((match = citationRegex.exec(text)) !== null) {
       if (match.index > lastIndex) {
-        parts.push(...renderBoldText(text.substring(lastIndex, match.index), `${keyPrefix}-pre-${match.index}`));
+        parts.push(
+          ...renderBoldText(
+            text.substring(lastIndex, match.index),
+            `${keyPrefix}-pre-${match.index}`
+          )
+        );
       }
       const sourceId = `s${match[1]}`;
       const source = sources.find((s) => s.id === sourceId);
@@ -270,7 +292,10 @@ const EvidenceLibrary = ({
               e.preventDefault();
               const element = document.getElementById(`source-${sourceId}`);
               if (element) {
-                element.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                element.scrollIntoView({
+                  behavior: 'smooth',
+                  block: 'nearest',
+                });
                 const originalBg = element.style.backgroundColor;
                 element.style.backgroundColor = 'rgba(56, 189, 248, 0.15)';
                 setTimeout(() => {
@@ -283,13 +308,20 @@ const EvidenceLibrary = ({
           </a>
         );
       } else {
-        parts.push(...renderBoldText(match[0], `${keyPrefix}-match-${match.index}`));
+        parts.push(
+          ...renderBoldText(match[0], `${keyPrefix}-match-${match.index}`)
+        );
       }
       lastIndex = citationRegex.lastIndex;
     }
 
     if (lastIndex < text.length) {
-      parts.push(...renderBoldText(text.substring(lastIndex), `${keyPrefix}-post-${lastIndex}`));
+      parts.push(
+        ...renderBoldText(
+          text.substring(lastIndex),
+          `${keyPrefix}-post-${lastIndex}`
+        )
+      );
     }
 
     return parts;
@@ -327,7 +359,11 @@ const EvidenceLibrary = ({
         ? trimmed.slice(2) // strip leading "- "
         : trimmed;
 
-      const inline = renderInlineFormatting(displayText, sources, `line-${lineIdx}`);
+      const inline = renderInlineFormatting(
+        displayText,
+        sources,
+        `line-${lineIdx}`
+      );
 
       if (isHeader) {
         return (
@@ -347,7 +383,12 @@ const EvidenceLibrary = ({
         return (
           <Box
             key={lineIdx}
-            sx={{ display: 'flex', gap: '6px', alignItems: 'flex-start', mb: 0.4 }}
+            sx={{
+              display: 'flex',
+              gap: '6px',
+              alignItems: 'flex-start',
+              mb: 0.4,
+            }}
           >
             <Typography
               component="span"
@@ -356,7 +397,11 @@ const EvidenceLibrary = ({
             >
               •
             </Typography>
-            <Typography component="span" variant="body2" sx={{ color: '#fff', lineHeight: 1.65 }}>
+            <Typography
+              component="span"
+              variant="body2"
+              sx={{ color: '#fff', lineHeight: 1.65 }}
+            >
               {inline}
             </Typography>
           </Box>
@@ -366,7 +411,11 @@ const EvidenceLibrary = ({
       if (isNumbered) {
         return (
           <Box key={lineIdx} sx={{ mb: 0.75, mt: lineIdx > 0 ? 0.5 : 0 }}>
-            <Typography component="span" variant="body2" sx={{ color: '#fff', lineHeight: 1.65 }}>
+            <Typography
+              component="span"
+              variant="body2"
+              sx={{ color: '#fff', lineHeight: 1.65 }}
+            >
               {inline}
             </Typography>
           </Box>
@@ -375,7 +424,11 @@ const EvidenceLibrary = ({
 
       return (
         <Box key={lineIdx} sx={{ mb: 0.25 }}>
-          <Typography component="span" variant="body2" sx={{ color: '#fff', lineHeight: 1.65 }}>
+          <Typography
+            component="span"
+            variant="body2"
+            sx={{ color: '#fff', lineHeight: 1.65 }}
+          >
             {inline}
           </Typography>
         </Box>
@@ -383,17 +436,12 @@ const EvidenceLibrary = ({
     });
   };
 
-
   const renderSourceCard = (source: CoPilotSource) => {
     const isMetric = source.type === 'metric';
     const sourceId = source.id || '';
 
     return (
-      <Box
-        key={sourceId}
-        id={`source-${sourceId}`}
-        sx={styles.sourceCard}
-      >
+      <Box key={sourceId} id={`source-${sourceId}`} sx={styles.sourceCard}>
         <Box sx={styles.sourceCardHeader}>
           <Typography variant="caption" sx={styles.sourceCardTitle}>
             [{sourceId.replace('s', '')}] {source.title}
@@ -411,8 +459,9 @@ const EvidenceLibrary = ({
           if (quoteText.trim().startsWith('{')) {
             try {
               const parsed = JSON.parse(quoteText);
-              quoteText = parsed.abstract || parsed.text || parsed.content || null;
-            } catch (e) {
+              quoteText =
+                parsed.abstract || parsed.text || parsed.content || null;
+            } catch {
               quoteText = null;
             }
           }
@@ -430,7 +479,12 @@ const EvidenceLibrary = ({
             sx={styles.metricText}
             title={source.quote || source.title}
           >
-            <span role="img" aria-label="Metric">🔢</span> Metric · {source.locator?.metric?.concept || 'SEC'} · FY{source.locator?.metric?.fiscal_year || ''} · {source.locator?.metric?.form || '10-K'} · SEC Company Facts
+            <span role="img" aria-label="Metric">
+              🔢
+            </span>{' '}
+            Metric · {source.locator?.metric?.concept || 'SEC'} · FY
+            {source.locator?.metric?.fiscal_year || ''} ·{' '}
+            {source.locator?.metric?.form || '10-K'} · SEC Company Facts
           </Typography>
         ) : source.url ? (
           <Link
@@ -439,11 +493,17 @@ const EvidenceLibrary = ({
             rel="noopener noreferrer"
             sx={styles.sourceCardLink}
           >
-            <span role="img" aria-label="Document">📄</span> Source Document
+            <span role="img" aria-label="Document">
+              📄
+            </span>{' '}
+            Source Document
           </Link>
         ) : (
           <Typography variant="caption" sx={styles.provenanceText}>
-            <span role="img" aria-label="Document">📄</span> Provenance Source (No direct link)
+            <span role="img" aria-label="Document">
+              📄
+            </span>{' '}
+            Provenance Source (No direct link)
           </Typography>
         )}
       </Box>
@@ -503,11 +563,24 @@ const EvidenceLibrary = ({
                 {COMPONENT_LABELS.EVIDENCE_SELECT_TICKER}
               </Typography>
             )}
-            {ticker && chatHistory.length === 0 && (
+            {showTwinLoading && (
               <Typography variant="body2" sx={styles.emptyStateText}>
-                {COMPONENT_LABELS.EVIDENCE_EMPTY_HISTORY}
+                {COMPONENT_LABELS.LOADING_TWIN_DATA}
               </Typography>
             )}
+            {showTwinUnavailable && (
+              <Typography variant="body2" sx={styles.emptyStateText}>
+                {COMPONENT_LABELS.EVIDENCE_TWIN_DATA_COMING_SOON(displayTicker)}
+              </Typography>
+            )}
+            {ticker &&
+              !showTwinLoading &&
+              !showTwinUnavailable &&
+              chatHistory.length === 0 && (
+                <Typography variant="body2" sx={styles.emptyStateText}>
+                  {COMPONENT_LABELS.EVIDENCE_EMPTY_HISTORY}
+                </Typography>
+              )}
             {chatHistory.map((session) => {
               const isActive = activeSessionId === session.session_id;
               return (
@@ -522,25 +595,42 @@ const EvidenceLibrary = ({
                   }}
                   onClick={() => handleHistorySelect(session.session_id)}
                 >
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', width: '100%' }}>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      width: '100%',
+                    }}
+                  >
                     <Typography variant="body2" sx={styles.sidebarItemText}>
                       {session.title}
                     </Typography>
                     <IconButton
                       size="small"
-                      sx={{ color: 'rgba(255,255,255,0.3)', p: 0, ml: 1, '&:hover': { color: '#ef4444' } }}
-                      onClick={(e) => handleDeleteSession(e, session.session_id)}
+                      sx={{
+                        color: 'rgba(255,255,255,0.3)',
+                        p: 0,
+                        ml: 1,
+                        '&:hover': { color: '#ef4444' },
+                      }}
+                      onClick={(e) =>
+                        handleDeleteSession(e, session.session_id)
+                      }
                     >
                       ×
                     </IconButton>
                   </Box>
                   <Typography variant="caption" sx={styles.sidebarItemMeta}>
-                    {new Date(session.last_activity_at).toLocaleString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}
+                    {new Date(session.last_activity_at).toLocaleString(
+                      undefined,
+                      {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      }
+                    )}
                   </Typography>
                 </Box>
               );
@@ -590,148 +680,187 @@ const EvidenceLibrary = ({
               </Box>
             )}
 
-            {/* Category / Suggestion Questions Browser */}
-            {ticker && showBrowseMode && (
+            {showTwinLoading && (
               <Box sx={styles.emptyState}>
-                <Typography variant="body2" sx={styles.emptyStateText}>
-                  {isLoadingQuestions
-                    ? COMPONENT_LABELS.EVIDENCE_SEARCHING
-                    : COMPONENT_LABELS.EVIDENCE_PICK_CATEGORY}
+                <Typography variant="body2" sx={styles.emptyStateTitle}>
+                  {COMPONENT_LABELS.LOADING_TWIN_DATA}
                 </Typography>
-                <Box sx={styles.categoryPanel}>
-                  {questionsByCategory.map(([category, questions]) => {
-                    const isExpanded = expandedCategory === category;
-                    return (
-                      <Box
-                        key={category}
-                        sx={{
-                          ...styles.categoryCard,
-                          ...(isExpanded ? styles.categoryCardActive : {}),
-                        }}
-                      >
+              </Box>
+            )}
+
+            {showTwinUnavailable && (
+              <Box sx={styles.emptyState}>
+                <Typography variant="body2" sx={styles.emptyStateTitle}>
+                  {COMPONENT_LABELS.EVIDENCE_TWIN_DATA_COMING_SOON(
+                    displayTicker
+                  )}
+                </Typography>
+                <Typography variant="body2" sx={styles.emptyStateTextCentered}>
+                  {COMPONENT_LABELS.EVIDENCE_TWIN_DATA_COMING_SOON_HINT}
+                </Typography>
+              </Box>
+            )}
+
+            {/* Category / Suggestion Questions Browser */}
+            {ticker &&
+              !showTwinLoading &&
+              !showTwinUnavailable &&
+              showBrowseMode && (
+                <Box sx={styles.emptyState}>
+                  <Typography variant="body2" sx={styles.emptyStateText}>
+                    {isLoadingQuestions
+                      ? COMPONENT_LABELS.EVIDENCE_SEARCHING
+                      : COMPONENT_LABELS.EVIDENCE_PICK_CATEGORY}
+                  </Typography>
+                  <Box sx={styles.categoryPanel}>
+                    {questionsByCategory.map(([category, questions]) => {
+                      const isExpanded = expandedCategory === category;
+                      return (
                         <Box
-                          sx={styles.categoryButton}
-                          onClick={() => handleToggleCategory(category)}
+                          key={category}
+                          sx={{
+                            ...styles.categoryCard,
+                            ...(isExpanded ? styles.categoryCardActive : {}),
+                          }}
                         >
-                          <Typography sx={styles.categoryButtonLabel}>
-                            {category}
-                          </Typography>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Typography sx={styles.categoryCount}>
-                              {questions.length}
+                          <Box
+                            sx={styles.categoryButton}
+                            onClick={() => handleToggleCategory(category)}
+                          >
+                            <Typography sx={styles.categoryButtonLabel}>
+                              {category}
                             </Typography>
-                            <Icon
-                              path={COMPONENT_ICONS.CHEVRON_DOWN}
-                              size={0.7}
-                              style={{
-                                transform: isExpanded
-                                  ? 'rotate(180deg)'
-                                  : 'none',
-                                transition: 'transform 150ms ease',
+                            <Box
+                              sx={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 1,
                               }}
-                            />
+                            >
+                              <Typography sx={styles.categoryCount}>
+                                {questions.length}
+                              </Typography>
+                              <Icon
+                                path={COMPONENT_ICONS.CHEVRON_DOWN}
+                                size={0.7}
+                                style={{
+                                  transform: isExpanded
+                                    ? 'rotate(180deg)'
+                                    : 'none',
+                                  transition: 'transform 150ms ease',
+                                }}
+                              />
+                            </Box>
                           </Box>
+                          {isExpanded && (
+                            <Box sx={styles.categoryQuestions}>
+                              {questions.map((question) => {
+                                const label =
+                                  resolveSuggestedQuestionLabel(question);
+                                if (!label) {
+                                  return null;
+                                }
+                                return (
+                                  <Box
+                                    key={question.question_id || label}
+                                    sx={styles.categoryQuestionItem}
+                                    onClick={() =>
+                                      handleSuggestionClick(question)
+                                    }
+                                  >
+                                    <Typography
+                                      sx={styles.categoryQuestionText}
+                                    >
+                                      {label}
+                                    </Typography>
+                                  </Box>
+                                );
+                              })}
+                            </Box>
+                          )}
                         </Box>
-                        {isExpanded && (
-                          <Box sx={styles.categoryQuestions}>
-                            {questions.map((question) => {
-                              const label =
-                                resolveSuggestedQuestionLabel(question);
-                              if (!label) {
-                                return null;
-                              }
-                              return (
-                                <Box
-                                  key={question.question_id || label}
-                                  sx={styles.categoryQuestionItem}
-                                  onClick={() =>
-                                    handleSuggestionClick(question)
-                                  }
-                                >
-                                  <Typography sx={styles.categoryQuestionText}>
-                                    {label}
-                                  </Typography>
-                                </Box>
-                              );
-                            })}
+                      );
+                    })}
+                  </Box>
+                </Box>
+              )}
+
+            {/* Chat Thread Messages */}
+            {ticker &&
+              !showTwinLoading &&
+              !showTwinUnavailable &&
+              !showBrowseMode && (
+                <Box
+                  sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}
+                >
+                  {isLoadingHistory && (
+                    <Box sx={styles.emptyState}>
+                      <Typography variant="body2" sx={styles.emptyStateText}>
+                        Loading conversation…
+                      </Typography>
+                    </Box>
+                  )}
+
+                  {!isLoadingHistory &&
+                    activeSessionId &&
+                    !safeMessages.length && (
+                      <Box sx={styles.emptyState}>
+                        <Typography variant="body2" sx={styles.emptyStateText}>
+                          No messages in this conversation yet.
+                        </Typography>
+                      </Box>
+                    )}
+
+                  {safeMessages.map((message) => {
+                    const isUser = message.role === 'user';
+                    const meta = message.answer_meta;
+                    const isUnknown = meta?.answer_type === 'unknown';
+                    const sources = meta?.sources || [];
+
+                    return (
+                      <Box key={message.seq} sx={styles.messageBubble(isUser)}>
+                        {/* Display rewritten resolved question if present */}
+                        {!isUser && message.resolved_question && (
+                          <Typography
+                            variant="caption"
+                            sx={styles.resolvedQuestionText}
+                          >
+                            Interpreted as: "{message.resolved_question}"
+                          </Typography>
+                        )}
+
+                        {isUser ? (
+                          <Typography
+                            variant="body2"
+                            sx={{ color: '#fff', lineHeight: 1.65 }}
+                          >
+                            {message.content}
+                          </Typography>
+                        ) : (
+                          <Box
+                            sx={{ display: 'flex', flexDirection: 'column' }}
+                          >
+                            {renderAnswerText(message.content || '', sources)}
                           </Box>
                         )}
+
+                        {/* Show References only if not answer_type == unknown */}
+                        {!isUser && !isUnknown && renderSourcesSection(sources)}
                       </Box>
                     );
                   })}
-                </Box>
-              </Box>
-            )}
 
-            {/* Chat Thread Messages */}
-            {ticker && !showBrowseMode && (
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-                {isLoadingHistory && (
-                  <Box sx={styles.emptyState}>
-                    <Typography variant="body2" sx={styles.emptyStateText}>
-                      Loading conversation…
-                    </Typography>
-                  </Box>
-                )}
-
-                {!isLoadingHistory && activeSessionId && !safeMessages.length && (
-                  <Box sx={styles.emptyState}>
-                    <Typography variant="body2" sx={styles.emptyStateText}>
-                      No messages in this conversation yet.
-                    </Typography>
-                  </Box>
-                )}
-
-                {safeMessages.map((message) => {
-                  const isUser = message.role === 'user';
-                  const meta = message.answer_meta;
-                  const isUnknown = meta?.answer_type === 'unknown';
-                  const sources = meta?.sources || [];
-
-                  return (
-                    <Box
-                      key={message.seq}
-                      sx={styles.messageBubble(isUser)}
-                    >
-
-                      {/* Display rewritten resolved question if present */}
-                      {!isUser && message.resolved_question && (
-                        <Typography
-                          variant="caption"
-                          sx={styles.resolvedQuestionText}
-                        >
-                          Interpreted as: "{message.resolved_question}"
-                        </Typography>
-                      )}
-
-                      {isUser ? (
-                        <Typography variant="body2" sx={{ color: '#fff', lineHeight: 1.65 }}>
-                          {message.content}
-                        </Typography>
-                      ) : (
-                        <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                          {renderAnswerText(message.content || '', sources)}
-                        </Box>
-                      )}
-
-
-                      {/* Show References only if not answer_type == unknown */}
-                      {!isUser && !isUnknown && renderSourcesSection(sources)}
+                  {/* Inline loading indicator for bot typing */}
+                  {isWaitingResponse && (
+                    <Box sx={styles.typingBubble}>
+                      <Typography variant="caption" sx={styles.typingText}>
+                        Thinking…
+                      </Typography>
                     </Box>
-                  );
-                })}
-
-                {/* Inline loading indicator for bot typing */}
-                {isWaitingResponse && (
-                  <Box sx={styles.typingBubble}>
-                    <Typography variant="caption" sx={styles.typingText}>
-                      Thinking…
-                    </Typography>
-                  </Box>
-                )}
-                <div ref={chatBottomRef} />
-              </Box>
-            )}
+                  )}
+                  <div ref={chatBottomRef} />
+                </Box>
+              )}
           </Box>
 
           {/* Question Text Input Footer */}
@@ -747,14 +876,16 @@ const EvidenceLibrary = ({
                   handleSearch();
                 }
               }}
-              disabled={isWaitingResponse}
+              disabled={!canUseEvidence || isWaitingResponse}
               sx={styles.searchInput}
               InputProps={{
                 endAdornment: (
                   <IconButton
                     aria-label={COMPONENT_LABELS.EVIDENCE_SEARCH}
                     onClick={handleSearch}
-                    disabled={!ticker || !query.trim() || isWaitingResponse}
+                    disabled={
+                      !canUseEvidence || !query.trim() || isWaitingResponse
+                    }
                     edge="end"
                     size="small"
                   >
@@ -767,7 +898,7 @@ const EvidenceLibrary = ({
               variant="contained"
               sx={styles.searchButton}
               onClick={handleSearch}
-              disabled={!ticker || !query.trim() || isWaitingResponse}
+              disabled={!canUseEvidence || !query.trim() || isWaitingResponse}
             >
               {COMPONENT_LABELS.EVIDENCE_SEARCH}
             </Button>

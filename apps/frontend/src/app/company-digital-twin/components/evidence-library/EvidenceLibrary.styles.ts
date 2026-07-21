@@ -16,7 +16,9 @@ export const useEvidenceLibraryStyles = (isModalMode?: boolean) => {
       backgroundColor: themeColors.black,
       padding: 0,
       borderRadius: isModalMode ? 0 : theme.spacing(1.5),
-      border: isModalMode ? 'none' : `1px solid ${alpha(themeColors.white, 0.1)}`,
+      border: isModalMode
+        ? 'none'
+        : `1px solid ${alpha(themeColors.white, 0.1)}`,
       boxSizing: 'border-box' as const,
       overflow: 'hidden',
       flexShrink: 0,
@@ -206,6 +208,20 @@ export const useEvidenceLibraryStyles = (isModalMode?: boolean) => {
       maxWidth: theme.spacing(62),
       textAlign: 'left' as const,
       paddingLeft: theme.spacing(0.5),
+    },
+    emptyStateTitle: {
+      color: alpha(themeColors.white, 0.78),
+      width: '100%',
+      maxWidth: theme.spacing(62),
+      textAlign: 'center' as const,
+      fontWeight: 600,
+    },
+    emptyStateTextCentered: {
+      color: alpha(themeColors.white, 0.5),
+      width: '100%',
+      maxWidth: theme.spacing(62),
+      textAlign: 'center' as const,
+      lineHeight: 1.5,
     },
     categoryPanel: {
       display: 'flex',
@@ -397,8 +413,12 @@ export const useEvidenceLibraryStyles = (isModalMode?: boolean) => {
       flexDirection: 'column' as const,
       alignSelf: isUser ? 'flex-end' : 'flex-start',
       maxWidth: '90%',
-      backgroundColor: isUser ? 'rgba(22, 101, 52, 0.12)' : 'rgba(255,255,255,0.02)',
-      border: `1px solid ${isUser ? 'rgba(22, 101, 52, 0.3)' : 'rgba(255,255,255,0.06)'}`,
+      backgroundColor: isUser
+        ? 'rgba(22, 101, 52, 0.12)'
+        : 'rgba(255,255,255,0.02)',
+      border: `1px solid ${
+        isUser ? 'rgba(22, 101, 52, 0.3)' : 'rgba(255,255,255,0.06)'
+      }`,
       borderRadius: '12px',
       p: 2,
     }),

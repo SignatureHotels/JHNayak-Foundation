@@ -1,4 +1,11 @@
-import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
+import {
+  lazy,
+  Suspense,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+} from 'react';
 import { useInView } from 'react-intersection-observer';
 import { Box } from '@mui/material';
 import CommonContainer from '../../components/common-container/CommonContainer';
@@ -6,6 +13,7 @@ import { LoadingFallbackComponents } from '../../components';
 import SectionHeader from './components/chatroom-header/ChatRoomHeader';
 import { useChartRoomListeningStyles } from './ChatRoomListeningPage.styles';
 import { useStockFromTicker } from '../../hooks/useStockFromTicker';
+import { useUserPreferences } from '../../api-hooks/user-preferences';
 // Import getTimeRange
 import { getTimeRange } from './utils/dateFilters';
 import { WordCloudWord } from './mock-data/word-cloud';
@@ -26,8 +34,56 @@ const Alerts = lazy(() => import('./components/alerts/Alerts'));
 const WordCloud = lazy(() => import('./components/word-cloud/WordCloud'));
 const AIChartBot = lazy(() => import('./components/ai-chatbot/AIChatBot'));
 
+const DEFAULT_SENTIMENT_TIME_FILTER = 'last-2-months';
+const CHATROOM_TIME_FILTER_PREFERENCE_KEY = 'sentimentTimeFilter';
+const CHATROOM_CUSTOM_DATE_RANGE_PREFERENCE_KEY = 'sentimentCustomDateRange';
+const VALID_SENTIMENT_TIME_FILTERS = new Set([
+  'today',
+  'last-week',
+  'last-month',
+  'last-2-months',
+  'custom',
+]);
+
+type StoredDateRange = {
+  start?: string | null;
+  end?: string | null;
+};
+
+const parseStoredDateRange = (value: unknown) => {
+  if (!value || typeof value !== 'object') {
+    return { start: null, end: null };
+  }
+
+  const range = value as StoredDateRange;
+  const start = range.start ? new Date(range.start) : null;
+  const end = range.end ? new Date(range.end) : null;
+
+  return {
+    start: start && !Number.isNaN(start.getTime()) ? start : null,
+    end: end && !Number.isNaN(end.getTime()) ? end : null,
+  };
+};
+
+const serializeDateRange = (range: {
+  start: Date | null;
+  end: Date | null;
+}) => ({
+  start: range.start?.toISOString() ?? null,
+  end: range.end?.toISOString() ?? null,
+});
+
 const ChartRoomListeningPage = () => {
   const styles = useChartRoomListeningStyles();
+  const {
+    preferences,
+    setPreferencesBulk,
+    isLoading: preferencesLoading,
+  } = useUserPreferences('chatroom-listening', {
+    [CHATROOM_TIME_FILTER_PREFERENCE_KEY]: DEFAULT_SENTIMENT_TIME_FILTER,
+  });
+  const [preferencesApplied, setPreferencesApplied] = useState(false);
+  const lastSavedDatePreferenceRef = useRef('');
 
   // Scroll to top on mount
   useEffect(() => {
@@ -55,7 +111,9 @@ const ChartRoomListeningPage = () => {
   });
 
   // State for time filter (lifted from SentimentScore)
-  const [timeFilter, setTimeFilter] = useState<string>('last-2-months');
+  const [timeFilter, setTimeFilter] = useState<string>(
+    DEFAULT_SENTIMENT_TIME_FILTER
+  );
 
   // State for bar filter (from SentimentChart bar clicks)
   const [barFilterState, setBarFilterState] = useState<{
@@ -68,8 +126,49 @@ const ChartRoomListeningPage = () => {
     end: Date | null;
   }>({ start: null, end: null });
 
+  useEffect(() => {
+    if (preferencesLoading || preferencesApplied) return;
+
+    const savedTimeFilter =
+      typeof preferences[CHATROOM_TIME_FILTER_PREFERENCE_KEY] === 'string' &&
+      VALID_SENTIMENT_TIME_FILTERS.has(
+        preferences[CHATROOM_TIME_FILTER_PREFERENCE_KEY] as string
+      )
+        ? (preferences[CHATROOM_TIME_FILTER_PREFERENCE_KEY] as string)
+        : DEFAULT_SENTIMENT_TIME_FILTER;
+    const savedDateRange = parseStoredDateRange(
+      preferences[CHATROOM_CUSTOM_DATE_RANGE_PREFERENCE_KEY]
+    );
+    const hasSavedCustomRange = Boolean(
+      savedDateRange.start && savedDateRange.end
+    );
+    const nextTimeFilter =
+      savedTimeFilter === 'custom' && hasSavedCustomRange
+        ? 'custom'
+        : savedTimeFilter === 'custom'
+        ? DEFAULT_SENTIMENT_TIME_FILTER
+        : savedTimeFilter;
+
+    setCustomDateRange(
+      hasSavedCustomRange ? savedDateRange : { start: null, end: null }
+    );
+    setTimeFilter(nextTimeFilter);
+    lastSavedDatePreferenceRef.current = JSON.stringify({
+      timeFilter: nextTimeFilter,
+      customDateRange: serializeDateRange(
+        hasSavedCustomRange ? savedDateRange : { start: null, end: null }
+      ),
+    });
+    setPreferencesApplied(true);
+  }, [preferences, preferencesApplied, preferencesLoading]);
+
   // Get stockId using the central hook
-  const { stockId: resolvedStockId, providerTicker, stockData, isLoading } = useStockFromTicker();
+  const {
+    stockId: resolvedStockId,
+    providerTicker,
+    stockData,
+    isLoading,
+  } = useStockFromTicker();
   const stockId = resolvedStockId ?? 0;
 
   // Handle bar like click
@@ -106,7 +205,7 @@ const ChartRoomListeningPage = () => {
 
   // State for data lookback window (default 90 days)
   const [lookbackDate, setLookbackDate] = useState<Date>(() => {
-    const { startDate } = getTimeRange('last-2-months'); // Initialize with default timeFilter
+    const { startDate } = getTimeRange(DEFAULT_SENTIMENT_TIME_FILTER);
     return new Date(startDate);
   });
 
@@ -121,6 +220,24 @@ const ChartRoomListeningPage = () => {
     }
   }, [timeFilter]);
 
+  useEffect(() => {
+    if (!preferencesApplied) return;
+
+    const serializedCustomDateRange = serializeDateRange(customDateRange);
+    const nextPreferenceKey = JSON.stringify({
+      timeFilter,
+      customDateRange: serializedCustomDateRange,
+    });
+
+    if (nextPreferenceKey === lastSavedDatePreferenceRef.current) return;
+
+    lastSavedDatePreferenceRef.current = nextPreferenceKey;
+    setPreferencesBulk({
+      [CHATROOM_TIME_FILTER_PREFERENCE_KEY]: timeFilter,
+      [CHATROOM_CUSTOM_DATE_RANGE_PREFERENCE_KEY]: serializedCustomDateRange,
+    });
+  }, [customDateRange, preferencesApplied, setPreferencesBulk, timeFilter]);
+
   const [reactionFilter, setReactionFilter] = useState<string>('all');
 
   const handleLoadMore = useCallback(() => {
@@ -131,7 +248,9 @@ const ChartRoomListeningPage = () => {
     });
   }, []);
 
-  const [selectedWordMessages, setSelectedWordMessages] = useState<ChatroomStocksChatSentiments[] | null>(null);
+  const [selectedWordMessages, setSelectedWordMessages] = useState<
+    ChatroomStocksChatSentiments[] | null
+  >(null);
   const [selectedAlertId, setSelectedAlertId] = useState<number | null>(null);
 
   const activeChartBoxRef = useRef<HTMLDivElement>(null);
@@ -139,19 +258,26 @@ const ChartRoomListeningPage = () => {
   const handleWordClick = useCallback((word: WordCloudWord | string) => {
     // ... (existing helper logic same as before, no changes needed here but including for context if needed, truncating for brevity)
     // If the word object has sample_messages, use them
-    if (typeof word !== 'string' && word.sample_messages && Array.isArray(word.sample_messages)) {
+    if (
+      typeof word !== 'string' &&
+      word.sample_messages &&
+      Array.isArray(word.sample_messages)
+    ) {
       setSelectedWordMessages(word.sample_messages);
 
       // Scroll to Active Chart Box
       setTimeout(() => {
-        activeChartBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        activeChartBoxRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
       }, 100);
     } else {
       // Fallback: just set search query if no messages attached (legacy behavior or no data)
       const text = typeof word === 'string' ? word : word.text;
-      setActiveFilters(prev => ({
+      setActiveFilters((prev) => ({
         ...prev,
-        searchQuery: text
+        searchQuery: text,
       }));
     }
   }, []);
@@ -160,14 +286,17 @@ const ChartRoomListeningPage = () => {
     setSelectedWordMessages(null);
   }, []);
 
-  const handleCustomDateChange = useCallback((range: { start: Date | null; end: Date | null }) => {
-    setCustomDateRange(range);
-    if (range.start && range.end) {
-      setTimeFilter('custom');
-    } else {
-      setTimeFilter('last-2-months');
-    }
-  }, []);
+  const handleCustomDateChange = useCallback(
+    (range: { start: Date | null; end: Date | null }) => {
+      setCustomDateRange(range);
+      if (range.start && range.end) {
+        setTimeFilter('custom');
+      } else {
+        setTimeFilter(DEFAULT_SENTIMENT_TIME_FILTER);
+      }
+    },
+    []
+  );
 
   const { ref: aiBotRef, inView: aiBotInView } = useInView({
     triggerOnce: true,
@@ -206,7 +335,10 @@ const ChartRoomListeningPage = () => {
         <Box sx={styles.contentContainer}>
           <SectionHeader stockDetails={stockData} />
           <Box sx={styles.mainContent}>
-            {isLoading || !stockId ? (
+            {preferencesLoading ||
+            !preferencesApplied ||
+            isLoading ||
+            !stockId ? (
               <LoadingFallbackComponents />
             ) : (
               <>
@@ -268,7 +400,9 @@ const ChartRoomListeningPage = () => {
                               onDateRangeChange={handleCustomDateChange}
                               timeFilter={timeFilter}
                               overrideMessages={selectedWordMessages}
-                              onClearOverrideMessages={handleClearOverrideMessages}
+                              onClearOverrideMessages={
+                                handleClearOverrideMessages
+                              }
                               onFiltersChange={handleFiltersChange}
                             />
                           </Suspense>
@@ -285,16 +419,17 @@ const ChartRoomListeningPage = () => {
                         </Suspense>
                       </Box>
                     </Box>
-
                   </Box>
                 </Box>
               </>
             )}
-
           </Box>
           {/* Full Width Chatbot Section */}
           {stockId > 0 && (
-            <div ref={aiBotRef} style={{ minHeight: '400px', width: '100%', marginTop: '24px' }}>
+            <div
+              ref={aiBotRef}
+              style={{ minHeight: '400px', width: '100%', marginTop: '24px' }}
+            >
               {aiBotInView && (
                 <Suspense fallback={<LoadingFallbackComponents />}>
                   <AIChartBot stockId={stockId} />
@@ -303,9 +438,8 @@ const ChartRoomListeningPage = () => {
             </div>
           )}
         </Box>
-
-      </CommonContainer >
-    </Box >
+      </CommonContainer>
+    </Box>
   );
 };
 

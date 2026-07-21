@@ -9,38 +9,25 @@ import {
 } from 'react';
 import {
   ColDef,
-  ICellRendererParams,
+  ColumnMovedEvent,
+  ColumnResizedEvent,
+  ColumnState,
+  ColumnVisibleEvent,
+  FirstDataRenderedEvent,
   IDatasource,
   IGetRowsParams,
 } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
-import { useNavigate } from 'react-router';
-import { themeColors } from '../../../../theme/palette';
 import { CardLayout } from '../../../../components/card-layout';
-import {
-  formatCurrency,
-  getPriceDisplayDecimals,
-  resolveDayChangePctWithYfinanceFallback,
-  resolveFmpSessionPrice,
-  resolvePriceWithYfinanceFallback,
-} from '../../../../utils';
+import { resolveFmpSessionPrice } from '../../../../utils';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
-import { CellRenderer } from './';
-import EditableQuantityCell from './EditableQuantityCell';
-import FilterStocks from './FilterStocks';
 import { LoadingFallbackComponents } from '../../../../components';
 import { CommonGrid } from '../../../../components/common-grid';
-import {
-  Box,
-  Button,
-  Typography,
-  alpha,
-  CircularProgress,
-} from '@mui/material';
-import Icon from '@mdi/react';
-import { mdiCompareHorizontal, mdiPlus } from '@mdi/js';
+import { Box, Typography, alpha, CircularProgress } from '@mui/material';
 import { useStocksGridStyles } from './StocksGrid.styles';
+import { getColumnDefs } from './StocksGrid.columns';
+import StocksGridHeader, { ColumnVisibilityOption } from './StocksGridHeader';
 import AddStocks from '../add-stocks/AddStocks';
 import DeleteStock from '../add-stocks/DeleteStock';
 import NewPortfolioModal from '../newportfolio-modal/NewPortfolioModal';
@@ -50,9 +37,11 @@ import { useUpdatePortfolioStockAction } from '../../../../api-hooks/portfolio/u
 import { useGlobalWatchlist } from '../../../../api-hooks/portfolio/useGlobalWatchlist';
 import { useAddStocksToPortfolio } from '../../../../api-hooks/portfolio/useAddStocksToPortfolio';
 import { useProfile } from '../../../../api-hooks/auth/useAuth';
+import { useUserPreferences } from '../../../../api-hooks/user-preferences';
 import {
   IngestionTriggerResponse,
   PortfolioStocksDetails,
+  UpdatePortfolioStockActionRequest,
 } from '@ef-workspace/shared-utility';
 import { AddedStockSummary } from '../add-stocks/ExistingStockNtification';
 import { FilterOptions } from '../../utils/types';
@@ -86,11 +75,58 @@ interface StocksGridProps {
   /** Increment (e.g. after ingestion) to force the infinite grid to refetch from the API. */
   gridRefreshToken?: number;
   isLoading?: boolean;
-  fetchNextPage?: (...args: any[]) => any;
+  fetchNextPage?: (...args: unknown[]) => unknown;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
   onFiltersChange?: (filters: FilterOptions) => void;
 }
+
+type SystemWideDeleteRequest = UpdatePortfolioStockActionRequest & {
+  ticker?: string;
+};
+
+type ColumnLayoutEvent =
+  | ColumnMovedEvent<PortfolioStocksDetails>
+  | ColumnResizedEvent<PortfolioStocksDetails>
+  | ColumnVisibleEvent<PortfolioStocksDetails>;
+
+type ActiveGridSort = {
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+};
+
+const mergeActiveSortIntoColumnState = (
+  columnState: ColumnState[],
+  activeSort: ActiveGridSort
+): ColumnState[] => {
+  return columnState.map((col) => {
+    const isSortedColumn = activeSort.sortBy && col.colId === activeSort.sortBy;
+    return {
+      ...col,
+      sort: isSortedColumn ? activeSort.sortOrder ?? null : null,
+      sortIndex: isSortedColumn && activeSort.sortOrder ? 0 : null,
+    };
+  });
+};
+
+const normalizeColumnStateForPreferences = (
+  columnState: ColumnState[]
+): ColumnState[] => {
+  return columnState.map((col) => ({
+    ...col,
+    // Persist user-controlled pixel widths. If flex is restored with width,
+    // AG Grid can recalculate the column and ignore the saved width.
+    flex: null,
+  }));
+};
+
+const getColumnDefinitionId = (
+  columnDef: ColDef<PortfolioStocksDetails>
+): string | undefined => {
+  if (columnDef.colId) return columnDef.colId;
+  if (typeof columnDef.field === 'string') return columnDef.field;
+  return undefined;
+};
 
 const portfolioStockUpdatedMs = (row: PortfolioStocksDetails): number => {
   const raw = row.last_updated;
@@ -122,40 +158,10 @@ const sortStocksByPriorityThenLastUpdatedThenStockId = (
   });
 };
 
-/** Grid context passed to formatters (live last prices from FMP batch). */
-type GridLastPriceContext = {
-  gridLiveLastPriceByTicker?: Record<string, number>;
-};
-
 const resolveGridSessionInput = (
   sym: string,
   sessionByTicker: Map<string, StockSessionInput>
 ): StockSessionInput => sessionByTicker.get(sym) ?? { ticker: sym };
-
-/**
- * Same unit price as the **Last** column: intraday live when present, else `last_price_local_curr` / `last_price_usd`.
- */
-const getGridRowLastUnitPrice = (
-  row: PortfolioStocksDetails,
-  context?: GridLastPriceContext | null
-): number | null => {
-  const tickerKey = resolveFmpListingTicker(row);
-  const live =
-    tickerKey && context?.gridLiveLastPriceByTicker
-      ? context.gridLiveLastPriceByTicker[tickerKey]
-      : undefined;
-  const fallback = resolvePriceWithYfinanceFallback(
-    row.last_price_local_curr ?? row.last_price_usd,
-    row.yfinance_closing_price
-  );
-  const liveUnit = Number(live);
-  const unit =
-    live !== undefined && Number.isFinite(liveUnit) && liveUnit > 0
-      ? liveUnit
-      : fallback;
-  if (unit == null || !Number.isFinite(Number(unit))) return null;
-  return Number(unit);
-};
 
 const CompareStocksModal = lazy(
   () => import('../compare-stocks/CompareStocksModal')
@@ -168,216 +174,6 @@ const GRID_VIEWPORT_SYMBOL_REFRESH_THROTTLE_MS = 250;
 
 /** Collapse rapid infinite-grid scope updates (e.g. country + userId settling) into one cache purge. */
 const INFINITE_SCOPE_REFRESH_DEBOUNCE_MS = 100;
-
-// Company cell renderer component using API types directly
-const CompanyCellRenderer = (
-  params: ICellRendererParams<PortfolioStocksDetails>
-) => {
-  const navigate = useNavigate();
-  const styles = useStocksGridStyles();
-
-  const handleClick = (e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent row selection
-    const ticker = params.data?.canonical_ticker || params.data?.ticker;
-    if (ticker) {
-      navigate(`/stock-analysis/insights?ticker=${encodeURIComponent(ticker)}`);
-    }
-  };
-
-  return (
-    <Typography
-      variant="body1"
-      sx={styles.companyLink}
-      onClick={handleClick}
-      component="span"
-    >
-      {params.value}
-    </Typography>
-  );
-};
-
-const getColumnDefs = (
-  styles: ReturnType<typeof useStocksGridStyles>,
-  CompanyCellRendererComponent: React.ComponentType<
-    ICellRendererParams<PortfolioStocksDetails>
-  >,
-  viewMode: 'market' | 'portfolio',
-  activeTab: 'country' | 'watchlist',
-  isAdmin: boolean
-): ColDef<PortfolioStocksDetails>[] => {
-  const cols: ColDef<PortfolioStocksDetails>[] = [
-    {
-      field: 'canonical_ticker',
-      headerName: 'Ticker',
-      flex: 1,
-      minWidth: 40,
-      cellStyle: styles.tickerCell,
-      headerStyle: styles.tickerHeader,
-      // Fallback to ticker if canonical is missing
-      valueGetter: (params) =>
-        params.data?.canonical_ticker || params.data?.ticker || '',
-    },
-    {
-      field: 'country_name_display',
-      headerName: 'Country',
-      flex: 1,
-      minWidth: 100,
-      cellStyle: styles.centeredCell,
-      headerStyle: styles.centeredHeader,
-    },
-    {
-      field: 'company_name',
-      headerName: 'Company',
-      flex: 2,
-      minWidth: 200,
-      cellStyle: styles.companyCell,
-      headerStyle: styles.companyHeader,
-      cellRenderer: CompanyCellRendererComponent,
-    },
-    {
-      field: 'quantity',
-      headerName: 'Qty',
-      flex: 1,
-      minWidth: 40,
-      cellStyle: styles.numericCell,
-      headerStyle: styles.numericHeader,
-      cellRenderer: EditableQuantityCell,
-    },
-    {
-      field: 'last_price_usd',
-      headerName: 'Last',
-      flex: 1,
-      minWidth: 60,
-      cellStyle: styles.numericCell,
-      headerStyle: styles.numericHeader,
-      valueFormatter: (params) => {
-        if (!params.data) return '';
-        const row = params.data as PortfolioStocksDetails;
-        const unit = getGridRowLastUnitPrice(
-          row,
-          params.context as GridLastPriceContext | undefined
-        );
-        if (unit == null) return '';
-        return formatCurrency(
-          unit,
-          getPriceDisplayDecimals(unit),
-          row.local_currency || 'USD'
-        );
-      },
-    },
-    {
-      colId: 'position_value_local',
-      headerName: 'Value',
-      flex: 1,
-      minWidth: 100,
-      cellStyle: styles.numericCell,
-      headerStyle: styles.numericHeader,
-      valueGetter: (params) => {
-        const row = params.data as PortfolioStocksDetails | undefined;
-        if (!row) return null;
-        const unit = getGridRowLastUnitPrice(
-          row,
-          params.context as GridLastPriceContext | undefined
-        );
-        if (unit == null) return null;
-        return (Number(row.quantity) || 0) * unit;
-      },
-      valueFormatter: (params) => {
-        if (!params.data) return '';
-        const row = params.data as PortfolioStocksDetails;
-        const unit = getGridRowLastUnitPrice(
-          row,
-          params.context as GridLastPriceContext | undefined
-        );
-        if (unit == null) return '';
-        const qty = Number(row.quantity) || 0;
-        return formatCurrency(qty * unit, 2, row.local_currency || 'USD');
-      },
-    },
-    {
-      field: 'day_price_change_pct',
-      headerName: 'Day',
-      flex: 1,
-      minWidth: 90,
-      cellStyle: styles.centeredCell,
-      headerStyle: styles.centeredHeader,
-      valueGetter: (params) => {
-        const row = params.data as PortfolioStocksDetails | undefined;
-        if (!row) return 0;
-        return resolveDayChangePctWithYfinanceFallback(
-          row.day_price_change_pct,
-          row.yfinance_close_price_change_pct,
-          row.last_price_local_curr ?? row.last_price_usd,
-          row.yfinance_closing_price
-        );
-      },
-      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-        <CellRenderer {...params} cellType="price" />
-      ),
-    },
-    {
-      field: 'volume_30d',
-      headerName: 'Vol 30D',
-      flex: 1,
-      minWidth: 60,
-      cellStyle: styles.centeredCell,
-      headerStyle: styles.centeredHeader,
-      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-        <CellRenderer {...params} cellType="volume" />
-      ),
-    },
-    {
-      field: 'sentiment_score',
-      headerName: 'Sentiment',
-      flex: 1,
-      minWidth: 60,
-      cellStyle: styles.centeredCell,
-      headerStyle: styles.centeredHeader,
-      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-        <CellRenderer {...params} cellType="sentiment" />
-      ),
-    },
-    {
-      field: 'flag_type',
-      headerName: 'Flag',
-      flex: 1,
-      cellStyle: styles.flagCell,
-      headerStyle: styles.flagHeader,
-      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-        <CellRenderer {...params} cellType="flag" />
-      ),
-      minWidth: 150,
-    },
-    {
-      field: 'priority',
-      headerName: 'Priority',
-      width: 100,
-      minWidth: 100,
-      maxWidth: 120,
-      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-        <CellRenderer {...params} cellType="priority" viewMode={viewMode} />
-      ),
-      cellStyle: styles.centeredCell,
-      headerStyle: styles.centeredHeader,
-    },
-  ];
-
-  if (isAdmin) {
-    cols.push({
-      headerName: 'Action',
-      flex: 1,
-      minWidth: 100,
-      sortable: false,
-      cellStyle: styles.centeredCell,
-      headerStyle: styles.centeredHeader,
-      cellRenderer: (params: ICellRendererParams<PortfolioStocksDetails>) => (
-        <CellRenderer {...params} cellType="action" viewMode={viewMode} />
-      ),
-    });
-  }
-
-  return cols;
-};
 
 const StocksGrid = ({
   viewMode,
@@ -394,11 +190,42 @@ const StocksGrid = ({
 
   // State Declarations
   const apiClient = useApiClient();
+
+  // Load preferences from database
+  const {
+    preferences,
+    setPreference,
+    setPreferencesBulk,
+    isLoading: preferencesLoading,
+  } = useUserPreferences('portfolio');
+
+  // Track if initial preference values have been set locally to prevent feedback loops
+  const [preferencesApplied, setPreferencesApplied] = useState(false);
+  const lastSavedFiltersRef = useRef<string>('');
+  const isLayoutAppliedRef = useRef(false);
+  const isRestoringLayoutRef = useRef(false);
+  const [activeTab, setActiveTab] = useState<'country' | 'watchlist'>(
+    'country'
+  );
+
   const [filters, setFilters] = useState<FilterOptions>({
     sectors: [],
     sentiments: [],
     marketCaps: [],
   });
+
+  useEffect(() => {
+    if (!preferencesLoading && preferences && !preferencesApplied) {
+      if (preferences.filters) {
+        setFilters(preferences.filters as FilterOptions);
+      }
+      if (preferences.activeSort) {
+        setActiveSort(preferences.activeSort as ActiveGridSort);
+      }
+      setPreferencesApplied(true);
+    }
+  }, [preferences, preferencesApplied, preferencesLoading]);
+
   const handleGridFiltersChange = useCallback((next: FilterOptions) => {
     setFilters((prev) => {
       const sameSectors =
@@ -416,7 +243,9 @@ const StocksGrid = ({
       return next;
     });
   }, []);
-  const [scopeAvailableSectors, setScopeAvailableSectors] = useState<string[]>([]);
+  const [scopeAvailableSectors, setScopeAvailableSectors] = useState<string[]>(
+    []
+  );
   const filtersKey = useMemo(
     () =>
       JSON.stringify({
@@ -426,11 +255,9 @@ const StocksGrid = ({
       }),
     [filters]
   );
-  const [activeTab, setActiveTab] = useState<'country' | 'watchlist'>(
-    'country'
-  );
-  const filterScopeKey = `${viewMode}|${activePortfolioId ?? ''}|${selectedCountry ?? ''
-    }|${activeTab}`;
+  const filterScopeKey = `${viewMode}|${activePortfolioId ?? ''}|${
+    selectedCountry ?? ''
+  }|${activeTab}`;
   const prevFilterScopeKeyRef = useRef(filterScopeKey);
 
   useEffect(() => {
@@ -443,14 +270,17 @@ const StocksGrid = ({
     });
   }, [filterScopeKey]);
 
-  const extractSectorsFromRows = useCallback((rows: PortfolioStocksDetails[]) => {
-    const sectors = new Set<string>();
-    for (const row of rows) {
-      const sector = (row?.sector || '').trim();
-      if (sector) sectors.add(sector);
-    }
-    return Array.from(sectors).sort((a, b) => a.localeCompare(b));
-  }, []);
+  const extractSectorsFromRows = useCallback(
+    (rows: PortfolioStocksDetails[]) => {
+      const sectors = new Set<string>();
+      for (const row of rows) {
+        const sector = (row?.sector || '').trim();
+        if (sector) sectors.add(sector);
+      }
+      return Array.from(sectors).sort((a, b) => a.localeCompare(b));
+    },
+    []
+  );
 
   /** Watchlist tab is commented out in the UI; avoid leaving the grid on watchlist-only data. */
   useEffect(() => {
@@ -460,7 +290,24 @@ const StocksGrid = ({
   }, [activeTab]);
   useEffect(() => {
     onFiltersChange?.(filters);
-  }, [filters, onFiltersChange]);
+    if (preferencesApplied && preferences) {
+      const filtersStr = JSON.stringify(filters);
+      const savedFiltersStr = JSON.stringify(preferences.filters || {});
+      if (
+        filtersStr !== savedFiltersStr &&
+        filtersStr !== lastSavedFiltersRef.current
+      ) {
+        lastSavedFiltersRef.current = filtersStr;
+        setPreference('filters', filters);
+      }
+    }
+  }, [
+    filters,
+    onFiltersChange,
+    preferences,
+    preferencesApplied,
+    setPreference,
+  ]);
   const [addStocksModalOpen, setAddStocksModalOpen] = useState(false);
   const [deleteStockModalOpen, setDeleteStockModalOpen] = useState(false);
   const [stockToDelete, setStockToDelete] = useState<
@@ -501,10 +348,10 @@ const StocksGrid = ({
   );
   /** Portfolio mode: first page loaded with zero rows (e.g. assigned markets exclude all holdings). */
   const [portfolioMarketEmpty, setPortfolioMarketEmpty] = useState(false);
-  const [activeSort, setActiveSort] = useState<{
-    sortBy?: string;
-    sortOrder?: 'asc' | 'desc';
-  }>({});
+  const [activeSort, setActiveSort] = useState<ActiveGridSort>({});
+  const [columnVisibilityById, setColumnVisibilityById] = useState<
+    Record<string, boolean>
+  >({});
   /** Bumped to force a new infinite datasource instance so AG Grid refetches (e.g. after priority sort change). */
   const [infiniteDsEpoch, setInfiniteDsEpoch] = useState(0);
 
@@ -540,9 +387,11 @@ const StocksGrid = ({
   /** Assigned after `refreshGridData` is defined; used by handlers declared above it. */
   const refreshGridDataRef = useRef<() => void>(() => undefined);
 
-  dataGridScopeRef.current = `${viewMode}|${activePortfolioId ?? ''}|${selectedCountry ?? ''
-    }|${activeTab}|${activeSort.sortBy || 'default'}|${activeSort.sortOrder || 'desc'
-    }|${filtersKey}`;
+  dataGridScopeRef.current = `${viewMode}|${activePortfolioId ?? ''}|${
+    selectedCountry ?? ''
+  }|${activeTab}|${activeSort.sortBy || 'default'}|${
+    activeSort.sortOrder || 'desc'
+  }|${filtersKey}`;
 
   useEffect(() => {
     if (propData) {
@@ -579,10 +428,23 @@ const StocksGrid = ({
   }, []);
 
   const columnDefs = useMemo(
-    () =>
-      getColumnDefs(styles, CompanyCellRenderer, viewMode, activeTab, isAdmin),
-    [styles, viewMode, activeTab, isAdmin]
+    () => getColumnDefs(styles, viewMode, isAdmin),
+    [styles, viewMode, isAdmin]
   );
+
+  const columnOptions = useMemo<ColumnVisibilityOption[]>(() => {
+    return columnDefs
+      .map((columnDef) => {
+        const colId = getColumnDefinitionId(columnDef);
+        if (!colId) return null;
+        return {
+          colId,
+          label: columnDef.headerName || colId,
+          visible: columnVisibilityById[colId] ?? true,
+        };
+      })
+      .filter((option): option is ColumnVisibilityOption => option !== null);
+  }, [columnDefs, columnVisibilityById]);
 
   // Fetch Global Watchlist for Market mode
   const { data: globalWatchlistData = [] } = useGlobalWatchlist(
@@ -659,27 +521,27 @@ const StocksGrid = ({
     const filteredData = !hasActiveFilters
       ? tabFilteredData
       : tabFilteredData.filter((stock) => {
-        // Filter by sector
-        if (filters.sectors.length > 0) {
-          const stockSector = stock.sector;
-          if (!stockSector || !filters.sectors.includes(stockSector)) {
-            return false;
+          // Filter by sector
+          if (filters.sectors.length > 0) {
+            const stockSector = stock.sector;
+            if (!stockSector || !filters.sectors.includes(stockSector)) {
+              return false;
+            }
           }
-        }
 
-        // Filter by sentiment
-        if (filters.sentiments.length > 0) {
-          const sentimentCategory = getSentimentCategory(
-            stock.sentiment_score,
-            stock.sentiment_label || undefined
-          );
-          if (!filters.sentiments.includes(sentimentCategory)) {
-            return false;
+          // Filter by sentiment
+          if (filters.sentiments.length > 0) {
+            const sentimentCategory = getSentimentCategory(
+              stock.sentiment_score,
+              stock.sentiment_label || undefined
+            );
+            if (!filters.sentiments.includes(sentimentCategory)) {
+              return false;
+            }
           }
-        }
 
-        return true;
-      });
+          return true;
+        });
 
     return sortStocksByPriorityThenLastUpdatedThenStockId(filteredData);
   }, [baseStocksData, filters, activeTab, viewMode, globalWatchlistData]);
@@ -756,7 +618,12 @@ const StocksGrid = ({
       const prevKey = [...prev].sort().join('|');
       return nextKey === prevKey ? prev : tickers;
     });
-  }, [propData, stocksData, updatePriceSymbolsFromRows, mergeGridSessionFromRows]);
+  }, [
+    propData,
+    stocksData,
+    updatePriceSymbolsFromRows,
+    mergeGridSessionFromRows,
+  ]);
 
   const scheduleViewportSymbolRefresh = useCallback(() => {
     if (propData) return;
@@ -812,9 +679,7 @@ const StocksGrid = ({
     if (priceSubscriptionSymbols.length === 0) return [];
     if (propData) {
       const allowed = new Set(
-        stocksData
-          .map((r) => resolveFmpListingTicker(r))
-          .filter(Boolean)
+        stocksData.map((r) => resolveFmpListingTicker(r)).filter(Boolean)
       );
       return priceSubscriptionSymbols.filter((t) => allowed.has(t));
     }
@@ -929,7 +794,11 @@ const StocksGrid = ({
     if (!api) return;
     try {
       api.refreshCells({
-        columns: ['day_price_change_pct', 'last_price_usd', 'position_value_local'],
+        columns: [
+          'day_price_change_pct',
+          'last_price_usd',
+          'position_value_local',
+        ],
         force: true,
       });
     } catch {
@@ -948,7 +817,7 @@ const StocksGrid = ({
   const handleAddStocks = (
     stocks: string[],
     portfolioId: number,
-    name: string,
+    _name: string,
     catalog_ids?: string[],
     canonical_tickers?: string[],
     metadata?: AddedStockSummary[]
@@ -956,7 +825,7 @@ const StocksGrid = ({
     addStocksToPortfolioMutation(
       { id: portfolioId, tickers: stocks, catalog_ids, canonical_tickers },
       {
-        onSuccess: (response: any) => {
+        onSuccess: (response: IngestionTriggerResponse) => {
           setAddStocksModalOpen(false);
           // Refresh the grid so the newly added stock appears immediately
           // (Ag-Grid Infinite Row Model needs an explicit refresh)
@@ -972,14 +841,14 @@ const StocksGrid = ({
   const handleUpdateStockAction = (
     portfolioId: number,
     stockId: number,
-    action: string,
+    action: UpdatePortfolioStockActionRequest['action'],
     isGlobal?: boolean,
     stock?: PortfolioStocksDetails
   ) => {
     updateAction({
       portfolioId,
       stockId,
-      request: { action: action as any },
+      request: { action },
       isGlobal,
       stock,
     });
@@ -1000,12 +869,12 @@ const StocksGrid = ({
           portfolioId: stockToDelete.portfolio_id || 0,
           stockId: stockToDelete.stock_id,
           request: {
-            action: 'Delete' as any,
+            action: 'Delete',
             ticker:
               stockToDelete.ticker ||
               stockToDelete.canonical_ticker ||
               undefined,
-          } as any,
+          } as SystemWideDeleteRequest,
           isSystemWide: true,
         },
         {
@@ -1080,7 +949,7 @@ const StocksGrid = ({
     };
 
     return {
-      getRows: async (params: any) => {
+      getRows: async (params: IGetRowsParams) => {
         try {
           const { startRow } = params;
 
@@ -1128,7 +997,10 @@ const StocksGrid = ({
           if (block) {
             const rowsForGrid = block.rows;
 
-            if (filters.sectors.length === 0 && filters.sentiments.length === 0) {
+            if (
+              filters.sectors.length === 0 &&
+              filters.sentiments.length === 0
+            ) {
               setScopeAvailableSectors((prev) => {
                 const merged = new Set(prev);
                 for (const row of rowsForGrid) {
@@ -1181,7 +1053,6 @@ const StocksGrid = ({
     activeSort.sortOrder,
     filters.sectors,
     filters.sentiments,
-    filtersKey,
     updatePriceSymbolsFromRows,
   ]);
 
@@ -1233,11 +1104,48 @@ const StocksGrid = ({
     return () => window.clearTimeout(t);
   }, [propData, infiniteReloadScopeKey, refreshGridData]);
 
+  const syncColumnVisibilityFromState = useCallback(
+    (columnState: ColumnState[]) => {
+      setColumnVisibilityById((prev) => {
+        const next = { ...prev };
+        let changed = false;
+
+        for (const column of columnState) {
+          if (!column.colId) continue;
+          const visible = !column.hide;
+          if (next[column.colId] !== visible) {
+            next[column.colId] = visible;
+            changed = true;
+          }
+        }
+
+        return changed ? next : prev;
+      });
+    },
+    []
+  );
+
+  const persistColumnStatePreferences = useCallback(
+    (columnState: ColumnState[], sort: ActiveGridSort = activeSort) => {
+      if (!preferencesApplied || !preferences) return;
+      setPreferencesBulk({
+        activeSort: sort,
+        columnState: mergeActiveSortIntoColumnState(
+          normalizeColumnStateForPreferences(columnState),
+          sort
+        ),
+      });
+    },
+    [activeSort, preferences, preferencesApplied, setPreferencesBulk]
+  );
+
   const handleSortChanged = useCallback(() => {
+    if (!isLayoutAppliedRef.current || isRestoringLayoutRef.current) return;
+
     const api = gridRef.current?.api;
     if (!api) return;
-    const sortedCols = api
-      .getColumnState()
+    const columnState = api.getColumnState();
+    const sortedCols = columnState
       .filter((col) => col.sort === 'asc' || col.sort === 'desc')
       .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0));
     const primarySort = sortedCols[0];
@@ -1252,9 +1160,98 @@ const StocksGrid = ({
       ) {
         return prev;
       }
+      persistColumnStatePreferences(columnState, nextSort);
       return nextSort;
     });
-  }, []);
+  }, [persistColumnStatePreferences]);
+
+  const handleColumnChanged = useCallback(
+    (event: ColumnLayoutEvent) => {
+      // Ignore programmatic updates from the API to prevent loops, but allow all other events (including user drag-and-drop)
+      if (event?.source === 'api') return;
+      if ('finished' in event && !event.finished) return;
+
+      const api = gridRef.current?.api;
+      if (!api) return;
+      const columnState = api.getColumnState();
+      syncColumnVisibilityFromState(columnState);
+      persistColumnStatePreferences(columnState);
+    },
+    [persistColumnStatePreferences, syncColumnVisibilityFromState]
+  );
+
+  const handleColumnVisibilityChange = useCallback(
+    (colId: string, visible: boolean) => {
+      const api = gridRef.current?.api;
+      if (!api) return;
+
+      api.applyColumnState({
+        state: [{ colId, hide: !visible }],
+      });
+
+      const columnState = api.getColumnState();
+      syncColumnVisibilityFromState(columnState);
+      persistColumnStatePreferences(columnState);
+    },
+    [persistColumnStatePreferences, syncColumnVisibilityFromState]
+  );
+
+  const applySavedColumnStateOnce = useCallback(
+    (api = gridRef.current?.api) => {
+      if (!api || !preferencesApplied || isLayoutAppliedRef.current) return;
+
+      isRestoringLayoutRef.current = true;
+      try {
+        if (Array.isArray(preferences?.columnState)) {
+          api.applyColumnState({
+            state: mergeActiveSortIntoColumnState(
+              normalizeColumnStateForPreferences(
+                preferences.columnState as ColumnState[]
+              ),
+              activeSort
+            ),
+            applyOrder: true,
+          });
+        } else if (activeSort.sortBy && activeSort.sortOrder) {
+          api.applyColumnState({
+            state: [
+              {
+                colId: activeSort.sortBy,
+                sort: activeSort.sortOrder,
+                sortIndex: 0,
+              },
+            ],
+            defaultState: { sort: null, sortIndex: null },
+          });
+        }
+      } finally {
+        isRestoringLayoutRef.current = false;
+      }
+
+      syncColumnVisibilityFromState(api.getColumnState());
+      isLayoutAppliedRef.current = true;
+    },
+    [
+      activeSort,
+      preferences?.columnState,
+      preferencesApplied,
+      syncColumnVisibilityFromState,
+    ]
+  );
+
+  const handleFirstDataRendered = useCallback(
+    (params: FirstDataRenderedEvent<PortfolioStocksDetails>) => {
+      if (scheduleViewportSymbolRefresh) {
+        scheduleViewportSymbolRefresh();
+      }
+      requestAnimationFrame(() => applySavedColumnStateOnce(params.api));
+    },
+    [applySavedColumnStateOnce, scheduleViewportSymbolRefresh]
+  );
+
+  useEffect(() => {
+    requestAnimationFrame(() => applySavedColumnStateOnce());
+  }, [applySavedColumnStateOnce]);
 
   /** Infinite row model does not refetch from React Query invalidation alone. */
   useEffect(() => {
@@ -1268,104 +1265,19 @@ const StocksGrid = ({
 
   return (
     <CardLayout variant="grey" sx={styles.cardLayout}>
-      <Box
-        sx={{
-          ...styles.headerContainer,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <Box sx={{ display: 'flex', gap: 3 }}>
-          <Typography
-            variant="h6"
-            sx={{
-              cursor: 'pointer',
-              color:
-                activeTab === 'country'
-                  ? themeColors.lightBlue
-                  : themeColors.textSecondary,
-              position: 'relative',
-              '&::after':
-                activeTab === 'country'
-                  ? {
-                    content: '""',
-                    position: 'absolute',
-                    bottom: -8,
-                    left: 0,
-                    width: '100%',
-                    height: 2,
-                    backgroundColor: themeColors.lightBlue,
-                  }
-                  : {},
-            }}
-            onClick={() => setActiveTab('country')}
-          >
-            {title || 'Stocks'}
-          </Typography>
-          {/* Watchlist Stocks tab — temporarily disabled
-          <Typography
-            variant="h6"
-            sx={{
-              cursor: 'pointer',
-              color:
-                activeTab === 'watchlist'
-                  ? themeColors.lightBlue
-                  : themeColors.textSecondary,
-              position: 'relative',
-              '&::after':
-                activeTab === 'watchlist'
-                  ? {
-                      content: '""',
-                      position: 'absolute',
-                      bottom: -8,
-                      left: 0,
-                      width: '100%',
-                      height: 2,
-                      backgroundColor: themeColors.lightBlue,
-                    }
-                  : {},
-            }}
-            onClick={() => setActiveTab('watchlist')}
-          >
-            Watchlist Stocks
-          </Typography>
-          */}
-        </Box>
-        <Box sx={styles.headerActions}>
-          <Button
-            startIcon={<Icon path={mdiPlus} size={1} />}
-            variant="contained"
-            color="primary"
-            size="small"
-            onClick={() => setAddStocksModalOpen(true)}
-            sx={{ textTransform: 'none' }}
-          >
-            Add Stocks
-          </Button>
-          <FilterStocks
-            onFilterChange={handleGridFiltersChange}
-            availableSectors={availableSectors}
-            scopeKey={filterScopeKey}
-          />
-          <Button
-            startIcon={
-              <Icon
-                path={mdiCompareHorizontal}
-                size={1}
-                color={themeColors.textSecondary}
-              />
-            }
-            sx={styles.compareButton}
-            variant="contained"
-            color="fairButton"
-            size="small"
-            onClick={handleCompare}
-          >
-            Compare Stocks
-          </Button>
-        </Box>
-      </Box>
+      <StocksGridHeader
+        activeTab={activeTab}
+        availableSectors={availableSectors}
+        columnOptions={columnOptions}
+        filterScopeKey={filterScopeKey}
+        onAddStocks={() => setAddStocksModalOpen(true)}
+        onColumnVisibilityChange={handleColumnVisibilityChange}
+        onCompare={handleCompare}
+        onFilterChange={handleGridFiltersChange}
+        onTabChange={setActiveTab}
+        styles={styles}
+        title={title}
+      />
       <Box sx={{ position: 'relative', width: '100%' }}>
         {!propData && isAwaitingFirstRows && (
           <Box
@@ -1395,7 +1307,8 @@ const StocksGrid = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                bgcolor: (theme) => alpha(theme.palette.background.default, 0.92),
+                bgcolor: (theme) =>
+                  alpha(theme.palette.background.default, 0.92),
                 pointerEvents: 'none',
                 px: 3,
               }}
@@ -1417,8 +1330,11 @@ const StocksGrid = ({
           maxConcurrentDatasourceRequests={INFINITE_MAX_CONCURRENT_REQUESTS}
           blockLoadDebounceMillis={INFINITE_BLOCK_LOAD_DEBOUNCE_MS}
           rowData={propData ? stocksData : undefined}
-          datasource={propData ? undefined : gridInfiniteDatasource}
+          datasource={
+            propData || !preferencesApplied ? undefined : gridInfiniteDatasource
+          }
           columnDefs={columnDefs}
+          maintainColumnOrder
           defaultColDef={{ sortable: true }}
           getRowClass={(params) => {
             const p = params.data?.priority;
@@ -1430,9 +1346,12 @@ const StocksGrid = ({
           gridContainerStyle={styles.gridContainerStyle}
           customStyles={styles.agGridCustomStyles}
           onSortChanged={handleSortChanged}
-          onBodyScroll={scheduleViewportSymbolRefresh as any}
-          onModelUpdated={scheduleViewportSymbolRefresh as any}
-          onFirstDataRendered={scheduleViewportSymbolRefresh as any}
+          onColumnResized={handleColumnChanged}
+          onColumnMoved={handleColumnChanged}
+          onColumnVisible={handleColumnChanged}
+          onBodyScroll={scheduleViewportSymbolRefresh}
+          onModelUpdated={scheduleViewportSymbolRefresh}
+          onFirstDataRendered={handleFirstDataRendered}
           context={{
             onUpdateAction: handleUpdateStockAction,
             onDeleteStock: handleDeleteStock,

@@ -50,6 +50,10 @@ export const useRelationshipGraphStyles = () => {
       pointerEvents: 'none' as const,
       zIndex: 1,
     },
+    emptyStateTitle: {
+      color: alpha(themeColors.white, 0.78),
+      fontWeight: 600,
+    },
     legend: {
       display: 'flex',
       flexWrap: 'wrap' as const,
@@ -77,6 +81,7 @@ export const useRelationshipGraphStyles = () => {
     },
     noDataHint: {
       marginTop: theme.spacing(1),
+      color: alpha(themeColors.white, 0.5),
     },
   };
 };
