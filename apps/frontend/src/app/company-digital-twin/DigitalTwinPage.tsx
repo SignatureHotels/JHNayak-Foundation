@@ -101,8 +101,8 @@ const DigitalTwinPage = () => {
                   selection?.kind === 'node'
                     ? selection.node.id
                     : selection?.kind === 'edge'
-                      ? selection.edge.id
-                      : graph.hubNodeId
+                    ? selection.edge.id
+                    : graph.hubNodeId
                 }
                 searchQuery={searchNodes}
                 fitToken={fitToken}
@@ -119,7 +119,11 @@ const DigitalTwinPage = () => {
                   size="small"
                   onClick={() => setIsDetailsPanelOpen((v) => !v)}
                   sx={styles.detailsToggleButton}
-                  aria-label={isDetailsPanelOpen ? 'Hide details panel' : 'Show details panel'}
+                  aria-label={
+                    isDetailsPanelOpen
+                      ? 'Hide details panel'
+                      : 'Show details panel'
+                  }
                 >
                   <Icon
                     path={isDetailsPanelOpen ? mdiChevronRight : mdiChevronLeft}
@@ -141,7 +145,12 @@ const DigitalTwinPage = () => {
           </Box>
 
           <Box sx={styles.evidenceWrapper}>
-            <EvidenceLibrary onOpenModal={() => setIsEvidenceModalOpen(true)} />
+            <EvidenceLibrary
+              hasTwinData={hasData && isTickerSupported}
+              isTwinLoading={isLoading}
+              requestedTicker={requestedTicker}
+              onOpenModal={() => setIsEvidenceModalOpen(true)}
+            />
           </Box>
 
           <Dialog
@@ -156,6 +165,9 @@ const DigitalTwinPage = () => {
           >
             <EvidenceLibrary
               isModalMode
+              hasTwinData={hasData && isTickerSupported}
+              isTwinLoading={isLoading}
+              requestedTicker={requestedTicker}
               onCloseModal={() => setIsEvidenceModalOpen(false)}
             />
           </Dialog>

@@ -446,7 +446,6 @@ const RelationshipGraph = ({
       }
     };
     // Re-init when graph topology or filter changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     graph.ticker,
     graph.nodes,
@@ -553,7 +552,7 @@ const RelationshipGraph = ({
         />
         {isLoading && (
           <Box sx={styles.emptyState}>
-            <Typography variant="body1">
+            <Typography variant="body1" sx={styles.emptyStateTitle}>
               {COMPONENT_LABELS.LOADING_TWIN_DATA}
             </Typography>
           </Box>
@@ -561,7 +560,7 @@ const RelationshipGraph = ({
         {showEmptyState && (
           <Box sx={styles.emptyState}>
             <Box>
-              <Typography variant="body1">
+              <Typography variant="body1" sx={styles.emptyStateTitle}>
                 {COMPONENT_LABELS.NO_TWIN_DATA(graph.ticker)}
               </Typography>
               <Typography variant="body2" sx={styles.noDataHint}>
