@@ -2,7 +2,8 @@ export const SCHEMA_NAMES = {
   INGEST_DB: 'ingest_db',
   SEMANTIC_DB: 'semantic_db',
   TRANSFORM_DB: 'transform_db',
-};
+  RESEARCH_ANALYST_POC: 'research_analyst_poc',
+} as const;
 
 export const TABLE_NAMES = {
   [SCHEMA_NAMES.INGEST_DB]: {
@@ -107,5 +108,14 @@ export const VIEW_NAMES = {
     VW_TECHNICAL_NEWS_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_news_score`,
     VW_TECHNICAL_EVENTS_SCORE: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_technical_events_score`,
     VW_STOCKS_FUNDAMENTAL_GRADES: `${SCHEMA_NAMES.SEMANTIC_DB}.vw_stocks_fundamental_grades`,
+  },
+  [SCHEMA_NAMES.RESEARCH_ANALYST_POC]: {
+    VW_TWIN_LATEST_RUNS: `${SCHEMA_NAMES.RESEARCH_ANALYST_POC}.vw_twin_latest_runs`,
+    VW_COMPANY_GRAPH_NODES_UI: `${SCHEMA_NAMES.RESEARCH_ANALYST_POC}.vw_company_graph_nodes_ui`,
+    VW_COMPANY_GRAPH_EDGES_UI: `${SCHEMA_NAMES.RESEARCH_ANALYST_POC}.vw_company_graph_edges_ui`,
+    VW_COMPANY_RELATIONSHIP_GROUPS: `${SCHEMA_NAMES.RESEARCH_ANALYST_POC}.vw_company_relationship_groups`,
+    VW_COMPANY_SUGGESTED_QUESTIONS: `${SCHEMA_NAMES.RESEARCH_ANALYST_POC}.vw_company_suggested_questions`,
+    SEARCH_COMPANY_TRUTH_HYBRID_V2: `${SCHEMA_NAMES.RESEARCH_ANALYST_POC}.search_company_truth_hybrid_v2`,
+    SEARCH_COMPANY_TRUTH_V2: `${SCHEMA_NAMES.RESEARCH_ANALYST_POC}.search_company_truth_v2`,
   },
 };

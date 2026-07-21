@@ -15,6 +15,7 @@ import { TranscriptsModule } from './features/transcripts/transcripts.module';
 import { ReportsModule } from './features/reports/reports.module';
 import { AuthModule } from './features/auth/auth.module';
 import { TechnicalIndicatorModule } from './features/technical-indicator/technical-indicator.module';
+import { DigitalTwinModule } from './features/digital-twin/digital-twin.module';
 import { CompareStocksModule } from './features/compare-stocks/compare-stocks.module';
 import { Level } from 'pino';
 import { AppLoggerModule } from './common/logger/logger.module';
@@ -59,6 +60,7 @@ import { UserPreferencesModule } from './features/user-preferences/user-preferen
     AuthModule,
     ReportsModule,
     TechnicalIndicatorModule,
+    DigitalTwinModule,
     CompareStocksModule,
     UsersModule,
     UserPreferencesModule,
