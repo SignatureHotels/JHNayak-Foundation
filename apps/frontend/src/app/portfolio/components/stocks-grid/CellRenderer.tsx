@@ -148,15 +148,10 @@ const CellRenderer = ({
     cellType === 'price' ? resolveFmpListingTicker(data ?? {}) : '';
   const gridCtx = context as
     | {
-      gridLiveDayPctByTicker?: Record<string, number>;
-      pollIntraday?: boolean;
-      activeSortBy?: string;
-    }
+        gridLiveDayPctByTicker?: Record<string, number>;
+        pollIntraday?: boolean;
+      }
     | undefined;
-  // Keep server-sorted "Day" ordering stable: when sorted by Day column, display DB value
-  // with yfinance fallback instead of live override to avoid visible order/value mismatch.
-  // For all other sorts, use live Day only while the relevant market session is open.
-  const shouldUseLiveDay = gridCtx?.activeSortBy !== 'day_price_change_pct';
   const liveDayPctFromFmp =
     cellType === 'price' && tickerKeyForLive
       ? gridCtx?.gridLiveDayPctByTicker?.[tickerKeyForLive]
@@ -166,11 +161,9 @@ const CellRenderer = ({
   const priceValue =
     cellType !== 'price'
       ? 0
-      : shouldUseLiveDay &&
-        liveDayPctFromFmp !== undefined &&
-        Number.isFinite(liveDayPctFromFmp)
-        ? liveDayPctFromFmp
-        : rawDbDayPct;
+      : liveDayPctFromFmp !== undefined && Number.isFinite(liveDayPctFromFmp)
+      ? liveDayPctFromFmp
+      : rawDbDayPct;
 
   const isPositive = cellType === 'price' ? priceValue > 0 : false;
   const isNegative = cellType === 'price' ? priceValue < 0 : false;
@@ -278,7 +271,9 @@ const CellRenderer = ({
     const percentDecimals = getPercentDisplayDecimals(
       yfinanceClose ?? dbPriceForYfinance
     );
-    const formattedValue = `${numValue >= 0 ? '+' : ''}${numValue.toFixed(percentDecimals)}%`;
+    const formattedValue = `${numValue >= 0 ? '+' : ''}${numValue.toFixed(
+      percentDecimals
+    )}%`;
     const showYfinanceTooltip =
       yfinanceClose !== null &&
       yfinanceClose !== undefined &&
@@ -301,8 +296,8 @@ const CellRenderer = ({
             isPositive
               ? priceStyles.textColor
               : isNegative
-                ? '#FF5252'
-                : themeColors.white
+              ? '#FF5252'
+              : themeColors.white
           }
         >
           {formattedValue}
@@ -531,10 +526,10 @@ const CellRenderer = ({
                 priority === 1
                   ? themeColors.warning
                   : priority === 2
-                    ? themeColors.flagFill
-                    : priority === 3
-                      ? themeColors.lightBlue
-                      : themeColors.textSecondary,
+                  ? themeColors.flagFill
+                  : priority === 3
+                  ? themeColors.lightBlue
+                  : themeColors.textSecondary,
               fontWeight: priority > 0 ? 600 : 400,
             },
             '& .MuiSvgIcon-root': {
