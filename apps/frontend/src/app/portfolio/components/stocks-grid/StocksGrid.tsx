@@ -337,7 +337,7 @@ const StocksGrid = ({
   >({});
 
   /** Server / AG Grid block size for infinite scroll; roughly one visible page plus buffer. */
-  const INFINITE_BLOCK_SIZE = 50;
+  const INFINITE_BLOCK_SIZE = 20;
   /** Keep slow portfolio DB calls from piling up while the user scrolls. */
   const INFINITE_MAX_CONCURRENT_REQUESTS = 1;
   /** Coalesce small scroll movements into a single next-block fetch. */
@@ -1362,7 +1362,6 @@ const StocksGrid = ({
             gridLiveDayPctByTicker,
             gridLiveLastPriceByTicker,
             pollIntraday,
-            activeSortBy: activeSort.sortBy,
           }}
         />
       </Box>
