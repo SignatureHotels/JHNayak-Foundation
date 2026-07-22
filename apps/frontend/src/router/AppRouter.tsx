@@ -21,6 +21,7 @@ const FundamentalsPage = lazy(() => import('../app/fundamentals'));
 const TechnicalIndicatorPage = lazy(
   () => import('../app/technical-indicator')
 );
+const DigitalTwinPage = lazy(() => import('../app/company-digital-twin'));
 const NotFoundPage = lazy(() => import('../app/not-found/NotFoundPage'));
 const Login = lazy(() => import('../components/login/Login'));
 const ProfileSettings = lazy(
@@ -102,6 +103,14 @@ export const AppRouter = () => {
             element={
               <Suspense fallback={<LoadingFallbackPage />}>
                 <TechnicalIndicatorPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/stock-analysis/digital-twin"
+            element={
+              <Suspense fallback={<LoadingFallbackPage />}>
+                <DigitalTwinPage />
               </Suspense>
             }
           />

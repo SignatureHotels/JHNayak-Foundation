@@ -15,6 +15,11 @@ const tabs = [
     path: '/stock-analysis/technical-indicator',
   },
   {
+    id: 'digital-twin',
+    label: 'Digital Twin',
+    path: '/stock-analysis/digital-twin',
+  },
+  {
     id: 'chatroom-listening',
     label: 'Chatroom Listening',
     path: '/stock-analysis/chatroom-listening',

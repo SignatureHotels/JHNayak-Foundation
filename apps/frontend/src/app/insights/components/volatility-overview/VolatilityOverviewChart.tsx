@@ -15,6 +15,7 @@ import { formatCurrency } from '../../../../utils/formater/formatCurrency';
 import {
   buildVolatilityChartPoints,
   eodRowsToPriceHistoryForVolChart,
+  type VolatilityChartPoint,
 } from '../../utils/volatility-chart-transforms';
 import { useHistoricalPriceEod } from '../../../../api-hooks/insights/useHistoricalPriceEod';
 import {
@@ -38,7 +39,10 @@ import { Timeframe } from '../../utils/historical-price-transform';
 import { useStocksPriceVolatility } from '../../../../api-hooks/insights/useStocksPriceVolatility';
 import { useTechnicalIndicatorRSI } from '../../../../api-hooks/insights/useTechnicalIndicatorRSI';
 import { useRealtimePrices } from '../../../../api-hooks/insights/useRealtimePrices';
-import { transformRealtimeToChart, type PriceChartPoint } from '../../utils/price-chart-transforms';
+import {
+  transformRealtimeToChart,
+  type PriceChartPoint,
+} from '../../utils/price-chart-transforms';
 import type { StockChartMetadata } from '../../../../api/insights/insights';
 import { normalizeTickerForInsights } from '../../../../utils/normalizeTickerForInsights';
 import { useStocksPriceDataHistory } from '../../../../api-hooks/chatroom-listening/useStocksPriceDataHistory';
@@ -51,10 +55,12 @@ import {
   insightsTimeframeLookbackDays,
   shouldFetchDbPriceHistory,
 } from '../../../../utils/priceHistoryRetention';
+import type { StocksPriceDataHistory } from '@ef-workspace/shared-utility';
 
 interface VolatilityOverviewChartProps {
   stockId: number;
   ticker?: string;
+  stockData?: unknown;
   globalTimeframe: Timeframe;
 }
 
@@ -63,6 +69,36 @@ const CHART_STYLE = { width: '100%', height: '100%' };
 type RealtimePricePoint = {
   time: Date;
   stock?: number | null;
+};
+
+const mergeDbPriceHistoryOntoEod = (
+  eodRows: StocksPriceDataHistory[],
+  dbRows: StocksPriceDataHistory[]
+) => {
+  if (!eodRows.length || !dbRows.length) {
+    return eodRows.length ? eodRows : dbRows;
+  }
+
+  return eodRows.map((eodRow) => {
+    const eodDate = eodRow.price_date || eodRow.captured_at;
+    const dbMatch = dbRows.find((dbRow) => {
+      const dbDate = dbRow.price_date || dbRow.captured_at;
+      return Boolean(dbDate && eodDate && dbDate.startsWith(eodDate));
+    });
+
+    if (!dbMatch) return eodRow;
+
+    const dbPrice =
+      dbMatch.price_local_curr ?? dbMatch.closing_price_local_curr;
+    if (dbPrice == null) return eodRow;
+
+    return {
+      ...eodRow,
+      price_local_curr: dbPrice,
+      closing_price_local_curr: dbPrice,
+      volume: dbMatch.volume ?? eodRow.volume,
+    };
+  });
 };
 
 const VolatilityOverviewChart = ({
@@ -117,7 +153,8 @@ const VolatilityOverviewChart = ({
     };
   }, [chartMeta, fallbackStockTicker]);
 
-  const localCurrency = chartMeta?.local_currency || effectiveMeta?.local_currency;
+  const localCurrency =
+    chartMeta?.local_currency || effectiveMeta?.local_currency;
 
   // Instrument price volatility (use instrumentId = stockId unless specified)
   const {
@@ -254,18 +291,19 @@ const VolatilityOverviewChart = ({
       !!stockId && fetchDbPriceHistory
     );
 
-  const priceHistory = useMemo(
-    () => {
-      if (Array.isArray(dbPriceHistory) && dbPriceHistory.length > 0) {
-        return dbPriceHistory;
-      }
-      return eodRowsToPriceHistoryForVolChart(
+  const eodStockPriceHistory = useMemo(
+    () =>
+      eodRowsToPriceHistoryForVolChart(
         effectiveMeta?.stock_ticker
           ? historicalEod[effectiveMeta.stock_ticker]
           : undefined
-      );
-    },
-    [dbPriceHistory, historicalEod, effectiveMeta?.stock_ticker]
+      ),
+    [effectiveMeta?.stock_ticker, historicalEod]
+  );
+
+  const priceHistory = useMemo(
+    () => mergeDbPriceHistoryOntoEod(eodStockPriceHistory, dbPriceHistory),
+    [dbPriceHistory, eodStockPriceHistory]
   );
 
   const instrumentVolForChart: {
@@ -330,7 +368,11 @@ const VolatilityOverviewChart = ({
         typeof resolvedDisplayPrice === 'number'
           ? resolvedDisplayPrice
           : Number(resolvedDisplayPrice);
-      if (!Number.isFinite(resolvedPrice) || resolvedPrice <= 0 || points.length === 0) {
+      if (
+        !Number.isFinite(resolvedPrice) ||
+        resolvedPrice <= 0 ||
+        points.length === 0
+      ) {
         return points;
       }
 
@@ -350,8 +392,8 @@ const VolatilityOverviewChart = ({
           symbol,
           Array.isArray(records)
             ? records.filter((record) =>
-              String(record.date || '').startsWith(chartSessionDateKey)
-            )
+                String(record.date || '').startsWith(chartSessionDateKey)
+              )
             : records,
         ])
       ) as typeof realtimeBySymbol;
@@ -369,15 +411,22 @@ const VolatilityOverviewChart = ({
       );
 
       const todayBaselinePoint = (() => {
-        if (!priceHistory || priceHistory.length === 0) return undefined;
+        const baselineRows =
+          Array.isArray(dbPriceHistory) && dbPriceHistory.length > 0
+            ? dbPriceHistory
+            : eodStockPriceHistory;
 
-        const baseline = priceHistory
+        if (!baselineRows.length) return undefined;
+
+        const baseline = baselineRows
           .map((row) => {
             const rawDate = row.price_date || row.captured_at;
-            const rawPrice = row.price_local_curr ?? row.closing_price_local_curr;
+            const rawPrice =
+              row.price_local_curr ?? row.closing_price_local_curr;
             if (!rawDate || rawPrice == null) return null;
             const date = new Date(rawDate);
-            if (Number.isNaN(date.getTime()) || date >= sessionStart) return null;
+            if (Number.isNaN(date.getTime()) || date >= sessionStart)
+              return null;
             const price =
               typeof rawPrice === 'number'
                 ? rawPrice
@@ -389,9 +438,13 @@ const VolatilityOverviewChart = ({
           .sort((a, b) => b.time.getTime() - a.time.getTime())[0];
 
         return baseline
-          ? buildTodayBaselinePoint<RealtimePricePoint>('stock', baseline.price, {
-            time: marketOpen,
-          })
+          ? buildTodayBaselinePoint<RealtimePricePoint>(
+              'stock',
+              baseline.price,
+              {
+                time: marketOpen,
+              }
+            )
           : undefined;
       })();
 
@@ -413,10 +466,7 @@ const VolatilityOverviewChart = ({
       if (
         !pollIntraday &&
         todayEodClose !== undefined &&
-        intradayCloseDiffersFromEod(
-          latestIntradayRecord?.close,
-          todayEodClose
-        )
+        intradayCloseDiffersFromEod(latestIntradayRecord?.close, todayEodClose)
       ) {
         pointsWithBaseline = mergeTodayEodClosePoint(
           pointsWithBaseline as PriceChartPoint[],
@@ -473,9 +523,7 @@ const VolatilityOverviewChart = ({
             .filter((record) =>
               String(record.date || '').startsWith(chartSessionDateKey)
             )
-            .map((record) =>
-              new Date(String(record.date).replace(' ', 'T'))
-            )
+            .map((record) => new Date(String(record.date).replace(' ', 'T')))
             .filter((date) => !Number.isNaN(date.getTime()))
             .sort((a, b) => a.getTime() - b.getTime())
             .pop()
@@ -491,7 +539,7 @@ const VolatilityOverviewChart = ({
         })
         .map((p) => {
           // Return shape matching buildVolatilityChartPoints result
-          const point: any = {
+          const point: VolatilityChartPoint = {
             time: p.time,
             price: p.stock as number,
           };
@@ -521,7 +569,11 @@ const VolatilityOverviewChart = ({
     );
 
     // Use EOD/DB as the spine, with latest 1-minute data merged at the right edge when available.
-    if (hasResolvedLiveIntraday && realtimeBySymbol && effectiveMeta?.stock_ticker) {
+    if (
+      hasResolvedLiveIntraday &&
+      realtimeBySymbol &&
+      effectiveMeta?.stock_ticker
+    ) {
       const latestRecord = getLatestRealtimeRecord(
         realtimeBySymbol,
         effectiveMeta.stock_ticker
@@ -530,7 +582,7 @@ const VolatilityOverviewChart = ({
       if (latestRecord) {
         const lastHist = historicalPoints[historicalPoints.length - 1];
         const extraFields = lastHist
-          ? { [activeVolKey]: (lastHist as any)[activeVolKey] }
+          ? { [activeVolKey]: lastHist[activeVolKey] }
           : undefined;
 
         const mergedHistoricalPoints = mergeLatestRealtimePoint(
@@ -554,6 +606,8 @@ const VolatilityOverviewChart = ({
       ? applyResolvedTailPrice(historicalPoints)
       : historicalPoints;
   }, [
+    dbPriceHistory,
+    eodStockPriceHistory,
     priceHistory,
     instrumentVolForChart,
     activePeriod,
@@ -675,13 +729,20 @@ const VolatilityOverviewChart = ({
           const dataPoint = matchDate
             ? chartData.find((p) => p.time.getTime() === matchDate.getTime())
             : null;
-          const isAM = (dataPoint as any)?.isAfterMarket;
+          const isAM = Boolean(
+            (
+              dataPoint as
+                | (VolatilityChartPoint & { isAfterMarket?: boolean })
+                | null
+            )?.isAfterMarket
+          );
 
           const date = dateVal ? format(new Date(dateVal), dateFormat) : '';
-          const htmlHeader = `<strong>${date}${isAM
+          const htmlHeader = `<strong>${date}${
+            isAM
               ? ' <span style="color: #FFA500; font-size: 10px;">[After-Market]</span>'
               : ''
-            }</strong>`;
+          }</strong>`;
 
           const lines = typed
             .map((p) => {
@@ -792,8 +853,8 @@ const VolatilityOverviewChart = ({
               activeVolKey === 'volatility60Days'
                 ? ChartConfig.VOLATILITY_CHART.VOLATILITY_60_COLOR
                 : activeVolKey === 'volatility90Days'
-                  ? ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR
-                  : ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR,
+                ? ChartConfig.VOLATILITY_CHART.VOLATILITY_90_COLOR
+                : ChartConfig.VOLATILITY_CHART.VOLATILITY_30_COLOR,
             width: 2,
           },
           areaStyle: {

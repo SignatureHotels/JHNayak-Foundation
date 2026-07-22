@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@types/cytoscape": "^3.31.0",
+    "@types/cytoscape-fcose": "^2",
     "@vitejs/plugin-react": "^4.7.0",
     "vite": "^7.3.2",
     "vitest": "^4.0.7"
@@ -12,6 +14,8 @@
     "@ef-workspace/shared-utility": "workspace:*",
     "@highcharts/react": "^5.0.1",
     "@mui/x-date-pickers": "^8.18.0",
+    "cytoscape": "^3.34.0",
+    "cytoscape-fcose": "^2.2.0",
     "date-fns": "^4.1.0",
     "echarts": "^6.0.0",
     "echarts-for-react": "^3.0.5",

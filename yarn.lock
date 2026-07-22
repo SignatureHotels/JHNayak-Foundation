@@ -2970,7 +2970,11 @@ __metadata:
     "@ef-workspace/shared-utility": "workspace:*"
     "@highcharts/react": "npm:^5.0.1"
     "@mui/x-date-pickers": "npm:^8.18.0"
+    "@types/cytoscape": "npm:^3.31.0"
+    "@types/cytoscape-fcose": "npm:^2"
     "@vitejs/plugin-react": "npm:^4.7.0"
+    cytoscape: "npm:^3.34.0"
+    cytoscape-fcose: "npm:^2.2.0"
     date-fns: "npm:^4.1.0"
     echarts: "npm:^6.0.0"
     echarts-for-react: "npm:^3.0.5"
@@ -8465,6 +8469,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/cytoscape-fcose@npm:^2":
+  version: 2.2.5
+  resolution: "@types/cytoscape-fcose@npm:2.2.5"
+  dependencies:
+    cytoscape: "npm:^3.31"
+  checksum: 10c0/9a3be9844786a3b25bd9be935a5a25c3218aa01a460c85c1dfe497cbbac70fe680196d2b2298cd4f6bda8af32cfa2b575d178b67283a6bca26092188a5fe8047
+  languageName: node
+  linkType: hard
+
+"@types/cytoscape@npm:^3.31.0":
+  version: 3.31.0
+  resolution: "@types/cytoscape@npm:3.31.0"
+  dependencies:
+    cytoscape: "npm:*"
+  checksum: 10c0/ffe838624d78cd0261e6a8691a54a883c325d9eb53fb053e7af1019bf23fd398c38a03e7de3b7104918ebb2086828bad6fbe31eefc97d743cd4dcacb81b12216
+  languageName: node
+  linkType: hard
+
 "@types/deep-eql@npm:*":
   version: 4.0.2
   resolution: "@types/deep-eql@npm:4.0.2"
@@ -11900,6 +11922,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"cose-base@npm:^2.2.0":
+  version: 2.2.0
+  resolution: "cose-base@npm:2.2.0"
+  dependencies:
+    layout-base: "npm:^2.0.0"
+  checksum: 10c0/14b9f8100ac322a00777ffb1daeb3321af368bbc9cabe3103943361273baee2003202ffe38e4ab770960b600214224e9c196195a78d589521540aa694df7cdec
+  languageName: node
+  linkType: hard
+
 "cosmiconfig@npm:^7.0.0, cosmiconfig@npm:^7.0.1":
   version: 7.1.0
   resolution: "cosmiconfig@npm:7.1.0"
@@ -12260,6 +12291,24 @@ __metadata:
   version: 3.1.3
   resolution: "csstype@npm:3.1.3"
   checksum: 10c0/80c089d6f7e0c5b2bd83cf0539ab41474198579584fa10d86d0cafe0642202343cbc119e076a0b1aece191989477081415d66c9fefbf3c957fc2fc4b7009f248
+  languageName: node
+  linkType: hard
+
+"cytoscape-fcose@npm:^2.2.0":
+  version: 2.2.0
+  resolution: "cytoscape-fcose@npm:2.2.0"
+  dependencies:
+    cose-base: "npm:^2.2.0"
+  peerDependencies:
+    cytoscape: ^3.2.0
+  checksum: 10c0/ce472c9f85b9057e75c5685396f8e1f2468895e71b184913e05ad56dcf3092618fe59a1054f29cb0995051ba8ebe566ad0dd49a58d62845145624bd60cd44917
+  languageName: node
+  linkType: hard
+
+"cytoscape@npm:*, cytoscape@npm:^3.31, cytoscape@npm:^3.34.0":
+  version: 3.34.0
+  resolution: "cytoscape@npm:3.34.0"
+  checksum: 10c0/cb17b3dcacb9492f058cff653debf7b5a713e7532a9866cc72ae79d207757e8a9b68430874fe986f2a6404a8161b4fb5c1a2f1ca9ac5b1a21e316f57ed9d1243
   languageName: node
   linkType: hard
 
@@ -17212,6 +17261,13 @@ __metadata:
     picocolors: "npm:^1.1.1"
     shell-quote: "npm:^1.8.3"
   checksum: 10c0/fac5e7ad90bf185594cad4c831a52419eef50e667c4eddb5b0a58eb5f944e16d947636ee767b9896ffd46a51db34925edd3b854c48efb47f6d767ffd7d904e71
+  languageName: node
+  linkType: hard
+
+"layout-base@npm:^2.0.0":
+  version: 2.0.1
+  resolution: "layout-base@npm:2.0.1"
+  checksum: 10c0/a44df9ef3cbff9916a10f616635e22b5787c89fa62b2fec6f99e8e6ee512c7cebd22668ce32dab5a83c934ba0a309c51a678aa0b40d70853de6c357893c0a88b
   languageName: node
   linkType: hard
 
