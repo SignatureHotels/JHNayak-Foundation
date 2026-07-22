@@ -5,11 +5,7 @@
  * getMarketSummary, getMarketAiAnalysis, sector allocation, earnings,
  * benchmark trend, alerts (market-mode), and getGlobalWatchlist.
  */
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { QueryEngine } from '../../../common/query-engine';
 import {
@@ -47,6 +43,11 @@ import {
   SHARED_PORTFOLIO_ID,
   withPortfolioTiming,
 } from './portfolio-query-helpers';
+import { InsightsService } from '../../insights/insights.service';
+import {
+  isLiveDaySortRequested,
+  sortPortfolioRowsByLiveDayChange,
+} from './portfolio-live-day-sort.helpers';
 
 @Injectable()
 export class MarketStocksService {
@@ -54,8 +55,9 @@ export class MarketStocksService {
 
   constructor(
     private readonly queryEngine: QueryEngine,
-    private readonly helper: PortfolioHelperService
-  ) { }
+    private readonly helper: PortfolioHelperService,
+    private readonly insightsService: InsightsService
+  ) {}
 
   // ---------------------------------------------------------------------------
   // Active market tabs
@@ -118,12 +120,17 @@ export class MarketStocksService {
     sectors?: string[],
     sentiments?: string[]
   ): Promise<any> {
-    const displayLabels = await this.helper.resolveAssignmentDisplayLabels(userId);
+    const displayLabels = await this.helper.resolveAssignmentDisplayLabels(
+      userId
+    );
 
     const numLimit = Number(limit);
     const numOffset = Number(offset);
 
-    const marketFilter = buildVwStocksDetailsMarketFilter(country, displayLabels);
+    const marketFilter = buildVwStocksDetailsMarketFilter(
+      country,
+      displayLabels
+    );
 
     // NOTE: use alias 'v' — there is no 'ph' alias in this query.
     const watchlistFilter = actionFilter
@@ -135,14 +142,16 @@ export class MarketStocksService {
 
     const requestedLimit = Math.max(1, numLimit || 1);
     const fetchLimit = requestedLimit + 1;
+    const useLiveDaySort = false; // Disabled live-day sorting on backend for performance. Sorted directly in DB.
 
-    const result = await this.queryEngine
-      .executeSql<PortfolioStocksDetails>`
+    const result = await this.queryEngine.executeSql<PortfolioStocksDetails>`
       SELECT * FROM (
         SELECT DISTINCT ON (v.stock_id)
           0::int AS portfolio_id,
           v.*
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
+        FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} v
         WHERE LOWER(v.action) IS DISTINCT FROM 'delete'
           ${marketFilter}
           ${watchlistFilter}
@@ -156,7 +165,9 @@ export class MarketStocksService {
     `;
 
     const hasNextPage = result.rows.length > requestedLimit;
-    const pageRows = hasNextPage ? result.rows.slice(0, requestedLimit) : result.rows;
+    const pageRows = hasNextPage
+      ? result.rows.slice(0, requestedLimit)
+      : result.rows;
 
     const enrichedRows = includeSentimentReasons
       ? await this.helper.attachLatestSentimentReasons(pageRows)
@@ -225,7 +236,9 @@ export class MarketStocksService {
     sectors?: string[],
     sentiments?: string[]
   ): Promise<any> {
-    const displayLabels = await this.helper.resolveAssignmentDisplayLabels(userId);
+    const displayLabels = await this.helper.resolveAssignmentDisplayLabels(
+      userId
+    );
 
     const c = (country || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
@@ -235,8 +248,8 @@ export class MarketStocksService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${buildAssignedMarketDisplayClause('sd', displayLabels)}`;
+        ? sql`AND FALSE`
+        : sql`AND ${buildAssignedMarketDisplayClause('sd', displayLabels)}`;
 
     const countryFilter = !isGlobal
       ? sql`AND sd.country_name_display = ${c}`
@@ -255,9 +268,9 @@ export class MarketStocksService {
     const numOffset = Number(offset);
     const requestedLimit = Math.max(1, numLimit || 1);
     const fetchLimit = requestedLimit + 1;
+    const useLiveDaySort = false; // Disabled live-day sorting on backend for performance. Sorted directly in DB.
 
-    const result = await this.queryEngine
-      .executeSql<PortfolioStocksDetails>`
+    const result = await this.queryEngine.executeSql<PortfolioStocksDetails>`
       WITH ${buildMarketUserHoldingsCteSql(userId)}
       SELECT ${buildStocksGridSelectSql({
         portfolioIdColumn: 'ps.portfolio_id',
@@ -277,7 +290,9 @@ export class MarketStocksService {
     `;
 
     const hasNextPage = result.rows.length > requestedLimit;
-    const pageRows = hasNextPage ? result.rows.slice(0, requestedLimit) : result.rows;
+    const pageRows = hasNextPage
+      ? result.rows.slice(0, requestedLimit)
+      : result.rows;
     const configuredRows = applyYfinancePriceDataConfigToRows(pageRows);
     const total = hasNextPage
       ? numOffset + configuredRows.length + 1
@@ -332,7 +347,9 @@ export class MarketStocksService {
         COALESCE(m.sentiment_index, 0) AS sentiment_index,
         COALESCE(m.holdings, 0)::int AS holdings,
         COALESCE(m.sector_count, 0)::int AS sector_count
-      FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKETWISE_SUMMARY)} m
+      FROM ${sql.raw(
+        VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKETWISE_SUMMARY
+      )} m
       WHERE m.user_id = ${numUserId}
         AND ${marketKeyWhere}
       LIMIT 1
@@ -383,7 +400,9 @@ export class MarketStocksService {
 
     const rawName = (marketName || '').trim();
     const isGlobalRequest = rawName.toLowerCase() === 'global';
-    const view = sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKET_AI_ANALYSIS);
+    const view = sql.raw(
+      VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_MARKET_AI_ANALYSIS
+    );
 
     if (isGlobalRequest && isAdmin) {
       const result = await this.queryEngine.executeSql<MarketAiAnalysis>`
@@ -415,7 +434,9 @@ export class MarketStocksService {
     userId: number,
     countryName?: string
   ): Promise<PortfolioSectorWiseStocksAllocation[]> {
-    const displayLabels = await this.helper.resolveAssignmentDisplayLabels(userId);
+    const displayLabels = await this.helper.resolveAssignmentDisplayLabels(
+      userId
+    );
     const c = (countryName || '').trim();
     const isGlobal = !c || c.toLowerCase() === 'global';
     // country_name_display lives on s (ingest_db.stocks)
@@ -423,8 +444,8 @@ export class MarketStocksService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${buildAssignedMarketDisplayClause('s', displayLabels)}`;
+        ? sql`AND FALSE`
+        : sql`AND ${buildAssignedMarketDisplayClause('s', displayLabels)}`;
     const countryFilter = !isGlobal
       ? sql`AND s.country_name_display = ${c}`
       : sql``;
@@ -434,7 +455,9 @@ export class MarketStocksService {
       WITH user_portfolios AS (
         SELECT DISTINCT ps.portfolio_id
         FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO)} p
-        JOIN ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS)} ps
+        JOIN ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS
+        )} ps
           ON ps.portfolio_id = p.portfolio_id
         JOIN ${sql.raw(TABLE_NAMES[SCHEMA_NAMES.INGEST_DB].STOCKS)} s
           ON s.stock_id = ps.stock_id
@@ -448,7 +471,10 @@ export class MarketStocksService {
           v.sector,
           SUM(v.allocation_value_local_curr) AS value_local_curr,
           SUM(v.allocation_value_usd) AS value_usd
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION)} v
+        FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+            .VW_SECTORWISE_PORTFOLIO_STOCKS_ALLOCATION
+        )} v
         JOIN user_portfolios up ON v.portfolio_id = up.portfolio_id
         GROUP BY v.sector
       ),
@@ -468,7 +494,6 @@ export class MarketStocksService {
     `;
     return results.rows;
   }
-
 
   // ---------------------------------------------------------------------------
   // Market-scoped earnings
@@ -496,7 +521,10 @@ export class MarketStocksService {
       .executeSql<PortfolioStocksUpcomingEarnings>`
         SELECT DISTINCT ON (v.stock_id)
           v.*
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS)} v
+        FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
+            .VW_PORTFOLIO_STOCKS_UPCOMING_EARNINGS
+        )} v
         WHERE v.earnings_date >= CURRENT_DATE
           AND (v.user_id = ${userId} OR v.portfolio_id = ${SHARED_PORTFOLIO_ID})
           ${countryFilter}
@@ -540,8 +568,8 @@ export class MarketStocksService {
     cutoffDate.setDate(cutoffDate.getDate() - days);
     const cutoffDateStr = cutoffDate.toISOString().split('T')[0];
 
-    const results =
-      await this.queryEngine.executeSql<PortfolioBenchmarkDrawdownValueTrend>`
+    const results = await this.queryEngine
+      .executeSql<PortfolioBenchmarkDrawdownValueTrend>`
         SELECT *
         FROM ${sql.raw(
           VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB]
@@ -579,8 +607,7 @@ export class MarketStocksService {
     const fetchLimit = requestedLimit + 1;
     const marketLabel = (countryName || 'Global').trim() || 'Global';
 
-    const rows = await this.queryEngine
-      .executeSql<PortfolioStocksMarketAlerts>`
+    const rows = await this.queryEngine.executeSql<PortfolioStocksMarketAlerts>`
         WITH ${eligibleStocksCte}
         SELECT ${buildPortfolioAlertsSelectSql({
           portfolioIdExpr: sql`${SHARED_PORTFOLIO_ID}::int`,
@@ -593,11 +620,15 @@ export class MarketStocksService {
       `;
 
     const hasNextPage = rows.rows.length > requestedLimit;
-    const pageRows = hasNextPage ? rows.rows.slice(0, requestedLimit) : rows.rows;
+    const pageRows = hasNextPage
+      ? rows.rows.slice(0, requestedLimit)
+      : rows.rows;
     const numLimit = requestedLimit;
     const numOffset = Number(offset);
     const page = Math.floor(numOffset / numLimit) + 1;
-    const total = hasNextPage ? numOffset + pageRows.length + 1 : numOffset + pageRows.length;
+    const total = hasNextPage
+      ? numOffset + pageRows.length + 1
+      : numOffset + pageRows.length;
 
     return { data: pageRows, total, page, limit: numLimit, hasNextPage };
   }
@@ -629,8 +660,8 @@ export class MarketStocksService {
       displayLabels === null
         ? sql``
         : displayLabels.length === 0
-          ? sql`AND FALSE`
-          : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
+        ? sql`AND FALSE`
+        : sql`AND ${buildAssignedMarketDisplayClause('v', displayLabels)}`;
 
     const whereClause =
       country && country !== 'Global'
@@ -652,11 +683,13 @@ export class MarketStocksService {
             WHEN BOOL_OR(LOWER(COALESCE(ps.action, '')) = 'inactive') THEN 'Inactive'
             ELSE MAX(ps.action)
           END as action
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS)} ps
+        FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_PORTFOLIO_STOCKS
+        )} ps
         WHERE ps.portfolio_id IN (${sql.join(
-        portfolioIds.map((id) => sql`${id}`),
-        sql`, `
-      )})
+          portfolioIds.map((id) => sql`${id}`),
+          sql`, `
+        )})
           AND LOWER(ps.action) IS DISTINCT FROM 'delete'
         GROUP BY ps.stock_id
       )
@@ -672,7 +705,9 @@ export class MarketStocksService {
           v.volume, v.volume_30d, v.off_market_volume, v.off_market_volume_30d,
           v.sentiment_score, v.sentiment_label, v.flag_type, v.flag_description,
           v.price_date, ph.priority
-        FROM ${sql.raw(VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS)} v
+        FROM ${sql.raw(
+          VIEW_NAMES[SCHEMA_NAMES.SEMANTIC_DB].VW_STOCKS_DETAILS
+        )} v
         JOIN portfolio_holdings ph ON v.stock_id = ph.stock_id
         WHERE LOWER(ph.action) IS DISTINCT FROM 'delete'
           ${marketFilter}
@@ -682,7 +717,9 @@ export class MarketStocksService {
       ORDER BY COALESCE(t.priority, 0) DESC, t.stock_id DESC
     `;
 
-    const result = await this.helper.attachLatestSentimentReasons(globalWatchlist.rows);
+    const result = await this.helper.attachLatestSentimentReasons(
+      globalWatchlist.rows
+    );
     return applyYfinancePriceDataConfigToRows(result);
   }
 }
