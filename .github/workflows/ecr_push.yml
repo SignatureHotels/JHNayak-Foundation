@@ -41,9 +41,9 @@ permissions:
   contents: read
 
 env:
-  HELM_CHART_PATH: deploy/helm/equities-first-argus
-  FRONTEND_REPOSITORY: equitiesfirst/eq-frontend
-  BACKEND_REPOSITORY: equitiesfirst/eq-backend
+  HELM_CHART_PATH: deploy/helm/jhnayakfundation
+  FRONTEND_REPOSITORY: jhnayakfundation/frontend
+  BACKEND_REPOSITORY: jhnayakfundation/backend
 
 jobs:
   build-and-push:

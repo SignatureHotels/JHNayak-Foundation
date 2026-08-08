@@ -2931,179 +2931,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ef-workspace/backend-e2e@workspace:apps/backend-e2e":
-  version: 0.0.0-use.local
-  resolution: "@ef-workspace/backend-e2e@workspace:apps/backend-e2e"
-  languageName: unknown
-  linkType: soft
-
-"@ef-workspace/backend@workspace:apps/backend":
-  version: 0.0.0-use.local
-  resolution: "@ef-workspace/backend@workspace:apps/backend"
-  dependencies:
-    "@aws-sdk/client-s3": "npm:^3.958.0"
-    "@aws-sdk/client-secrets-manager": "npm:^3.958.0"
-    "@aws-sdk/cloudfront-signer": "npm:^3.957.0"
-    "@aws-sdk/s3-request-presigner": "npm:^3.958.0"
-    "@ef-workspace/shared-utility": "workspace:*"
-    "@nestjs-modules/mailer": "npm:^2.0.2"
-    "@nestjs/common": "npm:^11.1.19"
-    "@nestjs/core": "npm:^11.1.19"
-    "@nestjs/platform-express": "npm:^11.1.19"
-    "@nestjs/testing": "npm:^11.0.0"
-    "@nx/webpack": "npm:^22.0.2"
-    "@types/multer": "npm:^2.0.0"
-    "@types/nodemailer": "npm:^7.0.4"
-    nodemailer: "npm:^8.0.5"
-    reflect-metadata: "npm:^0.1.13"
-    rxjs: "npm:^7.8.0"
-    tslib: "npm:^2.3.0"
-    webpack: "npm:^5.102.1"
-    webpack-cli: "npm:^6.0.1"
-  languageName: unknown
-  linkType: soft
-
-"@ef-workspace/frontend@workspace:apps/frontend":
-  version: 0.0.0-use.local
-  resolution: "@ef-workspace/frontend@workspace:apps/frontend"
-  dependencies:
-    "@ef-workspace/shared-utility": "workspace:*"
-    "@highcharts/react": "npm:^5.0.1"
-    "@mui/x-date-pickers": "npm:^8.18.0"
-    "@types/cytoscape": "npm:^3.31.0"
-    "@types/cytoscape-fcose": "npm:^2"
-    "@vitejs/plugin-react": "npm:^4.7.0"
-    cytoscape: "npm:^3.34.0"
-    cytoscape-fcose: "npm:^2.2.0"
-    date-fns: "npm:^4.1.0"
-    echarts: "npm:^6.0.0"
-    echarts-for-react: "npm:^3.0.5"
-    highcharts: "npm:^12.6.0"
-    html2canvas: "npm:^1.4.1"
-    jspdf: "npm:^4.2.1"
-    vite: "npm:^7.3.2"
-    vitest: "npm:^4.0.7"
-  languageName: unknown
-  linkType: soft
-
-"@ef-workspace/shared-utility@workspace:*, @ef-workspace/shared-utility@workspace:packages/shared-utility":
-  version: 0.0.0-use.local
-  resolution: "@ef-workspace/shared-utility@workspace:packages/shared-utility"
-  dependencies:
-    json-schema-to-ts: "npm:^3.1.0"
-  languageName: unknown
-  linkType: soft
-
-"@ef-workspace/source@workspace:.":
-  version: 0.0.0-use.local
-  resolution: "@ef-workspace/source@workspace:."
-  dependencies:
-    "@emotion/react": "npm:^11.14.0"
-    "@emotion/styled": "npm:^11.14.1"
-    "@eslint/js": "npm:^9.8.0"
-    "@highcharts/react": "npm:^5.0.1"
-    "@mdi/js": "npm:^7.4.47"
-    "@mdi/react": "npm:^1.6.1"
-    "@mui/material": "npm:^7.3.5"
-    "@mui/x-date-pickers": "npm:^8.18.0"
-    "@nestjs/axios": "npm:^4.0.1"
-    "@nestjs/common": "npm:^11.1.19"
-    "@nestjs/config": "npm:^4.0.4"
-    "@nestjs/core": "npm:^11.1.19"
-    "@nestjs/jwt": "npm:^11.0.2"
-    "@nestjs/passport": "npm:^11.0.5"
-    "@nestjs/platform-express": "npm:^11.1.19"
-    "@nestjs/platform-socket.io": "npm:^11.1.12"
-    "@nestjs/platform-ws": "npm:^11.1.12"
-    "@nestjs/schematics": "npm:^11.0.0"
-    "@nestjs/testing": "npm:^11.0.0"
-    "@nestjs/websockets": "npm:^11.1.12"
-    "@nx/eslint": "npm:22.0.2"
-    "@nx/eslint-plugin": "npm:22.0.2"
-    "@nx/js": "npm:22.0.2"
-    "@nx/nest": "npm:^22.0.2"
-    "@nx/node": "npm:22.0.2"
-    "@nx/react": "npm:^22.0.2"
-    "@nx/vite": "npm:22.0.2"
-    "@nx/web": "npm:22.0.2"
-    "@nx/webpack": "npm:22.0.2"
-    "@swc-node/register": "npm:~1.9.1"
-    "@swc/cli": "npm:~0.6.0"
-    "@swc/core": "npm:~1.5.7"
-    "@swc/helpers": "npm:~0.5.11"
-    "@tanstack/react-query": "npm:^5.90.11"
-    "@tanstack/react-virtual": "npm:^3.13.13"
-    "@testing-library/dom": "npm:10.4.0"
-    "@testing-library/react": "npm:16.3.0"
-    "@types/bcrypt": "npm:^6.0.0"
-    "@types/compression": "npm:^1.8.1"
-    "@types/file-saver": "npm:^2.0.7"
-    "@types/lodash": "npm:^4.17.24"
-    "@types/node": "npm:20.19.9"
-    "@types/passport": "npm:^0"
-    "@types/pg": "npm:^8.15.6"
-    "@types/react": "npm:^19.0.0"
-    "@types/react-dom": "npm:^19.0.0"
-    "@types/supertest": "npm:^7.0.1"
-    "@types/uuid": "npm:9.0.8"
-    "@vitejs/plugin-react": "npm:^4.7.0"
-    "@vitest/coverage-v8": "npm:^3.0.5"
-    "@vitest/ui": "npm:^3.0.0"
-    ag-charts-community: "npm:^12.3.1"
-    ag-charts-react: "npm:^12.3.1"
-    ag-grid-community: "npm:^34.3.1"
-    ag-grid-react: "npm:^34.3.1"
-    ajv: "npm:^8.17.1"
-    ajv-formats: "npm:^3.0.1"
-    axios: "npm:^1.15.1"
-    bcrypt: "npm:^6.0.0"
-    class-transformer: "npm:^0.5.1"
-    class-validator: "npm:^0.14.3"
-    compression: "npm:^1.8.1"
-    date-fns: "npm:^4.1.0"
-    drizzle-kit: "npm:^0.31.7"
-    drizzle-orm: "npm:^0.45.2"
-    eslint: "npm:^9.8.0"
-    eslint-config-prettier: "npm:^10.0.0"
-    eslint-plugin-import: "npm:2.31.0"
-    eslint-plugin-jsx-a11y: "npm:6.10.1"
-    eslint-plugin-react: "npm:7.35.0"
-    eslint-plugin-react-hooks: "npm:5.0.0"
-    file-saver: "npm:^2.0.5"
-    helmet: "npm:^8.1.0"
-    highcharts: "npm:^12.6.0"
-    ioredis: "npm:^5.10.1"
-    jiti: "npm:2.4.2"
-    jsdom: "npm:~22.1.0"
-    json-schema-to-ts: "npm:^3.1.1"
-    jsonc-eslint-parser: "npm:^2.1.0"
-    nestjs-pino: "npm:^4.5.0"
-    nx: "npm:^22.0.2"
-    pg: "npm:^8.16.3"
-    pino: "npm:^10.1.0"
-    pino-http: "npm:^11.0.0"
-    pino-pretty: "npm:^13.1.3"
-    prettier: "npm:^2.6.2"
-    react: "npm:19.2.0"
-    react-dom: "npm:19.2.0"
-    react-intersection-observer: "npm:^10.0.0"
-    react-router: "npm:^7.14.1"
-    react-virtuoso: "npm:^4.18.7"
-    reflect-metadata: "npm:^0.1.13"
-    rxjs: "npm:^7.8.0"
-    socket.io: "npm:^4.8.3"
-    supertest: "npm:^7.1.0"
-    tslib: "npm:^2.3.0"
-    typescript: "npm:~5.9.2"
-    typescript-eslint: "npm:^8.40.0"
-    uuid: "npm:9.0.1"
-    vite: "npm:^7.3.2"
-    vite-plugin-dts: "npm:~4.5.0"
-    vitest: "npm:^3.0.0"
-    webpack-cli: "npm:^5.1.4"
-  languageName: unknown
-  linkType: soft
-
 "@emnapi/core@npm:1.9.2":
   version: 1.9.2
   resolution: "@emnapi/core@npm:1.9.2"
@@ -4290,6 +4117,177 @@ __metadata:
   checksum: 10c0/ea4e493dd3fb47933b8ccab201ae573dcc451f951dc44ed2a86123cd8541b82aa9d2b1031caf9b1080d6673c517e2dcc25a44b2dc4f3fbc37bfc965d444888c0
   languageName: node
   linkType: hard
+
+"@jhnayak-workspace/backend-e2e@workspace:apps/backend-e2e":
+  version: 0.0.0-use.local
+  resolution: "@jhnayak-workspace/backend-e2e@workspace:apps/backend-e2e"
+  languageName: unknown
+  linkType: soft
+
+"@jhnayak-workspace/backend@workspace:apps/backend":
+  version: 0.0.0-use.local
+  resolution: "@jhnayak-workspace/backend@workspace:apps/backend"
+  dependencies:
+    "@aws-sdk/client-s3": "npm:^3.958.0"
+    "@aws-sdk/client-secrets-manager": "npm:^3.958.0"
+    "@aws-sdk/cloudfront-signer": "npm:^3.957.0"
+    "@aws-sdk/s3-request-presigner": "npm:^3.958.0"
+    "@jhnayak-workspace/shared-utility": "workspace:*"
+    "@nestjs-modules/mailer": "npm:^2.0.2"
+    "@nestjs/common": "npm:^11.1.19"
+    "@nestjs/core": "npm:^11.1.19"
+    "@nestjs/platform-express": "npm:^11.1.19"
+    "@nestjs/testing": "npm:^11.0.0"
+    "@nx/webpack": "npm:^22.0.2"
+    "@types/multer": "npm:^2.0.0"
+    "@types/nodemailer": "npm:^7.0.4"
+    nodemailer: "npm:^8.0.5"
+    reflect-metadata: "npm:^0.1.13"
+    rxjs: "npm:^7.8.0"
+    tslib: "npm:^2.3.0"
+    webpack: "npm:^5.102.1"
+    webpack-cli: "npm:^6.0.1"
+  languageName: unknown
+  linkType: soft
+
+"@jhnayak-workspace/frontend@workspace:apps/frontend":
+  version: 0.0.0-use.local
+  resolution: "@jhnayak-workspace/frontend@workspace:apps/frontend"
+  dependencies:
+    "@highcharts/react": "npm:^5.0.1"
+    "@jhnayak-workspace/shared-utility": "workspace:*"
+    "@mui/x-date-pickers": "npm:^8.18.0"
+    "@types/cytoscape": "npm:^3.31.0"
+    "@types/cytoscape-fcose": "npm:^2"
+    "@vitejs/plugin-react": "npm:^4.7.0"
+    cytoscape: "npm:^3.34.0"
+    cytoscape-fcose: "npm:^2.2.0"
+    date-fns: "npm:^4.1.0"
+    echarts: "npm:^6.0.0"
+    echarts-for-react: "npm:^3.0.5"
+    highcharts: "npm:^12.6.0"
+    html2canvas: "npm:^1.4.1"
+    jspdf: "npm:^4.2.1"
+    vite: "npm:^7.3.2"
+    vitest: "npm:^4.0.7"
+  languageName: unknown
+  linkType: soft
+
+"@jhnayak-workspace/shared-utility@workspace:*, @jhnayak-workspace/shared-utility@workspace:packages/shared-utility":
+  version: 0.0.0-use.local
+  resolution: "@jhnayak-workspace/shared-utility@workspace:packages/shared-utility"
+  languageName: unknown
+  linkType: soft
+
+"@jhnayak-workspace/source@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "@jhnayak-workspace/source@workspace:."
+  dependencies:
+    "@emotion/react": "npm:^11.14.0"
+    "@emotion/styled": "npm:^11.14.1"
+    "@eslint/js": "npm:^9.8.0"
+    "@highcharts/react": "npm:^5.0.1"
+    "@mdi/js": "npm:^7.4.47"
+    "@mdi/react": "npm:^1.6.1"
+    "@mui/material": "npm:^7.3.5"
+    "@mui/x-date-pickers": "npm:^8.18.0"
+    "@nestjs/axios": "npm:^4.0.1"
+    "@nestjs/common": "npm:^11.1.19"
+    "@nestjs/config": "npm:^4.0.4"
+    "@nestjs/core": "npm:^11.1.19"
+    "@nestjs/jwt": "npm:^11.0.2"
+    "@nestjs/passport": "npm:^11.0.5"
+    "@nestjs/platform-express": "npm:^11.1.19"
+    "@nestjs/platform-socket.io": "npm:^11.1.12"
+    "@nestjs/platform-ws": "npm:^11.1.12"
+    "@nestjs/schematics": "npm:^11.0.0"
+    "@nestjs/testing": "npm:^11.0.0"
+    "@nestjs/websockets": "npm:^11.1.12"
+    "@nx/eslint": "npm:22.0.2"
+    "@nx/eslint-plugin": "npm:22.0.2"
+    "@nx/js": "npm:22.0.2"
+    "@nx/nest": "npm:^22.0.2"
+    "@nx/node": "npm:22.0.2"
+    "@nx/react": "npm:^22.0.2"
+    "@nx/vite": "npm:22.0.2"
+    "@nx/web": "npm:22.0.2"
+    "@nx/webpack": "npm:22.0.2"
+    "@swc-node/register": "npm:~1.9.1"
+    "@swc/cli": "npm:~0.6.0"
+    "@swc/core": "npm:~1.5.7"
+    "@swc/helpers": "npm:~0.5.11"
+    "@tanstack/react-query": "npm:^5.90.11"
+    "@tanstack/react-virtual": "npm:^3.13.13"
+    "@testing-library/dom": "npm:10.4.0"
+    "@testing-library/react": "npm:16.3.0"
+    "@types/bcrypt": "npm:^6.0.0"
+    "@types/compression": "npm:^1.8.1"
+    "@types/file-saver": "npm:^2.0.7"
+    "@types/lodash": "npm:^4.17.24"
+    "@types/node": "npm:20.19.9"
+    "@types/passport": "npm:^0"
+    "@types/pg": "npm:^8.15.6"
+    "@types/react": "npm:^19.0.0"
+    "@types/react-dom": "npm:^19.0.0"
+    "@types/supertest": "npm:^7.0.1"
+    "@types/uuid": "npm:9.0.8"
+    "@vitejs/plugin-react": "npm:^4.7.0"
+    "@vitest/coverage-v8": "npm:^3.0.5"
+    "@vitest/ui": "npm:^3.0.0"
+    ag-charts-community: "npm:^12.3.1"
+    ag-charts-react: "npm:^12.3.1"
+    ag-grid-community: "npm:^34.3.1"
+    ag-grid-react: "npm:^34.3.1"
+    ajv: "npm:^8.17.1"
+    ajv-formats: "npm:^3.0.1"
+    axios: "npm:^1.15.1"
+    bcrypt: "npm:^6.0.0"
+    class-transformer: "npm:^0.5.1"
+    class-validator: "npm:^0.14.3"
+    compression: "npm:^1.8.1"
+    date-fns: "npm:^4.1.0"
+    drizzle-kit: "npm:^0.31.7"
+    drizzle-orm: "npm:^0.45.2"
+    eslint: "npm:^9.8.0"
+    eslint-config-prettier: "npm:^10.0.0"
+    eslint-plugin-import: "npm:2.31.0"
+    eslint-plugin-jsx-a11y: "npm:6.10.1"
+    eslint-plugin-react: "npm:7.35.0"
+    eslint-plugin-react-hooks: "npm:5.0.0"
+    file-saver: "npm:^2.0.5"
+    helmet: "npm:^8.1.0"
+    highcharts: "npm:^12.6.0"
+    ioredis: "npm:^5.10.1"
+    jiti: "npm:2.4.2"
+    jsdom: "npm:~22.1.0"
+    json-schema-to-ts: "npm:^3.1.1"
+    jsonc-eslint-parser: "npm:^2.1.0"
+    nestjs-pino: "npm:^4.5.0"
+    nx: "npm:^22.0.2"
+    pg: "npm:^8.16.3"
+    pino: "npm:^10.1.0"
+    pino-http: "npm:^11.0.0"
+    pino-pretty: "npm:^13.1.3"
+    prettier: "npm:^2.6.2"
+    react: "npm:19.2.0"
+    react-dom: "npm:19.2.0"
+    react-intersection-observer: "npm:^10.0.0"
+    react-router: "npm:^7.14.1"
+    react-virtuoso: "npm:^4.18.7"
+    reflect-metadata: "npm:^0.1.13"
+    rxjs: "npm:^7.8.0"
+    socket.io: "npm:^4.8.3"
+    supertest: "npm:^7.1.0"
+    tslib: "npm:^2.3.0"
+    typescript: "npm:~5.9.2"
+    typescript-eslint: "npm:^8.40.0"
+    uuid: "npm:9.0.1"
+    vite: "npm:^7.3.2"
+    vite-plugin-dts: "npm:~4.5.0"
+    vitest: "npm:^3.0.0"
+    webpack-cli: "npm:^5.1.4"
+  languageName: unknown
+  linkType: soft
 
 "@jridgewell/gen-mapping@npm:^0.3.12, @jridgewell/gen-mapping@npm:^0.3.5":
   version: 0.3.13
@@ -17006,7 +17004,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"json-schema-to-ts@npm:^3.1.0, json-schema-to-ts@npm:^3.1.1":
+"json-schema-to-ts@npm:^3.1.1":
   version: 3.1.1
   resolution: "json-schema-to-ts@npm:3.1.1"
   dependencies:

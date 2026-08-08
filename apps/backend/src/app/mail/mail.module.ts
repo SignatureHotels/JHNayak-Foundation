@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { MailService } from './mail.service';
-import { MailController } from './mail.controller';
 
 function smtpFromConfig(config: ConfigService) {
   const host = config.getOrThrow<string>('SMTP_HOST').trim();
@@ -18,8 +17,7 @@ function smtpFromConfig(config: ConfigService) {
 }
 
 /**
- * SMTP mail delivery.
- * Stock add/delete alerts use `ADDING_NEW_STOCKS_ALERTS` (single email or comma/semicolon list).
+ * SMTP mail delivery used by authentication flows.
  */
 @Module({
   imports: [
@@ -37,13 +35,12 @@ function smtpFromConfig(config: ConfigService) {
             auth: { user, pass },
           },
           defaults: {
-            from: '"Argus AI" <no-reply@equitiesfirst.com>',
+            from: '"JHNayak Foundation" <no-reply@jhnayakfoundation.org>',
           },
         };
       },
     }),
   ],
-  controllers: [MailController],
   providers: [MailService],
   exports: [MailService],
 })

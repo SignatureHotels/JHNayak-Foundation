@@ -1,6 +1,3 @@
-/** Env key for portfolio stock add/delete alert recipients. */
-export const ADDING_NEW_STOCKS_ALERTS_ENV = 'ADDING_NEW_STOCKS_ALERTS';
-
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**

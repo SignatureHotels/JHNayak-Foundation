@@ -1,187 +1,82 @@
-import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router';
+import { lazy, Suspense, type ReactNode } from 'react';
+import { Navigate, Routes, Route } from 'react-router';
 import { AppLayout } from '../layouts/AppLayout';
+import {
+  DashboardIndexRedirect,
+  DashboardLayout,
+} from '../layouts/DashboardLayout';
 import { LoadingFallbackPage } from '../components';
 import ProtectedRoute from './ProtectedRoute';
 import PublicRoute from './PublicRoute';
 
-const PortfolioPage = lazy(() => import('../app/portfolio/PortfolioPage'));
-const InsightsPage = lazy(() => import('../app/insights'));
-const NewsPage = lazy(() => import('../app/news'));
-const ResearchCopilotPage = lazy(
-  () => import('../app/research-copilot/ResearchCopilotPage')
-);
-const EarningsPage = lazy(() => import('../app/earnings'));
-const AnalyticsCopilot = lazy(() => import('../app/analytics-copilot'));
-const TransriptsPage = lazy(() => import('../app/transripts'));
-const ChartRoomListening = lazy(() => import('../app/chartroom-listening'));
-const ValuationPage = lazy(() => import('../app/valuation/ValuationPage'));
-const ReportsPage = lazy(() => import('../app/reports'));
-const FundamentalsPage = lazy(() => import('../app/fundamentals'));
-const TechnicalIndicatorPage = lazy(
-  () => import('../app/technical-indicator')
-);
-const DigitalTwinPage = lazy(() => import('../app/company-digital-twin'));
 const NotFoundPage = lazy(() => import('../app/not-found/NotFoundPage'));
+const HomePage = lazy(() => import('../app/home'));
+const AboutPage = lazy(() => import('../app/about'));
+const ProgramsPage = lazy(() => import('../app/programs'));
+const ImpactPage = lazy(() => import('../app/impact'));
+const StoriesPage = lazy(() => import('../app/stories'));
+const ContactPage = lazy(() => import('../app/contact'));
+const GetInvolvedPage = lazy(() => import('../app/get-involved'));
+const DonationPage = lazy(() => import('../app/get-involved/DonationPage'));
+const FundraiserPage = lazy(() => import('../app/get-involved/FundraiserPage'));
+const VolunteerPage = lazy(() => import('../app/get-involved/VolunteerPage'));
+const PageEditorPage = lazy(() => import('../app/dashboard/pages'));
 const Login = lazy(() => import('../components/login/Login'));
-const ProfileSettings = lazy(
-  () => import('../components/profile-settings/ProfileSettings')
+
+const withSuspense = (element: ReactNode) => (
+  <Suspense fallback={<LoadingFallbackPage />}>{element}</Suspense>
 );
 
 export const AppRouter = () => {
   return (
     <Routes>
+      {/* Auth pages: guests only; signed-in users go to dashboard CMS */}
       <Route element={<PublicRoute />}>
+        <Route path="/login" element={withSuspense(<Login />)} />
+      </Route>
+
+      {/* Public foundation site — no login required */}
+      <Route element={<AppLayout />}>
+        <Route index element={withSuspense(<HomePage />)} />
+        <Route path="about" element={withSuspense(<AboutPage />)} />
+        <Route path="programs" element={withSuspense(<ProgramsPage />)} />
+        <Route path="impact" element={withSuspense(<ImpactPage />)} />
+        <Route path="stories" element={withSuspense(<StoriesPage />)} />
+        <Route path="contact" element={withSuspense(<ContactPage />)} />
         <Route
-          path="/login"
-          element={
-            <Suspense fallback={<LoadingFallbackPage />}>
-              <Login />
-            </Suspense>
-          }
+          path="get-involved"
+          element={withSuspense(<GetInvolvedPage />)}
+        />
+        <Route
+          path="get-involved/donate"
+          element={withSuspense(<DonationPage />)}
+        />
+        <Route
+          path="get-involved/volunteer"
+          element={withSuspense(<VolunteerPage />)}
+        />
+        <Route
+          path="get-involved/fundraiser"
+          element={withSuspense(<FundraiserPage />)}
         />
       </Route>
-      {/* Root redirect to portfolio */}
-      <Route index element={<Navigate to="/portfolio" replace />} />
 
-      {/* All app routes with AppLayout (Navbar + NavigationTabs) */}
+      {/* Internal team CMS — requires login */}
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<AppLayout />}>
-          {/* ... existing routes ... */}
-
+        <Route path="dashboard" element={<DashboardLayout />}>
+          <Route index element={<DashboardIndexRedirect />} />
           <Route
-            path="/settings"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <ProfileSettings />
-              </Suspense>
-            }
-          />
-
-          <Route
-            path="/portfolio"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <PortfolioPage />
-              </Suspense>
-            }
+            path="pages/:slug"
+            element={withSuspense(<PageEditorPage />)}
           />
           <Route
-            path="/stock-analysis"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <Navigate to="/stock-analysis/insights" replace />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/stock-analysis/insights"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <InsightsPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/news"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <NewsPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/stock-analysis/fundamentals"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <FundamentalsPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/stock-analysis/technical-indicator"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <TechnicalIndicatorPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/stock-analysis/digital-twin"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <DigitalTwinPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/stock-analysis/chatroom-listening"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <ChartRoomListening />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/stock-analysis/analytics-copilot"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <AnalyticsCopilot />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/stock-analysis/valuation"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <ValuationPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/stock-analysis/transcripts"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <TransriptsPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/stock-analysis/reports"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <ReportsPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/research-copilot"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <ResearchCopilotPage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="/earnings"
-            element={
-              <Suspense fallback={<LoadingFallbackPage />}>
-                <EarningsPage />
-              </Suspense>
-            }
+            path="*"
+            element={<Navigate to="/dashboard/pages/home" replace />}
           />
         </Route>
       </Route>
 
-      {/* 404 Not Found - Standalone (no Navbar/NavigationTabs) */}
-      <Route
-        path="*"
-        element={
-          <Suspense fallback={<LoadingFallbackPage />}>
-            <NotFoundPage />
-          </Suspense>
-        }
-      />
+      <Route path="*" element={withSuspense(<NotFoundPage />)} />
     </Routes>
   );
 };

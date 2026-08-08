@@ -1,4 +1,4 @@
-resource "aws_eks_cluster" "EquitiesFirstARGUS" {
+resource "aws_eks_cluster" "JHNayakFundation" {
   name     = var.cluster_name
   role_arn = var.cluster_iam_role_arn
 
@@ -14,8 +14,8 @@ resource "aws_eks_cluster" "EquitiesFirstARGUS" {
   ]
 }
 
-resource "aws_eks_node_group" "eqfirstng" {
-  cluster_name    = aws_eks_cluster.EquitiesFirstARGUS.name
+resource "aws_eks_node_group" "jhnayakng" {
+  cluster_name    = aws_eks_cluster.JHNayakFundation.name
   node_group_name = "${var.cluster_name}-node-group"
   node_role_arn   = var.worker_iam_role_arn
   subnet_ids      = aws_subnet.public[*].id
@@ -27,7 +27,7 @@ resource "aws_eks_node_group" "eqfirstng" {
   }
 
   depends_on = [
-    aws_eks_cluster.EquitiesFirstARGUS
+    aws_eks_cluster.JHNayakFundation
   ]
 
   # Optionally, define AMI type, instance types etc.

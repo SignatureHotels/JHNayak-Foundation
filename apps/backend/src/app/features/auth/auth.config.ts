@@ -2,12 +2,6 @@ import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions } from 'express';
 
-const DEFAULT_SIGNUP_EMAIL_DOMAINS = [
-  'equitiesfirst.com',
-  'buysideresearch.net',
-  'bernailab.com',
-] as const;
-
 type SupportedSameSite = 'lax' | 'strict' | 'none';
 export type JwtExpiresIn =
   | number
@@ -180,8 +174,9 @@ export function getAllowedSignupEmailDomains(
   configService: ConfigService
 ): string[] {
   const raw = configService.get<string>('ALLOWED_EMAIL_DOMAINS')?.trim();
+  // Empty / unset = allow any email domain (open registration).
   if (!raw) {
-    return [...DEFAULT_SIGNUP_EMAIL_DOMAINS];
+    return [];
   }
 
   return raw
@@ -195,6 +190,11 @@ export function assertAllowedSignupEmailDomain(
   configService: ConfigService
 ): void {
   const allowed = getAllowedSignupEmailDomains(configService);
+  // No configured allowlist → any valid email may register.
+  if (allowed.length === 0) {
+    return;
+  }
+
   const domain = email.split('@')[1]?.toLowerCase();
   if (!domain || !allowed.includes(domain)) {
     throw new BadRequestException(

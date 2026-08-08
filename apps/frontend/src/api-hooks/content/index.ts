@@ -1,0 +1,1 @@
+export { useUploadContentImage } from './useContent';

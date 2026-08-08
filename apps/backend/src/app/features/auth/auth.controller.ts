@@ -11,7 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import type { ChangePasswordRequest } from '@ef-workspace/shared-utility';
+import type { ChangePasswordRequest } from '@jhnayak-workspace/shared-utility';
 import type { Request, Response } from 'express';
 
 import {

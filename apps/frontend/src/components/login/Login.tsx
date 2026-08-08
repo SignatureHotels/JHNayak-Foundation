@@ -19,6 +19,7 @@ import {
   useResetPassword,
 } from '../../api-hooks/auth/useAuth';
 import { getPasswordPolicyViolation } from '../../utils/password-policy';
+import { themeColors } from '../../theme/palette';
 
 type AuthMode = 'signin' | 'signup' | 'forgot' | 'otp';
 
@@ -95,7 +96,7 @@ const Login = () => {
           const from = (location.state as LocationState | null)?.from;
           const redirectTo =
             (from?.pathname ? `${from.pathname}${from.search || ''}` : null) ??
-            '/portfolio';
+            '/dashboard/pages/home';
           navigate(redirectTo, { replace: true });
         },
         onError: (err: unknown) => {
@@ -214,7 +215,7 @@ const Login = () => {
 
   return (
     <Box sx={styles.root}>
-      <CardLayout variant="black" sx={styles.card}>
+      <CardLayout variant="grey" sx={styles.card}>
         <Box>
           <Typography sx={styles.title}>
             {mode === 'signin' && 'Sign in'}
@@ -223,7 +224,7 @@ const Login = () => {
             {mode === 'otp' && 'Reset Password'}
           </Typography>
           <Typography sx={styles.subtitle}>
-            {mode === 'signin' && 'Please login to continue to your account.'}
+            {mode === 'signin' && 'Sign in to access the internal team dashboard.'}
             {mode === 'signup' &&
               signupStep === 1 &&
               'Enter details to verify email.'}
@@ -289,7 +290,7 @@ const Login = () => {
                   component="input"
                   sx={styles.input}
                   type="email"
-                  placeholder="bernailab@gmail.com"
+                  placeholder="you@example.com"
                   value={email}
                   readOnly={
                     mode === 'otp' || (mode === 'signup' && signupStep === 2)
@@ -436,12 +437,7 @@ const Login = () => {
 
           {mode === 'signup' && signupStep === 2 && (
             <Button
-              sx={{
-                ...styles.submitButtonPrimary,
-                mt: 1,
-                bgcolor: 'transparent',
-                border: '1px solid rgba(255,255,255,0.2)',
-              }}
+              sx={styles.submitButtonSecondary}
               fullWidth
               onClick={() => setSignupStep(1)}
               disabled={isLoading}
@@ -476,23 +472,24 @@ const Login = () => {
         <Box>
           {mode === 'signin' && (
             <Typography sx={styles.footerText}>
-              Don't have a account?
-              {/* <Box
+              Don't have an account?
+              <Box
                 component="span"
                 sx={styles.linkText}
                 onClick={() => {
                   setMode('signup');
                   setSignupStep(1);
+                  setErrorMsg(null);
                 }}
               >
                 Sign Up
-              </Box> */}
+              </Box>
             </Typography>
           )}
 
           {mode === 'signup' && (
             <Typography sx={styles.footerText}>
-              Already have a account?
+              Already have an account?
               <Box
                 component="span"
                 sx={styles.linkText}
@@ -519,16 +516,9 @@ const Login = () => {
       </CardLayout>
 
       <Box sx={styles.poweredBy}>
-        <Typography sx={{ color: '#94A3B8', fontSize: '12px' }}>
-          Powered By
+        <Typography sx={{ color: themeColors.neutralMid, fontSize: '12px' }}>
+          JH Nayak Foundation
         </Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography
-            sx={{ fontWeight: 600, color: 'white', fontSize: '12px' }}
-          >
-            BERN AI LAB
-          </Typography>
-        </Box>
       </Box>
     </Box>
   );

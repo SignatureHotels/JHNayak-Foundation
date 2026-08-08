@@ -12,12 +12,12 @@ RUN yarn --version
 
 RUN yarn config set 'npmRegistries["https://registry.npmjs.org/"].npmAuthToken' "$NPM_AUTH_TOKEN"
 # Install all dependencies (dev + prod) necessary for build
-#RUN yarn workspaces focus @ef-workspace/backend
-RUN yarn workspaces focus @ef-workspace/backend --production 
+#RUN yarn workspaces focus @jhnayak-workspace/backend
+RUN yarn workspaces focus @jhnayak-workspace/backend --production 
 
 
 RUN yarn install 
-#RUN yarn workspace @ef-workspace/backend build
+#RUN yarn workspace @jhnayak-workspace/backend build
 #RUN yarn add -D typescript
 ENV NX_DAEMON=false
 RUN yarn backend:build
@@ -29,7 +29,7 @@ ENV NODE_OPTIONS=--experimental-specifier-resolution=node
 #ENV VITE_MUI_LICENSE_KEY=$VITE_MUI_LICENSE_KEY
 
 # Disable Nx daemon here to avoid hangs during build inside Docker
-#RUN yarn workspaces focus @ef-workspace/backend
+#RUN yarn workspaces focus @jhnayak-workspace/backend
 #ENV NX_DAEMON=false
 #RUN yarn backend:build
 

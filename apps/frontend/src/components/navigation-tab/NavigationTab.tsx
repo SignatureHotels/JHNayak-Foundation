@@ -1,155 +1,213 @@
-import { useMemo, useState } from 'react';
-import { Box, Button, ClickAwayListener } from '@mui/material';
+import { useEffect, useState } from 'react';
+import {
+  Box,
+  Button,
+  Collapse,
+  IconButton,
+  Typography,
+  useMediaQuery,
+  useTheme,
+} from '@mui/material';
+import Icon from '@mdi/react';
+import { mdiClose, mdiEarth, mdiMagnify, mdiMenu } from '@mdi/js';
 import { useLocation, useNavigate } from 'react-router';
-import { mdiArrowRight, mdiMagnify } from '@mdi/js';
 import CommonContainer from '../common-container/CommonContainer';
-import { useNavigationTabStyles } from './NavigationTab.styles';
-import { useUserStocksDetails } from '../../api-hooks/portfolio/usePortfolioStocksDetails';
-import { SearchField } from '../search-field';
 import { themeColors } from '../../theme/palette';
-import GlobalSearchOverlay from '../global-search-overlay/GlobalSearchOverlay';
-import MarketIndex from '../../app/transripts/components/market-index/MarketIndex';
-import { useNavigationSync } from '../../context/NavigationSyncContext';
+import { useAuthState } from '../../providers/AuthProvider';
+import { useNavigationTabStyles } from './NavigationTab.styles';
 
 const routes = [
-  { path: '/portfolio', label: 'Portfolio' },
-  { path: '/stock-analysis/insights', label: 'Stock Analysis' }, // Navigate directly to first tab
-  { path: '/news', label: 'News & Events' },
-  // { path: '/research-copilot', label: 'Portfolio Copilot' },
-  { path: '/earnings', label: 'Earnings Calendar' },
+  { path: '/', label: 'Home' },
+  { path: '/about', label: 'About' },
+  { path: '/programs', label: 'Programs' },
+  { path: '/impact', label: 'Impact' },
+  { path: '/stories', label: 'Stories' },
+  { path: '/get-involved', label: 'Get Involved' },
+  { path: '/contact', label: 'Contact' },
 ];
 
 const NavigationTab = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const styles = useNavigationTabStyles();
-  const [searchValue, setSearchValue] = useState('');
-  const [isSearchActive, setIsSearchActive] = useState(false);
-  const { activeTicker } = useNavigationSync();
+  const theme = useTheme();
+  const { isAuthenticated } = useAuthState();
+  // Treat anything below `md` (900px) as mobile/tablet with hamburger
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'), {
+    noSsr: true,
+  });
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  // Fetch "Global" stocks to provide a sensible fallback destination 
-  // when no specific contextual stock is active
-  const { data: globalStocksQuery } = useUserStocksDetails('Global');
-  const globalStocks = useMemo(() => {
-    return (globalStocksQuery?.pages as any[])?.flatMap((page) => page.data) || [];
-  }, [globalStocksQuery]);
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
 
-  // Determine a default ticker for "Stock Analysis" tab when outside Portfolio page
-  const defaultStockTicker = useMemo(() => {
-    if (!globalStocks || globalStocks.length === 0) {
-      return null;
+  useEffect(() => {
+    if (!isMobile) {
+      setMenuOpen(false);
     }
-    // Try to find a primary stock (ID: 1) first, otherwise take the first available
-    const stockWithId1 = globalStocks.find((stock) => stock.stock_id === 1);
-    return stockWithId1?.ticker || globalStocks[0]?.ticker || null;
-  }, [globalStocks]);
+  }, [isMobile]);
 
-  const handleStockAnalysisClick = () => {
-    // 1. If we have a synchronized ticker from context (v.g. from Portfolio Page), use it
-    if (activeTicker) {
-      navigate(
-        `/stock-analysis/insights?ticker=${encodeURIComponent(activeTicker)}`
-      );
-      return;
+  const isActive = (path: string) => {
+    if (path === '/') {
+      return location.pathname === '/';
     }
-
-    // 2. Fallback to default stock ticker logic
-    if (defaultStockTicker) {
-      navigate(
-        `/stock-analysis/insights?ticker=${encodeURIComponent(
-          defaultStockTicker
-        )}`
-      );
-    } else {
-      // 3. Absolute fallback to insights without ticker
-      navigate('/stock-analysis/insights');
-    }
+    return (
+      location.pathname === path || location.pathname.startsWith(`${path}/`)
+    );
   };
 
-  const leftComponent = (
-    <Box sx={styles.leftSection}>
-      {routes.map((route) => {
-        // For Stock Analysis, check if we're on any stock-analysis route
-        const isActive =
-          route.path === '/stock-analysis/insights'
-            ? location.pathname.startsWith('/stock-analysis')
-            : location.pathname === route.path;
+  const closeMenu = () => setMenuOpen(false);
 
-        // Special handling for Stock Analysis button
-        const handleClick =
-          route.path === '/stock-analysis/insights'
-            ? handleStockAnalysisClick
-            : () => navigate(route.path);
-
-        return (
-          <Button
-            key={route.path}
-            onClick={handleClick}
-            sx={{
-              ...styles.tabButton,
-              ...(isActive ? styles.activeTabButton : styles.inactiveTabButton),
-            }}
-          >
-            {route.label}
-          </Button>
-        );
-      })}
-    </Box>
-  );
-
-  const isStockAnalysisPage = location.pathname.startsWith('/stock-analysis');
-  const isEarningsPage = location.pathname === '/earnings';
-  const isTranscriptsPage = location.pathname.includes('/transcripts');
-
-  const rightComponent = (
-    <Box sx={styles.rightSection}>
-      {isTranscriptsPage && <MarketIndex />}
-      {/* {isResearchCopilot && (
-        <Suspense
-          fallback={
-            <LoadingFallbackComponents
-              minHeight={theme.spacing(6)}
-              size="small"
-            />
-          }
-        >
-          <UserRevenue />
-        </Suspense>
-      )} */}
-
-      {!isStockAnalysisPage && !isEarningsPage && (
-        <ClickAwayListener onClickAway={() => setIsSearchActive(false)}>
-          <Box sx={styles.searchWrapper}>
-            <SearchField
-              placeholder="Search Stock"
-              value={searchValue}
-              onChange={setSearchValue}
-              onFocus={() => setIsSearchActive(true)}
-              leftIcon={mdiMagnify}
-              rightIcon={mdiArrowRight}
-              leftIconColor={themeColors.white}
-              rightIconColor={themeColors.lightBlue}
-            />
-            {isSearchActive && (
-              <GlobalSearchOverlay
-                onClose={() => setIsSearchActive(false)}
-                searchQuery={searchValue}
-              />
-            )}
-          </Box>
-        </ClickAwayListener>
-      )}
-    </Box>
-  );
+  const handleNavigate = (path: string) => {
+    closeMenu();
+    navigate(path);
+  };
 
   return (
-    <Box sx={styles.root}>
-      <CommonContainer>
+    <Box component="header" sx={styles.root}>
+      <CommonContainer hFull overflowVisible>
         <Box sx={styles.flexContainer}>
-          {leftComponent}
-          {rightComponent}
+          <Typography
+            component="button"
+            onClick={() => handleNavigate('/')}
+            sx={styles.brand}
+          >
+            JH Nayak Foundation
+          </Typography>
+
+          {!isMobile && (
+            <>
+              <Box component="nav" sx={styles.desktopNav} aria-label="Primary">
+                {routes.map((route) => {
+                  const active = isActive(route.path);
+
+                  return (
+                    <Button
+                      key={route.path}
+                      onClick={() => handleNavigate(route.path)}
+                      aria-current={active ? 'page' : undefined}
+                      sx={{
+                        ...styles.tabButton,
+                        ...(active
+                          ? styles.activeTabButton
+                          : styles.inactiveTabButton),
+                      }}
+                    >
+                      {route.label}
+                    </Button>
+                  );
+                })}
+              </Box>
+
+              <Box sx={styles.desktopActions}>
+                <IconButton
+                  aria-label="Language"
+                  sx={styles.iconButton}
+                  size="small"
+                >
+                  <Icon
+                    path={mdiEarth}
+                    size={0.9}
+                    color={themeColors.neutralMid}
+                  />
+                </IconButton>
+                <IconButton
+                  aria-label="Search"
+                  sx={styles.iconButton}
+                  size="small"
+                >
+                  <Icon
+                    path={mdiMagnify}
+                    size={0.9}
+                    color={themeColors.neutralMid}
+                  />
+                </IconButton>
+                {!isAuthenticated && (
+                  <Button
+                    sx={styles.teamLoginButton}
+                    onClick={() => handleNavigate('/login')}
+                  >
+                    Team Login
+                  </Button>
+                )}
+                <Button
+                  sx={styles.donateButton}
+                  onClick={() => handleNavigate('/get-involved/donate')}
+                >
+                  Donate Now
+                </Button>
+              </Box>
+            </>
+          )}
+
+          {isMobile && (
+            <IconButton
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-navigation"
+              sx={styles.menuButton}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <Icon
+                path={menuOpen ? mdiClose : mdiMenu}
+                size={1.2}
+                color={themeColors.neutral}
+              />
+            </IconButton>
+          )}
         </Box>
       </CommonContainer>
+
+      {isMobile && (
+        <Collapse in={menuOpen} timeout={220} unmountOnExit>
+          <Box
+            id="mobile-navigation"
+            component="nav"
+            sx={styles.mobilePanel}
+            aria-label="Mobile primary"
+          >
+            <CommonContainer>
+              <Box sx={styles.mobileNav}>
+                {routes.map((route) => {
+                  const active = isActive(route.path);
+
+                  return (
+                    <Button
+                      key={route.path}
+                      fullWidth
+                      onClick={() => handleNavigate(route.path)}
+                      aria-current={active ? 'page' : undefined}
+                      sx={{
+                        ...styles.mobileLink,
+                        ...(active ? styles.mobileLinkActive : {}),
+                      }}
+                    >
+                      {route.label}
+                    </Button>
+                  );
+                })}
+                {!isAuthenticated && (
+                  <Button
+                    fullWidth
+                    sx={styles.mobileTeamLogin}
+                    onClick={() => handleNavigate('/login')}
+                  >
+                    Team Login
+                  </Button>
+                )}
+                <Button
+                  fullWidth
+                  sx={styles.mobileDonate}
+                  onClick={() => handleNavigate('/get-involved/donate')}
+                >
+                  Donate Now
+                </Button>
+              </Box>
+            </CommonContainer>
+          </Box>
+        </Collapse>
+      )}
     </Box>
   );
 };

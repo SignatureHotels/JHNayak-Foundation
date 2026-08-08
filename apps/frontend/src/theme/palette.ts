@@ -1,26 +1,79 @@
+/**
+ * JH Nayak Foundation Digital Portal — brand palette
+ * Primary #1B4332 · Secondary #FB8500 · Tertiary #FFB703 · Neutral #333333
+ */
 export const themeColors = {
-  black: '#0A0E14',
+  // Brand bases
+  primary: '#1B4332',
+  secondary: '#FB8500',
+  tertiary: '#FFB703',
+  neutral: '#333333',
+
+  // Primary scale (forest green → mint)
+  primaryDark: '#1B4332',
+  primaryMain: '#1B4332',
+  primaryMid: '#2F6B52',
+  primaryLight: '#74A88E',
+  primaryLighter: '#B7D4C6',
+  primaryPale: '#E8F2EC',
+
+  // Secondary scale (orange → cream)
+  secondaryDark: '#FB8500',
+  secondaryMain: '#FB8500',
+  secondaryMid: '#FC9F33',
+  secondaryLight: '#FDB866',
+  secondaryLighter: '#FED199',
+  secondaryPale: '#FFF0DB',
+
+  // Tertiary scale (gold → pale yellow)
+  tertiaryDark: '#FFB703',
+  tertiaryMain: '#FFB703',
+  tertiaryMid: '#FFC533',
+  tertiaryLight: '#FFD466',
+  tertiaryLighter: '#FFE299',
+  tertiaryPale: '#FFF6DB',
+
+  // Neutral scale (charcoal → light gray)
+  neutralDark: '#333333',
+  neutralMain: '#333333',
+  neutralMid: '#5C5C5C',
+  neutralLight: '#8A8A8A',
+  neutralLighter: '#C4C4C4',
+  neutralPale: '#F0F0F0',
+
+  // Core surfaces / text
+  pageBackground: '#FFFEFA', // half-white (255, 254, 250)
+  black: '#333333',
   white: '#FFFFFF',
-  grey1: '#151515',
-  grey2: '#1F1F1F',
-  grey3: '#434343',
-  green: '#0FEDBE',
-  red: '#F63C6B',
-  warning: '#FFB900',
-  warningLight: '#443011',
-  textSecondary: '#A4A7AE',
-  lightBlue: '#4FC3F7',
-  primaryText: '#F3F4F6',
-  secondaryText: '#99A1AF',
-  gainFill: '#00BC7D',
-  gainColor: '#00BC7D',
-  neutralFill: '#2B7FFF',
-  lossFill: '#B94649',
-  flagFill: '#FE9A00',
-  secondaryButtonBackground: '#192939',
-  secondaryButtonBorder: '#465161',
-  primaryButtonBackground: '#2DCAFF',
-  primaryButtonText: '#00D3F2',
-  disabledButtonBackground: '#1E2929',
-  disabledButtonText: '#465161',
+  grey1: '#F0F0F0',
+  grey2: '#C4C4C4',
+  grey3: '#8A8A8A',
+  green: '#1B4332',
+  red: '#C62828',
+  warning: '#FFB703',
+  warningLight: '#FFF6DB',
+  textSecondary: '#5C5C5C',
+  lightBlue: '#FB8500',
+  primaryText: '#333333',
+  secondaryText: '#5C5C5C',
+
+  // Semantic fills (mapped to brand)
+  gainFill: '#1B4332',
+  gainColor: '#1B4332',
+  neutralFill: '#333333',
+  lossFill: '#C62828',
+  flagFill: '#FB8500',
+
+  // Buttons
+  primaryButtonBackground: '#1B4332',
+  primaryButtonText: '#FFFFFF',
+  secondaryButtonBackground: '#FFFFFF',
+  secondaryButtonBorder: '#C4C4C4',
+  secondaryButtonText: '#8A8A8A',
+  invertedButtonBackground: '#333333',
+  invertedButtonText: '#FFFFFF',
+  outlinedButtonBorder: '#333333',
+  outlinedButtonText: '#333333',
+  disabledButtonBackground: '#F0F0F0',
+  disabledButtonText: '#C4C4C4',
 };

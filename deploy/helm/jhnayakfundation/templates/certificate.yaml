@@ -1,0 +1,17 @@
+{{- if .Values.certManager.certificate.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "jhnayakfundation.certificateName" . }}
+  labels:
+    {{- include "jhnayakfundation.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "jhnayakfundation.tlsSecretName" . }}
+  issuerRef:
+    name: {{ include "jhnayakfundation.issuerName" . }}
+    kind: Issuer
+  dnsNames:
+    {{- range $dnsName := required "certManager.certificate.dnsNames must contain at least one host when certManager.certificate.enabled=true" .Values.certManager.certificate.dnsNames }}
+    - {{ $dnsName | quote }}
+    {{- end }}
+{{- end }}

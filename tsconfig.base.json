@@ -1,9 +1,9 @@
 {
   "compilerOptions": {
     "paths": {
-      "@ef-workspace/backend/*": ["./apps/backend/src/*"],
-      "@ef-workspace/frontend/*": ["./apps/frontend/src/*"],
-      "@ef-workspace/shared-utility": ["./packages/shared-utility/src/index.ts"]
+      "@jhnayak-workspace/backend/*": ["./apps/backend/src/*"],
+      "@jhnayak-workspace/frontend/*": ["./apps/frontend/src/*"],
+      "@jhnayak-workspace/shared-utility": ["./packages/shared-utility/src/index.ts"]
     },
     "composite": true,
     "declarationMap": true,

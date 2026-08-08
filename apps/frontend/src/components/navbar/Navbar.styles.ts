@@ -92,9 +92,5 @@ export const useNavbarStyles = () => {
         backgroundColor: 'rgba(255, 255, 255, 0.08)',
       },
     },
-    menuDivider: {
-      borderColor: themeColors.grey3,
-      margin: '0 !important',
-    },
   };
 };

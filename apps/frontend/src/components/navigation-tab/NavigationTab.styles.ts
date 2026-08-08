@@ -1,6 +1,6 @@
-import { useTheme, alpha } from '@mui/material';
+import { useTheme } from '@mui/material';
 import { themeColors } from '../../theme/palette';
-import { useCommonStyles } from '../../assets/styles/commonStyles';
+import { fontFamilies, useCommonStyles } from '../../assets/styles/commonStyles';
 
 export const useNavigationTabStyles = () => {
   const theme = useTheme();
@@ -8,67 +8,203 @@ export const useNavigationTabStyles = () => {
 
   return {
     root: {
-      backgroundColor: themeColors.black,
+      backgroundColor: themeColors.pageBackground,
       width: '100%',
+      maxWidth: '100%',
+      borderBottom: `1px solid ${themeColors.neutralPale}`,
       position: 'relative' as const,
       zIndex: 1200,
-    },
-    leftSection: {
-      ...commonStyles.flexRowGap(2),
-      ...commonStyles.paddingY(1.5),
+      boxSizing: 'border-box' as const,
     },
     flexContainer: {
-      ...commonStyles.flexRowGap(0),
+      ...commonStyles.flexRowGap(1),
       ...commonStyles.flexJustifyBetween,
       ...commonStyles.flexAlignCenter,
       width: '100%',
+      minHeight: theme.spacing(9),
+    },
+    brand: {
+      all: 'unset',
+      cursor: 'pointer',
+      fontFamily: fontFamilies.headline,
+      fontWeight: 600,
+      fontSize: { xs: '1rem', sm: '1.125rem', md: '1.25rem' },
+      lineHeight: 1.2,
+      color: themeColors.neutral,
+      whiteSpace: 'nowrap' as const,
+      flexShrink: 1,
+      minWidth: 0,
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      textAlign: 'left' as const,
+      '&:hover': {
+        color: themeColors.primary,
+      },
+    },
+    desktopNav: {
+      ...commonStyles.flexRowGap(0.25),
+      ...commonStyles.flexAlignCenter,
+      ...commonStyles.flexJustifyCenter,
+      flex: 1,
+      px: 1,
+    },
+    desktopActions: {
+      ...commonStyles.flexRowGap(0.5),
+      ...commonStyles.flexAlignCenter,
+      flexShrink: 0,
     },
     tabButton: {
-      padding: `${theme.spacing(1.5)} ${theme.spacing(3)}`,
-      minHeight: theme.spacing(5), // 40px
-      ...commonStyles.borderRadius(0.75),
-      border: '1px solid transparent',
+      padding: `${theme.spacing(1)} ${theme.spacing(1.25)}`,
+      minHeight: 'auto',
+      minWidth: 'auto',
+      borderRadius: 0,
+      border: 'none',
       backgroundColor: 'transparent',
       cursor: 'pointer',
       position: 'relative' as const,
-      minWidth: 'auto',
-      textTransform: 'none' as const,
-      // fontSize, fontWeight, and fontFamily handled by Button component (Typography variant="body1")
+      textTransform: 'uppercase' as const,
+      fontFamily: fontFamilies.label,
+      fontWeight: 500,
+      fontSize: { md: '0.75rem', lg: '0.8125rem' },
+      letterSpacing: '0.08em',
       '&:hover': {
-        backgroundColor: alpha(themeColors.white, 0.05),
+        backgroundColor: 'transparent',
+        color: themeColors.neutral,
       },
     },
     activeTabButton: {
-      border: `1px solid ${themeColors.lightBlue}`,
-      color: themeColors.lightBlue,
+      color: themeColors.neutral,
       '&::after': {
         content: '""',
         position: 'absolute',
-        bottom: theme.spacing(-2),
-        left: -1,
-        right: -1,
-        height: theme.spacing(0.25), // 2px
-        backgroundColor: themeColors.lightBlue,
-        borderRadius: '0 0 2px 2px',
+        bottom: theme.spacing(0.25),
+        left: '50%',
+        transform: 'translateX(-50%)',
+        width: '70%',
+        height: 2,
+        backgroundColor: themeColors.neutral,
       },
     },
     inactiveTabButton: {
-      color: themeColors.textSecondary,
+      color: themeColors.neutralMid,
     },
-    rightSection: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: theme.spacing(2),
-      marginLeft: 'auto',
+    iconButton: {
+      color: themeColors.neutralMid,
+      '&:hover': {
+        backgroundColor: themeColors.neutralPale,
+      },
     },
-    searchWrapper: {
+    menuButton: {
+      color: themeColors.neutral,
+      flexShrink: 0,
+      '&:hover': {
+        backgroundColor: themeColors.neutralPale,
+      },
+    },
+    teamLoginButton: {
+      ml: 0.5,
+      backgroundColor: 'transparent',
+      color: themeColors.primary,
+      border: `1px solid ${themeColors.primary}`,
+      borderRadius: 8,
+      px: { md: 1.5, lg: 2 },
+      py: 1,
+      fontFamily: fontFamilies.label,
+      fontWeight: 600,
+      fontSize: { md: '0.75rem', lg: '0.8125rem' },
+      letterSpacing: '0.06em',
+      textTransform: 'uppercase' as const,
+      whiteSpace: 'nowrap' as const,
+      '&:hover': {
+        backgroundColor: themeColors.primaryPale,
+        borderColor: themeColors.primaryMid,
+      },
+    },
+    donateButton: {
+      ml: 1,
+      backgroundColor: themeColors.secondary,
+      color: themeColors.white,
+      border: `1px solid ${themeColors.secondary}`,
+      borderRadius: 8,
+      px: { md: 2, lg: 2.5 },
+      py: 1,
+      fontFamily: fontFamilies.label,
+      fontWeight: 600,
+      fontSize: { md: '0.75rem', lg: '0.8125rem' },
+      letterSpacing: '0.06em',
+      textTransform: 'uppercase' as const,
+      whiteSpace: 'nowrap' as const,
+      '&:hover': {
+        backgroundColor: themeColors.secondaryMid,
+        borderColor: themeColors.secondaryMid,
+      },
+    },
+    mobilePanel: {
+      width: '100%',
+      backgroundColor: themeColors.pageBackground,
+      borderTop: `1px solid ${themeColors.neutralPale}`,
+      boxShadow: '0 12px 24px rgba(27, 67, 50, 0.08)',
+    },
+    mobileNav: {
       display: 'flex',
-      alignItems: 'center',
-      minWidth: theme.spacing(35), // 280px
-      maxWidth: theme.spacing(43.75), // 350px
-      [theme.breakpoints.down('md')]: {
-        minWidth: '100%',
-        maxWidth: '100%',
+      flexDirection: 'column' as const,
+      gap: 0.5,
+      py: 2,
+    },
+    mobileLink: {
+      justifyContent: 'flex-start',
+      textAlign: 'left' as const,
+      px: 1.5,
+      py: 1.5,
+      borderRadius: 2,
+      textTransform: 'uppercase' as const,
+      fontFamily: fontFamilies.label,
+      fontWeight: 500,
+      fontSize: '0.875rem',
+      letterSpacing: '0.08em',
+      color: themeColors.neutralMid,
+      '&:hover': {
+        backgroundColor: themeColors.primaryPale,
+        color: themeColors.primary,
+      },
+    },
+    mobileLinkActive: {
+      color: themeColors.primary,
+      backgroundColor: themeColors.primaryPale,
+      fontWeight: 600,
+    },
+    mobileTeamLogin: {
+      mt: 1,
+      backgroundColor: 'transparent',
+      color: themeColors.primary,
+      border: `1px solid ${themeColors.primary}`,
+      borderRadius: 8,
+      py: 1.5,
+      fontFamily: fontFamilies.label,
+      fontWeight: 600,
+      fontSize: '0.875rem',
+      letterSpacing: '0.06em',
+      textTransform: 'uppercase' as const,
+      '&:hover': {
+        backgroundColor: themeColors.primaryPale,
+        borderColor: themeColors.primaryMid,
+      },
+    },
+    mobileDonate: {
+      mt: 1,
+      backgroundColor: themeColors.secondary,
+      color: themeColors.white,
+      border: `1px solid ${themeColors.secondary}`,
+      borderRadius: 8,
+      py: 1.5,
+      fontFamily: fontFamilies.label,
+      fontWeight: 600,
+      fontSize: '0.875rem',
+      letterSpacing: '0.06em',
+      textTransform: 'uppercase' as const,
+      '&:hover': {
+        backgroundColor: themeColors.secondaryMid,
+        borderColor: themeColors.secondaryMid,
       },
     },
   };

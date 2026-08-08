@@ -11,7 +11,7 @@ RUN yarn --version
 RUN yarn config set 'npmRegistries["https://registry.npmjs.org/"].npmAuthToken' "$NPM_AUTH_TOKEN"
 
 
-RUN yarn workspaces focus @ef-workspace/frontend --production 
+RUN yarn workspaces focus @jhnayak-workspace/frontend --production 
 RUN yarn add -D typescript@5.7.3
 
 ENV NODE_OPTIONS=--experimental-specifier-resolution=node

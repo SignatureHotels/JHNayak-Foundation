@@ -1,2 +1,0 @@
-export { default as ReportHeader } from './ReportHeader';
-

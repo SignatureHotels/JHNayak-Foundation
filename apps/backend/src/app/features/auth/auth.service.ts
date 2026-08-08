@@ -28,7 +28,7 @@ import {
   RefreshResponse,
   LoginResponse,
   SignupResponse,
-} from '@ef-workspace/shared-utility';
+} from '@jhnayak-workspace/shared-utility';
 import {
   LoginDto,
   ResetPasswordDto,
@@ -84,19 +84,19 @@ function buildPasswordResetConfirmationText(params: {
 }): string {
   const { greetingName, portalUrl } = params;
   const linkBlock = portalUrl
-    ? `\nYou can sign in to the Equities First ARGUS AI Portal using this link:\n${portalUrl}\n`
+    ? `\nYou can sign in to the JHNayak Foundation Portal using this link:\n${portalUrl}\n`
     : '\nYou can sign in using the application URL provided by your administrator.\n';
 
   return `Hello ${greetingName},
 
-This confirms that the password for your Equities First ARGUS AI Portal account was successfully changed.
+This confirms that the password for your JHNayak Foundation Portal account was successfully changed.
 
 If you made this change, no further action is required.
 ${linkBlock}
 If you did not authorize this password change, contact your organization administrator immediately so your account can be secured.
 
 Best regards,
-Equities First Team`;
+JHNayak Team`;
 }
 
 function buildPasswordResetConfirmationHtml(params: {
@@ -106,18 +106,18 @@ function buildPasswordResetConfirmationHtml(params: {
   const { greetingName, portalUrl } = params;
   const safeName = escapeHtml(greetingName);
   const linkBlock = portalUrl
-    ? `<p>You can sign in to the Equities First ARGUS AI Portal using the link below:</p>
-<p><a href="${escapeHtml(portalUrl)}">Equities First ARGUS AI Portal</a><br />
+    ? `<p>You can sign in to the JHNayak Foundation Portal using the link below:</p>
+<p><a href="${escapeHtml(portalUrl)}">JHNayak Foundation Portal</a><br />
 <span style="color:#333;font-size:13px;">${escapeHtml(portalUrl)}</span></p>`
     : '<p>Sign in using the application URL provided by your organization.</p>';
 
   return `<p>Hello ${safeName},</p>
-<p>This confirms that the password for your <strong>Equities First ARGUS AI Portal</strong> account was <strong>successfully changed</strong>.</p>
+<p>This confirms that the password for your <strong>JHNayak Foundation Portal</strong> account was <strong>successfully changed</strong>.</p>
 <p>If you made this change, no further action is required.</p>
 ${linkBlock}
 <p>If you did <strong>not</strong> authorize this password change, please contact your organization administrator immediately so your account can be secured.</p>
 <p>Best regards,<br />
-Equities First Team</p>`;
+JHNayak Team</p>`;
 }
 
 @Injectable()
@@ -142,7 +142,7 @@ export class AuthService extends BaseService {
 
     const existing = await this.queryEngine.executeSql`
       SELECT user_id, email_verified
-      FROM ingest_db.users
+      FROM public.users
       WHERE LOWER(email) = ${email}
     `;
 
@@ -165,7 +165,7 @@ export class AuthService extends BaseService {
 
       try {
         const insert = await this.queryEngine.executeSql`
-          INSERT INTO ingest_db.users (
+          INSERT INTO public.users (
             first_name,
             last_name,
             email,
@@ -197,7 +197,7 @@ export class AuthService extends BaseService {
     } catch (err) {
       if (createdPendingUserId != null) {
         await this.queryEngine.executeSql`
-          DELETE FROM ingest_db.users WHERE user_id = ${createdPendingUserId}
+          DELETE FROM public.users WHERE user_id = ${createdPendingUserId}
         `;
       }
       throw err;
@@ -214,7 +214,7 @@ export class AuthService extends BaseService {
       await this.authOtpRedisService.deleteSignupOtp(email);
       if (createdPendingUserId != null) {
         await this.queryEngine.executeSql`
-          DELETE FROM ingest_db.users WHERE user_id = ${createdPendingUserId}
+          DELETE FROM public.users WHERE user_id = ${createdPendingUserId}
         `;
       }
       throw new BadRequestException(
@@ -234,7 +234,7 @@ export class AuthService extends BaseService {
 
     const pending = await this.queryEngine.executeSql`
       SELECT user_id
-      FROM ingest_db.users
+      FROM public.users
       WHERE LOWER(email) = ${email} AND email_verified = false
     `;
 
@@ -254,7 +254,7 @@ export class AuthService extends BaseService {
     const hashedPassword = await hashPasswordForStorage(password, this.logger);
 
     await this.queryEngine.executeSql`
-      UPDATE ingest_db.users
+      UPDATE public.users
       SET password = ${hashedPassword}, email_verified = true
       WHERE user_id = ${userId} AND email_verified = false
     `;
@@ -282,7 +282,7 @@ export class AuthService extends BaseService {
     });
 
     const result = await this.queryEngine.executeSql`
-      SELECT * FROM ingest_db.users
+      SELECT * FROM public.users
       WHERE LOWER(email) = ${email} AND email_verified = true
     `;
 
@@ -368,7 +368,7 @@ export class AuthService extends BaseService {
   async getProfile(userId: number) {
     const result = await this.queryEngine.executeSql`
       SELECT user_id, first_name, last_name, email, role, created_at 
-      FROM ingest_db.users 
+      FROM public.users 
       WHERE user_id = ${userId}
     `;
 
@@ -393,7 +393,7 @@ export class AuthService extends BaseService {
 
     // Fetch user password
     const result = await this.queryEngine.executeSql`
-        SELECT password, email, first_name FROM ingest_db.users WHERE user_id = ${userId}
+        SELECT password, email, first_name FROM public.users WHERE user_id = ${userId}
       `;
 
     if (result.rows.length === 0) {
@@ -425,14 +425,14 @@ export class AuthService extends BaseService {
     );
 
     await this.queryEngine.executeSql`
-        UPDATE ingest_db.users 
+        UPDATE public.users 
         SET password = ${hashedPassword} 
         WHERE user_id = ${userId}
       `;
 
     const greetingName = (user.first_name || 'User').trim() || 'User';
     const portalUrl = resolvePortalUrl(this.configService);
-    const subject = 'Your Equities First ARGUS password was changed';
+    const subject = 'Your JHNayak Foundation password was changed';
     this.mailService.queueUserEmail(
       user.email,
       subject,
@@ -455,7 +455,7 @@ export class AuthService extends BaseService {
 
     const result = await this.queryEngine.executeSql`
       SELECT email, first_name
-      FROM ingest_db.users
+      FROM public.users
       WHERE LOWER(email) = ${normalized} AND email_verified = true
     `;
 
@@ -472,10 +472,10 @@ export class AuthService extends BaseService {
 
     await this.authOtpRedisService.setPasswordResetOtp(normalized, otp);
 
-    const subject = 'Equities First ARGUS — password reset verification code';
+    const subject = 'JHNayak Foundation password reset verification code';
     const text = `${salutation}
 
-You requested a verification code to reset your password for the Equities First ARGUS AI Portal.
+You requested a verification code to reset your password for the JHNayak Foundation Portal.
 
 Your one-time code is: ${otp}
 
@@ -484,19 +484,19 @@ Enter this code on the reset password screen together with your new password. Th
 If you did not request a password reset, you can ignore this email.
 
 Best regards,
-Equities First Team`;
+JHNayak Team`;
 
     const salutationHtml = first
       ? `<p>Hello ${escapeHtml(first)},</p>`
       : '<p>Hello,</p>';
     const safeOtp = escapeHtml(otp);
     const html = `${salutationHtml}
-<p>You requested a verification code to reset your password for the <strong>Equities First ARGUS AI Portal</strong>.</p>
+<p>You requested a verification code to reset your password for the <strong>JHNayak Foundation Portal</strong>.</p>
 <p style="font-size:20px;letter-spacing:0.15em;margin:20px 0;font-family:ui-monospace,monospace;"><strong>${safeOtp}</strong></p>
 <p>Enter this code on the reset password screen together with your new password. This code will expire shortly.</p>
 <p>If you did not request a password reset, you can ignore this email.</p>
 <p>Best regards,<br />
-Equities First Team</p>`;
+JHNayak Team</p>`;
 
     this.mailService.queueUserEmail(rowEmail, subject, text, html);
 
@@ -526,7 +526,7 @@ Equities First Team</p>`;
 
     const existing = await this.queryEngine.executeSql`
       SELECT user_id, email, first_name, password
-      FROM ingest_db.users
+      FROM public.users
       WHERE LOWER(email) = ${normalizedEmail} AND email_verified = true
     `;
 
@@ -556,14 +556,14 @@ Equities First Team</p>`;
     );
 
     await this.queryEngine.executeSql`
-      UPDATE ingest_db.users
+      UPDATE public.users
       SET password = ${hashedPassword}
       WHERE user_id = ${row.user_id}
     `;
 
     const greetingName = (row.first_name || 'User').trim() || 'User';
     const portalUrl = resolvePortalUrl(this.configService);
-    const subject = 'Your Equities First ARGUS password was changed';
+    const subject = 'Your JHNayak Foundation password was changed';
     this.mailService.queueUserEmail(
       row.email,
       subject,
@@ -604,7 +604,7 @@ Equities First Team</p>`;
   ): Promise<AuthenticatedUser> {
     const result = await this.queryEngine.executeSql`
       SELECT user_id, email, first_name, last_name, role
-      FROM ingest_db.users
+      FROM public.users
       WHERE user_id = ${userId}
     `;
 

@@ -1,0 +1,18 @@
+{{- if .Values.certManager.issuer.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ include "jhnayakfundation.issuerName" . }}
+  labels:
+    {{- include "jhnayakfundation.labels" . | nindent 4 }}
+spec:
+  acme:
+    email: {{ required "certManager.issuer.email is required when certManager.issuer.enabled=true" .Values.certManager.issuer.email | quote }}
+    server: {{ .Values.certManager.issuer.server | quote }}
+    privateKeySecretRef:
+      name: {{ include "jhnayakfundation.issuerPrivateKeySecretName" . }}
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: {{ .Values.certManager.issuer.solver.ingressClassName | quote }}
+{{- end }}

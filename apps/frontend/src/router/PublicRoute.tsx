@@ -14,7 +14,7 @@ const PublicRoute = () => {
   const from = (location.state as LocationState | null)?.from;
   const redirectTo =
     (from?.pathname ? `${from.pathname}${from.search || ''}` : null) ??
-    '/portfolio';
+    '/dashboard/pages/home';
 
   if (isBootstrapping) {
     return <LoadingFallbackPage />;

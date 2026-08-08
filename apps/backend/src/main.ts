@@ -1,11 +1,15 @@
-
 import { Logger } from '@nestjs/common';
 import helmet from 'helmet';
 import compression from 'compression';
 import { NestFactory } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app/app.module';
 import { createAppValidationPipe } from './app/common/pipes/app-validation.pipe';
+import {
+  ensureUploadsDir,
+  getUploadsPublicPrefix,
+} from './app/features/content/upload/upload.paths';
 
 function parseCorsAllowedOrigins(): string[] {
   const raw = process.env.CORS_ALLOWED_ORIGINS?.trim();
@@ -25,22 +29,28 @@ const PERMISSIONS_POLICY =
   'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=(), interest-cohort=(), browsing-topics=()';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const corsAllowedOrigins = parseCorsAllowedOrigins();
   const isProduction = process.env.NODE_ENV === 'production';
   const hstsEnabled = isProduction || process.env.ENABLE_HSTS === 'true';
 
-  // gzip large JSON responses (e.g. the filtered-sentiment message payload for
-  // high-volume tickers like NVDA) to cut transfer time substantially.
+  const uploadsDir = ensureUploadsDir();
+  app.useStaticAssets(uploadsDir, {
+    prefix: getUploadsPublicPrefix(),
+    setHeaders: (res) => {
+      // Allow frontend (different origin) to display uploaded images.
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    },
+  });
+
   app.use(compression());
 
-  // F7 / input validation: reject malformed bodies with 400 before controllers run.
   app.useGlobalPipes(createAppValidationPipe());
 
   app.enableCors({
     origin: (
-      requestOrigin: string,
-      callback: (arg0: null, arg1: boolean) => void
+      requestOrigin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void
     ) => {
       if (!requestOrigin) {
         callback(null, true);
@@ -71,15 +81,16 @@ async function bootstrap() {
         },
       },
       crossOriginOpenerPolicy: { policy: 'same-origin' },
-      crossOriginEmbedderPolicy: { policy: 'require-corp' },
-      crossOriginResourcePolicy: { policy: 'same-origin' },
+      crossOriginEmbedderPolicy: false,
+      // cross-origin so the Vite frontend can load /uploads images from the API host
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       strictTransportSecurity: hstsEnabled
         ? {
-          maxAge: 31536000,
-          includeSubDomains: true,
-          preload: true,
-        }
+            maxAge: 31536000,
+            includeSubDomains: true,
+            preload: true,
+          }
         : false,
       xFrameOptions: { action: 'deny' },
       xContentTypeOptions: true,
@@ -99,10 +110,12 @@ async function bootstrap() {
     expressApp.set('trust proxy', 1);
   }
 
-  // app.setGlobalPrefix('api');
   const port = process.env.PORT || 8080;
   await app.listen(port);
   Logger.log(`🚀 Application is running on: http://localhost:${port}`);
+  Logger.log(
+    `🖼  Uploads served from ${uploadsDir} at ${getUploadsPublicPrefix()}`
+  );
 }
 
 bootstrap();

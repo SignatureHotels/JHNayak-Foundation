@@ -44,10 +44,10 @@ jobs:
           version: v3.15.4
 
       - name: Lint Helm chart
-        run: helm lint deploy/helm/equities-first-argus
+        run: helm lint deploy/helm/jhnayakfundation
 
       - name: Render Helm chart
-        run: helm template equities-first-argus deploy/helm/equities-first-argus --set ingress.host=argus.example.com >/dev/null
+        run: helm template jhnayakfundation deploy/helm/jhnayakfundation --set ingress.host=argus.example.com >/dev/null
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

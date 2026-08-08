@@ -5,7 +5,7 @@ import {
   isAxiosError,
 } from 'axios';
 import axios from 'axios';
-import type { RefreshResponse } from '@ef-workspace/shared-utility';
+import type { RefreshResponse } from '@jhnayak-workspace/shared-utility';
 
 import { emitAuthLogout } from './auth-events';
 import {
@@ -29,8 +29,6 @@ const AUTH_REFRESH_EXEMPT_PATHS = [
 export type AuthAwareRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
   _skipAuthRefresh?: boolean;
-  _portfolioDebugStartMs?: number;
-  _portfolioDebugTimerId?: number;
 };
 
 type RefreshAccessTokenOptions = {
@@ -45,38 +43,10 @@ const apiClient = axios.create({
   withCredentials: true,
 });
 
-function isPortfolioApiDebugEnabled() {
-  return (
-    import.meta.env.VITE_PORTFOLIO_API_DEBUG === 'true' ||
-    window.localStorage.getItem('portfolioApiDebug') === 'true'
-  );
-}
-
-function isPortfolioDebugRequest(config?: InternalAxiosRequestConfig) {
-  return isPortfolioApiDebugEnabled() && !!config?.url?.includes('/portfolio/');
-}
-
-function getRequestDebugLabel(config: InternalAxiosRequestConfig) {
-  const method = (config.method || 'GET').toUpperCase();
-  const url = `${config.baseURL || ''}${config.url || ''}`;
-  const params = config.params ? ` params=${JSON.stringify(config.params)}` : '';
-  return `${method} ${url}${params}`;
-}
-
 apiClient.interceptors.request.use((config) => {
   const token = getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
-  }
-
-  if (isPortfolioDebugRequest(config)) {
-    const debugConfig = config as AuthAwareRequestConfig;
-    debugConfig._portfolioDebugStartMs = Date.now();
-    const label = getRequestDebugLabel(config);
-    console.info(`[portfolio-api-debug] start ${label}`);
-    debugConfig._portfolioDebugTimerId = window.setTimeout(() => {
-      console.warn(`[portfolio-api-debug] still-pending-after-10s ${label}`);
-    }, 10_000);
   }
 
   return config;
@@ -177,43 +147,11 @@ export async function refreshAccessToken(
 
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => {
-    const config = response.config as AuthAwareRequestConfig;
-    if (isPortfolioDebugRequest(config)) {
-      if (config._portfolioDebugTimerId != null) {
-        window.clearTimeout(config._portfolioDebugTimerId);
-      }
-      const durationMs =
-        config._portfolioDebugStartMs != null
-          ? Date.now() - config._portfolioDebugStartMs
-          : undefined;
-      console.info(
-        `[portfolio-api-debug] success status=${response.status} durationMs=${
-          durationMs ?? 'n/a'
-        } ${getRequestDebugLabel(config)}`
-      );
-    }
     return response;
   },
   async (error) => {
     const status = error?.response?.status;
     const original = error?.config as AuthAwareRequestConfig | undefined;
-
-    if (isPortfolioDebugRequest(original)) {
-      if (original?._portfolioDebugTimerId != null) {
-        window.clearTimeout(original._portfolioDebugTimerId);
-      }
-      const durationMs =
-        original?._portfolioDebugStartMs != null
-          ? Date.now() - original._portfolioDebugStartMs
-          : undefined;
-      console.error(
-        `[portfolio-api-debug] error status=${status ?? 'n/a'} code=${
-          error?.code ?? 'n/a'
-        } durationMs=${durationMs ?? 'n/a'} ${
-          original ? getRequestDebugLabel(original) : 'unknown-request'
-        } message=${error?.message ?? 'unknown'}`
-      );
-    }
 
     if (
       !original ||

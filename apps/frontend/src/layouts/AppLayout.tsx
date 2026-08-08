@@ -1,73 +1,63 @@
 import { Box } from '@mui/material';
-import { useLocation } from 'react-router';
-import Navbar from '../components/navbar/Navbar';
 import NavigationTab from '../components/navigation-tab/NavigationTab';
-import SideBar from '../components/sidebar/SideBar';
-import { SidebarProvider, useSidebar } from '../components/sidebar/SidebarContext';
 import Footer from '../components/footer/Footer';
-import { Outlet } from 'react-router';
-import { NavigationSyncProvider } from '../context/NavigationSyncContext';
+import { Outlet, useLocation } from 'react-router';
+import { themeColors } from '../theme/palette';
+import { useEffect } from 'react';
+
+const HEADER_HEIGHT = 72;
 
 const useAppLayoutStyles = () => {
   return {
-    navbar: {
-      position: 'fixed',
+    root: {
+      display: 'flex',
+      flexDirection: 'column' as const,
+      minHeight: '100vh',
+      width: '100%',
+      maxWidth: '100%',
+      overflowX: 'clip' as const,
+      backgroundColor: themeColors.pageBackground,
+    },
+    navigationTab: {
+      position: 'fixed' as const,
       top: 0,
       left: 0,
       right: 0,
-      zIndex: 1000,
+      zIndex: 1200,
       width: '100%',
+      maxWidth: '100%',
+      overflow: 'visible',
     },
-    navigationTab: {
-      position: 'fixed',
-      top: '64px',
-      left: 0,
-      right: 0,
-      zIndex: 999,
+    content: {
+      marginTop: `${HEADER_HEIGHT}px`,
       width: '100%',
-    },
-    content: (sidebarWidth: number) => ({
-      marginTop: '144px',
-      marginLeft: `${sidebarWidth}px`,
-      width: sidebarWidth > 0 ? `calc(100% - ${sidebarWidth}px)` : '100%',
-      minWidth: sidebarWidth > 0 ? `calc(100% - ${sidebarWidth}px)` : '100%',
-      maxWidth: sidebarWidth > 0 ? `calc(100% - ${sidebarWidth}px)` : '100%',
-      transition: 'margin-left 0.3s ease, width 0.3s ease',
+      maxWidth: '100%',
       boxSizing: 'border-box' as const,
-      overflowX: 'hidden' as const,
-    }),
+      overflowX: 'clip' as const,
+      flex: 1,
+      minWidth: 0,
+      backgroundColor: themeColors.pageBackground,
+    },
   };
 };
 
-const AppLayoutContent = () => {
+export const AppLayout = () => {
   const styles = useAppLayoutStyles();
-  const location = useLocation();
-  const isStockAnalysis = location.pathname.startsWith('/stock-analysis');
-  const { sidebarWidth } = useSidebar();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname]);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      <Box sx={styles.navbar}>
-        <Navbar />
-      </Box>
+    <Box sx={styles.root}>
       <Box sx={styles.navigationTab}>
         <NavigationTab />
       </Box>
-      {isStockAnalysis && <SideBar />}
-      <Box sx={{ ...styles.content(isStockAnalysis ? sidebarWidth : 0), flex: 1 }}>
+      <Box component="main" sx={styles.content}>
         <Outlet />
       </Box>
       <Footer />
     </Box>
-  );
-};
-
-export const AppLayout = () => {
-  return (
-    <SidebarProvider>
-      <NavigationSyncProvider>
-        <AppLayoutContent />
-      </NavigationSyncProvider>
-    </SidebarProvider>
   );
 };

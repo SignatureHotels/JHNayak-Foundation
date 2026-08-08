@@ -55,7 +55,40 @@ export const theme = createTheme({
   },
 
   palette: {
-    mode: 'dark',
+    mode: 'light',
+    primary: {
+      main: themeColors.primary,
+      light: themeColors.primaryLight,
+      dark: themeColors.primaryDark,
+      contrastText: themeColors.white,
+    },
+    secondary: {
+      main: themeColors.secondary,
+      light: themeColors.secondaryLight,
+      dark: themeColors.secondaryDark,
+      contrastText: themeColors.white,
+    },
+    warning: {
+      main: themeColors.tertiary,
+      light: themeColors.tertiaryLight,
+      dark: themeColors.tertiaryDark,
+      contrastText: themeColors.neutral,
+    },
+    error: {
+      main: themeColors.red,
+      contrastText: themeColors.white,
+    },
+    grey: {
+      700: themeColors.neutral,
+      600: themeColors.neutralMid,
+      500: themeColors.neutralLight,
+      400: themeColors.neutralLighter,
+      100: themeColors.neutralPale,
+    },
+    background: {
+      default: themeColors.pageBackground,
+      paper: themeColors.pageBackground,
+    },
     greenText: {
       main: themeColors.green,
       contrastText: themeColors.green,
@@ -73,6 +106,7 @@ export const theme = createTheme({
       contrastText: themeColors.warning,
     },
     text: {
+      primary: themeColors.primaryText,
       secondary: themeColors.textSecondary,
     },
     primaryText: {
@@ -89,7 +123,7 @@ export const theme = createTheme({
     },
     secondaryButton: {
       main: themeColors.secondaryButtonBackground,
-      contrastText: themeColors.primaryText,
+      contrastText: themeColors.secondaryButtonText,
     },
     disabledButton: {
       main: themeColors.disabledButtonBackground,

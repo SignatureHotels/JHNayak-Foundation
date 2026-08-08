@@ -15,7 +15,10 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "paths": {
-      "@ef-workspace/frontend/*": ["./src/*"]
+      "@jhnayak-workspace/frontend/*": ["./src/*"],
+      "@jhnayak-workspace/shared-utility": [
+        "../../packages/shared-utility/src/index.ts"
+      ]
     }
   },
   "exclude": [

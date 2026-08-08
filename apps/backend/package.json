@@ -1,5 +1,5 @@
 {
-  "name": "@ef-workspace/backend",
+  "name": "@jhnayak-workspace/backend",
   "version": "0.0.1",
   "private": true,
   "nx": {
@@ -63,15 +63,15 @@
           "build"
         ],
         "options": {
-          "buildTarget": "@ef-workspace/backend:build",
+          "buildTarget": "@jhnayak-workspace/backend:build",
           "runBuildTargetDependencies": false
         },
         "configurations": {
           "development": {
-            "buildTarget": "@ef-workspace/backend:build:development"
+            "buildTarget": "@jhnayak-workspace/backend:build:development"
           },
           "production": {
-            "buildTarget": "@ef-workspace/backend:build:production"
+            "buildTarget": "@jhnayak-workspace/backend:build:production"
           }
         }
       },
@@ -89,7 +89,7 @@
     "@aws-sdk/client-secrets-manager": "^3.958.0",
     "@aws-sdk/cloudfront-signer": "^3.957.0",
     "@aws-sdk/s3-request-presigner": "^3.958.0",
-    "@ef-workspace/shared-utility": "workspace:*",
+    "@jhnayak-workspace/shared-utility": "workspace:*",
     "@nestjs-modules/mailer": "^2.0.2",
     "@nestjs/common": "^11.1.19",
     "@nestjs/core": "^11.1.19",

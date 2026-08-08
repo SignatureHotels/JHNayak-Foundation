@@ -20,10 +20,10 @@ const NotFoundPage = () => {
       </Typography>
       <Button
         variant="contained"
-        onClick={() => navigate('/portfolio')}
+        onClick={() => navigate('/')}
         sx={styles.button}
       >
-        Go to Portfolio
+        Go to Home
       </Button>
     </Box>
   );

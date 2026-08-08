@@ -30,6 +30,7 @@ export default defineConfig(() => ({
   },
   resolve: {
     alias: {
+      '@jhnayak-workspace/frontend': path.resolve(__dirname, './src'),
       // @highcharts/react v5 has no "exports" field, so Vite can't resolve
       // subpath imports. We alias them directly to the physical files.
       'highcharts/highstock': path.resolve(
@@ -56,7 +57,7 @@ export default defineConfig(() => ({
     },
   },
   test: {
-    name: '@ef-workspace/frontend',
+    name: '@jhnayak-workspace/frontend',
     watch: false,
     globals: true,
     environment: 'jsdom',

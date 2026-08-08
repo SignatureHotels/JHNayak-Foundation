@@ -10,16 +10,20 @@ export const useCommonContainerStyles = () => {
       hFull: boolean,
       overflowVisible: boolean
     ) => ({
-      padding: theme.spacing(0, 3),
-      [theme.breakpoints.down('sm')]: {
-        padding: theme.spacing(0, 2),
-      },
       width: '100%',
-      boxSizing: 'border-box',
-      overflow: overflowVisible ? 'visible' : 'hidden',
+      maxWidth: '100%',
+      marginLeft: 'auto',
+      marginRight: 'auto',
+      boxSizing: 'border-box' as const,
+      paddingLeft: theme.spacing(3),
+      paddingRight: theme.spacing(3),
       paddingTop: theme.spacing(paddingTop),
       paddingBottom: theme.spacing(paddingBottom),
-
+      overflow: overflowVisible ? 'visible' : 'hidden',
+      [theme.breakpoints.down('sm')]: {
+        paddingLeft: theme.spacing(2),
+        paddingRight: theme.spacing(2),
+      },
       ...(hFull && {
         height: '100%',
       }),

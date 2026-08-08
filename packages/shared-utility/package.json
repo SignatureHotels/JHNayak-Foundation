@@ -1,5 +1,5 @@
 {
-  "name": "@ef-workspace/shared-utility",
+  "name": "@jhnayak-workspace/shared-utility",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -13,8 +13,5 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     }
-  },
-  "dependencies": {
-    "json-schema-to-ts": "^3.1.0"
   }
 }

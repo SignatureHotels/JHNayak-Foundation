@@ -7,7 +7,7 @@ variable "region" {
 variable "cluster_name" {
   description = "EKS Cluster name for tagging"
   type        = string
-  default     = "EquitiesFirstARGUS" 
+  default     = "JHNayakFundation" 
 }
 
 variable "vpc_cidr" {
@@ -37,25 +37,25 @@ variable "availability_zones" {
 variable "vpc_name" {
   description = "Name tag for the VPC and its resources"
   type        = string
-  default     = "eqfirsteks-vpc"
+  default     = "jhnayakeks-vpc"
 }
 
 variable "cluster_iam_role_arn" {
   type        = string
   description = "IAM role ARN for EKS cluster control plane"
-  default     = "arn:aws:iam::724134393175:role/cluster-role-eqfirst"
+  default     = "arn:aws:iam::724134393175:role/cluster-role-jhnayak"
 }
 
 variable "cluster_iam_role_name" {
   type        = string
   description = "IAM role name for EKS cluster control plane"
-  default     = "cluster-role-eqfirst"
+  default     = "cluster-role-jhnayak"
 }
 
 variable "worker_iam_role_arn" {
   type        = string
   description = "IAM role ARN for EKS worker nodes"
-  default     = "arn:aws:iam::724134393175:role/worker-node-role-eqfirst"
+  default     = "arn:aws:iam::724134393175:role/worker-node-role-jhnayak"
 }
 
 /*

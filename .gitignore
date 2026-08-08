@@ -51,6 +51,10 @@ testem.log
 .DS_Store
 Thumbs.db
 
+# Local CMS uploads (keep folder via .gitkeep)
+apps/backend/uploads/*
+!apps/backend/uploads/.gitkeep
+
 .nx/cache
 .nx/workspace-data
 .cursor/rules/nx-rules.mdc

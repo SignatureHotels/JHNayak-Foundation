@@ -1,12 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { MailerService } from '@nestjs-modules/mailer';
 import * as path from 'path';
-import {
-  ADDING_NEW_STOCKS_ALERTS_ENV,
-  normalizeMailRecipients,
-  parseMailRecipients,
-} from './mail-recipients.helpers';
+import { normalizeMailRecipients } from './mail-recipients.helpers';
 
 function safeAttachmentFilename(original?: string): string {
   const raw = original
@@ -21,23 +16,10 @@ function safeAttachmentFilename(original?: string): string {
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
-  constructor(
-    private readonly mailerService: MailerService,
-    private readonly configService: ConfigService
-  ) {}
+  constructor(private readonly mailerService: MailerService) {}
 
   /**
-   * Recipients for stock add / delete / restore audit emails (`ADDING_NEW_STOCKS_ALERTS`).
-   * Accepts one email or a comma/semicolon-separated list in env.
-   */
-  getAddingNewStocksAlertRecipients(): string[] {
-    return parseMailRecipients(
-      this.configService.get<string>(ADDING_NEW_STOCKS_ALERTS_ENV)
-    );
-  }
-
-  /**
-   * Fire-and-forget delivery (same pattern as share-report): returns immediately;
+   * Fire-and-forget delivery: returns immediately;
    * SMTP runs on the microtask queue so the HTTP handler is not blocked.
    * `to` may be a single address or an array; multiple env-style strings are normalized.
    */

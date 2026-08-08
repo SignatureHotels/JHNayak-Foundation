@@ -7,7 +7,6 @@ import { MailModule } from '../../mail/mail.module';
 import { QueryEngine } from '../../common/query-engine';
 import { DatabaseModule } from '../../common/database/database.module';
 import { RedisModule } from '../../common/redis/redis.module';
-import { PortfolioModule } from '../portfolio/portfolio.module';
 import { getAccessTokenTtl, resolveJwtSecret } from './auth.config';
 import { AuthOtpRedisService } from './auth-otp-redis.service';
 import { AuthSessionService } from './session.service';
@@ -18,7 +17,6 @@ import { LoginRateLimitService } from './login-rate-limit.service';
     MailModule,
     DatabaseModule,
     RedisModule,
-    PortfolioModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

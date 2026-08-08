@@ -3,18 +3,59 @@ import type { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../features/auth/auth.service';
 
 type JwtPayload = { email: string; sub: number; role?: string };
+type AuthenticatedRequest = Request & { user?: JwtPayload };
 
 const authRouteRegex = /^\/?auth\/.*/;
 const healthRouteRegex = /^\/?healthz\/?$/;
+/** Public page content reads (mutations still require auth). */
+const publicPageContentGetRegex =
+  /^\/?(home|about|programs|impact|stories|get-involved)\/content\/?$/;
+/** Public uploaded media. */
+const publicUploadsGetRegex = /^\/?uploads\/.*/;
+const publicNewsletterRegex =
+  /^\/?newsletter\/(subscribe|unsubscribe\/[^/]+)\/?$/;
+const publicDonationRegex = /^\/?donations\/?$/;
+const publicFundraiserCampaignRegex = /^\/?fundraisers\/campaigns\/?$/;
+const publicContactMessageRegex = /^\/?contact\/messages\/?$/;
+const publicVolunteerApplicationRegex = /^\/?volunteers\/applications\/?$/;
 
 function shouldSkipAuth(req: Request) {
   const path = req.originalUrl?.split('?')[0] ?? req.url.split('?')[0];
-  return authRouteRegex.test(path) || healthRouteRegex.test(path);
+  if (authRouteRegex.test(path) || healthRouteRegex.test(path)) {
+    return true;
+  }
+  // Only GET page content endpoints are public; PUT/PATCH/DELETE still need a token.
+  if (req.method === 'GET' && publicPageContentGetRegex.test(path)) {
+    return true;
+  }
+  if (req.method === 'GET' && publicUploadsGetRegex.test(path)) {
+    return true;
+  }
+  if (
+    ((req.method === 'POST' && path.endsWith('/newsletter/subscribe')) ||
+      req.method === 'GET') &&
+    publicNewsletterRegex.test(path)
+  ) {
+    return true;
+  }
+  if (req.method === 'POST' && publicDonationRegex.test(path)) {
+    return true;
+  }
+  if (req.method === 'POST' && publicContactMessageRegex.test(path)) {
+    return true;
+  }
+  if (req.method === 'POST' && publicFundraiserCampaignRegex.test(path)) {
+    return true;
+  }
+  if (req.method === 'POST' && publicVolunteerApplicationRegex.test(path)) {
+    return true;
+  }
+  return false;
 }
 
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
-  constructor(private readonly authService: AuthService) { }
+  constructor(private readonly authService: AuthService) {}
 
   use(req: Request, res: Response, next: NextFunction) {
     if (shouldSkipAuth(req)) {
@@ -37,7 +78,7 @@ export class AuthMiddleware implements NestMiddleware {
       const decoded = this.authService.verifyToken(token) as JwtPayload;
 
       // Optionally attach to request for downstream handlers/guards
-      (req as any).user = decoded;
+      (req as AuthenticatedRequest).user = decoded;
 
       return next();
     } catch {

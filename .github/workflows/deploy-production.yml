@@ -34,14 +34,14 @@ jobs:
       AWS_REGION: us-west-2
       EKS_CLUSTER_NAME: bernailab-prod-eks
       K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE || 'argus' }}
-      HELM_RELEASE_NAME: ${{ vars.HELM_RELEASE_NAME || 'equities-first-argus-prod' }}
-      HELM_VALUES_FILE: deploy/helm/equities-first-argus/values-prod.yaml
-      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'equitiesfirst.prod.bernailab.com' }}
+      HELM_RELEASE_NAME: ${{ vars.HELM_RELEASE_NAME || 'jhnayakfundation-prod' }}
+      HELM_VALUES_FILE: deploy/helm/jhnayakfundation/values-prod.yaml
+      INGRESS_HOST: ${{ vars.INGRESS_HOST || 'jhnayakfundation.prod.bernailab.com' }}
       CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
       BACKEND_SECRET_NAME: ${{ vars.BACKEND_SECRET_NAME }}
       BACKEND_CONFIGMAP_NAME: ${{ vars.BACKEND_CONFIGMAP_NAME }}
-      FRONTEND_REPOSITORY: equitiesfirst/eq-frontend
-      BACKEND_REPOSITORY: equitiesfirst/eq-backend
+      FRONTEND_REPOSITORY: jhnayakfundation/frontend
+      BACKEND_REPOSITORY: jhnayakfundation/backend
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -113,7 +113,7 @@ jobs:
           fi
 
           ARGS=(
-            upgrade --install "${HELM_RELEASE_NAME}" ./deploy/helm/equities-first-argus
+            upgrade --install "${HELM_RELEASE_NAME}" ./deploy/helm/jhnayakfundation
             --namespace "${K8S_NAMESPACE}"
             --create-namespace
             --values "${HELM_VALUES_FILE}"

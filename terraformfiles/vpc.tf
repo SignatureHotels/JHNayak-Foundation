@@ -1,4 +1,4 @@
-resource "aws_vpc" "eqfirst" {
+resource "aws_vpc" "jhnayak" {
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true
@@ -7,8 +7,8 @@ resource "aws_vpc" "eqfirst" {
   }
 }
 
-resource "aws_internet_gateway" "eqfirst" {
-  vpc_id = aws_vpc.eqfirst.id
+resource "aws_internet_gateway" "jhnayak" {
+  vpc_id = aws_vpc.jhnayak.id
   tags = {
     Name = "${var.vpc_name}-igw"
   }
@@ -16,7 +16,7 @@ resource "aws_internet_gateway" "eqfirst" {
 
 resource "aws_subnet" "public" {
   count                   = length(var.public_subnet_cidrs)
-  vpc_id                  = aws_vpc.eqfirst.id
+  vpc_id                  = aws_vpc.jhnayak.id
   cidr_block              = var.public_subnet_cidrs[count.index]
   availability_zone       = var.availability_zones[count.index]
   map_public_ip_on_launch = true
@@ -29,7 +29,7 @@ resource "aws_subnet" "public" {
 
 resource "aws_subnet" "private" {
   count             = length(var.private_subnet_cidrs)
-  vpc_id            = aws_vpc.eqfirst.id
+  vpc_id            = aws_vpc.jhnayak.id
   cidr_block        = var.private_subnet_cidrs[count.index]
   availability_zone = var.availability_zones[count.index]
   tags = {
@@ -40,7 +40,7 @@ resource "aws_subnet" "private" {
 }
 
 resource "aws_route_table" "public" {
-  vpc_id = aws_vpc.eqfirst.id
+  vpc_id = aws_vpc.jhnayak.id
   tags = {
     Name = "${var.vpc_name}-public-rt"
   }
@@ -49,7 +49,7 @@ resource "aws_route_table" "public" {
 resource "aws_route" "internet_access" {
   route_table_id         = aws_route_table.public.id
   destination_cidr_block = "0.0.0.0/0"
-  gateway_id             = aws_internet_gateway.eqfirst.id
+  gateway_id             = aws_internet_gateway.jhnayak.id
 }
 
 resource "aws_route_table_association" "public_assoc" {

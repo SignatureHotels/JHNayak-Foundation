@@ -1,8 +1,24 @@
 import { useTheme } from '@mui/material';
 
+/** Brand typography from the JH Nayak Foundation design system */
+export const fontFamilies = {
+  headline: '"EB Garamond", Georgia, serif',
+  body: '"Hanken Grotesk", "Helvetica Neue", Arial, sans-serif',
+  label: '"Hanken Grotesk", "Helvetica Neue", Arial, sans-serif',
+};
+
 export const useCommonStyles = () => {
   const theme = useTheme();
   return {
+    fontHeadline: {
+      fontFamily: fontFamilies.headline,
+    },
+    fontBody: {
+      fontFamily: fontFamilies.body,
+    },
+    fontLabel: {
+      fontFamily: fontFamilies.label,
+    },
     flexRowGap: (gap: number) => ({
       display: 'flex',
       gap: theme.spacing(gap),

@@ -1,10 +1,10 @@
 {
-  "name": "@ef-workspace/backend-e2e",
+  "name": "@jhnayak-workspace/backend-e2e",
   "version": "0.0.1",
   "private": true,
   "nx": {
     "implicitDependencies": [
-      "@ef-workspace/backend"
+      "@jhnayak-workspace/backend"
     ],
     "targets": {
       "e2e": {
@@ -17,8 +17,8 @@
           "passWithNoTests": true
         },
         "dependsOn": [
-          "@ef-workspace/backend:build",
-          "@ef-workspace/backend:serve"
+          "@jhnayak-workspace/backend:build",
+          "@jhnayak-workspace/backend:serve"
         ]
       }
     }

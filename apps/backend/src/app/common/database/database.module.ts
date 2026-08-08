@@ -71,6 +71,7 @@ const createPool = (config: {
   timeoutKey: string;
   defaultTimeoutMs: number;
   sslModeKey?: string;
+  defaultSslMode?: 'disable' | 'require';
   maxConnections?: number;
 }): Pool => {
   const dbHost = getDbConfigValue(config.hostKey);
@@ -81,9 +82,11 @@ const createPool = (config: {
   const queryTimeoutMs = Number(
     getDbConfigValue(config.timeoutKey) || config.defaultTimeoutMs
   );
-  const sslMode = config.sslModeKey
-    ? getDbConfigValue(config.sslModeKey).toLowerCase()
-    : 'require';
+  const sslMode = (
+    (config.sslModeKey ? getDbConfigValue(config.sslModeKey) : '') ||
+    config.defaultSslMode ||
+    'disable'
+  ).toLowerCase();
 
   const poolConfig: PoolConfig = {
     host: dbHost,
@@ -125,6 +128,8 @@ const databaseProvider: Provider = {
       nameKey: 'DB_NAME',
       timeoutKey: 'DB_QUERY_TIMEOUT_MS',
       defaultTimeoutMs: 300000,
+      sslModeKey: 'DB_SSL_MODE',
+      defaultSslMode: 'disable',
       maxConnections: 20,
     });
 
@@ -144,6 +149,7 @@ const digitalTwinDatabaseProvider: Provider = {
       timeoutKey: 'DIGITAL_TWIN_DB_QUERY_TIMEOUT_MS',
       defaultTimeoutMs: 120000,
       sslModeKey: 'DIGITAL_TWIN_DB_SSL_MODE',
+      defaultSslMode: 'require',
       maxConnections: 10,
     });
 
