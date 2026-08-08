@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type {
   CreateDonationRequest,
+  DonationPaymentDetails,
   DonationResponse,
+  UpdateDonationPaymentDetailsRequest,
 } from '@jhnayak-workspace/shared-utility';
 import { QueryEngine } from '../../common/query-engine';
 
@@ -15,6 +17,64 @@ const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 @Injectable()
 export class DonationsService {
   constructor(private readonly queryEngine: QueryEngine) {}
+
+  async getPaymentDetails(): Promise<DonationPaymentDetails> {
+    const result = await this.queryEngine.executeSql`
+      SELECT account_holder_name, bank_name, account_number, account_type,
+        ifsc_code, branch_name, upi_id, qr_image_url, payment_note, updated_at
+      FROM public.donation_payment_details WHERE id = 1
+    `;
+    return this.toPaymentDetails(result.rows[0]);
+  }
+
+  async updatePaymentDetails(
+    payload: UpdateDonationPaymentDetailsRequest
+  ): Promise<DonationPaymentDetails> {
+    const details = this.normalizePaymentDetails(payload);
+    const result = await this.queryEngine.executeSql`
+      INSERT INTO public.donation_payment_details (
+        id, account_holder_name, bank_name, account_number, account_type,
+        ifsc_code, branch_name, upi_id, qr_image_url, payment_note, updated_at
+      ) VALUES (
+        1, ${details.accountHolderName}, ${details.bankName}, ${details.accountNumber},
+        ${details.accountType}, ${details.ifscCode}, ${details.branchName},
+        ${details.upiId}, ${details.qrImageUrl}, ${details.paymentNote}, NOW()
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        account_holder_name = EXCLUDED.account_holder_name,
+        bank_name = EXCLUDED.bank_name, account_number = EXCLUDED.account_number,
+        account_type = EXCLUDED.account_type, ifsc_code = EXCLUDED.ifsc_code,
+        branch_name = EXCLUDED.branch_name, upi_id = EXCLUDED.upi_id,
+        qr_image_url = EXCLUDED.qr_image_url, payment_note = EXCLUDED.payment_note,
+        updated_at = NOW()
+      RETURNING account_holder_name, bank_name, account_number, account_type,
+        ifsc_code, branch_name, upi_id, qr_image_url, payment_note, updated_at
+    `;
+    return this.toPaymentDetails(result.rows[0]);
+  }
+
+  private normalizePaymentDetails(payload: UpdateDonationPaymentDetailsRequest) {
+    const details = Object.fromEntries(
+      Object.entries(payload).map(([key, value]) => [key, value.trim()])
+    ) as UpdateDonationPaymentDetailsRequest;
+    for (const key of ['accountHolderName', 'bankName', 'accountNumber', 'accountType', 'ifscCode', 'branchName'] as const) {
+      if (!details[key]) throw new BadRequestException(`${key} is required.`);
+    }
+    return details;
+  }
+
+  private toPaymentDetails(row: unknown): DonationPaymentDetails {
+    const value = row as Record<string, string | Date | null> | undefined;
+    if (!value) throw new BadRequestException('Donation payment details are not configured.');
+    return {
+      accountHolderName: String(value.account_holder_name), bankName: String(value.bank_name),
+      accountNumber: String(value.account_number), accountType: String(value.account_type),
+      ifscCode: String(value.ifsc_code), branchName: String(value.branch_name),
+      upiId: String(value.upi_id ?? ''), qrImageUrl: String(value.qr_image_url ?? ''),
+      paymentNote: String(value.payment_note ?? ''),
+      updatedAt: value.updated_at instanceof Date ? value.updated_at.toISOString() : value.updated_at ? String(value.updated_at) : null,
+    };
+  }
 
   async createDonation(
     payload: CreateDonationRequest

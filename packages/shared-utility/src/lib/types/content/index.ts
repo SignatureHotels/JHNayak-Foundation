@@ -6,3 +6,4 @@ export * from './programs';
 export * from './impact';
 export * from './stories';
 export * from './get-involved';
+export * from './contact';

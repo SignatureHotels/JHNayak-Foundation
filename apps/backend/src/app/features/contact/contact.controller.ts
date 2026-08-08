@@ -1,6 +1,7 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put } from '@nestjs/common';
 import { ContactService } from './contact.service';
 import { CreateContactMessageDto } from './dto/create-contact-message.dto';
+import { UpdateContactContentDto } from './dto/update-contact-content.dto';
 
 @Controller('contact')
 export class ContactController {
@@ -9,5 +10,15 @@ export class ContactController {
   @Post('messages')
   createMessage(@Body() body: CreateContactMessageDto) {
     return this.contactService.createMessage(body);
+  }
+
+  @Get('content')
+  getContent() {
+    return this.contactService.getContent();
+  }
+
+  @Put('content')
+  updateContent(@Body() body: UpdateContactContentDto) {
+    return this.contactService.updateContent(body);
   }
 }

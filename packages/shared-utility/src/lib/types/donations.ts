@@ -15,3 +15,21 @@ export type DonationResponse = {
   status: 'pending';
   message: string;
 };
+
+export type DonationPaymentDetails = {
+  accountHolderName: string;
+  bankName: string;
+  accountNumber: string;
+  accountType: string;
+  ifscCode: string;
+  branchName: string;
+  upiId: string;
+  qrImageUrl: string;
+  paymentNote: string;
+  updatedAt: string | null;
+};
+
+export type UpdateDonationPaymentDetailsRequest = Omit<
+  DonationPaymentDetails,
+  'updatedAt'
+>;

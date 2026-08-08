@@ -1,27 +1,20 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import Icon from '@mdi/react';
 import {
   mdiArrowLeft,
   mdiChartPie,
-  mdiLockOutline,
   mdiReceiptTextOutline,
   mdiSchoolOutline,
   mdiShieldCheckOutline,
 } from '@mdi/js';
-import { isAxiosError } from 'axios';
 import { useNavigate } from 'react-router';
-import type {
-  CreateDonationRequest,
-  DonationFrequency,
-} from '@jhnayak-workspace/shared-utility';
-import { useCreateDonation } from '../../api-hooks/donations';
-import { useToast } from '../../providers/ToastProvider';
+import type { DonationFrequency } from '@jhnayak-workspace/shared-utility';
+import { useDonationPaymentDetails } from '../../api-hooks/donations';
 import { resolveMediaUrl } from '../../utils/media-url';
 import { themeColors } from '../../theme/palette';
 import { useDonationPageStyles } from './DonationPage.styles';
 
-const presetAmounts = [500, 1000, 2500, 5000];
 
 const impactCopy: Record<number, string> = {
   500: 'Supports learning materials and classroom essentials for a child.',
@@ -33,56 +26,11 @@ const impactCopy: Record<number, string> = {
 const DonationPage = () => {
   const styles = useDonationPageStyles();
   const navigate = useNavigate();
-  const { showToast } = useToast();
-  const createDonationMutation = useCreateDonation();
+  const paymentDetailsQuery = useDonationPaymentDetails();
+  const [paymentTab, setPaymentTab] = useState<'qr' | 'bank'>('qr');
   const [frequency, setFrequency] = useState<DonationFrequency>('monthly');
   const [selectedAmount, setSelectedAmount] = useState(1000);
-  const [customAmount, setCustomAmount] = useState('');
-  const [designation, setDesignation] = useState('Area of Greatest Need');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [panNumber, setPanNumber] = useState('');
-
-  const amount = useMemo(() => {
-    const custom = Number(customAmount);
-    return customAmount && Number.isFinite(custom) && custom > 0
-      ? Math.round(custom)
-      : selectedAmount;
-  }, [customAmount, selectedAmount]);
-
-  const submitDonation = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    const payload: CreateDonationRequest = {
-      frequency,
-      amount,
-      designation,
-      firstName,
-      lastName,
-      email,
-      panNumber,
-    };
-
-    createDonationMutation.mutate(payload, {
-      onSuccess: () => {
-        showToast(
-          'Donation details saved. Payment step can continue next.',
-          'success'
-        );
-        setFirstName('');
-        setLastName('');
-        setEmail('');
-        setPanNumber('');
-      },
-      onError: (error) => {
-        const message = isAxiosError(error)
-          ? error.response?.data?.message
-          : undefined;
-        showToast(message ?? 'Could not save donation details.', 'error');
-      },
-    });
-  };
+  const amount = selectedAmount;
 
   return (
     <Box component="main" sx={styles.main}>
@@ -96,7 +44,7 @@ const DonationPage = () => {
         </Button>
 
         <Box sx={styles.grid}>
-          <Box component="form" sx={styles.formCard} onSubmit={submitDonation}>
+          <Box sx={styles.formCard}>
             <Typography component="h1" sx={styles.title}>
               Support Our Mission
             </Typography>
@@ -105,149 +53,18 @@ const DonationPage = () => {
               across India.
             </Typography>
 
-            <Box sx={styles.segmented}>
-              {(['monthly', 'one-time'] as DonationFrequency[]).map((item) => (
-                <Button
-                  key={item}
-                  type="button"
-                  sx={{
-                    ...styles.segmentButton,
-                    ...(frequency === item
-                      ? styles.selectedChoice
-                      : styles.unselectedChoice),
-                  }}
-                  onClick={() => setFrequency(item)}
-                >
-                  {item === 'monthly' ? 'Monthly' : 'One-Time'}
-                </Button>
-              ))}
-            </Box>
+            
 
-            <Box sx={styles.amountGrid}>
-              {presetAmounts.map((preset) => (
-                <Button
-                  key={preset}
-                  type="button"
-                  sx={{
-                    ...styles.amountButton,
-                    ...(amount === preset && !customAmount
-                      ? styles.selectedChoice
-                      : styles.unselectedChoice),
-                  }}
-                  onClick={() => {
-                    setSelectedAmount(preset);
-                    setCustomAmount('');
-                  }}
-                >
-                  ₹{preset}
-                </Button>
-              ))}
-              <Box sx={styles.customAmount}>
-                <Typography sx={styles.rupee}>₹</Typography>
-                <Box
-                  component="input"
-                  sx={styles.customInput}
-                  inputMode="numeric"
-                  min="1"
-                  placeholder="Custom Amount"
-                  value={customAmount}
-                  onChange={(event) => setCustomAmount(event.target.value)}
-                />
+            
+            <Box sx={{ ...styles.paymentCard, mt: 1 }}>
+              <Typography sx={styles.paymentTitle}>Payment Details</Typography>
+              <Box sx={styles.paymentTabs}>
+                <Button onClick={() => setPaymentTab('qr')} sx={{ ...styles.paymentTab, ...(paymentTab === 'qr' ? styles.paymentTabActive : {}) }}>QR Code</Button>
+                <Button onClick={() => setPaymentTab('bank')} sx={{ ...styles.paymentTab, ...(paymentTab === 'bank' ? styles.paymentTabActive : {}) }}>Bank Details</Button>
               </Box>
+              {paymentDetailsQuery.isLoading ? <CircularProgress size={24} /> : paymentDetailsQuery.data ? paymentTab === 'qr' ? <Box sx={styles.qrPanel}>{paymentDetailsQuery.data.qrImageUrl ? <Box component="img" src={resolveMediaUrl(paymentDetailsQuery.data.qrImageUrl)} alt="Donation payment QR code" sx={styles.qrImage} /> : <Typography sx={styles.paymentMessage}>QR code will be available shortly.</Typography>}<Typography sx={styles.holderName}>{paymentDetailsQuery.data.accountHolderName}</Typography>{paymentDetailsQuery.data.upiId ? <Typography sx={styles.paymentMessage}>UPI: {paymentDetailsQuery.data.upiId}</Typography> : null}</Box> : <Box sx={styles.bankGrid}>{[["Account holder", paymentDetailsQuery.data.accountHolderName], ["Bank", paymentDetailsQuery.data.bankName], ["Account number", paymentDetailsQuery.data.accountNumber], ["Account type", paymentDetailsQuery.data.accountType], ["IFSC code", paymentDetailsQuery.data.ifscCode], ["Branch", paymentDetailsQuery.data.branchName]].map(([label, value]) => <Box key={label}><Typography sx={styles.bankLabel}>{label}</Typography><Typography sx={styles.bankValue}>{value}</Typography></Box>)}</Box> : <Typography sx={styles.paymentMessage}>Payment details are currently unavailable.</Typography>}
+              {paymentDetailsQuery.data?.paymentNote ? <Typography sx={styles.paymentNote}>{paymentDetailsQuery.data.paymentNote}</Typography> : null}
             </Box>
-
-            <Typography component="label" sx={styles.label}>
-              Direct my donation to
-            </Typography>
-            <Box
-              component="select"
-              sx={styles.select}
-              value={designation}
-              onChange={(event) => setDesignation(event.target.value)}
-            >
-              <option>Area of Greatest Need</option>
-              <option>Education</option>
-              <option>Healthcare</option>
-              <option>Women Empowerment</option>
-              <option>Youth Development</option>
-              <option>Rural Development</option>
-              <option>Environment</option>
-            </Box>
-
-            <Box sx={styles.formGrid}>
-              <Box sx={styles.field}>
-                <Typography component="label" sx={styles.label}>
-                  First name *
-                </Typography>
-                <Box
-                  component="input"
-                  sx={styles.input}
-                  value={firstName}
-                  onChange={(event) => setFirstName(event.target.value)}
-                  required
-                />
-              </Box>
-              <Box sx={styles.field}>
-                <Typography component="label" sx={styles.label}>
-                  Last name *
-                </Typography>
-                <Box
-                  component="input"
-                  sx={styles.input}
-                  value={lastName}
-                  onChange={(event) => setLastName(event.target.value)}
-                  required
-                />
-              </Box>
-              <Box sx={styles.fullField}>
-                <Typography component="label" sx={styles.label}>
-                  Email address *
-                </Typography>
-                <Box
-                  component="input"
-                  sx={styles.input}
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  required
-                />
-              </Box>
-              <Box sx={styles.fullField}>
-                <Typography component="label" sx={styles.label}>
-                  PAN number (for 80G receipt) *
-                </Typography>
-                <Box
-                  component="input"
-                  sx={styles.input}
-                  placeholder="ABCDE1234F"
-                  value={panNumber}
-                  onChange={(event) =>
-                    setPanNumber(event.target.value.toUpperCase())
-                  }
-                  required
-                />
-                <Typography component="p" sx={styles.helper}>
-                  Required for tax exemption benefits in India.
-                </Typography>
-              </Box>
-            </Box>
-
-            <Button
-              type="submit"
-              sx={styles.submitButton}
-              startIcon={
-                createDonationMutation.isPending ? undefined : (
-                  <Icon path={mdiLockOutline} size={0.85} />
-                )
-              }
-              disabled={createDonationMutation.isPending}
-            >
-              {createDonationMutation.isPending ? (
-                <CircularProgress size={22} color="inherit" />
-              ) : (
-                'Complete Donation (Secure)'
-              )}
-            </Button>
           </Box>
 
           <Box sx={styles.sideColumn}>
@@ -311,6 +128,7 @@ const DonationPage = () => {
               </Typography>
             </Box>
           </Box>
+
         </Box>
       </Box>
     </Box>

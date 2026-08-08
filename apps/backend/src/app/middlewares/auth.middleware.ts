@@ -9,12 +9,13 @@ const authRouteRegex = /^\/?auth\/.*/;
 const healthRouteRegex = /^\/?healthz\/?$/;
 /** Public page content reads (mutations still require auth). */
 const publicPageContentGetRegex =
-  /^\/?(home|about|programs|impact|stories|get-involved)\/content\/?$/;
+  /^\/?(home|about|programs|impact|stories|get-involved|contact)\/content\/?$/;
 /** Public uploaded media. */
 const publicUploadsGetRegex = /^\/?uploads\/.*/;
 const publicNewsletterRegex =
   /^\/?newsletter\/(subscribe|unsubscribe\/[^/]+)\/?$/;
 const publicDonationRegex = /^\/?donations\/?$/;
+const publicDonationPaymentDetailsRegex = /^\/?donations\/payment-details\/?$/;
 const publicFundraiserCampaignRegex = /^\/?fundraisers\/campaigns\/?$/;
 const publicContactMessageRegex = /^\/?contact\/messages\/?$/;
 const publicVolunteerApplicationRegex = /^\/?volunteers\/applications\/?$/;
@@ -39,6 +40,9 @@ function shouldSkipAuth(req: Request) {
     return true;
   }
   if (req.method === 'POST' && publicDonationRegex.test(path)) {
+    return true;
+  }
+  if (req.method === 'GET' && publicDonationPaymentDetailsRegex.test(path)) {
     return true;
   }
   if (req.method === 'POST' && publicContactMessageRegex.test(path)) {

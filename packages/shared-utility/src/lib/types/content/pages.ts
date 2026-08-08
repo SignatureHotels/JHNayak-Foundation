@@ -10,6 +10,8 @@ export const CMS_PAGE_SLUGS = [
   'impact',
   'stories',
   'get-involved',
+  'contact',
+  'donation',
 ] as const;
 
 export type CmsPageSlug = (typeof CMS_PAGE_SLUGS)[number];
@@ -28,6 +30,8 @@ export const CMS_PAGES: readonly CmsPageDefinition[] = [
   { slug: 'impact', title: 'Impact', editable: true },
   { slug: 'stories', title: 'Stories', editable: true },
   { slug: 'get-involved', title: 'Get Involved', editable: true },
+  { slug: 'contact', title: 'Contact', editable: true },
+  { slug: 'donation', title: 'Donation', editable: true },
 ] as const;
 
 export const isCmsPageSlug = (value: string): value is CmsPageSlug =>

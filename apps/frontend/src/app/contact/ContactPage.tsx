@@ -18,23 +18,19 @@ import {
 } from '@mdi/js';
 import { isAxiosError } from 'axios';
 import type { CreateContactMessageRequest } from '@jhnayak-workspace/shared-utility';
-import { useCreateContactMessage } from '../../api-hooks/contact';
+import { parseContactSections } from '@jhnayak-workspace/shared-utility';
+import { useContactContent, useCreateContactMessage } from '../../api-hooks/contact';
 import { useToast } from '../../providers/ToastProvider';
 import { resolveMediaUrl } from '../../utils/media-url';
 import { useContactPageStyles } from './ContactPage.styles';
-
-const OFFICE_ADDRESS = [
-  '123 Foundation Way, Sector 4',
-  'Mumbai, Maharashtra 400001',
-  'India',
-];
-const PHONE = '+91 98765 43210';
-const EMAIL = 'hello@jhnayakfoundation.org';
 
 const ContactPage = () => {
   const styles = useContactPageStyles();
   const { showToast } = useToast();
   const createMessageMutation = useCreateContactMessage();
+  const contentQuery = useContactContent();
+  const content = parseContactSections(contentQuery.data?.sections);
+  const { hero, details } = content;
   const [form, setForm] = useState<CreateContactMessageRequest>({
     fullName: '',
     email: '',
@@ -74,12 +70,10 @@ const ContactPage = () => {
       <Box sx={styles.shell}>
         <Box sx={styles.hero}>
           <Typography component="h1" sx={styles.title}>
-            Get in Touch
+            {hero.heading}
           </Typography>
           <Typography component="p" sx={styles.intro}>
-            We'd love to hear from you. Whether you have a question about our
-            programs, want to volunteer, or are interested in partnering with
-            us, our team is ready to connect.
+            {hero.intro}
           </Typography>
         </Box>
 
@@ -158,11 +152,10 @@ const ContactPage = () => {
 
           <Box sx={styles.infoPanel}>
             <Typography component="h2" sx={styles.sectionTitle}>
-              Contact Information
+              {details.heading}
             </Typography>
             <Typography sx={styles.infoIntro}>
-              Reach out to us directly through any of these channels. We aim to
-              respond within 24 hours.
+              {details.intro}
             </Typography>
             <Box sx={styles.infoList}>
               <Box sx={styles.infoItem}>
@@ -172,7 +165,7 @@ const ContactPage = () => {
                 <Box>
                   <Typography sx={styles.infoLabel}>Our Office</Typography>
                   <Typography sx={styles.infoText}>
-                    {OFFICE_ADDRESS.map((line) => (
+                    {details.addressLines.map((line) => (
                       <span key={line}>
                         {line}
                         <br />
@@ -187,7 +180,7 @@ const ContactPage = () => {
                 </Box>
                 <Box>
                   <Typography sx={styles.infoLabel}>Phone</Typography>
-                  <Typography sx={styles.infoText}>{PHONE}</Typography>
+                  <Typography sx={styles.infoText}>{details.phone}</Typography>
                 </Box>
               </Box>
               <Box sx={styles.infoItem}>
@@ -196,7 +189,7 @@ const ContactPage = () => {
                 </Box>
                 <Box>
                   <Typography sx={styles.infoLabel}>Email</Typography>
-                  <Typography sx={styles.infoText}>{EMAIL}</Typography>
+                  <Typography sx={styles.infoText}>{details.email}</Typography>
                 </Box>
               </Box>
             </Box>
@@ -205,14 +198,35 @@ const ContactPage = () => {
             <Button
               sx={styles.whatsappButton}
               startIcon={<Icon path={mdiWhatsapp} size={0.9} />}
+              component={details.whatsappUrl ? 'a' : 'button'}
+              href={details.whatsappUrl || undefined}
+              target={details.whatsappUrl ? '_blank' : undefined}
+              rel={details.whatsappUrl ? 'noreferrer' : undefined}
+              disabled={!details.whatsappUrl}
             >
               Chat on WhatsApp
             </Button>
             <Box sx={styles.socialRow}>
-              <IconButton sx={styles.socialButton} aria-label="Share">
+              <IconButton
+                sx={styles.socialButton}
+                aria-label="Share"
+                component={details.shareUrl ? 'a' : 'button'}
+                href={details.shareUrl || undefined}
+                target={details.shareUrl ? '_blank' : undefined}
+                rel={details.shareUrl ? 'noreferrer' : undefined}
+                disabled={!details.shareUrl}
+              >
                 <Icon path={mdiShareVariantOutline} size={0.82} />
               </IconButton>
-              <IconButton sx={styles.socialButton} aria-label="Website">
+              <IconButton
+                sx={styles.socialButton}
+                aria-label="Website"
+                component={details.websiteUrl ? 'a' : 'button'}
+                href={details.websiteUrl || undefined}
+                target={details.websiteUrl ? '_blank' : undefined}
+                rel={details.websiteUrl ? 'noreferrer' : undefined}
+                disabled={!details.websiteUrl}
+              >
                 <Icon path={mdiWeb} size={0.82} />
               </IconButton>
             </Box>
@@ -222,13 +236,18 @@ const ContactPage = () => {
         <Box sx={styles.mapWrap}>
           <Box
             component="img"
-            src={resolveMediaUrl('/assets/hero-home.jpg')}
-            alt="JH Nayak Foundation office surroundings"
+            src={resolveMediaUrl(details.mapImageSrc)}
+            alt={details.mapImageAlt}
             sx={styles.mapImage}
           />
           <Button
             sx={styles.mapButton}
             startIcon={<Icon path={mdiMapMarkerOutline} size={0.8} />}
+            component={details.directionsUrl ? 'a' : 'button'}
+            href={details.directionsUrl || undefined}
+            target={details.directionsUrl ? '_blank' : undefined}
+            rel={details.directionsUrl ? 'noreferrer' : undefined}
+            disabled={!details.directionsUrl}
           >
             Get Directions
           </Button>

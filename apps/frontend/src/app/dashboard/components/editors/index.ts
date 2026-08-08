@@ -7,6 +7,7 @@ import HomeEditor from './home';
 import ImpactEditor from './impact';
 import ProgramsEditor from './programs';
 import StoriesEditor from './stories';
+import ContactEditor from './contact';
 
 export type PageEditorComponentProps = {
   pageTitle: string;
@@ -26,6 +27,7 @@ const EDITABLE_EDITORS: Partial<
   impact: ImpactEditor,
   stories: StoriesEditor,
   'get-involved': GetInvolvedEditor,
+  contact: ContactEditor,
 };
 
 export function getEditablePageEditor(
@@ -42,4 +44,5 @@ export {
   ImpactEditor,
   ProgramsEditor,
   StoriesEditor,
+  ContactEditor,
 };

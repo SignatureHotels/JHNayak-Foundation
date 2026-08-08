@@ -1,12 +1,18 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
+  ContactPageSections,
   ContactMessageResponse,
   CreateContactMessageRequest,
+  PageContentResponse,
 } from '@jhnayak-workspace/shared-utility';
+import { parseContactSections } from '@jhnayak-workspace/shared-utility';
 import { QueryEngine } from '../../common/query-engine';
 import { MailService } from '../../mail/mail.service';
 import { escapeHtml } from '../../mail/transactional-mail.util';
+import { ContentPagesService } from '../content/pages/content-pages.service';
+import { CONTACT_PAGE_SLUG } from './contact.constants';
+import type { UpdateContactContentDto } from './dto/update-contact-content.dto';
 
 type ContactInsertRow = {
   id: number;
@@ -19,8 +25,22 @@ export class ContactService {
   constructor(
     private readonly queryEngine: QueryEngine,
     private readonly mailService: MailService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly contentPagesService: ContentPagesService
   ) {}
+
+  async getContent(): Promise<PageContentResponse> {
+    const page = await this.contentPagesService.getPageBySlug(CONTACT_PAGE_SLUG);
+    return { ...page, sections: parseContactSections(page.sections) };
+  }
+
+  async updateContent(payload: UpdateContactContentDto): Promise<PageContentResponse> {
+    const sections: ContactPageSections = parseContactSections(payload.sections);
+    return this.contentPagesService.updatePageBySlug(CONTACT_PAGE_SLUG, {
+      title: payload.title,
+      sections,
+    });
+  }
 
   async createMessage(
     payload: CreateContactMessageRequest
